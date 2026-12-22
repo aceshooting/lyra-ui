@@ -12,6 +12,7 @@ describe('lr-sequence-playback value readout tokens', () => {
     const style = getComputedStyle(value(el));
     expect(style.fontFamily).to.equal(getComputedStyle(el).fontFamily);
     expect(style.fontWeight).to.equal(getComputedStyle(el).fontWeight);
+    expect(style.fontVariantNumeric).to.equal('tabular-nums');
     expect(style.minWidth).to.equal('0px');
   });
 

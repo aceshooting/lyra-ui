@@ -70,7 +70,7 @@ describe('lr-tool-param-form elicitation constraints', () => {
       { type: 'array', items: { anyOf: new Array(1) } },
       { type: 'array', items: { type: 'string', enum: new Array(1) } },
       { type: 'string', oneOf: [{ const: 'x', title: 'X' }, { const: 'x', title: 'Duplicate' }] },
-      { type: 'array', items: { type: 'number' } },
+      { type: 'array', items: { type: 'null' } },
     ] as unknown as ToolParamFormProperty[]) {
       const el = await field(property, undefined);
       expect(el.checkValidity()).to.equal(false);

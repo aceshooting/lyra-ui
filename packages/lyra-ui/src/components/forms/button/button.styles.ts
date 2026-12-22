@@ -69,8 +69,6 @@ export const styles = css`
        hover used to BE var(--lr-color-surface), i.e. no hover at all. Tint
        --lr-button-outlined-fill and point this at the same colour. */
     --_lr-button-hover-base: var(--lr-color-surface);
-    --_lr-button-hover-background: ${hoverFill('var(--lr-button-hover-base, var(--_lr-button-hover-base))')};
-    --_lr-button-active-background: ${activeFill('var(--lr-button-hover-base, var(--_lr-button-hover-base))')};
   }
   /* Each painted tier names its own fill as the mix base, so retuning --lr-button-fill or
      --lr-button-accent-fill retunes that tier's hover and press with it. */
@@ -144,11 +142,7 @@ export const styles = css`
      the chrome-less foreground -- brand text on the surface IS the brand colour. Neutral's loud
      fill is a mid grey built for LIGHT text; as dark-on-surface text it washes out every plain,
      outlined and link button and collapses the plain/quiet gap, so neutral keeps the body text
-     colour. The :not([variant]) arm covers a host whose reflected attribute was removed by hand. */
-  :host(:not([variant])),
-  :host([variant="neutral"]),
-  :host([variant="default"]),
-  :host([variant="text"]),
+     colour. The negated selector covers neutral, aliases, and any unset or unrecognized variant. */
   :host(:not([variant="brand"]):not([variant="primary"]):not([variant="success"]):not([variant="warning"]):not([variant="danger"])) {
     --_lr-button-accent: var(--lr-color-text);
   }
@@ -193,7 +187,9 @@ export const styles = css`
     );
     border-radius: var(--lr-button-radius, var(--_lr-button-radius));
     border: var(--lr-border-width-thin) solid
-      var(--lr-button-border, var(--_lr-button-border));
+      var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
+    background: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
+    color: var(--lr-button-accent-on-fill, var(--_lr-button-accent-on-fill));
     font: inherit;
     font-weight: var(--lr-button-font-weight, var(--lr-font-weight-semibold));
     /* After the "font" shorthand, which would otherwise reset font-size back to the inherited one. */
@@ -211,6 +207,7 @@ export const styles = css`
   :host([appearance="filled"]) [part~="base"] {
     background: var(--lr-button-fill, var(--_lr-button-fill));
     color: var(--lr-button-on-fill, var(--_lr-button-on-fill));
+    border-color: var(--lr-button-border, var(--_lr-button-border));
   }
   :host([appearance="accent"]) [part~="base"] {
     background: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
@@ -246,7 +243,7 @@ export const styles = css`
     );
   }
   :host([appearance="plain"]) [part~="base"] {
-    background: transparent;
+    background: var(--lr-button-plain-bg, transparent);
     color: var(--lr-button-accent, var(--_lr-button-accent));
     border-color: transparent;
   }
@@ -270,11 +267,12 @@ export const styles = css`
   }
   /* One hover and one press rule for every appearance -- what moves per tier is the mix BASE above,
      not the rule. Both out-specify each :host([appearance='...']) [part~='base'] block, so no tier
-     loses its pointer feedback. */
+     loses its pointer feedback. Evaluating hoverFill/activeFill here avoids eager color-mix() work
+     on resting hosts. */
   [part~="base"]:not(:disabled, [aria-disabled="true"]):hover {
     background: var(
       --lr-button-hover-bg,
-      var(--_lr-button-hover-background)
+      ${hoverFill('var(--lr-button-hover-base, var(--_lr-button-hover-base))')}
     );
     /* Quiet and chromatic plain text have a qualified pointer foreground; other appearances
        retain their resting foreground. The public hover hook also owns the pressed state.
@@ -285,7 +283,10 @@ export const styles = css`
   [part~="base"]:not(:disabled, [aria-disabled="true"]):active {
     background: var(
       --lr-button-active-bg,
-      var(--_lr-button-active-background)
+      var(
+        --lr-button-pressed-bg,
+        ${activeFill('var(--lr-button-hover-bg, var(--lr-button-hover-base, var(--_lr-button-hover-base)))')}
+      )
     );
     color: var(--lr-button-hover-color, var(--_lr-button-active-color, var(--_lr-button-resolved-color)));
     transform: var(--_lr-motion-transform, scale(var(--lr-button-active-scale, 0.9875)));
@@ -474,7 +475,7 @@ export const styles = css`
     font: inherit;
     line-height: var(--lr-button-line-height, inherit);
     text-decoration: var(--lr-button-link-text-decoration, underline);
-    text-underline-offset: var(--lr-size-0-15rem);
+    text-underline-offset: var(--lr-button-link-underline-offset, var(--lr-size-0-15rem));
     /* --lr-button-shadow paints on [part~='base'] regardless of appearance, so a shadow set for an
        elevated button elsewhere on the page would otherwise still render behind this zero-chrome
        inline link. A true inline link never has a box to elevate. */
@@ -529,6 +530,11 @@ export const styles = css`
 
   ${forcedColorsPart('[part~="base"]:not(:disabled, [aria-disabled="true"]):hover:not(:focus-visible)')}
   @media (forced-colors: active) {
+    :host([appearance="link"]) [part~="base"]:not(:disabled, [aria-disabled="true"]):hover,
+    :host([appearance="link"]) [part~="base"]:not(:disabled, [aria-disabled="true"]):active {
+      background-color: Highlight;
+      color: HighlightText;
+    }
     [part~="base"]:not(:disabled, [aria-disabled="true"]):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
     }

@@ -235,7 +235,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Enweghị akwụkwọ nọ n’ahịrị',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'A na-egosi omume {count} n’ime {total} maka {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Nwaa okwu ọchụchọ ma ọ bụ nzacha ọzọ.',
   groundingSummaryEvidenceSpan: 'Mkpụrụedemede {start}–{end}',
   knowledgeBaseDocumentCount: 'Etinyela {count} na ndepụta',

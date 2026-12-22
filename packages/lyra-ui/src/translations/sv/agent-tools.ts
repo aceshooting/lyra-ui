@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktiv app',
   mcpAppUnavailable: 'Den interaktiva appen kunde inte läsas in.',
   mcpAppLoading: 'Läser in interaktiv app…',
-  taskListLabel: 'Uppgifter',
   taskListCompletedOfTotal: '{completed} av {total} slutförda',
   taskListStepStartedAnnounce: 'Steget har startat: {label}',
   taskListStepCompletedAnnounce: 'Steget har slutförts: {label}',

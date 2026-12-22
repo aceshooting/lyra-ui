@@ -1093,3 +1093,17 @@ it('skips groups and shortcodes whose length cannot be read and keeps the rest',
   const shown = [...el.shadowRoot!.querySelectorAll('[part="emoji"]')].map((node) => node.textContent!.trim());
   expect(shown).to.deep.equal(['\u{1F600}']);
 });
+
+it('reverts rejected search input when disabled by a fieldset in the same task', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(html`
+    <fieldset><lr-emoji-picker .groups=${groups}></lr-emoji-picker></fieldset>
+  `);
+  const el = fieldset.querySelector<LyraEmojiPicker>('lr-emoji-picker')!;
+  await el.updateComplete;
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
+  fieldset.disabled = true;
+  search.value = 'smile';
+  search.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(search.value).to.equal('');
+});

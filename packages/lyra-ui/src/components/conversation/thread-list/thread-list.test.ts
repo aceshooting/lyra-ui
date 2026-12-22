@@ -444,3 +444,64 @@ it("restores a removed slotted child and marks its replacement as a list item", 
   expect(first.hasAttribute("role")).to.be.false;
   expect(replacement.getAttribute("role")).to.equal("listitem");
 });
+
+it('suppresses automatic group-collapse commit when a request listener writes back collapsedGroupIds without preventDefault', async () => {
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list
+      grouping="custom"
+      .groupBy=${() => 'team'}
+      .threads=${[{ id: 't1', title: 'Alpha' }]}
+    ></lr-thread-list>
+  `);
+  await el.updateComplete;
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as unknown as {
+    updateComplete: Promise<boolean>;
+    shadowRoot: ShadowRoot;
+  };
+  await list.updateComplete;
+  const toggle = list.shadowRoot.querySelector<HTMLButtonElement>('[part="group-toggle"]')!;
+  const settled: string[] = [];
+  el.addEventListener('lr-group-toggle', (event) => settled.push(event.detail.groupId));
+  el.addEventListener('lr-group-toggle-request', () => {
+    // Reassign the current array value without calling preventDefault().
+    el.collapsedGroupIds = el.collapsedGroupIds;
+  });
+
+  toggle.click();
+  await el.updateComplete;
+  expect(el.collapsedGroupIds).to.deep.equal([]);
+  expect(settled).to.deep.equal([]);
+});
+
+it('suppresses automatic source-page commit when a request listener writes back sourcePage without preventDefault', async () => {
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list
+      grouping="none"
+      source-page-size="1"
+      .dataSource=${{
+        revision: 1,
+        query: async ({ page }: { page: number }) => ({
+          total: 2,
+          rows: [{ key: `t${page}`, order: page, value: { id: `t${page}`, title: `Thread ${page}` } }],
+          groups: [],
+        }),
+        lookup: async (keys: readonly string[]) =>
+          keys.map((key, index) => ({ key, order: index, value: { id: key, title: `Thread ${key}` } })),
+        locate: async () => null,
+      }}
+    ></lr-thread-list>
+  `);
+  await waitUntil(() => el.sourceTotal === 2);
+  await el.updateComplete;
+  const pager = el.shadowRoot!.querySelector<HTMLElement>('[part="source-pagination"]')!;
+  const settled: number[] = [];
+  el.addEventListener('lr-source-page-change', (event) => settled.push(event.detail.page));
+  el.addEventListener('lr-source-page-change-request', () => {
+    el.sourcePage = el.sourcePage;
+  });
+
+  pager.dispatchEvent(new CustomEvent('lr-page-change', { bubbles: true, composed: true, detail: { page: 2 } }));
+  await el.updateComplete;
+  expect(el.sourcePage).to.equal(0);
+  expect(settled).to.deep.equal([]);
+});

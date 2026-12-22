@@ -28,6 +28,14 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   while preserving event identity. A localized `limit` part discloses omitted input in all views; provide a smaller date range to include other events. Changed loss notices are
   announced politely after mount. Assign a new array to update; mutating an array and assigning it again does not.
 - `value: string = ''` — the selected ISO date
+- `min: string = ''` (reflected) — earliest navigable and selectable ISO `YYYY-MM-DD` date. Blank,
+  unparseable, or reversed bounds (`min > max`) leave the lower limit unset. Days before `min`
+  carry `aria-disabled="true"` and cannot be selected; previous-month/year and out-of-range
+  year-view month buttons disable once no earlier in-range day exists; keyboard navigation clamps
+  to `[min, max]`.
+- `max: string = ''` (reflected) — latest navigable and selectable ISO `YYYY-MM-DD` date, with the
+  symmetric upper-bound behavior on days, navigation buttons, year-view month buttons, and keyboard
+  navigation.
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month in month and agenda views, and the displayed Gregorian year in year view. An unparseable
   value falls back to the current month. When it is unset, server-rendered markup hydrates on the
@@ -43,6 +51,10 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   heading and navigation, so the period is not shown twice. The calendar section keeps its
   accessible name and each grid keeps its month name. Focus inside the removed header moves to the
   roving day.
+- `withoutDayNumber: boolean = false` (reflected as `without-day-number`) omits the visible
+  `[part="date"]` day-of-month number inside each day cell while keeping the visually hidden full
+  date so assistive technology retains the complete accessible name. Useful when `dayContent`
+  renders a custom day layout.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
   agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
   responsive layout. Foreign tokens normalize and reflect to `month`.

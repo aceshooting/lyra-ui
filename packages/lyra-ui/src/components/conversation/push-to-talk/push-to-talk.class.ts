@@ -227,6 +227,9 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   /** Hides the elapsed timer and stops sampling it. Changes take effect immediately while
    *  recording. */
   @property({ type: Boolean, attribute: 'without-timer' }) withoutTimer = false;
+  /** Hides the visible status line below the trigger (`requesting`/`denied`/`error`/unsupported);
+   *  screen-reader announcements through the internal live region continue unchanged. */
+  @property({ type: Boolean, attribute: 'without-status' }) withoutStatus = false;
 
   /** Disables capture, cancelling a take in progress and blocking new ones. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -1110,7 +1113,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
           ? html`<span part="pulse" aria-hidden="true" inert><slot name="recording-icon">${pulseGlyph()}</slot></span>`
           : nothing}
       </button>
-      ${status ? html`<span part="status">${status}</span>` : nothing}
+      ${status && !this.withoutStatus ? html`<span part="status">${status}</span>` : nothing}
       ${recording && !this.withoutTimer
         ? html`<span part="timer" aria-hidden="true">${this.formatElapsed(this.elapsedMs)}</span>`
         : nothing}

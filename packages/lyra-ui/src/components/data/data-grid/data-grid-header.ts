@@ -270,6 +270,7 @@ export class DataGridHeader<Row> {
         positioning-strategy="fixed"
         aria-label=${label}
         stay-open-on-select
+        .strings=${this.host.strings}
         .open=${this.settings.chooserOpen}
         @lr-show=${(event: Event) => {
           event.stopPropagation();
@@ -313,6 +314,7 @@ export class DataGridHeader<Row> {
     return html`
       <div role="columnheader" aria-colindex="1">
         ${this.host.selectionMode === 'multiple'
+          // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
           ? html`
               <input
                 part="select-all-checkbox"
@@ -405,6 +407,7 @@ export class DataGridHeader<Row> {
                   : nothing}
                 ${column.hideable === false
                   ? nothing
+                  // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
                   : html`
                       <label data-column-visibility>
                         <input

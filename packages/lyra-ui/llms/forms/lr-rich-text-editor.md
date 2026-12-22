@@ -2,9 +2,9 @@
 
 Experimental. A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
 rich counterpart of `<lr-textarea>` and `<lr-markdown-editor>` for comments, descriptions and short
-documents. It is not a document editor: colours, fonts, alignment, tables and embeds are out of scope,
-and its value never carries a `style` attribute. For DOCX documents use `lr-docx-editor` from
-`@aceshooting/lyra-docs`.
+documents. It is not a document editor: colours, fonts, alignment and embeds are out of scope,
+and its value never carries a `style` attribute. Semantic task lists (`task-list`) and tables (`table`)
+are opt-in. For DOCX documents use `lr-docx-editor` from `@aceshooting/lyra-docs`.
 
 **Optional peers.** Editing runs on ProseMirror, loaded on first connection: install
 `prosemirror-model`, `prosemirror-state`, `prosemirror-view`, `prosemirror-commands`,
@@ -16,7 +16,9 @@ submits the value unchanged. There is no unsanitized editing mode.
 
 **Value.** The canonical HTML the editor serializes, using only `p`, `h1`–`h6`, `blockquote`, `ul`,
 `ol`, `li`, `pre`, `code`, `hr`, `br`, `img`, `strong`, `em`, `u`, `s`, `a` and the attributes `href`,
-`target`, `rel`, `start`, `src` and `alt`. An empty document is `''`. Every `value` write, paste, drop
+`target`, `rel`, `start`, `src` and `alt` (plus `ul[data-type="task-list"]` and `li[data-checked]` when
+`task-list` is set, and `table`, `tbody`, `tr`, `th`, `td` with `colspan`/`rowspan` when `table` is
+set). An empty document is `''`. Every `value` write, paste, drop
 and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
 again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
 `h1` outside `heading-levels` moves to the nearest offered level). A write that changes the content
@@ -33,12 +35,14 @@ a stored value.
 | `name`, `value`, `required`, `disabled` | | Form participation, as for `<lr-textarea>`. `value` is the initial and reset value. |
 | `rows` | `6` | Minimum block size of the content, in lines. |
 | `resize` | `'auto'` | `'auto'` grows with the content up to `--lr-rich-text-editor-max-block-size`; `'vertical'` adds a resize handle; `'none'` keeps the size. |
-| `actions` | `'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo'` | Toolbar actions in display order. Also available: `strikethrough`, `code-block`, `horizontal-rule`. An empty list hides the toolbar. |
+| `actions` | `'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo'` | Toolbar actions in display order. Also available: `strikethrough`, `code-block`, `horizontal-rule`, plus `task-list` (when `task-list` is set) and `table` (when `table` is set). When `actions` is at its default, setting `task-list` or `table` adds its toolbar button automatically. An empty list hides the toolbar. |
+| `task-list` | `false` | Opt-in semantic task lists (`<ul data-type="task-list"><li data-checked="true\|false">`), checkbox toggle, `[ ] ` / `[x] ` input rules, `Mod+Enter` item toggle, and `task-list` toolbar action. |
+| `table` | `false` | Opt-in semantic tables (`<table><tbody><tr><th>/<td>`), `Tab`/`Shift+Tab` cell navigation (appending a row at the last cell), and `table` insert/row/column/header/delete operations. |
 | `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
 | `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
 | `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |
 | `label`, `hint`, `error-text`, `label-display`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>`. |
-| `minlength`, `maxlength` | | Limits on the plain text from `getText()` (`tooShort`/`tooLong`). An image alone satisfies `required`. |
+| `minlength`, `maxlength` | | Limits on the plain text from `getText()` (`tooShort`/`tooLong`, using localized `inputTooShort`/`inputTooLong` messages). An image alone satisfies `required`. |
 | `images` | `'none'` | `'remote'` keeps images whose source is an absolute `https:` URL; `data:` and `blob:` never pass. Pasted and dropped files are never inserted. |
 | `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
 | `link-rel` | `''` | Author `rel` tokens; `opener` is stripped and `noopener noreferrer` is always added while a target is set. |
@@ -49,25 +53,28 @@ a stored value.
 | `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
 
 Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `errorText`, `withLabel`,
-`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `inputRules`, `accessibleLabel`, `customError`.
+`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `inputRules`, `taskList`, `accessibleLabel`, `customError`.
 `defaultValue` is the reset value (the `value` attribute).
 
 `appearance`, `size`, `pill`, `label-placement`, a character count and `debounce` are not offered.
 
 **Keyboard.** `Mod` is Ctrl, or Command on Apple platforms. Bold `Mod+B`, italic `Mod+I`, underline
 `Mod+U`, strikethrough `Mod+Shift+X`, code `Mod+E`, link `Mod+K`, quote `Mod+Shift+.`, bulleted list
-`Mod+Shift+8`, numbered list `Mod+Shift+7`, code block `Mod+Alt+C`, clear formatting `Mod+\`, undo
+`Mod+Shift+8`, numbered list `Mod+Shift+7`, task list `Mod+Shift+9` (when `task-list` is set), code block `Mod+Alt+C`, clear formatting `Mod+\`, undo
 `Mod+Z`, redo `Mod+Shift+Z` (also `Ctrl+Y` outside Apple platforms). Chords act only for offered
-actions, except undo and redo. `Shift+Enter` inserts a line break; `Tab`/`Shift+Tab` indent and
-outdent inside a list item and otherwise move focus as usual; `Alt+F10` moves focus to the toolbar.
+actions, except undo and redo. `Shift+Enter` inserts a line break; `Mod+Enter` toggles the active
+task item's checked state when `task-list` is set; `Tab`/`Shift+Tab` indent and
+outdent inside a list or task item, move between table cells when `table` is set (appending a row at
+the end of a table), and otherwise move focus as usual; `Alt+F10` moves focus to the toolbar.
 The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End move between its
 buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling, hiding or enabling a
 slotted item moves the tab stop with it. Links never navigate on click;
 `Mod+click` opens one in a new tab without an opener.
 
-**Methods:** `applyFormat(action, { level?, href? })` (returns whether it edited; dispatches a
-cancelable `beforeinput` first; `link` without `href` opens the inline link editor),
-`isFormatActive(action)`, `canApplyFormat(action)`, `insertContent(content, { as?: 'text' | 'html' })`,
+**Methods:** `applyFormat(action, { level?, href?, rows?, columns?, headerRow?, operation? })` (returns whether it edited; dispatches a
+cancelable `beforeinput` first; `link` without `href` opens the inline link editor; `table` accepts
+`operation`: `'insert' | 'add-row-before' | 'add-row-after' | 'delete-row' | 'add-column-before' | 'add-column-after' | 'delete-column' | 'toggle-header-row' | 'delete-table'`),
+`isFormatActive(action)`, `canApplyFormat(action, options?)`, `insertContent(content, { as?: 'text' | 'html' })`,
 `getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `caretRect()`,
 `replaceBeforeCaret(length, text)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
 `reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`

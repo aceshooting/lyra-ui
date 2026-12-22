@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -7,13 +8,16 @@ export const styles = css`
   }
   [part='base'] {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: var(--lr-chip-group-wrap, var(--_lr-chip-group-wrap, wrap));
     align-items: center;
     /* Falls back straight to the design token, not a private intermediate -- this file declares
        no other :host-level privates, so there is nothing else for a private custom property to
        stay consistent with (see --lr-chip-group-overflow-expanded-color below for the same
        shape). Unset, this renders byte-identical to the previously-hardcoded value. */
     gap: var(--lr-chip-group-gap, var(--lr-space-xs));
+  }
+  :host([wrap='nowrap']) [part='base'] {
+    --_lr-chip-group-wrap: nowrap;
   }
   /* The overflow collapse writes a COMPONENT-OWNED 'hidden' on slotted children
      (setManagedHidden()), so the UA's normal-weight '[hidden] { display: none }' is not enough:
@@ -82,4 +86,5 @@ export const styles = css`
       transition: none !important;
     }
   }
+  ${forcedColorsInteractiveOutline("[part='overflow-indicator']")}
 `;

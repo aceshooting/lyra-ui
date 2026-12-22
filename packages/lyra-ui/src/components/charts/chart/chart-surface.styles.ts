@@ -1,5 +1,6 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { activeFill, focusRing, focusRingOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
@@ -63,6 +64,7 @@ export const chartDataTableStyles = css`
   [part='data-table-toggle']:focus-visible {
     ${focusRing}
   }
+  ${forcedColorsInteractiveOutline("[part='data-table-toggle']")}
 `;
 
 export const chartLegendButtonStyles = css`
@@ -108,6 +110,7 @@ export const chartLegendButtonStyles = css`
     text-decoration-line: line-through;
     text-decoration-thickness: var(--lr-border-width-medium);
   }
+  ${forcedColorsInteractiveOutline("[part~='legend-item']")}
 `;
 
 export const chartSurfaceStyles = css`
@@ -119,6 +122,7 @@ export const chartSurfaceStyles = css`
     justify-content: var(--lr-chart-legend-justify, normal);
     min-inline-size: 0;
     max-inline-size: 100%;
+    margin-block-start: var(--lr-chart-legend-margin-block-start, 0);
     padding-block: var(--lr-chart-legend-padding, var(--lr-space-xs));
     font-size: var(--lr-chart-legend-font-size, inherit);
   }
@@ -177,7 +181,7 @@ export const chartSurfaceStyles = css`
     ${iconHitTarget}
     transition: outline-color var(--lr-transition-fast);
   }
-  [part='canvas']:hover {
+  [part='canvas']:where(:not([data-non-interactive])):hover {
     outline: var(--lr-chart-canvas-hover-outline-width, var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))) solid
       var(
         --lr-chart-canvas-hover-outline-color,
@@ -185,7 +189,7 @@ export const chartSurfaceStyles = css`
       );
     ${focusRingOffset}
   }
-  [part='canvas']:active {
+  [part='canvas']:where(:not([data-non-interactive])):active {
     outline-color: ${activeFill('var(--lr-chart-canvas-hover-outline-color, var(--lr-theme-scroll-region-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border))))')};
   }
   [part='canvas']:focus-visible {

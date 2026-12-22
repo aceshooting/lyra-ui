@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 2 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 2 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -187,7 +187,9 @@ parent; set `lr-context-menu { display: block }` to get a box.
 `--lr-overlay-radius` (`var(--lr-radius-container)`), `--lr-overlay-shadow-anchored` (`var(--lr-shadow-m)`),
 `--lr-overlay-max-inline-size` (`var(--lr-size-20rem)`), `--lr-context-menu-min-inline-size`
 (the menu's minimum inline size, capped by the available space; it wins over the shared
-`--lr-overlay-min-inline-size`, default `0px`, which it falls back to while unset), and
+`--lr-overlay-min-inline-size`, default `0px`, which it falls back to while unset),
+`--lr-context-menu-color` (default `inherit` — text colour of the positioned menu popup),
+`--lr-context-menu-font-family` (default `inherit` — font family of the positioned menu popup), and
 `--show-duration` / `--hide-duration` (`var(--lr-transition-fast)`). Row styling uses the `--lr-menu-item-*` properties on your rows.
 The popup always uses fixed positioning (the anchor is a viewport point), so the cascading
 `--lr-positioning-strategy` is not consulted. Like `lr-dropdown`, it is promoted to the top layer

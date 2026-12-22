@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { nativeSearchStyles } from '../../../internal/native-search.styles.js';
 import { activeFill, disabledControl, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -117,4 +118,5 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     text-align: center;
   }
+  ${forcedColorsInteractiveOutline("[part='item']:not([aria-disabled='true'])")}
 `;

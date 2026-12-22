@@ -1,5 +1,6 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import '../../../translations/de/data.js';
 import '../../../translations/de/forms.js';
@@ -549,5 +550,180 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
       () => el.shadowRoot!.activeElement?.getAttribute('part') === 'add-button',
       'focus did not fall back to add-button when all rows vanished',
     );
+  });
+
+  it('suppresses follow-up add/remove events, announcements, and focus theft when an lr-input listener reverts value', async () => {
+    const initial: ConditionBuilderValue = {
+      combinator: 'and',
+      conditions: [
+        { id: 'a', field: 'name', operator: 'eq', value: 'alpha' },
+        { id: 'b', field: 'name', operator: 'eq', value: 'beta' },
+      ],
+    };
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder .fields=${FIELDS} .value=${initial}></lr-condition-builder>
+    `);
+    await el.updateComplete;
+
+    let added = 0;
+    let removed = 0;
+    el.addEventListener('lr-input', () => { el.value = initial; });
+    el.addEventListener('lr-add-condition', () => { added += 1; });
+    el.addEventListener('lr-remove-condition', () => { removed += 1; });
+
+    const beforeAnnouncements = sinkTexts('polite').length;
+    const removeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="a"] [part="remove-button"]')!;
+    await focusByKeyboard(removeButton);
+    removeButton.click();
+    await el.updateComplete;
+    expect(removed).to.equal(0);
+    expect(sinkTexts('polite').length).to.equal(beforeAnnouncements);
+    expect(el.shadowRoot!.activeElement === removeButton).to.equal(true);
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-button"]')!.click();
+    await el.updateComplete;
+    expect(added).to.equal(0);
+    expect(sinkTexts('polite').length).to.equal(beforeAnnouncements);
+    expect(el.value.conditions.map((c) => c.id)).to.deep.equal(['a', 'b']);
+  });
+
+  it('supports bounded nested condition groups while preserving flat value compatibility and accessibility', async () => {
+    const flat = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder
+        .fields=${FIELDS}
+        .value=${{
+          combinator: 'and',
+          conditions: [{ id: 'f1', field: 'name', operator: 'eq', value: 'Ada' }],
+        }}
+      ></lr-condition-builder>
+    `);
+    expect('groups' in flat.value).to.equal(false);
+
+    const nestedValue: ConditionBuilderValue = {
+      combinator: 'or',
+      conditions: [],
+      groups: [
+        {
+          id: 'g1',
+          combinator: 'and',
+          conditions: [
+            { id: 'c1', field: 'name', operator: 'eq', value: 'Ada' },
+            { id: 'c2', field: 'age', operator: 'gt', value: 20 },
+          ],
+        },
+        {
+          id: 'g2',
+          combinator: 'and',
+          conditions: [
+            { id: 'c3', field: 'name', operator: 'contains', value: 'Grace' },
+            { id: 'c4', field: 'age', operator: 'lt', value: 90 },
+          ],
+        },
+      ],
+    };
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder
+        .fields=${FIELDS}
+        .value=${nestedValue}
+        .strings=${{
+          queryBuilderAddGroup: 'Add clause group',
+          queryBuilderRemoveGroup: 'Delete clause group',
+          queryBuilderGroupLabel: 'Clause group',
+        }}
+      ></lr-condition-builder>
+    `);
+    await el.updateComplete;
+
+    expect(el.maxDepth).to.equal(3);
+    expect(el.value.combinator).to.equal('or');
+    expect(el.value.groups?.length).to.equal(2);
+    expect(el.value.groups?.[0]?.conditions.length).to.equal(2);
+    expect(el.value.groups?.[1]?.conditions.length).to.equal(2);
+    expect(el.shadowRoot!.querySelectorAll('[part="group"]').length).to.equal(2);
+    expect(el.shadowRoot!.querySelector('[part="add-group-button"]')?.textContent?.trim()).to.equal('Add clause group');
+    expect(el.shadowRoot!.querySelector('[part="remove-group-button"]')?.getAttribute('aria-label')).to.equal('Delete clause group');
+    await expect(el).to.be.accessible();
+
+    // Add a condition inside an existing group and add a nested subgroup.
+    el.addCondition('g1');
+    await el.updateComplete;
+    expect(el.value.groups?.[0]?.conditions.length).to.equal(3);
+
+    el.addGroup('g1');
+    await el.updateComplete;
+    const childGroup = el.value.groups?.[0]?.groups?.[0];
+    expect(childGroup !== undefined).to.equal(true);
+    expect(el.value.groups?.[0]?.groups?.length).to.equal(1);
+
+    // Validation traverses nested groups.
+    el.value = {
+      ...el.value,
+      groups: (el.value.groups ?? []).map((group) =>
+        group.id === 'g1'
+          ? {
+              ...group,
+              groups: (group.groups ?? []).map((sub) =>
+                sub.id === childGroup!.id
+                  ? {
+                      ...sub,
+                      conditions: [...sub.conditions, { id: 'bad-nested', field: 'missing_field', operator: 'eq', value: 'x' }],
+                    }
+                  : sub,
+              ),
+            }
+          : group,
+      ),
+    };
+    await el.updateComplete;
+    expect(el.validationIssues.some((issue) => issue.conditionId === 'bad-nested')).to.equal(true);
+    expect(el.reportValidity()).to.equal(false);
+
+    // Removing a group drops it and keeps focus inside the builder.
+    const removeGroupBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-group-id="g2"] > [part="group-header"] [part="remove-group-button"]')!;
+    await focusByKeyboard(removeGroupBtn);
+    removeGroupBtn.click();
+    await el.updateComplete;
+    expect(el.value.groups?.map((g) => g.id)).to.deep.equal(['g1']);
+
+    // Depth clamping: max-depth="0" disables nested groups and flattens/omits groups cleanly.
+    el.maxDepth = 0;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="add-group-button"]').length).to.equal(0);
+    el.addGroup();
+    await el.updateComplete;
+    expect('groups' in el.value).to.equal(false);
+
+    // Max bound is capped at 6.
+    el.maxDepth = 99;
+    expect(el.maxDepth).to.equal(6);
+  });
+
+  it('keeps nested group borders visible under forced colors', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await fixture<LyraConditionBuilder>(html`
+        <lr-condition-builder
+          .fields=${FIELDS}
+          .value=${{
+            combinator: 'or',
+            conditions: [],
+            groups: [
+              {
+                id: 'g1',
+                combinator: 'and',
+                conditions: [{ id: 'c1', field: 'name', operator: 'eq', value: 'Ada' }],
+              },
+            ],
+          }}
+        ></lr-condition-builder>
+      `);
+      await el.updateComplete;
+      const group = el.shadowRoot!.querySelector<HTMLElement>('[part="group"]')!;
+      expect(getComputedStyle(group).borderTopStyle).to.equal('solid');
+      expect(Number.parseFloat(getComputedStyle(group).borderTopWidth)).to.be.greaterThan(0);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

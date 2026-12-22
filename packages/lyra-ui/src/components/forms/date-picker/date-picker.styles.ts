@@ -583,9 +583,21 @@ export const styles = css`
       outline-style: dashed;
     }
     [part~="day-selected"],
-    [part~="view-item-selected"] {
+    [part~="day-range-start"],
+    [part~="day-range-end"],
+    [part~="view-item-selected"],
+    [part~="day-selected"]:hover:not(:disabled),
+    [part~="day-selected"]:active:not(:disabled),
+    [part~="day-range-start"]:hover:not(:disabled),
+    [part~="day-range-start"]:active:not(:disabled),
+    [part~="day-range-end"]:hover:not(:disabled),
+    [part~="day-range-end"]:active:not(:disabled),
+    [part~="view-item-selected"]:hover:not(:disabled),
+    [part~="view-item-selected"]:active:not(:disabled) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      background-image: none;
       color: HighlightText;
-      background: Highlight;
     }
     :where([part~="day-selected"], [part~="view-item-selected"]):not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
@@ -598,9 +610,12 @@ export const styles = css`
       color: GrayText;
       forced-color-adjust: none;
     }
-    [part~="preset-button"][data-active] {
+    [part~="preset-button"][data-active],
+    [part~="preset-button"][data-active]:hover:not(:disabled),
+    [part~="preset-button"][data-active]:active:not(:disabled) {
       forced-color-adjust: none;
-      background: Highlight;
+      background-color: Highlight;
+      background-image: none;
       color: HighlightText;
     }
   }

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'ಇಂಟರ್ಯಾಕ್ಟಿವ್ ಆ್ಯಪ್',
   mcpAppUnavailable: 'ಈ ಇಂಟರ್ಯಾಕ್ಟಿವ್ ಆ್ಯಪ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   mcpAppLoading: 'ಇಂಟರ್ಯಾಕ್ಟಿವ್ ಆ್ಯಪ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
-  taskListLabel: 'ಕಾರ್ಯಗಳು',
   taskListCompletedOfTotal: 'ಒಟ್ಟು {total}ರಲ್ಲಿ {completed} ಪೂರ್ಣಗೊಂಡಿವೆ',
   taskListStepStartedAnnounce: 'ಹಂತ ಪ್ರಾರಂಭವಾಗಿದೆ: {label}',
   taskListStepCompletedAnnounce: 'ಹಂತ ಪೂರ್ಣಗೊಂಡಿದೆ: {label}',

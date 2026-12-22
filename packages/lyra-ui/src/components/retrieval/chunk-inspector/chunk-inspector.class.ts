@@ -15,7 +15,7 @@ import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { normalizeSize, type LyraSize } from '../../../internal/variants.js';
+import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import {
   finiteCount,
@@ -116,12 +116,6 @@ const EMPTY_EXPANDED_IDS: readonly string[] = Object.freeze([]);
 export type ChunkInspectorSort = 'score' | 'none';
 
 const CHUNK_INSPECTOR_SORT = literalSetConverter<ChunkInspectorSort>(['score', 'none'], 'score');
-
-/** Whether a `size` sits on the dense tier uses for dense rendering. */
-function isDenseSize(size: LyraSize): boolean {
-  const step = normalizeSize(size);
-  return step === 's' || step === 'xs' || step === '2xs';
-}
 
 /**
  * `<lr-chunk-inspector>` — a ranked retrieved-chunks list: relevance score bars with tier tones,
@@ -235,12 +229,22 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
   /** Row count above which rendering switches to the internal virtual list. */
   @property({ converter: blankNumberConverter(50), attribute: 'virtualize-at' }) virtualizeAt = 50;
+  private _size: LyraSize = 'm';
   /**
    * Row density on the shared size scale. `s` (and the smaller `xs`/`2xs`) renders dense rows:
    * title, score bar and open button only, without the text preview and its toggle. `m` (the
    * default) and larger render the full rows.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   /** Ids of the chunks whose text is expanded. The inspector updates its own copy on toggle, then
    *  emits `lr-toggle`; reassign to control. */
   @property({ attribute: false }) expandedChunkIds: readonly string[] = [];

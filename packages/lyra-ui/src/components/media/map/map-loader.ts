@@ -312,7 +312,7 @@ const importMaplibre = (): Promise<unknown> => import('maplibre-gl').then(source
   }),
 );
 
-const maplibreLoader = createMapEngineLoader('maplibre-gl', importMaplibre, isMaplibreModule, missingMaplibreCapability);
+const maplibreLoader = /* @__PURE__ */ createMapEngineLoader('maplibre-gl', importMaplibre, isMaplibreModule, missingMaplibreCapability);
 
 /** Loads and validates the MapLibre capabilities consumed by `<lr-map>`. @internal */
 export const loadMaplibreModule = maplibreLoader.loadWith;
@@ -343,7 +343,7 @@ const importModularMap = (): Promise<unknown> => import('@aceshooting/lyra-map')
   }),
 );
 
-const modularLoader = createMapEngineLoader('@aceshooting/lyra-map', importModularMap, isModularMapModule,
+const modularLoader = /* @__PURE__ */ createMapEngineLoader('@aceshooting/lyra-map', importModularMap, isModularMapModule,
   candidate => missingMaplibreCapability(candidate) ?? 'Map.prototype.prepareFeatures');
 
 /** Loads and validates the optional modular engine without substituting a canonical engine. @internal */

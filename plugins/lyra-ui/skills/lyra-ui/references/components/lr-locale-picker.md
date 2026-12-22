@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 46 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -22,7 +22,9 @@ The locale search field uses native first-strong text direction when populated. 
 
 `--lr-locale-picker-listbox-min-inline-size` (default `var(--lr-size-12rem)`) is the options
 popover's minimum inline size, still capped by the viewport, the space beside the trigger and the
-popover's `28rem` maximum.
+popover's `28rem` maximum. Additional chrome custom properties: `--lr-locale-picker-color`,
+`--lr-locale-picker-font-family`, `--lr-locale-picker-shadow`, `--lr-locale-picker-listbox-bg`,
+`--lr-locale-picker-listbox-border-color`, and `--lr-locale-picker-listbox-padding`.
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
 (default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch-font-floor).

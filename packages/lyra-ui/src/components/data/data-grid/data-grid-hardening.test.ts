@@ -1,4 +1,6 @@
 import { expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridColumn, DataGridState } from './data-grid-types.js';
@@ -248,5 +250,89 @@ describe('data-grid disclosure relationships', () => {
     const panelId = filterButton.getAttribute('aria-controls');
     expect(panelId !== null && element.shadowRoot!.getElementById(panelId)?.getAttribute('part')).to.equal('filter-panel');
     await waitUntil(() => !menuButton.hasAttribute('aria-controls'));
+  });
+});
+
+describe('data-grid reflected closed-set attribute normalization', () => {
+  it('restores defaults and repairs invalid appearance, size, and selectable attributes and writes', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="Normalized" appearance="plain" size="l" selectable="bogus" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
+
+    element.removeAttribute('appearance');
+    element.removeAttribute('size');
+    await element.updateComplete;
+    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', null]);
+    expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', null]);
+
+    element.setAttribute('appearance', 'bogus');
+    element.setAttribute('size', '2xs');
+    element.setAttribute('selectable', 'bogus');
+    await element.updateComplete;
+    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', 'm']);
+    expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
+
+    // Supported WA size aliases remain accepted.
+    element.setAttribute('size', 'small');
+    await element.updateComplete;
+    expect([element.size, element.getAttribute('size')]).to.deep.equal(['small', 'small']);
+
+    element.appearance = 'plain';
+    await element.updateComplete;
+    (element as unknown as { appearance: string }).appearance = 'invalid';
+    (element as unknown as { size: string }).size = '2xs';
+    (element as unknown as { selectable: string }).selectable = 'bogus';
+    await element.updateComplete;
+    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', 'm']);
+    expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
+  });
+
+  it('skips synchronous body-width reads on pure virtual scroll frames once initialized', async () => {
+    const many = Array.from({ length: 200 }, (_, id) => ({ id, name: `Row ${id}`, team: 'Core', score: id }));
+    const element = await dataGrid(html`
+      <lr-data-grid label="Scroll cache" style="--row-height: 40px; --max-height: 160px" .columns=${columns} .data=${many}></lr-data-grid>
+    `);
+    const viewport = (element as unknown as { viewport: { syncMeasuredBodyWidth(): void } }).viewport;
+    const original = viewport.syncMeasuredBodyWidth;
+    let syncCalls = 0;
+    viewport.syncMeasuredBodyWidth = function (...args) {
+      syncCalls += 1;
+      return original.apply(this, args);
+    };
+    try {
+      const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      body.scrollTop = 400;
+      body.dispatchEvent(new Event('scroll'));
+      await element.updateComplete;
+      expect(syncCalls).to.equal(0);
+    } finally {
+      viewport.syncMeasuredBodyWidth = original;
+    }
+  });
+
+  it('shows forced-colors hover and active outlines on sortable headers and toolbar controls', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const element = await dataGrid(html`
+        <lr-data-grid label="Forced colors" with-search .searchTerm=${'Ada'} .columns=${columns} .data=${rows}></lr-data-grid>
+      `);
+      const sortableHeader = header(element, 'name');
+      await hoverUntilMatched(sortableHeader, 'sortable header did not enter :hover');
+      const hoverWidth = Number.parseFloat(getComputedStyle(sortableHeader).outlineWidth);
+      expect(getComputedStyle(sortableHeader).outlineStyle).to.equal('solid');
+      expect(hoverWidth).to.be.greaterThan(0);
+
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => sortableHeader.matches(':active'));
+      expect(Number.parseFloat(getComputedStyle(sortableHeader).outlineWidth)).to.be.greaterThan(hoverWidth);
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

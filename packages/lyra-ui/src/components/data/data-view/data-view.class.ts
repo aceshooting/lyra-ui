@@ -20,7 +20,7 @@ import { containShadowChildEvents } from '../../../internal/child-event-containm
 import { exportDelimiterConverter } from '../../../internal/export-text-converters.js';
 import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
 import { downloadUrl } from '../../../internal/download.js';
-import { callerFormatterText } from '../../../internal/chart-number-format.js';
+import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -727,14 +727,18 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return this.chartInputFor;
   }
 
-  private chartFormatterFor?: { column: LyraDataViewColumn; formatter: LyraChartFormatter | undefined };
+  private chartFormatterFor?: { column: LyraDataViewColumn; locale: string; formatter: LyraChartFormatter | undefined };
 
   private chartFormatter(column: LyraDataViewColumn): LyraChartFormatter | undefined {
-    if (this.chartFormatterFor?.column !== column) {
+    const locale = this.effectiveLocale;
+    if (this.chartFormatterFor?.column !== column || this.chartFormatterFor.locale !== locale) {
       const format = column.format;
       this.chartFormatterFor = {
         column,
-        formatter: format ? (context) => callerFormatterText(format, context.value) ?? String(context.value) : undefined,
+        locale,
+        formatter: format
+          ? (context) => callerFormatterText(format, context.value) ?? formatChartValue(context.value, locale)
+          : undefined,
       };
     }
     return this.chartFormatterFor.formatter;

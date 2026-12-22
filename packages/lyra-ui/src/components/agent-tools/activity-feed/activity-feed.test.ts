@@ -426,3 +426,34 @@ it('does not add a second scroll region around the virtual list', async () => {
   const list = el.shadowRoot!.querySelector<HTMLElement>('lr-virtual-list')!;
   expect(list.getBoundingClientRect().height, `list ${list.offsetHeight} body ${body.clientHeight}/${body.scrollHeight}`).to.be.at.most(body.clientHeight);
 });
+
+it('preserves an explicit follow=false assigned in the same update as expanding or entering live mode', async () => {
+  const el = await fixture<LyraActivityFeed>(html`
+    <lr-activity-feed mode="post-hoc" style="--lr-activity-feed-max-height: 120px" .entries=${makeEntries(20)}></lr-activity-feed>
+  `);
+  el.expanded = true;
+  el.mode = 'live';
+  el.follow = false;
+  await el.updateComplete;
+  expect(el.follow).to.equal(false);
+  expect(el.getAttribute('follow')).to.equal('false');
+});
+
+it('normalizes invalid or removed reflected size and frame attributes on lr-activity-feed', async () => {
+  const el = await fixture<LyraActivityFeed>(html`
+    <lr-activity-feed size="bogus" frame="bogus"></lr-activity-feed>
+  `);
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  expect(el.frame).to.equal('card');
+  expect(el.getAttribute('frame')).to.equal('card');
+
+  el.size = 's';
+  el.frame = 'plain';
+  await el.updateComplete;
+  el.removeAttribute('size');
+  el.removeAttribute('frame');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.frame).to.equal('card');
+});

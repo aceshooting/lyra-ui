@@ -2,6 +2,7 @@ import { nothing, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { semanticVariantConverter } from '../../../internal/semantic-variant.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import {
   formatProgressPercent,
@@ -15,6 +16,8 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 
 /** The library's one semantic-tone vocabulary. */
 export type LyraProgressVariant = LyraVariant;
+
+const PROGRESS_VARIANT = semanticVariantConverter('brand');
 
 /** Properties whose changes leave the slotted label's content and exposure as they were, so the
  *  label observer can keep its binding across the frequent value ticks of a running task. */
@@ -32,9 +35,21 @@ export abstract class LyraProgressBase extends LyraElement {
   @property({ converter: blankNumberConverter(100) }) max = 100;
   /** Shows an indeterminate busy state instead of a measured value. Reflects to the `indeterminate` attribute. */
   @property({ type: Boolean, reflect: true }) indeterminate = false;
+  private _variant: LyraProgressVariant = 'brand';
+
   /** Semantic palette, read from the library's shared semantic-tone vocabulary. Recolors the
    *  indicator via the variant's loud fill from the shared semantic grid. */
-  @property({ reflect: true }) variant: LyraProgressVariant = 'brand';
+  @property({ reflect: true, converter: PROGRESS_VARIANT })
+  get variant(): LyraProgressVariant {
+    return this._variant;
+  }
+  set variant(next: LyraProgressVariant) {
+    const normalized = PROGRESS_VARIANT.normalizeReflected(this, 'variant', next) as LyraProgressVariant;
+    const old = this._variant;
+    if (old === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', old);
+  }
   /** Shows the locale-formatted percentage while determinate: in the label row on the bar, as the
    *  default slot's fallback content on the ring. */
   @property({ type: Boolean, attribute: 'with-value' }) withValue = false;

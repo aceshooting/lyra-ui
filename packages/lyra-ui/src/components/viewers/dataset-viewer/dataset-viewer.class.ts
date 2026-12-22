@@ -380,7 +380,9 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     label: (rows) => {
       const name = normalizeLabel(this.name);
       const count = getNumberFormat(this.effectiveLocale).format(rows);
-      return name ? this.localize('datasetViewerCaptionNamed', undefined, { name, count }) : this.localize('datasetViewerCaption', undefined, { count });
+      return name
+        ? this.localize('datasetViewerCaptionNamed', undefined, { name, count, pluralCount: rows })
+        : this.localize('datasetViewerCaption', undefined, { count, pluralCount: rows });
     },
     colorVar: '--_lr-dataset-viewer-highlight-color',
     headerPart: 'header-cell',
@@ -645,9 +647,11 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
           ? this.localize('datasetViewerCaptionNamed', undefined, {
               name,
               count: localizedCount,
+              pluralCount: rows.length,
             })
           : this.localize('datasetViewerCaption', undefined, {
               count: localizedCount,
+              pluralCount: rows.length,
             });
         const headerHighlights = this.tableController.highlightsForRow(1);
         return html`

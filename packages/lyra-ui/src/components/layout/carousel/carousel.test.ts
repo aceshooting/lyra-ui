@@ -771,3 +771,41 @@ it("excludes accessibility-hidden slide roots and descendants from page announce
     "Slide 2 of 2: Visible content Visibility override"
   );
 });
+
+it('repairs post-mount invalid or blank current-slide attributes when the slide index does not change', async () => {
+  const el = await carousel(html`
+    <lr-carousel>
+      <div>One</div>
+      <div>Two</div>
+    </lr-carousel>
+  `);
+  expect(el.currentSlide).to.equal(0);
+  expect(el.getAttribute('current-slide')).to.equal('0');
+
+  for (const raw of ['bogus', 'NaN', '', '0.9']) {
+    el.setAttribute('current-slide', raw);
+    await el.updateComplete;
+    expect(el.currentSlide).to.equal(0);
+    expect(el.getAttribute('current-slide')).to.equal('0');
+  }
+});
+
+it('paints a forced-colors hover outline on navigation controls', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+  const el = await carousel(html`
+    <lr-carousel navigation pagination>
+      <div>One</div>
+      <div>Two</div>
+    </lr-carousel>
+  `);
+  const next = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="navigation-button-next"]')!;
+  await setForcedColors('active');
+  try {
+    await hoverUntilMatched(next, 'carousel next button hover');
+    expect(getComputedStyle(next).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 44 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 47 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-button-gap`, `--lr-button-outlined-fill`, `--lr-button-padding-block`, `--lr-button-shadow`; `end`: `--lr-button-label-grow`; `label`: `--lr-button-label-grow`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -85,10 +85,11 @@ A prerendered link or native button can take this look without hydration: the `u
   variant-swapped, so `variant` has no effect on it.
   `'link'` is a true inline-link tier:
   zero chrome (no padding, border, border-radius, or `min-block-size` floor), underlined
-  (`text-underline-offset: var(--lr-size-0-15rem)`), colored from `--lr-button-accent` (the same token `'plain'`
+  (`text-underline-offset: var(--lr-button-link-underline-offset, var(--lr-size-0-15rem))`), colored from `--lr-button-accent` (the same token `'plain'`
   uses, so `variant` still selects the link color) and inheriting the surrounding font-size/weight
   — for a text link that flows within a sentence rather than a button-shaped control. Declared
-  after the per-`size` rules, so it overrides them whatever `size` is set
+  after the per-`size` rules, so it overrides them whatever `size` is set. Unsupported values, and
+  removing the attribute, normalize back to `'accent'`
 - `size: LyraSize = 'm'` (reflected) — the shared control ladder. `'2xs'` is the tightest tier,
   below `'xs'`, for dense chrome; `'m'` is the standard one. Both spellings of every tier are
   accepted — `2xs`/`xs`/`s`/`m`/`l`/`xl` and `small`/`medium`/`large` — and the same ladder drives
@@ -152,7 +153,9 @@ A prerendered link or native button can take this look without hydration: the `u
 
 - `formAction?: string` (attribute `formaction`) — overrides the form owner's `action`. Unset leaves
   the form's own action in place; an explicitly present empty string is forwarded and follows
-  native resolution against the current document
+  native resolution against the current document. Non-empty values are validated with
+  `safeDocumentNavigationUrl()` (relative URLs, `http:`, and `https:` are allowed); unsafe schemes
+  such as `javascript:`, `data:`, or `vbscript:` fail closed and suppress the submission
 - `formEnctype?: 'application/x-www-form-urlencoded' | 'multipart/form-data' | 'text/plain'`
   (attribute `formenctype`) — overrides the form owner's `enctype`
 - `formMethod?: 'get' | 'post' | 'dialog'` (attribute `formmethod`) — overrides the form owner's
@@ -241,6 +244,7 @@ unless marked variant-independent:
   variant-independent. Set it to tint an outlined button (a faint surface wash behind the outline)
   without a `::part(base)` rule, and point `--lr-button-hover-base` at the same colour so the hover
   and press states keep moving away from what is actually painted.
+- `--lr-button-plain-bg` (default `transparent`) — resting background of `appearance="plain"`.
 - `--lr-button-quiet-color` (default `--lr-color-text-quiet`) and `--lr-button-quiet-border` (default
   `--lr-color-border`) — the `appearance="quiet"` foreground/border pair, variant-independent too.
 
@@ -250,7 +254,7 @@ fill it actually paints (`--lr-button-fill` for `filled`/`filled-outlined`, `--l
 for `accent`); the chrome-less tiers paint nothing, so they mix from the page surface.
 `--lr-button-hover-bg` (default `color-mix(in oklab, var(--lr-button-hover-base),
 var(--lr-color-mix-partner) var(--lr-color-mix-hover))`) is the hovered background and
-`--lr-button-active-bg` the same mix at the stronger `--lr-color-mix-active` share, so a
+`--lr-button-active-bg` (or its fallback alias `--lr-button-pressed-bg`) the same mix at the stronger `--lr-color-mix-active` share, so a
 press reads as more than a hover. `appearance="link"` moves its text colour by those two shares
 instead of taking a background. `--lr-button-hover-color` and `--lr-button-hover-border-color` are the
 text/border counterparts, letting e.g. `appearance="quiet"` (which has its own resting
@@ -275,7 +279,8 @@ appearance. For `appearance="link"`, `--lr-button-link-text-decoration` (default
 resting decoration and `--lr-button-link-hover-text-decoration` (default `underline`) the enabled
 hover one, so `--lr-button-link-text-decoration: none` alone gives an underline on hover only.
 `--lr-button-link-min-height` (default `0`) floors the link's block size, for example
-`var(--lr-size-24px)` for a tappable inline link.
+`var(--lr-size-24px)` for a tappable inline link. `--lr-button-link-underline-offset` (default
+`var(--lr-size-0-15rem)`) sets `text-underline-offset` for `appearance="link"`.
 
 **Long labels.** Set `wrap` to let the label break onto several lines instead of overriding
 `::part(base)` or `::part(label)` white-space; without it the label stays on one line and

@@ -1,5 +1,7 @@
-import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-video-playlist.js';
 import type { LyraVideo } from '../../lr-video.js';
 import type { LyraVideoPlaylist, LyraVideoPlaylistItem } from '../../lr-video-playlist.js';
@@ -97,6 +99,33 @@ describe('lr-video-playlist boundaries', () => {
       expect(rows(el).length).to.equal(0);
     } finally {
       el.remove();
+    }
+  });
+
+  it('normalizes invalid controls synchronously before forwarding to child videos', async () => {
+    const el = await fixture<LyraVideoPlaylist>(
+      html`<lr-video-playlist controls="bogus" repeat="bogus"><lr-video title="A"></lr-video></lr-video-playlist>`,
+    );
+    const child = el.querySelector<LyraVideo>('lr-video')!;
+    expect(el.controls).to.equal('full');
+    expect(el.repeat).to.equal('none');
+    expect(el.getAttribute('controls')).to.equal('full');
+    expect(child.controls).to.equal('full');
+  });
+
+  it('paints forced-colors hover and active outlines on non-current playlist items', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const { el } = await playlist(['First', 'Second']);
+      const second = rows(el)[1]!;
+      expect(getComputedStyle(second).outlineStyle).to.equal('none');
+      await hoverUntilMatched(second, 'non-current row hovered');
+      await waitUntil(() => getComputedStyle(second).outlineStyle === 'solid', 'non-current row gains forced-colors hover outline');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => second.matches(':active') && getComputedStyle(second).outlineStyle === 'double', 'non-current row gains forced-colors active outline');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
     }
   });
 });

@@ -46,8 +46,10 @@ already-inconsistent initial `selectionMode`/`selectedRowKeys` pairing is a star
 live transition), and from a `maxSelected` or `selectionMode` change trimming the selection to the
 multiple-mode limit, `lr-filter-change`
 (frozen readonly `detail: { filterText }`), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
-filter/pagination surfaces, and `lr-cell-edit` (`detail: { row, columnKey, value }`) for editable
-columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
+filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
+value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
+rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {
+row, columnKey, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
 keyboard resize step. These notifications are non-cancelable. A final pointer width or keyboard step
 first proposes `lr-column-resize-request` with the same detail. Preventing the request preserves the
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
@@ -74,7 +76,8 @@ cell, so entering edit mode or a longer translation does not shift the layout. S
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
-contained while an accepted edit publishes `lr-cell-edit`.
+contained while live editor input publishes `lr-cell-input` and an accepted edit publishes
+`lr-cell-edit`.
 
 A sort-request listener can replace the columns or set a different sort to retire the pending
 proposal. When a row-activation listener replaces the row model or assigns selection, the table

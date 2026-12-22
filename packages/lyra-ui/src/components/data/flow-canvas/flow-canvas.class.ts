@@ -1,43 +1,28 @@
 import { CollectionSourceTracker, SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { HostChildrenObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { FlowSourceController } from './flow-source-controller.js';
-import { html, nothing, svg, type TemplateResult, type SVGTemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { ref } from 'lit/directives/ref.js';
-import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { fitTransform } from '../../../internal/fit-transform.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import {
-  AnnouncementSinkController,
-  Announcer,
-} from '../../../internal/announcer.js';
-import { isRtl } from '../../../internal/rtl.js';
-import { prefersReducedMotion } from '../../../internal/motion.js';
+import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
-import { flowAutoLayout } from './flow-auto-layout.js';
 import { FlowAuthoredCards } from './flow-authored-cards.js';
-import type { DragEdgeRef } from './flow-drag-edges.js';
 import { FlowEditing } from './flow-editing.js';
-import { renderFlowNodeCard } from './flow-node-card.js';
-import { type FlowPoint, flowEdgeBounds, flowEdgeLabelWidth, flowEdgePath, flowHandlePoint, flowNodeBounds, type ResolvedFlowNode } from './flow-geometry.js';
-import { finiteNumber, finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
+import type { FlowPoint, ResolvedFlowNode } from './flow-geometry.js';
+import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
-import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
-import { isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
-import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { tag } from '../../../internal/prefix.js';
-import type { LyraOrientation, LyraToolStatus } from '../../../internal/shared-unions.js';
+import {
+  horizontalOrientationConverter,
+  type LyraOrientation,
+} from '../../../internal/shared-unions.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import {
-  DEFAULT_FLOW_INPUTS,
-  DEFAULT_FLOW_OUTPUTS,
   snapshotFlowDecorations,
   snapshotFlowEdges,
   snapshotFlowNodes,
@@ -46,14 +31,21 @@ import type {
   FlowEdge,
   FlowLayoutChangeDetail,
   FlowNode,
-  FlowRunDecoration,
   FlowRunDecorations,
   FlowStructureSnapshot,
 } from './flow-types.js';
 import { styles } from './flow-canvas.styles.js';
 import { FlowModelIndex, FlowSelection, type RovingItem } from './flow-model-index.js';
-import { composedParentElement, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { FlowViewport, isFromTopLayerSurface, type OwnedAnimationFrame } from './flow-viewport.js';
+import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { FlowViewport, type OwnedAnimationFrame } from './flow-viewport.js';
+import { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
+import { FlowKeyboardController } from './flow-keyboard-controller.js';
+import {
+  flowDecorationOf,
+  flowNodeHeading,
+  renderFlowEdges,
+  renderFlowNodes,
+} from './flow-scene-renderer.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -73,18 +65,22 @@ const FLOW_EDGE_TONES: readonly LyraVariant[] = [
 ];
 
 const ZOOM_MULTIPLIER = 1.2;
-const DEFAULT_FIT_PADDING = 24;
-const NAVIGATION_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
-
-const TRANSIENT_KEYS = new Set(['activeItemIndex', 'viewportRevision', 'connecting', 'keyboardConnectSourceId', 'keyboardConnectTargetIndex']);
+const TRANSIENT_KEYS = new Set([
+  'activeItemIndex',
+  'viewportRevision',
+  'connecting',
+  'keyboardConnectSourceId',
+  'keyboardConnectTargetIndex',
+]);
 
 function layoutChanged(changed: PropertyValues): boolean {
-  return changed.has('nodes') || changed.has('edges') || changed.has('orientation') ||
-    changed.has('layerGap') || changed.has('nodeGap');
-}
-
-function toggledSelection(list: readonly string[], id: string): readonly string[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+  return (
+    changed.has('nodes') ||
+    changed.has('edges') ||
+    changed.has('orientation') ||
+    changed.has('layerGap') ||
+    changed.has('nodeGap')
+  );
 }
 
 export interface LyraFlowCanvasEventMap {
@@ -321,25 +317,25 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private readonly source = new FlowSourceController(this, {
     locale: () => this.effectiveLocale,
     localize: this.localize.bind(this),
-    formatNumber: value => this.formatLocaleNumber(value),
-    page: size => normalizeSourcePage(this.sourcePage, size),
+    formatNumber: (value) => this.formatLocaleNumber(value),
+    page: (size) => normalizeSourcePage(this.sourcePage, size),
     pageSize: () => normalizeSourcePageSize(this.sourcePageSize),
-    acceptPage: page => { this._sourcePage = page; },
+    acceptPage: (page) => { this._sourcePage = page; },
     bounds: () => this.camera.sourceViewportBounds(),
-    invalidate: () => { this.sourceState++; },
+    invalidate: () => { this.sourceState += 1; },
     sceneChanged: () => {
       this.model.rovingCache = undefined;
-      this.renderResolved = undefined;
-      this.companionStructure = undefined;
-      this.#pruneNodeCaches();
-      this.#scheduleCompanionNotify();
+      this.layout.renderResolved = undefined;
+      this.layout.companionStructure = undefined;
+      this.layout.pruneNodeCaches();
+      this.layout.scheduleCompanionNotify();
     },
-    overviewChanged: () => this.#scheduleCompanionNotify(false),
-    nodeText: node => this.nodeAccessibleText(node),
-    edgeText: edge => this.edgeAccessibleText(edge),
+    overviewChanged: () => this.layout.scheduleCompanionNotify(false),
+    nodeText: (node) => this.nodeAccessibleText(node),
+    edgeText: (edge) => this.edgeAccessibleText(edge),
     activate: (value, additive) => {
-      if (value.kind === 'node') this.#onNodeActivate(value.value, additive);
-      else this.onEdgeActivate(value.value, additive);
+      if (value.kind === 'node') this.keyboard.onNodeActivate(value.value, additive);
+      else this.keyboard.onEdgeActivate(value.value, additive);
     },
   });
 
@@ -350,8 +346,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   @property({ attribute: false })
   get graphSource(): FlowCanvasSource | undefined { return this._graphSource; }
   set graphSource(value: FlowCanvasSource | undefined) {
-    const old = this._graphSource; this._graphSource = value;
-    this.#resetFlowSource(); this.requestUpdate('graphSource', old);
+    const old = this._graphSource;
+    this._graphSource = value;
+    this.#resetFlowSource();
+    this.requestUpdate('graphSource', old);
   }
   private _sourcePage = 0;
   /** Zero-based global record page, normalized against sourcePageSize. */
@@ -384,12 +382,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.#lastRecordStatus = undefined;
     this._sourcePage = 0;
     this.source.reset();
-    this.#cancelModelBoundGestures(); this.autoPositions.clear(); this.measuredSizes.clear();
-    this.renderResolved = undefined; this.model.rovingCache = undefined; this.companionStructure = undefined;
+    this.#cancelModelBoundGestures();
+    this.layout.resetSourceCaches();
+    this.model.rovingCache = undefined;
     this.model.ensure();
     this.#nodeSelection.resolve(this.#hasSource ? undefined : this.model.nodesById);
     this.#edgeSelection.resolve(this.#hasSource ? undefined : this.model.edgesById);
-    this.sourceState++;
+    this.sourceState += 1;
   }
 
   /** Reveal a canonical node:<id> or edge:<id> in the complete records navigator, clearing scope. */
@@ -398,13 +397,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   #nodesInputTruncated = false;
-  readonly #nodesSnapshot = new SnapshotProperty<readonly FlowNode[]>(Object.freeze([]), value => {
+  readonly #nodesSnapshot = new SnapshotProperty<readonly FlowNode[]>(Object.freeze([]), (value) => {
     this.#nodesInputTruncated = false;
     this.model.rovingCache = undefined;
     return snapshotFlowNodes(value, () => { this.#nodesInputTruncated = true; });
   });
   #edgesInputTruncated = false;
-  readonly #edgesSnapshot = new SnapshotProperty<readonly FlowEdge[]>(Object.freeze([]), value => {
+  readonly #edgesSnapshot = new SnapshotProperty<readonly FlowEdge[]>(Object.freeze([]), (value) => {
     this.#edgesInputTruncated = false;
     this.model.rovingCache = undefined;
     return snapshotFlowEdges(value, () => { this.#edgesInputTruncated = true; });
@@ -416,39 +415,30 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
    * first-wins. Assign a new array to update; replacing it cancels active node-drag and pointer/keyboard
    * connect gestures and prunes selected ids that no longer exist. */
   @property({ attribute: false })
-  get nodes(): readonly FlowNode[] {
-    return this.#nodesSnapshot.read();
-  }
-  set nodes(value: readonly FlowNode[]) {
-    this.#nodesSnapshot.assign(this, 'nodes', value);
-  }
+  get nodes(): readonly FlowNode[] { return this.#nodesSnapshot.read(); }
+  set nodes(value: readonly FlowNode[]) { this.#nodesSnapshot.assign(this, 'nodes', value); }
 
   /** Controlled edge model, deeply snapshotted and frozen at assignment, bounded to the first
    * 10,000 source edges and a finite nested-data budget. Blank ids and later duplicates are omitted
    * first-wins before every render, action, focus, selection, snapshot, and event path. Assign a
    * new collection to update. */
   @property({ attribute: false })
-  get edges(): readonly FlowEdge[] {
-    return this.#edgesSnapshot.read();
-  }
-  set edges(value: readonly FlowEdge[]) {
-    this.#edgesSnapshot.assign(this, 'edges', value);
-  }
+  get edges(): readonly FlowEdge[] { return this.#edgesSnapshot.read(); }
+  set edges(value: readonly FlowEdge[]) { this.#edgesSnapshot.assign(this, 'edges', value); }
 
   private _orientation: LyraOrientation = 'horizontal';
   /** Downstream layout and handle axis. Horizontal RTL reflects model coordinates while authored,
    * generated and portable fallback cards retain readable content. Invalid runtime/attribute
-   * values normalize to horizontal. */
-  @property({ reflect: true })
-  get orientation(): LyraOrientation {
-    return this._orientation;
-  }
+   * values normalize to horizontal.
+   * @default 'horizontal' */
+  @property({ reflect: true, converter: horizontalOrientationConverter })
+  get orientation(): LyraOrientation { return this._orientation; }
   set orientation(value: LyraOrientation) {
     const previous = this._orientation;
-    const next: LyraOrientation = value === 'vertical' ? 'vertical' : 'horizontal';
+    const next = horizontalOrientationConverter.normalizeReflected(this, 'orientation', value);
     this._orientation = next;
     this.model.rovingCache = undefined;
-    if (next !== previous || value !== next) this.requestUpdate('orientation', previous);
+    if (next !== previous) this.requestUpdate('orientation', previous);
   }
   /** Lets pointer and Ctrl/Cmd+arrow gestures move nodes, emitting `lr-node-move`. */
   @property({ type: Boolean, attribute: 'nodes-draggable' }) nodesDraggable = false;
@@ -466,9 +456,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   /** Frozen, unique snapshot of at most the first 10,000 valid nonblank node ids. */
   @property({ attribute: false })
-  get selectedNodeIds(): readonly string[] {
-    return this.#nodeSelection.ids;
-  }
+  get selectedNodeIds(): readonly string[] { return this.#nodeSelection.ids; }
   set selectedNodeIds(value: readonly string[]) {
     const previous = this.#nodeSelection.ids;
     if (this.#selectionSources.isRebind('selectedNodeIds', value, previous)) return;
@@ -480,9 +468,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   /** Frozen, unique snapshot of at most the first 10,000 valid nonblank edge ids. */
   @property({ attribute: false })
-  get selectedEdgeIds(): readonly string[] {
-    return this.#edgeSelection.ids;
-  }
+  get selectedEdgeIds(): readonly string[] { return this.#edgeSelection.ids; }
   set selectedEdgeIds(value: readonly string[]) {
     const previous = this.#edgeSelection.ids;
     if (this.#selectionSources.isRebind('selectedEdgeIds', value, previous)) return;
@@ -504,17 +490,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Auto-layout spacing between siblings in a layer, in content px. */
   @property({ converter: blankNumberConverter(24), attribute: 'node-gap' }) nodeGap = 24;
   readonly #decorationsSnapshot = new SnapshotProperty<FlowRunDecorations | null>(null,
-    value => value == null ? null : snapshotFlowDecorations(value));
+    (value) => (value == null ? null : snapshotFlowDecorations(value)));
   /** Deeply snapshotted, frozen run decorations, bounded to 10,000 keys and a finite nested-data
    * budget. Invalid statuses and records with unreadable nested fields are omitted independently,
    * retaining valid neighbors. Assign a new record to update. */
   @property({ attribute: false })
-  get decorations(): FlowRunDecorations | null {
-    return this.#decorationsSnapshot.read();
-  }
-  set decorations(value: FlowRunDecorations | null) {
-    this.#decorationsSnapshot.assign(this, 'decorations', value);
-  }
+  get decorations(): FlowRunDecorations | null { return this.#decorationsSnapshot.read(); }
+  set decorations(value: FlowRunDecorations | null) { this.#decorationsSnapshot.assign(this, 'decorations', value); }
   /** Accessible name of the canvas region and viewport; defaults to a localized summary. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
@@ -524,16 +506,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return { min: Math.min(min, max), max: Math.max(min, max) };
   }
 
-  get #safeGrid(): number {
-    return finiteRange(this.grid, 8, 0);
-  }
-
-  get #safeLayerGap(): number {
-    return finiteRange(this.layerGap, 64, 0);
-  }
-  get #safeNodeGap(): number {
-    return finiteRange(this.nodeGap, 24, 0);
-  }
+  get #safeGrid(): number { return finiteRange(this.grid, 8, 0); }
+  get #safeLayerGap(): number { return finiteRange(this.layerGap, 64, 0); }
+  get #safeNodeGap(): number { return finiteRange(this.nodeGap, 24, 0); }
 
   readonly #arrowMarkerIds: Readonly<Record<LyraVariant, string>> = {
     neutral: nextId('flow-canvas-arrow-neutral'),
@@ -556,44 +531,32 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.#announcements.announcePolite(text);
     },
   });
+
   @state() private activeItemIndex = 0;
-  #focusRequest = 0;
   @state() private viewportRevision = 0;
   // Lit calls requestUpdate() from super(), before native private fields exist.
   private explicitRefresh = false;
   #renderEpoch = 0;
-  private renderResolved?: Map<string, ResolvedFlowNode>;
-  #activeControl?: HTMLElement | SVGElement;
   #renderedConnectTargetId?: string;
-
-  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === undefined) { this.explicitRefresh = true; if (this._graphSource !== undefined) this.#resetFlowSource(); }
-    super.requestUpdate(...args);
-  }
-
   @state() private connecting = false;
   @state() private layoutTruncated = false;
-  #hasConnectedLayoutBaseline = false;
-  #layoutLimitAnnouncementPending = false;
   @state() private keyboardConnectSourceId: string | null = null;
   @state() private keyboardConnectTargetIndex = 0;
 
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === undefined) {
+      this.explicitRefresh = true;
+      if (this._graphSource !== undefined) this.#resetFlowSource();
+    }
+    super.requestUpdate(...args);
+  }
+
   /** Layout positions for nodes with no authored position. */
   private readonly autoPositions = new Map<string, { x: number; y: number }>();
-  private measuredSizes = new Map<string, { width: number; height: number }>();
-  private readonly nodeWrappers = new Map<string, HTMLElement>();
-  readonly #edgeWrappers = new Map<string, SVGElement>();
-  readonly #fallbackSizes = new Map<Element, { width: number; height: number }>();
-  #fallbackPassDepth = 0;
-  #withFallbackSizes<T>(read: () => T): T {
-    this.#fallbackPassDepth++;
-    try { return read(); }
-    finally { if (--this.#fallbackPassDepth === 0) this.#fallbackSizes.clear(); }
-  }
   private readonly model = new FlowModelIndex(this, this.autoPositions, {
     nodes: () => this.#modelNodes,
     edges: () => this.#modelEdges,
-    reserveNodes: ids => {
+    reserveNodes: (ids) => {
       const focused = this.#focusedNodeId();
       if (focused) ids.add(focused);
       this.editing.reserveNodes(ids);
@@ -604,72 +567,113 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     },
   });
 
-  #bindNodeWrapper(id: string, element: Element | undefined): void {
-    const previous = this.nodeWrappers.get(id);
-    if (previous && previous !== element) {
-      this.resizeObserver.unobserve(previous); this.observedNodeEls.delete(previous);
-      this.nodeWrappers.delete(id); this.#fallbackSizes.delete(previous);
-    }
-    if (element) {
-      this.nodeWrappers.set(id, element as HTMLElement);
-      this.#observeNodeWrapper(element);
-    }
-  }
-
-  private readonly resizeObserver = new OwnedResizeObserver(this, entries => this.onNodesResized(entries));
-  private readonly observedNodeEls = new Set<Element>();
   #authoredCardObserverGeneration = 0;
   #authoredCardSyncQueued = false;
   readonly #authoredCards = new FlowAuthoredCards(this);
-  private layoutRaf: OwnedAnimationFrame | null = null;
-  private geometryRaf: OwnedAnimationFrame | null = null;
   private readonly camera = new FlowViewport(this, {
     bounds: () => this.#effectiveZoomBounds,
-    transformed: invalidate => {
-      this.#scheduleCompanionNotify(false);
-      if (invalidate) this.viewportRevision++;
+    transformed: (invalidate) => {
+      this.layout.scheduleCompanionNotify(false);
+      if (invalidate) this.viewportRevision += 1;
     },
     scheduleChange: () => this.#scheduleViewportChange(),
-    requestFrame: callback => this.requestOwnerAnimationFrame(callback),
+    requestFrame: (callback) => this.requestOwnerAnimationFrame(callback),
     cancelDrag: () => this.editing.endNodeDrag(false),
   });
   private viewportChangeRaf: OwnedAnimationFrame | null = null;
-  #hasFitOnce = false;
-  #pendingFraming?: () => void;
 
-  #flushFraming(): void {
-    if (!this.#pendingFraming || !this.camera.sized ||
-        (this.#hasSource && !this.source.acceptedScene)) return;
-    const frame = this.#pendingFraming;
-    this.#pendingFraming = undefined;
-    frame();
-  }
-  private companionStructure?: Pick<FlowStructureSnapshot, 'nodes' | 'edges'>;
+  private readonly layout = new FlowLayoutCoordinator(
+    this,
+    this.autoPositions,
+    this.camera,
+    this.model,
+    this.source,
+    {
+      hasSource: () => this.#hasSource,
+      modelNodes: () => this.#modelNodes,
+      modelEdges: () => this.#modelEdges,
+      zoomBounds: () => this.#effectiveZoomBounds,
+      safeLayerGap: () => this.#safeLayerGap,
+      safeNodeGap: () => this.#safeNodeGap,
+      decorationOf: (id) => flowDecorationOf(this.decorations, id),
+      nodeSize: (id) => this.nodeSize(id),
+      resolvedNode: (node) => this.resolvedNode(node),
+      onViewportRevision: () => { this.viewportRevision += 1; },
+      requestOwnerAnimationFrame: (callback) => this.requestOwnerAnimationFrame(callback),
+      onFocusNode: (id) => this.focusActiveItem(this.spatialItemIndex('node', id)),
+      emitLayoutChange: (positions, truncated) => {
+        this.emit('lr-layout-change', Object.freeze({ positions: Object.freeze(positions), truncated }));
+      },
+      announceLayoutLimit: () => this.announcer.announce(this.localize('flowCanvasLayoutLimit')),
+      getLayoutTruncated: () => this.layoutTruncated,
+      setLayoutTruncated: (truncated) => { this.layoutTruncated = truncated; },
+    },
+  );
+
   private readonly editing = new FlowEditing(this, this.camera, this.model, {
     grid: () => this.#safeGrid,
-    dragEdges: id => this.#buildDragEdgeRefs(id),
-    resolve: node => this.resolvedNode(node),
-    nodeWrappers: this.nodeWrappers,
+    dragEdges: (id) => this.layout.buildDragEdgeRefs(id),
+    resolve: (node) => this.resolvedNode(node),
+    nodeWrappers: this.layout.nodeWrappers,
     move: this.#emitNodeMove.bind(this),
     add: (type, position) => { this.emit('lr-node-add', Object.freeze({ type, position })); },
-    connecting: active => { this.connecting = active; },
-    started: node => this.announcer.announce(this.localize('flowConnectStarted', undefined, { label: this.nodeAccessibleText(node) })),
+    connecting: (active) => { this.connecting = active; },
+    started: (node) => this.announcer.announce(this.localize('flowConnectStarted', undefined, { label: this.nodeAccessibleText(node) })),
     cancelled: () => this.announcer.announce(this.localize('flowConnectCancelled')),
-    connect: this.#commitConnection.bind(this),
+    connect: (source, target, sourceHandle, targetHandle) =>
+      this.keyboard.commitConnection(source, target, sourceHandle, targetHandle),
   });
 
-  #companionCallbacks = new Set<(snapshot: FlowStructureSnapshot) => void>();
-  private companionRaf: OwnedAnimationFrame | null = null;
+  private readonly keyboard = new FlowKeyboardController(
+    this,
+    this.camera,
+    this.model,
+    this.editing,
+    this.source,
+    this.layout,
+    this.announcer,
+    {
+      localize: this.localize.bind(this),
+      formatLocaleNumber: this.formatLocaleNumber.bind(this),
+      emit: this.emit.bind(this) as LyraElement['emit'],
+      hasSource: () => this.#hasSource,
+      modelNodes: () => this.#modelNodes,
+      modelEdges: () => this.#modelEdges,
+      safeGrid: () => this.#safeGrid,
+      resolvedNode: (node) => this.resolvedNode(node),
+      nodeAccessibleText: (node) => this.nodeAccessibleText(node),
+      edgeAccessibleText: (edge) => this.edgeAccessibleText(edge),
+      emitNodeMove: this.#emitNodeMove.bind(this),
+      getActiveItemIndex: () => this.activeItemIndex,
+      setActiveItemIndex: (index) => { this.activeItemIndex = index; },
+      getKeyboardConnectSourceId: () => this.keyboardConnectSourceId,
+      setKeyboardConnectSourceId: (sourceId) => { this.keyboardConnectSourceId = sourceId; },
+      getKeyboardConnectTargetIndex: () => this.keyboardConnectTargetIndex,
+      setKeyboardConnectTargetIndex: (index) => { this.keyboardConnectTargetIndex = index; },
+    },
+  );
+
   #stopMotionWatch?: () => void;
   #mirroredViewport = false;
+
+  /** @internal */ protected get measuredSizes() { return this.layout.measuredSizes; }
+  /** @internal */ protected get nodeWrappers() { return this.layout.nodeWrappers; }
+  /** @internal */ protected get observedNodeEls() { return this.layout.observedNodeEls; }
+  /** @internal */ protected get resizeObserver() { return this.layout.resizeObserver; }
+  /** @internal */ protected get layoutRaf() { return this.layout.layoutRaf; }
+  /** @internal */ protected get companionRaf() { return this.layout.companionRaf; }
+  /** @internal */ protected get companionStructure() { return this.layout.companionStructure; }
+  /** @internal */ protected set companionStructure(value) { this.layout.companionStructure = value; }
+  /** @internal */ protected get renderResolved() { return this.layout.renderResolved; }
+  /** @internal */ protected set renderResolved(value) { this.layout.renderResolved = value; }
 
   constructor() {
     super();
     new HostChildrenObserver(this, {
       attributeFilter: ['node-id'],
       subtree: true,
-      onChange: records => {
-        if (records.some(record => record.type === 'childList' ? record.target === this : record.target.parentNode === this)) {
+      onChange: (records) => {
+        if (records.some((record) => record.type === 'childList' ? record.target === this : record.target.parentNode === this)) {
           this.scheduleAuthoredCardReconciliation();
         }
       },
@@ -684,22 +688,21 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
     this.#syncAuthoredCards();
     this.#pushCardPropsAll();
-    this.#scheduleCompanionNotify();
+    this.layout.scheduleCompanionNotify();
     // Reparenting can reconnect without a render. Re-observe the existing wrappers.
     if (this.hasUpdated) {
-      this.#observeNodeWrappers();
-      if (this.camera.surface) this.resizeObserver.observe(this.camera.surface);
-      if (this.#modelNodes.length > 0) this.#scheduleLayoutPass();
+      this.layout.observeNodeWrappers();
+      if (this.camera.surface) this.layout.resizeObserver.observe(this.camera.surface);
+      if (this.#modelNodes.length > 0) this.layout.scheduleLayoutPass();
     }
   }
 
   /** Drops card leases and the layout baseline, which belong to one connected period in one document. */
   #releaseOwnerState(): void {
-    this.#authoredCardObserverGeneration++;
+    this.#authoredCardObserverGeneration += 1;
     this.#authoredCardSyncQueued = false;
     this.#authoredCards.restore();
-    this.#hasConnectedLayoutBaseline = false;
-    this.#layoutLimitAnnouncementPending = false;
+    this.layout.releaseOwnerState();
   }
 
   override disconnectedCallback(): void {
@@ -711,16 +714,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.#releaseOwnerState();
     this.announcer.cancel();
     this.#mirrorAnnouncement('');
-    this.resizeObserver.clear();
-    this.observedNodeEls.clear();
-    for (const frame of ['geometryRaf', 'layoutRaf', 'companionRaf', 'viewportChangeRaf'] as const) {
-      const request = this[frame];
-      if (request == null) continue;
-      request.owner.cancelAnimationFrame(request.handle);
-      this[frame] = null;
+    this.layout.disconnect();
+    if (this.viewportChangeRaf != null) {
+      this.viewportChangeRaf.owner.cancelAnimationFrame(this.viewportChangeRaf.handle);
+      this.viewportChangeRaf = null;
     }
     this.camera.cancelWheelFrame();
-    this.#pendingFraming = undefined;
     this.camera.endPan(false);
     this.editing.endNodeDrag(false);
     this.editing.endConnect();
@@ -741,7 +740,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.requestUpdate('adopted', false);
     if (this.isConnected) {
       this.scheduleAuthoredCardReconciliation();
-      if (this.#modelNodes.length > 0) this.#scheduleLayoutPass();
+      if (this.#modelNodes.length > 0) this.layout.scheduleLayoutPass();
     }
   }
 
@@ -765,32 +764,23 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         this.#authoredCardObserverGeneration !== generation ||
         !this.isConnected ||
         this.ownerDocument !== ownerDocument
-      ) {
+      )
         return;
-      }
       this.#authoredCardSyncQueued = false;
       this.#syncAuthoredCards();
       this.#pushCardPropsAll();
     });
   }
 
-  /** Observe each wrapper once per connected period. */
-  #observeNodeWrappers(): void {
-    for (const el of this.nodeWrappers.values()) this.#observeNodeWrapper(el);
-  }
-
-  #observeNodeWrapper(el: Element): void {
-    if (this.observedNodeEls.has(el)) return;
-    this.observedNodeEls.add(el);
-    this.resizeObserver.observe(el);
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.#captureFocusBeforeUpdate();
+    this.keyboard.captureFocusBeforeUpdate();
     this.source.sync();
-    if (this.hasUpdated && ((changed.has('nodes') && this.#nodesInputTruncated) ||
-      (changed.has('edges') && this.#edgesInputTruncated)))
+    if (
+      this.hasUpdated &&
+      ((changed.has('nodes') && this.#nodesInputTruncated) ||
+        (changed.has('edges') && this.#edgesInputTruncated))
+    )
       this.#announcements.announcePolite(this.localize('flowCanvasInputLimit'));
     this.model.ensure();
     let transient = !this.explicitRefresh;
@@ -806,16 +796,17 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       break;
     }
     if (!geometryStable) {
-      this.#fallbackSizes.clear(); this.renderResolved = undefined;
+      this.layout.clearFallbackSizes();
+      this.layout.renderResolved = undefined;
       this.model.rovingCache = undefined;
     }
-    if (!transient) this.companionStructure = undefined;
-    if (!templateStable) this.#renderEpoch++;
+    if (!transient) this.layout.companionStructure = undefined;
+    if (!templateStable) this.#renderEpoch += 1;
     this.explicitRefresh = false;
     const nodesChanged = changed.has('nodes') || changed.has('graphSource') || changed.has('sourceState');
     if (nodesChanged) {
       this.#cancelModelBoundGestures();
-      this.#pruneNodeCaches();
+      this.layout.pruneNodeCaches();
       this.#syncAuthoredCards();
       this.#nodeSelection.resolve(this.#hasSource ? undefined : this.model.nodesById);
     }
@@ -823,10 +814,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.#cancelModelBoundGestures();
       this.#edgeSelection.resolve(this.#hasSource ? undefined : this.model.edgesById);
     }
-    if (
-      (changed.has('readonly') && this.readonly) ||
-      changed.has('orientation')
-    ) {
+    if ((changed.has('readonly') && this.readonly) || changed.has('orientation')) {
       this.#cancelActiveGestures();
     }
     if (changed.has('nodesDraggable') && !this.nodesDraggable) this.editing.endNodeDrag(false);
@@ -839,30 +827,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.camera.surface?.removeAttribute('data-drop-active');
     }
     if (changed.has('grid')) this.editing.endNodeDrag(false);
-    if (layoutChanged(changed)) {
-      for (const node of this.#modelNodes) {
-        if (!node.position) this.autoPositions.delete(node.id);
-      }
-    }
+    if (layoutChanged(changed)) this.layout.clearAutoPositionsForUnpositioned();
     if (nodesChanged || changed.has('selectedNodeIds') || changed.has('decorations') || changed.has('orientation')) {
       this.#pushCardPropsAll(changed, nodesChanged);
-    }
-  }
-
-  #pruneNodeCaches(): void {
-    this.model.ensure();
-    const nodeIds = this.model.nodesById;
-    for (const id of this.autoPositions.keys()) {
-      if (!nodeIds.has(id)) this.autoPositions.delete(id);
-    }
-    for (const id of this.measuredSizes.keys()) {
-      if (!nodeIds.has(id)) this.measuredSizes.delete(id);
-    }
-    for (const element of this.observedNodeEls) {
-      const id = (element as HTMLElement).dataset['nodeId'];
-      if (id && nodeIds.has(id)) continue;
-      this.resizeObserver.unobserve(element);
-      this.observedNodeEls.delete(element);
     }
   }
 
@@ -875,99 +842,41 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       }
       this.#lastRecordStatus = status;
     }
-    const item = this.model.roving.items[this.#normalizedItemIndex()];
-    const next = item && this.#itemControl(item);
-    if (this.#activeControl !== next) this.#activeControl?.setAttribute('tabindex', '-1');
-    next?.setAttribute('tabindex', '0'); this.#activeControl = next ?? undefined;
-    this.#repairFocusAfterUpdate(next ?? null);
-    if (changed.has('layoutTruncated') && this.#layoutLimitAnnouncementPending) {
-      this.#layoutLimitAnnouncementPending = false;
-      if (this.isConnected && this.layoutTruncated) {
-        this.announcer.announce(this.localize('flowCanvasLayoutLimit'));
-      }
-    }
-    this.#observeNodeWrappers();
+    this.keyboard.syncActiveControlAfterUpdate();
+    if (changed.has('layoutTruncated')) this.layout.flushLayoutAnnouncement();
+    this.layout.observeNodeWrappers();
     const layout = layoutChanged(changed);
-    if (layout) this.#scheduleLayoutPass();
+    if (layout) this.layout.scheduleLayoutPass();
     const mirrored =
       this.orientation === 'horizontal' &&
-      (this.nodes.length > 0 || this.edges.length > 0 || this.#companionCallbacks.size > 0) &&
+      (this.nodes.length > 0 || this.edges.length > 0 || this.layout.hasCompanions) &&
       this.effectiveDirection === 'rtl';
     if (
-      mirrored !== this.#mirroredViewport || layout || changed.has('decorations') ||
-      changed.has('minZoom') || changed.has('maxZoom') || changed.has('readonly')
+      mirrored !== this.#mirroredViewport ||
+      layout ||
+      changed.has('decorations') ||
+      changed.has('minZoom') ||
+      changed.has('maxZoom') ||
+      changed.has('readonly')
     ) {
       this.#mirroredViewport = mirrored;
-      this.#scheduleCompanionNotify();
+      this.layout.scheduleCompanionNotify();
     }
     const surface = this.renderRoot.querySelector('[part="viewport"]') as HTMLElement | null;
     if (surface && surface !== this.camera.surface) {
       this.camera.attach(surface, this.renderRoot.querySelector<HTMLElement>('.world'));
-      this.resizeObserver.observe(surface);
+      this.layout.resizeObserver.observe(surface);
       this.editing.bindDropTarget(surface);
       this.camera.applyWorldTransform(false);
-      this.#scheduleGeometryRefresh();
+      this.layout.scheduleGeometryRefresh();
     }
     if (this.#hasSource) {
-      // A focused source node updates the roving tab stop. Apply the queued camera request
-      // after this render has finished installing the accepted scene's controls.
-      if (this.#pendingFraming) queueMicrotask(() => this.#flushFraming());
+      if (this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
       this.source.requestScene();
       this.source.requestOverview();
     }
   }
 
-  /** The shadow control that held focus when this update began, and its position among the
-   *  source navigator's controls, so a render that removes or disables it can hand focus on. */
-  #focusBeforeUpdate?: { element: HTMLElement | SVGElement; navigatorIndex: number };
-
-  #navigatorControls(): (HTMLElement | SVGElement)[] {
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="source-navigator"] :is(button, input, select)')];
-  }
-
-  #captureFocusBeforeUpdate(): void {
-    const focused = shadowFocusTarget(this);
-    if (!isHtmlElement(focused) && !isSvgElement(focused)) {
-      this.#focusBeforeUpdate = undefined;
-      return;
-    }
-    this.#focusBeforeUpdate = { element: focused, navigatorIndex: this.#navigatorControls().indexOf(focused) };
-  }
-
-  /** Focus that sat on a control this render removed or disabled moves to the nearest surviving
-   *  equivalent (the current roving item, or a neighbouring navigator control) and finally to the
-   *  viewport, instead of falling back to the document body. Focus that already moved elsewhere
-   *  is left alone. */
-  #repairFocusAfterUpdate(rovingControl: HTMLElement | SVGElement | null): void {
-    const before = this.#focusBeforeUpdate;
-    this.#focusBeforeUpdate = undefined;
-    if (!before) return;
-    const { element, navigatorIndex } = before;
-    if (element.isConnected && !element.matches(':disabled')) return;
-    // A record row's own keyboard navigation hands focus to the destination row once its page
-    // loads; repairing in between would take that focus away.
-    if (element.hasAttribute('data-source-key')) return;
-    const fallbacks: (HTMLElement | SVGElement | null | undefined)[] = [];
-    if (navigatorIndex >= 0) {
-      const controls = this.#navigatorControls();
-      const from = Math.min(navigatorIndex, controls.length);
-      fallbacks.push(...controls.slice(from), ...controls.slice(0, from).reverse());
-    } else {
-      fallbacks.push(rovingControl);
-    }
-    fallbacks.push(this.camera.surface);
-    // After this update settles: focusing a roving control updates the active item, which must
-    // schedule its own update rather than one from inside updated().
-    const viewport = this.camera.surface;
-    queueMicrotask(() => {
-      if (!this.isConnected || this.camera.surface !== viewport) return;
-      repairUnavailableControlFocus(element as HTMLElement, fallbacks);
-    });
-  }
-
-  // Card adoption / prop-push
-
-  /** Only authored cards need a slot lease. Default cards stay declarative through hydration. */
   #syncAuthoredCards(): void {
     this.model.ensure();
     this.#authoredCards.sync(this.model.nodesById);
@@ -982,215 +891,56 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       nodes: this.#modelNodes,
       nodesChanged,
       decorationsChanged,
-      decorationOf: id => this.#decorationOf(id),
+      decorationOf: (id) => flowDecorationOf(this.decorations, id),
       orientation: orientationChanged ? this.orientation : undefined,
       selectedNodeIds: selectionChanged ? this.selectedNodeIds : undefined,
     });
   }
 
-  // Geometry helpers
-
   private nodeSize(id: string): { width: number; height: number } {
-    const measured = this.measuredSizes.get(id);
-    if (measured) return measured;
-    const ownerWindow = this.ownerDocument?.defaultView;
-    const host = this.nodeWrappers.get(id) ?? this;
-    const cached = this.#fallbackPassDepth ? this.#fallbackSizes.get(host) : undefined;
-    if (cached) return cached;
-    const computed = ownerWindow?.getComputedStyle(host);
-    // Resolve live rem/em once per host and pass. Ownerless SSR has no viewport to fit.
-    const options = { host };
-    const customWidth = resolveCssTokenLength(computed?.getPropertyValue('--lr-flow-canvas-node-fallback-inline-size').trim(), options);
-    const customHeight = resolveCssTokenLength(computed?.getPropertyValue('--lr-flow-canvas-node-fallback-block-size').trim(), options);
-    const width = customWidth ??
-      (resolveCssTokenLength(computed?.getPropertyValue('--lr-size-10rem').trim() || '10rem', options) ?? 0) +
-      (resolveCssTokenLength(computed?.getPropertyValue('--lr-size-1rem').trim() || '1rem', options) ?? 0);
-    const height = customHeight ?? resolveCssTokenLength(computed?.getPropertyValue('--lr-size-4rem').trim() || '4rem', options) ?? 0;
-    const size = { width, height };
-    if (this.#fallbackPassDepth) this.#fallbackSizes.set(host, size);
-    return size;
+    return this.layout.computeNodeSize(id);
   }
 
   private resolvedNode(node: FlowNode): ResolvedFlowNode {
-    const pos = this.model.nodePosition(node);
-    const size = this.nodeSize(node.id);
-    return { node, x: pos.x, y: pos.y, width: size.width, height: size.height };
+    return this.layout.computeResolvedNode(node);
   }
 
   private nodeAccessibleText(node: FlowNode): string {
     const named = normalizeLabel(node.accessibleLabel);
     if (named !== undefined) return named;
-    return this.localize('flowNode', undefined, { label: this.#nodeHeading(node) });
-  }
-
-  /** The visible and spoken node name: a blank or whitespace-only `data.label` falls back to the
-   *  id, so a node never renders an empty heading or an unnamed control. */
-  #nodeHeading(node: FlowNode): string {
-    return normalizeLabel(node.data?.['label']) ?? node.id;
-  }
-
-  #nodeTextForId(id: string): string {
-    const node = this.model.nodesById.get(id);
-    return node ? this.nodeAccessibleText(node) : id;
+    return this.localize('flowNode', undefined, { label: flowNodeHeading(node) });
   }
 
   private edgeAccessibleText(edge: FlowEdge): string {
     this.model.ensure();
-    const source = this.#nodeTextForId(edge.source);
-    const target = this.#nodeTextForId(edge.target);
+    const sourceNode = this.model.nodesById.get(edge.source);
+    const targetNode = this.model.nodesById.get(edge.target);
+    const source = sourceNode ? this.nodeAccessibleText(sourceNode) : edge.source;
+    const target = targetNode ? this.nodeAccessibleText(targetNode) : edge.target;
     const label = normalizeLabel(edge.label);
     return label !== undefined
       ? this.localize('flowEdgeWithLabel', undefined, { label, source, target })
       : this.localize('flowEdge', undefined, { source, target });
   }
 
-  // Auto-layout
+  /** @internal */ protected onNodesResized(entries: ResizeObserverEntry[]): void { this.layout.onNodesResized(entries); }
+  /** @internal */ protected measureNodeWrappers(): void { this.layout.measureNodeWrappers(); }
+  /** @internal */ protected setLayoutTruncated(truncated: boolean): void { this.layout.setLayoutTruncated(truncated); }
+  /** @internal */ protected buildSnapshot(): FlowStructureSnapshot { return this.layout.buildSnapshot(); }
 
-  private onNodesResized(entries: ResizeObserverEntry[]): void {
-    const changedIds: string[] = [];
-    if (!this.#hasSource && !this.#hasFitOnce && this.camera.sized)
-      this.#scheduleLayoutPass();
-    for (const entry of entries) {
-      if (entry.target === this.camera.surface) {
-        if (this.#hasSource || this.#hasFitOnce) this.#flushFraming();
-        if (this.#hasSource) this.source.requestScene();
-        this.#scheduleGeometryRefresh();
-        this.#scheduleCompanionNotify(false);
-        continue;
-      }
-      if ((entry.target as HTMLElement).checkVisibility?.({ contentVisibilityAuto: true }) === false) continue;
-      const id = (entry.target as HTMLElement).dataset['nodeId'];
-      if (!id) continue;
-      const box = entry.borderBoxSize?.[0];
-      const width = box ? box.inlineSize : entry.contentRect.width;
-      const height = box ? box.blockSize : entry.contentRect.height;
-      const prev = this.measuredSizes.get(id);
-      if (!prev || prev.width !== width || prev.height !== height) {
-        this.measuredSizes.set(id, { width, height });
-        (entry.target as HTMLElement).style.containIntrinsicSize = `auto ${width}px auto ${height}px`;
-        changedIds.push(id);
-      }
-    }
-    if (changedIds.length > 0) {
-      if (!this.model.hasUnpositionedNodes && this.renderResolved && this.model.nodeViewportIndex && this.model.edgeViewportIndex) {
-        const edges = new Set<string>();
-        for (const id of changedIds) {
-          const node = this.model.nodesById.get(id);
-          if (!node) continue;
-          const resolved = this.resolvedNode(node);
-          this.renderResolved.set(id, resolved);
-          this.model.nodeViewportIndex.update(node, flowNodeBounds(resolved));
-          for (const edge of this.model.nodeIncidentEdges.get(id) ?? []) edges.add(edge);
-        }
-        for (const id of edges) {
-          const edge = this.model.edgesById.get(id);
-          const bounds = edge && flowEdgeBounds(edge, this.renderResolved);
-          if (edge && bounds) this.model.edgeViewportIndex.update(edge, bounds);
-        }
-        this.#scheduleGeometryRefresh();
-      } else this.#scheduleLayoutPass();
-      this.#scheduleCompanionNotify();
-    }
-  }
-
-  #scheduleGeometryRefresh(): void {
-    if (!this.isConnected || this.geometryRaf != null) return;
-    this.geometryRaf = this.requestOwnerAnimationFrame(() => {
-      this.geometryRaf = null;
-      if (this.isConnected) this.viewportRevision++;
-    });
-  }
-
-  /** Captures rendered wrapper boxes before the first layout request. This is also the no-
-   * ResizeObserver path, so a controlled host never receives a preliminary 16px-assumed layout. */
-  private measureNodeWrappers(): void {
-    const wrappers = [...this.nodeWrappers.values()];
-    const visibility = wrappers.map(wrapper => wrapper.style.contentVisibility);
-    for (const wrapper of wrappers) wrapper.style.contentVisibility = 'visible';
-    try {
-      // Read every size first, then write: an interleaved style write would force one layout per node.
-      const measured: Array<readonly [HTMLElement, string, number, number]> = [];
-      for (const wrapper of wrappers) {
-        const id = wrapper.dataset['nodeId'];
-        if (!id) continue;
-        let width = wrapper.offsetWidth;
-        let height = wrapper.offsetHeight;
-        if (!width || !height) {
-          const rect = wrapper.getBoundingClientRect();
-          const zoom = Math.max(this.camera.zoom, Number.EPSILON);
-          width ||= rect.width / zoom;
-          height ||= rect.height / zoom;
-        }
-        if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) measured.push([wrapper, id, width, height]);
-      }
-      for (const [wrapper, id, width, height] of measured) {
-        this.measuredSizes.set(id, { width, height });
-        wrapper.style.containIntrinsicSize = `auto ${width}px auto ${height}px`;
-      }
-    } finally { wrappers.forEach((wrapper, index) => { wrapper.style.contentVisibility = visibility[index]!; }); }
-  }
-
-  #scheduleLayoutPass(): void {
-    if (this.#hasSource) { this.#scheduleGeometryRefresh(); return; }
-    if (!this.isConnected || this.layoutRaf != null) return;
-    this.layoutRaf = this.requestOwnerAnimationFrame(() => {
-      this.layoutRaf = null;
-      if (!this.isConnected) return;
-      this.measureNodeWrappers();
-      this.#runAutoLayoutIfNeeded();
-      this.requestUpdate();
-      this.#flushFraming();
-      if (!this.#hasFitOnce) this.#hasFitOnce = this.#applyFit();
-    });
-  }
-
-  /** The first completed connected layout establishes the live-region baseline. A visible limit
-   * notice and `lr-layout-change` still report that result; only subsequent false-to-true changes
-   * are announcements. */
-  private setLayoutTruncated(truncated: boolean): void {
-    const previous = this.layoutTruncated;
-    this.layoutTruncated = truncated;
-    if (!truncated) this.#layoutLimitAnnouncementPending = false;
-    if (!this.isConnected || this.#modelNodes.length === 0) return;
-    if (!this.#hasConnectedLayoutBaseline) {
-      this.#hasConnectedLayoutBaseline = true;
-      return;
-    }
-    if (!previous && truncated) this.#layoutLimitAnnouncementPending = true;
-  }
-
-  /** Lays out the nodes that declare no `position` and reports the result. A no-op when all declare one. */
-  #runAutoLayoutIfNeeded(): void {
-    return this.#withFallbackSizes(() => {
-    if (this.#hasSource) return;
-    this.#fallbackSizes.clear();
-    this.model.ensure();
-    if (!this.model.hasUnpositionedNodes) {
-      this.setLayoutTruncated(false);
-      return;
-    }
-    const result = flowAutoLayout({
-      nodes: this.#modelNodes,
-      nodeIds: this.model.nodesById,
-      edges: this.#modelEdges,
-      orientation: this.orientation,
-      nodeGap: this.#safeNodeGap,
-      layerGap: this.#safeLayerGap,
-      sizeOf: id => this.nodeSize(id),
-    });
-    for (const [id, point] of result.positions) this.autoPositions.set(id, Object.freeze(point));
-    this.model.rovingCache = undefined;
-    this.setLayoutTruncated(result.truncated);
-    if (result.positions.size) {
-      // fromEntries creates an own data property even for a node named __proto__.
-      const positions = Object.fromEntries(result.positions);
-      this.emit(
-        'lr-layout-change',
-        Object.freeze({ positions: Object.freeze(positions), truncated: result.truncated }),
-      );
-    }
-    });
-  }
+  /** @internal */ protected spatialItemIndex(kind: 'node' | 'edge', id: string): number { return this.keyboard.spatialItemIndex(kind, id); }
+  /** @internal */ protected announceItem(index: number): void { this.keyboard.announceItem(index); }
+  /** @internal */ protected onItemFocus(index: number): void { this.keyboard.onItemFocus(index); }
+  /** @internal */ protected focusActiveItem(index = this.activeItemIndex): void { this.keyboard.focusActiveItem(index); }
+  /** @internal */ protected revealItem(item: RovingItem): void { this.keyboard.revealItem(item); }
+  /** @internal */ protected applySelection(kind: 'node' | 'edge', id: string, additive: boolean): void { this.keyboard.applySelection(kind, id, additive); }
+  /** @internal */ protected onEdgeActivate(edge: FlowEdge, additive: boolean): void { this.keyboard.onEdgeActivate(edge, additive); }
+  /** @internal */ protected nudgeNode(nodeId: string, key: string): void { this.keyboard.nudgeNode(nodeId, key); }
+  /** @internal */ protected startKeyboardConnect(sourceId: string): void { this.keyboard.startKeyboardConnect(sourceId); }
+  /** @internal */ protected cycleKeyboardConnectTarget(direction: 1 | -1): void { this.keyboard.cycleKeyboardConnectTarget(direction); }
+  /** @internal */ protected announceKeyboardConnectTarget(): void { this.keyboard.announceKeyboardConnectTarget(); }
+  /** @internal */ protected commitKeyboardConnect(): void { this.keyboard.commitKeyboardConnect(); }
+  /** @internal */ protected cancelKeyboardConnect(): void { this.keyboard.cancelKeyboardConnect(); }
 
   // Pan / zoom / viewport
 
@@ -1212,7 +962,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Sets the pan offset (`x`, `y`) and zoom, clamping zoom to the effective bounds, then emits `lr-viewport-change`. Ignored while `readonly`. */
   setViewport(next: { x: number; y: number; zoom: number }): void {
     if (this.readonly) return;
-    this.#pendingFraming = undefined;
+    this.layout.clearPendingFraming();
     this.camera.setViewport(next);
     this.emit('lr-viewport-change', this.camera.snapshot());
   }
@@ -1237,69 +987,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   /** Pans and zooms to frame every node, with optional `padding` around the content. Ignored while `readonly`. */
   fit(options?: { padding?: number | undefined }): void {
-    if (this.readonly) return;
-    this.#pendingFraming = undefined;
-    if (!this.camera.sized) {
-      this.#pendingFraming = () => this.fit(options);
-      return;
-    }
-    if (this.#applyFit(options?.padding)) this.#hasFitOnce = true;
-  }
-
-  /** Frames every node; false while there is nothing to frame or no rendered viewport. */
-  #applyFit(requestedPadding = DEFAULT_FIT_PADDING): boolean {
-    return this.#withFallbackSizes(() => {
-      this.#fallbackSizes.clear();
-      const rect = this.camera.measure();
-      if (!rect?.width || !rect.height) return false;
-      const world = this.#hasSource ? this.source.world : undefined;
-      if (this.#hasSource ? !world : !this.#modelNodes.length) return false;
-      let minX = world?.x ?? Infinity;
-      let minY = world?.y ?? Infinity;
-      let maxX = world ? minX + world.width : -Infinity;
-      let maxY = world ? minY + world.height : -Infinity;
-      if (!world) {
-        for (const node of this.#modelNodes) {
-          const resolved = this.resolvedNode(node);
-          minX = Math.min(minX, resolved.x);
-          minY = Math.min(minY, resolved.y);
-          maxX = Math.max(maxX, resolved.x + resolved.width);
-          maxY = Math.max(maxY, resolved.y + resolved.height);
-        }
-      }
-      const transform = fitTransform(
-        { minX, minY, maxX, maxY },
-        rect,
-        finiteRange(requestedPadding, DEFAULT_FIT_PADDING, 0),
-        this.#effectiveZoomBounds,
-        { minimumAvailableSize: 0, invalidZoomFallback: 1, centerWithMinimumExtent: true },
-      );
-      this.camera.frame(transform.x, transform.y, transform.zoom);
-      return true;
-    });
+    this.layout.fit(options);
   }
 
   /** Centers the node with the given `id` in the viewport, optionally at `zoom`, and moves focus to it. Ignored while `readonly` or when no such node exists. */
   focusNode(id: string, options?: { zoom?: number | undefined }): void {
-    if (this.readonly) return;
-    this.#pendingFraming = undefined;
-    const rect = this.camera.measure();
-    if (!rect?.width || !rect.height) {
-      this.#pendingFraming = () => this.focusNode(id, options);
-      return;
-    }
-    const node = this.model.nodeOf(id);
-    if (!node) return;
-    this.#hasFitOnce = true;
-    const resolved = this.resolvedNode(node);
-    const viewW = rect.width;
-    const viewH = rect.height;
-    const zoom = options?.zoom != null ? this.camera.clampZoom(options.zoom) : this.camera.zoom;
-    // Under RTL a node is placed from the world's inline start (its right edge), the same
-    // centre revealItem() uses.
-    const centerX = resolved.x + resolved.width / 2;
-    this.camera.frame(viewW / 2 - centerX * zoom, viewH / 2 - (resolved.y + resolved.height / 2) * zoom, zoom);
-    this.focusActiveItem(this.spatialItemIndex('node', id));
+    this.layout.focusNode(id, options);
   }
 
   /** Converts a viewport client coordinate into content (world) coordinates using the current pan and zoom; returns `{ x: 0, y: 0 }` before the viewport renders. Always finite: a non-finite input or a degenerate viewport yields `0` for that axis, and `-0` is normalized to `0`. */
@@ -1313,79 +1006,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Subscribes to rAF-coalesced structure/viewport snapshots. The viewport includes the finite,
    * sorted `minZoom`/`maxZoom` bounds actually used by canvas zoom operations. */
   registerCompanion(cb: (snapshot: FlowStructureSnapshot) => void): () => void {
-    this.#companionCallbacks.add(cb);
-    this.#scheduleCompanionNotify();
-    return () => {
-      this.#companionCallbacks.delete(cb);
-    };
-  }
-
-  #scheduleCompanionNotify(structural = true): void {
-    if (structural) this.companionStructure = undefined;
-    if (!this.isConnected || this.companionRaf != null || this.#companionCallbacks.size === 0) return;
-    const request = this.requestOwnerAnimationFrame(() => {
-      if (this.companionRaf !== request) return;
-      this.companionRaf = null;
-      if (!this.isConnected || this.ownerDocument.defaultView !== request?.owner) return;
-      // Each observer receives its own frozen snapshot; the deeply frozen nodes/edges are shared.
-      for (const cb of [...this.#companionCallbacks]) {
-        try {
-          cb(this.buildSnapshot());
-        } catch {
-          // One failing companion must not starve the others.
-        }
-      }
-    });
-    this.companionRaf = request;
-  }
-
-  private buildSnapshot(): FlowStructureSnapshot {
-    return this.#withFallbackSizes(() => {
-    this.#fallbackSizes.clear();
-    const rect = this.camera.measure();
-    const bounds = this.#effectiveZoomBounds;
-    this.companionStructure ??= {
-      nodes: Object.freeze(this.#modelNodes.map((n) => {
-        const resolved = this.renderResolved?.get(n.id) ?? this.resolvedNode(n);
-        const decoration = this.#decorationOf(n.id);
-        return Object.freeze({
-          id: n.id,
-          x: resolved.x,
-          y: resolved.y,
-          width: resolved.width,
-          height: resolved.height,
-          status: decoration?.status,
-          ...(decoration?.statusVariant ? { statusVariant: decoration.statusVariant } : {}),
-        });
-      })),
-      edges: Object.freeze(this.#modelEdges.map((e) => Object.freeze({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        status: this.#decorationOf(e.id)?.status,
-      }))),
-    };
-    return Object.freeze({
-      ...this.companionStructure,
-      ...(this.#hasSource && this.source.world && this.source.acceptedScene ? { source: Object.freeze({
-        coverage: this.source.acceptedScene.coverage, total: this.source.acceptedScene.total,
-        worldBounds: this.source.world, overview: this.source.overview,
-      }) } : {}),
-      viewport: Object.freeze({
-        x: this.camera.panX,
-        y: this.camera.panY,
-        zoom: this.camera.zoom,
-        width: rect?.width ?? 0,
-        height: rect?.height ?? 0,
-        minZoom: bounds.min,
-        maxZoom: bounds.max,
-      }),
-      locked: this.readonly,
-      orientation: this.orientation,
-      layerGap: this.#safeLayerGap,
-      nodeGap: this.#safeNodeGap,
-    });
-    });
+    return this.layout.registerCompanion(cb);
   }
 
   #scheduleViewportChange(): void {
@@ -1397,323 +1018,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     });
   }
 
-  // Selection, activation, roving focus
-
-  /** Clamps to the nearest enabled roving stop, preferring forward then backward. */
-  #normalizedItemIndex(index = this.activeItemIndex): number {
-    const items = this.model.roving.items;
-    return nearestEnabledIndex(index, items.length, (at) => items[at]!.disabled === true);
-  }
-
-  #itemAccessibleText(item: { kind: 'node' | 'edge'; id: string }): string {
-    this.model.ensure();
-    if (item.kind === 'node') {
-      const node = this.model.nodesById.get(item.id);
-      return node ? this.nodeAccessibleText(node) : '';
-    }
-    const edge = this.model.edgesById.get(item.id);
-    return edge ? this.edgeAccessibleText(edge) : '';
-  }
-
-  private spatialItemIndex(kind: 'node' | 'edge', id: string): number {
-    const { nodeIndex, edgeIndex } = this.model.roving;
-    return (kind === 'node' ? nodeIndex : edgeIndex).get(id) ?? -1;
-  }
-
-  private announceItem(index: number): void {
-    const item = this.model.roving.items[index];
-    if (!item) return;
-    this.announcer.announce(
-      this.localize('flowItemAnnouncement', undefined, {
-        item: this.#itemAccessibleText(item),
-        index: this.formatLocaleNumber(index + 1),
-        total: this.formatLocaleNumber(this.model.roving.items.length),
-      }),
-    );
-  }
-
-  private onItemFocus(index: number): void {
-    if (this.#normalizedItemIndex(index) < 0) return;
-    // Leaving the source cancels keyboard connect before Enter can commit a hidden link.
-    const sourceId = this.keyboardConnectSourceId;
-    if (sourceId) {
-      const item = this.model.roving.items[index];
-      if (item?.kind !== 'node' || item.id !== sourceId) this.cancelKeyboardConnect();
-    }
-    this.activeItemIndex = index;
-    this.announceItem(index);
-  }
-
-  #itemControl(item: RovingItem) {
-    return item.kind === 'node'
-      ? this.nodeWrappers.get(item.id)?.querySelector<HTMLElement>('[part="node-control"]')
-      : this.#edgeWrappers.get(item.id)?.querySelector<SVGElement>('[part="edge"]');
-  }
-
-  private focusActiveItem(index = this.activeItemIndex): void {
-    const normalized = this.#normalizedItemIndex(index);
-    if (normalized < 0) return;
-    this.activeItemIndex = normalized;
-    this.announceItem(normalized);
-    // Roving order is spatial. Resolve by id because DOM order follows the input.
-    const item = this.model.roving.items[normalized]!;
-    this.revealItem(item);
-    // Only the newest request focuses, and only while this canvas stays in the same document.
-    const request = ++this.#focusRequest;
-    const owner = this.ownerDocument;
-    void this.updateComplete.then(() => {
-      if (request !== this.#focusRequest || !this.isConnected || this.ownerDocument !== owner) return;
-      this.#itemControl(item)?.focus();
-    });
-  }
-
-  private revealItem(item: RovingItem): void {
-    const node = item.kind === 'node' ? this.model.nodesById.get(item.id) : undefined;
-    const edge = item.kind === 'edge' ? this.model.edgesById.get(item.id) : undefined;
-    const source = node ?? (edge ? this.model.nodesById.get(edge.source) : undefined);
-    if (!source || !this.camera.surface) return;
-    const box = this.resolvedNode(source);
-    const target = edge && this.model.nodesById.get(edge.target);
-    const targetBox = target ? this.resolvedNode(target) : box;
-    const x = (box.x + box.width / 2 + targetBox.x + targetBox.width / 2) / 2;
-    const y = (box.y + box.height / 2 + targetBox.y + targetBox.height / 2) / 2;
-    this.camera.reveal(x, y);
-  }
-
-  #activationAuthority(): () => boolean {
-    const nodes = this.#modelNodes, edges = this.#modelEdges;
-    const current = this.source.authority();
-    return () => current() && this.#modelNodes === nodes && this.#modelEdges === edges;
-  }
-
-  #emitSelectionChange(): void {
-    this.emit(
-      'lr-selection-change',
-      Object.freeze({
-        selectedNodeIds: Object.freeze([...this.selectedNodeIds]),
-        selectedEdgeIds: Object.freeze([...this.selectedEdgeIds]),
-      }),
-    );
-  }
-
-  private applySelection(kind: 'node' | 'edge', id: string, additive: boolean): void {
-    const current = this.source.authority();
-    if (!current()) return;
-    // Re-activating the sole selected item changes nothing; its activate event already fired.
-    const own = kind === 'node' ? 'selectedNodeIds' : 'selectedEdgeIds';
-    const other = kind === 'node' ? 'selectedEdgeIds' : 'selectedNodeIds';
-    const ids = this[own];
-    if (!additive && ids.length === 1 && ids[0] === id && !this[other].length) return;
-    this[own] = additive ? toggledSelection(ids, id) : [id];
-    if (!additive) this[other] = [];
-    this.#emitSelectionChange();
-    if (!current()) return;
-    const selected = this[own].includes(id);
-    const label = this.#itemAccessibleText({ kind, id });
-    this.announcer.announce(this.localize(selected ? 'flowNodeSelected' : 'flowNodeDeselected', undefined, { label }));
-  }
-
-  #clearSelection(): void {
-    if (this.selectedNodeIds.length === 0 && this.selectedEdgeIds.length === 0) return;
-    this.selectedNodeIds = [];
-    this.selectedEdgeIds = [];
-    this.#emitSelectionChange();
-    this.announcer.announce(this.localize('flowSelectionCleared'));
-  }
-
-  #deleteSelection(): void {
-    if (this.#hasSource || this.readonly) return;
-    if (!this.nodesDraggable && !this.connectable && !this.droppable) return;
-    if (this.selectedNodeIds.length === 0 && this.selectedEdgeIds.length === 0) return;
-    this.emit(
-      'lr-selection-delete',
-      Object.freeze({
-        nodeIds: Object.freeze([...this.selectedNodeIds]),
-        edgeIds: Object.freeze([...this.selectedEdgeIds]),
-      }),
-    );
-  }
-
-  /** Guard every activation path, including a direct click on the hidden button. */
-  #onNodeActivate(node: FlowNode, additive: boolean): void {
-    if (node.disabled) return;
-    const current = this.#activationAuthority();
-    if (!current()) return;
-    this.emit('lr-node-activate', Object.freeze({ nodeId: node.id }));
-    if (current()) this.applySelection('node', node.id, additive);
-  }
-
-  #onNodeClick(event: MouseEvent, node: FlowNode): void {
-    // The click a browser synthesizes after a node drag is not an activation.
-    if (this.editing.suppressesClick(event)) return;
-    if (this.editing.startedOnAction(event, event.currentTarget)) {
-      event.stopPropagation();
-      return;
-    }
-    this.#onNodeActivate(node, event.ctrlKey || event.metaKey);
-  }
-
-  private onEdgeActivate(edge: FlowEdge, additive: boolean): void {
-    const current = this.#activationAuthority();
-    if (!current()) return;
-    this.emit(
-      'lr-edge-activate',
-      Object.freeze({
-        edgeId: edge.id,
-        sourceNodeId: edge.source,
-        targetNodeId: edge.target,
-      }),
-    );
-    if (current()) this.applySelection('edge', edge.id, additive);
-  }
-
-  #onItemKeyDown(e: KeyboardEvent, index: number, activate: (additive: boolean) => void): void {
-    if (e.altKey || isHandledOrComposingKey(e)) return;
-    if (!this.#hasSource && !this.keyboardConnectSourceId && this.nodesDraggable && !this.readonly && (e.ctrlKey || e.metaKey) && e.key.startsWith('Arrow')) {
-      const item = this.model.roving.items[index];
-      if (item?.kind === 'node') {
-        e.preventDefault();
-        this.nudgeNode(item.id, e.key);
-        return;
-      }
-    }
-    const selectionKey = e.key === 'Enter' || e.key === ' ';
-    if (!selectionKey && shouldIgnoreNavigationKey(e)) return;
-    if (this.keyboardConnectSourceId) {
-      const rtl = isRtl(this);
-      const step = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight') ? 1
-        : e.key === 'ArrowUp' || e.key === (rtl ? 'ArrowRight' : 'ArrowLeft') ? -1 : 0;
-      if (!step && !selectionKey && e.key !== 'Escape') return;
-      e.preventDefault();
-      if (step) this.cycleKeyboardConnectTarget(step);
-      else if (!selectionKey) this.cancelKeyboardConnect();
-      else if (!isRepeatedActivationKey(e)) this.commitKeyboardConnect();
-      return;
-    }
-    if (!this.#hasSource && this.connectable && !this.readonly && e.key === 'c' && e.target === e.currentTarget) {
-      const item = this.model.roving.items[index];
-      if (item?.kind === 'node') {
-        e.preventDefault();
-        if (isRepeatedActivationKey(e)) return;
-        this.startKeyboardConnect(item.id);
-        return;
-      }
-    }
-    if (selectionKey) {
-      e.preventDefault();
-      if (isRepeatedActivationKey(e)) return;
-      this.#setActiveItemQuiet(index);
-      activate(e.ctrlKey || e.metaKey);
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      this.#clearSelection();
-      return;
-    }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === e.currentTarget) {
-      e.preventDefault();
-      if (isRepeatedActivationKey(e)) return;
-      this.#deleteSelection();
-      return;
-    }
-    if (!NAVIGATION_KEYS.has(e.key)) return;
-    const items = this.model.roving.items;
-    if (!items.length) return;
-    const next = resolveListMove(e, {
-      count: items.length,
-      current: index,
-      orientation: 'both',
-      direction: isRtl(this) ? 'rtl' : 'ltr',
-      wrap: false,
-      clamp: true,
-      isAvailable: (i) => items[i]!.disabled !== true,
-    });
-    e.preventDefault();
-    if (next !== null) this.focusActiveItem(next);
-  }
-
-  /** Escape inside a node's card content (a slotted or default card's own control) returns focus
-   *  to that node's keyboard control, so the roving item is reachable again. */
-  #onNodeContentKeyDown(e: KeyboardEvent, nodeId: string): void {
-    if (e.key !== 'Escape' || isHandledOrComposingKey(e)) return;
-    const wrapper = e.currentTarget as HTMLElement;
-    const control = wrapper.querySelector<HTMLElement>(':scope > [part="node-control"]');
-    const origin = e.composedPath()[0];
-    if (!control || origin === control || origin === wrapper) return;
-    if (isFromTopLayerSurface(e, wrapper)) return;
-    if (this.model.nodeOf(nodeId)?.disabled) return;
-    e.preventDefault();
-    control.focus();
-  }
-
-  /** Keyboard connect is driven from the source node's focused control, so focus leaving it (to the
-   *  viewport, a card's own control or the page) ends the mode. */
-  #onViewportFocusOut = (): void => this.cancelKeyboardConnect();
-
-  #setActiveItemQuiet(index: number): void {
-    const normalized = this.#normalizedItemIndex(index);
-    if (normalized >= 0) this.activeItemIndex = normalized;
-  }
-
-  // Node drag / keyboard nudge
-
-  /** Cache endpoints and SVG elements before the first drag move. */
-  #buildDragEdgeRefs(nodeId: string): DragEdgeRef[] {
-    const refs: DragEdgeRef[] = [];
-    this.model.ensure();
-    return this.#withFallbackSizes(() => {
-      for (const edgeId of this.model.nodeIncidentEdges.get(nodeId) ?? []) {
-        const edge = this.model.edgesById.get(edgeId);
-        const sourceNode = edge && this.model.nodesById.get(edge.source);
-        const targetNode = edge && this.model.nodesById.get(edge.target);
-        if (!edge || !sourceNode || !targetNode) continue;
-        const group = this.#edgeWrappers.get(edgeId);
-        refs.push({
-          edge,
-          sourceResolved: this.resolvedNode(sourceNode),
-          targetResolved: this.resolvedNode(targetNode),
-          pathEl: (group?.querySelector('[part="edge"]') as SVGPathElement | null) ?? null,
-          labelEl: group?.querySelector('[part="edge-label"]') ?? null,
-        });
-      }
-      return refs;
-    });
-  }
-
   #emitNodeMove(nodeId: string, position: FlowPoint, previous: FlowPoint): void {
     this.emit('lr-node-move', Object.freeze({ nodeId, position: Object.freeze(position), previous: Object.freeze(previous) }));
   }
-
-  private nudgeNode(nodeId: string, key: string): void {
-    if (this.#hasSource) return;
-    const node = this.model.nodeOf(nodeId);
-    if (!node || node.disabled) return;
-    const current = this.model.nodePosition(node);
-    const step = this.#safeGrid || 1;
-    const rtlFlip = this.camera.rtlFlip();
-    let dx = 0;
-    let dy = 0;
-    if (key === 'ArrowRight') dx = step * rtlFlip;
-    else if (key === 'ArrowLeft') dx = -step * rtlFlip;
-    else if (key === 'ArrowDown') dy = step;
-    else if (key === 'ArrowUp') dy = -step;
-    const position = { x: current.x + dx, y: current.y + dy };
-    this.#emitNodeMove(nodeId, position, current);
-    const moved = this.model.nodeOf(nodeId);
-    if (!moved || this.#hasSource) return;
-    const livePosition = moved === node ? position : this.model.nodePosition(moved);
-    this.announcer.announce(
-      this.localize('flowNodeMoved', undefined, {
-        label: this.nodeAccessibleText(moved),
-        x: this.formatLocaleNumber(livePosition.x),
-        y: this.formatLocaleNumber(livePosition.y),
-      }),
-    );
-    this.requestUpdate();
-  }
-
-  // Connect gesture (pointer + keyboard)
 
   #cancelActiveGestures(): void {
     this.camera.endPan(true);
@@ -1728,335 +1035,157 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.keyboardConnectTargetIndex = 0;
   }
 
-  private startKeyboardConnect(sourceId: string): void {
-    if (this.#hasSource) return;
-    const sourceNode = this.model.nodeOf(sourceId);
-    if (!sourceNode || sourceNode.disabled) return;
-    const targets = this.model.eligibleConnectTargets(sourceId);
-    if (targets.length === 0) return;
-    this.keyboardConnectSourceId = sourceId;
-    this.keyboardConnectTargetIndex = 0;
-    this.announceKeyboardConnectTarget();
-  }
-
-  private cycleKeyboardConnectTarget(direction: 1 | -1): void {
-    if (!this.keyboardConnectSourceId) return;
-    const targets = this.model.eligibleConnectTargets(this.keyboardConnectSourceId);
-    if (targets.length === 0) return;
-    this.keyboardConnectTargetIndex = (this.keyboardConnectTargetIndex + direction + targets.length) % targets.length;
-    this.announceKeyboardConnectTarget();
-  }
-
-  private announceKeyboardConnectTarget(): void {
-    const sourceId = this.keyboardConnectSourceId;
-    if (!sourceId) return;
-    const source = this.model.nodeOf(sourceId);
-    const targets = this.model.eligibleConnectTargets(sourceId);
-    const target = targets[this.keyboardConnectTargetIndex];
-    if (!source || !target) return;
-    this.announcer.announce(
-      this.localize('flowConnectTarget', undefined, {
-        source: this.nodeAccessibleText(source),
-        target: this.nodeAccessibleText(target),
-        index: this.formatLocaleNumber(this.keyboardConnectTargetIndex + 1),
-        total: this.formatLocaleNumber(targets.length),
-      }),
-    );
-  }
-
-  private commitKeyboardConnect(): void {
-    if (this.#hasSource) return;
-    const sourceId = this.keyboardConnectSourceId;
-    if (!sourceId) return;
-    const targets = this.model.eligibleConnectTargets(sourceId);
-    const target = targets[this.keyboardConnectTargetIndex];
-    this.keyboardConnectSourceId = null;
-    if (!target) return;
-    const sourceOutputs = this.model.nodeOf(sourceId)?.outputs ?? DEFAULT_FLOW_OUTPUTS;
-    const targetInputs = target.inputs ?? DEFAULT_FLOW_INPUTS;
-    if (this.#hasSource || !this.connectable || this.readonly) return;
-    this.#commitConnection(sourceId, target.id, sourceOutputs[0]?.id ?? 'out', targetInputs[0]?.id ?? 'in');
-  }
-
-  /** Emits `lr-connect` and announces it; names read after the event, as listeners may rename nodes. */
-  #commitConnection(source: string, target: string, sourceHandle: string, targetHandle: string): void {
-    this.emit('lr-connect', Object.freeze({ source, target, sourceHandle, targetHandle }));
-    this.model.ensure();
-    this.announcer.announce(this.localize('flowConnectCommitted', undefined, {
-      source: this.#nodeTextForId(source), target: this.#nodeTextForId(target),
-    }));
-  }
-
-  private cancelKeyboardConnect(): void {
-    if (!this.keyboardConnectSourceId) return;
-    this.keyboardConnectSourceId = null;
-    this.announcer.announce(this.localize('flowConnectCancelled'));
-  }
-
-  // Decoration paint
-
-  /** The decoration recorded for `id` as an own entry only: an id such as `toString` or
-   *  `constructor` never reads an inherited `Object.prototype` member as a decoration. */
-  #decorationOf(id: string): Readonly<FlowRunDecoration> | undefined {
-    const decorations = this.decorations;
-    return decorations && Object.hasOwn(decorations, id) ? decorations[id] : undefined;
-  }
-
-  #statusTone(status: LyraToolStatus): LyraVariant {
-    if (status === 'running') return 'brand';
-    if (status === 'success') return 'success';
-    if (status === 'error') return 'danger';
-    if (status === 'denied') return 'warning';
-    return 'neutral';
-  }
-
-  // Render
-
-  #renderEdges(
-    resolvedById: ReadonlyMap<string, ResolvedFlowNode>,
-    edgeIndex: Map<string, number>,
-    activeIndex: number,
-  ): SVGTemplateResult {
-    const authority = this.source.authority(), edges = this.#modelEdges;
-    const current = () => authority() && this.#modelEdges === edges;
-    const selectedEdges = new Set(this.selectedEdgeIds);
-    const ownerWindow = this.ownerDocument?.defaultView;
-    const reducedMotion = !ownerWindow || prefersReducedMotion(this);
-    const counterMirrorLabels =
-      this.orientation === 'horizontal' &&
-      this.model.renderedEdges.some((edge) => normalizeLabel(edge.label) !== undefined) &&
-      this.effectiveDirection === 'rtl';
-    return svg`${repeat(this.model.renderedEdges, edge => edge.id, edge => guard([
-      edge, resolvedById.get(edge.source), resolvedById.get(edge.target), edgeIndex,
-      selectedEdges.has(edge.id), this.#decorationOf(edge.id), reducedMotion, counterMirrorLabels, this.#renderEpoch,
-    ], () => {
-      const sourceResolved = resolvedById.get(edge.source);
-      if (!sourceResolved) return nothing; // no position to draw from -- dropped entirely
-      const targetResolved = resolvedById.get(edge.target);
-      const sourcePt = flowHandlePoint(sourceResolved, 'output', edge.sourceHandle ?? 'out', this.orientation);
-      if (!targetResolved) {
-        const stubPt = { x: sourcePt.x + 14, y: sourcePt.y + 14 };
-        return svg`<line
-          part="stub"
-          aria-hidden="true"
-          x1=${sourcePt.x} y1=${sourcePt.y}
-          x2=${stubPt.x} y2=${stubPt.y}
-        ></line>`;
-      }
-      const targetPt = flowHandlePoint(targetResolved, 'input', edge.targetHandle ?? 'in', this.orientation);
-      const midX = (sourcePt.x + targetPt.x) / 2;
-      const midY = (sourcePt.y + targetPt.y) / 2;
-      const labelWidth = flowEdgeLabelWidth(midX, midY, sourceResolved, targetResolved);
-      const index = edgeIndex.get(edge.id) ?? 0;
-      const active = activeIndex === index;
-      const selected = selectedEdges.has(edge.id);
-      const path = flowEdgePath(sourcePt, targetPt, this.orientation);
-      const status = this.#decorationOf(edge.id)?.status;
-      const tone = status ? this.#statusTone(status) : edge.tone ?? 'neutral';
-      const label = normalizeLabel(edge.label);
-      const activate = (e: MouseEvent): void => { if (current()) this.onEdgeActivate(edge, e.ctrlKey || e.metaKey); };
-
-      return svg`<g data-edge-id=${edge.id} ${ref(element => { if (element) this.#edgeWrappers.set(edge.id, element as SVGElement); else this.#edgeWrappers.delete(edge.id); })}>
-        <path
-          part="edge-hit-area"
-          aria-hidden="true"
-          tabindex="-1"
-          d=${path}
-          @click=${activate}
-        ></path>
-        <path
-          part="edge"
-          role="button"
-          tabindex=${active ? '0' : '-1'}
-          aria-label=${this.edgeAccessibleText(edge)}
-          aria-pressed=${selected ? 'true' : 'false'}
-          d=${path}
-          marker-end="url(#${this.#arrowMarkerIds[tone]})"
-          data-tone=${tone}
-          data-running=${status === 'running' && !reducedMotion ? '' : nothing}
-          data-running-static=${status === 'running' && reducedMotion ? '' : nothing}
-          @click=${activate}
-          @focus=${() => { if (current()) this.onItemFocus(index); }}
-          @keydown=${(e: KeyboardEvent) =>
-            current() && this.#onItemKeyDown(e, index, (additive) => { if (current()) this.onEdgeActivate(edge, additive); })}
-        ></path>
-        ${label !== undefined
-          ? svg`<g
-              aria-hidden="true"
-              part="edge-label"
-              x=${midX}
-              y=${midY}
-              transform=${counterMirrorLabels
-                ? `translate(${2 * midX} 0) scale(-1 1)`
-                : nothing}
-            ><foreignObject x=${midX - labelWidth / 2} transform="translate(0 ${midY})" y="-1em" width=${labelWidth} height="1.25em">${html`<div class="edge-caption" title=${label}>${label}</div>`}</foreignObject></g>`
-          : ''}
-      </g>`;
-    }))}`;
-  }
-
-  #renderNodes(
-    resolvedById: ReadonlyMap<string, ResolvedFlowNode>,
-    nodeIndex: Map<string, number>,
-    activeIndex: number,
-  ): TemplateResult {
-    const authority = this.source.authority(), nodes = this.#modelNodes;
-    const current = () => authority() && this.#modelNodes === nodes;
-    const selectedNodes = new Set(this.selectedNodeIds);
-    const connectTargetId = this.#renderedConnectTargetId;
-    const ownerRegistry = this.ownerDocument?.defaultView?.customElements;
-    // An adopted canvas cannot share constructed sheets across realms. Use native markup
-    // when the new document lacks the node definition, and the canonical tag for SSR.
-    const canRenderFlowNode = !ownerRegistry || !!ownerRegistry.get(tag('flow-node'));
-    return html`${repeat(
-      this.model.renderedNodes,
-      (node) => node.id,
-      (node) => {
-        const nodeId = node.id;
-        const resolved = resolvedById.get(node.id)!;
-        const index = nodeIndex.get(node.id) ?? 0;
-        const active = activeIndex === index;
-        const selected = selectedNodes.has(node.id);
-        const heading = this.#nodeHeading(node);
-        const decoration = this.#decorationOf(node.id);
-        // Keep the ref stable so presentation changes do not detach the wrapper's observer.
-        return guard([node, resolved, index, selected, decoration, this.orientation, connectTargetId === node.id, this.#renderEpoch], () => html`<div
-          part="node"
-          data-node-id=${node.id}
-          ${guard([nodeId], () => ref(element => this.#bindNodeWrapper(nodeId, element)))}
-          data-type=${node.type ?? nothing}
-          data-connect-target=${node.id === connectTargetId ? '' : nothing}
-          data-selected=${selected ? '' : nothing}
-          role="group"
-          aria-label=${this.nodeAccessibleText(node)}
-          aria-disabled=${node.disabled ? 'true' : nothing}
-          style=${styleMap({ transform: `translate(${resolved.x}px,${resolved.y}px)` })}
-          @click=${(e: MouseEvent) => { if (current()) this.#onNodeClick(e, node); }}
-          @pointerdown=${(e: PointerEvent) => { if (current()) this.editing.onNodePointerDown(e, node); }}
-          @keydown=${(e: KeyboardEvent) => { if (current()) this.#onNodeContentKeyDown(e, node.id); }}
-        >
-          <button
-            part="node-control"
-            class="sr-only"
-            type="button"
-            ?disabled=${node.disabled === true}
-            tabindex=${active ? '0' : '-1'}
-            aria-label=${this.nodeAccessibleText(node)}
-            aria-pressed=${selected ? 'true' : 'false'}
-            @click=${(e: MouseEvent) => {
-              e.stopPropagation();
-              if (current()) this.#onNodeActivate(node, e.ctrlKey || e.metaKey);
-            }}
-            @focus=${() => { if (current()) this.onItemFocus(index); }}
-            @keydown=${(e: KeyboardEvent) =>
-              current() && this.#onItemKeyDown(e, index, (additive) => { if (current()) this.#onNodeActivate(node, additive); })}
-          ></button>
-          <slot name=${`node-${node.id}`}>
-            ${renderFlowNodeCard({ node, heading, orientation: this.orientation, selected, decoration, strings: this.strings, canRenderFlowNode })}
-          </slot>
-        </div>`);
-      },
-    )}`;
-  }
+  #onViewportFocusOut = (): void => this.keyboard.cancelKeyboardConnect();
 
   #focusedNodeId(): string | undefined {
     for (let element = deepActiveElementIn(this.ownerDocument); element && element !== this; element = composedParentElement(element)) {
       const id = element.getAttribute('data-node-id');
-      if (id && this.nodeWrappers.get(id) === element) return id;
+      if (id && this.layout.nodeWrappers.get(id) === element) return id;
       if (element.parentNode === this) return element.getAttribute('node-id') ?? undefined;
     }
     return undefined;
   }
 
   override render(): TemplateResult {
-    return this.#withFallbackSizes(() => {
-    const isEmpty = this.#modelNodes.length === 0;
-    const { nodeIndex, edgeIndex } = this.model.roving;
-    const activeIndex = this.#normalizedItemIndex();
-    const resolvedById = this.renderResolved ??= new Map(this.#modelNodes.map((n) => [n.id, this.resolvedNode(n)]));
-    this.#renderedConnectTargetId = this.keyboardConnectSourceId
-      ? this.model.eligibleConnectTargets(this.keyboardConnectSourceId)[this.keyboardConnectTargetIndex]?.id
-      : undefined;
-    this.model.selectRenderedGeometry(resolvedById, this.camera, this.viewportRevision, this.model.roving.items[activeIndex]);
-    const fallbackEdges = this.model.fallbackEdges;
-    const inputLimit = this.#nodesInputTruncated || this.#edgesInputTruncated;
-    return html`<div part="base" class=${this.#hasSource ? 'source-mode' : ''} role="region" aria-label=${normalizeLabel(this.accessibleLabel) ?? this.localize('flowCanvasLabel')}>
-      <div
-        part="viewport"
-        ?data-empty=${isEmpty}
-        role="group"
-        tabindex="0"
-        aria-label=${normalizeLabel(this.accessibleLabel) ??
-        this.localize('flowCanvasSummary', undefined, {
-          nodeCount: this.formatLocaleNumber(this.#modelNodes.length),
-          edgeCount: this.formatLocaleNumber(this.#modelEdges.length),
-        })}
-        @pointerdown=${isEmpty ? this.camera.startPan : undefined}
-        @focusout=${this.#onViewportFocusOut}
-      >
+    return this.layout.withFallbackSizes(() => {
+      const isEmpty = this.#modelNodes.length === 0;
+      const { nodeIndex, edgeIndex } = this.model.roving;
+      const activeIndex = this.keyboard.normalizedItemIndex();
+      const resolvedById = (this.layout.renderResolved ??= new Map(
+        this.#modelNodes.map((n) => [n.id, this.resolvedNode(n)]),
+      ));
+      this.#renderedConnectTargetId = this.keyboardConnectSourceId
+        ? this.model.eligibleConnectTargets(this.keyboardConnectSourceId)[this.keyboardConnectTargetIndex]?.id
+        : undefined;
+      this.model.selectRenderedGeometry(
+        resolvedById,
+        this.camera,
+        this.viewportRevision,
+        this.model.roving.items[activeIndex],
+      );
+      const fallbackEdges = this.model.fallbackEdges;
+      const inputLimit = this.#nodesInputTruncated || this.#edgesInputTruncated;
+      const authority = this.source.authority();
+      const currentEdges = this.#modelEdges;
+      const currentNodes = this.#modelNodes;
+      return html`<div part="base" class=${this.#hasSource ? 'source-mode' : ''} role="region" aria-label=${normalizeLabel(this.accessibleLabel) ?? this.localize('flowCanvasLabel')}>
         <div
-          part="background"
-          style=${styleMap({ '--_lr-flow-canvas-grid-size': `${this.#safeGrid || 8}px` })}
-          @pointerdown=${this.camera.startPan}
-        ></div>
-        <div class="world" @pointerdown=${this.editing.onWorldPointerDown}>
-          <svg part="edges">
-            <defs>
-              ${FLOW_EDGE_TONES.map((tone) => svg`
-                <marker
-                  id=${this.#arrowMarkerIds[tone]}
-                  viewBox="0 0 10 10"
-                  refX="9"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                  markerUnits="strokeWidth"
-                >
-                  <path part="arrowhead" data-tone=${tone} d="M 0 0 L 10 5 L 0 10 z"></path>
-                </marker>
-              `)}
-            </defs>
-            ${this.#renderEdges(resolvedById, edgeIndex, activeIndex)}
-            ${this.connecting ? svg`<path part="connection-line" d=""></path>` : ''}
-          </svg>
-          ${isEmpty ? nothing : this.#renderNodes(resolvedById, nodeIndex, activeIndex)}
+          part="viewport"
+          ?data-empty=${isEmpty}
+          role="group"
+          tabindex="0"
+          aria-label=${normalizeLabel(this.accessibleLabel) ??
+          this.localize('flowCanvasSummary', undefined, {
+            nodeCount: this.formatLocaleNumber(this.#modelNodes.length),
+            edgeCount: this.formatLocaleNumber(this.#modelEdges.length),
+          })}
+          @pointerdown=${isEmpty ? this.camera.startPan : undefined}
+          @focusout=${this.#onViewportFocusOut}
+        >
+          <div
+            part="background"
+            style=${styleMap({ '--_lr-flow-canvas-grid-size': `${this.#safeGrid || 8}px` })}
+            @pointerdown=${this.camera.startPan}
+          ></div>
+          <div class="world" @pointerdown=${this.editing.onWorldPointerDown}>
+            <svg part="edges">
+              <defs>
+                ${FLOW_EDGE_TONES.map((tone) => svg`
+                  <marker
+                    id=${this.#arrowMarkerIds[tone]}
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                    markerUnits="strokeWidth"
+                  >
+                    <path part="arrowhead" data-tone=${tone} d="M 0 0 L 10 5 L 0 10 z"></path>
+                  </marker>
+                `)}
+              </defs>
+              ${renderFlowEdges({
+                host: this,
+                renderedEdges: this.model.renderedEdges,
+                resolvedById,
+                edgeIndex,
+                activeIndex,
+                selectedEdgeIds: this.selectedEdgeIds,
+                decorations: this.decorations,
+                orientation: this.orientation,
+                effectiveDirection: this.effectiveDirection,
+                renderEpoch: this.#renderEpoch,
+                arrowMarkerIds: this.#arrowMarkerIds,
+                edgeWrappers: this.layout.edgeWrappers,
+                isCurrent: () => authority() && this.#modelEdges === currentEdges,
+                edgeAccessibleText: (edge) => this.edgeAccessibleText(edge),
+                onEdgeActivate: (edge, additive) => this.keyboard.onEdgeActivate(edge, additive),
+                onItemFocus: (index) => this.keyboard.onItemFocus(index),
+                onItemKeyDown: (e, index, activate) => this.keyboard.onItemKeyDown(e, index, activate),
+              })}
+              ${this.connecting ? svg`<path part="connection-line" d=""></path>` : ''}
+            </svg>
+            ${isEmpty
+              ? nothing
+              : renderFlowNodes({
+                  host: this,
+                  renderedNodes: this.model.renderedNodes,
+                  resolvedById,
+                  nodeIndex,
+                  activeIndex,
+                  selectedNodeIds: this.selectedNodeIds,
+                  decorations: this.decorations,
+                  orientation: this.orientation,
+                  connectTargetId: this.#renderedConnectTargetId,
+                  renderEpoch: this.#renderEpoch,
+                  strings: this.strings,
+                  isCurrent: () => authority() && this.#modelNodes === currentNodes,
+                  nodeAccessibleText: (node) => this.nodeAccessibleText(node),
+                  bindNodeWrapper: (id, element) => this.layout.bindNodeWrapper(id, element),
+                  onNodeClick: (e, node) => this.keyboard.onNodeClick(e, node),
+                  onNodePointerDown: (e, node) => this.editing.onNodePointerDown(e, node),
+                  onNodeContentKeyDown: (e, nodeId) => this.keyboard.onNodeContentKeyDown(e, nodeId),
+                  onNodeActivate: (node, additive) => this.keyboard.onNodeActivate(node, additive),
+                  onItemFocus: (index) => this.keyboard.onItemFocus(index),
+                  onItemKeyDown: (e, index, activate) => this.keyboard.onItemKeyDown(e, index, activate),
+                })}
+          </div>
+          ${isEmpty && !this.#hasSource
+            ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
+            : nothing}
         </div>
-        ${isEmpty && !this.#hasSource
-          ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
+        ${this.#hasSource ? this.source.renderNavigator() : nothing}
+        ${this.#hasSource ? this.source.renderSceneStatus() : nothing}
+        ${!this.#hasSource && (inputLimit || this.layoutTruncated)
+          ? html`<div class="limits">
+              ${inputLimit
+                ? html`<div part="input-limit" role="note">${this.localize('flowCanvasInputLimit')}</div>`
+                : nothing}
+              ${this.layoutTruncated
+                ? html`<div part="layout-limit">${this.localize('flowCanvasLayoutLimit')}</div>`
+                : nothing}
+            </div>`
           : nothing}
-      </div>
-      ${this.#hasSource ? this.source.renderNavigator() : nothing}
-      ${this.#hasSource ? this.source.renderSceneStatus() : nothing}
-      ${!this.#hasSource && (inputLimit || this.layoutTruncated)
-        ? html`<div class="limits">
-            ${inputLimit
-              ? html`<div part="input-limit" role="note">${this.localize('flowCanvasInputLimit')}</div>`
-              : nothing}
-            ${this.layoutTruncated
-              ? html`<div part="layout-limit">${this.localize('flowCanvasLayoutLimit')}</div>`
-              : nothing}
-          </div>`
-        : nothing}
-      ${isEmpty
-        ? nothing
-        : html`
-            <div part="live-region" class="sr-only" aria-hidden="true" id=${this.#liveRegionId}></div>
-            ${fallbackEdges.length > 0
-              ? html`<ul part="edge-list" class="sr-only" aria-label=${this.localize('flowEdgeList')}>
-                  ${guard([fallbackEdges, this.#renderEpoch], () => fallbackEdges.map((edge) => html`<li>${this.edgeAccessibleText(edge)}</li>`))}
-                </ul>`
-              : nothing}
-          `}
-      <div part="overlay-rail" data-edge="top">
-        <div class="overlay-group" data-align="start"><slot name="top-start"></slot></div>
-        <div class="overlay-group" data-align="end"><slot name="top-end"></slot></div>
-      </div>
-      <div part="overlay-rail" data-edge="bottom">
-        <div class="overlay-group" data-align="start"><slot name="bottom-start"></slot></div>
-        <div class="overlay-group" data-align="end"><slot name="bottom-end"></slot></div>
-      </div>
-    </div>`;
+        ${isEmpty
+          ? nothing
+          : html`
+              <div part="live-region" class="sr-only" aria-hidden="true" id=${this.#liveRegionId}></div>
+              ${fallbackEdges.length > 0
+                ? html`<ul part="edge-list" class="sr-only" aria-label=${this.localize('flowEdgeList')}>
+                    ${guard([fallbackEdges, this.#renderEpoch], () => fallbackEdges.map((edge) => html`<li>${this.edgeAccessibleText(edge)}</li>`))}
+                  </ul>`
+                : nothing}
+            `}
+        <div part="overlay-rail" data-edge="top">
+          <div class="overlay-group" data-align="start"><slot name="top-start"></slot></div>
+          <div class="overlay-group" data-align="end"><slot name="top-end"></slot></div>
+        </div>
+        <div part="overlay-rail" data-edge="bottom">
+          <div class="overlay-group" data-align="start"><slot name="bottom-start"></slot></div>
+          <div class="overlay-group" data-align="end"><slot name="bottom-end"></slot></div>
+        </div>
+      </div>`;
     });
   }
 }

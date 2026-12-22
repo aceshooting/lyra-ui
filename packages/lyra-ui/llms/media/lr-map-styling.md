@@ -242,6 +242,23 @@ geometry and foreground overrides remain available through the existing public p
 var(--lr-map-popup-close-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
   `--lr-map-popup-close-button-active-color` (default `var(--lr-color-brand)`) — pressed
   background and foreground of `popup-close-button`.
+- Scale, attribution, overlay-row, legend-toggle, and numeric tokens — `--lr-map-scale-line-height`
+  (with centered `inline-flex` scale layout), `--lr-map-scale-font-variant-numeric`,
+  `--lr-map-tabular-nums` (default `tabular-nums`), `--lr-map-scale-backdrop-filter`,
+  `--lr-map-control-backdrop-filter`, `--lr-map-control-corner-direction`,
+  `--lr-map-control-corner-gap`, `--lr-map-control-row-align`, `--lr-map-attribution-link-gap`,
+  `--lr-map-attribution-link-row-gap`, `--lr-map-attribution-shadow`,
+  `--lr-map-attribution-backdrop-filter`, `--lr-map-attribution-content-display`,
+  `--lr-map-attribution-popover-position`, `--lr-map-attribution-popover-inset-block-end`,
+  `--lr-map-attribution-popover-inset-inline-end`, `--lr-map-attribution-popover-inline-size`,
+  `--lr-map-attribution-popover-max-block-size`, `--lr-map-attribution-popover-overflow`,
+  `--lr-map-attribution-popover-padding`, `--lr-map-attribution-popover-border`,
+  `--lr-map-attribution-popover-radius`, `--lr-map-attribution-popover-bg`,
+  `--lr-map-attribution-popover-shadow`, `--lr-map-attribution-popover-backdrop-filter`,
+  `--lr-map-legend-backdrop-filter`, `--lr-map-legend-toggle-gap`,
+  `--lr-map-legend-toggle-radius`, `--lr-map-legend-toggle-color`,
+  `--lr-map-legend-toggle-hover-bg`, `--lr-map-legend-toggle-active-bg`,
+  `--lr-map-anchor-close-color`, and `--lr-map-anchor-close-radius`.
 - Shared tokens — `--lr-space-xs/-s`, `--lr-color-surface`, `--lr-color-border` (the navigation
   control group), `--lr-color-border-subtle` (popup, legend and legend-limit rule edges),
   `--lr-shadow`, `--lr-radius`.

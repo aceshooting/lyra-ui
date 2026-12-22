@@ -1,4 +1,11 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
+import { MAX_SOURCE_ROWS } from './combobox-source-rows.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { isCatalogOptionAvailable } from '../../../internal/list-navigation.js';
@@ -54,6 +61,7 @@ interface CatalogHost extends HTMLElement {
   readonly withUnknownOption: boolean;
   readonly getTag?: LyraComboboxTagRenderer;
   readonly getUnknownLabel?: (value: string) => string;
+  readonly resolveSelectedLabel?: (value: string) => string | undefined;
   readonly maxRender: number;
   value: string | string[];
 }
@@ -80,6 +88,8 @@ export class ComboboxOptionCatalog {
 
   readonly selectedLabelsByValue = new Map<string, string>();
   readonly selectedRowsByValue = new Map<string, ComboboxSourceRow>();
+  readonly preselectedOptionsByValue = new Map<string, ComboboxSourceRow>();
+  selectedOptionsEpoch = 0;
   /** A structured selection assigned before local options or async rows became available. */
   pendingValues?: string[];
   requested: string[] = [];
@@ -276,22 +286,88 @@ export class ComboboxOptionCatalog {
     return rows;
   }
 
+  get selectedOptions(): ComboboxSourceRow[] {
+    const resolved = new Map<string, ComboboxSourceRow>();
+    for (const row of this.selectedRows) {
+      if (!resolved.has(row.value)) resolved.set(row.value, row);
+    }
+    const rows: ComboboxSourceRow[] = [];
+    for (const value of this.committed) {
+      const matched = resolved.get(value) ?? this.preselectedOptionsByValue.get(value);
+      if (matched) rows.push({ ...matched });
+    }
+    return rows;
+  }
+
+  /** Seeds pre-selected row snapshots (e.g. for async `source` controls) using bounded own-descriptor reads. */
+  setSelectedOptions(next: readonly ComboboxSourceRow[] | null | undefined): void {
+    this.preselectedOptionsByValue.clear();
+    if (isRuntimeArray(next)) {
+      const length = readOwnArrayLength(next);
+      if (length !== undefined) {
+        const limit = Math.min(length, MAX_SOURCE_ROWS);
+        for (let index = 0; index < limit; index += 1) {
+          const slot = getOwnDataDescriptor(next, String(index));
+          if (slot === MISSING_OWN_DATA_DESCRIPTOR || slot === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+          const candidate = slot.value;
+          if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+          const valueDesc = getOwnDataDescriptor(candidate, 'value');
+          const labelDesc = getOwnDataDescriptor(candidate, 'label');
+          if (
+            valueDesc === MISSING_OWN_DATA_DESCRIPTOR ||
+            valueDesc === UNSAFE_OWN_DATA_DESCRIPTOR ||
+            typeof valueDesc.value !== 'string'
+          ) continue;
+          const value = valueDesc.value;
+          if (this.preselectedOptionsByValue.has(value)) continue;
+          const label = labelDesc !== MISSING_OWN_DATA_DESCRIPTOR &&
+            labelDesc !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+            typeof labelDesc.value === 'string' &&
+            labelDesc.value.trim().length > 0
+            ? labelDesc.value
+            : value;
+          const subDesc = getOwnDataDescriptor(candidate, 'sub');
+          const dataDesc = getOwnDataDescriptor(candidate, 'data');
+          const row: ComboboxSourceRow = Object.freeze({
+            value,
+            label,
+            ...(subDesc !== MISSING_OWN_DATA_DESCRIPTOR && subDesc !== UNSAFE_OWN_DATA_DESCRIPTOR && typeof subDesc.value === 'string'
+              ? { sub: subDesc.value }
+              : {}),
+            ...(dataDesc !== MISSING_OWN_DATA_DESCRIPTOR && dataDesc !== UNSAFE_OWN_DATA_DESCRIPTOR
+              ? { data: dataDesc.value }
+              : {}),
+          });
+          this.preselectedOptionsByValue.set(value, row);
+        }
+      }
+    }
+    this.selectedOptionsEpoch += 1;
+  }
+
   /** Returns true when the assignment needs a source warm-up. */
   setSelectedRows(next: readonly ComboboxSourceRow[]): boolean {
     markVetoGuardWrite(this.guard);
     const values: string[] = [];
     const seen = new Set<string>();
     if (isRuntimeArray(next)) {
-      for (const candidate of next) {
-        let value: unknown;
-        try {
-          value = candidate?.value;
-        } catch {
-          continue;
+      const length = readOwnArrayLength(next);
+      if (length !== undefined) {
+        const limit = Math.min(length, MAX_SOURCE_ROWS);
+        for (let index = 0; index < limit; index += 1) {
+          const slot = getOwnDataDescriptor(next, String(index));
+          if (slot === MISSING_OWN_DATA_DESCRIPTOR || slot === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+          const candidate = slot.value as { value?: unknown } | null | undefined;
+          let value: unknown;
+          try {
+            value = candidate?.value;
+          } catch {
+            continue;
+          }
+          if (typeof value !== 'string' || seen.has(value)) continue;
+          seen.add(value);
+          values.push(value);
         }
-        if (typeof value !== 'string' || seen.has(value)) continue;
-        seen.add(value);
-        values.push(value);
       }
     }
     if (values.length > 0 && !this.#hasSelectionSourceRows) {
@@ -506,7 +582,7 @@ export class ComboboxOptionCatalog {
   get selectedLabels(): string {
     return this.#memo.get('selectedLabels', [
       this.selected, this.bindings.options(), this.bindings.rows(), this.host.source, this.bindings.settled(), this.bindings.observed(),
-      this.host.getUnknownLabel, this.host.loading, this.effectiveLocale, this.host.strings, this.epoch,
+      this.host.getUnknownLabel, this.host.resolveSelectedLabel, this.selectedOptionsEpoch, this.host.loading, this.effectiveLocale, this.host.strings, this.epoch,
     ], () => getListFormat(this.effectiveLocale, { type: 'unit' }).format(this.selected.map((value, index) => this.labelFor(value, index))));
   }
 
@@ -533,6 +609,23 @@ export class ComboboxOptionCatalog {
       search: foldSearchText(text(option.searchText), locale),
       value: foldSearchText(text(option.value), locale),
     })));
+  }
+
+  private resolvedSelectedLabel(value: string): string | undefined {
+    const nonBlank = (label: string | undefined): string | undefined =>
+      label !== undefined && label.trim().length > 0 ? label : undefined;
+    if (typeof this.host.resolveSelectedLabel === 'function') {
+      try {
+        const candidate = this.host.resolveSelectedLabel(value);
+        if (typeof candidate === 'string') {
+          const resolved = nonBlank(candidate);
+          if (resolved !== undefined) return resolved;
+        }
+      } catch {
+        /* Fall through to preselectedOptions or default lookup. */
+      }
+    }
+    return nonBlank(this.preselectedOptionsByValue.get(value)?.label);
   }
 
   labelFor(value: string, occurrenceIndex?: number): string {
@@ -562,6 +655,7 @@ export class ComboboxOptionCatalog {
       nonBlank(this.optionIndex.values.get(value)?.label) ??
       nonBlank(this.#asyncIndex.get(value)?.label) ??
       (!this.host.multiple && value === '' && this.host.source ? nonBlank(this.selectedRowsByValue.get(value)?.label) : undefined) ??
+      this.resolvedSelectedLabel(value) ??
       (this.host.loading || (this.host.source && !this.bindings.settled())
         ? this.host.loadingText ?? this.localize('loading')
         : undefined) ??
@@ -594,6 +688,7 @@ export class ComboboxOptionCatalog {
   isUnknownValue(value: string): boolean {
     if (this.commitsText || value === '' || (!this.host.source && !this.bindings.observed())) return false;
     if (this.host.loading || (this.host.source && !this.bindings.settled())) return false;
+    if (this.resolvedSelectedLabel(value) !== undefined) return false;
     return !(
       (!this.host.source && !this.host.multiple && this.singleOption?.value === value) ||
       this.selectedLabelsByValue.has(value) ||
@@ -691,7 +786,7 @@ export class ComboboxOptionCatalog {
     const active = this.navigableRows(this.#lastRenderedRows)[activeIndex]?.value;
     const result = this.#memo.get('renderedRows', [this.epoch, this.bindings.options(), this.bindings.rows(), this.host.source, this.host.inputValue,
       this.selected, this.host.multiple, this.preferences, this.host.maxRender, this.host.sourceTotal, this.host.withUnknownOption,
-      this.host.allowCreate, this.host.filter, this.host.server, this.host.getUnknownLabel, this.host.loading, this.bindings.settled(),
+      this.host.allowCreate, this.host.filter, this.host.server, this.host.getUnknownLabel, this.host.resolveSelectedLabel, this.selectedOptionsEpoch, this.host.loading, this.bindings.settled(),
       this.effectiveLocale, this.host.strings, active], () => this.#computeRenderedRows(active));
     this.#lastRenderedRows = result.rows;
     return result;

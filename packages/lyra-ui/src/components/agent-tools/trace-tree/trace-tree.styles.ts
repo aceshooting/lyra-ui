@@ -401,8 +401,26 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart("[part~='row'][data-active], [part~='source-row'][data-active]")}
+  ${forcedColorsPart("[part~='row'][data-active], [part~='source-row'][data-active]", { insetFocus: true })}
   @media (forced-colors: active) {
+    :is([part~='row'], [part~='source-row'])[data-active]
+      :is(
+        [part='detail'],
+        [part='duration'],
+        [part='tokens-in'],
+        [part='tokens-out'],
+        [part='cost'],
+        [part='icon'],
+        [part='toggle'],
+        [part='status-text'],
+        [part='status-text'][data-status]
+      ),
+    [part~='source-row'][data-active] .source-span {
+      color: HighlightText;
+    }
+    [part~='row'][data-active] [part='toggle']:focus-visible {
+      outline-color: HighlightText;
+    }
     [part='bar'][data-status] {
       forced-color-adjust: none;
       box-sizing: border-box;

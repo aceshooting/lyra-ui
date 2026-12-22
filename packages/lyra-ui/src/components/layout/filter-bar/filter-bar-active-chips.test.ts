@@ -6,9 +6,9 @@ import '../../lr-time-range.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition, LyraFilterBarInputDetail } from '../../lr-filter-bar.js';
 import { basicFilters, control, effectiveLocaleOf } from '../../../../test/filter-bar-fixtures.js';
 
-expectLocaleFallback('de', ['chooseDate', 'datePickerTitleDescription', 'filterBarActiveFilters', 'filterBarReset', 'nextMonth', 'noMatches', 'openCalendar', 'previousMonth', 'removeWithContext', 'selectValueMissing']);
+expectLocaleFallback('de', ['chooseDate', 'datePickerTitleDescription', 'filterBarActiveFilters', 'filterBarReset', 'nextMonth', 'noMatches', 'openCalendar', 'previousMonth', 'removeWithContext', 'retrievalFilterChipLabel', 'selectValueMissing']);
 
-expectLocaleFallback('fr', ['filterBarActiveFilters', 'filterBarReset', 'removeWithContext']);
+expectLocaleFallback('fr', ['filterBarActiveFilters', 'filterBarReset', 'removeWithContext', 'retrievalFilterChipLabel']);
 
 describe("lr-input (filter edits)", () => {
   it("emits lr-input with the full value object and the changed filterId on a select commit", async () => {
@@ -1050,5 +1050,81 @@ describe("reset()", () => {
     el.reset();
     expect(fired).to.be.false;
     expect(el.value).to.deep.equal({ status: "open" });
+  });
+});
+
+describe('active chip localization, strings forwarding, and hostile icon sanitization', () => {
+  it('formats active-filter chips through retrievalFilterChipLabel while preserving bdi isolation', async () => {
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar
+      .filters=${basicFilters}
+      .value=${{ status: 'open' }}
+      .strings=${{ retrievalFilterChipLabel: '{key} ： {value}' }}
+    ></lr-filter-bar>`);
+    await el.updateComplete;
+    const chip = el.shadowRoot!.querySelector<HTMLElement>('[part="chip"]')!;
+    expect(chip.textContent?.trim()).to.equal('Status ： Open');
+    const bdis = [...chip.querySelectorAll('bdi')].map((node) => node.textContent);
+    expect(bdis).to.deep.equal(['Status', 'Open']);
+
+    el.strings = { retrievalFilterChipLabel: '{value} ({key})' };
+    await el.updateComplete;
+    expect(chip.textContent?.trim()).to.equal('Open (Status)');
+    expect([...chip.querySelectorAll('bdi')].map((node) => node.textContent)).to.deep.equal(['Open', 'Status']);
+  });
+
+  it('forwards .strings onto checkbox-menu dropdown and reset button', async () => {
+    const filters: LyraFilterBarFilterDefinition[] = [
+      {
+        filterId: 'teams',
+        label: 'Teams',
+        type: 'checkbox-menu',
+        options: [{ value: 'core', label: 'Core' }],
+      },
+    ];
+    const customStrings = { close: 'Fermer', filterBarReset: 'Reinitialiser' };
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar
+      .filters=${filters}
+      .strings=${customStrings}
+    ></lr-filter-bar>`);
+    await el.updateComplete;
+    const dropdown = el.shadowRoot!.querySelector<HTMLElement & { strings?: unknown }>('lr-dropdown')!;
+    const resetButton = el.shadowRoot!.querySelector<HTMLElement & { strings?: unknown }>('[part="reset-button"]')!;
+    expect(dropdown.strings).to.deep.equal(customStrings);
+    expect(resetButton.strings).to.deep.equal(customStrings);
+  });
+
+  it('omits hostile icon values on definitions and options without throwing during render', async () => {
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const throwingToString = { toString() { throw new Error('boom'); } };
+    const fakeTemplate = {
+      ['_$litType$']: 1,
+      get strings() { throw new Error('fake template'); },
+      values: [],
+    };
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
+    el.filters = [
+      {
+        filterId: 'status',
+        label: 'Status',
+        type: 'select',
+        icon: Symbol('bad'),
+        options: [
+          { value: 'a', label: 'A', icon: revoked.proxy },
+          { value: 'b', label: 'B', icon: throwingToString },
+          { value: 'c', label: 'C', icon: fakeTemplate },
+          { value: 'd', label: 'D', icon: html`<span data-safe-icon>*</span>` },
+        ],
+      },
+    ] as unknown as LyraFilterBarFilterDefinition[];
+    await el.updateComplete;
+    const select = control(el, 'status');
+    expect(select.querySelector(':scope > [slot="start"]') === null).to.equal(true);
+    const options = [...select.querySelectorAll('lr-option')];
+    expect(options.length).to.equal(4);
+    expect(options[0]!.querySelector('[slot="start"]') === null).to.equal(true);
+    expect(options[1]!.querySelector('[slot="start"]') === null).to.equal(true);
+    expect(options[2]!.querySelector('[slot="start"]') === null).to.equal(true);
+    expect(options[3]!.querySelector('[data-safe-icon]')?.textContent).to.equal('*');
   });
 });

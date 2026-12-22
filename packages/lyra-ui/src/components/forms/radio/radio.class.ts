@@ -777,6 +777,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     }
   };
   protected onFocus = (event: FocusEvent): void => {
+    if (isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
   protected onBlur = (event: FocusEvent): void => {

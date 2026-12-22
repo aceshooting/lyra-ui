@@ -299,6 +299,49 @@ export type TableEdgeAlign = 'start' | 'end';
 /** Explicit interaction that opens a column's editor. */
 export type TableColumnEditTrigger = 'double-click' | 'always';
 
+/** Detail payload emitted by `lr-cell-input` for live editor input and rejected constrained numeric commits. */
+export interface TableCellInputDetail<T = unknown> {
+  readonly row: T;
+  readonly columnKey: string;
+  readonly rawValue: string;
+  readonly value: string | number | null;
+  readonly valid: boolean;
+  readonly badInput: boolean;
+  readonly rangeUnderflow: boolean;
+  readonly rangeOverflow: boolean;
+  readonly stepMismatch: boolean;
+}
+
+/** Context passed to a `moreFocusTarget` callback when `hasMore` hides a focused `[part='more-button']`. */
+export interface TableMoreFocusContext<T = unknown, K extends string | number = string | number> {
+  readonly addedRowKeys: readonly K[];
+  readonly table: HTMLElement;
+  readonly addedRows: readonly T[];
+}
+
+/** Configurable focus destination when `hasMore` transitions from `true` to `false` while
+ *  `[part='more-button']` holds focus. Accepts `'first-new-row'`, `'scroll-region'`, a CSS
+ *  selector, an `HTMLElement`, or a callback returning an element. */
+export type TableMoreFocusTarget<T = unknown, K extends string | number = string | number> =
+  | HTMLElement
+  | string
+  | ((context: TableMoreFocusContext<T, K>) => HTMLElement | null | undefined);
+
+/** Resolves effective `table-layout` without forcing `'fixed'` when only a subset of columns
+ *  declares `width` or when the author explicitly sets `layout="auto"`. Active or completed
+ *  column resizing still requires `'fixed'`. */
+export function resolveEffectiveTableLayout<T>(
+  layout: 'auto' | 'fixed',
+  explicitAutoLayout: boolean,
+  columns: readonly TableColumn<T>[],
+  resizedColumnWidths: ReadonlyMap<string, number>,
+  resizing: boolean,
+): 'auto' | 'fixed' {
+  if (layout === 'fixed' || resizing || resizedColumnWidths.size > 0) return 'fixed';
+  if (explicitAutoLayout) return 'auto';
+  return columns.length > 0 && columns.every((col) => Boolean(col.width)) ? 'fixed' : 'auto';
+}
+
 /** One choice offered by an `editType: 'select'` column's editor (`columns[].editOptions`) --
  *  the same `value`/`label` shape this library already uses for a flat list of choices (see
  *  `LyraSegmentedItem`). */
@@ -408,8 +451,9 @@ interface TableColumnCommon<T> {
    *  `label` rendering (unchanged output). Receives the column definition itself -- there is no
    *  per-row data at header scope. */
   headerCell?: (column: TableColumn<T>) => unknown;
-  /** CSS length (e.g. '120px', '20%') for this column's width. Omit for intrinsic/auto sizing. When any column defines `width`, the table switches to
-   *  `table-layout: fixed` so declared widths are authoritative rather than advisory. */
+  /** CSS length (e.g. '120px', '20%') for this column's width. Omit for intrinsic/auto sizing.
+   *  When only a subset of columns declares `width`, or when `layout="auto"` is explicitly set,
+   *  the table keeps `table-layout: auto` while honouring each column's declared `width`/`minWidth`. */
   width?: string;
   /** CSS length for this column's minimum width (e.g. '80px'). Honoured in both layouts: under
    *  `table-layout: fixed` through the `<col>`, and under `auto` through the column's header cell
@@ -437,6 +481,9 @@ interface TableColumnCommon<T> {
    *  spaces as before. While rows are stacked a `'nowrap'` column wraps, since a card cannot
    *  scroll sideways. The cell carries `[data-wrap]`; unknown values are ignored. */
   wrap?: TableColumnWrap;
+  /** Single-line ellipsis truncation for this column's body cells, governed by
+   *  `--lr-table-cell-overflow` and `--lr-table-cell-text-overflow`. */
+  truncate?: boolean;
   /** In a wrapped stacked row, reserve a full line or share it with adjoining cells (default). */
   stackSpan?: 'full' | 'inline';
   /** Show the visible caption while stacked (default true). Column headings keep their names. */
@@ -798,6 +845,7 @@ export interface LyraTableEventMap<T = unknown, K extends string | number = stri
   'lr-before-page-change': CustomEvent<Readonly<{ page: number; pageSize: number; offset: number }>>;
   /** Same shape as `lr-before-page-change`: one-based `page`; `offset` is `(page - 1) * pageSize`. */
   'lr-page-change': CustomEvent<Readonly<{ page: number; pageSize: number; offset: number }>>;
+  'lr-cell-input': CustomEvent<TableCellInputDetail<T>>;
   'lr-cell-edit': CustomEvent<Readonly<{ row: T; columnKey: string; value: string | number }>>;
   'lr-column-resize-request': CustomEvent<Readonly<{ columnKey: string; width: number }>>;
   'lr-column-resize': CustomEvent<Readonly<{ columnKey: string; width: number }>>;

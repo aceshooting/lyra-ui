@@ -21,6 +21,7 @@ import {
   topLayerPlacement,
   type DeferredOperationHandle,
 } from '../../../internal/anchored-overlay-runtime.js';
+import type { VirtualAnchor } from '../../../internal/positioner-geometry.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -445,11 +446,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   private readonly _listId = nextId('mention-popover-listbox');
   private cleanup?: DeferredOperationHandle;
-  // A synthetic zero-size point element, positioned at the measured caret
-  // rect and handed to place() in caret-precision mode -- place()/Floating
-  // UI only understand a real HTMLElement anchor, so caret positioning goes
-  // through this rather than a bespoke non-place()-based positioning path.
-  private virtualAnchor: HTMLDivElement | null = null;
   private _isFirstUpdate = true;
   // Set by commit() immediately before it flips `open` false, so updated()'s
   // open-transition handling below (which otherwise fires lr-mention-close
@@ -536,7 +532,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       } else {
         this.cleanup?.();
         this.cleanup = undefined;
-        this.virtualAnchor?.remove();
         if (this.isConnected) void this.settleListboxHidden();
         // A close listener can synchronously author new textarea semantics and reopen. Restore
         // the old session before that listener runs, so the reopen snapshots those fresh values.
@@ -597,7 +592,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     super.disconnectedCallback();
     this.cleanup?.();
     this.cleanup = undefined;
-    this.virtualAnchor?.remove();
     // A pending settle must not outlive the detached element; cut straight to hidden rather than
     // waiting on a transition a disconnected element may never finish painting.
     this.listboxHideToken++;
@@ -630,8 +624,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.detachAnchorRelationship();
     this.cleanup?.();
     this.cleanup = undefined;
-    this.virtualAnchor?.remove();
-    this.virtualAnchor = null;
     this.listboxHideToken++;
     this.cancelListboxHideSettle();
     this.listboxHidden = true;
@@ -1237,37 +1229,40 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   /** Resolves what to actually hand `place()` -- a caret-precise virtual
-   *  point for a measurable text control or a text surface's `caretRect()`,
-   *  `anchor` itself otherwise. See the
-   *  class doc's "Positioning" section. */
-  private resolveAnchorElement(): HTMLElement | null {
+   *  anchor backed by `contextElement: anchor` for a measurable text control or
+   *  text surface's `caretRect()`, or `anchor` itself otherwise. Re-measuring
+   *  live keeps scroll tracking, `referenceHidden`, and top-layer ancestry
+   *  bound to the real control without appending detached nodes to `document.body`. */
+  private resolveAnchorElement(): Element | VirtualAnchor | null {
     const anchor = this.anchor;
-    if (!anchor) {
-      this.virtualAnchor?.remove();
-      return null;
+    if (!anchor) return null;
+    const measure = () => (isTextControl(anchor) ? caretClientRect(anchor) : surfaceCaretRect(anchor));
+    if (measure()) {
+      return {
+        getBoundingClientRect: () => {
+          const live = measure();
+          if (!live) return anchor.getBoundingClientRect();
+          const Rect = anchor.ownerDocument.defaultView?.DOMRect
+            ?? (typeof DOMRect === 'function' ? DOMRect : undefined);
+          return Rect
+            ? new Rect(live.left, live.top, 0, live.height)
+            : ({
+                x: live.left,
+                y: live.top,
+                width: 0,
+                height: live.height,
+                top: live.top,
+                left: live.left,
+                right: live.left,
+                bottom: live.top + live.height,
+                toJSON() {
+                  return this;
+                },
+              } as DOMRect);
+        },
+        contextElement: anchor,
+      };
     }
-    const rect = isTextControl(anchor) ? caretClientRect(anchor) : surfaceCaretRect(anchor);
-    if (rect) {
-      const owner = anchor.ownerDocument;
-      if (this.virtualAnchor && this.virtualAnchor.ownerDocument !== owner) {
-        this.virtualAnchor.remove();
-        this.virtualAnchor = null;
-      }
-      const virtual = this.virtualAnchor ?? (this.virtualAnchor = owner.createElement('div'));
-      virtual.style.position = 'fixed';
-      virtual.style.left = `${rect.left}px`;
-      virtual.style.top = `${rect.top}px`;
-      virtual.style.width = '0';
-      virtual.style.height = `${rect.height}px`;
-      virtual.style.pointerEvents = 'none';
-      const mount = owner.body ?? owner.documentElement;
-      if (mount) {
-        if (!virtual.isConnected) mount.appendChild(virtual);
-        return virtual;
-      }
-    }
-    // Whole-element anchoring never keeps a caret point from an earlier text-control anchor.
-    this.virtualAnchor?.remove();
     return anchor;
   }
 

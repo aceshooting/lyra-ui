@@ -13,7 +13,10 @@ Genuine native `Selection`/`Range` objects from the current chapter iframe are a
 platform accessors, including across document realms. Arbitrary peer-owned accessors remain
 uninvoked, and callbacks from replaced or disconnected books cannot emit stale selections.
 
-**Properties:** `src: string = ''` and `name: string = ''`. A non-empty host `aria-label` names the
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'event'` emits cancelable
+`lr-link-activate` without navigating, `'off'` leaves external chapter links inert, and `'native'`
+opens an uncanceled external link in a new tab with `noopener,noreferrer`; internal relative chapter
+links remain navigable), and `name: string = ''`. A non-empty host `aria-label` names the
 host, which takes the `region` role through `ElementInternals`, and the inner reading region then
 drops its own `role="region"` and name (the shared viewer rule); an explicitly empty `aria-label=""` still wins over `name` on that region. (There is
 no matching JS property: set the attribute.) `maxHeight: string = ''`
@@ -46,7 +49,8 @@ advance/step back through matches (wrapping, resolving `false` when there are no
 clears the query, matches, and painted search annotation. `matchCountExact: false` also reports
 malformed or holey spine/find data and failed section load/unload work, not only a search ceiling.
 
-**Events:** `lr-render-error` with `detail.error` when fetching, opening, or rendering fails;
+**Events:** `lr-link-activate` (cancelable, `detail: { href }`) when an external HTTP(S) chapter link
+is activated while `links` is `'event'` or `'native'`; `lr-render-error` with `detail.error` when fetching, opening, or rendering fails;
 `lr-location-change` (`detail: { cfi, href }`) fired from epub.js's own `relocated` event (after a
 previous/next chapter button it is also announced politely with the matching table-of-contents
 label, or a generic location message);
@@ -120,6 +124,10 @@ outgoing book. A `location` assigned while the first chapter is still displaying
 display finishes.
 
 Every serialized chapter starts with the viewer's chapter Content-Security-Policy `<meta>` (no
-network access; only archived `blob:`/`data:` resources and inline styles), added after epub.js's
-archive-resource substitution. A misplaced or nested `<head>`, an SVG or namespace-prefixed root, or
+network access, only archived `blob:`/`data:` resources and inline styles, plus `base-uri 'none'`
+and `form-action 'none'`), added after epub.js's archive-resource substitution. Chapter parsing also
+removes `<base>` elements, strips form `action`/`formaction`/`target`/`formtarget` attributes, and
+neutralizes `<area>`, SVG `<a>`, and external or unsafe HTML `<a>` navigation targets so external
+HTTP(S) links are gated by `links` and `lr-link-activate` while internal relative chapter links keep
+working without breaking out of the frame. A misplaced or nested `<head>`, an SVG or namespace-prefixed root, or
 a manifest path that rewrites chapter markup therefore cannot displace or disable the policy.

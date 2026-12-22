@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'ቀን መቁጠሪያ ክፈት',
-  item: 'ንጥል',
   comboboxLoadError: 'አማራጮችን መጫን አልተቻለም።',
   comboboxRichContentUnavailable: 'የተቀረጸ የአማራጭ ይዘት አይገኝም። ቀላል መለያዎች እየታዩ ነው።',
   comboboxSelectedOverflow: '+{n} ተጨማሪ',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'ጽሑፍ',
   comboboxOverflow: '+{n} ተጨማሪ — ፍለጋዎን ያጥሩ',
   comboboxRequired: 'እባክዎ አማራጭ ይምረጡ።',
-  comboboxCreate: '{value} ፍጠር',
   comboboxLabel: 'ጥምር ሳጥን',
   previousMonth: 'ቀዳሚ ወር',
   nextMonth: 'ቀጣይ ወር',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'ዝቅተኛው ዋጋ፦ {min}።',
   inputMaximum: 'ከፍተኛው ዋጋ፦ {max}።',
   inputStepMismatch: 'የጭማሪ መጠን፦ {step}።',
-  inputPatternMismatch: 'የተጠየቀውን ቅርጸት ይጠቀሙ።',
   inputPatternHint: 'የተጠየቀውን ቅርጸት ይጠቀሙ፦ {title}',
   showPassword: 'የይለፍ ቃል አሳይ',
   hidePassword: 'የይለፍ ቃል ደብቅ',

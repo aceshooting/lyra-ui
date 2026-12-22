@@ -243,7 +243,6 @@ export const LYRA_DEFAULT_subagentPanelLimitAllOmitted: LyraMessage = 'Subagent 
 export const LYRA_DEFAULT_subagentPanelRetry: LyraMessage = 'Retry subagent';
 export const LYRA_DEFAULT_subagentPanelRetryRun: LyraMessage = 'Retry {name}';
 export const LYRA_DEFAULT_taskListCompletedOfTotal: LyraMessage = '{completed} of {total} completed';
-export const LYRA_DEFAULT_taskListLabel: LyraMessage = 'Tasks';
 export const LYRA_DEFAULT_taskListLimit: LyraMessage = 'Only the first {count} tasks are shown.';
 export const LYRA_DEFAULT_taskListStepCompletedAnnounce: LyraMessage = 'Step completed: {label}';
 export const LYRA_DEFAULT_taskListStepFailedAnnounce: LyraMessage = 'Step failed: {label}';

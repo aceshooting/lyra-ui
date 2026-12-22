@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'פתח את לוח השנה',
-  item: 'פריט',
   comboboxLoadError: 'לא ניתן לטעון אפשרויות.',
   comboboxRichContentUnavailable: 'תוכן מעוצב של האפשרויות אינו זמין. מוצגות תוויות פשוטות.',
   comboboxSelectedOverflow: 'עוד {n}',
@@ -33,7 +32,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'טקסט',
   comboboxOverflow: 'עוד {n} — צמצם את החיפוש',
   comboboxRequired: 'אנא בחר אפשרות.',
-  comboboxCreate: 'צור {value}',
   comboboxLabel: 'תיבה משולבת',
   previousMonth: 'החודש הקודם',
   nextMonth: 'החודש הבא',
@@ -72,7 +70,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'ערך מינימלי: {min}.',
   inputMaximum: 'ערך מרבי: {max}.',
   inputStepMismatch: 'מרווח בין ערכים: {step}.',
-  inputPatternMismatch: 'יש להשתמש בתבנית הנדרשת.',
   inputPatternHint: 'יש להשתמש בתבנית הנדרשת: {title}',
   showPassword: 'הצג סיסמה',
   hidePassword: 'הסתר את הסיסמה',

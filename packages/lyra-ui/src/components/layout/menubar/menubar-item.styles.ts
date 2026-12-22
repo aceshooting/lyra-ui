@@ -55,6 +55,14 @@ export const styles = css`
   .menu { display: contents; }
   .menu[hidden] { display: none; }
   @media (forced-colors: active) {
+    :host(:not([disabled]):not([aria-expanded='true']):not(:focus-visible):hover) [part='base'] {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:not([disabled]):not([aria-expanded='true']):not(:focus-visible):active) [part='base'] {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     /* An open title keeps its outline only while unfocused: a focused one keeps the focus ring. */
     :host([aria-expanded='true']:not(:focus-visible)) [part='base'] {
       outline: var(--lr-border-width-medium) solid currentColor;

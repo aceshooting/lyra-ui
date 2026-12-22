@@ -93,4 +93,73 @@ describe('attachMentionTrigger with several triggers', () => {
       expect(() => attachMentionTrigger(document.createElement('textarea'), popover, [PEOPLE, { trigger: '' }])).to.throw(TypeError);
     } finally { dispose(); }
   });
+
+  it('rejects non-string triggers, ignores non-string closing/terminators, and fails closed when items() throws', async () => {
+    const field = document.createElement('textarea');
+    const host = await fixture<HTMLDivElement>(html`<div><lr-mention-popover></lr-mention-popover></div>`);
+    const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+    expect(() =>
+      attachMentionTrigger(field, popover, [{ trigger: 1 as unknown as string }]),
+    ).to.throw(TypeError);
+    expect(() =>
+      attachMentionTrigger(field, popover, [{ trigger: null as unknown as string }]),
+    ).to.throw(TypeError);
+
+    let observedQuery: string | undefined;
+    let shouldThrow = false;
+    let activePopover: LyraMentionPopover | undefined;
+    const { popover: setupPopover, dispose, type } = await setup([
+      {
+        trigger: '@',
+        closing: null as unknown as string,
+        terminators: 'not-an-array' as unknown as string[],
+        items: () => {
+          observedQuery = activePopover?.query;
+          if (shouldThrow) throw new Error('provider failed');
+          return [item('Ada')];
+        },
+      },
+      COMMANDS,
+    ]);
+    activePopover = setupPopover;
+    try {
+      expect(type('@ad')).to.equal('ad');
+      expect(observedQuery).to.equal('ad');
+      expect(type('@ad /ru')).to.equal('ru');
+      shouldThrow = true;
+      expect(type('@x')).to.equal(null);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('does not reopen a word-start trigger on a text surface at the lookbehind boundary', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <div id="surface" tabindex="0"></div>
+      <lr-mention-popover></lr-mention-popover>
+    </div>`);
+    // 'user@' + 511 'a's puts '@' inside a word right at the 512-character lookbehind edge.
+    const text = 'user@' + 'a'.repeat(511);
+    const surface = Object.assign(host.querySelector<HTMLDivElement>('#surface')!, {
+      value: text,
+      textBeforeCaret(max: number) {
+        return text.slice(-max);
+      },
+      caretRect() {
+        return DOMRect.fromRect({ x: 10, y: 10, width: 0, height: 16 });
+      },
+      replaceBeforeCaret() {
+        return true;
+      },
+    });
+    const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+    const dispose = attachMentionTrigger(surface, popover, [PEOPLE]);
+    try {
+      surface.focus();
+      surface.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      expect(popover.open).to.equal(false);
+    } finally {
+      dispose();
+    }
+  });
 });

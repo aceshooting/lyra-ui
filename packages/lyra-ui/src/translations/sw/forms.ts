@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Fungua kalenda',
-  item: 'kipengee',
   comboboxLoadError: 'Imeshindwa kupakia machaguo.',
   comboboxRichContentUnavailable: 'Maudhui ya chaguo yaliyoumbizwa hayapatikani. Inaonyesha lebo za kawaida.',
   comboboxSelectedOverflow: '+{n} zaidi',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Maandishi',
   comboboxOverflow: '+{n} zaidi — boresha utafutaji wako',
   comboboxRequired: 'Chagua chaguo moja.',
-  comboboxCreate: 'Unda {value}',
   comboboxLabel: 'Kisanduku cha chaguo',
   previousMonth: 'Mwezi uliopita',
   nextMonth: 'Mwezi ujao',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Thamani ya chini: {min}.',
   inputMaximum: 'Thamani ya juu: {max}.',
   inputStepMismatch: 'Ukubwa wa hatua: {step}.',
-  inputPatternMismatch: 'Tumia muundo ulioombwa.',
   inputPatternHint: 'Tumia muundo ulioombwa: {title}',
   showPassword: 'Onyesha nenosiri',
   hidePassword: 'Ficha nenosiri',

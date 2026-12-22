@@ -35,7 +35,10 @@ end and use tabular figures.
 `--lr-description-list-value-font-family` (each default `inherit`, for generated and slotted
 descriptions), `--lr-description-list-font-size` (default
 `var(--lr-font-size-sm)`), `--lr-description-list-lead-gap` (default `var(--lr-space-xs)`),
-`--lr-description-list-swatch-size` (default `0.75em`), `--lr-description-list-column-gap` (default
+`--lr-description-list-lead-inline-size` (defaults to the icon's own inline size),
+`--lr-description-list-lead-color` (default `inherit`),
+`--lr-description-list-swatch-size` (default `0.75em`),
+`--lr-description-list-swatch-radius` (default `var(--lr-radius-xs)`), `--lr-description-list-column-gap` (default
 `var(--lr-space-m)`) and `--lr-description-list-row-gap` (defaults to the density tier's spacing).
 
 ```html

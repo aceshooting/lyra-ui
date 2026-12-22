@@ -17,7 +17,7 @@
 
 ## `lr-model-select`
 
-Set `searchable` with `allow-custom` omitted to filter options by model ID or label and commit only enabled catalog choices. The selected model stays visible across filtered pages and a localized announcement reports the match count. For a provider with more than 1,024 models, listen to `lr-input` events with a defined `detail.query`, search the full catalog in the host or provider, and assign up to 1,024 matching rows to `.catalog`. Discard stale asynchronous responses when a newer query arrives. The empty query requests the initial page.
+Set `searchable` with `allow-custom` omitted to filter options by model ID or label and commit only enabled catalog choices. The selected model stays visible across filtered pages and a localized announcement reports the match count. For a provider with more than 1,024 models, listen to `lr-filter` (`detail.query`) — or `lr-input` with a defined `detail.query` — search the full catalog in the host or provider, and assign up to 1,024 matching rows to `.catalog`. Discard stale asynchronous responses when a newer query arrives. The empty query requests the initial page.
 
 Popup sizing uses the available space reported by `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`.
 
@@ -104,6 +104,8 @@ focus move.
   value that isn't in `catalog`, even when `catalog` is non-empty.
 - `searchable: boolean = false` (reflected) — opens the filterable combobox input while still
   committing only enabled `catalog` choices when `allowCustom` is `false`.
+- `pill: boolean = false` (reflected) — rounds `[part="trigger"]` / `[part="combobox"]` to
+  `var(--lr-radius-pill)` without rounding `[part="listbox"]` or `[part="option"]`.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-select>`'s
   `top-layer`: shows the open listbox in the browser top layer, placed `fixed`, so it paints above a
   sibling surface stacked higher than a `z-index`ed fixed or sticky header, toolbar or rail it sits
@@ -210,6 +212,10 @@ visually-distinct row (dashed border, italic label, "not in catalog" badge) deri
 
 **Events:**
 
+- `lr-filter` (`detail: { query: string }`) — fired on every search/filter draft edit in
+  searchable or free-text mode (never on commit). Use this inside containers such as
+  `<lr-agent-workspace>` `header-actions` where `lr-input` is contained so it does not collide
+  with the workspace composer.
 - `lr-input` (`detail: { value: string; inCatalog: boolean; query?: string }`) — reports the
   committed value. Free-text edits include the exact draft in `query`. Commit events omit `query`.
 - `lr-change` (`detail: { value: string; inCatalog: boolean }` — fired when a value is selected
@@ -287,8 +293,8 @@ decorative box size (clamped against `--lr-icon-button-size` via `min()`); this 
 rather than a control metric, so the shared ladder has no equivalent and its per-tier values stay
 local. `size` is the primary lever; override a cssprop directly only to retune a single element or
 step outside the scale entirely. `--lr-model-select-gap` (default `var(--lr-space-xs)`) controls the
-child gap in the trigger, combobox, and option rows; `--lr-model-select-radius` (default
-`var(--lr-form-control-radius)`) controls the corner radius of the trigger, combobox, listbox, and option rows.
+child gap in the trigger, combobox, and option rows; `--lr-model-select-radius` (default `var(--lr-form-control-radius)`) controls the corner radius of
+the trigger, combobox, and option rows (not the listbox popup, which reads `--lr-overlay-radius`).
 Both remain inheritable fallback arms, so set them on an ancestor to retheme a group without
 changing unrelated controls. `--lr-model-select-trigger-border-color` (default
 `var(--lr-color-border)`) and `--lr-model-select-trigger-fill` (default `var(--lr-color-surface)`)
@@ -326,8 +332,8 @@ The listbox is a floating surface and paints from the **shared overlay-surface f
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
-surface together with every other floating surface in the library. `--lr-overlay-radius` reaches it only as the middle arm of
-`--lr-model-select-radius`, which still wins when set; left unset, the listbox keeps the component's own radius default. The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather than the
+surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) sets the listbox corner radius,
+decoupled from `--lr-model-select-radius` and `pill` (matching `<lr-select>`). The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather than the
 decorative `var(--lr-color-border-subtle)` floating panels default to: this listbox belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 

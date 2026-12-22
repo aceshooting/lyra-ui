@@ -30,10 +30,19 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   first appearance. The newest 10,000 samples are retained. Inputs exceeding 64 categories or
   40,000 category-by-bin cells show an unavailable state. Reassign a new array to update.
 - `binEdges: readonly number[] | null = null` fixes the intervals for raw values and categorized
-  samples across filter changes. Supply 2–1,001 strictly increasing finite boundaries. For
-  example, `[0, 20, 60, 100]` gives [0, 20), [20, 60), and [60, 100]. Values outside the
-  domain are excluded and empty intervals keep their positions. Invalid boundaries show the
-  unavailable state. Clear the property to restore automatic equal-width bins.
+  samples across filter changes. Supply 2–1,001 strictly increasing boundaries; `-Infinity` is
+  accepted as the first boundary and `Infinity` as the last when at least one finite boundary is
+  present (open-ended outer bars format as `< hi`/`≤ hi` and `≥ lo`/`> lo`). For example,
+  `[0, 20, 60, 100]` gives [0, 20), [20, 60), and [60, 100] under default `bin-closure="left"`.
+  Values outside finite outer boundaries are excluded unless `with-tail-bins` is set, and empty
+  intervals keep their positions. Invalid boundaries show the unavailable state. Clear the
+  property to restore automatic equal-width bins.
+- `binClosure: LyraHistogramBinClosure = 'left'` (attribute `bin-closure`, reflected) chooses
+  whether interior bins are lower-inclusive `[lo, hi)` (`'left'`, final bin closed) or
+  upper-inclusive `(lo, hi]` (`'right'`, first bin closed).
+- `withTailBins: boolean = false` (attribute `with-tail-bins`, reflected) renders non-zero
+  `belowCount`/`aboveCount` from a prepared `distribution` or outliers outside finite `binEdges`
+  as open-ended underflow (`< first`) and overflow (`> last`) bars.
 - `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
   `(lower, upper, upperInclusive, index) => string` for the category labels of automatic, fixed and
   prepared histogram bins. The callback receives exact numeric bounds and the zero-based bin
@@ -188,7 +197,7 @@ inherited from `LyraChart`, unaffected by the binning logic).
 `--lr-chart-data-table-toggle-justify`, `--lr-chart-data-table-toggle-hover-bg`,
 `--lr-chart-data-table-toggle-active-bg`, `--lr-chart-reset-zoom-button-hover-bg`,
 `--lr-chart-reset-zoom-button-active-bg`, `--lr-chart-canvas-hover-outline-width`, and
-`--lr-chart-canvas-hover-outline-color`, `--lr-chart-pattern-step`, `--lr-chart-band-opacity`, the legend layout tokens `--lr-chart-legend-gap`, `--lr-chart-legend-padding`, `--lr-chart-legend-font-size`, `--lr-chart-legend-item-min-height`, `--lr-chart-legend-item-padding`, `--lr-chart-legend-swatch-size`, `--lr-chart-legend-swatch-radius`, plus `--lr-chart-legend-side-max` — inherited from `LyraChart`, identical in meaning, together with the
+`--lr-chart-canvas-hover-outline-color`, `--lr-chart-pattern-step`, `--lr-chart-band-opacity`, the legend layout tokens `--lr-chart-legend-gap`, `--lr-chart-legend-margin-block-start`, `--lr-chart-legend-padding`, `--lr-chart-legend-font-size`, `--lr-chart-legend-item-min-height`, `--lr-chart-legend-item-padding`, `--lr-chart-legend-swatch-size`, `--lr-chart-legend-swatch-radius`, plus `--lr-chart-legend-side-max` — inherited from `LyraChart`, identical in meaning, together with the
 mirrored `--border-color-1`,
 `--border-color-2`,
 `--border-color-3`, `--border-color-4`, `--border-color-5`, `--border-color-6`, `--fill-color-1`,

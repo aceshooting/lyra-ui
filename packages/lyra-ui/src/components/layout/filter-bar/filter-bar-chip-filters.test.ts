@@ -6,9 +6,9 @@ import '../../lr-time-range.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition, LyraFilterBarInputDetail } from '../../lr-filter-bar.js';
 import { control, effectiveLocaleOf } from '../../../../test/filter-bar-fixtures.js';
 
-expectLocaleFallback('de', ['chooseDate', 'datePickerTitleDescription', 'filterBarActiveFilters', 'filterBarReset', 'nextMonth', 'noMatches', 'openCalendar', 'previousMonth', 'removeWithContext', 'selectValueMissing']);
+expectLocaleFallback('de', ['chooseDate', 'datePickerTitleDescription', 'filterBarActiveFilters', 'filterBarReset', 'nextMonth', 'noMatches', 'openCalendar', 'previousMonth', 'removeWithContext', 'retrievalFilterChipLabel', 'selectValueMissing']);
 
-expectLocaleFallback('fr', ['filterBarActiveFilters', 'filterBarReset', 'removeWithContext']);
+expectLocaleFallback('fr', ['filterBarActiveFilters', 'filterBarReset', 'removeWithContext', 'retrievalFilterChipLabel']);
 
 describe("'chip' (control-less) filters", () => {
   /** A mixed schema: one ordinary control filter plus one control-less chip filter. */

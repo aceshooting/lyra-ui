@@ -79,7 +79,7 @@ export const styles = css`
     white-space: nowrap;
   }
 
-  :where([part='row']:has([part='toggle'])) [part='label'] {
+  :where([part='row']:has([part='toggle'], [part='link'])) [part='label'] {
     z-index: var(--lr-layer-content);
     pointer-events: none;
   }
@@ -151,13 +151,13 @@ export const styles = css`
     background-image: repeating-linear-gradient(135deg, transparent 0 var(--lr-size-3px), currentColor var(--lr-size-3px) var(--lr-size-4px));
   }
 
-  [part='toggle'], [part='hint-trigger'] {
+  [part='toggle'], [part='link'], [part='hint-trigger'] {
     box-sizing: border-box;
     ${iconHitTarget}
     cursor: pointer;
     ${interactiveTransition}
   }
-  [part='toggle'] {
+  [part='toggle'], [part='link'] {
     grid-column: 1 / -1;
     grid-row: 1;
     align-self: stretch;
@@ -166,6 +166,13 @@ export const styles = css`
     border: var(--lr-border-width-medium) solid transparent;
     border-radius: var(--lr-radius-xs);
   }
+  [part='link'] {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+  [part='link']:hover { border-color: var(--lr-color-border); }
+  [part='link']:active { border-color: var(--lr-color-text); }
   /* A selected row keeps its selection edge under the pointer. */
   [part='toggle']:where(:not([aria-pressed='true'])):hover { border-color: var(--lr-color-border); }
   [part='toggle']:where(:not([aria-pressed='true'])):active { border-color: var(--lr-color-text); }
@@ -173,7 +180,7 @@ export const styles = css`
     border-color: var(--lr-color-brand);
     border-inline-start-width: var(--lr-border-width-thick);
   }
-  [part='toggle']:focus-visible, [part='hint-trigger']:focus-visible {
+  [part='toggle']:focus-visible, [part='link']:focus-visible, [part='hint-trigger']:focus-visible {
     ${focusRing}
   }
 
@@ -218,6 +225,16 @@ export const styles = css`
       forced-color-adjust: none;
     }
     [part='toggle']:where([aria-pressed='true']) { border-color: Highlight; }
+    [part='link']:hover:not(:focus-visible),
+    [part='toggle']:where(:not([aria-pressed='true'])):hover:not(:focus-visible) {
+      border-color: Highlight;
+    }
+    [part='link']:active:not(:focus-visible),
+    [part='toggle']:where(:not([aria-pressed='true'])):active:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
     [part='hint-trigger']:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
@@ -233,7 +250,7 @@ export const styles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part='bar'], [part='toggle'], [part='hint-trigger'] {
+    [part='bar'], [part='toggle'], [part='link'], [part='hint-trigger'] {
       transition: none;
     }
   }

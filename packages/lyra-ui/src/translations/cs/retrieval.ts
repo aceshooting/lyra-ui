@@ -245,7 +245,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Ve frontě nejsou žádné dokumenty',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Zobrazené akce pro {label}: {count} z {total}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Zkuste jiný hledaný výraz nebo filtry.',
   groundingSummaryEvidenceSpan: 'Znaky {start}–{end}',
   knowledgeBaseDocumentCount: 'Indexováno: {count}',

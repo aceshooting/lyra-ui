@@ -25,12 +25,22 @@ import { styles } from './input.styles.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import {
   autocorrectConverter,
   spellcheckConverter,
   blankNumberConverter,
+  optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteDuration, finiteNumber } from '../../../internal/numbers.js';
@@ -49,8 +59,8 @@ import {
 } from '../form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraInputType =
@@ -64,6 +74,15 @@ export type LyraInputType =
   | 'datetime-local'
   | 'tel'
   | 'url';
+
+/** Text direction override for the native `<input>` inside `<lr-input>`. */
+export type LyraInputDirection = 'ltr' | 'rtl' | 'auto' | 'plaintext';
+const INPUT_DIR_CONVERTER = optionalLiteralSetConverter<LyraInputDirection>([
+  'ltr',
+  'rtl',
+  'auto',
+  'plaintext',
+]);
 /** Numeric bound text reads back as a number; date/time text stays a string. */
 const boundConverter = {
   fromAttribute: (value: string | null): number | string | null =>
@@ -233,6 +252,8 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  *   Set `tabular-nums` so digits share one width and a column of values lines up; `lr-number-input`
  *   shares the same field styles and honours it too.
  * @cssprop [--lr-input-line-height=inherit] - Line height of the native input text.
+ * @cssprop [--lr-input-text-align=inherit] - Text alignment of the native input text, overriding
+ *   the host-direction default alignment even on auto-directed text inputs.
  * @cssprop [--lr-input-number-direction=ltr] - Inline direction of numeric content
  *   (`type="number"`), which renders left-to-right by default so digits and signs keep their order.
  *   Set `rtl` to start the number at the right edge in a right-to-left layout.
@@ -371,13 +392,13 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'` spellings of
    *  `s`/`m`/`l`; the two render identically. `'2xs'` is the tightest tier, for dense
    *  toolbar-embedded controls. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Visual treatment of the control row, from the library's shared field vocabulary.
    *  `'outlined'` (the mapped default) draws a border without a raised fill; `'filled-outlined'` draws
    *  the fill, `'filled'` drops the border, `'plain'` drops both, and `'accent'` tints both with
    *  the brand color. Each value only swaps `--lr-input-fill`/`--lr-input-border-color`, so a
    *  consumer can retune any of them without a `::part(input-wrapper)` rule. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: appearanceConverter('outlined') }) appearance: LyraAppearance = 'outlined';
   /** Shoelace's boolean spelling for the filled treatment. It does not overwrite an explicit
    * `appearance`; the style alias simply paints the same fill while present. */
   @property({ type: Boolean, reflect: true }) filled = false;
@@ -410,7 +431,13 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter }) labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the `hint` renders on screen. `'hidden'` removes the hint visually while preserving
+   * its `aria-describedby` association for assistive technologies.
+   * @attr hint-display
+   */
+  @property({ attribute: 'hint-display', reflect: true, converter: labelDisplayConverter }) hintDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -418,7 +445,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Overrides the text direction of the internal native `<input>` (`'ltr'`, `'rtl'`, `'auto'`, or
+   * `'plaintext'`). Unset preserves the default direction policy (`dir="ltr"` for numeric inputs,
+   * `dir="auto"` for non-empty text inputs).
+   * @attr input-dir
+   */
+  @property({ attribute: 'input-dir', reflect: true, converter: INPUT_DIR_CONVERTER }) inputDir?: LyraInputDirection;
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -679,6 +713,21 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return text;
   }
 
+  /** @internal Maxlength forwarded to the native `<input>`; subclasses that format display text
+   *  longer than the canonical `value` may omit the native cap while keeping constraint validation. */
+  protected get nativeMaxLength(): number | undefined {
+    return normalizeLengthLimit(this.maxlength);
+  }
+
+  /** @internal Hook called right after a user edit updates `value`, letting subclasses reformat
+   *  the native `<input>` display text and project the caret position. */
+  protected afterNativeInput(_editedText: string, _editedCaret: number | null): void {}
+
+  /** @internal Records `text` as the rendered text of the native input after an in-place rewrite. */
+  protected recordNativeInputText(text: string): void {
+    this.nativeText.rendered(this.inputEl, text);
+  }
+
   /** @internal The native control whose platform behavior backs `stepUp()`/`stepDown()` and
    *  constraint validation: the rendered `<input>`, unless a subclass edits text in it and
    *  supplies a typed control of its own. `null` before the first render. */
@@ -917,7 +966,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     // Every value write ends here, so a native read or edit later in the same task sees it. A
     // control of the subclass's own holds nothing but the value.
     if (native === this.inputEl) {
-      if (native) this.nativeText.write(native, this.value);
+      if (native) this.nativeText.write(native, this.nativeInputText);
     } else if (native) native.value = this.value;
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
@@ -1094,7 +1143,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   protected override updated(changed: PropertyValues): void {
-    this.nativeText.rendered(this.inputEl, this.value);
+    this.nativeText.rendered(this.inputEl, this.nativeInputText);
     super.updated(changed);
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native input only on this render, so validity has to be recomputed after it --
@@ -1141,11 +1190,23 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   private onInput = (event: InputEvent): void => {
     if (!this.inputEl) return;
+    if (isLiveDisabled(this) || this.readonly) {
+      event.stopPropagation();
+      if (this.inputEl.value !== this.nativeInputText) this.inputEl.value = this.nativeInputText;
+      return;
+    }
     const generation = ++this.inputGeneration;
     const text = this.inputEl.value;
+    let caret: number | null = null;
+    try {
+      caret = this.inputEl.selectionStart;
+    } catch {
+      caret = null;
+    }
     this.nativeEdit = true;
     this.handledNativeValue = undefined;
     this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
+    this.afterNativeInput(text, caret);
     const value = this.value;
     relayNativeEvent(this, event);
     this.emit('lr-input', { value });
@@ -1159,6 +1220,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   private onChange = (event: Event): void => {
     if (!this.inputEl) return;
+    if (isLiveDisabled(this) || this.readonly) {
+      event.stopPropagation();
+      if (this.inputEl.value !== this.nativeInputText) this.inputEl.value = this.nativeInputText;
+      return;
+    }
     // Flush BEFORE reassigning `value`: the native input already carries the same string `onInput`
     // last pushed, so this settles that pending value first and the reassignment right after finds
     // nothing left pending to cancel.
@@ -1174,6 +1240,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   };
 
   private onFocus = (event: FocusEvent): void => {
+    if (isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1264,7 +1334,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (!input || isLiveDisabled(this) || this.readonly) return false;
     setNativeRangeText(input, replacement, start, end, 'end');
     const text = input.value;
+    let caret: number | null = null;
+    try {
+      caret = input.selectionStart;
+    } catch {
+      caret = null;
+    }
     const checkpoint = this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
+    this.afterNativeInput(text, caret);
     const value = this.value;
     if (this.announceUserEdit(inputType, replacement === '' ? null : replacement)) this.commitUserEdit(value, checkpoint);
     return true;
@@ -1309,6 +1386,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       (this.clearable || this.withClear) &&
       (this.type === 'text' || this.type === 'search') &&
       this.value !== '';
+    const nativeDir = this.inputDir === 'plaintext'
+      ? 'auto'
+      : this.inputDir
+        ?? (this.type === 'number'
+          ? 'ltr'
+          : AUTO_DIRECTION_TYPES.has(nativeType) && this.nativeInputText
+            ? 'auto'
+            : nothing);
     // Flush between tags: an inherited preserving `white-space` would render the indentation.
     return html`<div part="form-control"
         ><label
@@ -1330,7 +1415,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             id=${this.inputId}
             part="input"
             type=${nativeType}
-            dir=${this.type === 'number' ? 'ltr' : AUTO_DIRECTION_TYPES.has(nativeType) && this.nativeInputText ? 'auto' : nothing}
+            dir=${nativeDir}
+            data-input-dir=${this.inputDir ?? nothing}
             name=${this.name || nothing}
             placeholder=${this.placeholder}
             title=${this.title || nothing}
@@ -1351,7 +1437,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             max=${this.max ?? nothing}
             step=${this.step ?? nothing}
             minlength=${normalizeLengthLimit(this.minlength) ?? nothing}
-            maxlength=${normalizeLengthLimit(this.maxlength) ?? nothing}
+            maxlength=${this.nativeMaxLength ?? nothing}
             pattern=${this.pattern ?? nothing}
             .value=${live(this.nativeInputText)}
             ?required=${this.required}

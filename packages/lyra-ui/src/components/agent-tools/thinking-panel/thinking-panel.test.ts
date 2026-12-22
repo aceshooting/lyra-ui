@@ -1140,7 +1140,7 @@ describe('header text contrast at rest, hover and press', () => {
     for (const { name, template } of cases) {
       it(`keeps the ${name} readable and following the header colour (${theme})`, async () => {
         const wrapper = await fixture<HTMLElement>(
-          html`<div data-lr-theme=${theme} style="--lr-transition-fast: 0s">${template}</div>`,
+          html`<div data-lr-theme=${theme} style="--lr-transition-fast: 0s; --lr-transition-interactive: none">${template}</div>`,
         );
         const el = wrapper.querySelector('lr-thinking-panel') as LyraThinkingPanel;
         await el.updateComplete;

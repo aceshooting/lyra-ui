@@ -99,9 +99,14 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   out on a single wrapping baseline row; `[part="spark"]` and `[part="rows"]` have no sensible place
   on a text baseline and stay stacked on their own full-width line beneath that row
 - `fill: boolean = false` (reflected) — the host and `[part="base"]` take `block-size: 100%` of the
-  parent (a grid track, flex item or sized cell) and, in the vertical orientation, the caption and
-  anything after it are pushed to the block end, so a row of KPI tiles shares one height and one
-  caption line. It also stretches a `frame="plain"` stat
+  parent (a grid track, flex item or sized cell) and, in the vertical orientation, push the
+  `fillAnchor` region to the block end, so a row of KPI tiles shares one height and alignment. It
+  also stretches a `frame="plain"` stat
+- `fillAnchor: 'caption'|'value' = 'caption'` (attribute `fill-anchor`, reflected) — controls which
+  part drops to the block end under vertical `fill`: `'caption'` (default) pushes only the caption
+  and trailing breakdown rows; `'value'` anchors the value row, trend, sub, spark, caption and rows
+  together at the block end while keeping the label at the top. `null`, an unsupported value or a
+  removed attribute normalizes to `'caption'`
 - `truncate: boolean = false` (reflected) — keeps the value on one line and ellipsizes what does not
   fit; unset, a long value wraps
 - `loading: boolean = false` (reflected) — replaces the value and unit with a size-stable, decorative
@@ -137,9 +142,12 @@ and includes the unit in its name. Values without a label or unit remain plain t
 `exactValue` still adds the existing focus stop and exact-value tooltip in an unlinked stat. Also `limit` (the notice showing how many rows were admitted when input exceeded the limit).
 
 **Themeable custom properties:** `--lr-stat-bg` (default `var(--lr-color-surface)`) is
-`[part="base"]`'s RESTING background — the tier a dashboard sits at all day, and the companion to
-the linked card's existing pressed `--lr-stat-link-active-bg` (whose own default now mixes from
-`--lr-stat-bg`, so one override retints both); `frame="plain"` still drops the fill entirely.
+`[part="base"]`'s RESTING background — accepts solid colors and CSS gradients (`linear-gradient(...)`).
+The linked card's pressed state layers a translucent overlay tint over `--lr-stat-bg` rather than
+passing it through `color-mix()`, preserving gradients while still allowing `--lr-stat-link-active-bg`
+to override the pressed fill directly; `frame="plain"` still drops the fill entirely.
+`--lr-stat-column-gap` (default `var(--lr-space-s)`) sets the inline column gap between items when
+`orientation="horizontal"`.
 `--lr-stat-radius` (default `var(--lr-radius)`) sets the card's corner radius. `--lr-stat-padding` (default `var(--lr-space-m)`) and
 `--lr-stat-gap` (default `var(--lr-space-xs)`) control `[part="base"]`'s padding and gap in every
 rendering path — the default card, the compact density (`size="s"` and below; own defaults `var(--lr-space-s)` /

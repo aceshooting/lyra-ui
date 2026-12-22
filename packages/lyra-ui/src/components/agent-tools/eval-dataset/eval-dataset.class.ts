@@ -899,11 +899,11 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     const overflow = omitted > 0 ? this.localize('tagFacetLimit', undefined, {
       count: getNumberFormat(this.effectiveLocale).format(omitted), pluralCount: omitted,
     }) : '';
-    const inputs = [tags, this.activeTags, this.disabled, label, overflow, this.sourceFacetLabels];
+    const inputs = [tags, this.activeTags, this.disabled, label, overflow, this.sourceFacetLabels, this.strings];
     if (this.tagTemplateMemo && inputs.every((input, index) => input === this.tagTemplateMemo!.inputs[index])) return this.tagTemplateMemo.template;
     const template = html`
       <div part="tag-filter" role="group" aria-label=${label}>
-        <lr-chip-group @lr-overflow-toggle=${this.stopOwnedEvent}>
+        <lr-chip-group .strings=${this.strings} @lr-overflow-toggle=${this.stopOwnedEvent}>
           ${(this.sourceMode ? tags : this.visibleTagFacets(tags)).map(
             (tag) => html`<lr-chip
               toggleable

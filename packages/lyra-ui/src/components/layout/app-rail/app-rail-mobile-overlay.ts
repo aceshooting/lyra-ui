@@ -1,0 +1,326 @@
+import type { TemplateResult, nothing } from 'lit';
+import type { ReactiveControllerHost } from 'lit';
+import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
+import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
+import {
+  activateOverlay,
+  collectFocusableElements,
+  composedContains,
+  deepActiveElement,
+  type OverlayHandle,
+} from '../../../internal/overlay-manager.js';
+import {
+  cancelDeferredFocusReturn,
+  type DeferredFocusReturnPass,
+} from '../../../internal/deferred-focus-return.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
+import {
+  acquireAriaOwnership,
+  type AriaOwnershipLease,
+} from '../../../internal/aria-ownership.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
+import type { LyraAppRailMode } from './app-rail-mode.js';
+
+export interface AppRailMobileOverlayHost extends HTMLElement, ReactiveControllerHost {
+  readonly hasUpdated: boolean;
+  readonly mode: LyraAppRailMode;
+  readonly open: boolean;
+  readonly trigger: HTMLElement | null;
+  readonly for: string;
+  readonly focusFallback: HTMLElement | string | null;
+  readonly triggerCollapses: boolean;
+}
+
+export interface AppRailMobileOverlayDeps {
+  readonly baseEl: () => HTMLElement | null;
+  readonly toggleEl: () => HTMLButtonElement | null;
+  readonly resolvedHotkeyShortcuts: () => string | null;
+  readonly requestCloseOverlay: () => void;
+}
+
+/**
+ * Owns the mobile overlay lifecycle, native modal surface, focus return (sync + deferred),
+ * toggle reparenting, and external trigger ARIA ownership for `<lr-app-rail>`.
+ */
+export class AppRailMobileOverlayController {
+  private readonly host: AppRailMobileOverlayHost;
+  private readonly deps: AppRailMobileOverlayDeps;
+  private _overlayActive = false;
+  private justOpened = false;
+  private overlayHandle?: OverlayHandle;
+  private readonly nativeModal: NativeModalCarrier;
+  private readonly modalSurface: ModalSurfaceController;
+  private explicitTrigger?: HTMLElement;
+  private overlayReturnTarget: HTMLElement | null = null;
+  private overlayOpener: HTMLElement | null = null;
+  private overlayReturnIsExplicit = false;
+  private restoreFallbackTabIndex?: () => void;
+  private triggerAria?: AriaOwnershipLease;
+  private connectionSerial = 0;
+
+  constructor(host: AppRailMobileOverlayHost, deps: AppRailMobileOverlayDeps) {
+    this.host = host;
+    this.deps = deps;
+    this.nativeModal = new NativeModalCarrier(host, {
+      onCancel: () => {
+        if (this.overlayHandle?.isTopmost()) this.deps.requestCloseOverlay();
+      },
+      onUnexpectedClose: () => {
+        if (this.overlayHandle?.isTopmost()) this.deps.requestCloseOverlay();
+        if (this._overlayActive) this.modalSurface.show();
+      },
+    });
+    this.modalSurface = new ModalSurfaceController(host, this.nativeModal);
+  }
+
+  get active(): boolean {
+    return this._overlayActive;
+  }
+
+  get nativeModalRequested(): boolean {
+    return this.nativeModal.requested;
+  }
+
+  setExplicitTrigger(trigger: HTMLElement | undefined): void {
+    this.explicitTrigger = trigger;
+  }
+
+  syncTransition(): void {
+    const next = this.host.mode === 'mobile' && this.host.open;
+    if (next === this._overlayActive) return;
+    if (this.host.hasUpdated && this.host.mode === 'mobile' && !prefersReducedMotion(this.host)) {
+      this.deps.baseEl()?.toggleAttribute('data-sliding', true);
+    }
+    this._overlayActive = next;
+    this.placeToggle(next);
+    if (next) {
+      this.justOpened = true;
+      this.activate();
+    } else {
+      this.deactivate(this.host.mode === 'mobile');
+    }
+  }
+
+  syncAfterRender(): void {
+    if (this._overlayActive) {
+      this.overlayHandle?.resume();
+      this.modalSurface.show();
+    }
+    this.placeToggle(this._overlayActive);
+    this.syncExternalTriggerA11y();
+    const baseEl = this.deps.baseEl();
+    if (
+      baseEl?.hasAttribute('data-sliding') &&
+      (this.host.mode !== 'mobile' ||
+        !baseEl
+          .getAnimations()
+          .some(
+            (animation) =>
+              'transitionProperty' in animation && animation.transitionProperty === 'transform',
+          ))
+    ) {
+      baseEl.removeAttribute('data-sliding');
+    }
+    if (this.justOpened) {
+      this.justOpened = false;
+      this.overlayHandle?.focusInitial();
+    }
+  }
+
+  onConnected(): void {
+    this.connectionSerial += 1;
+    this.modalSurface.reconnect({
+      isOpen: () => this.host.mode === 'mobile' && this.host.open,
+      overlay: () => this.overlayHandle,
+      activate: () => this.activate(),
+    });
+  }
+
+  beginDisconnect(): number {
+    const serial = this.connectionSerial;
+    this.explicitTrigger = undefined;
+    this.overlayReturnTarget = null;
+    this.overlayOpener = null;
+    this.deps.baseEl()?.removeAttribute('data-sliding');
+    cancelDeferredFocusReturn(this.host);
+    // Suspend before modalSurface.disconnect() so a synchronous reconnect flushed during hide()
+    // cannot have its newly resumed overlay handle suspended right afterward.
+    this.overlayHandle?.suspend();
+    this.modalSurface.disconnect();
+    this.restoreFallbackTabIndex?.();
+    this.releaseExternalTriggerA11y();
+    return serial;
+  }
+
+  shouldReplayConnect(serial: number): boolean {
+    return this.host.isConnected && this.connectionSerial !== serial;
+  }
+
+  onAdopted(): void {
+    this.explicitTrigger = undefined;
+    this.overlayReturnTarget = null;
+    this.overlayOpener = null;
+    this.deps.baseEl()?.removeAttribute('data-sliding');
+    cancelDeferredFocusReturn(this.host);
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
+    this.modalSurface.disconnect();
+    this.restoreFallbackTabIndex?.();
+    this.releaseExternalTriggerA11y();
+  }
+
+  dismissBackdrop(): void {
+    this.overlayHandle?.dismissBackdrop();
+  }
+
+  readonly onPanelTransition = (event: TransitionEvent): void => {
+    if (event.target === event.currentTarget && event.propertyName === 'transform') {
+      this.deps.baseEl()?.removeAttribute('data-sliding');
+    }
+  };
+
+  renderModal(content: TemplateResult, options: { label: string }): TemplateResult {
+    return this.nativeModal.render(content, options);
+  }
+
+  renderHelperSlot(): TemplateResult | typeof nothing {
+    return this.nativeModal.renderHelperSlot();
+  }
+
+  private resolveExternalTrigger(): HTMLElement | null {
+    return this.host.trigger ?? resolveOverlayTriggerById(this.host, this.host.for ?? '') ?? null;
+  }
+
+  private resolveFocusFallback(): HTMLElement | null {
+    const value = this.host.focusFallback;
+    if (!value) return null;
+    const target =
+      typeof value === 'string'
+        ? ((this.host.getRootNode() as Document | ShadowRoot).getElementById?.(value) ?? null)
+        : value;
+    return isHtmlElement(target) && target.ownerDocument === this.host.ownerDocument ? target : null;
+  }
+
+  private activate(): void {
+    this.modalSurface.prepare();
+    const explicitTrigger = this.explicitTrigger;
+    this.explicitTrigger = undefined;
+    const restoreFocusTo = explicitTrigger ?? this.resolveExternalTrigger() ?? undefined;
+    this.overlayReturnIsExplicit = explicitTrigger !== undefined;
+    const active = deepActiveElement(this.host.ownerDocument);
+    this.overlayOpener =
+      active &&
+      typeof (active as HTMLElement).focus === 'function' &&
+      !composedContains(this.host, active)
+        ? (active as HTMLElement)
+        : null;
+    this.overlayReturnTarget = restoreFocusTo ?? this.overlayOpener;
+    this.overlayHandle = activateOverlay({
+      host: this.host,
+      panel: () => this.host.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
+      onEscape: () => this.deps.requestCloseOverlay(),
+      onBackdrop: () => this.deps.requestCloseOverlay(),
+      restoreFocusTo,
+      preferredInitialFocus: () => {
+        const panel = this.host.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
+        if (!panel) return null;
+        const toggle = this.deps.toggleEl();
+        const stops = collectFocusableElements(panel).filter((stop) => stop !== toggle);
+        return stops[0] ?? panel;
+      },
+      lockScroll: true,
+      suspendWhenUnrendered: true,
+      deferredReturn: this.deferredReturnPass,
+    });
+  }
+
+  private deactivate(restoreFocus = true): void {
+    this.modalSurface.hide();
+    this.nativeModal.prepare(false);
+    const handle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    if (handle && restoreFocus && !this.overlayReturnIsExplicit) {
+      const external = this.resolveExternalTrigger();
+      if (external && external !== this.overlayReturnTarget) {
+        this.overlayReturnTarget = external;
+        handle.updateRestoreFocusTo(external);
+      }
+    }
+    handle?.deactivate({ restoreFocus });
+  }
+
+  private readonly deferredReturnPass = (): DeferredFocusReturnPass => {
+    const candidates = [this.overlayReturnTarget, this.overlayOpener];
+    return {
+      candidates: () => [...candidates, this.deps.toggleEl()],
+      isCurrent: () => !this._overlayActive,
+      fallback: () => {
+        if (!this.focusHostFallback()) focusFirstAvailable([this.resolveFocusFallback()]);
+      },
+    };
+  };
+
+  private focusHostFallback(): boolean {
+    if (!this.host.hasAttribute('tabindex')) {
+      this.host.setAttribute('tabindex', '-1');
+      const view = this.host.ownerDocument.defaultView;
+      const onFocusChange = (): void => {
+        if (deepActiveElement(this.host.ownerDocument) === this.host) return;
+        restore();
+      };
+      const restore = (): void => {
+        this.host.removeEventListener('blur', onFocusChange);
+        view?.removeEventListener('focus', onFocusChange);
+        if (this.host.getAttribute('tabindex') === '-1') this.host.removeAttribute('tabindex');
+        this.restoreFallbackTabIndex = undefined;
+      };
+      this.restoreFallbackTabIndex = restore;
+      this.host.addEventListener('blur', onFocusChange);
+      view?.addEventListener('focus', onFocusChange);
+    }
+    if (focusFirstAvailable(this.host)) return true;
+    this.restoreFallbackTabIndex?.();
+    return false;
+  }
+
+  placeToggle(insidePanel: boolean): void {
+    const toggle = this.deps.toggleEl();
+    const panel = this.deps.baseEl();
+    if (!toggle || !panel) return;
+    if (insidePanel) {
+      if (panel.firstChild !== toggle) panel.insertBefore(toggle, panel.firstChild);
+      return;
+    }
+    if (toggle.nextSibling !== panel) panel.parentNode?.insertBefore(toggle, panel);
+  }
+
+  syncExternalTriggerA11y(): void {
+    if (!this.host.isConnected) {
+      this.releaseExternalTriggerA11y();
+      return;
+    }
+    const mobile = this.host.mode === 'mobile';
+    const trigger = mobile || this.host.triggerCollapses ? this.resolveExternalTrigger() : null;
+    if (!trigger) {
+      this.releaseExternalTriggerA11y();
+      return;
+    }
+    const panel = this.deps.baseEl();
+    const contribution = {
+      attributes: {
+        'aria-expanded': (mobile ? this.host.open : this.host.mode === 'full') ? 'true' : 'false',
+        'aria-keyshortcuts': this.deps.resolvedHotkeyShortcuts(),
+      },
+      controls: panel ? [panel] : [],
+    };
+    if (this.triggerAria) this.triggerAria.update(trigger, contribution);
+    else this.triggerAria = acquireAriaOwnership(trigger, contribution);
+  }
+
+  releaseExternalTriggerA11y(): void {
+    this.triggerAria?.release();
+    this.triggerAria = undefined;
+  }
+}

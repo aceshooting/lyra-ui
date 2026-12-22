@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Application interactive',
   mcpAppUnavailable: 'Tokoki te kocharger application interactive oyo.',
   mcpAppLoading: 'Ezali kocharger application interactive…',
-  taskListLabel: 'Ba tâche',
   taskListCompletedOfTotal: '{completed} kati na {total} esili',
   taskListStepStartedAnnounce: 'Etape ebandi: {label}',
   taskListStepCompletedAnnounce: 'Etape esili: {label}',

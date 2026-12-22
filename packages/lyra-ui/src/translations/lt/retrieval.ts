@@ -245,7 +245,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Eilėje dokumentų nėra',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Rodomi veiksmai, skirti {label}: {count} iš {total}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Pabandykite kitą paieškos terminą arba filtrus.',
   groundingSummaryEvidenceSpan: 'Simboliai {start}–{end}',
   knowledgeBaseDocumentCount: 'Indeksuota: {count}',

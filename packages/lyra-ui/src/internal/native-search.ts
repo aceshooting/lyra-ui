@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { closeIcon } from './icons.js';
 import { relayNativeEvent } from './native-event-relay.js';
 
@@ -61,7 +62,7 @@ export function renderNativeSearch(options: NativeSearchOptions): TemplateResult
     relayNativeEvent(options.host, event);
   };
   return html`<input class="native-search-input" part=${options.part} type="search"
-    .value=${options.value} aria-label=${options.label} aria-controls=${options.controls ?? nothing}
+    .value=${live(options.value)} aria-label=${options.label} aria-controls=${options.controls ?? nothing}
     placeholder=${options.placeholder} ?disabled=${options.disabled?.()} ?readonly=${options.readOnly}
     autocomplete=${options.autocomplete || nothing} spellcheck=${options.spellcheck === undefined ? nothing : String(options.spellcheck)}
     autocapitalize=${options.autocapitalize || nothing} autocorrect=${options.autocorrect || nothing}

@@ -794,7 +794,7 @@ for (const controlTag of ['textarea', 'input'] as const) {
   });
 }
 
-it('cleans up the virtual caret anchor when a new text-control anchor lives in a different document', async () => {
+it('anchors across documents via a live virtual caret without appending nodes to document.body', async () => {
   const textarea = document.createElement('textarea');
   textarea.style.cssText = 'position:absolute; width:300px; height:80px; font:16px monospace;';
   document.body.appendChild(textarea);
@@ -806,29 +806,55 @@ it('cleans up the virtual caret anchor when a new text-control anchor lives in a
   frameDocument.body.append(frameTextarea);
 
   const el = await openWithItems();
+  const bodyChildrenBefore = document.body.childElementCount;
+  const frameChildrenBefore = frameDocument.body.childElementCount;
   try {
     el.anchor = textarea;
     await el.updateComplete;
-    const firstVirtual = (el as unknown as { virtualAnchor: HTMLDivElement | null }).virtualAnchor;
-    expect(firstVirtual !== null).to.be.true;
-    expect(firstVirtual!.ownerDocument === document).to.equal(true);
-    expect(firstVirtual!.isConnected).to.be.true;
+    expect(document.body.childElementCount, 'no virtual anchor div appended to main body').to.equal(bodyChildrenBefore);
 
     el.anchor = frameTextarea;
     await el.updateComplete;
-
-    // The stale main-document virtual anchor must be detached, not merely orphaned in place.
-    expect(firstVirtual!.isConnected).to.be.false;
-    const secondVirtual = (el as unknown as { virtualAnchor: HTMLDivElement | null }).virtualAnchor;
-    expect(secondVirtual !== firstVirtual).to.be.true;
-    expect(secondVirtual!.ownerDocument === frameDocument).to.equal(true);
+    expect(document.body.childElementCount).to.equal(bodyChildrenBefore);
+    expect(frameDocument.body.childElementCount, 'no virtual anchor div appended to frame body').to.equal(frameChildrenBefore);
   } finally {
     textarea.remove();
     frame.remove();
   }
 });
 
-it('creates caret measurement and virtual-anchor nodes in the adopted anchor document', async () => {
+it('tracks scroll of an ancestor container and updates caret positioning without mutating body', async () => {
+  const scroller = await fixture<HTMLDivElement>(html`
+    <div style="height: 120px; overflow: auto; position: relative; border: 1px solid transparent">
+      <div style="height: 20px"></div>
+      <textarea aria-label="Scrollable composer" style="width: 240px; height: 60px; font: 16px monospace">hello @a</textarea>
+      <div style="height: 360px"></div>
+    </div>
+  `);
+  const textarea = scroller.querySelector('textarea')!;
+  textarea.setSelectionRange(8, 8);
+  const el = await fixture<LyraMentionPopover>(html`<lr-mention-popover></lr-mention-popover>`);
+  const bodyChildrenAfterMount = document.body.childElementCount;
+  el.anchor = textarea;
+  el.items = ITEMS;
+  el.open = true;
+  await el.updateComplete;
+  await waitUntil(() => listbox(el).getBoundingClientRect().top > 0, 'listbox positioned');
+  const topBefore = listbox(el).getBoundingClientRect().top;
+  expect(document.body.childElementCount, 'opening did not append a virtual anchor div to body').to.equal(
+    bodyChildrenAfterMount,
+  );
+
+  scroller.scrollTop = 40;
+  scroller.dispatchEvent(new Event('scroll'));
+  await waitUntil(
+    () => listbox(el).getBoundingClientRect().top < topBefore - 20,
+    'listbox follows scrolled textarea caret',
+  );
+  expect(listbox(el).getBoundingClientRect().top).to.be.lessThan(topBefore - 20);
+});
+
+it('anchors an adopted mention popover in a foreign document without leaking body nodes', async () => {
   const frame = document.createElement('iframe');
   document.body.append(frame);
   const frameDocument = frame.contentDocument!;
@@ -843,14 +869,13 @@ it('creates caret measurement and virtual-anchor nodes in the adopted anchor doc
     document.body.append(el);
     await el.updateComplete;
     frameDocument.body.append(frameDocument.adoptNode(el));
+    const frameChildrenAfterAdopt = frameDocument.body.childElementCount;
     el.anchor = textarea;
     el.items = ITEMS;
     el.open = true;
     await el.updateComplete;
-    const virtual = (el as unknown as { virtualAnchor: HTMLDivElement | null }).virtualAnchor;
-    expect(virtual !== null).to.be.true;
-    expect(virtual!.ownerDocument === frameDocument).to.equal(true);
-    expect(virtual!.parentElement === frameDocument.body).to.equal(true);
+    expect(frameDocument.body.childElementCount).to.equal(frameChildrenAfterAdopt);
+    expect(el.open).to.equal(true);
   } finally {
     el.remove();
     textarea.remove();

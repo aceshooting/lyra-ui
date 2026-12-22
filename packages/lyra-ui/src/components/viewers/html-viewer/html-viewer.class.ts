@@ -16,6 +16,8 @@ import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
+import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -33,6 +35,7 @@ type HtmlFetchState =
   | { kind: 'error'; message: () => string };
 
 export interface LyraHtmlViewerEventMap extends LyraTextViewerTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-load': CustomEvent<null>;
   'lr-render-error': CustomEvent<{ error: unknown }>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
@@ -56,6 +59,9 @@ class LyraHtmlViewerBase extends LyraElement<LyraHtmlViewerEventMap> {}
  * response for a `src` that has since changed is never rendered or reported.
  *
  * @customElement lr-html-viewer
+ * @event lr-link-activate - Cancelable. An external HTTP(S) hyperlink in the document was
+ *   activated while `links` is `'event'` or `'native'`. `detail: { href: string }`. Cancel to
+ *   veto opening in `'native'` mode.
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
  * @event lr-render-error - Fired when fetching or sanitizing the document fails.
  * @event {CustomEvent<LyraSearchChangeDetail>} lr-search-change -
@@ -102,6 +108,10 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
 
   /** URL to fetch and render as sanitized inline HTML. */
   @property() src = '';
+  /** Policy for hyperlinks in sanitized markup: `'off'` (default) unwraps links passively,
+   *  `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled links in a
+   *  new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
   /** Accessible name for the rendered HTML document. */
   @property() name = '';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
@@ -127,6 +137,12 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     },
   });
   private readonly announcements = new ViewerAnnouncementController(this);
+  private loadedCaptureLinks = false;
+  private readonly documentLinks = new ViewerLinks(
+    this,
+    () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
+    (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
+  );
   private scrollRegionsTracked = false;
 
   protected override updated(changed: PropertyValues): void {
@@ -136,7 +152,11 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) {
+    const linksRequireReload = changed.has('links')
+      && (this.links === 'event' || this.links === 'native')
+      && !this.loadedCaptureLinks
+      && Boolean(this.src);
+    if (changed.has('src') || linksRequireReload) {
       // Retire the previous source now; its successor starts once the update settles.
       this.transport.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
@@ -207,8 +227,16 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     }
     const raw = await this.transport.readText(response);
     if (this.superseded(token)) return;
-    const markup = sanitizePassiveMarkupFragment(sanitizer, raw, this.ownerDocument, 'passive-document');
+    const captureLinks = this.links === 'event' || this.links === 'native';
+    const markup = sanitizePassiveMarkupFragment(
+      sanitizer,
+      raw,
+      this.ownerDocument,
+      'passive-document',
+      captureLinks ? { captureLinks: true } : undefined,
+    );
     if (!this.superseded(token)) {
+      this.loadedCaptureLinks = captureLinks;
       this.fetchState = { kind: 'loaded', markup };
     }
   }
@@ -217,7 +245,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     // Resolved in every state so a host-owned document role never outlives the loaded content.
     const role = viewerSemanticRole(this, this.fetchState.kind === 'loaded' ? 'document' : null);
     switch (this.fetchState.kind) {
-      case 'loaded': return html`<div part="html" role=${role ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('htmlViewerLabel')) ?? nothing}>${this.fetchState.markup}</div>`;
+      case 'loaded': return html`<div part="html" role=${role ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('htmlViewerLabel')) ?? nothing} ${this.documentLinks.surface('output')}>${this.fetchState.markup}</div>`;
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.fetchState.message()}</div>`;
       case 'idle':

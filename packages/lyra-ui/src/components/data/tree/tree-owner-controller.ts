@@ -1,3 +1,5 @@
+import { nothing } from 'lit';
+import { Directive, directive, type ElementPart } from 'lit/directive.js';
 import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js';
 import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
@@ -21,6 +23,10 @@ export interface TreeItemOwnerContext {
   readonly selection: TreeSelection;
   readonly ownsSelection: boolean;
   readonly dataExpansion?: TreeDataExpansion;
+  /** Data-model position path keying declared child counts; absent for declarative rows. */
+  readonly dataPath?: string;
+  /** Stable owner lookup for declared child counts by data-model path; avoids invalidating unchanged subtrees on refresh. */
+  readonly declaredChildCount?: (path: string) => number | undefined;
   /** Whether the row is exposed by its ancestors. Lazy seeds wait for the real owner context. */
   readonly expansionVisible?: boolean;
   readonly expandIcon: Element | null;
@@ -76,6 +82,16 @@ function sameAncestry(
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
 
+export type TreeItemOwnerContextInput = Omit<
+  TreeItemOwnerContext,
+  'depth' | 'setSize' | 'posInSet' | 'indeterminate'
+> & {
+  readonly depth: number;
+  readonly setSize: number;
+  readonly posInSet: number;
+  readonly indeterminate?: boolean;
+};
+
 /**
  * Installs a complete owner snapshot. Numeric ARIA inputs are normalized at this private boundary,
  * and the item is only invalidated when a value it consumes actually changes.
@@ -83,12 +99,7 @@ function sameAncestry(
  */
 export function configureTreeItemOwner(
   owner: TreeItemOwner,
-  next: Omit<TreeItemOwnerContext, 'depth' | 'setSize' | 'posInSet' | 'indeterminate'> & {
-    readonly depth: number;
-    readonly setSize: number;
-    readonly posInSet: number;
-    readonly indeterminate?: boolean;
-  },
+  next: TreeItemOwnerContextInput,
 ): void {
   const previous = treeItemOwnerContext(owner);
   const normalized: TreeItemOwnerContext = Object.freeze({
@@ -110,6 +121,8 @@ export function configureTreeItemOwner(
     previous.selection === normalized.selection &&
     previous.ownsSelection === normalized.ownsSelection &&
     previous.dataExpansion === normalized.dataExpansion &&
+    previous.dataPath === normalized.dataPath &&
+    previous.declaredChildCount === normalized.declaredChildCount &&
     previous.expansionVisible === normalized.expansionVisible &&
     previous.expandIcon === normalized.expandIcon &&
     previous.collapseIcon === normalized.collapseIcon &&
@@ -122,6 +135,56 @@ export function configureTreeItemOwner(
   contexts.set(owner, normalized);
   owner.requestUpdate();
 }
+
+/** Derives the child owner context for a data-driven `<lr-tree-item>` synchronously during its
+ *  parent's render so the child commits with exact depth, set size, and tree hooks on pass 1.
+ *  @internal */
+export function childTreeItemOwnerContext(
+  parentContext: TreeItemOwnerContext,
+  childAncestry: readonly LyraTreeNodeData[],
+  declaredCount: number,
+  index: number,
+  childExpansionVisible: boolean,
+): TreeItemOwnerContextInput {
+  return {
+    activeId: parentContext.activeId,
+    activeNodeId: parentContext.activeNodeId,
+    ancestry: childAncestry,
+    depth: parentContext.depth + 1,
+    setSize: declaredCount,
+    posInSet: index + 1,
+    selection: parentContext.selection,
+    ownsSelection: true,
+    dataExpansion: parentContext.dataExpansion,
+    dataPath: parentContext.dataPath !== undefined ? `${parentContext.dataPath}/${index}` : undefined,
+    declaredChildCount: parentContext.declaredChildCount,
+    expansionVisible: childExpansionVisible,
+    expandIcon: parentContext.expandIcon,
+    collapseIcon: parentContext.collapseIcon,
+    pointerReorderable: parentContext.pointerReorderable,
+    syncOwner: parentContext.syncOwner,
+    focusOwner: parentContext.focusOwner,
+  };
+}
+
+class TreeItemOwnerContextDirective extends Directive {
+  override render(_context: TreeItemOwnerContextInput | null): typeof nothing {
+    return nothing;
+  }
+
+  override update(part: ElementPart, [context]: [TreeItemOwnerContextInput | null]): typeof nothing {
+    if (context) {
+      const element = part.element as TreeItemOwner;
+      if (element && typeof element.requestUpdate === 'function') {
+        configureTreeItemOwner(element, context);
+      }
+    }
+    return nothing;
+  }
+}
+
+/** Stamps an owner context into the private WeakMap synchronously on element commit. @internal */
+export const applyTreeItemOwnerContext = directive(TreeItemOwnerContextDirective);
 
 /** Sets tree-owned selected/mixed state without exposing a public controller method. @internal */
 export function setTreeItemSelection(

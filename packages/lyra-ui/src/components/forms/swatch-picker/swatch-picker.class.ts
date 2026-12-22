@@ -13,7 +13,7 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import type { GemstoneKey } from '../../../theme/gemstones.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { getSwatchGemstoneAssets, loadSwatchGemstoneAssets } from './swatch-gemstone-assets.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { literalSetConverter } from '../../../internal/converters.js';
@@ -300,11 +300,23 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     this.requestUpdate('value', old);
   }
 
+  private _size: LyraSize = 'm';
   /** Visual size — scales the swatch hit-area and fill diameter proportionally, hit-area
    *  floored at 24px (WCAG 2.5.8); not pixel-matched to `lr-input`'s row-height scale. The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
-   *  attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  attribute rewrite.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   private _mode: LyraSwatchPickerMode = 'swatch';
 

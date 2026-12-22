@@ -131,4 +131,21 @@ export const styles = css`
     white-space: nowrap;
   }
   ${forcedColorsPart(':host(:state(current)) [part~="base"]')}
+  @media (forced-colors: active) {
+    :host(:state(current):state(hover)) [part~='base'],
+    :host(:state(current)) [part~='base']:hover,
+    :host(:state(current)) [part~='base']:active {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    :host(:state(disabled)) [part~='base']:hover,
+    :host(:state(disabled)) [part~='base']:active,
+    :host([disabled]) [part~='base']:hover,
+    :host([disabled]) [part~='base']:active {
+      forced-color-adjust: auto;
+      background: Canvas;
+      color: GrayText;
+    }
+  }
 `;

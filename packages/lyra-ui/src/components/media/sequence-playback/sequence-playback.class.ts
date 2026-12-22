@@ -17,7 +17,7 @@ import { liveBooleanProperty } from '../../../internal/native-boolean-property.j
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { MAX_NATIVE_PLAYBACK_RATE, MIN_NATIVE_PLAYBACK_RATE } from '../../../internal/media-controller.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
+import { preserveRangeKeyboardShortcut, resolveTimeRangeKeyboardTarget } from '../../../internal/range-keyboard-shortcut.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { styles } from './sequence-playback.styles.js';
 import { registerSequencePlayback, type SequencePlaybackCommands, type SequencePlaybackOwner, type SequencePlaybackProjection } from '../../../internal/sequence-playback-binding.js';
@@ -761,18 +761,26 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const duration = this.timeDurationMs;
     const current = finiteRange(this.currentTimeMs, 0, 0, duration);
     const step = finiteRange(this.seekStepMs, DEFAULT_SEEK_STEP_MS, 1, MAX_TIME_MS);
-    const page = Math.max(step * 3, duration / 10);
+    const pageSteps = Math.max(3, duration / (10 * step));
     const direction = this.keyboardStepDelta(key);
-    if (direction !== undefined) return current + direction * step;
-    switch (key) {
-      case 'ArrowUp': return current + step;
-      case 'ArrowDown': return current - step;
-      case 'PageUp': return current + page;
-      case 'PageDown': return current - page;
-      case 'Home': return 0;
-      case 'End': return duration;
-      default: return undefined;
-    }
+    let action: number | 'min' | 'max' | undefined;
+    if (direction !== undefined) action = direction;
+    else if (key === 'ArrowUp') action = 1;
+    else if (key === 'ArrowDown') action = -1;
+    else if (key === 'PageUp') action = pageSteps;
+    else if (key === 'PageDown') action = -pageSteps;
+    else if (key === 'Home') action = 'min';
+    else if (key === 'End') action = 'max';
+    if (action === undefined) return undefined;
+    return resolveTimeRangeKeyboardTarget({
+      action,
+      current,
+      lo: 0,
+      hi: duration,
+      reachableMin: 0,
+      reachableMax: duration,
+      step,
+    });
   }
 
   private timeText(duration: number): string {

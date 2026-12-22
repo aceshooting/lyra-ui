@@ -787,7 +787,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       name: this.sourceName(source),
     });
     return html`
-      <lr-dropdown without-arrow part="actions-menu" placement="bottom-end"
+      <lr-dropdown without-arrow part="actions-menu" placement="bottom-end" .strings=${this.strings}
         @lr-show=${(event: Event) => {
           const dropdown = event.currentTarget as HTMLElement & { open: boolean };
           if (event.target !== dropdown) return;
@@ -829,6 +829,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           ${kebabIcon()}
         </button>
         <lr-menu
+          .strings=${this.strings}
           label=${label}
           @lr-select=${(e: CustomEvent<MenuItemSelectDetail>) => {
             e.stopPropagation();
@@ -927,21 +928,25 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       <div part="summary">
         <lr-stat
           part="summary-stat"
+          .strings=${this.strings}
           label=${this.localize('knowledgeBaseTotalSources')}
           value=${numberFormat.format(total)}
         ></lr-stat>
         <lr-stat
           part="summary-stat"
+          .strings=${this.strings}
           label=${this.localize('knowledgeBaseSyncedSources')}
           value=${numberFormat.format(synced)}
         ></lr-stat>
         <lr-stat
           part="summary-stat"
+          .strings=${this.strings}
           label=${this.localize('knowledgeBaseSyncingSources')}
           value=${numberFormat.format(syncing)}
         ></lr-stat>
         <lr-stat
           part="summary-stat"
+          .strings=${this.strings}
           variant=${attention > 0 ? 'danger' : 'neutral'}
           label=${this.localize('knowledgeBaseNeedsAttention')}
           value=${numberFormat.format(attention)}

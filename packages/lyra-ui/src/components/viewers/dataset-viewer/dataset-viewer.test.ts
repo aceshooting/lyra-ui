@@ -1725,3 +1725,38 @@ it('drops the trailing column divider so the frame alone draws the inline-end ed
     restore();
   }
 });
+
+it('passes pluralCount for datasetViewerCaption and datasetViewerCaptionNamed', async () => {
+  const pluralStrings = {
+    datasetViewerCaption: { one: '{count} row', other: '{count} rows' },
+    datasetViewerCaptionNamed: { one: '{name}: {count} row', other: '{name}: {count} rows' },
+  };
+  const oneRow = await fixture<LyraDatasetViewer>(html`
+    <lr-dataset-viewer
+      .strings=${pluralStrings}
+      .dataSource=${{
+        revision: 1,
+        rowCount: 1,
+        columnCount: 1,
+        columnAt: () => ({ key: 'a', label: 'A' }),
+        cellAt: () => 'v',
+      }}
+    ></lr-dataset-viewer>
+  `);
+  await waitUntil(() => oneRow.shadowRoot!.querySelector('[role="table"]') !== null);
+  expect(oneRow.shadowRoot!.querySelector('[role="table"]')!.getAttribute('aria-label')).to.equal('1 row');
+
+  oneRow.name = 'Sales';
+  await oneRow.updateComplete;
+  expect(oneRow.shadowRoot!.querySelector('[role="table"]')!.getAttribute('aria-label')).to.equal('Sales: 1 row');
+
+  oneRow.dataSource = {
+    revision: 2,
+    rowCount: 2,
+    columnCount: 1,
+    columnAt: () => ({ key: 'a', label: 'A' }),
+    cellAt: () => 'v',
+  };
+  await waitUntil(() => oneRow.shadowRoot!.querySelector('[role="table"]')?.getAttribute('aria-label') === 'Sales: 2 rows');
+  expect(oneRow.shadowRoot!.querySelector('[role="table"]')!.getAttribute('aria-label')).to.equal('Sales: 2 rows');
+});

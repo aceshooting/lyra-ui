@@ -1,4 +1,4 @@
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { LYRA_FRAME_VALUES, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -19,13 +19,15 @@ import { projectLyraSpans } from '../trace-tree/span-projection.js';
 import type { LyraTraceTree, TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 export type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraGraphLegendVisibilityDetail } from '../../retrieval/graph-legend/graph-legend.class.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentTraceFilterLabel, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_handoffFromToAgent, LYRA_DEFAULT_handoffLabel, LYRA_DEFAULT_handoffToAgent } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+const AGENT_TRACE_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
 export type { LyraSpan } from '../trace-tree/span.js';
 
 const EMPTY_SPANS: readonly LyraSpan[] = Object.freeze([]);
@@ -141,10 +143,42 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  /** Outer frame. Defaults to `plain`. */
-  @property({ reflect: true }) frame: LyraFrame = 'plain';
-  /** Layout density. Small sizes use compact spacing. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _frame: LyraFrame = 'plain';
+  private _size: LyraSize = 'm';
+
+  /** Outer frame. Defaults to `plain`.
+   *  @default 'plain' */
+  @property({ reflect: true, converter: AGENT_TRACE_FRAME })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = AGENT_TRACE_FRAME.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  /** Layout density. Small sizes use compact spacing.
+   *  @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+    this.requestUpdate('size', undefined);
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['spans', 'hiddenKinds']);

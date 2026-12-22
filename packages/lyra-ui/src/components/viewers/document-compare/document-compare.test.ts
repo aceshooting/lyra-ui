@@ -1011,3 +1011,37 @@ it('makes the version panes tab stops only while their content overflows', async
   el.style.setProperty('--lr-document-compare-pane-max-height', '80rem');
   await waitUntil(() => stops().every((stop) => stop === null), 'panes that fit drop the stop');
 });
+
+it('contains revoked and throwing proxies assigned to languages without failing updates', async () => {
+  const revoked = Proxy.revocable({ javascript: jsGrammar }, {});
+  revoked.revoke();
+  const throwingKeys = new Proxy({}, {
+    ownKeys() { throw new Error('hostile languages ownKeys'); },
+  });
+  const throwingDescriptor = new Proxy({ javascript: jsGrammar }, {
+    get() { throw new Error('hostile languages read'); },
+    getOwnPropertyDescriptor() { throw new Error('hostile languages descriptor'); },
+  });
+  const el = await fixture<LyraDocumentCompare>(html`
+    <lr-document-compare
+      .oldVersion=${{ id: 'old', name: 'Old', text: 'const x = 1;' }}
+      .newVersion=${{ id: 'new', name: 'New', text: 'const x = 2;' }}
+    ></lr-document-compare>
+  `);
+  const foreign = el as unknown as { languages: unknown };
+  foreign.languages = revoked.proxy;
+  await el.updateComplete;
+  expect(el.languages).to.equal(undefined);
+
+  foreign.languages = throwingKeys;
+  await el.updateComplete;
+  expect(el.languages).to.equal(undefined);
+
+  foreign.languages = throwingDescriptor;
+  await el.updateComplete;
+  expect(Object.keys(el.languages ?? {})).to.deep.equal([]);
+
+  el.languages = { javascript: jsGrammar };
+  await el.updateComplete;
+  expect(Object.keys(el.languages ?? {})).to.deep.equal(['javascript']);
+});

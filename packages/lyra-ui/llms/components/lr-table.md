@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 66 parts, 90 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
+- **Themeable via** 66 parts, 93 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -47,7 +47,7 @@ For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`.
   bounded to the first 10,000 source positions; blank keys and later duplicates are omitted first-wins
   before header, cell, sort, focus, and event paths; reassign to update) — `{ key, label, ariaLabel?,
 headerCell?, width?, minWidth?, maxWidth?,
-resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', sortValue?, defaultSortDir?: 'asc'|'desc', align?: 'start'|'end',
+resizable?, sortable?, rowHeader?: boolean, wrap?: 'wrap'|'nowrap', truncate?: boolean, sortValue?, defaultSortDir?: 'asc'|'desc', align?: 'start'|'end',
 priority?: 'medium'|'low',
 sticky?: 'start'|'end', editTrigger?: 'double-click'|'always', editValue?, editLabel?: (row) => string,
 editType?: 'text'|'number'|'select',
@@ -169,6 +169,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   narrow or fixed-width column. Omitted, values wrap at spaces exactly as before. While stacked, a
   `'nowrap'` column wraps, since a card cannot scroll sideways. The cell carries `[data-wrap]`;
   unknown values are ignored;
+  `truncate: true` enables single-line ellipsis truncation on resting body cells (`[data-truncate]`),
+  honouring `--lr-table-cell-overflow` (default `hidden` when truncated, `visible` otherwise) and
+  `--lr-table-cell-text-overflow` (default `ellipsis` when truncated, `clip` otherwise);
   `cellTitle(row) => string | undefined` is the `title` analogue of `cellStyle`, applied directly to
   the generated `<td>` — e.g. the untruncated text behind an ellipsized cell, or a formatted
   timestamp behind a relative one;
@@ -219,6 +222,12 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   - **Re-sorts/pages.** Keyed rows move the existing input with its draft; focus is restored to the
     same logical cell after sorting. If filtering/pagination removes that row from the page, focus
     is lost rather than moved to an unrelated replacement row.
+  - **Live input, validity and reset.** Inline editors emit non-cancelable `lr-cell-input` with
+    `{ row, columnKey, rawValue, value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`
+    on live input and on rejected constrained numeric commits (including non-finite overflow). Read
+    `hasInvalidEditors` or call `checkEditorValidity()` to inspect mounted editors, and call
+    `resetEditors()` or `resetCellEditor(rowKey, columnKey)` to resync dirty `editTrigger: 'always'`
+    editors back to their model values.
   - **Accessible names.** `editLabel(row)` overrides the default localized `tableEditCellInRow`
     (`Edit {column}, row {row}`), whose `{row}` is the `rowKey` value or else the row's 1-based
     rendered position; a single rendered row keeps `tableEditCell` (`Edit {column}`). Define
@@ -304,13 +313,12 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   ```
   Only pseudo-classes may follow `::part()`, so `lr-table::part(row)[data-overdue]` is not valid
   CSS; style a row state through `cellPart` instead.
-- `layout: 'auto'|'fixed' = 'auto'` (reflected) — a **floor** on the `<table>`'s `table-layout`, not
-  an override. `'fixed'` forces the fixed algorithm even when no column declares a `width`, so every
-  column shares the available width evenly and long cell content is clipped/wrapped instead of
-  stretching its column. The default `'auto'` still _resolves_ to `fixed` whenever a column declares
-  a `width`, a column has been drag-resized, or a resize gesture is in flight — column resizing does
-  not work under `table-layout: auto`, so `'auto'` can never mean "never fixed". See the gotchas for
-  the two consequences of the fixed algorithm worth knowing before opting in
+- `layout: 'auto'|'fixed' = 'auto'` (reflected) — controls the `<table>`'s `table-layout`.
+  `'fixed'` always uses `table-layout: fixed`, even when no column declares a `width`. The default
+  `'auto'` keeps `table-layout: auto` when only a subset of columns declares `width` (or whenever
+  `layout="auto"` is explicitly set), honouring per-column `width`/`minWidth` while letting the
+  remaining columns auto-size; declaring `width` on every column without explicit `layout="auto"`,
+  or resizing a column, still uses `table-layout: fixed` so resize gestures work.
 - `sortKey: string = ''` (attribute `sort-key`)
 - `sortDir: 'asc'|'desc' = 'asc'` (attribute `sort-dir`) — a removed or unsupported value reads
   as `'asc'`
@@ -518,7 +526,12 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   of view comes back expanded and a key matching no current row simply renders nothing until one
   exists again (the same convention `selectedRowKeys` follows for server pagination). Reads return
   immutable detached `ReadonlySet` facades; reassign a new set to update
-- `hasMore: boolean = false` (attribute `has-more`, reflected)
+- `hasMore: boolean = false` (attribute `has-more`, reflected) — when `hasMore` transitions from
+  `true` to `false` while `[part='more-button']` owns focus, focus relocates cleanly to
+  `moreFocusTarget` (or defaults to the first newly appended row, the last rendered row, or the
+  focusable `[part='base']` scroll region) rather than dropping to `document.body`
+- `moreFocusTarget?: 'first-new-row' | 'scroll-region' | HTMLElement | string | ((context: { addedRowKeys: readonly K[]; addedRows: readonly T[]; table: HTMLElement }) => HTMLElement | null | undefined)`
+  (attribute: false) — optional focus destination when `hasMore` hides a focused `[part='more-button']`
 - `loadingMore: boolean = false` (attribute `loading-more`, reflected) — controlled busy state.
   With `hasMore`, retains rows and focusable `more-button`, sets `aria-busy`/`aria-disabled` true,
   and blocks pointer/keyboard requests. Set before awaiting data; clear when settled and reassign
@@ -599,7 +612,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   column × footer row). Only rendered when both `rowTotal` is set **and** at least one column defines
   `footer` — otherwise there is no footer row for it to occupy, and this renders nothing
 
-Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
+Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-filter-gap` controls spacing inside `[part='filter-label']`, `--lr-table-cell-overflow`/`--lr-table-cell-text-overflow` control cell truncation, and `[part~='sort-icon']` renders `display: inline-flex; align-items: center`. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
 
 **Methods:**
 
@@ -649,8 +662,10 @@ already-inconsistent initial `selectionMode`/`selectedRowKeys` pairing is a star
 live transition), and from a `maxSelected` or `selectionMode` change trimming the selection to the
 multiple-mode limit, `lr-filter-change`
 (frozen readonly `detail: { filterText }`), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
-filter/pagination surfaces, and `lr-cell-edit` (`detail: { row, columnKey, value }`) for editable
-columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
+filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
+value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
+rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {
+row, columnKey, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
 keyboard resize step. These notifications are non-cancelable. A final pointer width or keyboard step
 first proposes `lr-column-resize-request` with the same detail. Preventing the request preserves the
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
@@ -677,7 +692,8 @@ cell, so entering edit mode or a longer translation does not shift the layout. S
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
-contained while an accepted edit publishes `lr-cell-edit`.
+contained while live editor input publishes `lr-cell-input` and an accepted edit publishes
+`lr-cell-edit`.
 
 A sort-request listener can replace the columns or set a different sort to retire the pending
 proposal. When a row-activation listener replaces the row model or assigns selection, the table

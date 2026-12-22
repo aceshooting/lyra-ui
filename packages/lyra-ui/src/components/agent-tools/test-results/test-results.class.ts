@@ -24,7 +24,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatShortDuration } from '../../../internal/duration.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_statusSkipped, LYRA_DEFAULT_testResultsCompleteAnnounce, LYRA_DEFAULT_testResultsFailed, LYRA_DEFAULT_testResultsFilterLabel, LYRA_DEFAULT_testResultsInputTooLarge, LYRA_DEFAULT_testResultsLabel, LYRA_DEFAULT_testResultsLimit, LYRA_DEFAULT_testResultsPassed, LYRA_DEFAULT_testResultsRunning, LYRA_DEFAULT_testResultsShownAnnounce, LYRA_DEFAULT_testResultsSkipped, LYRA_DEFAULT_testResultsToggleTest, LYRA_DEFAULT_testResultsUnnamedTest } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -33,6 +33,9 @@ import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_details, LYRA_DEFAU
 
 export type TestStatus = 'passed' | 'failed' | 'skipped' | 'running';
 export type TestRunState = 'idle' | 'running' | 'complete';
+
+const TEST_RUN_STATE = literalSetConverter<TestRunState>(['idle', 'running', 'complete'], 'idle');
+const EMPTY_STATUS_FILTER: readonly TestStatus[] = Object.freeze([]);
 
 export interface TestCaseResult {
   id: string;
@@ -346,7 +349,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         return;
       }
       const source = this.dataSource!;
-      const statuses = [...new Set(this.statusFilter)];
+      const statuses = [...new Set(this.safeStatusFilter)];
       if (statuses.some(status => !STATUSES.includes(status))) throw new TypeError('Invalid filter');
       const filter = JSON.stringify(statuses);
       const size = normalizeSourcePageSize(this.sourcePageSize);
@@ -387,7 +390,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     super.requestUpdate(...args);
   }
 
-  private _statusFilter: readonly TestStatus[] = Object.freeze([]);
+  private _statusFilter: readonly TestStatus[] = EMPTY_STATUS_FILTER;
+  private get safeStatusFilter(): readonly TestStatus[] {
+    return Array.isArray(this._statusFilter) ? this._statusFilter : EMPTY_STATUS_FILTER;
+  }
   private lastStatusFilterAssignment?: {
     readonly source: WeakRef<object> | { readonly primitive: unknown };
     readonly retained: readonly TestStatus[];
@@ -426,8 +432,26 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   /** Stable source-run identity used to correlate lifecycle announcements. */
   @property({ attribute: 'run-id' }) runId: string | null = null;
 
-  /** Explicit source-run lifecycle; only a same-id running -> complete transition announces. */
-  @property({ attribute: 'run-state', reflect: true }) runState: TestRunState = 'idle';
+  private _runState: TestRunState = 'idle';
+
+  /** Explicit source-run lifecycle; only a same-id running -> complete transition announces.
+   *  @default 'idle' */
+  @property({ attribute: 'run-state', reflect: true, converter: TEST_RUN_STATE })
+  get runState(): TestRunState {
+    return this._runState;
+  }
+  set runState(next: TestRunState) {
+    const normalized = TEST_RUN_STATE.normalizeReflected(this, 'run-state', next);
+    const previous = this._runState;
+    if (previous === normalized) return;
+    this._runState = normalized;
+    this.requestUpdate('runState', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('runState', undefined);
+  }
 
   /** Keeps a failed test's detail collapsed until the user expands it, instead of auto-expanding
    *  it. A row the user has manually toggled always keeps its own explicit state regardless of this
@@ -641,7 +665,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   }
 
   private rebuildProjection(): void {
-    const statuses = new Set(this.statusFilter);
+    const statuses = new Set(this.safeStatusFilter);
     const eligible = (row: typeof this.legacyRows[number]) => !statuses.size || statuses.has(row.test.status);
     const chosen = new Map<string, typeof this.legacyRows[number]>();
     for (const priority of [0, 1, 2]) {
@@ -714,7 +738,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       if (!this.legacyError) {
         const counts = this.completeStatusCounts;
         const total = STATUSES.reduce((sum, key) => sum + counts[key], 0);
-        const uniqueStatuses = [...new Set(this.statusFilter)];
+        const uniqueStatuses = [...new Set(this.safeStatusFilter)];
         const shown = uniqueStatuses.length === 0 ? total : uniqueStatuses.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
         const number = getNumberFormat(this.effectiveLocale);
         this.announcements.announcePolite(this.localize('testResultsShownAnnounce', undefined, { shown: number.format(shown), total: number.format(total) }));
@@ -751,9 +775,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   }
 
   private toggleFilter(status: TestStatus): void {
-    const next = this.statusFilter.includes(status)
-      ? this.statusFilter.filter((s) => s !== status)
-      : [...this.statusFilter, status];
+    const current = this.safeStatusFilter;
+    const next = current.includes(status)
+      ? current.filter((s) => s !== status)
+      : [...current, status];
     requestThenCommit({
       requestDetail: { statuses: next },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-filter-request', detail, init),
@@ -807,7 +832,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
               data-agent-action="filter"
               type="button"
               data-status=${status}
-              aria-pressed=${this.statusFilter.includes(status) ? 'true' : 'false'}
+              aria-pressed=${this.safeStatusFilter.includes(status) ? 'true' : 'false'}
               @click=${() => this.toggleFilter(status)}
             >
               ${this.localize(STATUS_COUNT_KEY[status], undefined, { count: formattedCount })}
@@ -845,7 +870,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       <div part="test" role="listitem" data-status=${test.status}>
         <span part="test-status" id=${statusId} data-status=${test.status}>
           ${test.status === 'running'
-            ? html`<span aria-hidden="true"><lr-spinner></lr-spinner></span>`
+            ? html`<span aria-hidden="true"><lr-spinner .strings=${this.strings}></lr-spinner></span>`
             : html`<span aria-hidden="true">${STATUS_GLYPH[test.status]}</span>`}
           ${this.localize(STATUS_LABEL_KEY[test.status])}
         </span>

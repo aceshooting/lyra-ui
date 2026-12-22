@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingInsetOffset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
@@ -68,11 +68,17 @@ export const styles = css`
     padding: var(--lr-segmented-track-padding, var(--lr-size-0-125rem));
     gap: var(--lr-segmented-track-gap, var(--lr-size-0-125rem));
   }
-  /* The override raises the 24px target floor; a smaller value cannot lower it. */
+  /* The overrides raise the 24px target floor independently per axis; a smaller value cannot lower it. */
   [part="segment"] {
-    min-inline-size: max(var(--lr-size-24px), var(--lr-segmented-segment-min-size, var(--lr-size-24px)));
-    min-block-size: max(var(--lr-size-24px), var(--lr-segmented-segment-min-size, var(--lr-size-24px)));
-    border: none;
+    min-inline-size: max(
+      var(--lr-size-24px),
+      var(--lr-segmented-segment-min-inline-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
+    );
+    min-block-size: max(
+      var(--lr-size-24px),
+      var(--lr-segmented-segment-min-block-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
+    );
+    border: var(--lr-segmented-segment-border, none);
     border-radius: var(
       --lr-segmented-segment-radius,
       calc(var(--lr-form-control-radius) * 0.7)
@@ -103,6 +109,17 @@ export const styles = css`
   }
   :host([icon-placement='end']) [part="segment-icon"] {
     margin-inline: var(--lr-space-xs) 0;
+  }
+  :host([icon-only]) [part="segment"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :host([icon-only]) [part="segment-label"] {
+    ${visuallyHidden}
+  }
+  :host([icon-only]) [part="segment-icon"] {
+    margin-inline: 0;
   }
   :host([full-width]) {
     display: flex;
@@ -207,11 +224,18 @@ export const styles = css`
     min-inline-size: max(
       min-content,
       var(--lr-size-24px),
-      var(--lr-segmented-segment-min-size, var(--lr-size-24px))
+      var(--lr-segmented-segment-min-inline-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
     );
   }
   :host([layout='grid'][label-break='word']) [part="base"] {
     grid-template-columns: repeat(var(--lr-segmented-columns, 3), minmax(min-content, 1fr));
   }
-  ${forcedColorsPart('[part="segment"][aria-checked="true"]')}
+  ${forcedColorsPart('[part="segment"][aria-checked="true"]', { insetFocus: true })}
+  ${forcedColorsInteractiveOutline('[part="segment"]:not([aria-checked="true"]):not([aria-disabled="true"])')}
+  @media (forced-colors: active) {
+    [part="segment"][aria-disabled="true"] {
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

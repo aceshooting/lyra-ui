@@ -18,7 +18,15 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import { submitFormImplicitly, submitOnEnter } from '../../../internal/submit-on-enter.js';
-import type { LyraAppearance, LyraLabelDisplay, LyraSize, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraSize,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { styles } from './otp-input.styles.js';
 import {
@@ -255,7 +263,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -263,7 +272,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting text, rendered before any `hint`-slot content. */
   @property() hint = '';
   /** Validation text, rendered before any `error`-slot content; marks the input invalid. */
@@ -299,7 +309,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   @property({ type: Boolean, reflect: true }) autosubmit = false;
   /** Segment size on the shared form-control ladder. An unset size inherits its containing context;
    *  standalone rendering falls back to `m`. */
-  @property({ reflect: true, useDefault: true }) size: LyraSize = 'm';
+  @property({ reflect: true, useDefault: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Number of character segments. Ignored when `format` is set. */
   @property({ type: Number, reflect: true,
     converter: declaredDefaultConverter(DEFAULT_LENGTH),
@@ -399,7 +409,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   override set value(next: string | null) {
     this.autosubmitToken += 1;
-    this.rawValue = next ?? '';
+    this.rawValue = next == null ? '' : String(next);
     const normalized = this.sanitize(this.rawValue);
     this.packSegmentValues(normalized);
     super.value = normalized;
@@ -422,9 +432,10 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   /** Parses a bounded source prefix, at most 32 segments, and coalesces every literal run into one
    * cell, so an adversarial format cannot cause unbounded preprocessing or template output. */
   private get formattedCells(): Cell[] | null {
-    if (this.parsedFormatSource === this.format) return this.parsedFormatCells ?? null;
-    this.parsedFormatSource = this.format;
-    if (!this.format) {
+    const source = typeof this.format === 'string' ? this.format : '';
+    if (this.parsedFormatSource === source) return this.parsedFormatCells ?? null;
+    this.parsedFormatSource = source;
+    if (!source) {
       this.parsedFormatCells = null;
       return null;
     }
@@ -437,7 +448,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       cells.push({ kind: 'separator', text: literal });
       literal = '';
     };
-    for (const char of this.format.slice(0, MAX_FORMAT_SOURCE_LENGTH)) {
+    for (const char of source.slice(0, MAX_FORMAT_SOURCE_LENGTH)) {
       if (char !== '#') {
         literal += char;
         continue;
@@ -472,11 +483,12 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   /** Scans a bounded source prefix, drops characters the current `type` rejects, applies `case`,
    * and truncates to the rendered count — the single funnel every live path goes through. */
-  private sanitize(raw: string): string {
+  private sanitize(raw: unknown): string {
     const accepted = Object.hasOwn(ACCEPTED, this.type) ? ACCEPTED[this.type] : ACCEPTED.numeric;
     const limit = this.renderedSegmentCount;
+    const text = raw == null ? '' : String(raw);
     let out = '';
-    for (const char of (raw ?? '').slice(0, MAX_VALUE_SOURCE_LENGTH)) {
+    for (const char of text.slice(0, MAX_VALUE_SOURCE_LENGTH)) {
       if (accepted.test(char)) out += char;
       if (out.length >= limit) break;
     }

@@ -224,6 +224,7 @@ These named interfaces and helper signatures are available to typed integrations
     borderColor?: unknown;
     borderRadius?: unknown;
     borderWidth?: unknown;
+    maxBarThickness?: number;
     borderDash?: unknown;
     color?: unknown;
     pointStyle?: unknown;
@@ -347,6 +348,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly color?: string | readonly string[];
     readonly fill?: boolean;
     readonly width?: number;
+    readonly borderRadius?: LyraChartBorderRadius;
+    readonly maxBarThickness?: number;
     readonly dash?: boolean | readonly number[];
     readonly noTooltip?: boolean;
     readonly axis?: 'y' | 'y2';
@@ -373,7 +376,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-histogram-bin-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui`.
-  `binValues(values: readonly number[], binCount: number, locale?: string): HistogramBucket[]`
+  `binValues(values: readonly number[], binCount: number, locale?: string, closure?: LyraHistogramBinClosure): HistogramBucket[]`
   Import: `@aceshooting/lyra-ui`.
   `HistogramBucket {
     label: string;
@@ -387,13 +390,15 @@ These named interfaces and helper signatures are available to typed integrations
     readonly distribution?: LyraHistogramDistribution | null;
     readonly bins: number;
     readonly binEdges?: readonly number[] | null;
+    readonly binClosure?: LyraHistogramBinClosure;
+    readonly withTailBins?: boolean;
     readonly values: readonly number[];
   }): HistogramBucket[]`
 
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
-    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
+    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean; readonly legend?: boolean; readonly legendGroup?: string }>>;
     readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`
@@ -427,6 +432,9 @@ These named interfaces and helper signatures are available to typed integrations
     readonly data: readonly (number | null)[];
     readonly color?: string;
     readonly colors?: readonly string[];
+    readonly legend?: boolean;
+    readonly legendGroup?: string;
+    readonly dash?: boolean | readonly number[];
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTableCellContext {

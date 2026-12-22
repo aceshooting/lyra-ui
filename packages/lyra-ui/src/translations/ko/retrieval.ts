@@ -234,7 +234,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: '대기 중인 문서가 없습니다.',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label}의 작업 {total}개 중 {count}개를 표시합니다.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: '다른 검색어 또는 필터를 사용해 보세요.',
   groundingSummaryEvidenceSpan: '문자 {start}–{end}',
   knowledgeBaseDocumentCount: '{count}개 색인됨',

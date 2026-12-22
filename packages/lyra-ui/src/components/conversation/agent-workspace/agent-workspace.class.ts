@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { property } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -514,9 +515,39 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     // so without stopping them here they would keep bubbling straight through this component under
     // the wrong, undocumented name -- this component's own contract is `lr-retrieval-select` below.
     event.stopPropagation();
+    const prev = this.selectedRetrievalChunkIds;
+    const results = event.currentTarget as (HTMLElement & { selectedChunkIds?: readonly string[] }) | null;
     this.emit('lr-retrieval-select', {
       chunkIds: event.detail.selectedChunkIds,
       chunks: event.detail.chunks,
+    });
+    queueMicrotask(() => {
+      if (!this.isConnected || !results?.isConnected) return;
+      if (this.selectedRetrievalChunkIds === prev && results.selectedChunkIds !== this.selectedRetrievalChunkIds) {
+        this.requestUpdate();
+      }
+    });
+  };
+
+  private onFollowChange = (event: Event): void => {
+    const prev = this.follow;
+    const viewport = event.currentTarget as (HTMLElement & { follow?: boolean }) | null;
+    queueMicrotask(() => {
+      if (!this.isConnected || !viewport?.isConnected) return;
+      if (this.follow === prev && viewport.follow !== this.follow) {
+        this.requestUpdate();
+      }
+    });
+  };
+
+  private onComposerInput = (event: Event): void => {
+    const prev = this.composerValue;
+    const composer = event.currentTarget as (HTMLElement & { value?: string }) | null;
+    queueMicrotask(() => {
+      if (!this.isConnected || !composer?.isConnected) return;
+      if (this.composerValue === prev && composer.value !== this.composerValue) {
+        this.requestUpdate();
+      }
     });
   };
 
@@ -607,7 +638,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
               ${this.renderHeading(this.localize('agentWorkspaceRetrieval'), true)}
               <lr-retrieval-results .strings=${this.strings}
                 .chunks=${retrievalChunks}
-                .selectedChunkIds=${this.selectedRetrievalChunkIds}
+                .selectedChunkIds=${live(this.selectedRetrievalChunkIds)}
                 .loading=${this.retrievalLoading}
                 .hasMore=${this.retrievalHasMore}
                 .errorText=${this.retrievalErrorText}
@@ -675,7 +706,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions}>
           ${heading ? this.renderHeading(heading) : nothing}
           ${inputLimits.map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}
-          <span part="header-actions" ?hidden=${!hasHeaderActions}
+          <span part="header-actions" ?hidden=${!hasHeaderActions} @lr-input=${this.stopOwnedEvent}
             ><slot name="header-actions"></slot
           ></span>
         </div>
@@ -683,9 +714,10 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
           <section part="conversation">
             <lr-chat-viewport .strings=${this.strings}
               part="viewport"
-              .follow=${this.follow}
+              .follow=${live(this.follow)}
               .unreadStartIndex=${this.safeUnreadStartIndex}
               aria-label=${this.localize('agentWorkspaceConversation')}
+              @lr-follow-change=${this.onFollowChange}
             >
               <slot name="messages"
                 >${hasResolvedMessages ? nothing : this.renderMessages()}</slot
@@ -708,7 +740,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
               ? html`<lr-chat-composer .strings=${this.strings}
                   part="composer-input"
                   frame="plain"
-                  .value=${this.composerValue}
+                  .value=${live(this.composerValue)}
                   .status=${this.composerStatus}
                   .minRows=${this.safeComposerMinRows}
                   .maxRows=${this.safeComposerMaxRows}
@@ -732,6 +764,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
                   placeholder=${this.composerPlaceholder == null
                     ? this.localize('composerPlaceholder')
                     : this.composerPlaceholder}
+                  @lr-input=${this.onComposerInput}
                 ></lr-chat-composer>`
               : nothing}
           </slot>

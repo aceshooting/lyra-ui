@@ -156,6 +156,7 @@ export const styles = css`
   [part='trim-start'][data-front] {
     z-index: var(--lr-layer-content);
   }
+  /* forced-colors-contrast-ok: forced-colors rules below restore transparent background over the waveform with Highlight grip and outline */
   [part='trim-start']:hover:where(:not([aria-disabled='true'])),
   [part='trim-end']:hover:where(:not([aria-disabled='true'])) {
     --_lr-audio-waveform-grip: var(
@@ -164,6 +165,7 @@ export const styles = css`
     );
     background-color: ${hoverTint('var(--lr-audio-waveform-handle-color, var(--lr-color-brand))')};
   }
+  /* forced-colors-contrast-ok: forced-colors rules below restore transparent background over the waveform with Highlight grip and outline */
   [part='trim-start']:active:where(:not([aria-disabled='true'])),
   [part='trim-end']:active:where(:not([aria-disabled='true'])) {
     --_lr-audio-waveform-grip: var(
@@ -247,8 +249,16 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
+    [part='trim-start']:active:where(:not([aria-disabled='true'], :focus-visible)),
+    [part='trim-end']:active:where(:not([aria-disabled='true'], :focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     [part='seek']:hover:where(:not([aria-disabled='true'], :focus-visible)) {
       outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='seek']:active:where(:not([aria-disabled='true'], :focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
     }
   }
 `;

@@ -79,9 +79,25 @@ const isList = (
 ): options is readonly LyraMentionTriggerOptions[] => Array.isArray(options);
 
 function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): readonly TriggerRule[] {
-  return (isList(options) ? options : [options]).map(({ trigger, closing = '', terminators = ['\n', closing], wordStart = false, items }) => {
-    if (!trigger) throw new TypeError('A mention trigger must contain text.');
-    return { trigger, closing, terminators: terminators.filter(Boolean), wordStart, items };
+  return (isList(options) ? options : [options]).map((entry) => {
+    const { trigger, closing, terminators, wordStart, items } = entry ?? ({} as LyraMentionTriggerOptions);
+    if (typeof trigger !== 'string' || trigger.length === 0) throw new TypeError('A mention trigger must contain text.');
+    const safeClosing = typeof closing === 'string' ? closing : '';
+    const rawTerminators = terminators === undefined
+      ? ['\n', safeClosing]
+      : Array.isArray(terminators)
+        ? terminators
+        : [];
+    const safeTerminators = rawTerminators.filter(
+      (token): token is string => typeof token === 'string' && token.length > 0,
+    );
+    return {
+      trigger,
+      closing: safeClosing,
+      terminators: safeTerminators,
+      wordStart: Boolean(wordStart),
+      items,
+    };
   });
 }
 
@@ -90,11 +106,11 @@ function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionT
 const BEFORE_WORD = /[\s\p{Ps}\p{Pi}"'\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3001-\u303f\u30fc\uff01\uff0c\uff1a\uff1b\uff1f]$/u;
 
 /** The trigger that owns the text before the caret: the nearest one, or the longer of two ending together. */
-function matchTrigger(prefix: string, rules: readonly TriggerRule[]): TriggerMatch | undefined {
+function matchTrigger(prefix: string, rules: readonly TriggerRule[], minStart = 0): TriggerMatch | undefined {
   let best: TriggerMatch | undefined;
   for (const rule of rules) {
     const start = prefix.lastIndexOf(rule.trigger);
-    if (start < 0) continue;
+    if (start < minStart) continue;
     const from = start + rule.trigger.length;
     if (best && (from < best.from || (from === best.from && rule.trigger.length <= best.rule.trigger.length))) continue;
     // Two code units cover any character, so a long text is never scanned for its last one.
@@ -172,10 +188,16 @@ function attachNativeTrigger(
     const match = matchTrigger(control.value.slice(0, to), rules);
     if (!match) { close(); return; }
     const { rule, from, query } = match;
-    offer(rule, !popover.open || session?.rule !== rule);
-    session = { control, value: control.value, from, to, rule };
+    const opening = !popover.open || session?.rule !== rule;
     popover.anchor = control;
     popover.query = query;
+    try {
+      offer(rule, opening);
+    } catch {
+      close();
+      return;
+    }
+    session = { control, value: control.value, from, to, rule };
     popover.open = true;
   };
   const sessionValid = () => {
@@ -279,21 +301,29 @@ function attachSurfaceTrigger(
   const sync = () => {
     if (inserting) return;
     if (composing || !field.isConnected || !popover.isConnected || !editable() || !focused()) { close(); return; }
-    const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND);
-    const match = matchTrigger(prefix, rules);
+    // Read two extra leading code units so wordStart checks at the lookbehind boundary see the real preceding character.
+    const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND + 2);
+    const minStart = Math.max(0, prefix.length - SURFACE_LOOKBEHIND);
+    const match = matchTrigger(prefix, rules, minStart);
     if (!match) { close(); return; }
     const { rule, query } = match;
-    offer(rule, !popover.open || session?.rule !== rule);
-    session = { prefix, query, value: field.value, rule };
+    const opening = !popover.open || session?.rule !== rule;
     popover.anchor = field;
     popover.query = query;
+    try {
+      offer(rule, opening);
+    } catch {
+      close();
+      return;
+    }
+    session = { prefix, query, value: field.value, rule };
     popover.open = true;
   };
   const current = () =>
     Boolean(
       session && field.isConnected && popover.isConnected && popover.open && popover.anchor === field &&
       editable() && !composing && field.value === session.value && ownsFocus() &&
-      field.textBeforeCaret(SURFACE_LOOKBEHIND) === session.prefix,
+      field.textBeforeCaret(SURFACE_LOOKBEHIND + 2) === session.prefix,
     );
   const complete = (label: string) => {
     if (!session || !current()) return;

@@ -1,0 +1,246 @@
+import { html, nothing, type TemplateResult } from 'lit';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
+import { styleMap } from '../../../internal/style-map.js';
+import { isolateHtml, type ChartTextDirection } from './chart-bidi.js';
+import type { LyraChartLegendDisplay } from './chart-host.js';
+import type { LiteChartHost } from './lite-chart-host.js';
+import type { InteractiveMark, LiteChartModel } from './lite-chart-model.js';
+
+export interface LiteChartLegendOptions {
+  readonly direction: ChartTextDirection;
+  readonly locale: string;
+  readonly legendDisplay: LyraChartLegendDisplay;
+  readonly legendText?: (label: string, datasetIndex: number) => string;
+  readonly marks: readonly InteractiveMark[];
+  readonly legendIndexes: readonly number[];
+  readonly focusMark: (ordinal: number) => void;
+  readonly toggleDatasets: (indexes: readonly number[]) => void;
+  readonly localize: (key: 'chartLegend' | 'chartSeriesLabel') => string;
+}
+
+function normalizedShares(values: readonly number[]): readonly number[] {
+  let maxMagnitude = 0;
+  for (const value of values) {
+    const mag = Math.abs(value);
+    if (Number.isFinite(mag) && mag > maxMagnitude) maxMagnitude = mag;
+  }
+  if (!maxMagnitude) return values.map(() => 0);
+  let scaledTotal = 0;
+  for (const value of values) {
+    const mag = Math.abs(value);
+    if (Number.isFinite(mag)) scaledTotal += mag / maxMagnitude;
+  }
+  return scaledTotal > 0
+    ? values.map((value) => (Number.isFinite(value) ? (Math.abs(value) / maxMagnitude) / scaledTotal : 0))
+    : values.map(() => 0);
+}
+
+function formatLegendSecondaryText(options: {
+  readonly display: LyraChartLegendDisplay;
+  readonly value: number;
+  readonly percentage: number;
+  readonly locale: string;
+  readonly label: string;
+  readonly seriesLabel: string;
+  readonly datasetIndex: number;
+  readonly index?: number;
+  readonly axis?: 'y';
+  readonly formatter: LiteChartHost['formatter'];
+  readonly legendText?: (label: string, index: number) => string;
+  readonly legendTextIndex: number;
+}): string | undefined {
+  const { display, value, percentage, locale, label, seriesLabel, datasetIndex, index, axis, formatter, legendText, legendTextIndex } = options;
+  if (display === 'label') return undefined;
+  const percentText = () => getNumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(percentage);
+  if (display === 'percentage') return percentText();
+  const formatted = callerFormatterText(formatter, {
+    value,
+    surface: 'legend',
+    datasetIndex,
+    ...(index === undefined ? {} : { index }),
+    ...(index === undefined ? {} : { label }),
+    seriesLabel,
+    ...(axis === undefined ? {} : { axis }),
+    percentage,
+  }) ?? callerFormatterText(legendText, label, legendTextIndex);
+  if (display === 'value') {
+    return formatted ?? formatChartValue(value, locale);
+  }
+  if (display === 'value-percentage') {
+    const valueText = formatted ?? formatChartValue(value, locale);
+    return `${valueText} (${percentText()})`;
+  }
+  return formatted;
+}
+
+/** Renders the slice legend for pie and doughnut charts, honoring formatter, legendText, and legendDisplay. */
+function renderLiteChartSliceLegend(
+  host: LiteChartHost,
+  model: LiteChartModel,
+  options: Pick<LiteChartLegendOptions, 'direction' | 'locale' | 'legendDisplay' | 'legendText' | 'marks' | 'focusMark'>,
+) {
+  const series = model.datasets[0];
+  if (!series) return nothing;
+  const numberFormat = getNumberFormat(options.locale);
+  const shares = normalizedShares(options.marks.map((mark) => mark.value ?? 0));
+  return options.marks.map(({ index, label, value }, ordinal) => {
+    const displayLabel = normalizeLabel(label) ?? numberFormat.format(index + 1);
+    const secondary = formatLegendSecondaryText({
+      display: options.legendDisplay,
+      value: value ?? 0,
+      percentage: shares[ordinal] ?? 0,
+      locale: options.locale,
+      label: displayLabel,
+      seriesLabel: series.label,
+      datasetIndex: 0,
+      index,
+      formatter: host.formatter,
+      legendText: options.legendText,
+      legendTextIndex: index,
+    });
+    return html`<button type="button" part="legend-item" @click=${() => options.focusMark(ordinal)}>
+      <span part="legend-swatch" aria-hidden="true" data-encoding=${model.legendEncoding(index)}
+        style=${styleMap({ backgroundColor: model.sliceColor(index, series) })}></span>
+      ${displayLabel}${secondary !== undefined
+        ? html`<span part="legend-text">${isolateHtml(secondary, options.direction)}</span>`
+        : nothing}
+    </button>`;
+  });
+}
+
+interface CartesianLegendGroup {
+  readonly label: string;
+  readonly indexes: number[];
+  readonly primaryIndex: number;
+  readonly total: number;
+}
+
+function buildCartesianLegendGroups(
+  model: LiteChartModel,
+  legendIndexes: readonly number[],
+  fallbackSeriesLabel: string,
+): CartesianLegendGroup[] {
+  const groups: CartesianLegendGroup[] = [];
+  const byGroupKey = new Map<string, CartesianLegendGroup>();
+  for (const datasetIndex of legendIndexes) {
+    if (model.boundOnly(datasetIndex) || model.seriesLegendOmitted(datasetIndex)) continue;
+    const series = model.datasets[datasetIndex]!;
+    const sum = series.data.reduce<number>(
+      (acc, value) => (typeof value === 'number' && Number.isFinite(value) ? finiteAdd(acc, value) : acc),
+      0,
+    );
+    const groupKey = model.seriesLegendGroup(datasetIndex);
+    if (groupKey !== undefined) {
+      const existing = byGroupKey.get(groupKey);
+      if (existing) {
+        existing.indexes.push(datasetIndex);
+        (existing as { total: number }).total = finiteAdd(existing.total, sum);
+        continue;
+      }
+      const created: CartesianLegendGroup = {
+        label: groupKey,
+        indexes: [datasetIndex],
+        primaryIndex: datasetIndex,
+        total: sum,
+      };
+      byGroupKey.set(groupKey, created);
+      groups.push(created);
+      continue;
+    }
+    groups.push({
+      label: normalizeLabel(series.label) ?? fallbackSeriesLabel,
+      indexes: [datasetIndex],
+      primaryIndex: datasetIndex,
+      total: sum,
+    });
+  }
+  return groups;
+}
+
+/** Renders the built-in legend (polar slices, cartesian series/groups/dashes, and timeComparison bands). */
+export function renderLiteChartLegend(
+  host: LiteChartHost,
+  model: LiteChartModel,
+  options: LiteChartLegendOptions,
+): TemplateResult {
+  const { direction, locale, legendDisplay, legendText, marks, legendIndexes, focusMark, toggleDatasets, localize } = options;
+  if (model.polar) {
+    return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
+      ${renderLiteChartSliceLegend(host, model, { direction, locale, legendDisplay, legendText, marks, focusMark })}
+    </div>`;
+  }
+  const hidden = model.seriesVisibility().hidden;
+  const groups = buildCartesianLegendGroups(model, legendIndexes, localize('chartSeriesLabel'));
+  const shares = normalizedShares(groups.map((group) => group.total));
+  const prepared = model.prepared;
+  const bandItems =
+    model.type === 'line' && host.timeComparison && host.timeAxis && prepared?.kind === 'series' && Array.isArray(host.timeComparison.bands)
+      ? host.timeComparison.bands.flatMap((band) => {
+          if (!band) return [];
+          const label = normalizeLabel(band.label);
+          if (!label) return [];
+          const lowIndex = prepared.series.findIndex((entry) => entry.id === band.lower);
+          const highIndex = prepared.series.findIndex((entry) => entry.id === band.upper);
+          if (lowIndex < 0 || highIndex < 0) return [];
+          const lowSeries = model.datasets[lowIndex];
+          if (!lowSeries) return [];
+          const color = model.colorFor(lowIndex, lowSeries);
+          const opacity = finiteRange(band.opacity ?? 0.2, 0.2, 0, 1);
+          return [html`<span part="legend-item" data-legend-band>
+            <span
+              part="legend-swatch"
+              aria-hidden="true"
+              data-encoding="band"
+              data-band=""
+              style=${styleMap({
+                '--_lr-chart-swatch-color': color,
+                '--_lr-chart-swatch-opacity': String(opacity),
+              })}
+            ></span>
+            ${label}
+          </span>`];
+        })
+      : [];
+
+  return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
+    ${groups.map((group, ordinal) => {
+      const i = group.primaryIndex;
+      const s = model.datasets[i]!;
+      const visible = group.indexes.some((index) => !hidden.has(index));
+      const color = model.colorFor(i, s);
+      const dash = model.type === 'line' ? model.seriesDashPattern(i) : undefined;
+      const encoding = model.legendEncoding(i);
+      const secondary = formatLegendSecondaryText({
+        display: legendDisplay,
+        value: group.total,
+        percentage: shares[ordinal] ?? 0,
+        locale,
+        label: group.label,
+        seriesLabel: s.label,
+        datasetIndex: i,
+        axis: 'y',
+        formatter: host.formatter,
+        legendText,
+        legendTextIndex: i,
+      });
+      return html`
+        <button type="button" part=${visible ? 'legend-item' : 'legend-item legend-item-hidden'}
+          aria-pressed=${String(visible)} @click=${() => toggleDatasets(group.indexes)}>
+          <span
+            part="legend-swatch" aria-hidden="true"
+            data-encoding=${encoding}
+            data-dash=${dash ?? nothing}
+            style=${styleMap(dash !== undefined ? { '--_lr-chart-swatch-color': color } : { backgroundColor: color })}
+          ></span>
+          ${group.label}${secondary !== undefined
+            ? html`<span part="legend-text">${isolateHtml(secondary, direction)}</span>`
+            : nothing}
+        </button>
+      `;
+    })}
+    ${bandItems}
+  </div>`;
+}

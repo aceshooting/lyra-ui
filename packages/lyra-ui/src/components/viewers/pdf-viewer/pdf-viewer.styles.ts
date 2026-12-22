@@ -1,5 +1,6 @@
 import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
@@ -305,14 +306,16 @@ export const styles = css`
     gap: var(--lr-space-s);
   }
   /* Page overlays share the text layer's box: centred over the canvas and sized to the viewport
-     inline. Inside a layer, page geometry is physical because a PDF page never mirrors. */
+     inline. Inside a layer, page geometry is physical because a PDF page never mirrors; pin
+     physical left: 50% alongside direction: ltr so centering agrees across engines under RTL. */
   lr-virtual-list::part(annotation-layer),
   lr-virtual-list::part(annotation-targets),
   lr-virtual-list::part(annotation-surface),
-  lr-virtual-list::part(form-layer) {
+  lr-virtual-list::part(form-layer),
+  lr-virtual-list::part(link-layer) {
     position: absolute;
     inset-block-start: var(--lr-space-m);
-    inset-inline-start: 50%;
+    left: 50%;
     transform: translateX(-50%);
     direction: ltr;
   }
@@ -321,8 +324,30 @@ export const styles = css`
     overflow: visible;
     pointer-events: none;
   }
-  lr-virtual-list::part(form-layer) {
+  lr-virtual-list::part(form-layer),
+  lr-virtual-list::part(link-layer) {
     pointer-events: none;
+  }
+  lr-virtual-list::part(pdf-link) {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--lr-radius-xs);
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    ${interactiveTransition}
+  }
+  lr-virtual-list::part(pdf-link):hover {
+    background: color-mix(in oklab, var(--lr-color-brand), transparent 88%);
+  }
+  lr-virtual-list::part(pdf-link):active {
+    background: color-mix(in oklab, var(--lr-color-brand), transparent 76%);
+  }
+  lr-virtual-list::part(pdf-link):focus-visible {
+    ${focusRingShorthand}
   }
   lr-virtual-list::part(annotation-highlight) {
     fill: var(--lr-pdf-viewer-annotation-highlight-color, var(--lr-color-warning));
@@ -474,4 +499,16 @@ export const styles = css`
   [part="error"] {
     color: var(--lr-color-danger);
   }
+  @media (forced-colors: active) {
+    lr-virtual-list::part(search-match) {
+      forced-color-adjust: none;
+      background: transparent;
+      outline: var(--lr-border-width-thin) solid Mark;
+    }
+    lr-virtual-list::part(search-match-active) {
+      outline: var(--lr-border-width-thick) solid Highlight;
+    }
+  }
+  ${forcedColorsInteractiveOutline('lr-virtual-list::part(pdf-link)')}
+  ${forcedColorsPart('[part~="annotation-tool-pressed"], [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
 `;

@@ -25,7 +25,7 @@ export const styles = css`
     isolation: isolate;
   }
   .primary { position: relative; }
-  [part='band-lane'] { position: relative; block-size: var(--lr-space-2xs); }
+  [part='band-lane'] { position: relative; block-size: var(--lr-time-strip-band-height, var(--lr-space-2xs)); }
   [part='band-lane']:where([data-placement='top']) { order: -1; }
   [part='band'], .band-swatch {
     background-color: var(--lr-time-strip-band-color, var(--lr-color-text));
@@ -41,7 +41,7 @@ export const styles = css`
     position: absolute;
     inset-block: 0;
     inset-inline-start: min(var(--_lr-time-strip-mark-offset), calc(100% - 2 * var(--lr-border-width-thin)));
-    border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-text);
+    border-inline-start: var(--lr-time-strip-mark-border, var(--lr-border-width-thin) solid var(--lr-color-text));
     border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-surface);
     pointer-events: none;
     z-index: var(--lr-layer-content);
@@ -49,12 +49,14 @@ export const styles = css`
   [part='track'] {
     position: relative;
     block-size: calc(var(--lr-time-strip-height, var(--lr-size-1-5rem)) * var(--_lr-time-strip-lanes));
+    background: var(--lr-time-strip-track-bg, transparent);
+    border-radius: var(--lr-time-strip-track-radius, 0);
   }
   [part='segment'], .swatch {
     color: var(--_lr-time-strip-paint);
     background-color: currentColor;
     box-sizing: border-box;
-    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-time-strip-edge, transparent);
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-time-strip-edge, var(--lr-time-strip-segment-border, transparent));
   }
   :is([part='segment'], .swatch):where([data-hatch]) {
     --_lr-time-strip-hatch-ink: var(--_lr-time-strip-hatch, var(--lr-color-text, CanvasText));
@@ -113,6 +115,7 @@ export const styles = css`
   [part='edge'] {
     box-sizing: border-box;
     border-block-start: var(--lr-border-width-thick) solid currentColor;
+    color: var(--lr-time-strip-edge-color, inherit);
     font-size: var(--lr-font-size-xs);
   }
   .axis { position: relative; min-block-size: var(--lr-size-1-5rem); }
@@ -134,7 +137,7 @@ export const styles = css`
     transform: translateX(calc(0% - var(--_lr-time-strip-anchor)));
     font-size: var(--lr-font-size-xs);
   }
-  [part='tick'] { padding-block-start: var(--lr-space-2xs); }
+  [part='tick'] { padding-block-start: var(--lr-space-2xs); color: var(--lr-time-strip-tick-color, inherit); }
   :host(:dir(rtl)) :is([part='tick'], [part='mark-label']) { transform: translateX(var(--_lr-time-strip-anchor)); }
   .mark-label-row {
     position: relative;

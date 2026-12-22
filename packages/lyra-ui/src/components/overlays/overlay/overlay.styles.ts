@@ -1,6 +1,7 @@
 import { css } from 'lit';
+import { iconAction, iconActionActive, iconActionHover } from '../../../internal/icon-action.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { activeFill, focusRing, focusRingOffsetInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { focusRing, focusRingOffsetInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import {
   anchoredPopupSettle,
   overlaySurface,
@@ -19,7 +20,7 @@ const arrowSideRotation = css`
 
 const overlayHostTriggerStyles = css`
   :host { display: inline-block; }
-  [part='trigger'] { display: inline-block; }
+  [part='trigger'] { display: inline-flex; align-items: center; }
   :host([full-width-trigger]) { display: block; }
   :host([full-width-trigger]) [part='trigger'] { display: block; }
   :host([full-width-trigger]) slot[name='trigger']::slotted(*) {
@@ -52,6 +53,8 @@ export const styles = css`
        resolution would discard the JS-written left (see above). */
     left: 0;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
+    display: flex;
+    flex-direction: column;
     /* --lr-overlay-inline-size is an assertive width (auto, shrink-to-fit, while unset). With it set
        and no explicit maximum, the cap falls back to the requested width rather than the 20rem
        default, so an assertive width is not silently clipped; the available space stays a hard
@@ -67,11 +70,14 @@ export const styles = css`
       var(--lr-positioner-available-inline-size, 100vw)
     );
     max-block-size: var(--lr-positioner-available-block-size, var(--lr-size-20rem));
-    overflow: auto;
+    /* The outer popup frame clips rounded corners and lets [part~='content'] own scrolling so
+       fractional DPR never creates phantom scrollbars on the outer shell. */
+    overflow: hidden;
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts), not the page-surface
        tokens this rule used to read directly: a popup is a floating surface, and an application has
        to be able to retint every popup without repainting every card and input behind them. */
     ${overlaySurface}
+    color: var(--lr-overlay-color, inherit);
     /* Anchored overlay: a positioner-placed popup floating over page content, not a modal layer.
        Its own elevation tier, so a theme can raise anchored popups without touching dialogs. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -84,48 +90,35 @@ export const styles = css`
   ${anchoredPopupSettle}
   [part~='content'] {
     box-sizing: border-box;
+    min-block-size: 0;
     padding: var(--lr-overlay-content-padding, var(--lr-space-m));
     max-block-size: var(--lr-overlay-content-max-block-size, none);
     overflow: auto;
   }
-  [part~='popup']:where([data-closable]) {
-    display: flex;
-    flex-direction: column;
-  }
-  [part~='popup']:where([data-closable]) [part~='content'] {
-    min-block-size: 0;
-  }
   [part='close-button'] {
+    --_lr-icon-button-color-default: var(--lr-color-text-quiet);
+    --_lr-icon-button-background-hover-default: var(--lr-color-brand-quiet);
+    --_lr-icon-button-color-hover-default: var(--lr-color-brand);
+    --_lr-icon-button-color-active-default: var(--lr-icon-button-hover-color, var(--lr-color-brand));
     ${iconHitTarget}
-    display: inline-flex;
+    ${iconAction}
+    ${iconCentring}
     align-self: flex-end;
     flex: none;
     margin: var(--lr-space-xs);
-    padding: 0;
-    border: 0;
-    border-radius: var(--lr-radius);
-    background: transparent;
-    color: var(--lr-color-text-quiet);
-    font: inherit;
-    ${iconCentring}
-    ${interactiveTransition}
-    cursor: pointer;
   }
-  [part='close-button']:where(:hover) {
-    background: var(--lr-color-brand-quiet);
-    color: var(--lr-color-brand);
+  [part='close-button']:where(:not(:disabled):not([aria-disabled='true'])):hover {
+    ${iconActionHover}
   }
-  [part='close-button']:where(:active) {
-    background: ${activeFill('var(--lr-color-brand-quiet)')};
-    color: var(--lr-color-brand);
+  [part='close-button']:where(:not(:disabled):not([aria-disabled='true'])):active {
+    ${iconActionActive}
   }
   [part='close-button']:focus-visible {
     ${focusRing}
     ${focusRingOffsetInset}
   }
-  /* An arrow protrudes past the popup's edge, so the scroll container moves inwards for it -- an
-     overflow: auto popup would clip the arrow away entirely. Scoped to the arrow case so an
-     arrowless popover keeps its box model exactly. */
+  /* An arrow protrudes past the popup's edge, so the popup opens its outer overflow for it while
+     the inner content continues to own scrolling. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }
   [part~='popup']:where([data-has-arrow]) [part~='content'] {
     --_lr-overlay-content-available: var(--lr-positioner-available-block-size, var(--lr-size-20rem));
@@ -149,12 +142,18 @@ export const styles = css`
 
 export const tooltipStyles = css`
   ${overlayHostTriggerStyles}
+  :host([full-height-trigger]) { block-size: 100%; }
+  :host([full-height-trigger]) [part='trigger'] { block-size: 100%; }
+  :host([full-height-trigger]) [part='trigger'] > slot::slotted(*) {
+    box-sizing: border-box;
+    block-size: 100%;
+  }
   /* position: absolute from the start, matching the mapped non-hoisted default. Physical top/left
      here too, for the same RTL over-constraint reason as the popover above. */
   /* policy-allow(physical-css): same physical property positioner.ts's place() writes; see above. */
   /* Intrinsic sizing must not depend on the placed inset: shrink-to-fit can rewrap on every
      shift when an absolute popup's containing block is narrower than its clipping boundary. */
-  [part~='popup'] { position: absolute; top: 0; left: 0; z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover)); min-inline-size: 0; inline-size: max-content; max-inline-size: min(var(--max-width, var(--lr-tooltip-max-inline-size, var(--lr-size-20rem))), var(--lr-positioner-available-inline-size, 100vi)); max-block-size: var(--lr-positioner-available-block-size, 100vb); overflow-x: clip; overflow-y: auto; overflow-wrap: anywhere; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-overlay-radius, var(--lr-radius-xs)); background: var(--lr-tooltip-bg, var(--lr-color-neutral)); color: var(--lr-tooltip-color, var(--lr-color-on-neutral)); font-size: var(--lr-font-size-sm); line-height: var(--lr-line-height-compact); box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)); }
+  [part~='popup'] { position: absolute; top: 0; left: 0; z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover)); min-inline-size: 0; inline-size: max-content; max-inline-size: min(var(--max-width, var(--lr-tooltip-max-inline-size, var(--lr-size-20rem))), var(--lr-positioner-available-inline-size, 100vi)); max-block-size: var(--lr-positioner-available-block-size, 100vb); overflow-x: clip; overflow-y: auto; overflow-wrap: anywhere; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-overlay-radius, var(--lr-radius-xs)); background: var(--lr-tooltip-bg, var(--lr-color-neutral)); color: var(--lr-tooltip-color, var(--lr-color-on-neutral)); font-size: var(--lr-font-size-sm); line-height: var(--lr-tooltip-line-height, var(--lr-line-height-compact)); box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)); }
   [part~='popup'] { --_lr-popup-exit-transform: none; }
   /* The bubble lays out its own prose: a trigger inside a nowrap/uppercase context (a table header,
      a toolbar) must not push the content onto one line or distort typography. */
@@ -167,8 +166,13 @@ export const tooltipStyles = css`
     max-block-size: max(0px, calc(var(--lr-positioner-available-block-size, 100vb) - 2 * var(--lr-space-xs)));
     overflow: auto;
   }
-  [part~='popup']:where([role='dialog'][data-has-arrow]) [part~='body']:where(:not([data-overflowing])) {
+  /* Clip non-overflowing tooltip and dialog surfaces so fractional DPR rounding never paints
+     phantom scrollbars or adds an unintended focusable scroll container. */
+  [part~='popup']:where([data-has-arrow]) [part~='body']:where(:not([data-overflowing])) {
     overflow: clip;
+  }
+  [part~='popup']:where(:not([data-has-arrow]):not([data-overflowing])) {
+    overflow-y: clip;
   }
   [part~='arrow'] {
     position: absolute;

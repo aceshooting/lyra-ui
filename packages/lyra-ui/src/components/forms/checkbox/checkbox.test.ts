@@ -1396,3 +1396,10 @@ it('does not relay focus from a stale checkbox target after same-turn disablemen
   await focusByKeyboard(control);
   expect(focuses).to.equal(1);
 });
+
+it('applies --lr-checkbox-row-min-block-size to the row wrapper', async () => {
+  const el = await fixture<LyraCheckbox>(html`<lr-checkbox style="--lr-checkbox-row-min-block-size: 48px">Accept</lr-checkbox>`);
+  const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="row"]')!;
+  expect(getComputedStyle(row).minBlockSize).to.equal('48px');
+  expect(row.getBoundingClientRect().height).to.be.at.least(48);
+});

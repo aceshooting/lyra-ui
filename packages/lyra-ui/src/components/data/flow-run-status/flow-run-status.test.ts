@@ -811,4 +811,21 @@ describe('target, label and chrome edge cases', () => {
     expect((bare.shadowRoot!.querySelector('[part="base"]') as HTMLElement).getBoundingClientRect().height).to.equal(0);
     expect(overlayBaseChrome(filled).borderTopWidth).to.equal('1px');
   });
+
+  it('restores frame="card" when the frame attribute is removed or invalid', async () => {
+    const el = await fixture<LyraFlowRunStatus>(html`<lr-flow-run-status frame="plain"></lr-flow-run-status>`);
+    el.removeAttribute('frame');
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', null]);
+
+    el.setAttribute('frame', 'bogus');
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+
+    el.frame = 'plain';
+    await el.updateComplete;
+    (el as unknown as { frame: string }).frame = 'invalid';
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+  });
 });

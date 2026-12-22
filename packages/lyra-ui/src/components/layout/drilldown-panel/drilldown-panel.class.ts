@@ -1212,7 +1212,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
       >${repeat(
           categories,
           (category) => category.key,
-          (category) => html`<lr-tab panel=${category.key}
+          (category) => html`<lr-tab panel=${category.key} .strings=${this.strings}
             >${category.label}</lr-tab
           >`
         )}${repeat(

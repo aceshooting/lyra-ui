@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'परस्परसंवादी अॅप',
   mcpAppUnavailable: 'हे परस्परसंवादी अॅप लोड करता आले नाही.',
   mcpAppLoading: 'परस्परसंवादी अॅप लोड होत आहे…',
-  taskListLabel: 'कामे',
   taskListCompletedOfTotal: '{total} पैकी {completed} पूर्ण',
   taskListStepStartedAnnounce: 'पायरी सुरू झाली: {label}',
   taskListStepCompletedAnnounce: 'पायरी पूर्ण झाली: {label}',

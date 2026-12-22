@@ -267,6 +267,63 @@ describe('canvas renderer — static draw', () => {
     const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.hullOpacity).to.equal(0.5);
   });
+
+  it('keeps default dimmed and hull opacities when tokens are unset and honors an explicit 0', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    el.communities = [{ id: 'c1', memberIds: ['a', 'b'] }];
+    el.dimmedNodeIds = ['a'];
+    await el.updateComplete;
+    await waitUntil(() => !!graphSupport.graphWork(el).canvasSurface.canvasScene, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
+    expect(scene.dimmedOpacity).to.equal(0.35);
+    expect(scene.hullOpacity).to.equal(0.12);
+
+    el.style.setProperty('--lr-graph-dimmed-opacity', '0');
+    el.style.setProperty('--lr-graph-hull-opacity', '0');
+    el.requestUpdate();
+    await el.updateComplete;
+    await waitUntil(() => graphSupport.graphWork(el).canvasSurface.canvasScene?.dimmedOpacity === 0, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene!.dimmedOpacity).to.equal(0);
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene!.hullOpacity).to.equal(0);
+  });
+
+  it('adopts graphTokens without pulling terminal ANSI palette tokens onto the host', async () => {
+    const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
+    const style = getComputedStyle(el);
+    expect(style.getPropertyValue('--lr-graph-cat-1').trim().length).to.be.greaterThan(0);
+    expect(style.getPropertyValue('--lr-terminal-ansi-red').trim()).to.equal('');
+  });
+
+  it('reports a generic scene error instead of blaming d3 when only the layered layout module fails', async () => {
+    const el = (await fixture(
+      html`<lr-graph width="400" height="300" style="width:400px;height:300px"></lr-graph>`
+    )) as LyraGraph;
+    const seam = el as unknown as { loadLayeredLayout: () => Promise<never> };
+    seam.loadLayeredLayout = () => Promise.reject(new Error('chunk failed'));
+    el.layout = 'layered';
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const errorText = el.shadowRoot!.querySelector('[part="error"]')?.textContent ?? '';
+    expect(errorText.length).to.be.greaterThan(0);
+    expect(errorText.toLowerCase()).to.not.include('d3');
+  });
 });
 
 describe('canvas renderer — interaction and a11y', () => {

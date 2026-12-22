@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
@@ -194,6 +195,9 @@ export const styles = css`
     }
   }
   @media (forced-colors: active) {
+    [part="spotlight"] {
+      border-color: Highlight;
+    }
     [part="progress-dot"] {
       border: var(--lr-border-width-thin) solid CanvasText;
     }
@@ -201,7 +205,24 @@ export const styles = css`
       background: Highlight;
       border-color: Highlight;
     }
+    [part="next-button"],
+    [part="next-button"]:hover,
+    [part="next-button"]:active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part="next-button"]:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    [part="next-button"]:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
   }
+  ${forcedColorsInteractiveOutline('[part="previous-button"]:not(:disabled), [part="skip-button"]')}
   @keyframes lr-tour-popover-in {
     from {
       opacity: 0;

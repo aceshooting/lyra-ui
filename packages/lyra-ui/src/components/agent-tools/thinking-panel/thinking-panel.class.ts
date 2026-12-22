@@ -4,7 +4,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
@@ -184,19 +184,44 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
    *  including `'Thinking'` or `''`, is rendered verbatim. */
   @property() label?: string;
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header/body
    * padding, header gap, and header/body font size for dense transcript contexts; `m` (the default)
    * and larger keep the regular density. This changes density only; the outer border and surface
    * remain, so use `frame="plain"` to remove card chrome.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
    *  and corner radius so a thinking panel nested inside existing message chrome does not double
-   *  it. Plain preserves the header/body divider and whichever regular or dense padding applies. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  it. Plain preserves the header/body divider and whichever regular or dense padding applies.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   /** Whether the reasoning transcript is currently shown. Starts collapsed,
    *  matching `<lr-source-list>`'s default -- a consumer running `'live'`
@@ -388,6 +413,8 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   // structurally, just one part of a larger message, so the region keeps that role.
   constructor() {
     super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
       return [el && { el, role: false }];

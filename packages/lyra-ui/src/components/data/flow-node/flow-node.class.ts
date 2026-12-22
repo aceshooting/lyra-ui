@@ -4,7 +4,11 @@ import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import type { LyraOrientation, LyraToolStatus } from '../../../internal/shared-unions.js';
+import {
+  horizontalOrientationConverter,
+  type LyraOrientation,
+  type LyraToolStatus,
+} from '../../../internal/shared-unions.js';
 import type { FlowHandle } from '../flow-canvas/flow-types.js';
 import {
   DEFAULT_FLOW_INPUTS,
@@ -208,16 +212,18 @@ export class LyraFlowNode extends LyraElement {
   }
   private _orientation: LyraOrientation = 'horizontal';
   /** Additive: which physical edge handles render on, mirroring the canvas's own `orientation` when
-   *  this card is canvas-adopted; a standalone card defaults to `"horizontal"`. */
-  @property({ reflect: true })
+   *  this card is canvas-adopted; a standalone card defaults to `"horizontal"`.
+   * @default 'horizontal' */
+  @property({ reflect: true, converter: horizontalOrientationConverter })
   get orientation(): LyraOrientation {
     return this._orientation;
   }
   set orientation(value: LyraOrientation) {
     const previous = this._orientation;
-    const next: LyraOrientation = value === 'vertical' ? 'vertical' : 'horizontal';
+    const next = horizontalOrientationConverter.normalizeReflected(this, 'orientation', value);
+    if (previous === next) return;
     this._orientation = next;
-    if (next !== previous || value !== next) this.requestUpdate('orientation', previous);
+    this.requestUpdate('orientation', previous);
   }
 
   private readonly slotPresence = new SlotPresenceController(this);

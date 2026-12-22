@@ -62,7 +62,9 @@ format detection, the download name and the region name when the host has no `ar
 returns to `auto`, and any other value fails closed with the localized unsupported-format message
 before a fetch or the companion import; `alt: string = ''` — the text alternative, rendered in every
 state (a built-in sentence is used when empty); `target: string = '_blank'` and `rel: string = ''`
-— download link behavior; `camera?: LyraModelCamera` (attribute: false).
+— download link behavior; `suppressDownload: boolean = false` (attribute: false) — omits the
+viewer's own download link when a composing shell such as `<lr-document-viewer>` provides it;
+`camera?: LyraModelCamera` (attribute: false).
 
 Writing `src`, `mimeType` or `format`, or a `name` that changes the detected format, invalidates the
 current load synchronously: the in-flight request is aborted and the engine is disposed before Lit

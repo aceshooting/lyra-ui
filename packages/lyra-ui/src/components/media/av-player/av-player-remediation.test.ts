@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { render } from 'lit';
 import '../../lr-av-player.js';
 import type { LyraAvCue } from '../../lr-av-player.js';
 import {
@@ -8,6 +9,9 @@ import {
   settlePointer,
 } from '../../../../test/wtr-mouse.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { cueRows, enableWaveformPainting } from '../../../../test/av-player-fixtures.js';
 
 /**
  * Resolve once `target`'s box has stopped moving.
@@ -399,4 +403,132 @@ it('renders no template whitespace under a preserving white-space with markers a
   const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
   expect(renderedTemplateWhitespace(el, { allow: (text) => list.shadowRoot!.contains(text) || text.parentNode === list }))
     .to.deep.equal([]);
+});
+
+it('does not emit spurious lr-rate-change on initial mount or detached write', async () => {
+  const rates: number[] = [];
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  host.addEventListener('lr-rate-change', (event) => {
+    rates.push((event as CustomEvent<{ rate: number }>).detail.rate);
+  });
+  render(html`<lr-av-player kind="audio" playback-rate="1.5"></lr-av-player>`, host);
+  const el = host.querySelector<Player>('lr-av-player')!;
+  await el.updateComplete;
+  expect(rates).to.deep.equal([]);
+  el.playbackRate = 2;
+  await el.updateComplete;
+  expect(rates).to.deep.equal([2]);
+
+  const detached = document.createElement('lr-av-player') as Player;
+  const detachedRates: number[] = [];
+  detached.addEventListener('lr-rate-change', (event) => {
+    detachedRates.push((event as CustomEvent<{ rate: number }>).detail.rate);
+  });
+  detached.playbackRate = 1.25;
+  host.append(detached);
+  await detached.updateComplete;
+  expect(detachedRates).to.deep.equal([]);
+});
+
+it('restores controls-surface reflection when removed at default regular', async () => {
+  const el = await fixture<Player>(html`<lr-av-player kind="audio" controls-surface="regular"></lr-av-player>`);
+  expect(el.getAttribute('controls-surface')).to.equal('regular');
+  el.removeAttribute('controls-surface');
+  await el.updateComplete;
+  expect(el.controlsSurface).to.equal('regular');
+  expect(el.getAttribute('controls-surface')).to.equal('regular');
+});
+
+it('redraws waveform canvas when devicePixelRatio changes without a layout resize', async () => {
+  const listeners: Array<() => void> = [];
+  const originalMatchMedia = window.matchMedia.bind(window);
+  const originalDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  let dpr = 1;
+  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => dpr });
+  window.matchMedia = ((query: string) => {
+    if (query.startsWith('(resolution:')) {
+      const mql = {
+        matches: true,
+        media: query,
+        addEventListener: (_type: string, cb: () => void) => { listeners.push(cb); },
+        removeEventListener: (_type: string, cb: () => void) => {
+          const index = listeners.indexOf(cb);
+          if (index >= 0) listeners.splice(index, 1);
+        },
+      };
+      return mql as unknown as MediaQueryList;
+    }
+    return originalMatchMedia(query);
+  }) as typeof window.matchMedia;
+  let el: Player | undefined;
+  try {
+    el = await fixture<Player>(html`<lr-av-player kind="audio" .peaks=${[0.2, 0.8]}></lr-av-player>`);
+    enableWaveformPainting(el);
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('canvas')!;
+    Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 100 });
+    Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 20 });
+    window.dispatchEvent(new Event('resize'));
+    expect(canvas.width).to.equal(100);
+    dpr = 2;
+    const activeListener = listeners.at(-1);
+    expect(activeListener !== undefined).to.equal(true);
+    activeListener!();
+    expect(canvas.width).to.equal(200);
+  } finally {
+    el?.remove();
+    window.matchMedia = originalMatchMedia;
+    if (originalDpr) Object.defineProperty(window, 'devicePixelRatio', originalDpr);
+    else delete (window as unknown as { devicePixelRatio?: number }).devicePixelRatio;
+  }
+});
+
+it('preserves cue-current contrast, inset focus ring, and timeline/cue outlines under forced colors', async function () {
+  if (!(await enterForcedColors())) this.skip();
+  try {
+    const cues: LyraAvCue[] = [
+      { cueId: 'c1', start: 0, end: 10, text: 'Current cue' },
+      { cueId: 'c2', start: 10, end: 20, text: 'Next cue' },
+    ];
+    const el = await fixture<Player>(html`<lr-av-player
+      kind="audio"
+      .cues=${cues}
+      .highlights=${[{ id: 'h1', anchor: { kind: 'time-range', start: 5, end: 8 }, label: 'Mark' }]}
+    ></lr-av-player>`);
+    await loadMetadata(el, 30);
+    el.seek(2);
+    await el.updateComplete;
+    await waitUntil(() => cueRows(el).length === 2, 'cues render');
+    const [currentCue, nextCue] = cueRows(el) as [HTMLButtonElement, HTMLButtonElement];
+    const cueTime = currentCue.querySelector<HTMLElement>('[part="cue-time"]')!;
+
+    const restBg = getComputedStyle(currentCue).backgroundColor;
+    const restColor = getComputedStyle(currentCue).color;
+    expect(getComputedStyle(cueTime).color).to.equal(restColor);
+
+    await stableRect(currentCue);
+    await hoverUntilMatched(currentCue, 'current cue hovered');
+    expect(getComputedStyle(currentCue).backgroundColor).to.equal(restBg);
+    expect(getComputedStyle(currentCue).color).to.equal(restColor);
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => currentCue.matches(':active'), 'current cue pressed');
+    expect(getComputedStyle(currentCue).backgroundColor).to.equal(restBg);
+    expect(getComputedStyle(currentCue).color).to.equal(restColor);
+    await resetMouse();
+
+    await focusByKeyboard(currentCue);
+    expect(getComputedStyle(currentCue).outlineColor).to.equal(restColor);
+    expect(getComputedStyle(currentCue).outlineColor).to.not.equal(restBg);
+
+    await stableRect(nextCue);
+    await hoverUntilMatched(nextCue, 'next cue hovered');
+    expect(getComputedStyle(nextCue).outlineStyle).to.equal('solid');
+
+    const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+    await stableRect(timeline);
+    await hoverUntilMatched(timeline, 'timeline hovered');
+    expect(getComputedStyle(timeline).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

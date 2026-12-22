@@ -100,7 +100,8 @@ canvas capability becomes available.
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraChartSeries[] = []` (attribute: false) — `LyraChartSeries { readonly
   label: string; readonly data?: readonly (number|null)[]; readonly points?: readonly
-  LyraChartPoint[]; readonly color?: string|readonly string[]; readonly stack?: string; ... }`.
+  LyraChartPoint[]; readonly color?: string|readonly string[]; readonly borderRadius?:
+  LyraChartBorderRadius; readonly maxBarThickness?: number; readonly stack?: string; ... }`.
   - `stack` is a Chart.js dataset `stack` group id: series sharing one `stack` value on the same
     (stacked) axis accumulate into one stack; a different id starts an independent stack Chart.js
     draws side by side with the first on that axis. Omitted series share one implicit group, so a chart that never sets `stack` sums all series together. Only meaningful on an
@@ -134,6 +135,10 @@ canvas capability becomes available.
     still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
     Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
     with calendar ticks and nearest observations across independent timelines.
+  - `borderRadius?: LyraChartBorderRadius` sets a uniform pixel radius or per-corner object
+    (`{ topLeft?, topRight?, bottomLeft?, bottomRight? }`) on bar series, overriding theme and
+    `config.options` bar radius defaults.
+  - `maxBarThickness?: number` caps bar thickness in CSS pixels on bar series.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
     supports both natively. Useful for emphasizing a single outlier or the latest reading without
@@ -246,10 +251,12 @@ canvas capability becomes available.
   it names in both directions — the rendered DOM legend honors both, so `legend-position="start"`
   really does paint at the reading-start edge under `dir="rtl"`
 - `valueFormatter?: LyraChartValueFormatter` (attribute: false) — formats numeric (value-axis)
-  tick, tooltip, legend, and generated accessible-table values; the callback receives the value
-  and `'tick'`, `'tooltip'`, `'legend'`, or `'table'` context. Never runs against the categorical
-  x-axis's own labels (line/bar's `labels` strings) — Chart.js's category scale passes the tick
-  index to `ticks.callback`, not the label text
+  tick, tooltip, legend, and generated accessible-table values; the callback receives `(value,
+  context, axis?)` where `context` is `'tick' | 'tooltip' | 'legend' | 'table'` and `axis` is
+  `'x' | 'y' | 'y2' | 'r' | undefined`. Never runs against the categorical x-axis's own labels
+- `y2ValueFormatter?: LyraChartValueFormatter` (attribute: false) — optional formatter dedicated to
+  secondary `y2` axis ticks, tooltips, legends, data labels, table cells, and exports; falls back
+  to `valueFormatter` when unset
 - `formatter?: LyraChartFormatter` (attribute: false) — the family-wide context-object formatter:
   `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis?, percentage? }) => string`.
   `surface` identifies `visual`, `spoken`, `export`, `tick`, `tooltip`, `legend`, or `table`.

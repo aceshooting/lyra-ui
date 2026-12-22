@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Iftaħ il-kalendarju',
-  item: 'element',
   comboboxLoadError: 'L-għażliet ma setgħux jitgħabbew.',
   comboboxRichContentUnavailable: 'Il-kontenut ifformattjat tal-għażliet mhuwiex disponibbli. Qed jintwerew tikketti sempliċi.',
   comboboxSelectedOverflow: '+{n} oħra',
@@ -37,7 +36,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Test',
   comboboxOverflow: '+{n} oħra — irfina t-tfittxija tiegħek',
   comboboxRequired: 'Jekk jogħġbok agħżel għażla.',
-  comboboxCreate: 'Oħloq {value}',
   comboboxLabel: 'Kaxxa kombinata',
   previousMonth: 'Ix-xahar ta’ qabel',
   nextMonth: 'Ix-xahar li jmiss',
@@ -76,7 +74,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Valur minimu: {min}.',
   inputMaximum: 'Valur massimu: {max}.',
   inputStepMismatch: 'Daqs tal-pass: {step}.',
-  inputPatternMismatch: 'Uża l-format mitlub.',
   inputPatternHint: 'Uża l-format mitlub: {title}',
   showPassword: 'Uri l-password',
   hidePassword: 'Aħbi l-password',

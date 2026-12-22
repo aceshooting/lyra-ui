@@ -53,9 +53,14 @@ whose main grows.
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
 - `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, reflected) —
-  hides the built-in mobile toggle. One or more custom controls assigned to `navigation-toggle`, or
-  a slotted control carrying `data-toggle-nav`, can still own the action. While no toggle is shown,
-  its container takes no part in the header layout, so slotted header content spans the header.
+  hides the built-in mobile toggle and suppresses the unused fixed `[part~="dialog-wrapper"]`
+  layer while closed on mobile. One or more custom controls assigned to `navigation-toggle`, or
+  a slotted control carrying `data-toggle-nav`, can still open the drawer (`nav-open`). While no
+  toggle is shown, its container takes no part in the header layout, so slotted header content
+  spans the header.
+- `fillMain: boolean = false` (attribute `fill-main`, reflected) — turns `[part~="main"]` and
+  `[part~="main-content"]` into full-height flex columns with `min-block-size: 0` so full-height
+  workspace content fills the remaining page height without overflowing.
 - `strings`/`locale` and host `aria-label` follow the shared localization contract. `aria-label`
   overrides the localized name of the internal navigation landmark and mobile drawer dialog; an
   empty, blank or whitespace-only value keeps the localized `navigation` name, since both need one.
@@ -145,7 +150,8 @@ becomes a landmark when it contains header content or a visible navigation toggl
 request before the component commits it.
 
 **Themeable custom properties:** `--lr-page-aside-width` (default `auto`),
-`--lr-page-banner-height` (`0px`), `--lr-page-header-height` (`0px`),
+`--lr-page-banner-height` (`0px`), `--lr-page-header-height` (`0px`), `--lr-page-header-position`
+(default `sticky`, or `static` when `disable-sticky` includes `header`),
 `--lr-page-main-width` (`1fr`), `--lr-page-menu-width` (`auto`), and
 `--lr-page-subheader-height` (`0px`). The six Web Awesome spellings remain accepted as aliases:
 `--aside-width`, `--banner-height`, `--header-height`, `--main-width`, `--menu-width`, and

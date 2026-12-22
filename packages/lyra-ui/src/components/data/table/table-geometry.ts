@@ -203,6 +203,80 @@ export class TableGeometry<T> {
     return hide;
   }
 
+  #resizeObserver?: ResizeObserver;
+  observedBase?: Element;
+  #observedTable?: Element;
+  readonly observedHeaders = new Set<Element>();
+
+  connectObserver(onResize: () => void): void {
+    const owner = this.host.ownerDocument.defaultView;
+    const ResizeObserverCtor = owner?.ResizeObserver;
+    let observer: ResizeObserver | undefined;
+    if (ResizeObserverCtor) {
+      observer = new ResizeObserverCtor(() => {
+        if (!this.host.isConnected || this.host.ownerDocument.defaultView !== owner || this.#resizeObserver !== observer) {
+          return;
+        }
+        onResize();
+      });
+    }
+    this.#resizeObserver = observer;
+    const base = this.host.renderRoot?.querySelector('[part="base"]');
+    if (base) this.syncObservedTargets(true);
+  }
+
+  disconnectObserver(): void {
+    this.#resizeObserver?.disconnect();
+    this.#resizeObserver = undefined;
+    this.observedBase = undefined;
+    this.#observedTable = undefined;
+    this.observedHeaders.clear();
+  }
+
+  syncObservedTargets(includeHeaders: boolean): void {
+    const base = this.host.renderRoot.querySelector('[part="base"]') ?? undefined;
+    if (this.observedBase !== base) {
+      if (this.observedBase) this.#resizeObserver?.unobserve(this.observedBase);
+      if (base) this.#resizeObserver?.observe(base);
+      this.observedBase = base;
+    }
+    const table = this.host.renderRoot.querySelector('[part="table"]') ?? undefined;
+    if (this.#observedTable !== table) {
+      if (this.#observedTable) this.#resizeObserver?.unobserve(this.#observedTable);
+      if (table) this.#resizeObserver?.observe(table);
+      this.#observedTable = table;
+    }
+    if (!includeHeaders) return;
+    const headers = new Set<Element>(
+      this.host.columns.some((column) => column.sticky || column.resizable) ? this.columnMeasureCells() : []
+    );
+    for (const header of this.observedHeaders) {
+      if (!headers.has(header)) {
+        this.#resizeObserver?.unobserve(header);
+        this.observedHeaders.delete(header);
+      }
+    }
+    for (const header of headers) {
+      if (!this.observedHeaders.has(header)) {
+        this.observedHeaders.add(header);
+        this.#resizeObserver?.observe(header);
+      }
+    }
+  }
+
+  applyStickyOffsets(writes: (() => void)[]): void {
+    if (!this.host.columns.some((column) => column.sticky)) return;
+    const offsets = this.stickyOffsets();
+    const cells = this.host.renderRoot.querySelectorAll<HTMLElement>('th[data-col-key], td[data-col-key]');
+    const apply = () => cells.forEach((el) => {
+      const key = el.dataset['colKey'];
+      if (key !== undefined && offsets.has(key)) {
+        el.style.setProperty('--lr-table-sticky-offset', `${offsets.get(key)}px`);
+      }
+    });
+    writes.push(apply);
+  }
+
   /** Stack sticky columns from each inline edge using actual rendered widths. */
   stickyOffsets(): Map<string, number> {
     const offsets = new Map<string, number>();

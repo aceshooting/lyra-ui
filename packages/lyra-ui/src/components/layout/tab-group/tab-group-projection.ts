@@ -1,0 +1,819 @@
+import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
+import { asciiWhitespaceTokens } from '../../../internal/ascii-whitespace.js';
+import {
+  composedAccessibilityText,
+  isHostLayoutRendered,
+  labelReferenceRecordsMatter,
+} from '../../../internal/accessibility-visibility.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import {
+  subscribeInheritedAttributes,
+  type InheritedAttributeRelease,
+} from '../../../internal/inherited-attribute-hub.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { tag } from '../../../internal/prefix.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
+import type { LyraTab } from './tab.class.js';
+
+/** Fallback panel-name stem for a labeled `<lr-tab>` with no `panel` attribute. Allocation is keyed
+ *  by position, stable across re-syncs, and checked against every authored tab/panel name. */
+const SYNTHETIC_PANEL_PREFIX = 'lr-tab-';
+
+/** One canonical tab descriptor derived from a direct `<lr-tab>` child. */
+export interface TabDef {
+  slotName: string;
+  /** The `slot` this tab's panel is projected into. An unpaired panel's name alone can change it. */
+  panelSlot: string;
+  panel: string;
+  /** Never empty: the visible label, else the slot name (an authored panel or a synthetic key). */
+  label: string;
+  href: string | null;
+  disabled: boolean;
+  hidden: boolean;
+  /** The source child's own `inert` state — see `isInertChild()`. */
+  inert: boolean;
+  /** An upgraded descriptor's `closable` state, which adds the Delete shortcut and close action. */
+  closable: boolean;
+  /** Canonical upstream descriptor whose rich content is projected into the real tab button. */
+  element: LyraTab;
+}
+
+interface ProjectedSourceSnapshot {
+  inert: string | null;
+  appliedInert: string | null;
+  /** True only while the current `inert` attribute was added by this group. */
+  libraryOwnsInert: boolean;
+}
+
+interface ProjectedSlotSnapshot {
+  /** Latest author-owned slot value, restored when this group releases the descriptor/panel. */
+  slot: string | null;
+  /** Last value observed or assigned by this group, used to distinguish a later author write. */
+  appliedSlot: string | null;
+  libraryOwnsSlot: boolean;
+}
+
+/**
+ * `inert` sits alongside `disabled` in every navigability predicate here, matching `<lr-menu>`'s
+ * own item predicate: an inert element *refuses* focus, so a roving `tabindex` that steps onto one
+ * leaves `focus()` a silent no-op and strands the user's arrow key with focus back on `<body>`.
+ * The tab button this group renders for an inert source child is itself marked `inert`, so the two
+ * states cannot disagree — which is exactly why the button must never be an arrow-key target.
+ *
+ * Deliberately the child's **own** inert state, never an ancestor's: a tab group sitting in a
+ * subtree an open modal has inerted is inert *as a whole*, and treating every tab as non-navigable
+ * there would reset `active` to `''` and blank every panel for as long as the dialog is open.
+ */
+export function isInertChild(child: Element): boolean {
+  return isHtmlElement(child) && child.inert;
+}
+
+/** The subtree-pruning portion of accessible visibility, excluding `inert` so a group-owned
+ * source fence can be handled without overlooking author-owned hidden/ARIA/CSS state. */
+function isTabLabelSubtreeExcludedWithoutInert(element: Element): boolean {
+  if (
+    element.hasAttribute('hidden') ||
+    element.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true'
+  ) {
+    return true;
+  }
+  const rendered = element.ownerDocument.defaultView?.getComputedStyle(element);
+  return rendered?.display === 'none' || rendered?.contentVisibility === 'hidden';
+}
+
+export interface TabGroupProjectionHost extends HTMLElement {
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly isUpdatePending: boolean;
+  active: string;
+}
+
+export interface TabGroupProjectionDeps {
+  readonly tabs: () => TabDef[];
+  readonly setTabs: (next: TabDef[]) => void;
+  readonly stagingSlotName: () => string;
+  readonly setStagingSlotName: (name: string) => void;
+  readonly drawerMode: () => boolean;
+  readonly overflow: () => string;
+  readonly idsBySlot: () => Map<string, { tab: string; panel: string }>;
+  readonly onMeasureDrawerMode: () => void;
+  readonly onSyncTabs: () => void;
+  readonly updateBrowserDerivedState: (work: () => void) => void;
+  readonly renderSlotPresence: (presence: boolean) => boolean;
+  readonly drawerRegistration: () => Promise<boolean> | undefined;
+}
+
+/**
+ * Owns `<lr-tab>` / `<lr-tab-panel>` light-DOM scanning, accessible label resolution, label-id
+ * observation, reversible slot & `inert` projection ownership, and projection settlement for
+ * `<lr-tab-group>`.
+ */
+export class TabGroupProjectionController {
+  private readonly host: TabGroupProjectionHost;
+  private readonly deps: TabGroupProjectionDeps;
+  private readonly mutationObserver: OwnedMutationObserver;
+  private projectionGeneration = 0;
+  private readonly projectionTimer: OwnedTimeout;
+  private _projectionPending = false;
+  private projectionSettlement?: Promise<void>;
+  private resolveProjectionSettlement?: () => void;
+  private pendingDescriptorUpdates = new WeakSet<LyraTab>();
+  /** Final rendered rejection stays settled until consumer content or visibility changes. */
+  private readonly excludedUnnamedDescriptors = new Set<Element>();
+  private readonly descriptorUpgrades: CustomElementUpgradeObserver;
+  readonly restoredSourceInertWrites = new Map<Element, string | null>();
+  readonly restoredSlotWrites = new Map<Element, string | null>();
+  private readonly projectedSourceSnapshots = new Map<Element, ProjectedSourceSnapshot>();
+  private readonly projectedSlotSnapshots = new Map<Element, ProjectedSlotSnapshot>();
+  private readonly projectedSourceObserver: OwnedMutationObserver;
+  /** The sources `projectedSourceObserver` currently watches, so an unchanged set is not re-armed. */
+  private observedProjectedSources: ReadonlySet<Element> = new Set();
+  private readonly labelIds = new Set<string>();
+  private readonly labelTargets = new Set<Element>();
+  private stopLabelObservation?: InheritedAttributeRelease;
+  /** Every authored tab `panel` and panel `name`, read with the last child model. */
+  private authoredNames: ReadonlySet<string> = new Set();
+
+  constructor(host: TabGroupProjectionHost, deps: TabGroupProjectionDeps) {
+    this.host = host;
+    this.deps = deps;
+    this.projectionTimer = new OwnedTimeout(host);
+    this.descriptorUpgrades = new CustomElementUpgradeObserver(() => {
+      this.excludedUnnamedDescriptors.clear();
+      this.queueProjectionReconciliation();
+    });
+    this.projectedSourceObserver = new OwnedMutationObserver(host, () => this.deps.onSyncTabs());
+    this.mutationObserver = new OwnedMutationObserver(host, (records) => {
+      if (
+        this.deps.overflow() === 'drawer' &&
+        records.some(
+          (record) =>
+            record.target === this.host &&
+            (record.attributeName === 'style' || record.attributeName === 'class'),
+        )
+      ) {
+        this.deps.onMeasureDrawerMode();
+      }
+      const isDirectChild = (node: Node) => node.parentNode === this.host;
+      const isElementTabContent = (node: Node): boolean => {
+        let current: Element | null =
+          node.nodeType === 1 ? (node as Element) : node.parentElement;
+        while (current && current !== this.host) {
+          if (current.localName === tag('tab') && current.parentNode === this.host) return true;
+          current = current.parentElement;
+        }
+        return false;
+      };
+      const relevant = records.some((record) => {
+        if (record.type === 'childList') {
+          return record.target === this.host || isElementTabContent(record.target);
+        }
+        if (record.type === 'characterData') return isElementTabContent(record.target);
+        if (
+          record.attributeName === 'inert' &&
+          this.projectedSourceSnapshots.has(record.target as Element)
+        ) {
+          return false;
+        }
+        if (
+          record.attributeName === 'inert' &&
+          this.restoredSourceInertWrites.has(record.target as Element) &&
+          (record.target as Element).getAttribute('inert') ===
+            this.restoredSourceInertWrites.get(record.target as Element)
+        ) {
+          return false;
+        }
+        if (record.attributeName === 'slot') {
+          if (
+            this.restoredSlotWrites.has(record.target as Element) &&
+            (record.target as Element).getAttribute('slot') ===
+              this.restoredSlotWrites.get(record.target as Element)
+          ) {
+            return false;
+          }
+          const snapshot = this.projectedSlotSnapshots.get(record.target as Element);
+          if (snapshot && (record.target as Element).getAttribute('slot') === snapshot.appliedSlot) {
+            return false;
+          }
+        }
+        return isDirectChild(record.target) || isElementTabContent(record.target);
+      });
+      this.restoredSourceInertWrites.clear();
+      this.restoredSlotWrites.clear();
+      if (relevant) {
+        this.excludedUnnamedDescriptors.clear();
+        this.deps.onSyncTabs();
+      }
+    });
+  }
+
+  get projectionPending(): boolean {
+    return this._projectionPending;
+  }
+
+  observeHost(): void {
+    this.mutationObserver.observe(this.host, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+      attributeFilter: [
+        'alt',
+        'aria-hidden',
+        'aria-label',
+        'aria-labelledby',
+        'class',
+        'closable',
+        'disabled',
+        'hidden',
+        'href',
+        'inert',
+        'id',
+        'label',
+        'name',
+        'open',
+        'panel',
+        'slot',
+        'style',
+      ],
+    });
+  }
+
+  onDisconnected(): void {
+    this.stopLabelObservation?.();
+    this.stopLabelObservation = undefined;
+    this.labelTargets.clear();
+    this.resetProjectionReconciliation();
+    this.mutationObserver.clear();
+    this.releaseProjectedSourceObserver();
+    this.restoreProjectedSources();
+    this.restoreProjectedSlots();
+  }
+
+  onAdopted(): void {
+    this.stopLabelObservation?.();
+    this.stopLabelObservation = undefined;
+    this.labelTargets.clear();
+    this.mutationObserver.clear();
+    this.releaseProjectedSourceObserver();
+    this.resetProjectionReconciliation();
+  }
+
+  /** @internal Browser completion includes the actual descriptor assignment and final rendered names. */
+  async getUpdateComplete(superComplete: () => Promise<boolean>): Promise<boolean> {
+    const generation = this.projectionGeneration;
+    const ownerDocument = this.host.ownerDocument;
+    let complete = await superComplete();
+    // The base hydration seed observes this first promise before it can start browser projection.
+    if (this.deps.renderSlotPresence(false) || !ownerDocument.defaultView) return complete;
+    const current = (): boolean =>
+      this.host.isConnected &&
+      generation === this.projectionGeneration &&
+      this.host.ownerDocument === ownerDocument;
+    while (current()) {
+      const settlement = this.projectionSettlement;
+      if (settlement) {
+        await settlement;
+        if (!current()) return complete;
+        complete = await superComplete();
+      } else if (this.host.isUpdatePending) {
+        complete = await superComplete();
+      } else {
+        await this.deps.drawerRegistration();
+        return complete;
+      }
+    }
+    return complete;
+  }
+
+  /** One assignment batch can signal many slots; settle it once after all signals land. */
+  readonly queueProjectionReconciliation = (): void => {
+    if (
+      !this.host.isConnected ||
+      this.projectionTimer.pending ||
+      !this.host.ownerDocument.defaultView
+    ) {
+      return;
+    }
+    const generation = this.projectionGeneration;
+    this.beginProjectionSettlement();
+    this.projectionTimer.schedule(0, () => {
+      if (generation === this.projectionGeneration) {
+        this.deps.updateBrowserDerivedState(() => this.deps.onSyncTabs());
+      }
+    });
+  };
+
+  /** Rebuilds the canonical `<lr-tab>`/`<lr-tab-panel>` model. First panel name wins so every
+   * selection, focus, key, slot, and event identity remains unambiguous. */
+  syncTabs(): void {
+    const children = Array.from(this.host.children);
+    this.adoptProjectedSourceInertStates();
+    this.adoptProjectedSlotStates();
+    const projectedSlots = new Set<Element>();
+    const wasPending = this._projectionPending;
+    this.labelIds.clear();
+    this.labelTargets.clear();
+    const next = this.readElementModel(children, projectedSlots);
+    this.observeLabelReferences();
+    this.syncProjectedSlots(projectedSlots);
+    this.syncProjectedSources(next.filter((tab) => tab.element.parentNode === this.host));
+    const liveSlots = new Set(next.map((tab) => tab.slotName));
+    const idsBySlot = this.deps.idsBySlot();
+    for (const slotName of idsBySlot.keys()) {
+      if (!liveSlots.has(slotName)) idsBySlot.delete(slotName);
+    }
+    const currentTabs = this.deps.tabs();
+    if (
+      next.length !== currentTabs.length ||
+      (wasPending && !this._projectionPending) ||
+      next.some((tab, index) => {
+        const previous = currentTabs[index]!;
+        return (
+          tab.element !== previous.element ||
+          tab.slotName !== previous.slotName ||
+          tab.panelSlot !== previous.panelSlot ||
+          tab.panel !== previous.panel ||
+          tab.href !== previous.href ||
+          tab.label !== previous.label ||
+          tab.disabled !== previous.disabled ||
+          tab.inert !== previous.inert ||
+          tab.hidden !== previous.hidden ||
+          tab.closable !== previous.closable
+        );
+      })
+    ) {
+      this.deps.setTabs(next);
+    }
+    if (this._projectionPending || this.projectionTimer.pending) {
+      this.beginProjectionSettlement();
+    } else {
+      this.settleProjection();
+    }
+  }
+
+  /** Mirrors selection onto public `active` hints for SSR-compatible tab/panel children. */
+  syncElementActiveState(): void {
+    const definitions = new Map<Element, TabDef>();
+    for (const tab of this.deps.tabs()) {
+      if (!definitions.has(tab.element)) definitions.set(tab.element, tab);
+    }
+    for (const child of Array.from(this.host.children)) {
+      if (child.localName === tag('tab')) {
+        const definition = definitions.get(child);
+        child.toggleAttribute('active', definition?.slotName === this.host.active);
+      } else if (child.localName === tag('tab-panel')) {
+        child.toggleAttribute('active', child.getAttribute('name') === this.host.active);
+      }
+    }
+  }
+
+  /** Derives the `slot` an `<lr-tab>` is projected into -- its own button. */
+  tabSlotName(slotName: string): string {
+    return `${slotName}-tab`;
+  }
+
+  /** Keeps a panel's public name separate from author-accessible navigation slots and from every
+   *  tab's own projection slot: a panel named `x-tab` beside a tab for `x` would otherwise land in
+   *  that tab's button. */
+  panelSlotName(slotName: string): string {
+    const staging = this.deps.stagingSlotName();
+    if (slotName === 'nav-start' || slotName === 'nav-end') return `${staging}-${slotName}`;
+    const stem = slotName.endsWith('-tab') ? slotName.slice(0, -'-tab'.length) : undefined;
+    return stem !== undefined &&
+      (this.authoredNames.has(stem) || stem.startsWith(SYNTHETIC_PANEL_PREFIX))
+      ? `${staging}-panel-${slotName}`
+      : slotName;
+  }
+
+  /** Disabled and inert descriptors cannot select their panels, including through show(). */
+  canSelect(tab: TabDef): boolean {
+    return (
+      !tab.disabled &&
+      !tab.inert &&
+      !tab.element.hasAttribute('disabled') &&
+      !isInertChild(tab.element)
+    );
+  }
+
+  /** Only descriptors with a visible strip button can participate in user navigation. */
+  isNavigable(tab: TabDef): boolean {
+    return !tab.hidden && !tab.element.hasAttribute('hidden') && this.canSelect(tab);
+  }
+
+  private releaseProjectedSourceObserver(): void {
+    this.projectedSourceObserver.clear();
+    this.observedProjectedSources = new Set();
+  }
+
+  private resetProjectionReconciliation(): void {
+    this.projectionGeneration += 1;
+    this.projectionTimer.cancel();
+    this._projectionPending = false;
+    this.pendingDescriptorUpdates = new WeakSet();
+    this.descriptorUpgrades.disconnect();
+    this.restoredSourceInertWrites.clear();
+    this.restoredSlotWrites.clear();
+    this.excludedUnnamedDescriptors.clear();
+    this.settleProjection();
+  }
+
+  private beginProjectionSettlement(): void {
+    if (this.projectionSettlement) return;
+    this.projectionSettlement = new Promise((resolve) => {
+      this.resolveProjectionSettlement = resolve;
+    });
+  }
+
+  private settleProjection(): void {
+    const resolve = this.resolveProjectionSettlement;
+    this.resolveProjectionSettlement = undefined;
+    this.projectionSettlement = undefined;
+    resolve?.();
+  }
+
+  private waitForDescriptorUpdate(tab: LyraTab): boolean {
+    if (tab.hasUpdated === true) return false;
+    // An un-upgraded <lr-tab> has no `updateComplete` yet, whatever its declared type says.
+    const updateComplete: Promise<boolean> | undefined = tab.updateComplete;
+    if (updateComplete == null) {
+      this.descriptorUpgrades.observeElement(tab);
+      return false;
+    }
+    if (!this.pendingDescriptorUpdates.has(tab)) {
+      this.pendingDescriptorUpdates.add(tab);
+      const generation = this.projectionGeneration;
+      const ownerDocument = this.host.ownerDocument;
+      void updateComplete.then(() => {
+        if (generation === this.projectionGeneration && this.host.ownerDocument === ownerDocument) {
+          this.pendingDescriptorUpdates.delete(tab);
+          if (tab.parentNode === this.host) this.queueProjectionReconciliation();
+        }
+      });
+    }
+    return true;
+  }
+
+  private readElementModel(children: Element[], projectedSlots: Set<Element>): TabDef[] {
+    this._projectionPending = false;
+    const seen = new Set<string>();
+    const next: TabDef[] = [];
+    const panelsByName = new Map<string, Element>();
+    for (const child of children) {
+      if (child.localName !== tag('tab-panel')) continue;
+      const name = child.getAttribute('name');
+      if (name !== null && !panelsByName.has(name)) panelsByName.set(name, child);
+    }
+    const authoredNames = new Set(
+      children.flatMap((child) => {
+        if (child.localName === tag('tab')) {
+          const name = child.getAttribute('panel');
+          return name ? [name] : [];
+        }
+        if (child.localName === tag('tab-panel')) {
+          const name = child.getAttribute('name');
+          return name ? [name] : [];
+        }
+        return [];
+      }),
+    );
+    // Reserve the staging name as a prefix for all derived slots so authored names cannot collide.
+    let stagingName = 'tab-group-sources';
+    const prefixed = (stem: string): boolean => {
+      for (const name of authoredNames) if (name.startsWith(stem)) return true;
+      return false;
+    };
+    while (prefixed(stagingName)) stagingName += '-sources';
+    this.deps.setStagingSlotName(stagingName);
+    this.authoredNames = authoredNames;
+    let index = 0;
+    for (const child of children) {
+      if (child.localName !== tag('tab')) continue;
+      const authoredPanel = child.getAttribute('panel') || undefined;
+      let slotName = authoredPanel ?? `${SYNTHETIC_PANEL_PREFIX}${index}`;
+      if (!authoredPanel) {
+        let collision = 0;
+        while (authoredNames.has(slotName) || seen.has(slotName)) {
+          collision += 1;
+          slotName = `${SYNTHETIC_PANEL_PREFIX}${index}-${collision}`;
+        }
+      }
+      index += 1;
+      if (seen.has(slotName)) continue;
+      seen.add(slotName);
+      const tabSlot = this.tabSlotName(slotName);
+      const assignedSlot = child.assignedSlot;
+      const assignedHere =
+        assignedSlot?.getRootNode() === this.host.renderRoot &&
+        (assignedSlot.name === tabSlot || assignedSlot.name === stagingName);
+      // A real staging assignment lets CSS-hidden branches be assessed before an unnamed tab
+      // has earned its semantic button. Omitted descriptors stay assigned for later label edits.
+      if (!assignedHere || (!authoredPanel && this.excludedUnnamedDescriptors.has(child))) {
+        this.projectSlot(child, stagingName, projectedSlots);
+        if (!assignedHere) this._projectionPending = true;
+        continue;
+      }
+      if (this.waitForDescriptorUpdate(child as LyraTab)) {
+        this._projectionPending = true;
+        this.projectSlot(child, stagingName, projectedSlots);
+        continue;
+      }
+      const visibleLabel = this.readElementLabel(child as LyraTab);
+      const hidden = child.hasAttribute('hidden');
+      if (!authoredPanel && (hidden || !visibleLabel)) {
+        this.excludedUnnamedDescriptors.add(child);
+        this.projectSlot(child, stagingName, projectedSlots);
+        continue;
+      }
+      projectedSlots.add(child);
+      // A named empty descriptor gets its author-provided panel key as a last-resort accessible
+      // name; only an unpaneled descriptor is omitted for having no accessibility-exposed label.
+      const label = visibleLabel || slotName;
+      const panel = panelsByName.get(slotName);
+      const panelSlot = this.panelSlotName(slotName);
+      if (panel) this.projectSlot(panel, panelSlot, projectedSlots);
+      next.push({
+        slotName,
+        panelSlot,
+        panel: authoredPanel ?? '',
+        label,
+        hidden,
+        href: safeLinkHref(child.getAttribute('href')),
+        disabled: child.hasAttribute('disabled'),
+        inert: isInertChild(child),
+        // An unregistered descriptor has no close request yet; its upgrade resyncs this.
+        closable:
+          child.hasAttribute('closable') &&
+          typeof (child as LyraTab).requestCloseFromOwner === 'function',
+        element: child as LyraTab,
+      });
+      if (!this.host.active && child.hasAttribute('active')) this.host.active = slotName;
+    }
+    // Keep the complete existing semantic batch while assignment or child upgrade is unresolved;
+    // a temporary restaging must not move active selection or erase an unread SSR active hint.
+    if (this._projectionPending) {
+      for (const child of children) {
+        if (this.projectedSlotSnapshots.has(child)) projectedSlots.add(child);
+      }
+      return this.deps.tabs();
+    }
+    for (const tab of next) {
+      this.projectSlot(
+        tab.element,
+        tab.hidden ? stagingName : this.tabSlotName(tab.slotName),
+        projectedSlots,
+      );
+    }
+    return next;
+  }
+
+  private readElementLabel(tab: LyraTab): string {
+    const labelledBy = tab.getAttribute('aria-labelledby');
+    if (labelledBy) for (const id of asciiWhitespaceTokens(labelledBy)) this.labelIds.add(id);
+    const references = resolveIdReferencesIn(tab.getRootNode(), labelledBy);
+    for (const reference of references) this.labelTargets.add(reference);
+    const referenced = composedAccessibilityText(references, { referencedRoots: true }).trim();
+    const explicit = tab.getAttribute('aria-label')?.trim();
+    if (referenced) return referenced;
+    if (explicit) return explicit;
+    const labelNodes = Array.from(tab.childNodes).filter(
+      (node) =>
+        node.nodeType !== Node.ELEMENT_NODE ||
+        (node as Element).getAttribute('slot') === null ||
+        (node as Element).getAttribute('slot') === '',
+    );
+    return composedAccessibilityText(labelNodes, {
+      ancestorBoundary: tab,
+      isSubtreeExcluded: (element) => {
+        // A hidden descriptor still names its programmatically selected panel.
+        if (element === tab && tab.hasAttribute('hidden')) {
+          return (
+            tab.hasAttribute('inert') ||
+            tab.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true'
+          );
+        }
+        return this.isTabLabelSubtreeExcluded(element);
+      },
+      // A tab's name comes from its own label text, not from whether the group is currently
+      // displayed; without this a hidden group falls back to the bare panel id.
+      ignoreInheritedVisibility: true,
+      // Apply rendered-layout check only while the group itself renders; author exclusion
+      // (`hidden`, `aria-hidden`, `inert`, own `display: none`/`content-visibility: hidden`) is
+      // pruned by the subtree predicate either way.
+      requireRendered:
+        !this.deps.drawerMode() && !tab.hasAttribute('hidden') && isHostLayoutRendered(this.host),
+    })
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private libraryOwnsSourceInert(element: Element): boolean {
+    return this.projectedSourceSnapshots.get(element)?.libraryOwnsInert === true;
+  }
+
+  private isTabLabelSubtreeExcluded(element: Element): boolean {
+    return (
+      isTabLabelSubtreeExcludedWithoutInert(element) ||
+      (element.hasAttribute('inert') && !this.libraryOwnsSourceInert(element))
+    );
+  }
+
+  private snapshotProjectedSource(source: Element): ProjectedSourceSnapshot {
+    const inert = source.getAttribute('inert');
+    return { inert, appliedInert: inert, libraryOwnsInert: false };
+  }
+
+  private adoptProjectedSourceInert(source: Element, snapshot: ProjectedSourceSnapshot): void {
+    const current = source.getAttribute('inert');
+    if (current !== snapshot.appliedInert) {
+      snapshot.inert = current;
+      snapshot.libraryOwnsInert = false;
+    }
+  }
+
+  private makeProjectedSourceInert(source: Element, snapshot: ProjectedSourceSnapshot): void {
+    if (!source.hasAttribute('inert')) {
+      source.setAttribute('inert', '');
+      snapshot.libraryOwnsInert = true;
+    }
+    snapshot.appliedInert = source.getAttribute('inert');
+  }
+
+  private restoreProjectedSource(source: Element, snapshot: ProjectedSourceSnapshot): void {
+    this.adoptProjectedSourceInert(source, snapshot);
+    const before = source.getAttribute('inert');
+    if (snapshot.inert === null) source.removeAttribute('inert');
+    else source.setAttribute('inert', snapshot.inert);
+    if (
+      this.mutationObserver.active &&
+      this.host.contains(source) &&
+      source.getAttribute('inert') !== before
+    ) {
+      this.restoredSourceInertWrites.set(source, source.getAttribute('inert'));
+    }
+  }
+
+  private restoreProjectedSources(): void {
+    for (const [source, snapshot] of this.projectedSourceSnapshots) {
+      this.restoreProjectedSource(source, snapshot);
+    }
+    this.projectedSourceSnapshots.clear();
+  }
+
+  private observeLabelReferences(): void {
+    if (!this.labelIds.size) {
+      this.stopLabelObservation?.();
+      this.stopLabelObservation = undefined;
+    } else if (!this.stopLabelObservation) {
+      this.stopLabelObservation = subscribeInheritedAttributes(
+        this.host.getRootNode(),
+        this.host.ownerDocument.defaultView?.MutationObserver,
+        {
+          // Everything that can change the text a referenced label contributes, including an
+          // image's alt, an inert or closed branch and a nested label reference.
+          attributes: [
+            'id',
+            'alt',
+            'aria-label',
+            'aria-labelledby',
+            'aria-hidden',
+            'hidden',
+            'inert',
+            'open',
+            'class',
+            'style',
+          ],
+          characterData: true,
+          childList: true,
+          changed: (records) => {
+            const textChanged = records.some((record) => {
+              for (const target of this.labelTargets) if (target.contains(record.target)) return true;
+              return false;
+            });
+            if (
+              textChanged ||
+              labelReferenceRecordsMatter(
+                records,
+                this.labelIds,
+                this.labelTargets,
+                this.host.getRootNode(),
+              )
+            ) {
+              this.deps.onSyncTabs();
+            }
+          },
+        },
+      );
+    }
+  }
+
+  private projectedSources(tabs: readonly TabDef[]): Set<Element> {
+    const sources = new Set<Element>();
+    for (const tab of tabs) {
+      for (const child of Array.from(tab.element.children)) {
+        if ((child.getAttribute('slot') ?? '') === '') sources.add(child);
+      }
+    }
+    return sources;
+  }
+
+  private syncProjectedSources(tabs: readonly TabDef[]): void {
+    const sources = this.projectedSources(tabs);
+    for (const [source, snapshot] of this.projectedSourceSnapshots) {
+      this.adoptProjectedSourceInert(source, snapshot);
+      if (!sources.has(source)) {
+        this.restoreProjectedSource(source, snapshot);
+        this.projectedSourceSnapshots.delete(source);
+      }
+    }
+    for (const source of sources) {
+      const snapshot =
+        this.projectedSourceSnapshots.get(source) ?? this.snapshotProjectedSource(source);
+      this.projectedSourceSnapshots.set(source, snapshot);
+      this.adoptProjectedSourceInert(source, snapshot);
+      this.makeProjectedSourceInert(source, snapshot);
+    }
+    const observed = this.observedProjectedSources;
+    if (
+      this.projectedSourceObserver.active &&
+      observed.size === sources.size &&
+      [...sources].every((source) => observed.has(source))
+    ) {
+      return;
+    }
+    // A native MutationObserver cannot drop one target, so a changed set re-arms all of them.
+    this.projectedSourceObserver.clear();
+    for (const source of sources) {
+      this.projectedSourceObserver.observe(source, { attributeFilter: ['inert'] });
+    }
+    this.observedProjectedSources = sources;
+  }
+
+  private adoptProjectedSourceInertStates(): void {
+    for (const [source, snapshot] of this.projectedSourceSnapshots) {
+      this.adoptProjectedSourceInert(source, snapshot);
+    }
+  }
+
+  private snapshotProjectedSlot(source: Element): ProjectedSlotSnapshot {
+    const slot = source.getAttribute('slot');
+    return { slot, appliedSlot: slot, libraryOwnsSlot: false };
+  }
+
+  private adoptProjectedSlot(source: Element, snapshot: ProjectedSlotSnapshot): void {
+    const current = source.getAttribute('slot');
+    if (current !== snapshot.appliedSlot) {
+      snapshot.slot = current;
+      snapshot.libraryOwnsSlot = false;
+    }
+  }
+
+  private projectSlot(source: Element, slot: string, projectedSlots: Set<Element>): void {
+    const snapshot =
+      this.projectedSlotSnapshots.get(source) ?? this.snapshotProjectedSlot(source);
+    this.projectedSlotSnapshots.set(source, snapshot);
+    this.adoptProjectedSlot(source, snapshot);
+    if (source.getAttribute('slot') !== slot) {
+      source.setAttribute('slot', slot);
+      snapshot.libraryOwnsSlot = true;
+    }
+    snapshot.appliedSlot = source.getAttribute('slot');
+    projectedSlots.add(source);
+  }
+
+  private restoreProjectedSlot(source: Element, snapshot: ProjectedSlotSnapshot): void {
+    this.adoptProjectedSlot(source, snapshot);
+    const before = source.getAttribute('slot');
+    if (snapshot.slot === null) source.removeAttribute('slot');
+    else source.setAttribute('slot', snapshot.slot);
+    if (
+      this.mutationObserver.active &&
+      this.host.contains(source) &&
+      source.getAttribute('slot') !== before
+    ) {
+      this.restoredSlotWrites.set(source, source.getAttribute('slot'));
+    }
+  }
+
+  private syncProjectedSlots(projectedSlots: ReadonlySet<Element>): void {
+    for (const [source, snapshot] of this.projectedSlotSnapshots) {
+      if (projectedSlots.has(source)) continue;
+      this.restoreProjectedSlot(source, snapshot);
+      this.projectedSlotSnapshots.delete(source);
+    }
+  }
+
+  private restoreProjectedSlots(): void {
+    for (const [source, snapshot] of this.projectedSlotSnapshots) {
+      this.restoreProjectedSlot(source, snapshot);
+    }
+    this.projectedSlotSnapshots.clear();
+  }
+
+  private adoptProjectedSlotStates(): void {
+    for (const [source, snapshot] of this.projectedSlotSnapshots) {
+      this.adoptProjectedSlot(source, snapshot);
+    }
+  }
+}

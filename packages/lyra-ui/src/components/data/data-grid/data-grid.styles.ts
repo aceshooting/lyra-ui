@@ -1,4 +1,4 @@
-import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsDivider, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeTint, disabledControl, focusRingInset, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -798,5 +798,8 @@ export const styles = css`
     }
   }
   ${forcedColorsDivider('', "[part='resize-handle']:is(:hover, :focus-visible, :active, [data-resizing])")}
+  ${forcedColorsInteractiveOutline(
+    'button:not(:disabled):not([part="retry-button"]), [part="search-clear"], [part="filter-panel-clear"], [part~="header-cell"][data-sortable], [part="page-size"]',
+  )}
   ${formControlTouchFontFloor(css`[part="search"], [part="filter-panel"] input[type="search"], [part="page-size"]`)}
 `;

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktív alkalmazás',
   mcpAppUnavailable: 'Az interaktív alkalmazást nem sikerült betölteni.',
   mcpAppLoading: 'Interaktív alkalmazás betöltése…',
-  taskListLabel: 'Feladatok',
   taskListCompletedOfTotal: '{completed}/{total} kész',
   taskListStepStartedAnnounce: 'Lépés elindult: {label}',
   taskListStepCompletedAnnounce: 'Lépés befejeződött: {label}',

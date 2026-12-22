@@ -150,6 +150,8 @@ avoiding a disappearing/reappearing semantic target.
 
 **Themeable custom properties:** `--aspect-ratio` (default `16 / 9`, the fixed player surface
 ratio and the fallback while auto dimensions are unavailable),
+`--lr-video-radius` (default `var(--lr-radius)`, corner radius of `video-wrapper`),
+`--lr-video-shadow` (default `none`, box shadow of `video-wrapper`),
 `--controls-background` (default
 `var(--lr-color-overlay-strong)`), `--controls-color` (default
 `var(--lr-color-on-strong-overlay)`), and

@@ -1,12 +1,9 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { live } from 'lit/directives/live.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { finiteCount } from '../../../internal/numbers.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -27,7 +24,6 @@ import {
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { closeIcon } from '../../../internal/icons.js';
 import { autocorrectConverter, spellcheckConverter, blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
@@ -37,8 +33,42 @@ import {
 } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import { styles } from './token-input.styles.js';
+import {
+  IMPLICIT_TOKEN_LIMIT,
+  buildTokenEntries,
+  computePagedWindowStart,
+  delimiterConverter,
+  delimiterSet,
+  filterLiveAddedTokens,
+  normalizeStringArray,
+  normalizeTagLimit,
+  normalizeVisibleTokenLimit,
+  parseDelimited,
+  partitionDraftCandidates,
+  resolveVisibleTokenWindow,
+  stringArrayConverter,
+  type TokenEntry,
+  type TokenWindowCache,
+} from './token-input-model.js';
+import {
+  renderEditableTokenItem,
+  renderStaticTokenItem,
+  renderTokenClearButton,
+  renderTokenDraftInput,
+  renderTokenOverflowControls,
+  renderTokenRemoveButton,
+} from './token-input-render.js';
 import {
   createStringArrayFormDataState,
   getFormOwner,
@@ -57,8 +87,7 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_next, LYRA
 
 installFormControlLabelSupport();
 
-/** Tokens mounted when `max-tokens-visible` is omitted or non-finite. Explicit zero stays unlimited. */
-const IMPLICIT_TOKEN_LIMIT = 200;
+const TOKEN_INPUT_APPEARANCE = appearanceConverter('outlined');
 
 export interface LyraTokenInputEventMap {
   'lr-invalid': CustomEvent<null>;
@@ -83,79 +112,6 @@ export interface LyraTokenInputEventMap {
     index: number;
   }>;
 }
-
-/**
- * `delimiter` accepts `null` to keep drafts whole and disable delimiter commit keys,
- * which the default string converter can't express: a missing attribute leaves the property at its
- * declared default, and `delimiter=""` would otherwise reach `''.split('')` and explode a draft into
- * individual characters. Both `delimiter="none"` and `delimiter=""` therefore map to `null`;
- * removing the attribute restores the `,` default.
- */
-const delimiterConverter = {
-  fromAttribute: (value: string | null): string | null => {
-    if (value === null) return ',';
-    return value === '' || value === 'none' ? null : value;
-  },
-};
-
-/** The single characters (code points, so an astral glyph stays whole) of a `delimiter`, each
- *  one a separator on its own; `null` or empty yields none. */
-function delimiterSet(delimiter: string | null): ReadonlySet<string> {
-  return new Set(delimiter ? Array.from(delimiter) : []);
-}
-
-/** Splits `text` at every character of the `delimiter` set; `null` or empty keeps `text` whole.
- *  Entries are not trimmed here. */
-function splitDelimited(text: string, delimiter: string | null): string[] {
-  const separators = delimiterSet(delimiter);
-  if (!separators.size) return [text];
-  const parts: string[] = [];
-  let current = '';
-  for (const char of text) {
-    if (separators.has(char)) {
-      parts.push(current);
-      current = '';
-    } else current += char;
-  }
-  parts.push(current);
-  return parts;
-}
-
-/** Splits an assigned string at every character of the `delimiter` set (comma when none) into
- *  trimmed, non-empty tokens. */
-function parseDelimited(text: string, delimiter: string | null): readonly string[] {
-  return Object.freeze(splitDelimited(text, delimiter || ',').map(part => part.trim()).filter(Boolean));
-}
-
-function normalizeStringArray(value: unknown): readonly string[] {
-  if (!isRuntimeArray(value)) return Object.freeze([]);
-  try {
-    const normalized: string[] = [];
-    for (const entry of value) {
-      if (typeof entry === 'string') normalized.push(entry);
-    }
-    return Object.freeze(normalized);
-  } catch {
-    return Object.freeze([]);
-  }
-}
-
-/** The `value` attribute holds either a JSON array (the reflected form, used verbatim) or
- *  delimiter-separated text, which the `defaultValue` setter splits on `delimiter` or comma when unset. */
-const stringArrayConverter = {
-  fromAttribute: (value: string | null): readonly string[] | string | null => {
-    if (value === null) return null;
-    try {
-      const parsed: unknown = JSON.parse(value);
-      if (Array.isArray(parsed)) return normalizeStringArray(parsed);
-    } catch {
-      // Not JSON: delimiter-separated text.
-    }
-    return value;
-  },
-  toAttribute: (value: readonly string[] | null): string | null =>
-    value == null ? null : JSON.stringify(value),
-};
 
 /** `<lr-token-input>` — an editable, form-associated list of removable tokens.
  *
@@ -386,13 +342,26 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   };
 
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const previous = this._labelDisplay;
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    if (previous === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', previous);
+  }
+
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -400,7 +369,17 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const previous = this._labelPlacement;
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
+  }
   @property() hint = '';
   /** Server-rendering hint that a `label` slot is filled, so the label row renders before slot
    *  content is observed. Display only: an empty reserved label never replaces the fallback
@@ -441,14 +420,37 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   /** Names the wrapper and draft input. An empty attribute suppresses label linkage.
    * Whitespace alone falls back to the visible label, placeholder, or localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  private _size: LyraSize = 'm';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`. The Web Awesome /
    *  Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a
    *  tag rename with no attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const previous = this._size;
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment of the token row, from the library's shared vocabulary and with the same meanings as
    *  `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair behind the
    *  public fill and border hooks. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: TOKEN_INPUT_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraAppearance) {
+    const previous = this._appearance;
+    const normalized = TOKEN_INPUT_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    if (previous === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', previous);
+  }
   /** Rounds the token row's corners to a full pill, mirroring `lr-input`'s own `pill`. It changes
    *  the private defaults of both `--lr-token-input-radius` and `--lr-token-input-token-radius`, so
    *  the chips round with it. */
@@ -504,21 +506,21 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  that is longer anyway (a programmatic `value`) reports `rangeOverflow`. Unset or non-finite
    *  means no limit.
    *  @attr max-tags */
+  // numeric-guard-exempt: normalizeTagLimit() in token-input-model.ts normalizes maxTags through finiteCount().
   @property({ attribute: 'max-tags', converter: blankNumberConverter(null) }) maxTags: number | null = null;
   /** Minimum number of tokens, enforced only once at least one token exists (an empty optional list
    *  stays valid; use `required` for that). A shorter list reports `rangeUnderflow`. Unset or
    *  non-finite means no minimum.
    *  @attr min-tags */
+  // numeric-guard-exempt: normalizeTagLimit() in token-input-model.ts normalizes minTags through finiteCount().
   @property({ attribute: 'min-tags', converter: blankNumberConverter(null) }) minTags: number | null = null;
   /** `maxTags` as a whole count, or `null` while it is unset, negative or non-finite. */
   private get maxTagLimit(): number | null {
-    const value: unknown = this.maxTags;
-    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? finiteCount(Math.floor(value)) : null;
+    return normalizeTagLimit(this.maxTags);
   }
   /** `minTags` as a whole count, or `null` while it is unset, negative or non-finite. */
   private get minTagLimit(): number | null {
-    const value: unknown = this.minTags;
-    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? finiteCount(Math.floor(value)) : null;
+    return normalizeTagLimit(this.minTags);
   }
   /** Shows a button that removes every token while there is at least one and the control is neither
    *  disabled nor readonly. Same as `clearable`. */
@@ -539,17 +541,11 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    * Explicit zero mounts every token.
    * @default 200
    */
+  // numeric-guard-exempt: normalizeVisibleTokenLimit(), resolveVisibleTokenWindow(), and computePagedWindowStart() in token-input-model.ts guard maxTokensVisible through Number.isFinite and finiteCount().
   @property({ attribute: 'max-tokens-visible', converter: blankNumberConverter(null) })
   get maxTokensVisible(): number { return this.authoredTokenLimit ?? IMPLICIT_TOKEN_LIMIT; }
   set maxTokensVisible(next: number | null) {
-    let authored: number | null = null;
-    if (typeof next === 'number' && Number.isFinite(next)) {
-      if (next === 0) authored = 0;
-      else if (next > 0) {
-        const truncated = Math.trunc(next);
-        authored = truncated >= 1 ? truncated : null;
-      }
-    }
+    const authored = normalizeVisibleTokenLimit(next);
     if (this.authoredTokenLimit === authored) return;
     const previous = this.maxTokensVisible;
     this.authoredTokenLimit = authored;
@@ -558,13 +554,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
 
   private tokenIndices = new WeakMap<Element, number>();
   private tokenIndicesDirty = false;
-  private renderedTokenEntries: readonly { token: string; index: number; key: string }[] = [];
-  private visibleEntriesCache?: {
-    entries: readonly { token: string; index: number; key: string }[];
-    start: number;
-    limit: number;
-    result: readonly { token: string; index: number; key: string }[];
-  };
+  private renderedTokenEntries: readonly TokenEntry[] = [];
+  private visibleEntriesCache?: TokenWindowCache;
   private tokenElement(index: number): HTMLElement | undefined {
     const start = this.renderedTokenEntries[0]?.index ?? 0;
     const candidate = this.tagsEl?.children[index - start] as HTMLElement | undefined;
@@ -582,35 +573,27 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
   }
   private tokenEntriesFor?: readonly string[];
-  private tokenEntries: Array<{ token: string; index: number; key: string }> = [];
+  private tokenEntries: TokenEntry[] = [];
   private renderedTokenValues: readonly string[] = [];
   /** First index of the mounted window. It holds while the focus or edit anchor stays inside the
    *  window, so a token in the overlap of the clamped last window does not snap back to its page. */
   private windowStart = 0;
-  private get visibleTokenEntries() {
+  private get visibleTokenEntries(): readonly TokenEntry[] {
     if (this.tokenEntriesFor !== this.value) {
       this.tokenEntriesFor = this.value;
-      const occurrences = new Map<string, number>();
-      this.tokenEntries = this.value.map((token, index) => {
-        const count = occurrences.get(token) ?? 0;
-        occurrences.set(token, count + 1);
-        return { token, index, key: `${token.length}:${token}:${count}` };
-      });
+      this.tokenEntries = buildTokenEntries(this.value);
     }
-    const limit = finiteCount(this.maxTokensVisible);
-    if (!limit || this.tokenEntries.length <= limit) return this.tokenEntries;
     const anchor = this.editingIndex >= 0 ? this.editingIndex : this.activeTokenIndex;
-    const lastStart = this.tokenEntries.length - limit;
-    let start = Math.min(this.windowStart, lastStart);
-    if (anchor < start || anchor >= start + limit) start = Math.min(Math.floor(anchor / limit) * limit, lastStart);
-    this.windowStart = start;
-    const cached = this.visibleEntriesCache;
-    if (cached && cached.entries === this.tokenEntries && cached.start === start && cached.limit === limit) {
-      return cached.result;
-    }
-    const result = this.tokenEntries.slice(start, start + limit);
-    this.visibleEntriesCache = { entries: this.tokenEntries, start, limit, result };
-    return result;
+    const resolved = resolveVisibleTokenWindow(
+      this.tokenEntries,
+      this.maxTokensVisible,
+      anchor,
+      this.windowStart,
+      this.visibleEntriesCache,
+    );
+    this.windowStart = resolved.windowStart;
+    this.visibleEntriesCache = resolved.cache;
+    return resolved.entries;
   }
 
   private onPagePointerDown(event: PointerEvent): void {
@@ -625,13 +608,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.commitEdit(false);
       if (this.editingIndex >= 0 || !this.isConnected || isLiveDisabled(this)) return;
     }
-    const limit = finiteCount(this.maxTokensVisible);
-    if (!limit) return;
-    // Move to the nearest page start beyond the first
-    // visible token, including from a clamped window.
     const start = this.visibleTokenEntries[0]?.index ?? 0;
-    const index = (direction > 0 ? Math.floor(start / limit) + 1 : Math.ceil(start / limit) - 1) * limit;
-    if (index < 0 || index >= this.value.length) return;
+    const index = computePagedWindowStart(start, this.value.length, this.maxTokensVisible, direction);
+    if (index === null) return;
     this.rovingIndex = index;
     this.windowStart = index;
     this.requestUpdate();
@@ -1067,21 +1046,15 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   }
   private addDraft(): void {
     if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
-    const candidates = splitDelimited(this.draft, this.delimiter);
-    const capacity = this.tokenCapacity;
-    const seen = this.allowDuplicates ? null : new Set(this.value);
-    let added: string[] = [];
-    const overflow: string[] = [];
-    for (const candidate of candidates) {
-      const token = candidate.trim();
-      if (!token || seen?.has(token)) continue;
-      if (added.length >= capacity) {
-        overflow.push(token);
-        continue;
-      }
-      seen?.add(token);
-      added.push(token);
-    }
+    const partitioned = partitionDraftCandidates(
+      this.draft,
+      this.delimiter,
+      this.value,
+      this.allowDuplicates,
+      this.tokenCapacity,
+    );
+    let added = partitioned.added;
+    const overflow = partitioned.overflow;
     // At the `max-tags` limit nothing commits and the text stays put for the user to correct.
     if (added.length === 0 && overflow.length > 0) return;
     // Through the accessor, so the native text follows before this task's next range edit.
@@ -1106,21 +1079,14 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
 
     // Creation and add-request listeners can change the list or its constraints.
-    const live = [...this.value];
-    const liveSeen = this.allowDuplicates ? null : new Set(live);
-    const max = this.maxTagLimit;
-    const rejected: string[] = [];
-    for (const token of added) {
-      if (liveSeen?.has(token)) continue;
-      if (max !== null && live.length >= max) {
-        rejected.push(token);
-        continue;
-      }
-      liveSeen?.add(token);
-      live.push(token);
-    }
-    if (live.length > this.value.length) this.updateValue(live);
+    const { live, rejected } = filterLiveAddedTokens(
+      added,
+      this.value,
+      this.allowDuplicates,
+      this.maxTagLimit,
+    );
     this.inputValue = [...rejected, ...overflow].join(Array.from(this.delimiter || ',')[0]);
+    if (live.length > this.value.length) this.updateValue(live);
   }
 
   /** Removes every token the `lr-token-remove-request` listeners do not protect. */
@@ -1133,20 +1099,29 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     const retainsFocus = captureFocusContinuity(this);
     const before = this.value;
-    const kept = before.filter((token, index) =>
-      this.emit('lr-token-remove-request', { value: token, index }, { cancelable: true }).defaultPrevented
-    );
-    if (this.value !== before || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
+    const kept: string[] = [];
+    for (let index = 0; index < before.length; index++) {
+      const token = before[index]!;
+      const prevented = this.emit(
+        'lr-token-remove-request',
+        { value: token, index },
+        { cancelable: true },
+      ).defaultPrevented;
+      if (this.value !== before || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
+      if (prevented) kept.push(token);
+    }
     if (kept.length < before.length) {
       this.editingIndex = -1;
       this.editDraft = '';
       this.rovingIndex = 0;
       this.inputValue = '';
       this.updateValue(kept);
-      this.emit('lr-clear', null);
+      if (this.isConnected && !isLiveDisabled(this)) this.emit('lr-clear', null);
     }
     // A fully vetoed clear leaves an open inline editor in place; moving focus would commit it.
-    if (retainsFocus() && this.editingIndex < 0) this.inputEl?.focus();
+    if (this.isConnected && !isLiveDisabled(this) && retainsFocus() && this.editingIndex < 0) {
+      this.inputEl?.focus();
+    }
   }
 
   /** Clears lifecycle-only editing state before focus teardown can turn a blur into a commit. */
@@ -1526,18 +1501,12 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
   }
   private renderRemoveButton(token: string): TemplateResult {
-    return html`<button
-      part="remove tag__remove-button tag__remove-button__button"
-      type="button"
-      aria-label=${this.localize('removeWithContext', undefined, {
-        label: token,
-      })}
-      ?disabled=${this.effectiveDisabled}
-      aria-disabled=${this.readonly ? 'true' : nothing}
-      @mousedown=${this.onRemoveMouseDown}
-    >
-      ${closeIcon()}
-    </button>`;
+    return renderTokenRemoveButton({
+      label: this.localize('removeWithContext', undefined, { label: token }),
+      disabled: this.effectiveDisabled,
+      readonly: this.readonly,
+      onMouseDown: this.onRemoveMouseDown,
+    });
   }
   private onPreviousPageClick = (event: MouseEvent): void => {
     this.pageTokens(event.currentTarget as HTMLButtonElement, -1);
@@ -1553,48 +1522,28 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.clearTokens();
   };
   private renderEditableToken(token: string, index: number): TemplateResult {
-    if (this.editingIndex === index) {
-      return html`<span part="token tag"
-        ><input
-          part="token-editor"
-          dir=${this.editDraft ? 'auto' : nothing}
-          .value=${live(this.editDraft)}
-          aria-label=${this.localize('tokenInputEditWithContext', undefined, {
-            label: token,
-          })}
-          ?disabled=${this.effectiveDisabled}
-          ?readonly=${this.readonly}
-          autocomplete=${this.autocomplete || nothing}
-          inputmode=${this.inputMode || nothing}
-          enterkeyhint=${this.enterKeyHint || nothing}
-          spellcheck=${this.spellcheck}
-          autocapitalize=${this.autocapitalize || nothing}
-          autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
-          @input=${this.onEditInput}
-          @change=${this.stopInternalChange}
-          @keydown=${this.onEditKeyDown}
-          @focus=${this.onEditFocus}
-          @blur=${this.onEditBlur}
-        />${this.renderRemoveButton(token)}</span
-      >`;
-    }
-    return html`<span part="token tag"
-      ><span
-        part="token-label tag__content"
-        role="button"
-        tabindex=${this.effectiveDisabled
-          ? nothing
-          : index === this.activeTokenIndex
-          ? 0
-          : -1}
-        aria-disabled=${String(this.effectiveDisabled || this.readonly)}
-        aria-label=${this.localize('tokenInputEditWithContext', undefined, {
-          label: token,
-        })}
-
-        >${token}</span
-      >${this.renderRemoveButton(token)}</span
-    >`;
+    return renderEditableTokenItem({
+      token,
+      index,
+      isEditing: this.editingIndex === index,
+      editDraft: this.editDraft,
+      isActiveTabStop: index === this.activeTokenIndex,
+      disabled: this.effectiveDisabled,
+      readonly: this.readonly,
+      editLabel: this.localize('tokenInputEditWithContext', undefined, { label: token }),
+      removeButton: this.renderRemoveButton(token),
+      autocomplete: this.autocomplete,
+      inputMode: this.inputMode,
+      enterKeyHint: this.enterKeyHint,
+      spellcheck: this.spellcheck,
+      autocapitalize: this.autocapitalize,
+      autocorrectAttr: nativeAutocorrectAttribute(this, this.autocorrect),
+      onEditInput: this.onEditInput,
+      onStopChange: this.stopInternalChange,
+      onEditKeyDown: this.onEditKeyDown,
+      onEditFocus: this.onEditFocus,
+      onEditBlur: this.onEditBlur,
+    });
   }
   override render(): TemplateResult {
     const entries = this.visibleTokenEntries;
@@ -1656,63 +1605,52 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           () => {
             this.renderedTokenEntries = entries;
             this.tokenIndicesDirty = true;
-            return repeat(entries, entry => entry.key, ({ token, index }) =>
+            return repeat(entries, (entry) => entry.key, ({ token, index }) =>
               this.editable
                 ? this.renderEditableToken(token, index)
-                : html`<span part="token tag"
-                    ><span part="tag__content">${token}</span>${this.renderRemoveButton(token)}</span
-                  >`
+                : renderStaticTokenItem(token, this.renderRemoveButton(token))
             );
           },
         )}</span>
-        ${overflow > 0 ? html`
-          <span part="token-overflow">${this.localize('selectSelectedOverflow', undefined, { n: this.formatLocaleNumber(overflow) })}</span>
-          <button part="previous-page" type="button" ?disabled=${this.effectiveDisabled}
-            aria-disabled=${String(this.effectiveDisabled || entries[0]!.index === 0)}
-            @pointerdown=${this.onPagePointerDown}
-            @click=${this.onPreviousPageClick}>${this.localize('previous')}</button>
-          <button part="next-page" type="button" ?disabled=${this.effectiveDisabled}
-            aria-disabled=${String(this.effectiveDisabled || entries[entries.length - 1]!.index === this.value.length - 1)}
-            @pointerdown=${this.onPagePointerDown}
-            @click=${this.onNextPageClick}>${this.localize('next')}</button>
-        ` : nothing}
-        <input
-          id="input"
-          part="input"
-          dir=${this.draft ? 'auto' : nothing}
-          .value=${live(this.draft)}
-          placeholder=${this.placeholder}
-          ?disabled=${this.effectiveDisabled}
-          ?readonly=${this.readonly}
-          autocomplete=${this.autocomplete || nothing}
-          inputmode=${this.inputMode || nothing}
-          enterkeyhint=${this.enterKeyHint || nothing}
-          spellcheck=${this.spellcheck}
-          autocapitalize=${this.autocapitalize || nothing}
-          autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
-          aria-label=${name}
-          aria-labelledby=${labelledBy}
-          aria-describedby=${describedBy ?? nothing}
-          aria-required=${this.required ? 'true' : 'false'}
-          aria-invalid=${hasError || (!this.barredFromValidation && this.touched && !this.internals.validity.valid)
-            ? 'true'
-            : 'false'}
-          @input=${this.onInput}
-          @change=${this.stopInternalChange}
-          @keydown=${this.onKeyDown}
-          @blur=${this.onBlur}
-          @focus=${this.onFocus}
-        />
+        ${overflow > 0
+          ? renderTokenOverflowControls({
+              overflowLabel: this.localize('selectSelectedOverflow', undefined, {
+                n: this.formatLocaleNumber(overflow),
+              }),
+              previousLabel: this.localize('previous'),
+              nextLabel: this.localize('next'),
+              disabled: this.effectiveDisabled,
+              atStart: entries[0]!.index === 0,
+              atEnd: entries[entries.length - 1]!.index === this.value.length - 1,
+              onPointerDown: this.onPagePointerDown,
+              onPrevious: this.onPreviousPageClick,
+              onNext: this.onNextPageClick,
+            })
+          : nothing}
+        ${renderTokenDraftInput({
+          draft: this.draft,
+          placeholder: this.placeholder,
+          disabled: this.effectiveDisabled,
+          readonly: this.readonly,
+          required: this.required,
+          invalid: hasError || (!this.barredFromValidation && this.touched && !this.internals.validity.valid),
+          autocomplete: this.autocomplete,
+          inputMode: this.inputMode,
+          enterKeyHint: this.enterKeyHint,
+          spellcheck: this.spellcheck,
+          autocapitalize: this.autocapitalize,
+          autocorrectAttr: nativeAutocorrectAttribute(this, this.autocorrect),
+          ariaLabel: name,
+          ariaLabelledBy: labelledBy,
+          ariaDescribedBy: describedBy,
+          onInput: this.onInput,
+          onStopChange: this.stopInternalChange,
+          onKeyDown: this.onKeyDown,
+          onBlur: this.onBlur,
+          onFocus: this.onFocus,
+        })}
         ${showClear
-          ? html`<span class="clear-action"><button
-              part="clear-button"
-              type="button"
-              aria-label=${this.localize('clear')}
-              @mousedown=${this.onClearMouseDown}
-              @click=${this.onClearClick}
-            >
-              <span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span>
-            </button></span>`
+          ? renderTokenClearButton(this.localize('clear'), this.onClearMouseDown, this.onClearClick)
           : nothing}
         <span part="end" ?hidden=${!this.slotPresence.has('end')}
           ><slot name="end"></slot

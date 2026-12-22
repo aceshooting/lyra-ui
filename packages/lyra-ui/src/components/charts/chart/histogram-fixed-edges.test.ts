@@ -48,7 +48,7 @@ for (const renderer of ['builtin', 'chartjs'] as const) {
 
 it('rejects malformed or over-budget boundaries and recovers on replacement', async () => {
   const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" .values=${[1]}></lr-histogram>`);
-  for (const edges of [[], [0], [0, 0], [2, 1], [0, Infinity], [NaN, 1], Array.from({ length: 1002 }, (_, i) => i)]) {
+  for (const edges of [[], [0], [0, 0], [2, 1], [0, Infinity, 10], [-Infinity, Infinity], [Infinity, 10], [0, -Infinity], [NaN, 1], Array.from({ length: 1002 }, (_, i) => i)]) {
     el.binEdges = edges;
     await el.updateComplete;
     expect(binnedBuckets(el)).to.deep.equal([]);
@@ -85,4 +85,79 @@ it('shows fractional fixed thresholds even when the intervals are wide', async (
   expect(el.labels[0]).to.include('0.125');
   expect(el.labels[0]).to.include('20.125');
   expect(el.labels[1]).to.include('60.125');
+});
+
+it('supports upper-inclusive bin-closure="right" on automatic, explicit, and categorized bins', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en" bins="2"></lr-histogram>`);
+  el.values = [0, 5, 10];
+  await el.updateComplete;
+  expect(el.binClosure).to.equal('left');
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 2]);
+
+  el.binClosure = 'right';
+  await el.updateComplete;
+  expect(el.getAttribute('bin-closure')).to.equal('right');
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([2, 1]);
+
+  el.binEdges = [0, 10, 20];
+  el.values = [0, 10, 20];
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([2, 1]);
+
+  el.samples = [
+    { value: 10, category: 'A' },
+    { value: 15, category: 'B' },
+  ];
+  await el.updateComplete;
+  expect(el.datasets.map(s => s.data)).to.deep.equal([[1, 0], [0, 1]]);
+});
+
+it('accepts -Infinity and +Infinity outer binEdges and formats open-ended labels', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en"></lr-histogram>`);
+  el.binEdges = [-Infinity, 0, 10, Infinity];
+  el.values = [-50, 0, 5, 10, 999];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 2, 2]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[2]).to.equal('≥ 10');
+
+  el.binClosure = 'right';
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([2, 2, 1]);
+  expect(el.labels[0]).to.equal('≤ 0');
+  expect(el.labels[2]).to.equal('> 10');
+});
+
+it('renders open-ended underflow and overflow tail bars when with-tail-bins is enabled', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en"></lr-histogram>`);
+  el.binEdges = [0, 10, 20];
+  el.values = [-5, 5, 15, 25, 30];
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 1]);
+
+  el.withTailBins = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('with-tail-bins')).to.equal(true);
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 1, 1, 2]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[3]).to.equal('> 20');
+
+  el.distribution = {
+    revision: 2,
+    counts: { sourceCount: 10, validCount: 10, invalidCount: 0 },
+    domain: { min: -4, max: 35 },
+    edges: [0, 10, 20],
+    binCounts: [3, 4],
+    belowCount: 1,
+    aboveCount: 2,
+  };
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 3, 4, 2]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[3]).to.equal('> 20');
+
+  el.withTailBins = false;
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([3, 4]);
 });

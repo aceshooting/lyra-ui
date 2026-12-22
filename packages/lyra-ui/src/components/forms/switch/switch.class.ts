@@ -12,7 +12,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './switch.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -208,10 +208,8 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     return [currentValidityValidator('required', 'disabled', 'checked', 'value')];
   }
   static override styles = [LyraElement.styles, sizes, styles];
-  static override properties = {
-    size: { reflect: true },
-  };
 
+  private _size: LyraSize = 'm';
   /**
    * Control size, on the library's shared ladder. Accepts both spellings of every tier —
    * `2xs`/`xs`/`s`/`m`/`l`/`xl` and Web Awesome's `small`/`medium`/`large` — so migrating either way
@@ -219,8 +217,17 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
    * `<lr-input>`/`<lr-select>`/`<lr-button>` use, so controls of one `size` line up in a row. The
    * slotted label keeps the library's standard control-label type size at every tier; restyle it
    * through `::part(label)` if you want it to track the control.
+   * @default 'm'
    */
-  size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Hint text below the switch. Unset: no hint chrome renders. */
   @property() hint = '';

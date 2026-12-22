@@ -42,7 +42,9 @@ import type {
   LyraMapFitBoundsOptions,
   LyraMapViewChangeSource,
   LyraMapPoint,
+  LyraMapVisibleBoundsOptions,
 } from './map-types.js';
+import { DEFAULT_ZOOM_LIMITS, type MapHashIssue } from './map-view-state.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 /** A validated `fitBounds()` request, ready for the peer. */
@@ -211,7 +213,7 @@ export class MapCameraController {
   hashRuntimeFailed = false;
   #applyingHash = false;
 
-  #pendingHashIssue?: MapHost['hashIssue'];
+  #pendingHashIssue?: MapHashIssue;
 
   /** Whether `hash` asks for URL ownership; only these values need the ownership runtime. */
   hashRequested(): boolean {
@@ -894,5 +896,47 @@ export class MapCameraController {
     } finally {
       this.writing = previous;
     }
+  }
+
+  /** Whether either zoom limit is set to a usable value, so construction forwards them. */
+  get zoomLimitsRequested(): boolean {
+    return [this.host.minZoom, this.host.maxZoom].some((value) => typeof value === 'number' && Number.isFinite(value));
+  }
+
+  /** `[min, max]` zoom limits, normalized into `[0, 24]`; an inverted explicit pair is ignored. */
+  get zoomLimits(): readonly [number, number] {
+    const explicit = (value: unknown): number | undefined =>
+      typeof value === 'number' && Number.isFinite(value) ? finiteRange(value, 0, 0, 24) : undefined;
+    const min = explicit(this.host.minZoom);
+    const max = explicit(this.host.maxZoom);
+    if (min !== undefined && max !== undefined && min > max) {
+      if (DEV_DIAGNOSTICS) {
+        devWarnOnce(
+          'lyra-map-zoom-limits-inverted',
+          `<${this.host.localName}>: minZoom ${min} exceeds maxZoom ${max}; both limits are ignored.`,
+        );
+      }
+      return DEFAULT_ZOOM_LIMITS;
+    }
+    const lower = min ?? 0;
+    return [lower, max ?? Math.max(22, lower)];
+  }
+
+  /** `zoom` normalized into the active zoom limits. */
+  get safeZoom(): number {
+    const [min, max] = this.zoomLimits;
+    return finiteRange(this.host.zoom, 2, min, max);
+  }
+
+  /** Synchronously reads the current visible box as frozen `[[west, south], [east, north]]`. */
+  getVisibleBounds(options?: LyraMapVisibleBoundsOptions): LyraMapBounds | null {
+    const map = this.session.map;
+    let padded = true;
+    try {
+      padded = options?.padded !== false;
+    } catch {
+      /* An unreadable option keeps the default. */
+    }
+    return map ? this.readVisibleBounds(map, padded) ?? null : null;
   }
 }

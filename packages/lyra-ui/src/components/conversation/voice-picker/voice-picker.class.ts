@@ -9,7 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
 import { emitPopupEvent } from '../../../internal/popup-controller.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
@@ -222,8 +222,8 @@ export interface LyraVoicePickerEventMap {
  *   `-trigger-min-height`, and the preview action follows whichever of the two is in play.
  * @cssprop [--lr-voice-picker-gap=var(--lr-space-xs)] - Gap between the field and preview action,
  *   and between trigger, combobox, and option children.
- * @cssprop [--lr-voice-picker-radius=var(--lr-form-control-radius)] - Trigger, combobox, listbox,
- *   option, and preview-action corner radius.
+ * @cssprop [--lr-voice-picker-radius=var(--lr-form-control-radius)] - Trigger, combobox,
+ *   option, and preview-action corner radius. The listbox popup reads `--lr-overlay-radius` instead.
  * @cssprop [--lr-voice-picker-preview-active-border-color=var(--lr-color-brand)] - Active preview border.
  * @cssprop [--lr-voice-picker-preview-active-color=var(--lr-color-brand)] - Active preview icon.
  * @cssprop [--lr-voice-picker-trigger-border-color=var(--lr-color-border)] - Resting trigger/combobox border color, independent of the open-state color below. The adjacent `[part='preview-button']` reads it too.
@@ -267,10 +267,7 @@ export interface LyraVoicePickerEventMap {
  * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared floating-surface edge colour, on
  * the listbox. Unlike a floating panel's decorative edge, it defaults to
  * the control tier: this popup belongs to the control it opens from.
- * @cssprop --lr-overlay-radius - Shared floating-surface corner radius, read by the listbox only as
- * the middle arm of `--lr-voice-picker-radius`, which still wins when set. Left unset, the listbox keeps
- * this component's own radius default instead of the overlay family's `var(--lr-radius-container)`,
- * so it keeps matching the trigger.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-voice-picker-radius` and `pill`.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored surface.
  * @cssprop --lr-voice-picker-expand-size - Decorative expand-icon box size, capped by the shared icon target size.
  * @cssprop --lr-voice-picker-font-size - Trigger text size, defaulting to the selected component size.
@@ -344,9 +341,20 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   set open(next: boolean) {
     this.catalogPicker.setOpen(next);
   }
+  private _size: LyraSize = 'm';
   /** Visual size on the shared six-tier control ladder. `small`/`medium`/`large` alias
    *  `s`/`m`/`l`; the preview action keeps the shared --lr-icon-button-size minimum hit area. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   protected readonly idPrefix = 'voice-picker';
   private get activeIndex(): number { return this.catalogPicker.activeIndex; }
@@ -505,6 +513,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
 
   constructor() {
     super();
+    this.requestUpdate('size', undefined);
     new InputLimitAnnouncement(this, {
       limited: () => this.inputLimited,
       announce: () => this.announcements.announcePolite(this.localize('catalogPickerInputLimit')),

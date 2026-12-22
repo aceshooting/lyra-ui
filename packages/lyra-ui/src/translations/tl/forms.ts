@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Buksan ang kalendaryo',
-  item: 'bagay',
   comboboxLoadError: 'Hindi ma-load ang mga opsyon.',
   comboboxRichContentUnavailable: 'Hindi available ang naka-format na nilalaman ng opsyon. Ipinapakita ang mga simpleng label.',
   comboboxSelectedOverflow: '+{n} pa',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Teksto',
   comboboxOverflow: '+{n} pa — pinuhin ang iyong paghahanap',
   comboboxRequired: 'Pumili ng opsyon.',
-  comboboxCreate: 'Gumawa ng {value}',
   comboboxLabel: 'Kahon ng pagpipilian',
   previousMonth: 'Nakaraang buwan',
   nextMonth: 'Susunod na buwan',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Minimum na value: {min}.',
   inputMaximum: 'Maximum na value: {max}.',
   inputStepMismatch: 'Pagitan ng mga value: {step}.',
-  inputPatternMismatch: 'Gamitin ang hinihinging format.',
   inputPatternHint: 'Gamitin ang hinihinging format: {title}',
   showPassword: 'Ipakita ang password',
   hidePassword: 'Itago ang password',

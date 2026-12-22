@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktiivinen sovellus',
   mcpAppUnavailable: 'Tätä interaktiivista sovellusta ei voitu ladata.',
   mcpAppLoading: 'Ladataan interaktiivista sovellusta…',
-  taskListLabel: 'Tehtävät',
   taskListCompletedOfTotal: '{completed}/{total} valmiina',
   taskListStepStartedAnnounce: 'Vaihe aloitettu: {label}',
   taskListStepCompletedAnnounce: 'Vaihe valmis: {label}',

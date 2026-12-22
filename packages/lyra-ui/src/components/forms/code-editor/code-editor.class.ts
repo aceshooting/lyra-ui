@@ -1,10 +1,15 @@
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { getOwnDataDescriptor, projectFrozenRows } from '../../../internal/data-descriptors.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, NativeTextSync, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, svg, type TemplateResult, type PropertyValues, type SVGTemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader } from '../../../internal/shiki/core.js';
 import type { CodeEditorHighlighter } from './code-editor-highlight.js';
@@ -25,14 +30,29 @@ import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { styles } from './code-editor.styles.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
-import type { LyraAppearance, LyraLabelDisplay, LyraSize, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraSize,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import {
   autocorrectConverter,
   blankNumberConverter,
+  literalSetConverter,
   normalizeAutocorrect,
 } from '../../../internal/converters.js';
-import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import {
+  lengthLimitConverter,
+  lengthValidityFlags,
+  lengthValidityMessage,
+  normalizeLengthLimit,
+} from '../../../internal/length-constraints.js';
 import {
   dispatchNativeInputEvent,
   relayNativeEvent,
@@ -40,7 +60,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeEditorLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCodeEditorEventMap {
@@ -54,8 +74,86 @@ export interface LyraCodeEditorEventMap {
 }
 export type LyraCodeEditorResize = LyraTextResize;
 export type LyraCodeEditorWrap = LyraTextWrap;
+/** Severity tier of an inline code-editor diagnostic. */
+export type CodeEditorDiagnosticSeverity = 'error' | 'warning' | 'info';
+/** One line-scoped diagnostic rendered in the gutter and accessible diagnostic list. */
+export interface CodeEditorDiagnostic {
+  /** 1-based line number the diagnostic annotates. */
+  readonly line: number;
+  /** Severity tier controlling visual and semantic treatment. */
+  readonly severity: CodeEditorDiagnosticSeverity;
+  /** Human-readable diagnostic explanation. */
+  readonly message: string;
+}
 class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
 type CodeEditorHighlightRuntime = typeof import('./code-editor-highlight.js');
+
+const CODE_EDITOR_RESIZE = literalSetConverter<LyraCodeEditorResize>(
+  ['none', 'vertical', 'horizontal', 'both', 'auto'],
+  'both',
+);
+const CODE_EDITOR_APPEARANCE = appearanceConverter('outlined');
+const EMPTY_DIAGNOSTICS: readonly CodeEditorDiagnostic[] = Object.freeze([]);
+const MAX_RENDERED_DIAGNOSTICS = 50;
+const SEVERITY_RANK: Readonly<Record<CodeEditorDiagnosticSeverity, number>> = {
+  info: 1,
+  warning: 2,
+  error: 3,
+};
+
+function normalizeDiagnostic(entry: unknown): CodeEditorDiagnostic | undefined {
+  if (!isSafeNonArrayObject(entry)) return undefined;
+  const lineDesc = getOwnDataDescriptor(entry, 'line');
+  const sevDesc = getOwnDataDescriptor(entry, 'severity');
+  const msgDesc = getOwnDataDescriptor(entry, 'message');
+  if (typeof lineDesc !== 'object' || typeof sevDesc !== 'object' || typeof msgDesc !== 'object') return undefined;
+  const rawLine = lineDesc.value;
+  if (typeof rawLine !== 'number' || !Number.isFinite(rawLine) || !Number.isInteger(rawLine) || rawLine < 1) {
+    return undefined;
+  }
+  const severity = sevDesc.value;
+  if (severity !== 'error' && severity !== 'warning' && severity !== 'info') return undefined;
+  if (typeof msgDesc.value !== 'string') return undefined;
+  const message = msgDesc.value.trim();
+  if (!message) return undefined;
+  return Object.freeze({ line: rawLine, severity, message });
+}
+
+interface LineDiagnosticSummary {
+  readonly severity: CodeEditorDiagnosticSeverity;
+  readonly tooltip: string;
+}
+
+function indexDiagnosticsByLine(
+  diagnostics: readonly CodeEditorDiagnostic[],
+): ReadonlyMap<number, LineDiagnosticSummary> {
+  if (diagnostics.length === 0) return new Map();
+  const grouped = new Map<number, { severity: CodeEditorDiagnosticSeverity; messages: string[] }>();
+  for (const item of diagnostics) {
+    const existing = grouped.get(item.line);
+    if (!existing) {
+      grouped.set(item.line, { severity: item.severity, messages: [item.message] });
+    } else {
+      if (SEVERITY_RANK[item.severity] > SEVERITY_RANK[existing.severity]) existing.severity = item.severity;
+      existing.messages.push(item.message);
+    }
+  }
+  const result = new Map<number, LineDiagnosticSummary>();
+  for (const [line, entry] of grouped) {
+    result.set(line, { severity: entry.severity, tooltip: entry.messages.join('\n') });
+  }
+  return result;
+}
+
+function diagnosticGlyph(severity: CodeEditorDiagnosticSeverity): SVGTemplateResult {
+  if (severity === 'error') {
+    return svg`<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5"></path></svg>`;
+  }
+  if (severity === 'warning') {
+    return svg`<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 2.25L14 13.25H2L8 2.25Z"></path><path d="M8 6.25v3.25"></path><circle cx="8" cy="11.5" r="0.6" fill="currentColor"></circle></svg>`;
+  }
+  return svg`<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 7v4"></path><circle cx="8" cy="4.75" r="0.6" fill="currentColor"></circle></svg>`;
+}
 
 /** Unwrapped block offset of a zero-based logical line in the gutter. */
 const gutterLineOffset = (index: number): string =>
@@ -133,6 +231,17 @@ const gutterLineOffset = (index: number): string =>
  * @csspart label - Alias of `form-control-label`.
  * @csspart editor - Editor frame and the component's only scrollport.
  * @csspart gutter - Line-number gutter.
+ * @csspart diagnostic-marker - Gutter severity marker on a line carrying diagnostics.
+ * @csspart diagnostic-marker-error - Gutter severity marker when the line carries an error.
+ * @csspart diagnostic-marker-warning - Gutter severity marker when the line's highest severity is warning.
+ * @csspart diagnostic-marker-info - Gutter severity marker when the line's highest severity is info.
+ * @csspart diagnostics - Accessible list of active line diagnostics rendered below the editor.
+ * @csspart diagnostic - One diagnostic entry row.
+ * @csspart diagnostic-error - Diagnostic entry row with severity `'error'`.
+ * @csspart diagnostic-warning - Diagnostic entry row with severity `'warning'`.
+ * @csspart diagnostic-info - Diagnostic entry row with severity `'info'`.
+ * @csspart diagnostic-line - 1-based line number badge inside a diagnostic row.
+ * @csspart diagnostic-message - Diagnostic message text inside a diagnostic row.
  * @csspart textarea - Native textarea.
  * @csspart hint - Supporting text.
  * @csspart error - Validation message.
@@ -201,11 +310,12 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    statusError: LYRA_DEFAULT_statusError,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, sizes, styles];
+  static override styles = [LyraElement.styles, sizes, srOnly, styles];
   /** Language identifier exposed as a reflected host styling hook; `null` or `undefined` means no language. */
   @property({ reflect: true, useDefault: true }) language = '';
   /** Paints `language` tokens through the optional `shiki` peer behind the native textarea.
@@ -222,6 +332,25 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   /** Omits the line-number gutter. */
   @property({ type: Boolean, reflect: true, attribute: 'without-line-numbers' })
   withoutLineNumbers = false;
+
+  private _diagnostics: readonly CodeEditorDiagnostic[] = EMPTY_DIAGNOSTICS;
+  private diagnosticsByLine: ReadonlyMap<number, LineDiagnosticSummary> = new Map();
+  private hasMeasuredGutter = false;
+  /** Line-scoped diagnostics rendered as gutter severity markers and an accessible diagnostic list
+   *  associated with the textarea via `aria-describedby`. Entries with non-integer/out-of-range
+   *  lines, unsupported severities, or blank messages are ignored.
+   * @default [] */
+  @property({ attribute: false })
+  get diagnostics(): readonly CodeEditorDiagnostic[] {
+    return this._diagnostics;
+  }
+  set diagnostics(next: readonly CodeEditorDiagnostic[] | null | undefined) {
+    const old = this._diagnostics;
+    const normalized = projectFrozenRows(next, normalizeDiagnostic, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_DIAGNOSTICS);
+    this._diagnostics = normalized;
+    this.diagnosticsByLine = indexDiagnosticsByLine(normalized);
+    this.requestUpdate('diagnostics', old);
+  }
 
   private _tabSize = 2;
   private tabSizeAssigned = false;
@@ -265,7 +394,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -273,7 +403,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting instructions shown below the editor. */
   @property() hint = '';
   /** Error shown below the editor and associated with its text field. */
@@ -352,18 +483,18 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   /** Native CSS `resize` behavior. `auto` grows to content and scrolls at a consumer-supplied
    *  `max-block-size`; leaving `auto` clears that mode's inline size/overflow state. An invalid
    *  runtime value falls back to `'both'`. */
-  @property({ reflect: true, useDefault: true }) resize: LyraCodeEditorResize =
-    'both';
+  @property({ reflect: true, useDefault: true, converter: CODE_EDITOR_RESIZE })
+  resize: LyraCodeEditorResize = 'both';
   /** Visual size on the library's one control ladder, shared with `<lr-textarea>`/`<lr-input>`/
    *  `<lr-select>`. Accepts both the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's
    *  `'small'`/`'medium'`/`'large'` spellings of `s`/`m`/`l`; the two render identically. Governs
    *  the gutter's and textarea's padding and font size, plus the editor frame's minimum block
    *  size. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Visual treatment of the editor frame, from the library's shared vocabulary and with the same meanings as
    *  `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair behind the
    *  public fill and border hooks. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: CODE_EDITOR_APPEARANCE }) appearance: LyraAppearance = 'outlined';
   private wrapValue: LyraCodeEditorWrap = 'off';
   /** Native textarea `wrap` mode: `soft` or `hard` (hard also wraps the submitted value); any other value becomes `off`.
    * @default 'off' */
@@ -930,8 +1061,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     if (needsFit) this.fitToContent();
     this.observeTextGeometry();
     // Batch all geometry reads ahead of style and scroll writes so one update causes one layout pass.
-    const gutterPlan = this.readGutterGeometry();
-    const caretDelta = changed.has('caretOffset') || changed.has('value')
+    // On an initial single-line empty mount, defer gutter height measurement to the already-attached
+    // ResizeObserver instead of forcing synchronous layout on every mount.
+    const skipInitialEmptyGutter = !this.hasMeasuredGutter && this.value === '' && !this.wrapsText;
+    const gutterPlan = skipInitialEmptyGutter ? null : this.readGutterGeometry();
+    if (gutterPlan) this.hasMeasuredGutter = true;
+    const isFocused = Boolean(this.textarea) && shadowFocusTarget(this) === this.textarea;
+    const caretDelta = isFocused && (changed.has('caretOffset') || changed.has('value'))
       ? this.readCaretScrollDelta()
       : null;
     const scrollLeft = !caretDelta && this.editor ? finiteNumber(this.editor.scrollLeft, 0) : undefined;
@@ -964,7 +1100,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     // The host's own limits, never the rendered textarea's: those attributes trail a limit write
     // by one render, while these flags already cover every value the native ones could report.
     const length = lengthValidityFlags(this.value, this.minlength, this.maxlength);
-    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
+    this[SET_ANCHORED_VALIDITY](
+      length ?? {},
+      length
+        ? () => lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
+            this.localize(key, fallback, values))
+        : '',
+    );
   }
   private countLines(): number {
     if (this.withoutLineNumbers) return 0;
@@ -1127,12 +1269,26 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private gutterRows(lineCount: number): TemplateResult {
     const start = Math.min(this.gutterWindowStart, Math.max(0, lineCount - 1));
     const end = Math.min(lineCount, start + 200);
+    const hasDiagnostics = this.diagnosticsByLine.size > 0;
     const rows = Array.from({ length: end - start }, (_value, offset) => {
       const index = start + offset;
+      const diag = hasDiagnostics ? this.diagnosticsByLine.get(index + 1) : undefined;
       return html`<span
         class="gutter-line"
+        data-diagnostic=${diag?.severity ?? nothing}
         style=${styleMap({ insetBlockStart: gutterLineOffset(index) })}
-        >${index + 1}</span
+        >${diag
+          ? html`<span
+              part=${diag.severity === 'error'
+                ? 'diagnostic-marker diagnostic-marker-error'
+                : diag.severity === 'warning'
+                  ? 'diagnostic-marker diagnostic-marker-warning'
+                  : 'diagnostic-marker diagnostic-marker-info'}
+              data-severity=${diag.severity}
+              title=${diag.tooltip}
+              aria-hidden="true"
+            ></span>`
+          : nothing}${index + 1}</span
       >`;
     });
     return html`<span class="gutter-measure">${lineCount}</span
@@ -1143,6 +1299,30 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         })}
         >${rows}</span
       >`;
+  }
+
+  private renderDiagnostics(): TemplateResult | typeof nothing {
+    if (this._diagnostics.length === 0) return nothing;
+    const format = getNumberFormat(this.effectiveLocale);
+    const visible = this._diagnostics.slice(0, MAX_RENDERED_DIAGNOSTICS);
+    return html`<ul id="code-editor-diagnostics" part="diagnostics">
+      ${visible.map(
+        (entry) => html`<li
+          part=${entry.severity === 'error'
+            ? 'diagnostic diagnostic-error'
+            : entry.severity === 'warning'
+              ? 'diagnostic diagnostic-warning'
+              : 'diagnostic diagnostic-info'}
+          data-line=${entry.line}
+          data-severity=${entry.severity}
+        ><span class="diagnostic-icon" aria-hidden="true">${diagnosticGlyph(entry.severity)}</span><span
+          part="diagnostic-line"
+          >${format.format(entry.line)}</span
+        >${entry.severity === 'error'
+          ? html`<span class="sr-only">${this.localize('statusError')}</span>`
+          : nothing}<span part="diagnostic-message">${entry.message}</span></li>`,
+      )}
+    </ul>`;
   }
   private fitToContent(): void {
     const textarea = this.textarea;
@@ -1193,6 +1373,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       errorText: this.errorText,
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const hasDiagnostics = this._diagnostics.length > 0;
+    const textareaDescribedBy = [describedBy, hasDiagnostics ? 'code-editor-diagnostics' : ''].filter(Boolean).join(' ');
     const label = hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
     const invalid =
       hasError ||
@@ -1211,7 +1393,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         @scroll=${this.onEditorScroll}
       >
         ${!this.withoutLineNumbers
-          ? html`<div part="gutter" aria-hidden="true">${this.gutterRows(lineCount)}</div>`
+          ? html`<div part="gutter" ?data-has-diagnostics=${hasDiagnostics} aria-hidden="true">${this.gutterRows(lineCount)}</div>`
           : nothing}
         <div
           class="editor-content"
@@ -1235,9 +1417,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           <textarea
           id="textarea"
           part="textarea"
-          .value=${this.value}
+          .value=${live(this.value)}
           aria-label=${label}
-          aria-describedby=${describedBy || nothing}
+          aria-describedby=${textareaDescribedBy || nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
           placeholder=${this.placeholder}
           ?required=${this.required}
@@ -1269,6 +1451,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           ></textarea>
         </div>
       </div>
+      ${this.renderDiagnostics()}
       ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
     </div>`;
   }

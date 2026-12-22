@@ -47,10 +47,6 @@ export const styles = css`
        'animation' shorthand below expands to exactly one timing function. */
     --_lr-badge-attention-duration: var(--lr-duration-ambient, 1.8s);
     --_lr-badge-attention-easing: var(--lr-easing-emphasized, ease-in-out);
-    --_lr-badge-pulse-color: var(
-      --pulse-color,
-      color-mix(in srgb, currentColor 40%, transparent)
-    );
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
     --_lr-badge-bounce-distance: var(--lr-size-0-1875rem);
     /* The status dot reads the variant's text colour, so it matches the label beside it. */
@@ -211,6 +207,13 @@ export const styles = css`
   }
 
   /* --- attention ---------------------------------------------------------------------------- */
+  :host([pulse]:not([attention])),
+  :host([attention='pulse']) {
+    --_lr-badge-pulse-color: var(
+      --pulse-color,
+      color-mix(in srgb, currentColor 40%, transparent)
+    );
+  }
   :host([pulse]:not([attention])) [part~='base'],
   :host([attention='pulse']) [part~='base'] {
     animation: var(--_lr-motion-animation, lr-badge-pulse var(--lr-badge-attention-duration, var(--_lr-badge-attention-duration)) var(--lr-badge-attention-easing, var(--_lr-badge-attention-easing))

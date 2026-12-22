@@ -568,6 +568,16 @@ describe('lr-chart-3d theme, forced colors and motion', () => {
       await nextFrame();
       expect(outline()).to.deep.equal(['none', 'solid', 'none']);
       expect(getComputedStyle(parts(el, 'row-button')[1]!).outlineWidth).to.not.equal('0px');
+      // Non-selected interactive buttons gain hover and pressed system outlines under forced colors.
+      const row0 = parts(el, 'row-button')[0]!;
+      try {
+        await hoverUntilMatched(row0, 'row button never hovered');
+        expect(getComputedStyle(row0).outlineStyle).to.equal('solid');
+        await sendMouse({ type: 'down', button: 'left' });
+        await waitUntil(() => row0.matches(':active') && getComputedStyle(row0).outlineStyle === 'double');
+      } finally {
+        await resetMouse();
+      }
     } finally {
       await setForcedColors('none');
     }

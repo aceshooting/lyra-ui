@@ -1115,3 +1115,20 @@ it('closes the transferred port and rolls back loaded state when bootstrap posti
     close();
   }
 });
+
+it('normalizes invalid or removed protocol values to legacy', async () => {
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="bogus"></lr-mcp-app>`);
+  expect(el.protocol).to.equal('legacy');
+
+  el.protocol = 'mcp-apps';
+  await el.updateComplete;
+  expect(el.protocol).to.equal('mcp-apps');
+
+  el.removeAttribute('protocol');
+  await el.updateComplete;
+  expect(el.protocol).to.equal('legacy');
+
+  el.protocol = 'unknown' as unknown as LyraMcpApp['protocol'];
+  await el.updateComplete;
+  expect(el.protocol).to.equal('legacy');
+});

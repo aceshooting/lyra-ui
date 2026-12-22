@@ -63,10 +63,10 @@ describe('<lr-gantt> responsive', () => {
     try {
       await setReducedMotion('reduce');
       el.scrollToDate('2026-03-10');
-      expect(calls).to.deep.equal([]);
+      expect(calls).to.deep.equal(['instant']);
       await setReducedMotion('no-preference');
       el.scrollToDate('2026-03-12');
-      expect(calls).to.deep.equal(['smooth']);
+      expect(calls).to.deep.equal(['instant', 'smooth']);
     } finally {
       await setReducedMotion('no-preference');
     }

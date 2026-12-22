@@ -1,5 +1,5 @@
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { finiteRange } from '../../../internal/numbers.js';
+import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
 import { registerMapCustomLayers } from '../../../internal/map-custom-layer-attachment.js';
 import { notifyMapCanvasReady } from '../../../internal/map-canvas-ready.js';
@@ -18,6 +18,7 @@ import { readPeerCamera } from './map-fit.js';
 import { ownerWindow } from './map-paint-color.js';
 import type { LyraMapReadinessDetail, LyraMapViewChangeSource } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+import type { MapFailureReason } from './map-view-state.js';
 import { FIT_EVENT_KEY, COMMAND_EVENT_KEY, ZERO_CAMERA_PADDING } from './map-camera-controller.js';
 import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
@@ -39,11 +40,7 @@ export function supportsWebGL2(host: Element): boolean {
   }
 }
 
-export type MapFailureReason =
-  | 'missing-peer'
-  | 'style-required'
-  | 'webgl-unavailable'
-  | 'initialization-failed';
+export type { MapFailureReason };
 
 export function hasMapStyle(style: LyraMapStyleSpecification | string | undefined): boolean {
   return typeof style === 'string' ? style.trim().length > 0 : style !== undefined;
@@ -65,6 +62,10 @@ export class MapEngineConnection {
   get initializationMode(): LyraMapInitialization {
     const mode = this.host.initialization;
     return mode === 'idle' || mode === 'eager' || mode === 'interaction' ? mode : 'visible';
+  }
+  get safeInitializationDelay(): number | undefined {
+    const delay = this.host.initializationDelay;
+    return typeof delay === 'number' && Number.isFinite(delay) && delay >= 0 ? finiteDuration(delay, 0) : undefined;
   }
   /** Whether the base and mirrored host report `aria-busy="true"`: from connection until the map
    * is built or fails, except while construction waits on an open-ended trigger (off-screen

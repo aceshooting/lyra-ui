@@ -105,22 +105,28 @@ describe('lr-button: unset regression -- the new ResizeObserver changes nothing 
     expect(baseGeometry(el).square).to.equal(true);
   });
 
-  it('disconnects its ResizeObserver on teardown instead of leaking one per mount/unmount cycle', async () => {
-    const el = await fixture<LyraButton>(html`<lr-button>Save changes</lr-button>`);
+  it('unobserves its ResizeObserver target on teardown instead of leaking one per mount/unmount cycle', async () => {
+    const el = await fixture<LyraButton>(html`<lr-button><span>Save changes</span></lr-button>`);
     const proto = ResizeObserver.prototype;
+    const originalUnobserve = proto.unobserve;
     const originalDisconnect = proto.disconnect;
-    let disconnects = 0;
+    let teardowns = 0;
+    proto.unobserve = function (this: ResizeObserver, target: Element): void {
+      teardowns += 1;
+      originalUnobserve.call(this, target);
+    };
     proto.disconnect = function (this: ResizeObserver): void {
-      disconnects += 1;
+      teardowns += 1;
       originalDisconnect.call(this);
     };
     try {
       el.remove();
     } finally {
+      proto.unobserve = originalUnobserve;
       proto.disconnect = originalDisconnect;
     }
-    expect(disconnects, 'disconnectedCallback must disconnect the resize observer').to.be.greaterThan(0);
-    // A reconnect re-arms a fresh observer (the reference was cleared, not just disconnected).
+    expect(teardowns, 'disconnectedCallback must release the resize observer target').to.be.greaterThan(0);
+    // A reconnect re-arms observation cleanly.
     let observes = 0;
     const originalObserve = proto.observe;
     proto.observe = function (this: ResizeObserver, target: Element, options?: ResizeObserverOptions): void {
@@ -134,6 +140,6 @@ describe('lr-button: unset regression -- the new ResizeObserver changes nothing 
       proto.observe = originalObserve;
       el.remove();
     }
-    expect(observes, 'a reconnect arms a fresh observer').to.be.greaterThan(0);
+    expect(observes, 'a reconnect re-arms observation').to.be.greaterThan(0);
   });
 });

@@ -249,3 +249,36 @@ it('keeps the replacement items when a proxy replaces items reentrantly during a
   const terms = [...list.shadowRoot!.querySelectorAll('dt[part="label"]')].map((dt) => dt.textContent);
   expect(terms).to.deep.equal(['Fresh']);
 });
+
+describe('lead and swatch tokens', () => {
+  it('customizes lead inline-size, lead color, and swatch radius while preserving defaults when unset', async () => {
+    const items = [
+      { label: 'Health', value: 'OK', icon: 'check' },
+      { label: 'Series', value: '42', swatch: 'rgb(20, 40, 60)' },
+    ];
+    const baseline = await fixture<LyraDescriptionList>(html`
+      <lr-description-list .items=${items}></lr-description-list>
+    `);
+    const baseLabel = baseline.shadowRoot!.querySelector<HTMLElement>('dt[part="label"]')!;
+    const baseIcon = baseline.shadowRoot!.querySelector<HTMLElement>('lr-icon[part~="lead"]')!;
+    const baseSwatch = baseline.shadowRoot!.querySelector<HTMLElement>('[part~="swatch"]')!;
+    const baseIconWidth = getComputedStyle(baseIcon).inlineSize;
+    expect(Number.parseFloat(baseIconWidth)).to.be.greaterThan(0);
+    expect(getComputedStyle(baseIcon).color).to.equal(getComputedStyle(baseLabel).color);
+    expect(getComputedStyle(baseSwatch).borderTopLeftRadius).to.not.equal('999px');
+
+    const themed = await fixture<LyraDescriptionList>(html`
+      <lr-description-list
+        style="--lr-description-list-lead-inline-size: 28px; --lr-description-list-lead-color: rgb(11, 22, 33); --lr-description-list-swatch-radius: 999px"
+        .items=${items}
+      ></lr-description-list>
+    `);
+    const themedIcon = themed.shadowRoot!.querySelector<HTMLElement>('lr-icon[part~="lead"]')!;
+    const themedSwatch = themed.shadowRoot!.querySelector<HTMLElement>('[part~="swatch"]')!;
+    const baseSwatchWidth = getComputedStyle(baseSwatch).inlineSize;
+    expect(getComputedStyle(themedIcon).inlineSize).to.equal('28px');
+    expect(getComputedStyle(themedIcon).color).to.equal('rgb(11, 22, 33)');
+    expect(getComputedStyle(themedSwatch).inlineSize).to.equal(baseSwatchWidth);
+    expect(getComputedStyle(themedSwatch).borderTopLeftRadius).to.equal('999px');
+  });
+});

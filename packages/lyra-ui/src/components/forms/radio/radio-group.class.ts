@@ -15,9 +15,17 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { tag } from '../../../internal/prefix.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { groupStyles } from './radio-group.styles.js';
 import type { LyraRadio } from './radio.class.js';
@@ -38,7 +46,6 @@ import {
   literalSetConverter,
   omittedEmptyStringConverter,
 } from '../../../internal/converters.js';
-import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import {
   isAccessibilitySubtreeExcluded,
   isAriaTrue,
@@ -98,9 +105,9 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
 );
 // Closed sets: an unsupported attribute or property write resolves to the declared default, so the
 // reflected attribute, the projected option size and the label chrome never carry it.
-const RADIO_GROUP_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
-const RADIO_GROUP_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['visible', 'hidden'], 'visible');
-const RADIO_GROUP_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
+const RADIO_GROUP_SIZE = requiredSizeConverter;
+const RADIO_GROUP_LABEL_DISPLAY = labelDisplayConverter;
+const RADIO_GROUP_LABEL_PLACEMENT = labelPlacementConverter;
 
 /**
  * `<lr-radio-group>` — a labeled, keyboard-navigable group of radios.
@@ -1034,7 +1041,8 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   }
 
   override render(): TemplateResult {
-    const hasLabel = this.hasLabelSlot || Boolean(this.label) || this.withLabel;
+    const hasNamedLabel = this.hasLabelSlot || Boolean(normalizeLabel(this.label));
+    const hasLabel = hasNamedLabel || this.withLabel;
     const accessibleLabel = hostAriaLabel(this);
     const supporting = formControlSupportingState({
       presence: this.slotPresence, idPrefix: this.supportingId, hint: this.hint,
@@ -1045,7 +1053,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     // render as blank lines under an inherited preserving `white-space`.
     return html`<div part="base" role="radiogroup"
         aria-label=${accessibleLabel ?? nothing}
-        aria-labelledby=${accessibleLabel === null && hasLabel ? this.labelId : nothing}
+        aria-labelledby=${accessibleLabel === null && hasNamedLabel ? this.labelId : nothing}
         aria-describedby=${describedBy ?? nothing}
         aria-required=${this.required ? 'true' : 'false'}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}

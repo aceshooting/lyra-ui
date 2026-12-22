@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { containerHost, wrapGuard, limitNote } from '../../../internal/layout-fragments.styles.js';
@@ -132,4 +133,5 @@ export const styles = css`
   [part='metrics-limit'] {
     ${limitNote}
   }
+  ${forcedColorsInteractiveOutline("[part~='slice']:not([part~='slice-selected']), [part~='metric']:not([part~='metric-selected']), [part='run']")}
 `;

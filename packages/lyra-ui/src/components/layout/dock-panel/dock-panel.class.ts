@@ -9,6 +9,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { styles } from './dock-panel.styles.js';
+import { layoutAxisExtent, layoutScale } from '../../../internal/layout-scale.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -61,6 +62,7 @@ interface DragState {
   readonly startPos: number;
   readonly startSizePx: number;
   readonly axis: 'inline' | 'block';
+  readonly scale: number;
   readonly growSign: 1 | -1;
   readonly placement: LyraDockPanelEdge;
   readonly minExtent: string;
@@ -494,11 +496,13 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
    *  `min-extent`/`max-extent` and as the `max-extent` fallback when unset. Falls back to the viewport
    *  when there's no container (e.g. not yet connected). */
   private containerPx(): number {
-    const rect = this.container?.getBoundingClientRect();
     const ownerWindow = this.ownerDocument.defaultView;
-    if (this.axis === 'inline')
-      return rect?.width ?? ownerWindow?.innerWidth ?? 0;
-    return rect?.height ?? ownerWindow?.innerHeight ?? 0;
+    if (this.container) {
+      return layoutAxisExtent(this.container, this.axis === 'inline' ? 'width' : 'height').size;
+    }
+    return this.axis === 'inline'
+      ? ownerWindow?.innerWidth ?? 0
+      : ownerWindow?.innerHeight ?? 0;
   }
 
   private resolveBoundsPx(containerSize = this.containerPx()): { minPx: number; maxPx: number } {
@@ -526,8 +530,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
    *  correctly from wherever it actually rendered, with no separate unit-conversion path for the
    *  "current" value. */
   private currentSizePx(): number {
-    const rect = this.getBoundingClientRect();
-    return this.axis === 'inline' ? rect.width : rect.height;
+    return layoutAxisExtent(this, this.axis === 'inline' ? 'width' : 'height').size;
   }
 
   private resizeValueText(sizePx: number): string {
@@ -673,6 +676,8 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     if (!this.dragController.start(e, handle)) return;
     const axis = this.axis;
     const growSign = this.growSign;
+    const scaleVec = layoutScale(this);
+    const scale = axis === 'inline' ? scaleVec.x : scaleVec.y;
     const containerPx = this.containerPx();
     const startSizePx = this.currentSizePx();
     this.drag = {
@@ -680,6 +685,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
       startPos: separatorCoordinate(e, axis),
       startSizePx,
       axis,
+      scale,
       growSign,
       placement: this.placement,
       minExtent: this.minExtent,
@@ -706,7 +712,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
       return;
     }
     const pos = separatorCoordinate(e, drag.axis);
-    const delta = drag.growSign * (pos - drag.startPos);
+    const delta = (drag.growSign * (pos - drag.startPos)) / drag.scale;
     const proposal = this.resolveProposal(drag.startSizePx + delta, drag.bounds, drag.currentSizePx);
     if (!proposal) return;
     const extent = this.requestResize(proposal.bounds, proposal.nextExtent);

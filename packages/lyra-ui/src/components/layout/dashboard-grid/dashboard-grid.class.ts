@@ -51,6 +51,12 @@ import {
   type LyraWidgetDocument,
 } from '../../../internal/widget-document.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -64,9 +70,11 @@ import { LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_noData } from '../../..
  *  depends on the `widget`/`widget-renderer` components' own class module load order. */
 interface DefaultCellEl extends HTMLElement {
   label: string;
+  strings?: Partial<LyraLocaleStrings>;
 }
 interface WidgetRendererEl extends HTMLElement {
   document: LyraWidgetDocument | null;
+  strings?: Partial<LyraLocaleStrings>;
 }
 
 const GEOMETRY_KEYS = ['cellId', 'x', 'y', 'w', 'h', 'minW', 'maxW', 'minH', 'maxH', 'locked'] as const;
@@ -398,7 +406,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   private cellDrag?: CellDragState;
   private cellResize?: CellResizeState;
-  private rehomeCellFocus = false;
+  private pendingCellFocusRepair: ComposedFocusRepairSnapshot | null = null;
   private readonly childObserver = new OwnedMutationObserver(this, (records) => this.onChildMutation(records));
   private defaultCellSyncQueued = false;
   private readonly ownedDefaultCells = new WeakSet<Element>();
@@ -482,9 +490,9 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       );
     }
     if (changed.has('layout') || changed.has('columns')) {
-      this.rehomeCellFocus =
-        shadowFocusTarget(this)?.getAttribute('part') ===
-        'cell';
+      const cells = this.sortedLayout;
+      const nextIds = new Set(cells.map((cell) => cell.cellId));
+      this.pendingCellFocusRepair = this.captureCellFocusRepair(cells.length === 0, nextIds);
       // Server rendering has neither an owner document nor observable light-DOM children. The
       // model-driven cell wrappers/slots remain complete without synthesizing default light-DOM
       // widgets; the browser creates those after upgrade, where their node ownership is real.
@@ -492,7 +500,6 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         if (this.hasUpdated) this.syncDefaultCells();
         else this.seedFirstRenderState(() => this.syncDefaultCells());
       }
-      const cells = this.sortedLayout;
       const retainedIndex = cells.findIndex(
         (cell) => cell.cellId === this.activeCellId
       );
@@ -504,6 +511,9 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
           : Math.min(this.activeCellIndex, cells.length - 1);
       this.activeCellIndex = nextIndex;
       this.activeCellId = cells[nextIndex]?.cellId ?? '';
+    }
+    if (changed.has('strings')) {
+      this.syncDefaultCellStrings();
     }
     if (
       this.cellDrag &&
@@ -529,13 +539,45 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     }
   }
 
+  private captureCellFocusRepair(
+    emptying: boolean,
+    nextIds: ReadonlySet<string>,
+  ): ComposedFocusRepairSnapshot | null {
+    if (!this.ownerDocument || !this.hasUpdated) return null;
+    const active = deepActiveElementIn(this.ownerDocument);
+    if (!active || !composedContains(this, active)) return null;
+    if (emptying) return captureComposedFocusRepair(this, () => this);
+    const renderedCells = this.renderRoot.querySelectorAll<HTMLElement>('[part="cell"]');
+    for (const cellEl of renderedCells) {
+      if (!composedContains(cellEl, active)) continue;
+      const cellId = cellEl.dataset['cellId'] ?? '';
+      if (!nextIds.has(cellId) || shadowFocusTarget(this) === cellEl) {
+        return captureComposedFocusRepair(cellEl, () => this);
+      }
+      return null;
+    }
+    return null;
+  }
+
+  private syncDefaultCellStrings(): void {
+    for (const child of Array.from(this.children)) {
+      if (!this.ownedDefaultCells.has(child)) continue;
+      const widget = child as DefaultCellEl;
+      widget.strings = this.strings;
+      const renderer = widget.querySelector(tag('widget-renderer')) as WidgetRendererEl | null;
+      if (renderer) renderer.strings = this.strings;
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!this.rehomeCellFocus) return;
-    this.rehomeCellFocus = false;
-    this.renderRoot
-      .querySelector<HTMLElement>('[part="cell"][tabindex="0"]')
-      ?.focus();
+    const repair = this.pendingCellFocusRepair;
+    this.pendingCellFocusRepair = null;
+    if (!repair) return;
+    applyComposedFocusRepair(repair, () => [
+      this.renderRoot.querySelector<HTMLElement>('[part="cell"][tabindex="0"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
   }
 
   // ---------------------------------------------------------------------
@@ -688,15 +730,19 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     cell: LyraDashboardCell
   ): void {
     widget.label = this.cellLabel(cell);
+    widget.strings = this.strings;
     const renderer = widget.querySelector(
       tag('widget-renderer')
     ) as WidgetRendererEl | null;
-    if (renderer && assignedWidgets.get(renderer) !== cell.widget) {
-      assignedWidgets.set(renderer, cell.widget);
-      renderer.document =
-        cell.widget == null
-          ? null
-          : createWidgetDocument(cell.widget);
+    if (renderer) {
+      renderer.strings = this.strings;
+      if (assignedWidgets.get(renderer) !== cell.widget) {
+        assignedWidgets.set(renderer, cell.widget);
+        renderer.document =
+          cell.widget == null
+            ? null
+            : createWidgetDocument(cell.widget);
+      }
     }
   }
 
@@ -1416,7 +1462,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       ? ''
       : normalizeLabel(this.accessibleLabel) ?? this.localize('dashboardGridLabel');
     if (cells.length === 0) {
-      return html`<div part="base" role="region" aria-label=${label}>
+      return html`<div part="base" role="region" aria-label=${label} tabindex="-1">
         <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }

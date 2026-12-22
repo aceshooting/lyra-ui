@@ -436,4 +436,27 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     expect(anchor.open).to.equal(false);
     expect(closes.order).to.deep.equal(['request:api', 'close:api']);
   });
+
+  it('supports fill layout and close color, radius, and compact inline-size tokens on lr-map-anchor', async () => {
+    const { map } = await mountMap();
+    const anchor = addAnchor(map, { closable: true, label: 'Card' });
+    anchor.fill = true;
+    await placed(anchor);
+    expect(anchor.hasAttribute('fill')).to.equal(true);
+    const body = anchor.shadowRoot!.querySelector<HTMLElement>('[part~="body"]')!;
+    const closeBtn = anchor.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!;
+    expect([getComputedStyle(body).display, getComputedStyle(body).flexDirection, getComputedStyle(body).overflowY])
+      .to.deep.equal(['flex', 'column', 'clip']);
+
+    anchor.style.setProperty('--lr-map-anchor-close-color', 'rgb(12, 34, 56)');
+    anchor.style.setProperty('--lr-map-anchor-close-radius', '999px');
+    anchor.style.setProperty('--lr-map-anchor-close-inline-size', '28px');
+    anchor.style.setProperty('--lr-map-anchor-close-block-size', '28px');
+    for (const animation of closeBtn.getAnimations()) animation.finish();
+    const closeStyle = getComputedStyle(closeBtn);
+    expect([closeStyle.color, closeStyle.borderTopLeftRadius, closeBtn.getBoundingClientRect().width, closeBtn.getBoundingClientRect().height])
+      .to.deep.equal(['rgb(12, 34, 56)', '999px', 28, 28]);
+    anchor.style.setProperty('--lr-map-anchor-close-inline-size', '10px');
+    expect(closeBtn.getBoundingClientRect().width, 'enforces 24px target floor').to.equal(24);
+  });
 });

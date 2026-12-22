@@ -17,6 +17,7 @@ import { styles } from './tab-panel.styles.js';
  * @csspart base - The panel content wrapper.
  * @csspart tab-panel - Web Awesome-named alias on the same wrapper as `base`.
  * @cssprop [--padding=0] - Inner panel padding.
+ * @cssprop [--lr-tab-panel-overflow=visible] - `overflow` of the panel content wrapper. Defaults to `auto` inside `<lr-tab-group fill-body>` so bounded panels scroll without clipping.
  * @status stable
  * @since 8.0.0
  */
@@ -29,6 +30,10 @@ export class LyraTabPanel extends LyraElement {
   /** Whether this panel is active. The owning group synchronizes it after hydration; setting it
    * explicitly supplies the SSR-visible panel. */
   @property({ type: Boolean, reflect: true }) active = false;
+
+  /** Turns the panel and its content wrapper into a height-filling flex column (`min-block-size: 0`)
+   * so nested scroll containers or full-height layouts can stretch inside `<lr-tab-group fill-body>`. */
+  @property({ type: Boolean, reflect: true }) fill = false;
 
   override render(): TemplateResult {
     return html`<div part="base tab-panel"><slot></slot></div>`;

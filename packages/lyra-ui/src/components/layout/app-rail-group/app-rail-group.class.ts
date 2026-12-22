@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { repairComposedFocus } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements, repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -295,7 +295,14 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     super.willUpdate(changed);
     const content = this.renderRoot?.querySelector('[part="content"]');
     if (changed.has('collapsed') && this._collapsed && content) {
-      repairComposedFocus(content, () => this.renderRoot.querySelector('[part="toggle"]'));
+      repairComposedFocus(content, () => {
+        const headerActions = this.renderRoot.querySelector<HTMLElement>('[part="header-actions"]');
+        return [
+          this.renderRoot.querySelector<HTMLElement>('[part="toggle"]'),
+          ...(headerActions ? collectFocusableElements(headerActions) : []),
+          this.closest<HTMLElement>(tag('app-rail'))?.shadowRoot?.querySelector<HTMLElement>('[part~="base"], [part~="panel"]') ?? null,
+        ];
+      });
     }
   }
 

@@ -256,8 +256,14 @@ function snapshotSegmentedItems(
  * @cssprop [--lr-segmented-font-size=var(--lr-form-control-font-size)] - Each segment's font size,
  *   taken from the `size` tier's shared control font size.
  * @cssprop [--lr-segmented-track-gap=var(--lr-size-0-125rem)] - Gap between segments.
- * @cssprop [--lr-segmented-segment-min-size=var(--lr-size-24px)] - Minimum inline and block size of each
- *   segment's hit area. Raise it for a touch target; it never goes below the default.
+ * @cssprop [--lr-segmented-segment-min-size=var(--lr-size-24px)] - Shorthand fallback for both
+ *   `--lr-segmented-segment-min-inline-size` and `--lr-segmented-segment-min-block-size`. Raise it
+ *   for a touch target; it never goes below the 24px floor.
+ * @cssprop [--lr-segmented-segment-min-block-size=var(--lr-segmented-segment-min-size, var(--lr-size-24px))] -
+ *   Minimum block size of each segment's hit area, floored at 24px.
+ * @cssprop [--lr-segmented-segment-min-inline-size=var(--lr-segmented-segment-min-size, var(--lr-size-24px))] -
+ *   Minimum inline size of each segment's hit area, floored at 24px.
+ * @cssprop [--lr-segmented-segment-border=none] - Border shorthand of each segment button.
  * @cssprop [--lr-segmented-columns=3] - Column count of `layout="grid"`. Columns share the track
  *   width equally.
  * @cssprop [--lr-segmented-track-radius=var(--lr-radius)] - Track corner radius.
@@ -440,6 +446,11 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     this.requestUpdate('labelBreak', old);
   }
   private _labelBreak: LyraSegmentedLabelBreak = 'anywhere';
+
+  /** Visually hides each segment's text label while preserving it as the accessible name,
+   *  centring any icon inside the segment without trailing icon margin. Reflects as `icon-only`.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'icon-only', reflect: true }) iconOnly = false;
 
   /** Side of the label each item's `icon` renders on: `'start'` (default) before it, `'end'` after
    *  it, both logical so they follow the writing direction. Unsupported values normalize to

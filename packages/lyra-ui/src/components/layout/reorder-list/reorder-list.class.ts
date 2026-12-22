@@ -252,6 +252,13 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  removing any item from the DOM or mutating any item's own `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  /** Hides per-row move-up/move-down buttons when a row has no available move target (for example
+   *  a single-item list or one with only a single unlocked row and no neighboring controlled
+   *  window). Reflects as `auto-hide-controls`.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'auto-hide-controls', reflect: true })
+  autoHideControls = false;
+
   /** Opt-in controlled mode. Unset (the default), an uncanceled `lr-reorder-request` (or a
    *  `finalizePendingMove()` call) moves this list's own slotted `<lr-reorder-item>` light-DOM
    *  nodes itself. Set, this list stops moving anything
@@ -415,6 +422,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     }
     directItems.forEach((item) => {
       const i = indexOf.get(item) ?? -1;
+      const upBlocked = i >= 0 && (firstUnlocked < 0 || firstUnlocked >= i) && !window.previous;
+      const downBlocked = i >= 0 && lastUnlocked <= i && !window.next;
       updateReorderOwnerState(item, this, {
         atStart: i === 0,
         atEnd: i >= 0 && i === items.length - 1,
@@ -424,8 +433,9 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
           (reconciliation !== null && item.value === reconciliation.value),
         busy,
         validIdentity: indexOf.has(item),
-        upBlocked: i >= 0 && (firstUnlocked < 0 || firstUnlocked >= i) && !window.previous,
-        downBlocked: i >= 0 && lastUnlocked <= i && !window.next,
+        upBlocked,
+        downBlocked,
+        controlsHidden: this.autoHideControls && (i < 0 || (upBlocked && downBlocked)),
       });
     });
     this.stateItems = nextStateItems;
@@ -544,7 +554,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
         this.revertPendingMove();
       }
       // One boundary sync covers every property this update changed.
-      if (!this.syncedInWillUpdate && (windowChanged || changed.has('disabled'))) {
+      if (
+        !this.syncedInWillUpdate &&
+        (windowChanged || changed.has('disabled') || changed.has('autoHideControls'))
+      ) {
         this.syncBoundaryState();
       }
     } finally {

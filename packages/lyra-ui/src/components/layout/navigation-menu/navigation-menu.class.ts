@@ -182,12 +182,25 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  * @csspart indicator - Decorative track under the open trigger, rendered only with `indicator`
  *   in the bar layout.
  * @csspart indicator-arrow - The notch inside the indicator.
+ * @cssprop [--lr-navigation-menu-toggle-bg=transparent] - Resting background of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-color=var(--lr-color-text)] - Resting text colour of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-border=0] - Border shorthand of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-radius=var(--lr-radius)] - Corner radius of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-padding-block=0] - Block padding of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-padding-inline=var(--lr-space-m)] - Inline padding of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-font-size=inherit] - Font size of `[part="toggle"]`.
+ * @cssprop [--lr-navigation-menu-toggle-font-weight=var(--lr-font-weight-medium)] - Font weight of `[part="toggle"]`.
  * @cssprop [--lr-navigation-menu-toggle-hover-bg=var(--lr-color-brand-quiet)] - Background of the
  *   hovered collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-toggle-hover-color=var(--lr-color-brand)] - Text colour of the
  *   hovered collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-toggle-active-bg=color-mix(in oklab,var(--lr-navigation-menu-toggle-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of the pressed collapsed-layout toggle.
+ * @cssprop [--lr-navigation-menu-collapsed-gap=var(--lr-navigation-menu-gap,var(--lr-space-xs))] - Gap between items in the collapsed layout.
+ * @cssprop [--lr-navigation-menu-collapsed-padding=0] - Padding of the collapsed `[part~="list"]`.
+ * @cssprop [--lr-navigation-menu-collapsed-bg=transparent] - Background of the collapsed `[part~="list"]`.
+ * @cssprop [--lr-navigation-menu-collapsed-border=none] - Border shorthand of the collapsed `[part~="list"]`.
+ * @cssprop [--lr-navigation-menu-collapsed-radius=0] - Corner radius of the collapsed `[part~="list"]`.
  * @cssprop [--lr-navigation-menu-gap=var(--lr-space-xs)] - Gap between items, in both layouts.
  * @cssprop [--lr-navigation-menu-auto-collapse-margin=var(--lr-space-m)] - With
  *   `mobile-breakpoint="auto"`, the extra inline size beyond the one-row natural size required

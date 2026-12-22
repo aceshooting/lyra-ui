@@ -10,6 +10,7 @@ import { SourcePageController, resolveSourceSelection } from '../../../internal/
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { findSourceRow } from '../../../internal/source-row.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { displayedSourcePage, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -355,7 +356,7 @@ export class GraphSourceNavigator {
     const stop = (event: Event) => event.stopPropagation();
     return html`<section part="source-navigator" aria-label=${this.messages.localize('graphSourceRecords')} aria-busy=${state.pending ? 'true' : 'false'} tabindex="-1" @input=${stop}
       ><div class="source-toolbar"
-        ><select part="source-kind" data-source-kind aria-label=${this.messages.localize('graphSourceRecords')} .value=${this.#sourceQuery.kind} @change=${(event: Event) => this.#setSourceQuery({ ...this.#sourceQuery, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' })}
+        ><select part="source-kind" data-source-kind aria-label=${this.messages.localize('graphSourceRecords')} .value=${live(this.#sourceQuery.kind)} @change=${(event: Event) => this.#setSourceQuery({ ...this.#sourceQuery, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' })}
           ><option value="nodes">${this.messages.localize('graphSourceNodes')}</option><option value="edges">${this.messages.localize('graphSourceEdges')}</option
         ></select
         >${this.#sourceComposition.profile ? nothing : html`<span class="source-search">${renderNativeSearch({
@@ -363,7 +364,7 @@ export class GraphSourceNavigator {
           placeholder: '', clearLabel: this.messages.localize('clear'), autocomplete: 'off', spellcheck: false, autocorrect: 'off',
           onValue: search => this.#setSourceQuery({ ...this.#sourceQuery, search: search.slice(0, 65_536) }),
         })}</span>`}${this.#sourceQuery.centerKey ? html`<button type="button" part="source-action" @click=${() => { this.#captureSourceActionFocus(); this.#setSourceQuery({ ...this.#sourceQuery, centerKey: null, direction: 'both' }); }}>${this.messages.localize('graphSourceAllRecords')}</button
-          ><select part="source-direction" aria-label=${this.messages.localize('graphSourceDirection')} .value=${this.#sourceQuery.direction} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.#setSourceQuery({ ...this.#sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}
+          ><select part="source-direction" aria-label=${this.messages.localize('graphSourceDirection')} .value=${live(this.#sourceQuery.direction)} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.#setSourceQuery({ ...this.#sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}
             ><option value="both">${this.messages.localize('graphSourceBothDirections')}</option><option value="in">${this.messages.localize('neighborDirectionIn')}</option><option value="out">${this.messages.localize('neighborDirectionOut')}</option
           ></select>` : nothing}</div
       >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.#sourceMissing ? html`<p part="source-status">${this.messages.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.#captureSourceActionFocus(); this.host.requestUpdate(); } }}>${this.messages.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {

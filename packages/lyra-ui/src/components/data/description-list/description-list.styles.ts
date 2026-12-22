@@ -42,12 +42,14 @@ export const styles = css`
   }
   [part~='lead'] {
     flex: none;
+    inline-size: var(--lr-description-list-lead-inline-size, var(--lr-icon-size, calc(var(--lr-size-1em) * 1.25)));
+    color: var(--lr-description-list-lead-color, inherit);
   }
   [part~='swatch'] {
     box-sizing: border-box;
     inline-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
     block-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
-    border-radius: var(--lr-radius-xs);
+    border-radius: var(--lr-description-list-swatch-radius, var(--lr-radius-xs));
     background: var(--_lr-description-list-swatch);
     box-shadow: inset 0 0 0 var(--lr-border-width-thin) color-mix(in srgb, currentColor 25%, transparent);
     /* Forced colours would replace the chip's only paint with the page background; the shared data

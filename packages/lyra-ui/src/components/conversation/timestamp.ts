@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { callerFormattedText } from '../../internal/caller-format.js';
+import { readDateEpochMs } from '../../internal/dom-guards.js';
 import { formatTimeOfDay } from '../../internal/intl-cache.js';
 
 /** Timestamp input shared by Lyra's original conversation surfaces. */
@@ -11,9 +12,9 @@ export function normalizeLyraTimestamp(value: LyraTimestamp | undefined): Date |
   try {
     const epoch =
       typeof value === 'object'
-        ? Date.prototype.getTime.call(value)
+        ? readDateEpochMs(value)
         : new Date(value).getTime();
-    if (!Number.isFinite(epoch)) return undefined;
+    if (epoch === undefined || !Number.isFinite(epoch)) return undefined;
     const date = new Date(epoch);
     return Number.isNaN(date.getTime()) ? undefined : date;
   } catch {

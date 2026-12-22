@@ -21,13 +21,15 @@ import {
 import { repeat } from 'lit/directives/repeat.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+
+const TASK_LIST_HEADING_LEVEL = headingLevelConverter('none');
 import {
   chevronIcon,
   statusErrorIcon,
@@ -41,8 +43,8 @@ import { styles } from './task-list.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_taskListCompletedOfTotal, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_taskListLimit, LYRA_DEFAULT_taskListStepCompletedAnnounce, LYRA_DEFAULT_taskListStepFailedAnnounce, LYRA_DEFAULT_taskListStepIncompleteAnnounce, LYRA_DEFAULT_taskListStepStartedAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_taskListCompletedOfTotal, LYRA_DEFAULT_taskListLimit, LYRA_DEFAULT_taskListStepCompletedAnnounce, LYRA_DEFAULT_taskListStepFailedAnnounce, LYRA_DEFAULT_taskListStepIncompleteAnnounce, LYRA_DEFAULT_taskListStepStartedAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** A plan step's lifecycle state — not permission-gated, so there is no `denied` state here
@@ -521,10 +523,24 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    *  including `'Tasks'` or `''`, is rendered verbatim. */
   @property() heading?: string;
 
+  private _headingLevel: LyraHeadingLevel = 'none';
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /** Semantic level of the visible header. Use `none` to keep the visual header without exposing
-   *  it to heading navigation. Invalid untyped values resolve to that default `none`. */
-  @property({ attribute: 'heading-level', reflect: true })
-  headingLevel: LyraHeadingLevel = 'none';
+   *  it to heading navigation. Invalid untyped values resolve to that default `none`.
+   *  @default 'none' */
+  @property({ attribute: 'heading-level', reflect: true, converter: TASK_LIST_HEADING_LEVEL })
+  get headingLevel(): LyraHeadingLevel {
+    return this._headingLevel;
+  }
+  set headingLevel(next: LyraHeadingLevel) {
+    const normalized = TASK_LIST_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
+    const previous = this._headingLevel;
+    if (previous === normalized) return;
+    this._headingLevel = normalized;
+    this.requestUpdate('headingLevel', previous);
+  }
 
   /** Hides the body (item list). The list starts shown -- this is a progress surface, not a
    *  details disclosure a reader opts into. */
@@ -540,14 +556,43 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    * row) -- same convention as `lr-agent-run`'s `size`. `m` (the default) and larger keep the full
    * padding. Purely a density knob: the border and background stay, so use `frame="plain"` instead
    * to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled box. `'plain'` removes `[part="base"]`'s border, background, and
    *  corner radius, so a list embedded in the transcript inside a container that already draws a
-   *  border (an agent-run panel, a message bubble) doesn't double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  border (an agent-run panel, a message bubble) doesn't double it.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('headingLevel', undefined);
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
 
   @query(`${tag('live-region')}[mode="polite"]`) private politeLiveRegion?: LyraLiveRegion;
   @query(`${tag('live-region')}[mode="assertive"]`) private assertiveLiveRegion?: LyraLiveRegion;

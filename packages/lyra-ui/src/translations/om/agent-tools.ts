@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Appii walqunnamtii qabu',
   mcpAppUnavailable: 'Appiin walqunnamtii qabu kun fe\'amuu hin dandeenye.',
   mcpAppLoading: 'Appii walqunnamtii qabu fe\'aa jira…',
-  taskListLabel: 'Hojiiwwan',
   taskListCompletedOfTotal: 'Hojii {total} keessaa {completed} xumurameera',
   taskListStepStartedAnnounce: 'Tarkaanfiin jalqabameera: {label}',
   taskListStepCompletedAnnounce: 'Tarkaanfiin xumurameera: {label}',

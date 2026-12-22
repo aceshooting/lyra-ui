@@ -111,3 +111,32 @@ it('keeps fixed-pitch scrolling and single-category centers aligned', async () =
   await line.updateComplete;
   expect(center(mark(line, 0))).to.be.closeTo(single, 0.5);
 });
+
+it('honors category-alignment="edge" on bar charts along with plot inline padding and bar stroke tokens', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div style="width:400px">
+    <lr-lite-chart
+      type="bar"
+      without-value-axis
+      category-alignment="edge"
+      style="--lr-lite-chart-plot-padding-inline: 20px; --lr-lite-chart-bar-stroke: rgb(255, 255, 255); --lr-lite-chart-bar-stroke-width: 2px;"
+      .labels=${labels}
+      .datasets=${datasets}
+    ></lr-lite-chart>
+    <lr-lite-chart
+      type="line"
+      without-value-axis
+      category-alignment="edge"
+      style="--lr-lite-chart-plot-padding-inline: 20px;"
+      .labels=${labels}
+      .datasets=${datasets}
+    ></lr-lite-chart>
+  </div>`);
+  const [bar, line] = [...host.querySelectorAll('lr-lite-chart')] as [LyraLiteChart, LyraLiteChart];
+  await waitUntil(() => !!mark(bar, 3) && !!mark(line, 3));
+  await twoFrames();
+  for (const index of [0, 1, 2, 3]) {
+    expect(center(mark(bar, index))).to.be.closeTo(center(mark(line, index)), 0.75);
+  }
+  const barStyle = getComputedStyle(mark(bar, 0));
+  expect([barStyle.stroke, barStyle.strokeWidth]).to.deep.equal(['rgb(255, 255, 255)', '2px']);
+});

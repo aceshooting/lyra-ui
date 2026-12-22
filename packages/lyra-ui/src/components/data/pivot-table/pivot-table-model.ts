@@ -11,7 +11,7 @@ import {
   readOwnArrayLength,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { isDateObject, readDateEpochMs } from '../../../internal/dom-guards.js';
 import { getCollator } from '../../../internal/intl-cache.js';
 import { compareNullable } from '../../../internal/sort-compare.js';
 import { offsetReader } from '../../../internal/zoned-calendar-day.js';
@@ -254,8 +254,8 @@ function readField(field: PivotFieldInfo, record: object): unknown {
 
 function dateTime(value: unknown): number | undefined {
   let time: number;
-  // isDateObject() has already brand-checked the receiver, so getTime() cannot throw here.
-  if (isDateObject(value)) time = Date.prototype.getTime.call(value);
+  const epoch = readDateEpochMs(value);
+  if (epoch !== undefined) time = epoch;
   else if (typeof value === 'number') time = value;
   else if (typeof value === 'string' && value.trim() !== '') time = Date.parse(value);
   else return undefined;
@@ -364,10 +364,10 @@ class Accumulator {
   add(value: unknown, aggregation: LyraPivotAggregation): void {
     if (isMissing(value)) return;
     if (aggregation === 'distinct') {
-      if (isDateObject(value)) {
-        const time = dateTime(value);
-        if (time === undefined) return;
-        (this.dates ??= new Set()).add(time);
+      const epoch = readDateEpochMs(value);
+      if (epoch !== undefined) {
+        if (!Number.isFinite(epoch) || Math.abs(epoch) > 8.64e15) return;
+        (this.dates ??= new Set()).add(epoch);
       } else (this.distinct ??= new Set()).add(value);
       this.present += 1;
       return;

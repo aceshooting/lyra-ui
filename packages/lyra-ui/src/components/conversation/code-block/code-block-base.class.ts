@@ -4,6 +4,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -43,6 +44,11 @@ import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copy,
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
+
+const CODE_BLOCK_COPY_APPEARANCE = literalSetConverter<LyraCodeBlockCopyAppearance>(
+  ['text', 'icon'],
+  'text',
+);
 
 /** Payload of `lr-load`: whether the code was highlighted (`true`) or no grammar exists for the
  *  current `language` and the code renders as plain text (`false`). */
@@ -118,13 +124,25 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true })
   withoutCopyButton = false;
 
+  private _copyAppearance: LyraCodeBlockCopyAppearance = 'text';
+
   /** How the header's copy control presents itself. `'text'` (the default) is the labelled button
    *  this component has always rendered -- unset, nothing about the header changes. `'icon'` swaps
    *  the visible label for a compact glyph and promotes the same localized Copy/Copied/failure
    *  string to the control's accessible name, for a dense header that already carries a filename,
-   *  a language chip and slotted `header-actions`. */
-  @property({ attribute: 'copy-appearance', reflect: true })
-  copyAppearance: LyraCodeBlockCopyAppearance = 'text';
+   *  a language chip and slotted `header-actions`.
+   *  @default 'text' */
+  @property({ attribute: 'copy-appearance', reflect: true, converter: CODE_BLOCK_COPY_APPEARANCE })
+  get copyAppearance(): LyraCodeBlockCopyAppearance {
+    return this._copyAppearance;
+  }
+  set copyAppearance(next: LyraCodeBlockCopyAppearance) {
+    const normalized = CODE_BLOCK_COPY_APPEARANCE.normalizeReflected(this, 'copy-appearance', next);
+    const previous = this._copyAppearance;
+    if (previous === normalized) return;
+    this._copyAppearance = normalized;
+    this.requestUpdate('copyAppearance', previous);
+  }
 
   /** A CSS length (e.g. `"20rem"`); once set, the code scrolls internally
    *  past this height instead of growing the page. */
@@ -335,6 +353,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   constructor() {
     super();
+    this.requestUpdate('copyAppearance', undefined);
     new ThemeWatcher(this, () => this.refreshTheme());
   }
 
@@ -612,6 +631,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       highlightLimited: this.highlightLimited && !!this.language,
       highlightedHtml: this.highlightedHtml,
       lineNumbers: this.lineNumbers,
+      strings: this.strings,
       localize: this.localize.bind(this),
       renderPlainCode: () => this.cachedPlainCode(),
       onToggle: this.toggleCollapsed,

@@ -61,6 +61,8 @@ import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
+import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -135,6 +137,7 @@ function wrapRangeInSearchMarks(range: Range, part: string, budget: TextMarkPain
 }
 
 export interface LyraDocxViewerEventMap extends LyraAnchorTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-render-error': CustomEvent<{ error: unknown }>;
   'lr-viewer-diagnostic': CustomEvent<LyraViewerDiagnosticEventDetail>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
@@ -176,6 +179,9 @@ class LyraDocxViewerBase extends LyraElement<LyraDocxViewerEventMap> {}
  * shadow document owns the explicit-empty, `name`, or localized fallback label.
  *
  * @customElement lr-docx-viewer
+ * @event lr-link-activate - Cancelable. An external HTTP(S) hyperlink in the document was
+ *   activated while `links` is `'event'` or `'native'`. `detail: { href: string }`. Cancel to
+ *   veto opening in `'native'` mode.
  * @event lr-render-error - Fired only when loading, conversion, or sanitization fails terminally.
  * @event lr-viewer-diagnostic - Structured non-fatal converter diagnostics. `detail.diagnostic`
  *   has code `docx-conversion-message`, severity, source, and the original peer value as `cause`.
@@ -253,6 +259,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** URL to fetch and convert as a DOCX document. */
   @property() src = '';
+  /** Policy for hyperlinks in converted markup: `'off'` (default) unwraps links passively,
+   *  `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled links in a
+   *  new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
   /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
   @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
 
@@ -309,6 +319,12 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     maxBytes: DOCX_ZIP_LIMITS.input,
   });
   private lastLoadSrc: Blob | ArrayBuffer | string = '';
+  private loadedCaptureLinks = false;
+  private readonly documentLinks = new ViewerLinks(
+    this,
+    () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
+    (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
+  );
   private loadLibrary: () => Promise<DocxDeps> = loadDocxDeps;
   private readonly announcements = new ViewerAnnouncementController(this);
 
@@ -409,7 +425,13 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('data') || (this.data == null && changed.has('src'))) this.scheduleAfterUpdate(() => { void this.load(); });
+    const linksRequireReload = changed.has('links')
+      && (this.links === 'event' || this.links === 'native')
+      && !this.loadedCaptureLinks
+      && Boolean(this.documentSource);
+    if (changed.has('data') || (this.data == null && changed.has('src')) || linksRequireReload) {
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     // An update flushed after disconnect must not re-bind document-level selection listeners or
     // re-register ranges in the document-global highlight registry; reconnecting repaints.
     if (!this.isConnected) {
@@ -502,13 +524,16 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (!converted) {
       throw new LyraUserFacingError(this.localize('documentPreviewFailedToLoad'));
     }
+    const captureLinks = this.links === 'event' || this.links === 'native';
     const content = sanitizePassiveMarkupFragment(
       DOMPurify,
       converted.value,
       this.ownerDocument,
       'passive-document',
+      captureLinks ? { captureLinks: true } : undefined,
     );
     if (isStale()) return;
+    this.loadedCaptureLinks = captureLinks;
     this.fetchState = {
       kind: 'loaded',
       content: this.stampHeadings(content),
@@ -879,6 +904,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
             part="content"
             role=${role ?? nothing}
             aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('docxViewerLabel')) ?? nothing}
+            ${this.documentLinks.surface('output')}
             @click=${this.onContentClick}
           >
             ${this.fetchState.content}

@@ -18,11 +18,13 @@ import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 import { projectHistogramCounts } from './chart-input-projection.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { resolveLegendGridPlacement, type ChartLegendGridPlacement } from './chart-surface-shared.js';
-import { histogramBucketIndex, histogramNumberFormat, type HistogramBucket } from './histogram-bin.js';
+import { histogramNumberFormat, type HistogramBucket, type LyraHistogramBinClosure } from './histogram-bin.js';
 import {
-  binnedBuckets, distributionBuckets, explicitHistogramBucketIndex, extendHistogramBuckets, histogramBinRange,
+  binnedBuckets, distributionBuckets, extendHistogramBuckets, histogramBinRange,
+  histogramBinUpperInclusive, histogramSampleBucketIndex, resolveDistributionBins,
   snapshotHistogramDistribution, type LyraHistogramSample,
 } from './histogram-buckets.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 
 // Logic shared by `<lr-histogram>` and its builtin-only `<lr-histogram-core>` variant. The two
 // classes have different bases, so everything here takes the host as an explicit argument.
@@ -44,13 +46,16 @@ export interface LyraHistogramZone {
 const MAX_HISTOGRAM_SAMPLES = 10_000;
 const MAX_HISTOGRAM_CATEGORIES = 64;
 const MAX_HISTOGRAM_CELLS = 40_000;
-export const histogramDistributionKeys = new Set<PropertyKey>(['distribution', 'seriesLabel', 'locale', 'strings', 'binLabelFormatter']);
-export const histogramContentKeys = ['values', 'bins', 'binEdges', 'binLabelFormatter', 'seriesLabel', 'distribution', 'samples', 'zones', 'categoryColors'] as const;
+export const HISTOGRAM_BIN_CLOSURE = literalSetConverter<LyraHistogramBinClosure>(['left', 'right'], 'left');
+export const histogramDistributionKeys = new Set<PropertyKey>(['distribution', 'seriesLabel', 'locale', 'strings', 'binLabelFormatter', 'withTailBins']);
+export const histogramContentKeys = ['values', 'bins', 'binEdges', 'binClosure', 'withTailBins', 'binLabelFormatter', 'seriesLabel', 'distribution', 'samples', 'zones', 'categoryColors'] as const;
 
 /** @internal The histogram inputs every derivation reads. */
 export interface HistogramHost {
   readonly bins: number;
   readonly binEdges: readonly number[] | null;
+  readonly binClosure?: LyraHistogramBinClosure;
+  readonly withTailBins?: boolean;
   readonly binLabelFormatter?: LyraHistogramBinLabelFormatter;
   readonly values: readonly number[];
   readonly samples: readonly LyraHistogramSample[] | null;
@@ -144,13 +149,9 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
     let series: LyraChartSeries[] = [];
     if (el.distribution == null && Array.isArray(el.samples) && buckets.length) {
       const counts = new Map<string, number[]>();
-      const lo = histogramBinRange(el, 0)![0];
-      const hi = histogramBinRange(el, buckets.length - 1)![1];
       for (const sample of el.samples) {
         if (typeof sample?.category !== 'string' || !Number.isFinite(sample.value)) continue;
-        const index = el.binEdges == null
-          ? histogramBucketIndex(sample.value, lo, hi, buckets.length)
-          : explicitHistogramBucketIndex(sample.value, el.binEdges);
+        const index = histogramSampleBucketIndex(el, sample.value);
         if (index < 0) continue;
         let data = counts.get(sample.category);
         if (!data) {
@@ -178,7 +179,7 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
       binLabelFormatter,
       labels: Object.freeze(buckets.map((bucket, index) => formattedHistogramLabel(
         binLabelFormatter, binLabelFormatter ? histogramBinRange(el, index) : undefined,
-        index === buckets.length - 1, index,
+        histogramBinUpperInclusive(el, index), index,
       ) ?? defaultHistogramLabel(bucket))) as string[],
       datasets: Object.freeze(series) as LyraChartSeries[],
     };
@@ -198,27 +199,30 @@ export interface HistogramDistributionProjection {
 function projectHistogramDistribution(
   distribution: LyraHistogramDistribution, locale: string, seriesLabel: string,
   formatter: LyraHistogramBinLabelFormatter | undefined,
+  withTailBins = false,
 ): HistogramDistributionProjection {
   const snapshot = snapshotHistogramDistribution(distribution);
-  const buckets = distributionBuckets(snapshot, locale);
-  const count = snapshot.counts.validCount - snapshot.belowCount - snapshot.aboveCount;
+  const resolved = resolveDistributionBins(snapshot, withTailBins);
+  const buckets = distributionBuckets(snapshot, locale, withTailBins);
+  const count = resolved.counts.reduce((total, value) => total + value, 0);
   const ids = buckets.map((_, index) => `bin${index}`);
   const seriesId = 'histogram';
   const defaults = buckets.map(defaultHistogramLabel);
   let labels = defaults;
   if (typeof formatter === 'function') {
     const formatted = buckets.map((_, index) =>
-      formattedHistogramLabel(formatter, [snapshot.edges[index]!, snapshot.edges[index + 1]!], index === buckets.length - 1, index) ?? defaults[index]!);
+      formattedHistogramLabel(formatter, [resolved.edges[index]!, resolved.edges[index + 1]!], resolved.upperInclusive[index] ?? false, index) ?? defaults[index]!);
     const units = formatted.reduce((total, label, index) => total + ids[index]!.length + label.length,
       seriesId.length + seriesLabel.length);
     if (units <= MAX_PREPARED_METADATA_UNITS) labels = formatted;
   }
+  const countsSnapshot = Object.freeze([...resolved.counts]);
   const projection: LyraPreparedCategoryData = Object.freeze({
     kind: 'categories', revision: snapshot.revision, aggregation: 'count',
     counts: Object.freeze({ sourceCount: count, validCount: count, invalidCount: 0 }),
     categories: Object.freeze(labels.map((label, index) => Object.freeze({ id: ids[index]!, label }))),
-    categoryCounts: snapshot.binCounts,
-    series: Object.freeze([Object.freeze({ id: seriesId, label: seriesLabel, values: snapshot.binCounts })]),
+    categoryCounts: countsSnapshot,
+    series: Object.freeze([Object.freeze({ id: seriesId, label: seriesLabel, values: countsSnapshot })]),
   });
   return { snapshot, projection, labels: Object.freeze(labels) };
 }
@@ -273,7 +277,7 @@ export function histogramBinActivation(
   el: HistogramHost, index: number,
 ): Pick<LyraChartDatumActivateDetail, 'binRange' | 'upperInclusive'> | undefined {
   const binRange = histogramBinRange(el, index);
-  return binRange ? { binRange, upperInclusive: index === binnedBuckets(el).length - 1 } : undefined;
+  return binRange ? { binRange, upperInclusive: histogramBinUpperInclusive(el, index) } : undefined;
 }
 
 /**
@@ -530,17 +534,19 @@ export class HistogramDistributionCache {
   private dirty = true;
   private locale?: string;
   private label?: string;
+  private withTailBins = false;
   private cached?: HistogramDistributionProjection;
 
   invalidate(): void {
     this.dirty = true;
   }
 
-  /** Marks dirty when locale or series label changed; returns true when dirty was set. */
-  syncContext(locale: string, label: string): boolean {
-    if (locale === this.locale && label === this.label) return false;
+  /** Marks dirty when locale, series label, or tail-bin mode changed; returns true when dirty was set. */
+  syncContext(locale: string, label: string, withTailBins = false): boolean {
+    if (locale === this.locale && label === this.label && withTailBins === this.withTailBins) return false;
     this.locale = locale;
     this.label = label;
+    this.withTailBins = withTailBins;
     this.dirty = true;
     return true;
   }
@@ -550,13 +556,15 @@ export class HistogramDistributionCache {
     locale: string,
     seriesLabel: string,
     binLabelFormatter?: LyraHistogramBinLabelFormatter,
+    withTailBins = false,
   ): HistogramDistributionProjection | undefined {
-    if (this.dirty) {
+    if (this.dirty || withTailBins !== this.withTailBins) {
       this.dirty = false;
+      this.withTailBins = withTailBins;
       this.cached = undefined;
       if (distribution != null) {
         try {
-          this.cached = projectHistogramDistribution(distribution, locale, seriesLabel, binLabelFormatter);
+          this.cached = projectHistogramDistribution(distribution, locale, seriesLabel, binLabelFormatter, withTailBins);
         } catch {
           // Rendered as the localized unavailable state.
         }

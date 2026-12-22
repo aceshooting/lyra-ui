@@ -15,7 +15,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { THEME_ATTRIBUTES as OBSERVED_THEME_ATTRIBUTES } from '../../../internal/theme-observation.js';
 import { styles } from './zoomable-frame.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomableFrameLabel } from '../../../internal/default-strings/media.generated.js';
@@ -350,8 +350,17 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   /** Iframe sandbox tokens. The attribute is always rendered; the script/same-origin pair is
    * narrowed to scripts in a unique origin. */
   @property() sandbox = DEFAULT_IFRAME_SANDBOX;
+  private _zoom = 1;
   /** Current iframe scale. Programmatic values need not appear in `zoomLevels`. */
-  @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
+  // numeric-guard-exempt: setter immediately clamps every write into [MIN_ZOOM, MAX_ZOOM] via finiteRange
+  @property({ converter: blankNumberConverter(1), reflect: true })
+  get zoom(): number { return this._zoom; }
+  set zoom(value: number) {
+    const old = this._zoom;
+    this._zoom = finiteRange(value, 1, MIN_ZOOM, MAX_ZOOM);
+    repairReflectedNumber(this, 'zoom', this._zoom);
+    this.requestUpdate('zoom', old);
+  }
   private pendingZoomChange?: number;
   /** Space-separated decimal and percentage stops used only by `zoomIn()`/`zoomOut()`. The
    * normalized projection reads at most 16,384 UTF-16 code units and 256 whitespace-delimited
@@ -713,7 +722,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   }
 
   private zoomTo(zoom: number): void {
-    this.pendingZoomChange = zoom;
+    if (this.isConnected) this.pendingZoomChange = zoom;
     this.zoom = zoom;
   }
 
@@ -969,8 +978,9 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   constructor() {
     super();
-    // A zoom button disables itself at its limit; focus moves to the other one.
-    repairControlFocusOnUpdate(this);
+    // A zoom button disables itself at its limit or disappears with withoutControls; move focus to
+    // the other control, or fall back to the interactive iframe.
+    repairControlFocusOnUpdate(this, () => [this.withoutInteraction ? null : (this.iframe ?? null)]);
   }
 
   override render(): TemplateResult {

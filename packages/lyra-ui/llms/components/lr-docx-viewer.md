@@ -63,7 +63,9 @@ the shared quote-scoping helpers; `highlights` re-resolve by quote after every r
 keyboard actions are exposed only for highlights whose quote resolves in the currently loaded
 document; unresolved highlights and idle/loading/error states never expose an enabled no-op.
 
-**Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+`'event'` retains neutralized HTTP(S) links that emit cancelable `lr-link-activate`, and `'native'`
+opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`). A nonempty host `aria-label` makes the host the sole named semantic owner: the host takes the
 viewer's role through `ElementInternals` and the shadow owner drops its role and name. With an
 explicitly empty host label, the shadow document keeps `role="document"` and an empty accessible
@@ -89,7 +91,8 @@ painted marks. It indexes at most 1,000,000 code units/20,000 text nodes per con
 accepts at most 4,096 query code units, scans at most 4,000,000 code units, retains 1,000 matches,
 and paints a 200-range search window.
 
-**Events:** `lr-render-error` with `detail.error` only when fetching, conversion, or sanitization
+**Events:** `lr-link-activate` (cancelable, `detail: { href }`) when an external HTTP(S) hyperlink is
+activated while `links` is `'event'` or `'native'`. `lr-render-error` with `detail.error` only when fetching, conversion, or sanitization
 fails terminally. Non-fatal Mammoth conversion messages emit `lr-viewer-diagnostic` instead;
 `detail.diagnostic` is readonly `{ code: 'docx-conversion-message', severity: 'warning', fatal:
 false, source: 'mammoth', cause }`. `lr-search-change` (`detail: { query, matchCount,

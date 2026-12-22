@@ -1,9 +1,10 @@
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
 import type { MapLibreMarkerCapability, MapLibrePopupCapability, MaplibreModule } from './map-loader.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
-import type { CanonicalMapMarker } from './map-marker-projection.js';
+import { activeElementIn, deepActiveElementIn } from '../../../internal/active-element.js';
+import { MAX_MAP_MARKERS, type CanonicalMapMarker } from './map-marker-projection.js';
 import type { LyraMapMarker, LyraMapMarkerActivationSource, LyraMapMarkerActivationDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
@@ -84,6 +85,18 @@ export class MapMarkerCollection {
   elementById(id: unknown): HTMLElement | undefined {
     const normalized = typeof id === 'string' ? id.trim() : '';
     return normalized ? this.instances.get(`id:${normalized}`)?.getElement?.() : undefined;
+  }
+
+  focusMarker(id: string): boolean {
+    const element = this.elementById(id);
+    if (!this.host.isConnected || !element?.isConnected) return false;
+    element.focus({ preventScroll: true });
+    return activeElementIn(this.host.shadowRoot) === element;
+  }
+
+  get markersTruncated(): boolean {
+    const descriptor = getOwnDataDescriptor(this.host.markers, 'length');
+    return typeof descriptor !== 'symbol' && typeof descriptor.value === 'number' && descriptor.value > MAX_MAP_MARKERS;
   }
   instances = new Map<string, MapLibreMarkerCapability>();
   labels = new Map<string, string | undefined>();

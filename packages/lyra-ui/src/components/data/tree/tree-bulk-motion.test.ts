@@ -82,3 +82,65 @@ it('preserves separately styled sibling completion deadlines during bulk expansi
     window.setTimeout = originalTimeout;window.clearTimeout=originalClear;window.matchMedia=originalMedia;
   }
 });
+
+it('hoists matchMedia across branches during collapseAll()', async () => {
+  const tree = await fixture<LyraTree>(html`
+    <lr-tree label="Motion" data-lr-motion="system">
+      <lr-tree-item label="One" expanded><lr-tree-item label="One A"></lr-tree-item></lr-tree-item>
+      <lr-tree-item label="Two" expanded><lr-tree-item label="Two A"></lr-tree-item></lr-tree-item>
+      <lr-tree-item label="Three" expanded><lr-tree-item label="Three A"></lr-tree-item></lr-tree-item>
+      <lr-tree-item label="Four" expanded><lr-tree-item label="Four A"></lr-tree-item></lr-tree-item>
+    </lr-tree>
+  `);
+  await tree.updateComplete;
+  let mediaQueries = 0;
+  const originalMedia = window.matchMedia;
+  window.matchMedia = ((query: string) => {
+    if (query === '(prefers-reduced-motion: reduce)') {
+      mediaQueries += 1;
+      return { matches: true, media: query } as MediaQueryList;
+    }
+    return originalMedia.call(window, query);
+  }) as typeof window.matchMedia;
+  try {
+    await tree.collapseAll();
+    expect(mediaQueries).to.equal(1);
+    const roots = [...tree.children] as LyraTreeItem[];
+    expect(roots.every((item) => !item.expanded)).to.equal(true);
+  } finally {
+    window.matchMedia = originalMedia;
+  }
+});
+
+it('settles expanded data trees in a single render cascade without allocating label observers or rewriting unchanged host attributes', async () => {
+  const data = Array.from({ length: 4 }, (_, rootIndex) => ({
+    id: `r-${rootIndex}`,
+    label: `Root ${rootIndex}`,
+    expanded: true,
+    children: Array.from({ length: 3 }, (_, childIndex) => ({
+      id: `r-${rootIndex}-c-${childIndex}`,
+      label: `Child ${rootIndex}.${childIndex}`,
+    })),
+  }));
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Data" .data=${data}></lr-tree>`);
+  await tree.updateComplete;
+  const roots = [...tree.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
+  expect(roots.length).to.equal(4);
+  const firstChild = roots[0]!.shadowRoot!.querySelector<LyraTreeItem>('lr-tree-item')!;
+  expect(firstChild.getAttribute('aria-level')).to.equal('2');
+  expect(firstChild.getAttribute('aria-setsize')).to.equal('3');
+  expect(firstChild.getAttribute('aria-posinset')).to.equal('1');
+  expect(firstChild.getAttribute('aria-selected')).to.equal('false');
+  expect((firstChild as unknown as { _labelTextObserver?: unknown })._labelTextObserver).to.equal(undefined);
+
+  // Subsequent no-op update skips redundant host setAttribute calls.
+  let setAttrCalls = 0;
+  const originalSetAttr = firstChild.setAttribute.bind(firstChild);
+  firstChild.setAttribute = ((name: string, value: string) => {
+    setAttrCalls += 1;
+    originalSetAttr(name, value);
+  }) as typeof firstChild.setAttribute;
+  firstChild.requestUpdate();
+  await firstChild.updateComplete;
+  expect(setAttrCalls).to.equal(0);
+});

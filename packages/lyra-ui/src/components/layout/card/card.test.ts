@@ -3,6 +3,7 @@ import "../../lr-card.js";
 import "../../lr-button.js";
 import type { LyraCard } from "../../lr-card.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { base } from '../../../../test/card-fixtures.js';
 
 it('uses an optional inherited container radius while preserving local card radius overrides', async () => {
@@ -770,4 +771,35 @@ it('renders no empty actions box for vertical-only header actions in a horizonta
   await el.updateComplete;
   expect(getComputedStyle(actions).display).to.not.equal('none');
   expect(actions.getBoundingClientRect().width).to.be.greaterThan(0);
+});
+
+it('normalizes invalid appearance and orientation attributes and property writes to their defaults', async () => {
+  const el = await fixture<LyraCard>(html`<lr-card appearance="bogus" orientation="diagonal">Body</lr-card>`);
+  await el.updateComplete;
+  expect(el.appearance).to.equal('outlined');
+  expect(el.getAttribute('appearance')).to.equal('outlined');
+  expect(el.orientation).to.equal('vertical');
+  expect(el.getAttribute('orientation')).to.equal('vertical');
+
+  el.appearance = 'unknown' as never;
+  el.orientation = 'sideways' as never;
+  await el.updateComplete;
+  expect(el.appearance).to.equal('outlined');
+  expect(el.getAttribute('appearance')).to.equal('outlined');
+  expect(el.orientation).to.equal('vertical');
+  expect(el.getAttribute('orientation')).to.equal('vertical');
+});
+
+it('paints a forced-colors hover outline on actionable and linked cards', async () => {
+  const el = await fixture<LyraCard>(html`<lr-card actionable>Actionable</lr-card>`);
+  await el.updateComplete;
+  const surface = base(el);
+  await setForcedColors('active');
+  try {
+    await hoverUntilMatched(surface, 'actionable card hover');
+    expect(getComputedStyle(surface).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

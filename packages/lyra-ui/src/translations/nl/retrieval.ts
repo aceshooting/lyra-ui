@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Geen documenten in wachtrij',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Er worden {count} van {total} acties voor {label} weergegeven.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Probeer een andere zoekterm of andere filters.',
   groundingSummaryEvidenceSpan: 'Tekens {start}–{end}',
   knowledgeBaseDocumentCount: '{count} geïndexeerd',

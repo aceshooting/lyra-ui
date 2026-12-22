@@ -372,3 +372,89 @@ it('shows the empty state for rows that are not a list, then the rows once they 
   await el.updateComplete;
   expect(parts(el, 'row').length).to.equal(3);
 });
+
+describe('whole-row navigation links', () => {
+  it('renders safe row anchors with guarded rel, strips opener, rejects unsafe protocols, and stays accessible', async () => {
+    const items: LyraBarListItem[] = [
+      { label: 'Docs', value: 300, href: 'https://example.com/docs', target: '_blank', rel: 'opener external' },
+      { label: 'Local', value: 200, href: '/dashboard', rel: 'bookmark' },
+      { label: 'Unsafe', value: 100, href: 'javascript:alert(1)' },
+    ];
+    const el = await fixture<LyraBarList>(html`<lr-bar-list label="Destinations" .items=${items}></lr-bar-list>`);
+    const links = parts(el, 'link') as HTMLAnchorElement[];
+    expect(links.length).to.equal(2);
+
+    const [docsLink, localLink] = links;
+    expect(docsLink!.getAttribute('href')).to.equal('https://example.com/docs');
+    expect(docsLink!.getAttribute('target')).to.equal('_blank');
+    const docsRel = (docsLink!.getAttribute('rel') ?? '').split(/\s+/);
+    expect(docsRel).to.include('external');
+    expect(docsRel).to.include('noopener');
+    expect(docsRel).to.include('noreferrer');
+    expect(docsRel).to.not.include('opener');
+    expect(docsLink!.hasAttribute('aria-labelledby')).to.equal(true);
+
+    expect(localLink!.getAttribute('href')).to.equal('/dashboard');
+    expect(localLink!.hasAttribute('target')).to.equal(false);
+    expect(localLink!.getAttribute('rel')).to.equal('bookmark');
+
+    const rows = parts(el, 'row');
+    expect(rows[2]!.querySelector('[part="link"]') === null).to.equal(true);
+    await expect(el).to.be.accessible();
+  });
+
+  it('prefers selection toggles over row links when selectable is enabled and leaves plain items linkless', async () => {
+    const el = await fixture<LyraBarList>(html`
+      <lr-bar-list
+        label="Pages"
+        selectable
+        .items=${[{ key: 'home', label: 'Home', value: 50, href: '/home' }]}
+      ></lr-bar-list>
+    `);
+    expect(parts(el, 'toggle').length).to.equal(1);
+    expect(parts(el, 'link').length).to.equal(0);
+
+    el.selectable = false;
+    await el.updateComplete;
+    expect(parts(el, 'toggle').length).to.equal(0);
+    expect(parts(el, 'link').length).to.equal(1);
+
+    el.items = PAGES;
+    await el.updateComplete;
+    expect(parts(el, 'link').length).to.equal(0);
+  });
+
+  it('shows hover, active, and focus-visible cues on row links under forced colors', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await fixture<LyraBarList>(html`
+        <lr-bar-list
+          label="Links"
+          style="--lr-transition-interactive: none"
+          .items=${[{ label: 'Alpha', value: 42, href: '#alpha' }]}
+        ></lr-bar-list>
+      `);
+      const link = part(el, 'link') as HTMLAnchorElement;
+      const restingBorder = getComputedStyle(link).borderTopColor;
+      expect(getComputedStyle(link).outlineStyle).to.equal('none');
+
+      await hoverUntilMatched(link, 'bar-list link did not match :hover');
+      expect(getComputedStyle(link).borderTopStyle).to.equal('solid');
+      expect(getComputedStyle(link).borderTopColor).to.not.equal(restingBorder);
+
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => link.matches(':active'), 'bar-list link did not match :active');
+      expect(getComputedStyle(link).outlineStyle).to.equal('solid');
+      expect(Number.parseFloat(getComputedStyle(link).outlineWidth)).to.be.greaterThan(0);
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+
+      await focusByKeyboard(link);
+      expect(getComputedStyle(link).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+});

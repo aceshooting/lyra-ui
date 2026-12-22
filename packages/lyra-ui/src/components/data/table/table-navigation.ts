@@ -6,7 +6,7 @@ import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active
 import { isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import {
   HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, normalizedEditTrigger, encodeKey, eventInteractiveTarget,
-  type TableRovingFocusSnapshot
+  type TableMoreFocusTarget, type TableRovingFocusSnapshot
 } from './table-support.js';
 import type { TableSurface, TableView } from './table-view.js';
 // Registration of the composed `<lr-empty>` comes from `lr-table.ts`.
@@ -24,7 +24,11 @@ export function elementWithAttribute(
 /** Roving tab stops and focus recovery for the header, row, and editable cell targets. */
 export class TableNavigation<T> {
   constructor(
-    private readonly host: TableSurface<T> & { readonly priorityColumnsVisible: boolean },
+    private readonly host: TableSurface<T> & {
+      readonly priorityColumnsVisible: boolean;
+      readonly hasMore: boolean;
+      readonly moreFocusTarget?: TableMoreFocusTarget<T, string | number>;
+    },
     private readonly view: TableView<T>,
     private readonly actions: {
       stacked(): boolean;
@@ -63,6 +67,10 @@ export class TableNavigation<T> {
   #rovingFocusSnapshot: TableRovingFocusSnapshot | null = null;
   /** Focus held inside the grid as a row update starts; it moves to the empty state if the grid goes. */
   #gridFocusBeforeUpdate: Element | null = null;
+  /** Snapshot captured when `hasMore` hides `[part='more-button']` while it owns focus. */
+  #moreButtonFocusSnapshot: { readonly element: HTMLElement; readonly previousRowTokens: ReadonlySet<string> } | null = null;
+  /** Pre-append row tokens remembered while `[part='more-button']` holds focus across a two-step load. */
+  #morePreAppendTokens: ReadonlySet<string> | null = null;
 
   rehomeColumn(headers?: HTMLElement[]): void {
     if (this.activeColKey === null) return;
@@ -185,6 +193,88 @@ export class TableNavigation<T> {
       }
     }
     this.focusRowNear(snapshot.targetKey, snapshot.index);
+  }
+
+  /** Relocates focus cleanly when `hasMore` transitions from `true` to `false` while
+   *  `[part='more-button']` holds focus, preventing focus from dropping to `document.body`. */
+  relocateMoreButtonFocus(): void {
+    const snapshot = this.#moreButtonFocusSnapshot;
+    this.#moreButtonFocusSnapshot = null;
+    if (!snapshot || this.host.hasMore) return;
+    if (!mayRestoreHostFocus(this.host, snapshot.element)) return;
+
+    const renderedEntries = this.view.renderedEntries();
+    const addedEntries = renderedEntries.filter((entry) => !snapshot.previousRowTokens.has(entry.token));
+    const addedRowKeys = Object.freeze(addedEntries.map((entry) => entry.key));
+    const addedRows = Object.freeze(addedEntries.map((entry) => entry.row));
+
+    const tryFocusElement = (candidate: HTMLElement | null | undefined): boolean => {
+      if (!candidate || !candidate.isConnected) return false;
+      if (candidate.matches('tbody tr[data-row-key]') && candidate.dataset['rowKey']) {
+        this.activeRowKey = candidate.dataset['rowKey'];
+      }
+      candidate.focus({ preventScroll: true });
+      const active = this.host.ownerDocument.activeElement;
+      if (shadowFocusTarget(this.host) === candidate || active === candidate) return true;
+      if (candidate.tabIndex < 0) {
+        candidate.tabIndex = -1;
+        candidate.focus({ preventScroll: true });
+        return shadowFocusTarget(this.host) === candidate || this.host.ownerDocument.activeElement === candidate;
+      }
+      return false;
+    };
+
+    const focusScrollRegion = (): boolean => {
+      const base = this.host.renderRoot.querySelector<HTMLElement>('[part="base"]');
+      if (base) {
+        if (base.tabIndex < 0) base.tabIndex = -1;
+        base.focus({ preventScroll: true });
+        if (shadowFocusTarget(this.host) === base) return true;
+      }
+      const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+      if (grid) {
+        if (grid.tabIndex < 0) grid.tabIndex = -1;
+        grid.focus({ preventScroll: true });
+        if (shadowFocusTarget(this.host) === grid) return true;
+      }
+      return false;
+    };
+
+    const target = this.host.moreFocusTarget;
+    if (typeof target === 'function') {
+      try {
+        const resolved = target({ addedRowKeys, addedRows, table: this.host });
+        if (isHtmlElement(resolved) && tryFocusElement(resolved)) return;
+      } catch {
+        // Fall through to built-in recovery if a consumer callback throws.
+      }
+    } else if (isHtmlElement(target)) {
+      if (tryFocusElement(target)) return;
+    } else if (target === 'scroll-region') {
+      if (focusScrollRegion()) return;
+    } else if (typeof target === 'string' && target !== 'first-new-row' && target.trim().length > 0) {
+      try {
+        const matched =
+          this.host.renderRoot.querySelector<HTMLElement>(target) ??
+          this.host.ownerDocument.querySelector<HTMLElement>(target);
+        if (tryFocusElement(matched)) return;
+      } catch {
+        // Invalid selector falls through to built-in recovery.
+      }
+    }
+
+    for (const entry of addedEntries) {
+      const row = this.rowElementForToken(entry.token);
+      if (row && isRovingTargetAvailable(row) && tryFocusElement(row)) return;
+    }
+
+    const availableRows = this.#availableRows();
+    const lastRow = availableRows[availableRows.length - 1];
+    if (lastRow && tryFocusElement(lastRow)) return;
+
+    if (focusScrollRegion()) return;
+    const header = this.visibleHeaders()[0];
+    if (header) this.#focusHeader(header);
   }
 
   /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
@@ -459,6 +549,23 @@ export class TableNavigation<T> {
     const gridFocus = shadowFocusTarget(this.host);
     this.#gridFocusBeforeUpdate = this.view.rowsChanged(changed) && gridFocus?.closest('[role="grid"]')
       ? gridFocus : null;
+    const moreButton = this.host.renderRoot.querySelector<HTMLElement>('[part="more-button"]');
+    const moreButtonFocused = moreButton !== null && gridFocus === moreButton;
+    if (moreButtonFocused && this.view.rowsChanged(changed) && this.host.hasMore) {
+      this.#morePreAppendTokens ??= new Set(this.view.rowsByKey.keys());
+    } else if (!moreButtonFocused && !changed.has('hasMore')) {
+      this.#morePreAppendTokens = null;
+    }
+    if (changed.has('hasMore') && !this.host.hasMore && changed.get('hasMore') === true && moreButtonFocused) {
+      this.#moreButtonFocusSnapshot = {
+        element: moreButton,
+        previousRowTokens: this.#morePreAppendTokens ?? new Set(this.view.rowsByKey.keys()),
+      };
+      this.#morePreAppendTokens = null;
+    } else if (changed.has('hasMore')) {
+      this.#moreButtonFocusSnapshot = null;
+      if (!this.host.hasMore) this.#morePreAppendTokens = null;
+    }
     this.#captureRovingFocus(changed);
   }
 }

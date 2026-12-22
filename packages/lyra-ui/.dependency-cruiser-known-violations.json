@@ -174,7 +174,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/forms/color-picker/color-picker.class.ts",
+    "from": "src/components/forms/color-picker/color-picker-swatches.ts",
     "to": "src/components/forms/swatch-picker/swatch-keys.ts",
     "unresolvedTo": "../swatch-picker/swatch-keys.js",
     "dependencyTypes": [
@@ -188,7 +188,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/forms/locale-picker/locale-picker.class.ts",
+    "from": "src/components/forms/locale-picker/locale-picker-catalog.ts",
     "to": "src/components/media/flag/language-map.ts",
     "unresolvedTo": "../../media/flag/language-map.js",
     "dependencyTypes": [

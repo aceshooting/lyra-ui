@@ -60,4 +60,22 @@ export const agentActionButtonStyles = css`
     button[data-agent-action] { transition: none; }
   }
   ${forcedColorsPart("button[data-agent-action][aria-pressed='true']")}
+  @media (forced-colors: active) {
+    button[data-agent-action='brand'],
+    button[data-agent-action='brand']:where(:not(:disabled)):hover,
+    button[data-agent-action='brand']:where(:not(:disabled)):active {
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    button[data-agent-action='brand']:where(:not(:disabled)):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    button[data-agent-action='brand']:disabled {
+      background-color: ButtonFace;
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
 `;

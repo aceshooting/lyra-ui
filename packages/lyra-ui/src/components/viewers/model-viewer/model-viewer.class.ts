@@ -202,6 +202,10 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   /** Additional link relationships for the download link; `opener` is always removed. */
   @property() rel = '';
 
+  /** Omits the viewer's download action when a composing shell owns that action.
+   *  Property-only: this is a composition control rather than author-facing markup state. */
+  @property({ attribute: false }) suppressDownload = false;
+
   /** Orbit camera copied on assignment. Assigning a camera is silent; assigning null or undefined returns to automatic fit. User camera changes emit `lr-camera-change`. An assigned camera carries over to a replaced source; the automatic fit and user movement are reset with it. */
   @property({ attribute: false, noAccessor: true }) get camera(): LyraModelCamera | undefined { return this._camera; }
   set camera(value: LyraModelCamera | null | undefined) {
@@ -608,7 +612,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('modelViewerLabel'));
     const role = viewerSemanticRole(this, 'region');
     const ready = this.status === 'ready';
-    const href = this.src.length <= MODEL_SOURCE_MAX_BYTES ? safeDownloadHref(this.src, this.ownerDocument?.defaultView?.URL ?? URL) : null;
+    const href = !this.suppressDownload && this.src.length <= MODEL_SOURCE_MAX_BYTES ? safeDownloadHref(this.src, this.ownerDocument?.defaultView?.URL ?? URL) : null;
     const controls: ReadonlyArray<readonly [ModelAction, string]> = [
       ['left', this.localize('modelViewerRotateLeft')],
       ['right', this.localize('modelViewerRotateRight')],

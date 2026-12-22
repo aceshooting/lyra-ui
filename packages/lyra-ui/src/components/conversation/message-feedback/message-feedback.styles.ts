@@ -1,5 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { iconActionStyles } from '../../../internal/icon-action.styles.js';
+import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -130,6 +130,17 @@ export const styles = css`
   [part="comment"]::placeholder {
     color: var(--lr-color-text-quiet);
   }
+  .panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--lr-space-xs);
+  }
+  ${outlinedActionStyles("[part='withdraw-button']", {
+    padding: 'var(--lr-space-xs) var(--lr-space-m)',
+    extra: 'box-sizing: border-box; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
+  })}
   [part="submit-button"] {
     box-sizing: border-box;
     ${iconHitTarget}

@@ -9,12 +9,12 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { LYRA_SIZE_VALUES, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
+import { appearanceConverter, requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './attachment-trigger.styles.js';
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../../overlays/overlay/dropdown.class.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 import type { LyraFileInputRejectedFile } from '../file-input/file-input.class.js';
@@ -42,11 +42,8 @@ function isCameraCapture(value: unknown): value is LyraAttachmentCameraCapture {
   return value === 'user' || value === 'environment';
 }
 
-const ATTACHMENT_TRIGGER_APPEARANCE = literalSetConverter<LyraAppearance>(
-  ['accent', 'filled', 'outlined', 'filled-outlined', 'plain'],
-  'plain',
-);
-const ATTACHMENT_TRIGGER_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const ATTACHMENT_TRIGGER_APPEARANCE = appearanceConverter('plain');
+const ATTACHMENT_TRIGGER_SIZE = requiredSizeConverter;
 
 export interface LyraAttachmentFilesDetail {
   capability: LyraAttachmentFilesCapability;
@@ -655,6 +652,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel) ?? addLabel;
     return html`<lr-dropdown without-arrow
         part="menu"
+        .strings=${this.strings}
         ?disabled=${this.disabled}
         @lr-show=${this.stopInternalEvent}
         @lr-after-show=${this.stopInternalEvent}
@@ -671,7 +669,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
           @focus=${this.onControlFocus}
           @blur=${this.onControlBlur}
         >${paperclipIcon()}<span part="expand-icon" aria-hidden="true">${chevronIcon()}</span></lr-icon-button
-        ><lr-menu label=${accessibleLabel} @lr-select=${this.onMenuSelect}
+        ><lr-menu label=${accessibleLabel} .strings=${this.strings} @lr-select=${this.onMenuSelect}
           >${this.effectiveCapabilities.map((capability) => {
             const meta = CAPABILITY_META[capability];
             return html`<lr-menu-item value=${capability} ?disabled=${this.disabled}

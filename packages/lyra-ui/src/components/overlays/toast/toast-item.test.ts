@@ -883,3 +883,19 @@ it('restores pre-toast focus when the only toast closes from its focused close b
 
   expect((document.activeElement) === (before)).to.equal(true);
 });
+
+it('normalizes removed or invalid size and variant attributes back to their defaults', async () => {
+  const el = await fixture<LyraToastItem>(html`<lr-toast-item duration="0" size="l" variant="success">Saved</lr-toast-item>`);
+  expect([el.size, el.variant]).to.deep.equal(['l', 'success']);
+
+  el.removeAttribute('size');
+  el.removeAttribute('variant');
+  await el.updateComplete;
+  expect([el.size, el.variant]).to.deep.equal(['m', 'neutral']);
+
+  el.setAttribute('size', 'bogus');
+  el.setAttribute('variant', 'bogus');
+  await el.updateComplete;
+  expect([el.size, el.variant]).to.deep.equal(['m', 'neutral']);
+  expect(el.getAttribute('variant')).to.equal('neutral');
+});

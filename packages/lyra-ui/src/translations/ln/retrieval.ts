@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Ba document ezali na molongo te',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Tozali kolakisa misala {count} kati na {total} mpo na {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Meka liloba mosusu ya recherche to ba filtre mosusu.',
   groundingSummaryEvidenceSpan: 'Ba caractère {start}–{end}',
   knowledgeBaseDocumentCount: '{count} indexé',

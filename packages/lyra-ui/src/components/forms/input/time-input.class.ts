@@ -8,7 +8,6 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import type { Placement } from '@floating-ui/dom';
 import {
   html,
-  isServer,
   nothing,
   type ComplexAttributeConverter,
   type PropertyValues,
@@ -47,22 +46,49 @@ import {
 } from '../../../internal/native-event-relay.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
 import {
-  dayPeriodLabels,
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
+import {
   hasTimeStepMismatch,
   isTimeInRange,
-  localeTimePattern,
   normalizeTimeValue,
   parseTimeValue,
   timeValueFromMilliseconds,
-  timeStepBaseMilliseconds,
-  to24Hour,
   wrapTimeMilliseconds,
   type TimeHourFormat,
   type TimePatternPart,
 } from './time-input-shared.js';
+import {
+  buildTimePickerGridIndex,
+  getTimePeriodLabels,
+  getTimeSegmentModel,
+  projectTimePickerColumns,
+  type TimeDayPeriod as DayPeriod,
+  type TimePickerGridIndex,
+  type TimeSegmentModel,
+  type TimeSegmentName as SegmentName,
+} from './time-picker-grid.js';
+import {
+  applyDraftSegmentValue,
+  blankTimeDraft as blankDraft,
+  buildLocaleDigitMap,
+  dayPeriodForTypedKey,
+  formatTimeConstraintDisplay,
+  nextSteppedSegmentValue,
+  padTimeSegment as pad,
+  segmentBoundsFor,
+  segmentNumericValueFor,
+  timeNumberFormatter,
+  type TimeDraft,
+} from './time-segment-editor.js';
 import { styles } from './time-input.styles.js';
 import { isDateObject, isElementNode } from '../../../internal/dom-guards.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
@@ -88,28 +114,6 @@ export type LyraTimeInputPlacement =
   | 'left'
   | 'left-start'
   | 'left-end';
-
-type SegmentName = 'hour' | 'minute' | 'second' | 'dayPeriod';
-type DayPeriod = 'am' | 'pm';
-
-interface TimeDraft {
-  hour: number | null;
-  minute: number | null;
-  second: number | null;
-  dayPeriod: DayPeriod | null;
-}
-
-interface TimeSegmentModel {
-  key: string;
-  pattern: TimePatternPart[];
-  order: SegmentName[];
-  twelveHour: boolean;
-  labels?: Record<DayPeriod, string>;
-}
-
-/** Pure per locale | hour format | seconds, so every instance shares one model (bounded: a page uses a handful of locales). */
-const SEGMENT_MODELS = new Map<string, TimeSegmentModel>();
-const SEGMENT_MODEL_LIMIT = 64;
 
 export interface LyraTimeInputEventMap {
   input: InputEvent;
@@ -162,9 +166,6 @@ const placementConverter: ComplexAttributeConverter<LyraTimeInputPlacement> = {
     return value;
   },
 };
-
-const blankDraft = (): TimeDraft => ({ hour: null, minute: null, second: null, dayPeriod: null });
-const pad = (value: number): string => String(value).padStart(2, '0');
 
 function containsElement(container: Element | null, value: unknown): value is Element {
   if (!container || !isElementNode(value)) return false;
@@ -290,6 +291,9 @@ function containsElement(container: Element | null, value: unknown): value is El
  *   as inline on the element.
  * @cssprop [--lr-time-input-gap=var(--lr-form-control-gap)] - Gap between segments, adornments,
  *   and actions in the outer row. Undeclared on the host so ancestor theme wrappers can set it.
+ * @cssprop [--lr-time-input-padding-inline-start=var(--lr-form-control-padding-inline)] - Inline-start padding of the outer row.
+ * @cssprop [--lr-time-input-padding-inline-end=var(--lr-form-control-padding-inline)] - Inline-end padding of the outer row.
+ * @cssprop [--lr-time-input-popup-padding=var(--lr-space-s)] - Inner padding of the time picker popup.
  * @cssprop [--lr-time-input-radius=var(--lr-form-control-radius)] - Outer row corner radius.
  *   `pill` supplies `--lr-radius-pill` only as the fallback, so a component-scoped value wins.
  * @cssprop [--lr-time-input-border-color=var(--lr-color-border)] - Outer row border color, with
@@ -407,7 +411,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   };
 
   /** Visual treatment of the control row: `accent`, `filled`, `outlined`, `filled-outlined` or `plain`; unknown values use `outlined`. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: appearanceConverter('outlined') }) appearance: LyraAppearance = 'outlined';
   @property() autocomplete = '';
   /** Gap in pixels between the field and the time picker popup. */
   @property({ converter: blankNumberConverter(0), reflect: true }) distance = 0;
@@ -421,7 +425,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter }) labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -429,7 +433,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
   /** Earliest allowed time as `HH:MM` or `HH:MM:SS`; earlier values fail validation. Empty means no lower bound. */
   @property({ reflect: true }) min = '';
   /** Latest allowed time as `HH:MM` or `HH:MM:SS`; later values fail validation. Empty means no upper bound. */
@@ -457,7 +461,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   /** Whether the last placement forced the top layer, so turning `topLayer` off demotes. */
   private placedTopLayer?: boolean;
   /** Visual size on the shared control ladder. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
+  /** Hides the column picker trigger button and prevents opening the popup. */
+  @property({ type: Boolean, attribute: 'without-picker', reflect: true }) withoutPicker = false;
   /** Shows the clear action while there is a value; same as `withClear`. */
   @property({ type: Boolean, reflect: true }) clearable = false;
   /** Alias of {@link clearable}. */
@@ -522,8 +528,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private visibilityPromise: Promise<void> = Promise.resolve();
   private segmentOrderKey = '';
   private segmentModelCache?: TimeSegmentModel;
-  private pickerGridKey = '';
-  private pickerGridMilliseconds: number[] = [];
+  private pickerGridIndex?: TimePickerGridIndex;
   private pickerColumnsCache?: { key: string; values: ReadonlyMap<SegmentName, (number | DayPeriod)[]> };
   /** Each column's keyboard-roved option, recorded against the selection it roved away from so a
    *  later selection change in that column hands the tab stop back to the selected option. */
@@ -720,17 +725,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const locale = this.effectiveLocale;
     const key = `${locale}|${this.hourFormat}|${this.includeSeconds}`;
     if (this.segmentModelCache?.key !== key) {
-      let model = SEGMENT_MODELS.get(key);
-      if (!model) {
-        const pattern = localeTimePattern(locale, this.hourFormat, this.includeSeconds);
-        const order = pattern
-          .filter((part): part is TimePatternPart & { type: SegmentName } => part.type !== 'literal')
-          .map((part) => part.type);
-        model = { key, pattern, order, twelveHour: order.includes('dayPeriod') };
-        if (SEGMENT_MODELS.size >= SEGMENT_MODEL_LIMIT) SEGMENT_MODELS.clear();
-        SEGMENT_MODELS.set(key, model);
-      }
-      this.segmentModelCache = model;
+      this.segmentModelCache = getTimeSegmentModel(locale, this.hourFormat, this.includeSeconds);
     }
     return this.segmentModelCache;
   }
@@ -743,10 +738,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return this.segmentModel.order;
   }
 
-
   private get periodLabels(): Record<DayPeriod, string> {
-    const model = this.segmentModel;
-    return (model.labels ??= dayPeriodLabels(this.effectiveLocale));
+    return getTimePeriodLabels(this.segmentModel, this.effectiveLocale);
   }
 
   private activeSegmentFor(order = this.segmentOrder): SegmentName {
@@ -803,19 +796,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private formattedNumber(value: number, minimumIntegerDigits: number): string {
-    return this.numberFormatter(minimumIntegerDigits)(value);
-  }
-
-  private numberFormatter(minimumIntegerDigits: number): (value: number) => string {
-    try {
-      const formatter = getNumberFormat(this.effectiveLocale, {
-        minimumIntegerDigits,
-        useGrouping: false,
-      });
-      return (value) => formatter.format(value);
-    } catch {
-      return (value) => String(value).padStart(minimumIntegerDigits, '0');
-    }
+    return timeNumberFormatter(this.effectiveLocale, minimumIntegerDigits)(value);
   }
 
   /** Accepts both ASCII digits and the active numbering system's single-key digit glyphs. */
@@ -823,51 +804,26 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (/^[0-9]$/.test(key)) return key;
     const locale = this.effectiveLocale;
     if (this.inputDigitMap && this.inputDigitLocale === locale) return this.inputDigitMap.get(key);
-
-    const digits = new Map<string, string>();
-    try {
-      const formatter = getNumberFormat(locale, { useGrouping: false });
-      for (let value = 0; value <= 9; value++) {
-        const integer = formatter.formatToParts(value)
-          .find((part) => part.type === 'integer')?.value;
-        if (integer !== undefined && !digits.has(integer)) digits.set(integer, String(value));
-      }
-      this.inputDigitLocale = locale;
-      this.inputDigitMap = digits;
-    } catch {
-      // ASCII remains accepted when an Intl implementation rejects the requested locale.
-    }
+    const digits = buildLocaleDigitMap(locale);
+    this.inputDigitLocale = locale;
+    this.inputDigitMap = digits;
     return digits.get(key);
   }
 
   /** Formats a canonical constraint value through the same locale pattern as the segment UI. Only
    *  a valid `min` or `max` can be violated, so the value always parses. */
   private displayTime(value: string): string {
-    const parsed = parseTimeValue(value)!;
-    const includeSeconds = parsed.precision !== 'minute';
-    const labels = this.periodLabels;
-    return localeTimePattern(this.effectiveLocale, this.hourFormat, includeSeconds)
-      .map((part) => {
-        if (part.type === 'literal') return part.value;
-        if (part.type === 'hour') {
-          const hour = this.usesTwelveHour ? parsed.hour % 12 || 12 : parsed.hour;
-          return this.formattedNumber(hour, this.usesTwelveHour ? 1 : 2);
-        }
-        if (part.type === 'minute') return this.formattedNumber(parsed.minute, 2);
-        if (part.type === 'second') return this.formattedNumber(parsed.second, 2);
-        return parsed.hour >= 12 ? labels.pm : labels.am;
-      })
-      .join('');
+    return formatTimeConstraintDisplay(
+      value,
+      this.effectiveLocale,
+      this.hourFormat,
+      this.usesTwelveHour,
+      this.periodLabels,
+    );
   }
 
   private segmentNumericValue(name: SegmentName): number | null {
-    if (name === 'hour') {
-      if (this.draft.hour === null) return null;
-      return this.usesTwelveHour ? this.draft.hour % 12 || 12 : this.draft.hour;
-    }
-    if (name === 'minute') return this.draft.minute;
-    if (name === 'second') return this.draft.second;
-    return this.draft.dayPeriod === 'am' ? 0 : this.draft.dayPeriod === 'pm' ? 1 : null;
+    return segmentNumericValueFor(this.draft, name, this.usesTwelveHour);
   }
 
   private segmentText(name: SegmentName): string {
@@ -894,38 +850,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private segmentBounds(name: SegmentName): { min: number; max: number } {
-    if (name === 'hour') return this.usesTwelveHour ? { min: 1, max: 12 } : { min: 0, max: 23 };
-    if (name === 'dayPeriod') return { min: 0, max: 1 };
-    return { min: 0, max: 59 };
+    return segmentBoundsFor(name, this.usesTwelveHour);
   }
 
   private setDraftSegment(name: SegmentName, value: number | DayPeriod | null): void {
     if (isLiveDisabled(this) || this.readonly) return;
-    if (name === 'hour') {
-      if (value === null) {
-        this.draft.hour = null;
-        if (!this.usesTwelveHour) this.draft.dayPeriod = null;
-      } else {
-        const numeric = Number(value);
-        if (this.usesTwelveHour) {
-          this.draft.hour = to24Hour(numeric, this.draft.dayPeriod ?? 'am');
-        } else {
-          this.draft.hour = numeric;
-          // Keep the hidden period in step with a 24-hour edit, so a later switch to a 12-hour
-          // pattern displays the same time.
-          this.draft.dayPeriod = numeric >= 12 ? 'pm' : 'am';
-        }
-      }
-    } else if (name === 'dayPeriod') {
-      const period = value === 'pm' ? 'pm' : value === 'am' ? 'am' : null;
-      if (period && this.draft.hour !== null) {
-        const displayHour = this.draft.hour % 12 || 12;
-        this.draft.hour = to24Hour(displayHour, period);
-      }
-      this.draft.dayPeriod = period;
-    } else {
-      this.draft[name] = value === null ? null : Number(value);
-    }
+    applyDraftSegmentValue(this.draft, name, value, this.usesTwelveHour);
     this.publishDraftEdit();
   }
 
@@ -1011,30 +941,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     }
   }
 
-  /** The period a typed character selects: Latin `a`/`p` always, plus the first letter of the
-   *  displayed localized labels (unless both labels share it, which would be ambiguous). */
   private dayPeriodForKey(key: string): DayPeriod | undefined {
-    if (key.length === 0 || key.length > 4) return undefined;
-    const typed = key.toLocaleLowerCase(this.effectiveLocale);
-    if (typed === 'a') return 'am';
-    if (typed === 'p') return 'pm';
-    const first = (label: string): string | undefined => Array.from(label)[0]?.toLocaleLowerCase(this.effectiveLocale);
-    const { am, pm } = this.periodLabels;
-    const amKey = first(am);
-    const pmKey = first(pm);
-    if (!amKey || !pmKey || amKey === pmKey) return undefined;
-    if (typed === amKey) return 'am';
-    return typed === pmKey ? 'pm' : undefined;
+    return dayPeriodForTypedKey(key, this.effectiveLocale, this.periodLabels);
   }
 
   private stepSegment(name: SegmentName, delta: -1 | 1): void {
-    const bounds = this.segmentBounds(name);
-    const current = this.segmentNumericValue(name);
-    const next = current === null
-      ? bounds.min
-      : ((current - bounds.min + delta + (bounds.max - bounds.min + 1)) % (bounds.max - bounds.min + 1)) + bounds.min;
-    if (name === 'dayPeriod') this.setDraftSegment(name, next === 0 ? 'am' : 'pm');
-    else this.setDraftSegment(name, next);
+    this.setDraftSegment(name, nextSteppedSegmentValue(this.draft, name, delta, this.usesTwelveHour));
   }
 
   private onSegmentKeyDown = (event: KeyboardEvent): void => {
@@ -1043,6 +955,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (isLiveDisabled(this)) return;
 
     if (isPopupOpenShortcut(event)) {
+      if (this.withoutPicker) return;
       event.preventDefault();
       void this.show();
       return;
@@ -1182,7 +1095,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private requestVisibility(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (this._open === next) return this.visibilityPromise;
     if (this.joinVisibilityRequest) return this.joinVisibilityRequest();
-    if (next && (isLiveDisabled(this) || this.readonly)) {
+    if (next && (isLiveDisabled(this) || this.readonly || this.withoutPicker)) {
       this.syncOpenAttribute();
       return Promise.resolve();
     }
@@ -1212,7 +1125,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       }
       // A synchronous listener may have disabled, made read-only or itself toggled the picker; the
       // request is re-validated against the live state instead of committing the stale decision.
-      if (this._open === next || (next && (isLiveDisabled(this) || this.readonly))) {
+      if (this._open === next || (next && (isLiveDisabled(this) || this.readonly || this.withoutPicker))) {
         this.syncOpenAttribute();
         return this._open === next ? this.visibilityPromise : Promise.resolve();
       }
@@ -1490,7 +1403,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.open && (this.effectiveDisabled || this.readonly)) this.forceClose(false);
+    if (this.open && (this.effectiveDisabled || this.readonly || this.withoutPicker)) this.forceClose(false);
     // A locale, hour-format or step change can leave every visible segment of a partial draft
     // filled (the only blank was a period or seconds segment that is no longer shown). The
     // displayed time then becomes the value, silently, like any other programmatic change.
@@ -1557,6 +1470,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.forceClose(false);
     this.teardownPopup();
     this.syncOpenAttribute();
+    if (this.digitBuffer !== '' || this.digitSegment !== undefined) {
+      this.resetDigitBuffer();
+      this.requestUpdate();
+    }
     this.pendingSegmentFocus = undefined;
     super.disconnectedCallback();
   }
@@ -1600,121 +1517,31 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       : this.renderSegment(part.type, invalid);
   }
 
+  private getPickerGridIndex(): TimePickerGridIndex {
+    const key = `${this.step}|${this.min}|${this.max}|${this.defaultValue}`;
+    if (this.pickerGridIndex?.key !== key) {
+      this.pickerGridIndex = buildTimePickerGridIndex(this.step, this.min, this.max, this.defaultValue);
+    }
+    return this.pickerGridIndex;
+  }
+
   private pickerColumns(order: readonly SegmentName[]): ReadonlyMap<SegmentName, (number | DayPeriod)[]> {
     const selection = order.map((name) => name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name));
     const key = JSON.stringify([this.step, this.min, this.max, this.defaultValue, this.value, order, selection]);
     if (this.pickerColumnsCache?.key === key) return this.pickerColumnsCache.values;
-
-    // The step setter stores 'any' (read here as 60) or a positive finite number.
-    const stepMilliseconds = finiteNumber(Number(this.step), 60) * 1000;
-    const stepBase = timeStepBaseMilliseconds(this.min, this.defaultValue);
-    const baseRemainder = ((stepBase % stepMilliseconds) + stepMilliseconds) % stepMilliseconds;
-    const wholeSecondRemainder = 1000 % stepMilliseconds;
-    const everyWholeSecondIsOnGrid = stepMilliseconds <= 1000 &&
-      (wholeSecondRemainder <= 0.000_001 || stepMilliseconds - wholeSecondRemainder <= 0.000_001) &&
-      (baseRemainder <= 0.000_001 || stepMilliseconds - baseRemainder <= 0.000_001);
-    const twelveHour = this.usesTwelveHour;
-    const columns = new Map<SegmentName, (number | DayPeriod)[]>();
-    if (this.step === 'any' || (!parseTimeValue(this.min) && !parseTimeValue(this.max) && everyWholeSecondIsOnGrid)) {
-      for (const name of order) {
-        columns.set(name, name === 'dayPeriod' ? ['am', 'pm'] : name === 'hour'
-          ? Array.from({ length: twelveHour ? 12 : 24 }, (_, index) => twelveHour ? index + 1 : index)
-          : Array.from({ length: 60 }, (_, value) => value));
-      }
-    } else {
-      this.projectPickerGrid(order, selection, twelveHour, columns);
-    }
+    const columns = projectTimePickerColumns({
+      order,
+      selection,
+      twelveHour: this.usesTwelveHour,
+      step: this.step,
+      min: this.min,
+      max: this.max,
+      defaultValue: this.defaultValue,
+      value: this.value,
+      getGridIndex: () => this.getPickerGridIndex(),
+    });
     this.pickerColumnsCache = { key, values: columns };
     return columns;
-  }
-
-  private projectPickerGrid(
-    order: readonly SegmentName[],
-    selection: readonly (number | DayPeriod | null)[],
-    twelveHour: boolean,
-    columns: Map<SegmentName, (number | DayPeriod)[]>,
-  ): void {
-    const all = order.map(() => new Set<number | DayPeriod>());
-    const matching = order.map(() => new Set<number | DayPeriod>());
-    const values: (number | DayPeriod)[] = new Array(order.length);
-    const parts: Record<SegmentName, number | DayPeriod> = { hour: 0, minute: 0, second: 0, dayPeriod: 'am' };
-    for (const milliseconds of this.validPickerGridMilliseconds()) {
-      const hour = Math.floor(milliseconds / 3_600_000);
-      parts.hour = twelveHour ? hour % 12 || 12 : hour;
-      parts.minute = Math.floor(milliseconds / 60_000) % 60;
-      parts.second = Math.floor(milliseconds / 1000) % 60;
-      parts.dayPeriod = hour >= 12 ? 'pm' : 'am';
-      // A candidate with one mismatched segment is valid only for that column. With more
-      // than one mismatch it can supply fallback choices but matches no column's companions.
-      let mismatch = -1;
-      let mismatches = 0;
-      for (let index = 0; index < order.length; index++) {
-        const part = parts[order[index]!];
-        values[index] = part;
-        all[index]!.add(part);
-        if (selection[index] !== null && selection[index] !== part) {
-          mismatch = index;
-          mismatches++;
-        }
-      }
-      if (mismatches === 0) {
-        for (let index = 0; index < order.length; index++) matching[index]!.add(values[index]!);
-      } else if (mismatches === 1) {
-        matching[mismatch]!.add(values[mismatch]!);
-      }
-    }
-    const validSelection = parseTimeValue(this.value) &&
-      isTimeInRange(this.value, this.min, this.max) &&
-      !hasTimeStepMismatch(this.value, this.step, this.min, this.defaultValue);
-    for (const [index, name] of order.entries()) {
-      const projected = matching[index]!.size ? matching[index]! : all[index]!;
-      const selected = selection[index];
-      if (selected != null && validSelection) projected.add(selected);
-      columns.set(name, name === 'dayPeriod'
-        ? (['am', 'pm'] as const).filter((period) => projected.has(period))
-        : [...projected].filter((value): value is number => typeof value === 'number').sort((left, right) => left - right));
-    }
-  }
-
-  /** Bounded projection of every whole-second point on the effective native time step grid. */
-  private validPickerGridMilliseconds(): number[] {
-    const key = `${this.step}|${this.min}|${this.max}|${this.defaultValue}`;
-    if (key === this.pickerGridKey) return this.pickerGridMilliseconds;
-    this.pickerGridKey = key;
-    // The step setter stores 'any' (read here as 60) or a positive finite number.
-    const stepMilliseconds = finiteNumber(Number(this.step), 60) * 1000;
-    const base = timeStepBaseMilliseconds(this.min, this.defaultValue);
-    const parsedMin = parseTimeValue(this.min);
-    const parsedMax = parseTimeValue(this.max);
-    const inRange = (milliseconds: number): boolean => {
-      if (parsedMin && parsedMax && parsedMin.milliseconds > parsedMax.milliseconds) {
-        return milliseconds >= parsedMin.milliseconds || milliseconds <= parsedMax.milliseconds;
-      }
-      return (!parsedMin || milliseconds >= parsedMin.milliseconds) &&
-        (!parsedMax || milliseconds <= parsedMax.milliseconds);
-    };
-    const values: number[] = [];
-    // A step past `Number.MAX_VALUE / 1000` overflows to Infinity, where the modulo is NaN; the
-    // only grid point within the day is then the base itself, as for any step of a day or more.
-    const normalizedBase = Number.isFinite(stepMilliseconds)
-      ? ((base % stepMilliseconds) + stepMilliseconds) % stepMilliseconds
-      : base;
-    if (stepMilliseconds >= 1000) {
-      for (let milliseconds = normalizedBase; milliseconds < 86_400_000; milliseconds += stepMilliseconds) {
-        const wholeSecond = Math.abs(milliseconds % 1000) <= 0.000_001 ||
-          Math.abs(1000 - milliseconds % 1000) <= 0.000_001;
-        if (wholeSecond && inRange(milliseconds)) values.push(Math.round(milliseconds));
-      }
-    } else {
-      for (let second = 0; second < 86_400; second++) {
-        const milliseconds = second * 1000;
-        const remainder = ((milliseconds - base) % stepMilliseconds + stepMilliseconds) % stepMilliseconds;
-        const onGrid = remainder <= 0.000_001 || stepMilliseconds - remainder <= 0.000_001;
-        if (onGrid && inRange(milliseconds)) values.push(milliseconds);
-      }
-    }
-    this.pickerGridMilliseconds = values;
-    return values;
   }
 
   private onColumnKeyDown = (event: KeyboardEvent): void => {
@@ -1758,7 +1585,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       ? roved.value
       : undefined;
     const labels = name === 'dayPeriod' ? this.periodLabels : undefined;
-    const format = this.numberFormatter(name === 'hour' && this.usesTwelveHour ? 1 : 2);
+    const format = timeNumberFormatter(this.effectiveLocale, name === 'hour' && this.usesTwelveHour ? 1 : 2);
     return html`
       <div part="column" role="listbox" aria-label=${this.segmentLabel(name)}>
         ${values.map((value, index) => {
@@ -1839,15 +1666,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           <span part="end" ?hidden=${!this.hasEndSlot} ?data-textless=${this.slotPresence.textless('end')}>
             <slot name="end"></slot>
           </span>
-          <button
-            type="button"
-            part="expand-button"
-            aria-label=${this.localize('timeInputOpen')}
-            aria-controls=${this.popupId}
-            aria-expanded=${String(this.open)}
-            ?disabled=${this.effectiveDisabled || this.readonly}
-            @click=${this.onExpand}
-          ><span part="expand-icon" aria-hidden="true" inert><slot name="expand-icon">${chevronIcon()}</slot></span></button>
+          ${this.withoutPicker
+            ? nothing
+            : html`<button
+                type="button"
+                part="expand-button"
+                aria-label=${this.localize('timeInputOpen')}
+                aria-controls=${this.popupId}
+                aria-expanded=${String(this.open)}
+                ?disabled=${this.effectiveDisabled || this.readonly}
+                @click=${this.onExpand}
+              ><span part="expand-icon" aria-hidden="true" inert><slot name="expand-icon">${chevronIcon()}</slot></span></button>`}
         </div>
         <div
           id=${this.popupId}
@@ -1885,7 +1714,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           tabindex="-1"
           aria-hidden="true"
           aria-label=${accessibleName}
-          .value=${isServer ? this.value : live(this.value)}
+          .value=${live(this.value)}
           autocomplete=${this.autocomplete}
           min=${this.min}
           max=${this.max}

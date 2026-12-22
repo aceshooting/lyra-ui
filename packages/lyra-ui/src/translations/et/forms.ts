@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Ava kalender',
-  item: 'üksus',
   comboboxLoadError: 'Valikuid ei õnnestunud laadida.',
   comboboxRichContentUnavailable: 'Valikute vormindatud sisu pole saadaval. Kuvatakse lihtsad sildid.',
   comboboxSelectedOverflow: '+{n} veel',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Tekst',
   comboboxOverflow: '+{n} veel — täpsustage otsingut',
   comboboxRequired: 'Valige üks valik.',
-  comboboxCreate: 'Loo {value}',
   comboboxLabel: 'Liitboks',
   previousMonth: 'Eelmine kuu',
   nextMonth: 'Järgmine kuu',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Minimaalne väärtus: {min}.',
   inputMaximum: 'Maksimaalne väärtus: {max}.',
   inputStepMismatch: 'Sammu suurus: {step}.',
-  inputPatternMismatch: 'Kasutage nõutud vormingut.',
   inputPatternHint: 'Kasutage nõutud vormingut: {title}',
   showPassword: 'Näita parooli',
   hidePassword: 'Peida parool',

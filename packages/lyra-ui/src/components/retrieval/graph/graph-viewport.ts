@@ -1,11 +1,26 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { fitTransform } from '../../../internal/fit-transform.js';
+import { layoutScale } from '../../../internal/layout-scale.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import type { D3Modules, D3ZoomBehavior, D3ZoomTransform } from './graph-loader.js';
 import type { CanvasCamera } from './graph-canvas.js';
-import { finiteRange } from '../../../internal/numbers.js';
+import { extent, finiteRange } from '../../../internal/numbers.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
+
+export interface Positioned2dNode {
+  readonly id: string;
+  readonly x?: number;
+  readonly y?: number;
+}
+
+export interface Fit2dScene {
+  readonly simNodes: readonly Positioned2dNode[];
+  nodeRadius(node: Positioned2dNode): number;
+  visibleCommunityHulls(): readonly (readonly { readonly x: number; readonly y: number }[])[];
+  readonly hullPadding: number;
+}
 
 type BrowserWindow = Window & typeof globalThis;
 
@@ -373,4 +388,113 @@ export class GraphViewport {
   /** Same purpose as `isDragging`, for d3-zoom pan/zoom gestures (tracked from `applyInteractions()`'s
    *  zoom `.on('start')`/`.on('end')` handlers). */
   isPanning = false;
+
+  nodePosition2d(simNodes: readonly Positioned2dNode[], id: string): { x: number; y: number } | undefined {
+    const node = simNodes.find((candidate) => candidate.id === id);
+    if (!node || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return undefined;
+    return { x: node.x!, y: node.y! };
+  }
+
+  nodeScreenPosition2d(simNodes: readonly Positioned2dNode[], id: string): { x: number; y: number } | undefined {
+    const position = this.nodePosition2d(simNodes, id);
+    if (!position || !this.zoomedEl || !this.d3) return undefined;
+    const hostRect = this.host.getBoundingClientRect();
+    const rect = this.zoomedEl.getBoundingClientRect();
+    const camera = this.d3.zoomTransform(this.zoomedEl);
+    const x = position.x * camera.k + camera.x;
+    const y = position.y * camera.k + camera.y;
+    if ('getScreenCTM' in this.zoomedEl) {
+      const matrix = this.zoomedEl.getScreenCTM();
+      if (!matrix) return undefined;
+      return {
+        x: matrix.a * x + matrix.c * y + matrix.e - hostRect.left,
+        y: matrix.b * x + matrix.d * y + matrix.f - hostRect.top,
+      };
+    }
+    const scale = layoutScale(this.zoomedEl);
+    return {
+      x: rect.left - hostRect.left + x * scale.x,
+      y: rect.top - hostRect.top + y * scale.y,
+    };
+  }
+
+  async focusNode2d(options: {
+    readonly id: string;
+    readonly zoom?: number | undefined;
+    readonly loadFailed: boolean;
+    readonly currentSource: () => boolean;
+    readonly findNode: () => Positioned2dNode | undefined;
+    readonly isSameNode: (node: Positioned2dNode) => boolean;
+    readonly onArrived: (node: Positioned2dNode) => void;
+  }): Promise<boolean> {
+    this.finishDeferredCamera(false);
+    if (!options.loadFailed && (!this.host.hasUpdated || this.host.isConnected) && this.cameraNeedsLayout()) {
+      const ready = await new Promise<boolean>((resolve) => {
+        this.deferredCamera = resolve;
+        if (this.host.isConnected) this.syncHostResizeObserver();
+      });
+      if (!ready || !options.currentSource() || this.host.view !== '2d' || !this.host.isConnected) return false;
+    }
+    const node = options.findNode();
+    if (!node || !this.d3 || !this.zoomedEl || !this.zoomBehavior) return false;
+    const current = this.d3.zoomTransform(this.zoomedEl);
+    const bounds = this.effectiveZoomBounds;
+    const k = finiteRange(
+      options.zoom ?? (current.k as number),
+      current.k as number,
+      bounds.min,
+      bounds.max,
+    );
+    const arrived = await this.tweenCamera(() =>
+      !options.isSameNode(node)
+        ? null
+        : this.d3!.zoomIdentity.translate(
+          this.safeWidth / 2 - k * (node.x ?? 0),
+          this.safeHeight / 2 - k * (node.y ?? 0),
+        ).scale(k),
+    );
+    if (arrived && options.currentSource()) options.onArrived(node);
+    return arrived && options.currentSource();
+  }
+
+  fit2d(options: {
+    readonly padding?: number | undefined;
+    readonly loadFailed: boolean;
+    readonly scene: Fit2dScene;
+    readonly retry: () => void;
+  }): void {
+    this.finishDeferredCamera(false);
+    if (!options.loadFailed && (!this.host.hasUpdated || this.host.isConnected) && this.cameraNeedsLayout()) {
+      this.deferredCamera = (ready) => { if (ready) options.retry(); };
+      if (this.host.isConnected) this.syncHostResizeObserver();
+      return;
+    }
+    if (!this.d3 || !this.zoomedEl || !this.zoomBehavior || !options.scene.simNodes.length) return;
+    const padding = finiteRange(options.padding ?? 24, 24, 0);
+    void this.tweenCamera(() => {
+      const fitPoints: Array<{ x: number; y: number }> = [];
+      for (const n of options.scene.simNodes) {
+        const r = options.scene.nodeRadius(n);
+        fitPoints.push({ x: (n.x ?? 0) - r, y: (n.y ?? 0) - r });
+        fitPoints.push({ x: (n.x ?? 0) + r, y: (n.y ?? 0) + r });
+      }
+      const hullPadding = options.scene.hullPadding;
+      for (const hull of options.scene.visibleCommunityHulls()) {
+        for (const p of hull) {
+          fitPoints.push({ x: p.x - hullPadding, y: p.y - hullPadding });
+          fitPoints.push({ x: p.x + hullPadding, y: p.y + hullPadding });
+        }
+      }
+      const box = extent(fitPoints, (point) => point.x, (point) => point.y);
+      if (!box) return null;
+      const { minX, maxX, minY, maxY } = box;
+      const transform = fitTransform(
+        { minX, minY, maxX, maxY },
+        { width: this.safeWidth, height: this.safeHeight },
+        padding,
+        this.effectiveZoomBounds,
+      );
+      return this.d3!.zoomIdentity.translate(transform.x, transform.y).scale(transform.zoom);
+    });
+  }
 }

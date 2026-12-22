@@ -9,7 +9,9 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
-import { safeDownloadHref } from '../../../internal/safe-url.js';
+import { safeDocumentNavigationUrl, safeDownloadHref } from '../../../internal/safe-url.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import type { DialogCloseReason, LyraDialogCloseDetail } from '../../overlays/dialog/dialog.class.js';
 import {
   adaptDocumentRenderer,
@@ -53,6 +55,7 @@ import { LYRA_DEFAULT_documentPreviewGenericError, LYRA_DEFAULT_documentViewerLa
 
 
 export type { LyraDocumentRendererPayload, LyraDocumentRendererPayloadInput } from './registry.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
 export type DocumentViewerCloseReason = DialogCloseReason;
 
@@ -64,6 +67,7 @@ export interface LyraDocumentViewerCloseDetail {
 export interface LyraDocumentViewerEventMap {
   'lr-close': CustomEvent<LyraDocumentViewerCloseDetail>;
   'lr-download': CustomEvent<{ src: string; filename: string }>;
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-anchor-result': CustomEvent<AnchorResultDetail>;
   'lr-render-error': CustomEvent<{ error: unknown }>;
   // Composed through from the open renderer.
@@ -107,6 +111,10 @@ export interface LyraDocumentViewerEventMap {
  *   `<lr-dialog>`'s own `lr-close` docs for the full list of emitters and the guard pattern.
  * @event lr-download - Fired when the viewer's safe download action is
  *   activated. The browser download itself is handled by the native link.
+ * @event lr-link-activate - Cancelable. Fired when an external HTTP(S) link is activated inside
+ *   the active renderer (composed through from link-aware built-in viewers or intercepted on raw
+ *   anchors rendered in `[part="body"]`). `detail: { href: string }`. Cancel to veto opening in
+ *   `native` mode.
  * @event lr-anchor-result - Fired once per applied `anchor`. An incapable resolved renderer
  *   produces `{ found: false }`; the `<lr-document-preview>` fallback reports its actual anchor
  *   result. An anchor-capable renderer reports its own jump result through its embedded
@@ -295,6 +303,11 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
    *  who sees a document has already received it. */
   @property({ type: Boolean, attribute: 'suppress-download' }) suppressDownload = false;
 
+  /** External link policy forwarded to link-capable renderers and applied to raw anchors rendered
+   *  inside `[part="body"]` (`'event'`, `'off'`, or `'native'`). When unset, each built-in viewer
+   *  uses its own default policy and raw anchors default to `'event'`. */
+  @property() links?: LyraViewerLinks;
+
   @state()
   private renderState:
     | { kind: 'fallback' }
@@ -303,6 +316,11 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     | { kind: 'error' } = { kind: 'fallback' };
 
   private generation = 0;
+  private activatingLink = false;
+  private syncedStringsTarget?: Element;
+  private syncedLinksTarget?: Element;
+  private readonly syncedLinksOriginal = new WeakMap<Element, LyraViewerLinks>();
+  private readonly awaitedUpgradeElements = new WeakSet<Element>();
   /** Capabilities of the renderer showing the current file (loaded, else lazily declared). */
   private rendererCapabilities: AnchorTargetCapabilities | undefined;
   private readonly builtInRegistry = createDocumentRendererRegistry();
@@ -389,6 +407,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'document-viewer');
+    this.syncRenderedElementProps();
     this.announcements.transition(
       'renderer',
       this.renderState.kind,
@@ -396,6 +415,56 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         ? this.localize('documentPreviewGenericError')
         : this.localize('loadingDocument'),
     );
+  }
+
+  /** Synchronizes `.strings` and `.links` onto the active registered renderer element, including
+   *  dynamic updates after initial render and deferred upgrades of lazy custom elements. */
+  private syncRenderedElementProps(): void {
+    const element = this.renderedElement() as
+      | (Element & { strings?: LyraLocaleStrings; links?: LyraViewerLinks })
+      | undefined;
+    if (!element) {
+      this.syncedStringsTarget = undefined;
+      this.syncedLinksTarget = undefined;
+      return;
+    }
+    const supportsStrings = element instanceof LyraElement || 'strings' in element;
+    if (supportsStrings && (this.strings !== undefined || this.syncedStringsTarget === element)) {
+      element.strings = this.strings;
+      this.syncedStringsTarget = element;
+    }
+    const supportsLinks = 'links' in element;
+    if (supportsLinks && (this.links !== undefined || this.syncedLinksTarget === element)) {
+      if (this.links !== undefined) {
+        if (!this.syncedLinksOriginal.has(element) && element.links !== undefined) {
+          this.syncedLinksOriginal.set(element, element.links);
+        }
+        element.links = this.links;
+        this.syncedLinksTarget = element;
+      } else {
+        const original = this.syncedLinksOriginal.get(element);
+        if (original !== undefined) element.links = original;
+        this.syncedLinksOriginal.delete(element);
+        this.syncedLinksTarget = undefined;
+      }
+    }
+    if (!supportsStrings && !supportsLinks && element.localName.includes('-')) {
+      const registry = this.ownerDocument.defaultView?.customElements;
+      if (
+        registry
+        && typeof registry.get === 'function'
+        && typeof registry.whenDefined === 'function'
+        && !registry.get(element.localName)
+        && !this.awaitedUpgradeElements.has(element)
+      ) {
+        this.awaitedUpgradeElements.add(element);
+        void registry.whenDefined(element.localName).then(() => {
+          if (this.isConnected && this.renderedElement() === element) {
+            this.syncRenderedElementProps();
+          }
+        }, () => undefined);
+      }
+    }
   }
 
   private currentFile(): LyraDocumentFile {
@@ -703,6 +772,65 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.emit('lr-download', { src: file.src, filename: file.name });
   };
 
+  private resolveExternalBodyHref(raw: string): string | undefined {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith('#')) return undefined;
+    const safe = safeDocumentNavigationUrl(trimmed);
+    if (!safe) return undefined;
+    try {
+      const UrlCtor = this.ownerDocument.defaultView?.URL ?? URL;
+      const url = new UrlCtor(safe, this.ownerDocument.baseURI);
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+        return url.href;
+      }
+    } catch {
+      // Invalid URLs stay passive.
+    }
+    return undefined;
+  }
+
+  private onBodyLinkEvent = (event: Event): void => {
+    if (event.defaultPrevented || !this.isConnected || !this.showingDocument) return;
+    const isKey = event.type === 'keydown';
+    if (isKey && (event as KeyboardEvent).key !== 'Enter') return;
+    if (!isKey && (event as MouseEvent).button !== (event.type === 'auxclick' ? 1 : 0)) return;
+    const body = event.currentTarget;
+    const path = event.composedPath();
+    const limit = path.indexOf(body as EventTarget);
+    const scope = limit >= 0 ? path.slice(0, limit) : path;
+    const anchor = scope.find((node): node is Element =>
+      isElementNode(node)
+      && (node.localName === 'a' || node.localName === 'area')
+      && !node.hasAttribute('download')
+      && (node.hasAttribute('href') || node.hasAttribute('xlink:href')));
+    if (!anchor) return;
+    const raw = anchor.getAttribute('href') ?? anchor.getAttribute('xlink:href') ?? '';
+    const href = this.resolveExternalBodyHref(raw);
+    if (!href) return;
+    event.preventDefault();
+    const mode = this.links ?? 'event';
+    if (this.activatingLink || (mode !== 'event' && mode !== 'native')) return;
+    const generation = this.generation;
+    const ownerDoc = this.ownerDocument;
+    this.activatingLink = true;
+    try {
+      const uncanceled = !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented;
+      if (
+        uncanceled
+        && mode === 'native'
+        && (this.links ?? 'event') === mode
+        && this.isConnected
+        && this.showingDocument
+        && this.generation === generation
+        && this.ownerDocument === ownerDoc
+      ) {
+        ownerDoc.defaultView?.open(href, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      this.activatingLink = false;
+    }
+  };
+
   private renderBody(file: LyraDocumentFile): unknown {
     switch (this.renderState.kind) {
       case 'rendered':
@@ -733,7 +861,12 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const file = this.currentFile();
     const downloadHref = this.suppressDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
     const content = html`
-      <div part="body" aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
+      <div
+        part="body"
+        aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
+        @click=${this.onBodyLinkEvent}
+        @auxclick=${this.onBodyLinkEvent}
+        @keydown=${this.onBodyLinkEvent}
         >${this.showingDocument ? this.renderBody(file) : nothing}</div
       >
       ${downloadHref

@@ -301,6 +301,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   private get effectiveControls(): readonly MessageActionControl[] {
     const seen = new Set<MessageActionControl>();
     const controls: MessageActionControl[] = [];
+    if (!Array.isArray(this.controls)) return controls;
     for (const value of this.controls as readonly unknown[]) {
       if (
         typeof value !== 'string' ||

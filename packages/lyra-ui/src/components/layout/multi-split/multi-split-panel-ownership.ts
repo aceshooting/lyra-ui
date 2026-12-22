@@ -1,4 +1,11 @@
+import { finiteRange } from '../../../internal/numbers.js';
 import { readInlineStyleValue, sameInlineStyleValue, type InlineStyleValue } from '../../../internal/style-property-lease.js';
+import {
+  cssBound,
+  hasClampConstraint,
+  type ConstraintResolution,
+  type LyraMultiSplitPanelConstraint,
+} from './multi-split-constraints.js';
 
 // Only genuinely
 // live, per-render-computed properties stay here: `inline-size` mirrors the panel's own live,
@@ -104,7 +111,7 @@ function writeInlineStyle(panel: HTMLElement, property: string, value: InlineSty
 
 /** Projects one owned style. A request identical to the previous one whose result is still in
  *  place writes nothing, so an unchanged panel wakes no `MutationObserver` on each drag frame. */
-export function applyOwnedPanelStyle(
+function applyOwnedPanelStyle(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot,
   property: OwnedPanelStyleProperty,
@@ -123,7 +130,7 @@ export function applyOwnedPanelStyle(
   snapshot.appliedStyles.set(property, readInlineStyleValue(panel, property));
 }
 
-export function applyOwnedPanelStyleValue(
+function applyOwnedPanelStyleValue(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot,
   property: OwnedPanelStyleProperty,
@@ -135,7 +142,7 @@ export function applyOwnedPanelStyleValue(
   });
 }
 
-export function applyOwnedPanelHidden(
+function applyOwnedPanelHidden(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot,
   hidden: HTMLElement['hidden']
@@ -144,7 +151,7 @@ export function applyOwnedPanelHidden(
   snapshot.appliedHidden = panel.hidden;
 }
 
-export function applyOwnedPanelAttribute(
+function applyOwnedPanelAttribute(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot,
   name: OwnedPanelAttribute,
@@ -172,6 +179,160 @@ export function restorePanelOwnership(
     if (panel.getAttribute(name) === value) continue;
     if (value === null) panel.removeAttribute(name);
     else panel.setAttribute(name, value);
+  }
+}
+
+export interface DecorateOwnedPanelsInput {
+  readonly host: HTMLElement;
+  readonly panels: readonly HTMLElement[];
+  readonly ownership: ReadonlyMap<HTMLElement, PanelOwnershipSnapshot>;
+  readonly sizes: readonly number[];
+  readonly panelCount: number;
+  readonly panelConstraints: readonly (LyraMultiSplitPanelConstraint | null | undefined)[];
+  readonly constraintResolution: ConstraintResolution;
+  readonly collapsingIndex: number;
+  readonly collapseState: 'wide' | 'rail' | 'floating';
+  readonly open: boolean;
+  readonly railWidth: string;
+  readonly collapsed: ReadonlySet<number>;
+  readonly expandedSizes: ReadonlyMap<string, number>;
+}
+
+/**
+ * Reconciles author mutations and applies owned sizing, visibility, and collapse markers onto
+ * direct panel elements without rewriting unchanged panels.
+ */
+export function decorateOwnedPanels(input: DecorateOwnedPanelsInput): void {
+  const {
+    host,
+    panels,
+    ownership,
+    sizes,
+    panelCount,
+    panelConstraints,
+    constraintResolution,
+    collapsingIndex,
+    collapseState,
+    open,
+    railWidth,
+    collapsed,
+    expandedSizes,
+  } = input;
+  for (const panel of panels) {
+    const snapshot = ownership.get(panel);
+    if (snapshot) panelProjectionChanged(panel, snapshot, true);
+  }
+  const pixelMinimumTotal = constraintResolution.usePanelConstraints
+    ? panelConstraints.slice(0, panelCount).reduce(
+        (total, constraint, index) =>
+          collapsed.has(index) ? total : total + finiteRange(constraint?.minPx ?? 0, 0, 0),
+        0,
+      )
+    : 0;
+  const redistributedShare = new Array<number>(panels.length).fill(0);
+  if (collapsingIndex === -1) {
+    let freedPercent = 0;
+    const growable: Array<readonly [index: number, percent: number]> = [];
+    let growableTotal = 0;
+    for (let i = 0; i < panels.length; i++) {
+      if (collapsed.has(i)) continue;
+      const percent = sizes[i] ?? 0;
+      const constraint = constraintResolution.usePanelConstraints ? panelConstraints[i] : undefined;
+      if (hasClampConstraint(constraint)) {
+        const bounds = constraintResolution.bounds[i];
+        const clamped = bounds ? Math.min(Math.max(percent, bounds.min), bounds.max) : percent;
+        if (clamped < percent) freedPercent += percent - clamped;
+      } else {
+        growable.push([i, percent]);
+        growableTotal += percent;
+      }
+    }
+    if (freedPercent > 0 && growableTotal > 0) {
+      for (const [i, percent] of growable) {
+        redistributedShare[i] = freedPercent * (percent / growableTotal);
+      }
+    }
+  }
+  panels.forEach((panel, i) => {
+    const snapshot = ownership.get(panel);
+    if (!snapshot) return;
+    const percent = sizes[i] ?? 0;
+    const constraint = constraintResolution.usePanelConstraints ? panelConstraints[i] : undefined;
+    const pixelMinimum = finiteRange(constraint?.minPx ?? 0, 0, 0);
+    if (collapsingIndex === -1 && !collapsed.has(i) && pixelMinimum > 0 && pixelMinimumTotal > 0) {
+      applyOwnedPanelStyleValue(
+        panel,
+        snapshot,
+        '--_lr-multi-split-panel-min',
+        `min(${pixelMinimum}px, max(0px, calc((100% - var(--_lr-multi-split-gutters, 0px)) * ${pixelMinimum / pixelMinimumTotal})))`,
+      );
+    } else {
+      applyOwnedPanelStyle(
+        panel,
+        snapshot,
+        '--_lr-multi-split-panel-min',
+        snapshot.styles.get('--_lr-multi-split-panel-min')!,
+      );
+    }
+    let inlineSize = snapshot.styles.get('inline-size')!;
+    let hidden = snapshot.hidden;
+
+    if (collapsingIndex === i && collapseState === 'rail') {
+      applyOwnedPanelStyleValue(panel, snapshot, 'flex', `0 0 ${railWidth}`);
+    } else if (collapsingIndex === i && collapseState === 'floating' && !open) {
+      applyOwnedPanelStyleValue(panel, snapshot, 'flex', 'none');
+      hidden = true;
+    } else if (collapsingIndex === i && collapseState === 'floating') {
+      inlineSize = {
+        value: `var(--lr-multi-split-floating-panel-inline-size, ${
+          collapsed.has(i) ? (expandedSizes.get(panel.getAttribute('panel-id') ?? '') ?? percent) : percent
+        }%)`,
+        priority: '',
+      };
+    } else if (collapsed.has(i)) {
+      applyOwnedPanelStyleValue(
+        panel,
+        snapshot,
+        'flex',
+        '0 0 var(--_lr-multi-split-collapsed-panel-size)',
+      );
+    } else {
+      let flex: string;
+      if (hasClampConstraint(constraint)) {
+        const minimum = cssBound(constraint?.minPx, constraint?.minPercent, 'min');
+        const maximum = cssBound(constraint?.maxPx, constraint?.maxPercent, 'max');
+        flex = `0 1 clamp(${minimum}, ${percent}%, ${maximum})`;
+      } else if (collapsingIndex !== -1 && i !== collapsingIndex) {
+        flex = `${percent} 1 0%`;
+      } else {
+        flex = `0 1 ${percent + redistributedShare[i]!}%`;
+      }
+      applyOwnedPanelStyleValue(panel, snapshot, 'flex', flex);
+    }
+    applyOwnedPanelStyle(panel, snapshot, 'inline-size', inlineSize);
+    applyOwnedPanelHidden(panel, snapshot, hidden);
+    applyOwnedPanelStyleValue(panel, snapshot, 'order', String(i * 2));
+
+    applyOwnedPanelAttribute(
+      panel,
+      snapshot,
+      'data-collapse-state',
+      collapsingIndex === i ? collapseState : null,
+    );
+    applyOwnedPanelAttribute(
+      panel,
+      snapshot,
+      'data-panel-collapsed',
+      collapsed.has(i) ? '' : null,
+    );
+  });
+
+  if (collapsingIndex !== -1) {
+    if (host.getAttribute('data-collapse-state') !== collapseState) {
+      host.setAttribute('data-collapse-state', collapseState);
+    }
+  } else {
+    host.removeAttribute('data-collapse-state');
   }
 }
 

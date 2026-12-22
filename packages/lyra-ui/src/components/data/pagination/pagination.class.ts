@@ -23,7 +23,12 @@ import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './pagination.styles.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { pageForOffset, pageOffset, pageSizeChoices, remapPageForSize } from '../../../internal/page-size.js';
 import { MAX_WINDOW_COUNT, paginationItems } from './pagination-model.js';
@@ -37,6 +42,7 @@ import { LYRA_DEFAULT_items, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, 
 export type LyraPaginationFormat = 'standard' | 'compact';
 
 const PAGINATION_FORMAT = literalSetConverter<LyraPaginationFormat>(['standard', 'compact'], 'standard');
+const PAGINATION_APPEARANCE = appearanceConverter('outlined');
 
 export interface LyraPaginationChangeDetail {
   readonly page: number;
@@ -273,10 +279,21 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** Shows the localized range summary. Defaults to `false`. */
   @property({ type: Boolean, attribute: 'with-summary', reflect: true })
   withSummary = false;
+  private _size: LyraSize = 'm';
   /** Control footprint, on the library-wide six-step ladder. Web Awesome's and Shoelace's
    *  `small`/`medium`/`large` spellings are accepted as exact synonyms of `s`/`m`/`l`, so
    *  migrating from either is a tag rename with no attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(value: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', value);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
   private _format: LyraPaginationFormat = 'standard';
   /** `standard` renders the numbered page list; `compact` swaps it for the editable page jump,
    *  which fits a toolbar or a card footer where a full list would not. Unknown runtime values
@@ -311,9 +328,20 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  falls back to a button. */
   @property({ attribute: 'href-template' }) hrefTemplate:
     | string | ((page: number) => string) = '';
+  private _appearance: LyraAppearance = 'outlined';
   /** Resting look of every control. The applied page stays a solid brand chip in all of them, so
    *  it is never the appearance that decides whether the current page is identifiable. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: PAGINATION_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(value: LyraAppearance) {
+    const normalized = PAGINATION_APPEARANCE.normalizeReflected(this, 'appearance', value);
+    const previous = this._appearance;
+    if (previous === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', previous);
+  }
 
   private _pageSizeOptions: readonly number[] = Object.freeze([]);
   /** Bumped by every `pageSizeOptions` write, so one made while another is being read wins. */

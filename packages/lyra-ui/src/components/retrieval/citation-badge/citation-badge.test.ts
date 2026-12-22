@@ -622,3 +622,18 @@ it('keeps the surrounding line box at the prose line height while the target sta
   expect(Math.abs(cited - plain) <= 1).to.equal(true);
   expect(badge.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect().height >= 36).to.equal(true);
 });
+
+it('normalizes invalid and removed status values back to default', async () => {
+  const el = await fixture<LyraCitationBadge>(html`<lr-citation-badge status="verified"></lr-citation-badge>`);
+  el.removeAttribute('status');
+  await el.updateComplete;
+  expect(el.status).to.equal('default');
+  el.setAttribute('status', 'bogus');
+  await el.updateComplete;
+  expect(el.status).to.equal('default');
+  expect(el.getAttribute('status')).to.equal('default');
+  (el as unknown as { status: string }).status = 'invalid';
+  await el.updateComplete;
+  expect(el.status).to.equal('default');
+  expect(el.getAttribute('status')).to.equal('default');
+});

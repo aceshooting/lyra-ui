@@ -590,10 +590,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   private syncSource(force = false): void {
     const source = this.treeSource;
-    const query = this.query ?? '';
-    const locale = this.effectiveLocale;
     const binding = this.sourceBinding;
     if (source === undefined && !this.sourceMode && binding?.source === undefined) return;
+    const query = this.query ?? '';
+    const locale = this.effectiveLocale;
     if (source !== undefined && !this.sourceRuntime.runtime) {
       this.sourceRuntime.request(() => this.treeSource !== undefined);
       return;
@@ -793,7 +793,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     // A same-task DOM move keeps the loaded tree, search and copy state.
     if (this.detached.cancel()) return;
     this.sourceBinding = undefined;
-    this.requestUpdate('sourceReconnect', null);
+    if (this.hasUpdated && (this._treeSource !== undefined || this.sourceMode)) {
+      this.requestUpdate('sourceReconnect', null);
+    }
     this.searchAnnouncementsArmed = false;
     const generation = ++this.searchAnnouncementGeneration;
     // A cursor move initiated while detached may leave its Lit update pending until this
@@ -805,6 +807,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     });
   }
 
+  private hadInteractiveControls = false;
   private treeElement: HTMLElement | null = null;
   private readonly treeFocus = new RovingTreeFocus({
     tree: () => (this.treeElement?.isConnected ? this.treeElement : null),
@@ -813,8 +816,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     // [part="tree"] keeps left-to-right row order under RTL, so arrows stay visual.
     direction: () => 'ltr',
   });
-  /** Keeps the capped-height tree body keyboard-scrollable while it overflows. */
+  /** Keeps the capped-height tree body keyboard-scrollable while it overflows. Skips eager layout
+   *  measurement on an empty default mount until data, a height cap, or a tree source is present. */
   private readonly scrollRegions = trackScrollRegions(this, () => {
+    if (this.dataSnapshot === undefined && !this.maxHeight && this._treeSource === undefined) return [];
     const body = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     return body ? [{ el: body, name: hostAriaLabel(this) ?? this.localize('jsonViewerLabel') }] : [];
   });
@@ -1209,6 +1214,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         <button
           part="toggle"
           type="button"
+          tabindex=${toggleable ? nothing : '-1'}
           ?hidden=${!toggleable}
           aria-hidden=${toggleable ? nothing : 'true'}
           aria-expanded=${toggleable ? (expanded ? 'true' : 'false') : nothing}
@@ -1312,10 +1318,35 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (wasSource) { this.sourceAnnouncement = undefined; this.invalidateSourceSearch(); }
     if (wasSource || !this.hasUpdated || changed.has('data') || changed.has('maxNodes')) {
       this.copyIntent++;
-      this.copyFeedback.clear();
-      const snapshot = snapshotJsonData(this.data, this.effectiveMaxNodes);
-      this.dataSnapshot = snapshot.value;
-      this.dataSnapshotTruncated = snapshot.truncated;
+      if (this.copyFeedback.state !== null) this.copyFeedback.clear();
+      const raw = this.data;
+      if (
+        raw === undefined ||
+        raw === null ||
+        typeof raw === 'string' ||
+        typeof raw === 'number' ||
+        typeof raw === 'boolean' ||
+        typeof raw === 'bigint'
+      ) {
+        this.dataSnapshot = raw;
+        this.dataSnapshotTruncated = false;
+      } else {
+        const snapshot = snapshotJsonData(raw, this.effectiveMaxNodes);
+        this.dataSnapshot = snapshot.value;
+        this.dataSnapshotTruncated = snapshot.truncated;
+      }
+    }
+    const hasQuery = Boolean(this.query);
+    const isPrimitiveSnapshot = this.dataSnapshot === null || typeof this.dataSnapshot !== 'object';
+    if (!hasQuery && isPrimitiveSnapshot && this.expandedOverrides.size === 0) {
+      this.searchState = this.dataSnapshotTruncated
+        ? { ...EMPTY_SEARCH, truncated: true }
+        : EMPTY_SEARCH;
+      if (this.hasUpdated && (wasSource || changed.has('data') || changed.has('query') || changed.has('maxNodes'))) {
+        this.activeSearchIndex = -1;
+        this.scheduleAfterUpdate(() => this.emitSearchChange(), 'lr-search-change');
+      }
+      return;
     }
     const locale = this.effectiveLocale;
     if (wasSource || !this.hasUpdated || changed.has('data') || changed.has('query') || changed.has('maxNodes') || locale !== this.searchLocale) {
@@ -1341,7 +1372,14 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.treeFocus.sync();
+    const hasInteractiveControls =
+      this.treeSource !== undefined ||
+      this.copyable ||
+      (this.dataSnapshot !== null && typeof this.dataSnapshot === 'object');
+    if (hasInteractiveControls || this.hadInteractiveControls) {
+      this.hadInteractiveControls = hasInteractiveControls;
+      this.treeFocus.sync();
+    }
     if (this.treeSource !== undefined) {
       const runtime = this.sourceRuntime.runtime;
       const control = this.hierarchy;

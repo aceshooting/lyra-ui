@@ -20,6 +20,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -48,7 +49,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rubricKeysLimit, LYRA_DEFAULT_rubricSkip, LYRA_DEFAULT_rubricSubmit, LYRA_DEFAULT_rubricSubmitAndNext } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Category criteria register their controls the first time a criterion of that kind renders.
@@ -523,6 +524,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     noData: LYRA_DEFAULT_noData,
     rubricKeysLimit: LYRA_DEFAULT_rubricKeysLimit,
@@ -1147,14 +1149,20 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     // through an idref. Include that context in the composed control's own
     // accessible label while retaining the visible outer field chrome. Neither control forwards
     // `aria-required` (the slider role never supports it), so a required score names that state.
-    const accessibleLabel = [
+    const separator = this.localize('chartSummarySeparator');
+    const labelParts = [
       k.label ?? k.key,
       k.required ? this.localize('schemaViewerRequired') : undefined,
       k.description,
       hasError ? this._errors[k.key] : undefined,
     ]
-      .filter((value): value is string => Boolean(value))
-      .join('. ');
+      .map((value) => value?.trim())
+      .filter((value): value is string => Boolean(value));
+    const accessibleLabel = labelParts.reduce((acc, part, index) => {
+      if (index === 0) return part;
+      const trimmed = acc.replace(/[.。۔]+$/u, '');
+      return `${trimmed}${separator}${part}`;
+    }, '');
     if (this.isSegmentedScore(k)) {
       const locale = this.effectiveLocale;
       const value = typeof current === 'number' ? String(current) : '';
@@ -1323,7 +1331,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   override render(): TemplateResult {
-    const hasLabel = this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
+    const hasNamedLabel = this.hasLabelSlot || Boolean(normalizeLabel(this.label));
+    const hasLabel = this.withLabel || hasNamedLabel;
     const barred = isBarredFromValidation(this, this.internals);
     // A barred rubric reports no validity, so a custom error is withheld until it validates again.
     const aggregateError = this.errorText || (barred ? '' : this.customError) || '';
@@ -1340,7 +1349,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         part="base"
         role="group"
         aria-label=${hostLabel ?? nothing}
-        aria-labelledby=${hostLabel === null && hasLabel ? this.aggregateLabelId : nothing}
+        aria-labelledby=${hostLabel === null && hasNamedLabel ? this.aggregateLabelId : nothing}
         aria-describedby=${describedBy ?? nothing}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-invalid=${hasError || (!barred && this.interacted && !this.internals.validity.valid) ? 'true' : 'false'}

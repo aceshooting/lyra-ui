@@ -97,14 +97,19 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
 `--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `inherit`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
-`--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-color`,
+`--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
+`--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
+`--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-radius`,
+`--lr-markdown-blockquote-color`,
 `--lr-markdown-list-indent`).
 `--lr-markdown-max-height` (default `none` — cap on `[part="content"]`'s block size; the
 `maxHeight` property sets this token inline) and its code-surface tokens —
 `--lr-markdown-code-bg` (default `var(--lr-color-brand-quiet)`, shared by inline `code` and the
-fenced `code-block` surface), `--lr-markdown-code-padding`/`--lr-markdown-code-radius` (inline
-`code` span padding/radius, defaulting to `var(--lr-size-0-125rem) var(--lr-size-0-3125rem)`/
-`calc(var(--lr-radius) * 0.5)`), and `--lr-markdown-code-block-padding`/
+fenced `code-block` surface), `--lr-markdown-code-padding`/`--lr-markdown-code-radius`/
+`--lr-markdown-code-font-size` (inline `code` span padding/radius/font-size, defaulting to
+`var(--lr-size-0-125rem) var(--lr-size-0-3125rem)`/`calc(var(--lr-radius) * 0.5)`/`var(--lr-size-0-875em)`),
+`--lr-markdown-code-block-color` (plain fenced code text color, defaulting to
+`var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), and `--lr-markdown-code-block-padding`/
 `--lr-markdown-code-block-radius` (the fenced `code-block` surface's padding/radius, defaulting to
 `var(--lr-space-s) var(--lr-space-m)`/`var(--lr-radius)`), `--lr-markdown-code-block-font-size`/
 `--lr-markdown-code-block-line-height` (the fenced code's type, defaulting to
@@ -155,8 +160,9 @@ outcome, bubbling and composed.
 
 The shared `--lr-markdown-task-checkbox-size` hook defaults to `var(--lr-size-0-875em)` and
 keeps the box and list gutter aligned. Header hooks are `--lr-markdown-code-header-bg`
-(default `var(--lr-color-surface)`) and `--lr-markdown-code-header-color`
-(default `var(--lr-color-text-quiet)`).
+(default `var(--lr-color-surface)`), `--lr-markdown-code-header-color`
+(default `var(--lr-color-text-quiet)`), and `--lr-markdown-code-header-border-color`
+(default `var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle))`).
 
 **Shared icon-button tokens:** the code-block action buttons read the shared tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`. `--lr-markdown-code-copy-hover-bg` and `--lr-markdown-code-copy-active-bg` set the fenced copy button's hovered and pressed backgrounds. `--lr-markdown-code-copy-hover-color` (default `var(--lr-color-brand)`) and `--lr-markdown-code-copy-active-color` set its glyph color in those states, and `--lr-markdown-code-copy-success-color` / `--lr-markdown-code-copy-error-color` (defaults `var(--lr-color-success)` / `var(--lr-color-danger)`) its copy feedback.
 

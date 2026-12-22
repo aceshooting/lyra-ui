@@ -36,11 +36,12 @@ describe('lr-mention-popover on a text surface', () => {
     });
   }
 
-  it('removes its caret point from the page when the anchor is unset while open', async () => {
+  it('positions against a surface caret via a virtual anchor without appending nodes to the page', async () => {
     const points = (): number => [...document.body.children].filter((node) =>
       node instanceof HTMLElement && node.localName === 'div' && node.style.pointerEvents === 'none' && node.style.left === '321px').length;
     const { el } = await opened(() => new DOMRect(321, 40, 0, 16));
-    expect(points()).to.equal(1);
+    expect(points()).to.equal(0);
+    await waitUntil(() => Math.abs(listbox(el).getBoundingClientRect().left - 321) <= 2, 'listbox aligned with caret x');
     el.anchor = undefined;
     await el.updateComplete;
     expect(points()).to.equal(0);

@@ -209,7 +209,11 @@ export const styles = css`
     :is([part~='all-day-event'], [part~='event']) { border: var(--lr-border-width-thin) solid ButtonText; }
     :is([part~='all-day-event'], [part~='event']):hover { border-color: Highlight; }
     :is([part~='all-day-event'], [part~='event']):active { border-color: CanvasText; }
-    [part~='slot-selected'] { forced-color-adjust: none; background: Highlight; }
+    [part~='slot-selected'],
+    [part~='slot-selected']:where(:not([aria-disabled='true'])):hover,
+    [part~='slot-selected']:where(:not([aria-disabled='true'])):active,
+    [part~='slot-selected']:hover,
+    [part~='slot-selected']:active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
     [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):active { outline-color: CanvasText; }
     /* Fills are dropped, so the header buttons show hover and press as an outline too. */

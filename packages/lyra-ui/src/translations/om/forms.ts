@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Kaalaandarii bani',
-  item: 'wanta',
   comboboxLoadError: 'Filannoowwan fe\'uun hin danda\'amne.',
   comboboxRichContentUnavailable: 'Qabiyyeen filannoo qindaa’e hin jiru. Mallattoowwan salphaan agarsiifamaa jiru.',
   comboboxSelectedOverflow: '+{n} dabalataa',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Barruu',
   comboboxOverflow: '+{n} dabalataa — barbaacha kee sirreessi',
   comboboxRequired: 'Filannoo tokko filadhu.',
-  comboboxCreate: '{value} uumi',
   comboboxLabel: 'Saanduqa filannoo',
   previousMonth: 'Ji\'a darbe',
   nextMonth: 'Ji\'a itti aanu',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Gatii yoo xiqqaate: {min}.',
   inputMaximum: 'Gatii yoo baay’ate: {max}.',
   inputStepMismatch: 'Hamma tarkaanfii: {step}.',
-  inputPatternMismatch: 'Bifa gaafatame fayyadami.',
   inputPatternHint: 'Bifa gaafatame fayyadami: {title}',
   showPassword: 'Jecha iccitii agarsiisi',
   hidePassword: 'Jecha iccitii dhoksi',

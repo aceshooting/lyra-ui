@@ -354,7 +354,7 @@ it('renders localized country names and updates the selected country', async () 
   const select = el.shadowRoot!.querySelector('[part="country-select"]') as HTMLSelectElement;
   const optionText = [...select.options].map((option) => option.textContent);
   expect(el.country).to.equal('LU');
-  expect(optionText).to.include(`${new Intl.DisplayNames(['fr'], { type: 'region' }).of('FR')} (+33)`);
+  expect(optionText).to.include(`${new Intl.DisplayNames(['fr'], { type: 'region' }).of('FR')} (\u2066+33\u2069)`);
 
   select.value = 'FR';
   const eventPromise = oneEvent(el, 'change');

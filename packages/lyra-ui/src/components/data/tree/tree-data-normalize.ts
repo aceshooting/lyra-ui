@@ -54,7 +54,7 @@ const TREE_MAX_ICON_TEMPLATE_VALUES = 64;
 /** Whether a decorative icon can be rendered without running hostile reflection. Descriptor
  *  reflection throws for a revoked proxy (or a throwing trap), and an accessor-backed Lit template
  *  marker would run caller code; either would throw inside every later comparison and render. */
-function isSafeIcon(value: unknown): boolean {
+export function isSafeIcon(value: unknown): boolean {
   return !isObjectLike(value) || getOwnDataDescriptor(value, '_$litType$') !== UNSAFE_OWN_DATA_DESCRIPTOR;
 }
 

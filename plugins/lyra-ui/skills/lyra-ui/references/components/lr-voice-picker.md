@@ -91,6 +91,8 @@ labels and free-text behavior remain available.
 `allow-custom`, reflected) — let the user type/commit a value that isn't in `catalog`.
 `topLayer: boolean = false` (attribute `top-layer`, reflected) — shows the open listbox in the
 browser top layer, with the same contract as `<lr-model-select>`'s `top-layer`.
+`pill: boolean = false` (reflected) — rounds `[part="trigger"]` / `[part="combobox"]` to
+`var(--lr-radius-pill)` without rounding `[part="listbox"]` or `[part="option"]`.
 `withoutPreview: boolean = false` (attribute `without-preview`, reflected) — renders no preview
 affordances at all. `label: string | null = ''`,
 `hint: string | null = ''`, `errorText: string | null = ''` (attribute `error-text`), `placeholder: string = ''`,
@@ -234,16 +236,17 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
   shrink the action's hit area.
 - `--lr-voice-picker-gap` — Gap between the field and preview action, and between trigger,
   combobox, and option children. Default: `var(--lr-space-xs)`.
-- `--lr-voice-picker-radius` — Trigger, combobox, listbox, option, and preview-action corner radius.
+- `--lr-voice-picker-radius` — Trigger, combobox, option, and preview-action corner radius
+  (the listbox popup reads `--lr-overlay-radius` instead).
   Default: `var(--lr-form-control-radius)`.
 - `--lr-overlay-surface` — Shared floating-surface fill, on the listbox. Default:
   `var(--lr-color-surface-container-high)`.
 - `--lr-overlay-border` — Shared floating-surface edge colour, on the listbox. Default:
   `var(--lr-color-border)` — the control tier, not the decorative `var(--lr-color-border-subtle)`
   floating panels default to, because the listbox belongs to the form control it opens from.
-- `--lr-overlay-radius` — Shared floating-surface corner radius, reached only as the middle arm of
-  `--lr-voice-picker-radius`, which still wins when set; left unset, the listbox keeps the
-  component's own radius default.
+- `--lr-overlay-radius` — Shared floating-surface corner radius on the listbox popup, decoupled
+  from `--lr-voice-picker-radius` and `pill` (matching `<lr-select>`). Default:
+  `var(--lr-radius-container)`.
 - `--lr-overlay-shadow-anchored` — Elevation of the anchored listbox. Default: `var(--lr-shadow-m)`.
   None of the four is declared on `:host`, so one declaration on `:root` — or on any ancestor, to
   scope it — retints this listbox together with every other floating surface in the library.

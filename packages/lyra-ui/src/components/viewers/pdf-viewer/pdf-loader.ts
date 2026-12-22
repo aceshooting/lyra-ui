@@ -70,8 +70,15 @@ export interface PdfLoadingTaskApi {
   destroy?(): Promise<void> | void;
 }
 
+export interface PdfDocumentOptions {
+  data: ArrayBuffer;
+  cMapUrl?: string;
+  cMapPacked?: boolean;
+  standardFontDataUrl?: string;
+}
+
 export interface PdfJsApi {
-  getDocument(options: { data: ArrayBuffer }): PdfLoadingTaskApi;
+  getDocument(options: PdfDocumentOptions): PdfLoadingTaskApi;
   GlobalWorkerOptions: { workerSrc: string };
   TextLayer?: new (options: {
     textContentSource: unknown;

@@ -1041,3 +1041,80 @@ it('renders no template whitespace under white-space: pre-wrap', async () => {
   await renderer.updateComplete;
   expect(renderedTemplateWhitespace(container)).to.deep.equal([]);
 });
+
+it('reverts a mapped bound control draft when the host rejects or clamps lr-widget-state-change', async () => {
+  const registry = createWidgetTypeRegistry([
+    [
+      'field',
+      {
+        tag: 'lr-input',
+        props: { value: 'string' },
+        interaction: 'control',
+        bindings: { value: { event: 'lr-input' } },
+      },
+    ],
+  ]);
+  const el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+    .registry=${registry}
+    .bindingState=${{ name: 'Ada' }}
+    .document=${documentFor({
+      id: 'f1',
+      type: 'field',
+      props: { value: { $bind: '/name' } },
+    })}
+  ></lr-widget-renderer>`);
+  const input = el.shadowRoot!.querySelector('lr-input') as HTMLElement & { value: string };
+  expect(input.value).to.equal('Ada');
+
+  // Host clamps by reassigning a fresh bindingState carrying the previous value.
+  el.addEventListener(
+    'lr-widget-state-change',
+    () => {
+      el.bindingState = { name: 'Ada' };
+    },
+    { once: true },
+  );
+  input.value = 'Bad';
+  input.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Bad' } }));
+  await el.updateComplete;
+  expect(input.value).to.equal('Ada');
+
+  // Host rejects without touching bindingState at all.
+  input.value = 'Rejected';
+  input.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Rejected' } }));
+  await Promise.resolve();
+  await el.updateComplete;
+  expect(input.value).to.equal('Ada');
+
+  // Absent bindingState also restores the control default after a rejected edit.
+  el.bindingState = {};
+  await el.updateComplete;
+  expect(input.value).to.equal('');
+  input.value = 'Ghost';
+  input.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Ghost' } }));
+  await Promise.resolve();
+  await el.updateComplete;
+  expect(input.value).to.equal('');
+});
+
+it('forwards .strings overrides to mapped Lyra elements and updates them reactively', async () => {
+  const el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+    .strings=${{ markdownTableRegion: 'Tableau' }}
+    .document=${documentFor({
+      type: 'markdown',
+      props: { content: '| A | B |\n| - | - |\n| 1 | 2 |' },
+    })}
+  ></lr-widget-renderer>`);
+  await el.updateComplete;
+  const md = el.shadowRoot!.querySelector('lr-markdown') as HTMLElement & {
+    strings?: Record<string, string>;
+    updateComplete: Promise<unknown>;
+  };
+  await md.updateComplete;
+  expect(md.strings?.['markdownTableRegion']).to.equal('Tableau');
+
+  el.strings = { markdownTableRegion: 'Tabelle' };
+  await el.updateComplete;
+  await md.updateComplete;
+  expect(md.strings?.['markdownTableRegion']).to.equal('Tabelle');
+});

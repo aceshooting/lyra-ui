@@ -941,4 +941,17 @@ describe('<lr-period-picker> trigger and control tokens', () => {
       expect(getComputedStyle(part(small, name)).minBlockSize, name).to.equal('30px');
     }
   });
+
+  it('shrinks to fit in a flex toolbar without forcing a 16rem container width and exposes panel/trigger tokens', async () => {
+    const toolbar = await fixture<HTMLElement>(html`<div style="display: flex; align-items: center; inline-size: 600px">
+      <lr-period-picker value="year:2026" style="--lr-period-picker-trigger-gap: 14px; --lr-period-picker-panel-min-inline-size: 18rem"></lr-period-picker>
+    </div>`);
+    const el = toolbar.querySelector<LyraPeriodPicker>('lr-period-picker')!;
+    await el.updateComplete;
+    expect(getComputedStyle(el).containerType).to.equal('normal');
+    expect(el.getBoundingClientRect().width).to.be.lessThan(250);
+    expect(getComputedStyle(part(el, 'trigger')).columnGap).to.equal('14px');
+    await openPopup(el);
+    expect(getComputedStyle(part(el, 'panel')).containerType).to.equal('inline-size');
+  });
 });

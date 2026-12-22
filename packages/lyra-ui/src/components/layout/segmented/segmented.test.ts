@@ -928,3 +928,86 @@ it('delegates host focus and activation to the enabled roving segment', async ()
   el.focus();
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });
+
+it('supports axis-specific segment min sizes with min-size fallback, icon-only mode, and segment border token', async () => {
+  const el = await fixture<LyraSegmented>(html`
+    <lr-segmented
+      data-lr-theme-scope
+      style="--lr-transition-fast: 0ms"
+      .items=${[
+        { value: 'a', label: 'Alpha', icon: '★' },
+        { value: 'b', label: 'Beta', icon: '●' },
+      ]}
+      value="a"
+    ></lr-segmented>
+  `);
+  await el.updateComplete;
+  const first = segmentButtons(el)[0]!;
+  const label = first.querySelector<HTMLElement>('[part="segment-label"]')!;
+  const icon = first.querySelector<HTMLElement>('[part="segment-icon"]')!;
+  // Unset regression: label stays visible, border stays none, min sizes floor at 24px.
+  expect(label.getBoundingClientRect().width).to.be.greaterThan(4);
+  expect(getComputedStyle(first).borderTopStyle).to.equal('none');
+  expect(getComputedStyle(first).minInlineSize).to.equal('24px');
+  expect(getComputedStyle(first).minBlockSize).to.equal('24px');
+
+  // Legacy shorthand fallback applies to both axes.
+  el.style.setProperty('--lr-segmented-segment-min-size', '36px');
+  expect(getComputedStyle(first).minInlineSize).to.equal('36px');
+  expect(getComputedStyle(first).minBlockSize).to.equal('36px');
+
+  // Axis-specific overrides win independently over the shorthand fallback.
+  el.style.setProperty('--lr-segmented-segment-min-block-size', '40px');
+  el.style.setProperty('--lr-segmented-segment-min-inline-size', '52px');
+  el.style.setProperty('--lr-segmented-segment-border', '1px solid rgb(10, 20, 30)');
+  expect(getComputedStyle(first).minBlockSize).to.equal('40px');
+  expect(getComputedStyle(first).minInlineSize).to.equal('52px');
+  expect(getComputedStyle(first).borderTopStyle).to.equal('solid');
+  expect(getComputedStyle(first).borderTopColor).to.equal('rgb(10, 20, 30)');
+
+  // icon-only hides label visually while preserving its accessible name and dropping icon margin.
+  el.iconOnly = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('icon-only')).to.equal(true);
+  expect(label.getBoundingClientRect().width).to.be.at.most(1);
+  expect(getComputedStyle(icon).marginInlineEnd).to.equal('0px');
+  expect(first.textContent?.trim()).to.include('Alpha');
+  await expect(el).to.be.accessible();
+});
+
+it('maintains forced-colors focus contrast, unselected hover outline, and disabled GrayText', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+  const el = await fixture<LyraSegmented>(html`
+    <lr-segmented
+      data-lr-theme-scope
+      style="--lr-transition-fast: 0ms"
+      .items=${[
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+        { value: 'c', label: 'Gamma', disabled: true },
+      ]}
+      value="a"
+    ></lr-segmented>
+  `);
+  await el.updateComplete;
+  const [checked, unselected, disabled] = segmentButtons(el);
+  await setForcedColors('active');
+  try {
+    await focusByKeyboard(checked!);
+    const probe = document.createElement('span');
+    probe.style.outline = '1px solid HighlightText';
+    probe.style.color = 'GrayText';
+    el.parentElement!.append(probe);
+    const expected = getComputedStyle(probe);
+    expect(getComputedStyle(checked!).outlineColor).to.equal(expected.outlineColor);
+    await hoverUntilMatched(unselected!, 'unselected segment hover');
+    expect(getComputedStyle(unselected!).outlineStyle).to.equal('solid');
+    expect(getComputedStyle(disabled!).color).to.equal(expected.color);
+    expect(getComputedStyle(disabled!).opacity).to.equal('1');
+    probe.remove();
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

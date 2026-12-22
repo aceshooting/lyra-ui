@@ -1,6 +1,7 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
@@ -15,9 +16,9 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
-import type { LyraOrientation } from '../../../internal/shared-unions.js';
+import { horizontalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './image-comparer.styles.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel } from '../../../internal/default-strings/media.generated.js';
@@ -35,7 +36,7 @@ export interface LyraImageComparerEventMap {
   focus: FocusEvent;
 }
 
-const IMAGE_COMPARER_ORIENTATION = literalSetConverter<LyraImageComparerOrientation>(['horizontal', 'vertical'], 'horizontal');
+const IMAGE_COMPARER_ORIENTATION = horizontalOrientationConverter;
 
 /**
  * `<lr-image-comparer>` — compares two slotted surfaces with a keyboard-
@@ -110,10 +111,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     // Lit skips reflection while it applies an attribute, and a write that normalizes to the current
     // value schedules no update at all, so an invalid, blank or out-of-range attribute would stay in
     // the DOM either way; repair any present attribute that disagrees with the normalized value.
-    const reflected = String(this._position);
-    if (this.hasAttribute('position') && this.getAttribute('position') !== reflected) {
-      this.setAttribute('position', reflected);
-    }
+    repairReflectedNumber(this, 'position', this._position);
     this.requestUpdate('position', old);
   }
 
@@ -155,6 +153,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     const value = this.position;
     relayNativeEvent(this, event);
     this.emit('lr-input', { value });
+    this.requestUpdate();
   };
 
   private onChange = (event: Event): void => {
@@ -292,7 +291,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
           min="0"
           max="100"
           step="1"
-          .value=${String(this.normalizedPosition)}
+          .value=${live(String(this.normalizedPosition))}
           aria-label=${label}
           aria-valuetext=${formatProgressPercent(this.effectiveLocale, this.normalizedPosition)}
           aria-orientation=${this.orientation}

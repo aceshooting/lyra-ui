@@ -161,6 +161,8 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * @csspart error - The error message.
  * @cssprop [--lr-checkbox-label-font-size=var(--lr-font-size-md-sm)] - Font size of `[part='label']`.
  * @cssprop [--lr-checkbox-label-color=var(--lr-color-text)] - Text color of `[part='label']`.
+ * @cssprop [--lr-checkbox-row-min-block-size=0] - Minimum block size of `[part='row']` (the row
+ *   wrapping the checkbox owner and label).
  * @cssprop [--lr-checkbox-label-indent=calc(var(--lr-checkbox-box-size) + var(--lr-space-s))] -
  * The inline distance from the control's start edge to the start of the label text, i.e. the box's
  * own floor plus the gap next to it — so it tracks `size` along with the box. Published so a

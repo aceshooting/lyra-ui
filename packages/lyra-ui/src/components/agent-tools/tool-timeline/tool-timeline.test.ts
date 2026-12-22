@@ -510,3 +510,16 @@ it('normalizes whitespace displayName and empty name with the localized toolCall
   expect(groupedDetails[1]!.summary).to.equal('Details for Appel outil');
   expect(el.shadowRoot!.querySelector('[part="group-summary"]')!.textContent).to.include('Used search and Appel outil');
 });
+
+it('contains lr-request-close dispatched by the internal approval dialog', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline .entries=${[makeEntry({ id: 'a1', name: 'delete_file', status: 'pending', needsApproval: true })]}></lr-tool-timeline>
+  `);
+  const leaked: string[] = [];
+  el.addEventListener('lr-request-close', () => leaked.push('lr-request-close'));
+
+  const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="approval-dialog"]')!;
+  dialog.dispatchEvent(new CustomEvent('lr-request-close', { bubbles: true, composed: true, detail: { source: 'escape' } }));
+  await el.updateComplete;
+  expect(leaked).to.deep.equal([]);
+});

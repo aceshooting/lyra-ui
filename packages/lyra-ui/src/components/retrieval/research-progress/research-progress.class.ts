@@ -1,5 +1,10 @@
 export type {} from '../../overlays/empty/empty.class.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { progressPercent, formatProgressPercent } from '../../../internal/progress-value.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -121,10 +126,30 @@ export class LyraResearchProgress extends LyraElement {
   @property({ attribute: false }) steps: readonly ResearchStep[] = [];
   /** Accessible group name and visible heading. */
   @property() label?: string;
-  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="base"]` padding; `m` (the default) and larger keep the full padding. */
-  @property({ reflect: true }) size: LyraSize = 'm';
-  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the panel's bordered box. `'plain'` removes the border, corner radius and padding from `[part="base"]`, for use inside an already-bordered container. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="base"]` padding; `m` (the default) and larger keep the full padding.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the panel's bordered box. `'plain'` removes the border, corner radius and padding from `[part="base"]`, for use inside an already-bordered container.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
   /** Semantic level of the heading; `none` keeps the visible text without heading semantics. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
 

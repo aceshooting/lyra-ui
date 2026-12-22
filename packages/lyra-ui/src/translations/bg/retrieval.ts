@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Няма документи в опашката',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Показани са {count} от {total} действия за {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Опитайте с друга дума за търсене или други филтри.',
   groundingSummaryEvidenceSpan: 'Знаци {start}–{end}',
   knowledgeBaseDocumentCount: 'Индексирани: {count}',

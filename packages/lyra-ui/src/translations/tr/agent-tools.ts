@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Etkileşimli uygulama',
   mcpAppUnavailable: 'Bu etkileşimli uygulama yüklenemedi.',
   mcpAppLoading: 'Etkileşimli uygulama yükleniyor…',
-  taskListLabel: 'Görevler',
   taskListCompletedOfTotal: '{total} görevden {completed} tanesi tamamlandı',
   taskListStepStartedAnnounce: 'Adım başladı: {label}',
   taskListStepCompletedAnnounce: 'Adım tamamlandı: {label}',

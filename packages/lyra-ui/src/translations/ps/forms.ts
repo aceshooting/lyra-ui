@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'کلیزندر پرانیزئ',
-  item: 'توکی',
   comboboxLoadError: 'غوراوي نه شوې راوړل کېدای.',
   comboboxRichContentUnavailable: 'د انتخابونو بڼه شوې منځپانګه شتون نه لري. ساده لیبلونه ښودل کېږي.',
   comboboxSelectedOverflow: '+{n} نور',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'متن',
   comboboxOverflow: '+{n} نور — خپله لټون نوره محدوده کړئ',
   comboboxRequired: 'یو انتخاب وکړئ.',
-  comboboxCreate: '{value} جوړول',
   comboboxLabel: 'د ګډ لټون انتخاب',
   previousMonth: 'تېره میاشت',
   nextMonth: 'راتلونکې میاشت',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'لږ تر لږه ارزښت: {min}.',
   inputMaximum: 'تر ټولو زیات ارزښت: {max}.',
   inputStepMismatch: 'د ګام اندازه: {step}.',
-  inputPatternMismatch: 'غوښتل شوې بڼه وکاروئ.',
   inputPatternHint: 'غوښتل شوې بڼه وکاروئ: {title}',
   showPassword: 'پټنوم ښکاره کول',
   hidePassword: 'پټنوم پټول',

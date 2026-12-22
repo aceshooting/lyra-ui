@@ -454,3 +454,38 @@ it('lets an empty accessibleLabel property opt out of the default name without a
   await nav.updateComplete;
   expect(nav.shadowRoot!.querySelector('nav')!.getAttribute('aria-label')).to.equal('');
 });
+
+it('keeps Highlight fill and HighlightText foreground on hovered current links under forced colors', async () => {
+  const page = await fixture<HTMLElement>(html`<div id="fc-hover">
+    <lr-section-nav for="fc-hover" data-lr-theme-scope style="--lr-transition-fast: 0ms"></lr-section-nav>
+    <section id="one" style="height:240px"><h2>One</h2></section>
+  </div>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const currentLink = () => nav.shadowRoot!.querySelector<HTMLAnchorElement>('a[aria-current="location"]');
+  await waitUntil(() => currentLink() !== null);
+  const link = currentLink()!;
+  await setForcedColors('active');
+  try {
+    const resting = getComputedStyle(link);
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'HighlightText';
+    page.append(probe);
+    const expected = getComputedStyle(probe);
+    expect(resting.backgroundColor).to.equal(expected.backgroundColor);
+    expect(resting.color).to.equal(expected.color);
+    const rect = link.getBoundingClientRect();
+    const { sendMouse, resetMouse } = await import('../../../../test/wtr-mouse.js');
+    try {
+      await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      await waitUntil(() => link.matches(':hover'));
+      const hovered = getComputedStyle(link);
+      expect(hovered.backgroundColor).to.equal(expected.backgroundColor);
+      expect(hovered.color).to.equal(expected.color);
+    } finally {
+      await resetMouse();
+    }
+  } finally {
+    await setForcedColors('none');
+  }
+});

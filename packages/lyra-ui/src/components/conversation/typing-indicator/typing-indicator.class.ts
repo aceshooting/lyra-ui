@@ -2,8 +2,9 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PropertyValues } from 'lit';
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './typing-indicator.styles.js';
@@ -31,6 +32,16 @@ export type TypingIndicatorSize = LyraSize;
  * to the animated shape.
  */
 export type TypingIndicatorLabelPlacement = 'none' | 'after';
+
+const TYPING_INDICATOR_SHAPE = literalSetConverter<TypingIndicatorShape>(
+  ['dots', 'pulse', 'cursor'],
+  'dots',
+);
+
+const TYPING_INDICATOR_LABEL_PLACEMENT = literalSetConverter<TypingIndicatorLabelPlacement>(
+  ['none', 'after'],
+  'none',
+);
 
 /**
  * `<lr-typing-indicator>` — a purely presentational "assistant is
@@ -112,8 +123,21 @@ export class LyraTypingIndicator extends LyraElement {
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  /** Which decorative presentation to render. */
-  @property({ reflect: true }) shape: TypingIndicatorShape = 'dots';
+  private _shape: TypingIndicatorShape = 'dots';
+
+  /** Which decorative presentation to render.
+   *  @default 'dots' */
+  @property({ reflect: true, converter: TYPING_INDICATOR_SHAPE })
+  get shape(): TypingIndicatorShape {
+    return this._shape;
+  }
+  set shape(next: TypingIndicatorShape) {
+    const normalized = TYPING_INDICATOR_SHAPE.normalizeReflected(this, 'shape', next);
+    const previous = this._shape;
+    if (previous === normalized) return;
+    this._shape = normalized;
+    this.requestUpdate('shape', previous);
+  }
 
   /** Accessible name, exposed via `role="status"` and announced through the shared polite sink.
    *  Not re-announced on every animation frame — only mount (and any later change to this
@@ -123,14 +147,46 @@ export class LyraTypingIndicator extends LyraElement {
    *  `accessibleLabel`) so the component never loses its accessible name. */
   @property() label = '';
 
+  private _size: TypingIndicatorSize = 'm';
+
   /** Visual size on the shared ladder — drop to `s`/`small` (or below) for dense layouts, e.g.
-   *  inline with a message bubble. `'m'` (the default) is the standalone status-line size. */
-  @property({ reflect: true }) size: TypingIndicatorSize = 'm';
+   *  inline with a message bubble. `'m'` (the default) is the standalone status-line size.
+   *  @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): TypingIndicatorSize {
+    return this._size;
+  }
+  set size(next: TypingIndicatorSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  private _labelPlacement: TypingIndicatorLabelPlacement = 'none';
 
   /** Where the accessible label renders. `'none'` (default) keeps it screen-reader-only. `'after'` also renders it visibly
-   *  next to the animated shape -- the same `labelPlacement` vocabulary as `<lr-spinner>`. */
-  @property({ attribute: 'label-placement', reflect: true })
-  labelPlacement: TypingIndicatorLabelPlacement = 'none';
+   *  next to the animated shape -- the same `labelPlacement` vocabulary as `<lr-spinner>`.
+   *  @default 'none' */
+  @property({ attribute: 'label-placement', reflect: true, converter: TYPING_INDICATOR_LABEL_PLACEMENT })
+  get labelPlacement(): TypingIndicatorLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: TypingIndicatorLabelPlacement) {
+    const normalized = TYPING_INDICATOR_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const previous = this._labelPlacement;
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('shape', undefined);
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('labelPlacement', undefined);
+  }
 
   // Keep the authored override separate from the computed name reflected on the host.
   private appliedAriaLabel: string | null = null;

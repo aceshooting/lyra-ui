@@ -11,8 +11,8 @@ export interface CategoryLabelSelectionBounds {
 }
 
 /** Whether a category tick's resolved text paints anything. */
-export function hasCategoryLabelText(label: string | null | undefined): boolean {
-  return (label ?? '').trim() !== '';
+export function hasCategoryLabelText(label: unknown): boolean {
+  return typeof label === 'string' && label.trim() !== '';
 }
 
 /** Visual side a category label grows toward from its tick. */
@@ -79,7 +79,8 @@ export function widestEstimatedCategoryLabel(
 ): number {
   let widest = 0;
   for (const index of renderedIndexes) {
-    widest = Math.max(widest, (labels[index] ?? '').length * characterWidth);
+    const label = labels[index];
+    widest = Math.max(widest, (typeof label === 'string' ? label.length : 0) * characterWidth);
   }
   return widest;
 }

@@ -1150,6 +1150,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       this.isReachable(target, children);
     if (this.active !== active || this.stepChangeVersion !== version ||
         !canCommit(this.liveVisibleChildSteps())) return;
+    const live = this.readChildSteps();
+    this.childSteps = live;
+    this.childCount = live.length;
     this.active = name;
     const committedVersion = ++this.stepChangeVersion;
     void this.updateComplete.then(() => {

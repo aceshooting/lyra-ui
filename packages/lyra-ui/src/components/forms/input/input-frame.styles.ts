@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { visuallyHidden } from '../../../internal/a11y.js';
 import { disabledControl } from '../../../internal/interactive-control.styles.js';
 import {
   formControlTextDirection, formControlFocusHalo, formControlFieldTransition, formControlInvalidBorder,
@@ -46,6 +47,9 @@ export const inputFrame = css`
   }
   ${formControlChrome}
   ${formControlLabelPlacement}
+  :host([hint-display='hidden']) [part~='hint'] {
+    ${visuallyHidden}
+  }
 
   ${formControlRequiredMarker}
   [part~='input-wrapper'] {
@@ -107,11 +111,28 @@ export const inputFrame = css`
     font-variant-numeric: var(--lr-input-font-variant-numeric, inherit);
     font-size: var(--lr-input-font-size, var(--_lr-input-font-size-default));
     line-height: var(--lr-input-line-height, inherit);
+    text-align: var(--lr-input-text-align, inherit);
   }
   /* Numeric content renders dir="ltr" so digits and signs keep their order; the token lets an
      application choose the inline direction (and with it the start edge) of that content. */
   [part='input'][dir='ltr'] {
     direction: var(--lr-input-number-direction, ltr);
+  }
+  :host(:not([dir='auto' i]):dir(ltr)) input[part='input'][dir='auto'] {
+    text-align: var(--lr-input-text-align, left);
+  }
+  :host(:not([dir='auto' i]):dir(rtl)) input[part='input'][dir='auto'] {
+    text-align: var(--lr-input-text-align, right);
+  }
+  :host([input-dir='ltr']) input[part='input'][data-input-dir='ltr'] {
+    direction: ltr;
+  }
+  :host([input-dir='rtl']) input[part='input'][data-input-dir='rtl'] {
+    direction: rtl;
+  }
+  :host([input-dir='plaintext']) input[part='input'][data-input-dir='plaintext'][dir='auto'] {
+    unicode-bidi: plaintext;
+    text-align: var(--lr-input-text-align, start);
   }
   [part='input']::placeholder {
     color: var(--lr-input-placeholder-color, var(--lr-input-action-color, var(--lr-color-text-quiet)));

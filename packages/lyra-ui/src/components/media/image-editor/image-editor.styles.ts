@@ -80,11 +80,15 @@ export const styles = css`
      and system colours switch at once rather than trailing a forced-colours change. */
   @media (forced-colors: active) {
     button { transition: none; }
-    button:where([aria-pressed='true']:not(:disabled)) {
+    button:where([aria-pressed='true']:not(:disabled)),
+    button:where([aria-pressed='true']:not(:disabled)):active {
       forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
+    }
+    button:where(:not(:disabled, :focus-visible)):active {
+      outline: var(--lr-border-width-medium) double Highlight;
     }
   }
   button:where(:not(:disabled)):hover, select:where(:not(:disabled)):hover, input:where(:not(:disabled)):hover {

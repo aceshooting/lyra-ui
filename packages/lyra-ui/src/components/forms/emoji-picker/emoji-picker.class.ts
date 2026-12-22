@@ -23,7 +23,14 @@ import {
   dispatchNativeInputEvent,
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
-import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { revealRange, revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -41,8 +48,8 @@ import type { OptionalPeerFailure } from '../../../internal/optional-peer-failur
 import type { EmojiPickerItem, EmojiPickerGroup } from './emoji-types.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_emojiPickerEmpty, LYRA_DEFAULT_emojiPickerGridLabel, LYRA_DEFAULT_emojiPickerGroupActivities, LYRA_DEFAULT_emojiPickerGroupAnimalsNature, LYRA_DEFAULT_emojiPickerGroupComponent, LYRA_DEFAULT_emojiPickerGroupFlags, LYRA_DEFAULT_emojiPickerGroupFoodDrink, LYRA_DEFAULT_emojiPickerGroupObjects, LYRA_DEFAULT_emojiPickerGroupPeopleBody, LYRA_DEFAULT_emojiPickerGroupSmileysEmotion, LYRA_DEFAULT_emojiPickerGroupSymbols, LYRA_DEFAULT_emojiPickerGroupTravelPlaces, LYRA_DEFAULT_emojiPickerGroupUnknown, LYRA_DEFAULT_emojiPickerInputLimit, LYRA_DEFAULT_emojiPickerLoadError, LYRA_DEFAULT_emojiPickerPeerMissing, LYRA_DEFAULT_emojiPickerSearchLabel, LYRA_DEFAULT_emojiPickerSearchPlaceholder, LYRA_DEFAULT_item } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_collapse, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_emojiPickerEmpty, LYRA_DEFAULT_emojiPickerGridLabel, LYRA_DEFAULT_emojiPickerGroupActivities, LYRA_DEFAULT_emojiPickerGroupAnimalsNature, LYRA_DEFAULT_emojiPickerGroupComponent, LYRA_DEFAULT_emojiPickerGroupFlags, LYRA_DEFAULT_emojiPickerGroupFoodDrink, LYRA_DEFAULT_emojiPickerGroupObjects, LYRA_DEFAULT_emojiPickerGroupPeopleBody, LYRA_DEFAULT_emojiPickerGroupSmileysEmotion, LYRA_DEFAULT_emojiPickerGroupSymbols, LYRA_DEFAULT_emojiPickerGroupTravelPlaces, LYRA_DEFAULT_emojiPickerGroupUnknown, LYRA_DEFAULT_emojiPickerInputLimit, LYRA_DEFAULT_emojiPickerLoadError, LYRA_DEFAULT_emojiPickerPeerMissing, LYRA_DEFAULT_emojiPickerSearchLabel, LYRA_DEFAULT_emojiPickerSearchPlaceholder } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_collapse, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_item, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { EmojiPickerItem, EmojiPickerGroup };
@@ -553,13 +560,13 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    *  target floored at `--lr-icon-button-size`; not pixel-matched to `lr-input`'s row-height scale. The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
    *  attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
    *  the padded, filled, bordered picker surface; `'plain'` removes the background and border
    *  and drops the padding (still settable through
    *  `--lr-emoji-picker-padding`), for a picker placed inside a surface that already frames it, such
    *  as an `lr-popover`, a card or a drawer, so only one frame is drawn. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   /** Visible label content, rendered above the search/grid. Empty (the default) renders no label
    *  chrome at all -- see the class doc above for the full label/hint/error contract. */
@@ -573,7 +580,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Validation-error text rendered below the hint. */
   @property({ attribute: 'error-text' }) errorText = '';
 
@@ -1062,7 +1070,11 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   private onSearchInput = (event: Event): void => {
     event.stopPropagation();
-    if (isLiveDisabled(this)) return;
+    const input = event.currentTarget as HTMLInputElement | null;
+    if (isLiveDisabled(this)) {
+      if (input && input.value !== this.queryText) input.value = this.queryText;
+      return;
+    }
     this.pendingGridFocus = undefined;
     this.queryText = (event.target as HTMLInputElement).value;
     this.activeIndex = 0;
@@ -1402,7 +1414,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
               aria-autocomplete="list"
               spellcheck="false"
               autocorrect="off"
-              .value=${this.queryText}
+              .value=${live(this.queryText)}
               aria-label=${searchLabel}
               placeholder=${searchPlaceholder}
               aria-controls=${this.gridId}

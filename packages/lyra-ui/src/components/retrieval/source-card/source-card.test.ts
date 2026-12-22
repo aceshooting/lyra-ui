@@ -842,4 +842,24 @@ describe('lr-source-card forwarding, page normalization and narrow layout', () =
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
     expect(getComputedStyle(part(el, 'base')!).outlineStyle).to.equal('solid');
   });
+
+  it('normalizes invalid and removed size and frame attributes back to their defaults', async () => {
+    const el = await fixture<LyraSourceCard>(html`<lr-source-card size="s" frame="plain"></lr-source-card>`);
+    el.removeAttribute('size');
+    el.setAttribute('frame', 'bogus');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    expect(el.frame).to.equal('card');
+    expect(el.getAttribute('frame')).to.equal('card');
+
+    (el as unknown as { size: string; frame: string }).size = 's';
+    await el.updateComplete;
+    (el as unknown as { size: string; frame: string }).size = 'invalid';
+    (el as unknown as { size: string; frame: string }).frame = 'invalid';
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    expect(el.getAttribute('size')).to.equal('m');
+    expect(el.frame).to.equal('card');
+    expect(el.getAttribute('frame')).to.equal('card');
+  });
 });

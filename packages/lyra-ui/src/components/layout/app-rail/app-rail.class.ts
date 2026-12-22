@@ -1,14 +1,9 @@
 export type {} from './app-rail-item.class.js';
 import { AppRailFootprint } from './app-rail-footprint.js';
-import { OwnedTimeout } from '../../../internal/owned-timer.js';
-import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { layoutScale } from '../../../internal/layout-scale.js';
-import { isModifiedLinkClick, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
-import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { modalHostStyles } from '../../../internal/modal-host.styles.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
@@ -18,45 +13,37 @@ import {
   type TemplateResult,
   type PropertyValues,
 } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { activateOverlay, collectFocusableElements, composedContains, deepActiveElement, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
 import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
-import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
-import { resolveCssLength } from '../../../internal/css-length.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  focusFirstAvailable,
   repairComposedFocus,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
-import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
-import { detectPlatform } from '../../../internal/platform.js';
-import { parseHotkey, hasNonShiftModifier, matchesHotkey, hotkeyAriaKeyShortcuts, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner } from '../../../internal/hotkey.js';
-import { hostAriaLabel, nextId, isAccessibilityVisible } from '../../../internal/a11y.js';
-import { acquireAriaOwnership, type AriaOwnershipLease } from '../../../internal/aria-ownership.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon, closeIcon, menuIcon, pinIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
-import { isRtl } from '../../../internal/rtl.js';
-import { prefersReducedMotion } from '../../../internal/motion.js';
-import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
-import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { SeparatorDragController, separatorArrowDirection, separatorDelta } from '../../../internal/separator-drag.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { computeAppRailMode, normalizeAppRailPreferredMode } from './app-rail-mode.js';
 import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
 import type { LyraAppRailMode, LyraAppRailPreferredMode } from './app-rail-mode.js';
-import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
+import { definePersistedProperty } from '../../../internal/persisted-restore.js';
+import { AppRailResizerController } from './app-rail-resizer.js';
+import { AppRailPeekController } from './app-rail-peek.js';
+import { AppRailMobileOverlayController } from './app-rail-mobile-overlay.js';
 import {
-  definePersistedProperty,
-  isPersistedPropertyExplicitlySet,
-} from '../../../internal/persisted-restore.js';
+  AppRailHotkeyController,
+  bindAppRailMediaQueries,
+  loadPersistedAppRailState,
+  persistAppRailState,
+} from './app-rail-persistence.js';
 import { styles } from './app-rail.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -65,12 +52,10 @@ import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_details, LYRA_DEFAULT_expand, LYRA_
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraAppRailMode, LyraAppRailModeInput, LyraAppRailPreferredMode } from './app-rail-mode.js';
+export type { LyraAppRailPersistField } from './app-rail-persistence.js';
 
 /** The inline edge the rail docks against and its mobile overlay slides in from. */
 export type LyraAppRailPlacement = 'start' | 'end';
-
-/** Whitespace-separated tokens accepted by the `persist` attribute. */
-export type LyraAppRailPersistField = 'open' | 'width' | 'preferred-mode';
 
 /** Rail-owned controls inside the nav slot whose clicks do not close the mobile overlay. */
 const NON_NAVIGATION_CLICK = '[data-lr-rail-keep-open], [part~="toggle"], [part~="header-actions"], [part~="meta"], [part~="end"]';
@@ -81,25 +66,6 @@ const NAVIGATION_ACTIVATOR = 'a[href]:not([aria-disabled="true" i]), button:not(
 
 const APP_RAIL_FRAME = optionalLiteralSetConverter<LyraFrame>(['card', 'plain']);
 const APP_RAIL_PLACEMENT = literalSetConverter<LyraAppRailPlacement>(['start', 'end'], 'start');
-
-const APP_RAIL_PERSIST_FIELDS = new Set<LyraAppRailPersistField>([
-  'open',
-  'width',
-  'preferred-mode',
-]);
-
-/** Which fields one `loadPersisted()` pass actually wrote -- not which ones storage happened to
- *  hold, and not which ones `persist` selects. `willUpdate()` post-processes exactly those two:
- *  a restored `preferredMode` is folded into the first render's effective mode, and a restored
- *  `open` is dropped again when the settled mode cannot support it. Internal (not exported): it
- *  describes a private return value, not any part of the element's public surface. */
-interface LyraAppRailRestoredFields {
-  /** A stored `open` was applied -- so it is this component's own write, not a consumer binding
-   *  or declared attribute, that willUpdate()'s mobile-only invariant check may undo. */
-  open: boolean;
-  /** A stored `preferredMode` was applied and the effective mode needs recomputing for it. */
-  preferredMode: boolean;
-}
 
 export interface LyraAppRailModeChangeDetail {
   mode: LyraAppRailMode;
@@ -308,6 +274,8 @@ export interface LyraAppRailEventMap {
  *   peeks as an overlay over the content.
  * @cssprop [--lr-app-rail-peek-bg=var(--lr-color-surface-overlay)] - Background of the `auto-hide`
  *   rail while peeking, kept opaque-leaning like the mobile panel because it overlays content.
+ * @cssprop [--lr-app-rail-peek-radius=0] - Corner radius of the `auto-hide` rail while peeking;
+ *   under `frame="card"` defaults to `--lr-app-rail-frame-radius`.
  * @cssprop [--lr-app-rail-pin-hover-bg=var(--lr-color-brand-quiet)] - Pin-control hover background.
  * @cssprop [--lr-app-rail-pin-pressed-color] - Pinned foreground, defaulting to the glass-qualified brand text colour.
  * @cssprop [--lr-app-rail-pin-hover-color=var(--lr-color-brand)] - Pin-control hover foreground.
@@ -628,6 +596,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  would leave the open panel with no in-panel way to close it at all -- only Escape/backdrop. */
   @property({ type: Boolean, reflect: true, attribute: 'without-toggle' }) withoutToggle = false;
 
+  /** Hides `[part="header"]` unconditionally, including its border and padding, even when
+   *  header content is slotted or `collapsible`/`auto-hide` is set.
+   *  @default false */
+  @property({ type: Boolean, reflect: true, attribute: 'without-header' }) withoutHeader = false;
+
   /** Hides the built-in close control inside the open mobile overlay -- the reparented
    *  `[part="toggle"]` -- for an application that renders its own close control in the panel,
    *  e.g. in a slotted header. Only that open-state control is hidden: the closed-state toggle
@@ -657,11 +630,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  Keyboard focus opens it at once. A non-finite value uses the default and a negative one is
    *  clamped to `0`.
    *  @default 150 */
+  // numeric-guard-exempt: clamped via finiteDelay() in app-rail-peek.ts before timer scheduling.
   @property({ attribute: 'peek-open-delay', converter: blankNumberConverter(150), useDefault: true }) peekOpenDelay = 150;
 
   /** Milliseconds the `auto-hide` rail stays open after the pointer has left and keyboard focus is
    *  no longer inside it. A non-finite value uses the default and a negative one is clamped to `0`.
    *  @default 300 */
+  // numeric-guard-exempt: clamped via finiteDelay() in app-rail-peek.ts before timer scheduling.
   @property({ attribute: 'peek-close-delay', converter: blankNumberConverter(300), useDefault: true }) peekCloseDelay = 300;
 
   /** Opts in the desktop collapse control: a `[part="collapse-toggle"]` button rendered inside
@@ -818,444 +793,110 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   @property({ attribute: 'max-rail-width', converter: lengthOrNumberConverter, useDefault: true })
   maxRailWidth: number | string = 440;
 
-  /** A width input in pixels: a number as given, a CSS length resolved live against this element,
-   *  `undefined` for anything unset or unresolvable. */
-  private pixelsOf(value: number | string | null | undefined): number | undefined {
-    if (typeof value === 'number') return value;
-    return typeof value === 'string' ? resolveCssLength(value, { host: this }) : undefined;
-  }
-
-  /** `railWidth` in pixels, passing `null`/`undefined` through unchanged. */
-  private get railWidthInPixels(): number | undefined {
-    const width = this.railWidth;
-    return typeof width === 'string' ? this.pixelsOf(width) : width;
-  }
-
-  /** `true` for the duration of an active pointer-driven resize drag (not a keyboard step) --
-   *  reflected so a consumer (or this component's own styles) can suppress `[part='base']`'s
-   *  `transition: inline-size` during the drag, which otherwise visibly "chases" the pointer
-   *  instead of tracking it 1:1. Read-only -- this component owns the transitions entirely; there
-   *  is no public setter. */
+  /** `true` for the duration of an active pointer-driven resize drag (not a keyboard step). */
   get dragging(): boolean {
-    return this._dragging;
-  }
-  private _dragging = false;
-
-  /** Sets `_dragging` and its reflected `[dragging]` attribute together. `dragging` has no
-   *  template binding of its own (only the CSS selectors in `app-rail.styles.ts` key off the
-   *  attribute), so this bypasses Lit's reactive-property machinery entirely rather than routing
-   *  through `requestUpdate()` -- see the `dragging` getter doc for why there is no public
-   *  setter. */
-  private setDragging(next: boolean): void {
-    this._dragging = next;
-    this.toggleAttribute('dragging', next);
+    return this.resizer.dragging;
   }
 
-  /** Whether the `auto-hide` rail is currently expanded as a temporary overlay. Read-only: the
-   *  pointer, keyboard focus, Escape and the pin control own it. Reflected to the `peeking`
-   *  attribute for styling, and announced through `lr-peek-change`. `mode` stays `'icon-only'`
-   *  while this is `true` -- peeking presents the strip expanded, it does not change the mode.
-   *  Always `false` while `auto-hide` is unset or the rail is `'full'` (pinned) or `'mobile'`. */
+  /** Whether the `auto-hide` rail is currently expanded as a temporary overlay. */
   get peeking(): boolean {
-    return this._peeking;
-  }
-  @state() private _peeking = false;
-  private readonly peekOpenTimer = new OwnedTimeout(this);
-  private readonly peekCloseTimer = new OwnedTimeout(this);
-  private peekPointerInside = false;
-  /** Keyboard-originated focus is inside the rail: pointer-originated focus (a click) must not
-   *  hold the peek open after the pointer has left. */
-  private peekKeyboardFocusInside = false;
-  private peekPointerSeen?: { x: number; y: number };
-  /** Escape closed the peek; it stays closed until the pointer and keyboard focus have both left. */
-  private peekDismissed = false;
-  /** The pin control unpinned the rail while the pointer or focus was still inside it. */
-  private peekAfterUnpin = false;
-  private peekHandle?: OverlayHandle;
-
-  private get peekEligible(): boolean {
-    return this.autoHide && this._mode === 'icon-only' && this.isConnected;
+    return this.peek.peeking;
   }
 
-  /** The preference the breakpoint resolver sees: an `auto-hide` rail rests as the strip until it
-   *  is pinned, so an unset `preferredMode` reads as `'icon-only'` instead of the viewport match. */
+  /** @internal */
+  protected get resolvedHotkeyShortcuts(): string | null {
+    return this.hotkeyController.resolvedShortcuts;
+  }
+
+  /** @internal */
+  protected acceptsHotkey(event: KeyboardEvent): boolean {
+    return this.hotkeyController.accepts(event);
+  }
+
   private get modePreference(): LyraAppRailPreferredMode | null | undefined {
     return this.autoHide ? (this.preferredMode ?? 'icon-only') : this.preferredMode;
   }
 
-  private clearPeekOpen(): void {
-    this.peekOpenTimer.cancel();
-  }
-
-  private clearPeekClose(): void {
-    this.peekCloseTimer.cancel();
-  }
-
-  private setPeeking(next: boolean, options?: { silent?: boolean }): void {
-    if (this._peeking === next || (next && !this.peekEligible)) return;
-    this._peeking = next;
-    this.toggleAttribute('peeking', next);
-    if (next) {
-      // A non-modal stack entry: it only routes Escape to this rail (never inerts the page, traps
-      // focus or restores it), and it orders the peek among other overlays.
-      this.peekHandle = activateOverlay({
-        host: this,
-        panel: () => this.baseEl,
-        modal: false,
-        trapFocus: false,
-        onEscape: () => this.dismissPeek(),
-      });
-    } else {
-      this.peekHandle?.deactivate({ restoreFocus: false });
-      this.peekHandle = undefined;
-    }
-    if (!options?.silent) this.emit('lr-peek-change', { peeking: next });
-  }
-
-  /** Cancels every timer and returns to the resting strip, forgetting where the pointer and focus
-   *  were. Silent for a disconnect, where no listener can still observe the rail. */
-  private resetPeek(options?: { silent?: boolean }): void {
-    this.clearPeekOpen();
-    this.clearPeekClose();
-    this.peekPointerInside = false;
-    this.peekKeyboardFocusInside = false;
-    this.peekPointerSeen = undefined;
-    this.peekDismissed = false;
-    this.peekAfterUnpin = false;
-    this.setPeeking(false, options);
-  }
-
-  private dismissPeek(): void {
-    this.peekDismissed = true;
-    this.clearPeekOpen();
-    this.clearPeekClose();
-    this.setPeeking(false);
-  }
-
-  private startPeekOpen(immediate = false): void {
-    this.clearPeekClose();
-    if (this._peeking || this.peekOpenTimer.pending || this.peekDismissed || !this.peekEligible) return;
-    const delay = immediate ? 0 : finiteDuration(this.peekOpenDelay, 150);
-    const open = (): void => {
-      if (this.peekPointerInside || this.peekKeyboardFocusInside) this.setPeeking(true);
-    };
-    if (delay === 0) {
-      open();
-      return;
-    }
-    this.peekOpenTimer.schedule(delay, open);
-  }
-
-  private startPeekClose(): void {
-    this.clearPeekOpen();
-    if (!this._peeking || this.peekCloseTimer.pending) return;
-    if (this.peekPointerInside || this.peekKeyboardFocusInside) return;
-    this.peekCloseTimer.schedule(finiteDuration(this.peekCloseDelay, 300), () => {
-      if (!this.peekPointerInside && !this.peekKeyboardFocusInside) this.setPeeking(false);
-    });
-  }
-
-  private onPeekPointerEnter = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch') return;
-    this.peekPointerInside = true;
-    // Entering never opens by itself: a cursor resting where the page loaded fires the same
-    // boundary events with no movement. The first real movement inside does.
-    this.peekPointerSeen = { x: event.clientX, y: event.clientY };
-    this.clearPeekClose();
-  };
-
-  private onPeekPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch') return;
-    const seen = this.peekPointerSeen;
-    const moved =
-      (event.movementX || 0) !== 0 ||
-      (event.movementY || 0) !== 0 ||
-      (seen !== undefined && (seen.x !== event.clientX || seen.y !== event.clientY));
-    this.peekPointerSeen = { x: event.clientX, y: event.clientY };
-    this.peekPointerInside = true;
-    this.clearPeekClose();
-    if (moved) this.startPeekOpen();
-  };
-
-  private onPeekPointerLeave = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch') return;
-    this.peekPointerInside = false;
-    this.peekPointerSeen = undefined;
-    this.clearPeekOpen();
-    if (!this.peekKeyboardFocusInside) this.peekDismissed = false;
-    this.startPeekClose();
-  };
-
-  private onPeekFocusIn = (event: FocusEvent): void => {
-    const keyboard = isKeyboardFocusEvent(event);
-    this.peekKeyboardFocusInside = keyboard;
-    if (!keyboard) return;
-    this.clearPeekClose();
-    this.startPeekOpen(true);
-  };
-
-  private onPeekFocusOut = (event: FocusEvent): void => {
-    const next = event.relatedTarget;
-    // Any element, not only HTML: focus moving to a focusable SVG inside the rail stays inside.
-    if (isElementNode(next) && composedContains(this, next)) return;
-    this.peekKeyboardFocusInside = false;
-    if (!this.peekPointerInside) this.peekDismissed = false;
-    this.startPeekClose();
-  };
-
-  private onPinClick = (): void => {
-    this.peekAfterUnpin = this._mode === 'full' && (this.peekPointerInside || this.peekKeyboardFocusInside);
-    this.toggleCollapse();
-  };
-
-  /** `header`/`footer`/`collapse-icon` presence, seeded from the light DOM before the first render
-   *  (and on reconnect), so neither wrapper nor the custom collapse glyph flashes through its empty
-   *  state; whitespace forwarded into a slot is not content. */
   private readonly slots = new SlotPresenceController(this);
-
-  /** False until after the first `updated()`, so persistence never fires on the load pass. */
   private persistReady = false;
-
   private _mode: LyraAppRailMode = 'full';
-  // Tracks manual mode reflection. Undefined ensures the constructor default reflects on mount.
   private _lastReflectedMode?: LyraAppRailMode;
-  // Coalesces initial breakpoint and storage-restore mode changes until the first render and
-  // attribute reflection settle. Undefined means no pending announcement.
   private pendingInitialModeAnnouncement?: LyraAppRailMode;
-  // Set while willUpdate() runs: a mode change it applies (an `auto-hide` or `preferredMode`
-  // write, a breakpoint attribute change) announces itself only after the render, so a listener
-  // reads the settled `[mode]`/`[open]` DOM and may assign properties without re-entering it.
   private deferRailEvents = false;
   private deferredRailEvents: Array<() => void> = [];
-  // Whether the full/icon-only axis is pinned via `forceMode`: the icon-only breakpoint and
-  // `preferredMode` are ignored while set, the mobile breakpoint never is -- see `forceMode`.
   private forced = false;
-  private hotkeyWindow?: Window;
   private iconOnlyMatches = false;
   private mobileMatches = false;
   private releaseMediaQueries?: () => void;
-  // Tracks mobile overlay transitions across both mode and open changes.
-  private overlayActive = false;
-  private justOpened = false;
-  private overlayHandle?: OverlayHandle;
-  private readonly nativeModal = new NativeModalCarrier(this, {
-    onCancel: () => { if (this.overlayHandle?.isTopmost()) this.setOpen(false); },
-    onUnexpectedClose: () => {
-      if (this.overlayHandle?.isTopmost()) this.setOpen(false);
-      if (this.overlayActive) this.modalSurface.show();
-    },
-  });
-  private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal);
-  private explicitTrigger?: HTMLElement;
-  /** The focus-return target the open overlay was activated with, and whatever held focus outside
-   *  this rail at that moment -- the first two candidates of the deferred focus return. */
-  private overlayReturnTarget: HTMLElement | null = null;
-  private overlayOpener: HTMLElement | null = null;
-  /** Whether `overlayReturnTarget` came from the built-in toggle's own click, which outranks the
-   *  external `trigger`/`for` association and is therefore not re-resolved at close. */
-  private overlayReturnIsExplicit = false;
-  /** Cancelled by every open and close, so a deferred focus return that a later transition (or a
-   *  disconnect) overtook never runs. */
-  private restoreFallbackTabIndex?: () => void;
-  private triggerAria?: AriaOwnershipLease;
-  // Repairs focus after a responsive mobile close or removal of a focused inline resizer.
+  private registeredBreakpoints?: string;
   private inlineFocusRepair?: ComposedFocusRepairSnapshot;
   private readonly navId = nextId('app-rail-nav');
-  /** `[part="nav"]`'s own id, distinct from `navId`. `[part="collapse-toggle"]` lives inside the
-   *  element carrying `navId`, so pointing its `aria-controls` there claimed the button expands its
-   *  own ancestor; the item list it actually re-presents is `[part="nav"]`. */
   private readonly navRegionId = nextId('app-rail-nav-region');
 
   @query('[part="base"], [part="panel"]') private baseEl!: HTMLElement | null;
   @query('[part="toggle"]') private toggleEl!: HTMLButtonElement | null;
-  private resizePointerId?: number;
-  private readonly resizeController = new SeparatorDragController(
-    this,
-    (event) => this.onResizerPointerMove(event),
-    (event) => this.onResizerPointerUp(event),
-  );
-  private resizeStartX = 0;
-  /** The ancestor scale captured when a drag starts, so each move divides by it without a reflow. */
-  private resizeScaleX = 1;
-  private resizeRtl = false;
-  private resizeStartWidth = 0;
-  private resizeGestureChanged = false;
   private managedItems = new Set<HTMLElement>();
-  /** The presentation `syncSlottedItems()` last applied; `updated()` re-syncs only when it changes. */
   private itemsPresentation?: string;
 
+  private readonly openWriteGuard = new VetoWriteGuard();
+  private readonly widthWriteGuard = new VetoWriteGuard();
+
+  // @renderController AppRailResizerController
+  private readonly resizer = new AppRailResizerController(this, {
+    placedAtEnd: () => this.placedAtEnd,
+    effectiveDirection: () => this.effectiveDirection,
+    effectiveLocale: () => this.effectiveLocale,
+    baseEl: () => this.baseEl,
+    persistReady: () => this.persistReady,
+    widthWriteGuard: this.widthWriteGuard,
+    localizeResizeNavigation: () => this.localize('resizeNavigation'),
+    localizeResizeValuePixels: (value: string) =>
+      this.localize('resizeValuePixels', undefined, { value }),
+    emitResizeRequest: (detail, init) => this.emit('lr-rail-resize-request', detail, init),
+    emitResize: (detail) => this.emit('lr-rail-resize', detail),
+    persistState: () => persistAppRailState(this, this.resizer.railWidthInPixels),
+  });
+
+  private readonly peek = new AppRailPeekController(this, {
+    baseEl: () => this.baseEl,
+    requestPeekingUpdate: (oldValue) => this.requestUpdate('_peeking', oldValue),
+    emitPeekChange: (peeking) => this.emit('lr-peek-change', { peeking }),
+  });
+
+  private readonly hotkeyController = new AppRailHotkeyController(this, {
+    forced: () => this.forced,
+    toggleEl: () => this.toggleEl,
+  });
+
+  private readonly mobileOverlay = new AppRailMobileOverlayController(this, {
+    baseEl: () => this.baseEl,
+    toggleEl: () => this.toggleEl,
+    resolvedHotkeyShortcuts: () => this.hotkeyController.resolvedShortcuts,
+    requestCloseOverlay: () => this.setOpen(false),
+  });
+
   private syncSlottedItems(): void {
-    this.itemsPresentation = `${this._mode}:${this._peeking}`;
-    // Every caller runs after the first render (an update, a slotchange or a reconnect), so the
-    // unconditional nav slot exists.
+    this.itemsPresentation = `${this._mode}:${this.peek.peeking}`;
     const slot = this.shadowRoot!.querySelector<HTMLSlotElement>('[part="nav"] > slot')!;
     const itemTag = tag('app-rail-item');
     const groupTag = tag('app-rail-group');
-    // Groups propagate presentation to their own items. Flattened slot assignment excludes group
-    // descendants. Tag-name lookup avoids a dependency cycle.
     const next = new Set(
       slot.assignedElements({ flatten: true }).filter(
         (item): item is HTMLElement =>
           item.localName === itemTag || item.localName === groupTag,
       ),
     );
-    // A departed node keeps whatever its new owner (another rail, a group, an item's `children`)
-    // has already written; it loses the attribute only while this rail still owns it.
     for (const item of this.managedItems) {
       if (!next.has(item)) releaseIconOnly(item, this);
     }
     for (const item of next)
-      claimIconOnly(item, this, this._mode === 'icon-only' && !this._peeking);
+      claimIconOnly(item, this, this._mode === 'icon-only' && !this.peek.peeking);
     this.managedItems = next;
   }
 
-  /**
-   * The rail's current effective presentation. Always one of the three real
-   * modes — never `'auto'` — reflecting either the live breakpoint match or,
-   * once pinned via `forceMode`, the pinned mode (or `'mobile'` while the
-   * mobile breakpoint matches).
-   *
-   * Read-only: this getter never accepts an assignment. Set `forceMode` to
-   * pin `'full'`/`'icon-only'`, or to `'auto'`/unset to release the pin and
-   * resume automatic breakpoint tracking -- unlike the pre-9.0 `mode`
-   * setter this replaced, whether the rail is currently pinned is itself
-   * observable via `forceMode === 'auto'` (or unset).
-   *
-   * Reflected to the `mode` attribute for `:host([mode="..."])` styling --
-   * manually, via `updated()`, since this property has no Lit-managed
-   * accessor to reflect through (see `setEffectiveMode()`).
-   */
+  /** The rail's current effective presentation (`'full' | 'icon-only' | 'mobile'`). Read-only. */
   get mode(): LyraAppRailMode {
     return this._mode;
-  }
-
-  /** `minRailWidth` normalized to a finite, non-negative px floor -- an invalid attribute value
-   *  would otherwise poison every `Math.min(maxRailWidth, Math.max(minRailWidth, ...))` clamp
-   *  below (both the drag and keyboard-step handlers) and the resizer's own `aria-valuemin`. */
-  private get safeMinRailWidthPx(): number {
-    return finiteRange(this.pixelsOf(this.minRailWidth) ?? Number.NaN, 190, 0);
-  }
-
-  /** `maxRailWidth` normalized the same way, then cross-referenced against the already-sanitized
-   *  minimum so an inverted/invalid pair (e.g. `maxRailWidth` left below a since-raised
-   *  `minRailWidth`) can never produce a negative-width clamp range. */
-  private get safeMaxRailWidthPx(): number {
-    return Math.max(
-      this.safeMinRailWidthPx,
-      finiteRange(this.pixelsOf(this.maxRailWidth) ?? Number.NaN, 440, 0),
-    );
-  }
-
-  /** The rail's current effective width in px, whether or not `railWidth` has ever been
-   *  explicitly set — falls back to the live measured width of `[part=base]` so the resizer's
-   *  `aria-valuenow` and the first drag/keyboard step's start-width reflect the real rendered
-   *  width even before a consumer ever sets `railWidth`. A set `railWidth` is clamped into
-   *  `[safeMinRailWidthPx, safeMaxRailWidthPx]` here -- a NaN/negative/out-of-bounds/unresolvable
-   *  direct assignment would otherwise reach `updated()`'s inline-size write and this resizer's
-   *  own `aria-valuenow` exactly as given. */
-  private get effectiveRailWidthPx(): number {
-    if (this.railWidth != null) {
-      return finiteRange(
-        this.railWidthInPixels ?? Number.NaN,
-        this.safeMinRailWidthPx,
-        this.safeMinRailWidthPx,
-        this.safeMaxRailWidthPx,
-      );
-    }
-    // An unlaid-out rail (a hidden ancestor) measures 0; the resizer's value stays within its range.
-    return finiteRange(
-      this.baseEl?.offsetWidth || 240,
-      this.safeMinRailWidthPx,
-      this.safeMinRailWidthPx,
-      this.safeMaxRailWidthPx,
-    );
-  }
-
-  private resizeValueText(widthPx: number): string {
-    return this.localize('resizeValuePixels', undefined, {
-      value: getNumberFormat(this.effectiveLocale).format(Math.round(widthPx)),
-    });
-  }
-
-  private get storageFullKey(): string | undefined {
-    return this.storageKey ? `lr-app-rail:${this.storageKey}` : undefined;
-  }
-
-  private get persistFields(): Set<LyraAppRailPersistField> {
-    const persist = typeof this.persist === 'string' ? this.persist : '';
-    return new Set(
-      persist
-        .split(/\s+/)
-        .filter((field): field is LyraAppRailPersistField =>
-          APP_RAIL_PERSIST_FIELDS.has(field as LyraAppRailPersistField),
-        ),
-    );
-  }
-
-  /** Restore the selected persisted fields. Runs once, before the first render, and never
-   *  overwrites a field the consumer already assigned before this point -- a controlled
-   *  `.open=${false}`/`.railWidth=${240}` binding stays authoritative over stale `localStorage`
-   *  state instead of being silently clobbered by it, with no `lr-toggle` (or equivalent) firing
-   *  for a change the consumer never asked for. Effective `mode` remains breakpoint-derived; only
-   *  the optional non-mobile `preferredMode` input is restorable.
-   *
-   *  The per-field guard is `isPersistedPropertyExplicitlySet()`, which reports whether the
-   *  property's setter ever ran.
-   *
-   *  Reports which fields this pass actually wrote (never which ones storage merely held), so
-   *  `willUpdate()` can post-process exactly those: fold a restored `preferredMode` into the
-   *  first render's effective mode, and drop a restored `open` the settled mode cannot support. */
-  private loadPersisted(): LyraAppRailRestoredFields {
-    const restored: LyraAppRailRestoredFields = { open: false, preferredMode: false };
-    const parsed = readPersistedState(
-      this.storageFullKey,
-      (v): v is { open?: unknown; railWidthPx?: unknown; preferredMode?: unknown;
-      } =>
-        typeof v === 'object' && v !== null,
-      this,
-    );
-    if (!parsed) return restored;
-    const fields = this.persistFields;
-    if (
-      fields.has('open') &&
-      !isPersistedPropertyExplicitlySet(this, 'open') &&
-      typeof parsed.open === 'boolean'
-    ) {
-      this.open = parsed.open;
-      restored.open = true;
-    }
-    if (
-      fields.has('width') &&
-      !isPersistedPropertyExplicitlySet(this, 'railWidth') &&
-      typeof parsed.railWidthPx === 'number' &&
-      Number.isFinite(parsed.railWidthPx)
-    ) {
-      // The stored field keeps its pixel name, so state written by earlier releases restores.
-      this.railWidth = parsed.railWidthPx;
-    }
-    if (
-      fields.has('preferred-mode') &&
-      !isPersistedPropertyExplicitlySet(this, 'preferredMode') &&
-      (parsed.preferredMode === 'full' || parsed.preferredMode === 'icon-only')
-    ) {
-      this.preferredMode = parsed.preferredMode;
-      restored.preferredMode = true;
-    }
-    return restored;
-  }
-
-  private persistState(): void {
-    const fields = this.persistFields;
-    if (fields.size === 0) return;
-    const state: {
-      open?: boolean;
-      railWidthPx?: number;
-      preferredMode?: LyraAppRailPreferredMode | null;
-    } = {};
-    if (fields.has('open')) state.open = this.open;
-    if (fields.has('width')) state.railWidthPx = this.railWidthInPixels;
-    if (fields.has('preferred-mode')) state.preferredMode = this.preferredMode ?? null;
-    writePersistedState(this.storageFullKey, state, this);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1268,7 +909,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     }
   }
 
-  /** Emits now, or queues the event until after the render when willUpdate() is running. */
   private emitRailEvent(emit: () => void): void {
     if (!this.deferRailEvents) {
       emit();
@@ -1287,13 +927,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       (changed.has('resizable') || changed.has('mode')) &&
       (!this.resizable || this._mode !== 'full')
     ) {
-      this.endResizerGesture();
+      this.resizer.endGesture();
     }
     if (!this.hasUpdated) {
-      const restored = this.loadPersisted();
+      const restored = loadPersistedAppRailState(this);
       if (restored.preferredMode && !this.forced) {
-        // Apply the restored mode directly so listeners receive its change after rendering and
-        // reflection. An unchanged mode queues no event.
         const restoredMode = computeAppRailMode(
           this.iconOnlyMatches,
           this.mobileMatches,
@@ -1304,58 +942,31 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
           this.pendingInitialModeAnnouncement = restoredMode;
         }
       }
-      // Breakpoint mode settles before storage restore. Discard a restored open value outside
-      // mobile mode to prevent an unsolicited modal when the viewport next narrows. Preserve
-      // explicit consumer open assignments and keep this storage correction silent.
       if (restored.open && this.open && this._mode !== 'mobile') this.open = false;
     }
-    // Compared against the queries actually registered, so a breakpoint written after connect but
-    // before the first render (connectedCallback registered the previous one) is not dropped.
     if (this.releaseMediaQueries && this.registeredBreakpoints !== this.breakpointQueries) {
       this.teardownMediaQueries();
       this.setupMediaQueries();
     }
     if (changed.has('autoHide') && !this.forced && (this.hasUpdated || this.autoHide)) {
-      // Silent before the first render, like the breakpoint-derived mount mode: the first
-      // `updated()` announces whatever the restore below settles on.
       this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
     }
     if (changed.has('preferredMode') && !this.forced) {
-      // Silent before the first render, which announces the settled mode once.
       this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
     }
-    if (changed.has('autoHide') && !this.autoHide) this.resetPeek();
-    if (this.peekAfterUnpin) {
-      this.peekAfterUnpin = false;
-      if (changed.has('preferredMode')) this.setPeeking(true);
+    if (changed.has('autoHide') && !this.autoHide) this.peek.reset();
+    if (this.peek.consumeAfterUnpin() && changed.has('preferredMode')) {
+      this.peek.setPeeking(true);
     }
     if (changed.has('open') || changed.has('mode')) {
-      const next = this._mode === 'mobile' && this.open;
-      if (next !== this.overlayActive) {
-        if (this.hasUpdated && this._mode === 'mobile' && !prefersReducedMotion(this)) {
-          this.baseEl?.toggleAttribute('data-sliding', true);
-        }
-        this.overlayActive = next;
-        // Move the toggle before closing makes its old panel parent inert.
-        this.placeToggle(next);
-        if (next) {
-          this.justOpened = true;
-          this.activateMobileOverlay();
-        } else {
-          this.deactivateMobileOverlay(this._mode === 'mobile');
-        }
-      }
+      this.mobileOverlay.syncTransition();
     }
     if (this.hasUpdated) this.repairHiddenFocus(changed);
   }
 
-  /** Moves focus out of a part this render is about to hide or remove: the content-only body,
-   *  hidden in the resting strip, and the pin control, removed once a peek ends. Done before the
-   *  render, so focus never falls to the document and its focusout does not read as leaving the
-   *  rail (which would forget an Escape dismissal and let the next focus reopen the peek). */
   private repairHiddenFocus(changed: PropertyValues): void {
     const root = this.renderRoot;
-    const strip = this._mode === 'icon-only' && !this._peeking;
+    const strip = this._mode === 'icon-only' && !this.peek.peeking;
     if (this.contentOnly && strip && (changed.has('mode') || changed.has('_peeking') || changed.has('contentOnly'))) {
       const nav = root.querySelector('[part="nav"]');
       if (nav) {
@@ -1363,18 +974,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       }
     }
     const pin = root.querySelector('[part="pin-button"]');
-    const keepsPin = this.autoHide && this._mode !== 'mobile' && (this._peeking || this._mode === 'full');
+    const keepsPin = this.autoHide && this._mode !== 'mobile' && (this.peek.peeking || this._mode === 'full');
     if (pin && !keepsPin) repairComposedFocus(pin, () => this.baseEl);
   }
 
-  // Wait for the rendered panel and its slotted content before moving focus.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('hotkey')) this.syncHotkey();
-    if (this.overlayActive) {
-      this.overlayHandle?.resume();
-      this.modalSurface.show();
-    }
+    if (changed.has('hotkey')) this.hotkeyController.sync();
     if (changed.has('topLayer')) {
       for (const item of this.querySelectorAll<HTMLElement & { syncRailTopLayer?: () => void }>(
         tag('app-rail-item'),
@@ -1382,7 +988,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         item.syncRailTopLayer?.();
       }
     }
-    // mode uses manual reflection, including its initial default (see _lastReflectedMode).
+    if (changed.has('placement')) {
+      for (const item of this.querySelectorAll<HTMLElement & { syncRailPlacement?: () => void }>(
+        tag('app-rail-item'),
+      )) {
+        item.syncRailPlacement?.();
+      }
+    }
     if (this._lastReflectedMode !== this._mode) {
       this._lastReflectedMode = this._mode;
       this.setAttribute('mode', this._mode);
@@ -1392,29 +1004,14 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.pendingInitialModeAnnouncement = undefined;
       this.emit('lr-mode-change', { mode });
     }
-    // Slot changes and reconnects sync on their own; an update re-syncs only when the
-    // presentation the items mirror changed.
-    if (this.itemsPresentation !== `${this._mode}:${this._peeking}`) this.syncSlottedItems();
-    // On an initially open mobile mount, query references become available only after rendering.
-    this.placeToggle(this.overlayActive);
-    // After the render that owns [part="panel"]'s identity, so the lease projects the element the
-    // trigger really controls rather than the previous pass's [part="base"].
-    this.syncExternalTriggerA11y();
-    this.syncBuiltInKeyShortcuts();
-    if (this.baseEl?.hasAttribute('data-sliding') && (this._mode !== 'mobile' || !this.baseEl.getAnimations().some(animation =>
-      'transitionProperty' in animation && animation.transitionProperty === 'transform'))) {
-      this.baseEl.removeAttribute('data-sliding');
-    }
+    if (this.itemsPresentation !== `${this._mode}:${this.peek.peeking}`) this.syncSlottedItems();
+    this.mobileOverlay.syncAfterRender();
+    this.hotkeyController.syncBuiltInKeyShortcuts();
     const inlineFocusRepair = this.inlineFocusRepair;
     this.inlineFocusRepair = undefined;
     if (inlineFocusRepair && this.baseEl && !composedContains(this.baseEl, deepActiveElement(this.ownerDocument))) {
       applyComposedFocusRepair(inlineFocusRepair, this.baseEl);
     }
-    if (this.justOpened) {
-      this.justOpened = false;
-      this.overlayHandle?.focusInitial();
-    }
-    // Skip persistence on the restore pass. Lit already sets hasUpdated before updated().
     if (
       this.persistReady &&
       (changed.has('open') ||
@@ -1422,290 +1019,80 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         changed.has('preferredMode') ||
         changed.has('persist'))
     ) {
-      this.persistState();
+      persistAppRailState(this, this.resizer.railWidthInPixels);
     }
     this.persistReady = true;
-    if (this.baseEl) {
-      if (this.resizable && this.railWidth != null && this._mode === 'full') {
-        this.baseEl.style.setProperty('inline-size', `${this.effectiveRailWidthPx}px`);
-      } else {
-        this.baseEl.style.removeProperty('inline-size');
-      }
-      // A peeking rail expands to the same explicit width a docked one would take, so its overlay
-      // and the footprint-preserving margin (see the stylesheet) agree on it.
-      if (this._peeking && this.resizable && this.railWidth != null) {
-        this.baseEl.style.setProperty('--_lr-app-rail-peek-width', `${this.effectiveRailWidthPx}px`);
-      } else {
-        this.baseEl.style.removeProperty('--_lr-app-rail-peek-width');
-      }
-    }
+    this.resizer.syncBaseWidth(this.peek.peeking);
     this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
-    this.observeResizerPosition();
+    this.resizer.observePosition();
     const resizerDirection = this.effectiveDirection;
-    if (!this.resizerPositionObserver.active || changed.has('railWidth') || changed.has('frame') ||
+    if (!this.resizer.positionObserverActive || changed.has('railWidth') || changed.has('frame') ||
         changed.has('mode') || changed.has('resizable') || changed.has('dir') ||
-        changed.has('placement') || resizerDirection !== this.lastResizerDirection) this.syncResizerPosition();
+        changed.has('placement') || resizerDirection !== this.resizer.lastResizerDirection) {
+      this.resizer.syncPosition();
+    }
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.hotkeyPlatform = undefined;
-    this.syncHotkey();
+    this.hotkeyController.resetPlatform();
+    this.hotkeyController.sync();
     this.setupMediaQueries();
-    // A synchronous reparent can reconnect without an intervening update. Restore overlay
-    // registration and scroll lock. Resolve the native carrier at its new position and present
-    // after rendering only if the reconnect remains current.
-    this.modalSurface.reconnect({
-      isOpen: () => this._mode === 'mobile' && this.open,
-      overlay: () => this.overlayHandle,
-      activate: () => this.activateMobileOverlay(),
-    });
+    this.mobileOverlay.onConnected();
     if (this.hasUpdated) {
       queueMicrotask(() => {
         if (!this.isConnected) return;
         this.syncSlottedItems();
         this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
-        this.observeResizerPosition();
-        this.syncResizerPosition();
-        // Disconnect releases the external trigger lease. Reconnect in the same mode may schedule
-        // no update, so reacquire explicitly to restore aria-expanded and aria-controls.
-        this.syncExternalTriggerA11y();
+        this.resizer.observePosition();
+        this.resizer.syncPosition();
+        this.mobileOverlay.syncExternalTriggerA11y();
       });
     }
   }
 
-  /** Drops gesture, peek and focus-return state that must not survive a disconnect or an adoption. */
   private releaseTransientState(): void {
-    // A vetoed built-in toggle click already cleared this; a click whose update never ran has not.
-    this.explicitTrigger = undefined;
     this.deferredRailEvents.length = 0;
     this.inlineFocusRepair = undefined;
-    this.overlayReturnTarget = null;
-    this.overlayOpener = null;
     this.footprint.disconnect();
-    this.resetPeek({ silent: true });
-    this.disconnectResizerPosition();
-    this.modalSurface.disconnect();
-    this.unbindHotkey();
+    this.peek.reset({ silent: true });
+    this.resizer.disconnectPosition();
+    this.hotkeyController.unbind();
   }
 
   override disconnectedCallback(): void {
     this.releaseTransientState();
-    this.baseEl?.removeAttribute('data-sliding');
-    cancelDeferredFocusReturn(this);
+    const serial = this.mobileOverlay.beginDisconnect();
     super.disconnectedCallback();
-    this.restoreFallbackTabIndex?.();
     this.teardownMediaQueries();
-    this.overlayHandle?.suspend();
-    this.endResizerGesture();
-    // Release the trigger lease because Lit teardown cannot restore consumer-owned elements.
-    this.releaseExternalTriggerA11y();
+    this.resizer.endGesture();
+    if (this.mobileOverlay.shouldReplayConnect(serial)) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
     this.releaseTransientState();
-    this.hotkeyPlatform = undefined;
-    this.baseEl?.removeAttribute('data-sliding');
-    cancelDeferredFocusReturn(this);
+    this.hotkeyController.resetPlatform();
+    this.mobileOverlay.onAdopted();
     super.adoptedCallback();
     this.hostDescription.adopted();
-    this.restoreFallbackTabIndex?.();
     this.teardownMediaQueries();
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
-    this.endResizerGesture();
-    this.releaseExternalTriggerA11y();
-  }
-
-  /** Resolves the settable external open trigger -- a direct `trigger` reference, or the element
-   *  `for` idrefs, in that order. `null` when neither is set or `for` doesn't resolve to a real
-   *  element, in which case `activateMobileOverlay()`'s own fallback (whatever held focus when
-   *  the overlay opened -- e.g. the built-in toggle after its own click) continues to apply. */
-  private resolveExternalTrigger(): HTMLElement | null {
-    return this.trigger ?? resolveOverlayTriggerById(this, this.for ?? '') ?? null;
-  }
-
-  /** Resolves `focusFallback` when the deferred return reaches it: the element itself, or the one
-   *  its id names in this element's own root. `null` when unset or when it does not name an
-   *  element of this rail's own document. */
-  private resolveFocusFallback(): HTMLElement | null {
-    const value = this.focusFallback;
-    if (!value) return null;
-    const target =
-      typeof value === 'string'
-        ? ((this.getRootNode() as Document | ShadowRoot).getElementById?.(value) ?? null)
-        : value;
-    return isHtmlElement(target) && target.ownerDocument === this.ownerDocument ? target : null;
-  }
-
-  private activateMobileOverlay(): void {
-    this.modalSurface.prepare();
-    const explicitTrigger = this.explicitTrigger;
-    this.explicitTrigger = undefined;
-    // Undefined restoreFocusTo captures current focus in activateOverlayStack(). Resolve the
-    // external association again at close to honor trigger/for changes made while open.
-    const restoreFocusTo = explicitTrigger ?? this.resolveExternalTrigger() ?? undefined;
-    this.overlayReturnIsExplicit = explicitTrigger !== undefined;
-    const active = deepActiveElement(this.ownerDocument);
-    this.overlayOpener =
-      active && typeof (active as HTMLElement).focus === 'function' && !composedContains(this, active)
-        ? (active as HTMLElement)
-        : null;
-    this.overlayReturnTarget = restoreFocusTo ?? this.overlayOpener;
-    this.overlayHandle = activateOverlay({
-      host: this,
-      panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
-      onEscape: () => this.setOpen(false),
-      onBackdrop: () => this.setOpen(false),
-      restoreFocusTo,
-      // Skip the relocated close toggle when choosing initial focus. Fall back to the panel itself.
-      preferredInitialFocus: () => {
-        const panel = this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
-        if (!panel) return null;
-        const toggle = this.toggleEl;
-        const stops = collectFocusableElements(panel).filter((stop) => stop !== toggle);
-        return stops[0] ?? panel;
-      },
-      lockScroll: true,
-      suspendWhenUnrendered: true,
-      deferredReturn: this.deferredReturnPass,
-    });
-  }
-
-  private deactivateMobileOverlay(restoreFocus = true): void {
-    this.modalSurface.hide();
-    this.nativeModal.prepare(false);
-    const handle = this.overlayHandle;
-    this.overlayHandle = undefined;
-    if (handle && restoreFocus && !this.overlayReturnIsExplicit) {
-      // `trigger`/`for` may have been reassigned while the overlay was open; the association as it
-      // stands now wins. When it no longer resolves, the target resolved at open still applies.
-      const external = this.resolveExternalTrigger();
-      if (external && external !== this.overlayReturnTarget) {
-        this.overlayReturnTarget = external;
-        handle.updateRestoreFocusTo(external);
-      }
-    }
-    // The synchronous attempt keeps the established timing whenever the return target can already
-    // take focus; the deferred pass below covers a target the host only re-shows afterward.
-    handle?.deactivate({ restoreFocus });
-  }
-
-  /** Finishes the close's focus return once the close has been published and the host has had a
-   *  chance to react to it. A host commonly hides its own menu button while the overlay is open and
-   *  re-shows it from its own render in response to `lr-toggle`; the synchronous return inside this
-   *  update runs before that render, while the button is still `visibility: hidden`, so `focus()`
-   *  silently no-ops and focus falls to `<body>`. This pass waits for this update to complete and
-   *  then one animation frame, so a host render scheduled from the `lr-toggle` listener -- whether a
-   *  microtask, a task or a frame callback registered during that event -- has already landed.
-   *
-   *  It only acts while focus is still inside this rail (its now-hidden panel) or has fallen to
-   *  `<body>`: focus the user or host deliberately moved elsewhere in the meantime is never taken
-   *  back. It then focuses the first candidate that can actually hold focus -- the return target
-   *  (built-in toggle click, external `trigger`/`for`, or the element focused when the overlay
-   *  opened), then the element focused when the overlay opened (none when focus was on `<body>`),
-   *  then the built-in `[part="toggle"]` (unavailable under `withoutToggle`), then the rail host,
-   *  then `focusFallback` when set; when none of them can take focus (the host hidden, or inert --
-   *  under an inert ancestor or behind a stacked modal), focus is left where it is. The pass runs
-   *  whether or not `trigger`/`for` is set -- only the trigger candidate
-   *  depends on that association. A reopen, another close, or a disconnect before the frame
-   *  arrives abandons the pass. */
-  private readonly deferredReturnPass = (): DeferredFocusReturnPass => {
-    const candidates = [this.overlayReturnTarget, this.overlayOpener];
-    return {
-      candidates: () => [...candidates, this.toggleEl],
-      isCurrent: () => !this.overlayActive,
-      fallback: () => {
-        if (!this.focusHostFallback()) focusFirstAvailable([this.resolveFocusFallback()]);
-      },
-    };
-  };
-
-  /** Focuses this rail's host as the deferred return's last built-in target, giving it a temporary
-   *  `tabindex="-1"` when it has no authored one. Returns whether focus landed on the host; when it
-   *  did not, that temporary tabindex is handed back immediately. */
-  private focusHostFallback(): boolean {
-    if (!this.hasAttribute('tabindex')) {
-      this.setAttribute('tabindex', '-1');
-      // System blur can leave the host focused. Removing its tabindex
-      // then would lose focus to body. Recheck on window focus because
-      // browsers may omit element blur while the window lacks focus.
-      const view = this.ownerDocument.defaultView;
-      const onFocusChange = (): void => {
-        if (deepActiveElement(this.ownerDocument) === this) return;
-        restore();
-      };
-      const restore = (): void => {
-        this.removeEventListener('blur', onFocusChange);
-        view?.removeEventListener('focus', onFocusChange);
-        if (this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
-        this.restoreFallbackTabIndex = undefined;
-      };
-      this.restoreFallbackTabIndex = restore;
-      this.addEventListener('blur', onFocusChange);
-      view?.addEventListener('focus', onFocusChange);
-    }
-    if (focusFirstAvailable(this)) return true;
-    this.restoreFallbackTabIndex?.();
-    return false;
-  }
-
-  /** Reparents the (never destroyed/recreated) toggle button between its two valid DOM positions:
-   *  the first child of `[part="panel"]` while the mobile overlay is open, so the shared focus
-   *  trap and `aria-modal` subtree (both scoped to the panel alone) actually reach it, or a
-   *  sibling immediately ahead of `[part="base"]`/`[part="panel"]` -- its resting position --
-   *  otherwise. Called BEFORE `activateMobileOverlay()`/`deactivateMobileOverlay()` from
-   *  `willUpdate()` so the move (in either direction) always lands before that same pass's render
-   *  applies `[part="panel"]`'s `inert` attribute: moving the focused toggle out first, ahead of
-   *  `inert` landing on its old parent, is what lets `deactivateMobileOverlay()`'s focus-return
-   *  land and stick instead of the browser force-blurring it a moment later for having become a
-   *  descendant of a newly-inert ancestor. Also called from `updated()` as an idempotent
-   *  post-render catch-up, since this component's own `@query` refs are not yet resolvable before
-   *  the very first render -- needed for a rail that mounts directly into an already-open mobile
-   *  overlay. Each branch checks the toggle's current position and skips the DOM write entirely
-   *  when it is already where it belongs -- NOT merely as an optimization: `Node.insertBefore()`
-   *  unconditionally removes the node from its current parent before re-inserting it, even when
-   *  the requested position is exactly where the node already is, and removing the currently
-   *  *focused* element -- even for a single synchronous remove-then-reinsert with no yield to the
-   *  browser -- silently drops focus. `updated()`'s post-render catch-up call runs immediately
-   *  after `deactivateMobileOverlay()`'s own focus-return inside the same `willUpdate()`/render
-   *  pass, so an unconditional `insertBefore()` there would re-blur the toggle right after focus
-   *  had just been restored to it. */
-  private placeToggle(insidePanel: boolean): void {
-    const toggle = this.toggleEl;
-    const panel = this.baseEl;
-    if (!toggle || !panel) return;
-    if (insidePanel) {
-      if (panel.firstChild !== toggle) panel.insertBefore(toggle, panel.firstChild);
-      return;
-    }
-    // parentNode reaches the ShadowRoot of the base or panel, where parentElement returns null.
-    if (toggle.nextSibling !== panel) panel.parentNode?.insertBefore(toggle, panel);
+    this.resizer.endGesture();
   }
 
   private setupMediaQueries(): void {
-    if (!this.isConnected) return;
-    const view = this.ownerDocument.defaultView;
-    if (!view?.matchMedia) return;
-    const iconOnlyQuery = view.matchMedia(`(max-width: ${this.iconOnlyBreakpoint})`);
-    const mobileQuery = view.matchMedia(`(max-width: ${this.mobileBreakpoint})`);
+    const binding = bindAppRailMediaQueries(
+      this,
+      this.iconOnlyBreakpoint,
+      this.mobileBreakpoint,
+      () => this.releaseMediaQueries === binding?.release,
+      this.onIconOnlyChange,
+      this.onMobileChange,
+    );
+    if (!binding) return;
     this.registeredBreakpoints = this.breakpointQueries;
-    const guard = (handle: (event: MediaQueryListEvent) => void) => (event: MediaQueryListEvent) => {
-      if (this.releaseMediaQueries === release && this.isConnected && this.ownerDocument.defaultView === view) handle(event);
-    };
-    const iconOnlyListener = guard(this.onIconOnlyChange);
-    const mobileListener = guard(this.onMobileChange);
-    const release = () => {
-      iconOnlyQuery.removeEventListener('change', iconOnlyListener);
-      mobileQuery.removeEventListener('change', mobileListener);
-    };
-    this.releaseMediaQueries = release;
-    iconOnlyQuery.addEventListener('change', iconOnlyListener);
-    mobileQuery.addEventListener('change', mobileListener);
-    this.iconOnlyMatches = iconOnlyQuery.matches;
-    this.mobileMatches = mobileQuery.matches;
-    // Defer the initial mode announcement until storage restore settles. Reconnects and live
-    // breakpoint changes announce synchronously after the initial update.
+    this.releaseMediaQueries = binding.release;
+    this.iconOnlyMatches = binding.iconOnlyMatches;
+    this.mobileMatches = binding.mobileMatches;
     this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
   }
 
@@ -1716,18 +1103,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     release?.();
   }
 
-  /** The breakpoint pair the live `matchMedia` listeners were registered for. */
-  private registeredBreakpoints?: string;
-
   private get breakpointQueries(): string {
     return `${this.iconOnlyBreakpoint}\n${this.mobileBreakpoint}`;
   }
 
-  // Split into two single-query listeners (rather than one shared handler
-  // reading both live MediaQueryLists) specifically so a test can invoke
-  // either directly with a fabricated { matches } event -- exercising the
-  // full breakpoint-response wiring without needing to actually resize the
-  // browser window a test runs in.
   private onIconOnlyChange = (e: MediaQueryListEvent): void => {
     this.iconOnlyMatches = e.matches;
     this.applyComputedMode();
@@ -1739,8 +1118,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private applyComputedMode(options?: { silent?: boolean }): void {
     this.setEffectiveMode(
-      computeAppRailMode(this.iconOnlyMatches, this.mobileMatches,
-        this.forced ? (this._forceMode as LyraAppRailPreferredMode) : this.modePreference),
+      computeAppRailMode(
+        this.iconOnlyMatches,
+        this.mobileMatches,
+        this.forced ? (this._forceMode as LyraAppRailPreferredMode) : this.modePreference,
+      ),
       options,
     );
   }
@@ -1759,33 +1141,23 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (next !== 'mobile') this.baseEl?.removeAttribute('data-sliding');
     this._mode = next;
     if (next !== 'icon-only') {
-      // Only the strip peeks: a docked (pinned) or mobile rail has nothing to expand.
-      this.clearPeekOpen();
-      this.clearPeekClose();
-      this.setPeeking(false);
+      this.peek.clearOpen();
+      this.peek.clearClose();
+      this.peek.setPeeking(false);
     }
-    if (this.baseEl) {
-      if (!(this.resizable && this.railWidth != null && next === 'full')) {
-        this.baseEl.style.removeProperty('inline-size');
-      }
+    if (this.baseEl && !(this.resizable && this.railWidth != null && next === 'full')) {
+      this.baseEl.style.removeProperty('inline-size');
     }
     this.requestUpdate('mode', old);
-    // Defer the initial breakpoint announcement so storage restore can settle the final mode.
     if (options?.silent) {
       this.pendingInitialModeAnnouncement = next;
     } else {
       this.emitRailEvent(() => this.emit('lr-mode-change', { mode: next }));
     }
-    // Leaving mobile mode must close the overlay to release focus and scroll locks and avoid
-    // reopening unexpectedly. setOpen emits lr-toggle while bypassing a dismissal veto.
     if (next !== 'mobile' && this.open) this.setOpen(false, { force: true });
   }
 
-  private readonly openWriteGuard = new VetoWriteGuard();
-  private readonly widthWriteGuard = new VetoWriteGuard();
-
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    // Persisted setters request an update on every assignment, including a write of the held value.
     if (args[0] === 'open') markVetoGuardWrite(this.openWriteGuard);
     if (args[0] === 'railWidth') markVetoGuardWrite(this.widthWriteGuard);
     super.requestUpdate(...args);
@@ -1793,7 +1165,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private setOpen(next: boolean, options?: { force?: boolean }): void {
     if (this.open === next) return;
-    // A forced exit from mobile must close even if a listener vetoes dismissal.
     if (options?.force) {
       this.open = next;
       this.emitRailEvent(() => this.emit('lr-toggle', { expanded: next }));
@@ -1813,32 +1184,18 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   private onToggleClick = (e: MouseEvent): void => {
-    if (!this.open) this.explicitTrigger = e.currentTarget as HTMLElement;
+    if (!this.open) this.mobileOverlay.setExplicitTrigger(e.currentTarget as HTMLElement);
     this.setOpen(!this.open);
-    // A vetoed or listener-resolved open leaves no overlay to consume the click's return target;
-    // a later open from an external trigger must not return focus here.
-    if (!this.open) this.explicitTrigger = undefined;
+    if (!this.open) this.mobileOverlay.setExplicitTrigger(undefined);
   };
 
   private onBackdropClick = (): void => {
-    this.overlayHandle?.dismissBackdrop();
+    this.mobileOverlay.dismissBackdrop();
   };
+
   /**
    * Flips the rail between its `'full'` and `'icon-only'` presentations by writing
-   * `preferredMode` -- the same action `[part="collapse-toggle"]` performs, exposed for a consumer
-   * that renders its own collapse control (in app chrome, a command palette, a keyboard shortcut)
-   * instead of, or alongside, opting into `collapsible`.
-   *
-   * Writes `preferredMode`, never `forceMode`: the collapse is a *preference* on the
-   * full/icon-only axis, so the `mobile-breakpoint` keeps being tracked automatically and a
-   * genuinely too-narrow viewport still wins. It therefore persists exactly like any other
-   * `preferredMode` write -- whenever `storage-key` is set and `persist` includes
-   * `preferred-mode` -- and announces itself through the existing `lr-mode-change` event.
-   *
-   * A no-op while `mode` is `'mobile'`: there is no inline rail to collapse, and flipping the
-   * preference from there would silently arm a presentation the user never chose for whenever the
-   * viewport widened again. While `forceMode` pins the mode the preference is still recorded, and
-   * alternates from the recorded preference and takes effect once the pin is released.
+   * `preferredMode`. A no-op while `mode` is `'mobile'`.
    */
   toggleCollapse(): void {
     if (this._mode === 'mobile') return;
@@ -1853,124 +1210,12 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     else this.toggleCollapse();
   }
 
-  private unbindHotkey(): void {
-    if (this.hotkeyWindow) {
-      unregisterHotkeyOwner(this.hotkeyWindow, this);
-      this.hotkeyWindow = undefined;
-    }
-  }
-
-  private syncHotkey(): void {
-    const view = this.isConnected && this.parsedHotkey && hasNonShiftModifier(this.parsedHotkey)
-      ? this.ownerDocument.defaultView : null;
-    if (this.hotkeyWindow === view) return;
-    this.unbindHotkey();
-    if (view) {
-      this.hotkeyWindow = view;
-      registerHotkeyOwner(view, this, this.acceptsHotkey, () => this.toggle());
-    }
-  }
-
-  private hotkeyMemo?: { value: unknown; parsed: ReturnType<typeof parseHotkey> };
-  private hotkeyPlatform?: { view: Window | null; mac: boolean };
-
-  private get parsedHotkey(): ReturnType<typeof parseHotkey> {
-    const value = this.hotkey;
-    if (this.hotkeyMemo && this.hotkeyMemo.value === value) return this.hotkeyMemo.parsed;
-    const parsed = parseHotkey(value);
-    this.hotkeyMemo = { value, parsed };
-    return parsed;
-  }
-
-  private get hotkeyIsMac(): boolean {
-    const view = this.ownerDocument.defaultView;
-    if (this.hotkeyPlatform && this.hotkeyPlatform.view === view) return this.hotkeyPlatform.mac;
-    const mac = detectPlatform(view?.navigator) === 'mac';
-    this.hotkeyPlatform = { view, mac };
-    return mac;
-  }
-
-  private acceptsHotkey = (event: KeyboardEvent): boolean => {
-    const parsed = this.parsedHotkey;
-    return this.isConnected && !this.forced && parsed !== null && hasNonShiftModifier(parsed) &&
-      matchesHotkey(parsed, event, this.hotkeyIsMac) &&
-      !isEditableKeyEventTarget(event) && isAccessibilityVisible(this);
-  };
-
-
-  private get resolvedHotkeyShortcuts(): string | null {
-    // A pinned rail ignores the chord (see acceptsHotkey), so it advertises none either.
-    if (this.forced) return null;
-    const parsed = this.parsedHotkey;
-    return hotkeyAriaKeyShortcuts(parsed && hasNonShiftModifier(parsed) ? parsed : null,
-      this.hotkeyIsMac);
-  }
-
-  private syncBuiltInKeyShortcuts(): void {
-    const value = this.resolvedHotkeyShortcuts;
-    for (const control of [
-      this.toggleEl,
-      this.renderRoot.querySelector('[part="collapse-toggle"]'),
-      this.renderRoot.querySelector('[part="pin-button"]'),
-    ]) {
-      if (!control || control.getAttribute('aria-keyshortcuts') === value) continue;
-      if (value === null) control.removeAttribute('aria-keyshortcuts');
-      else control.setAttribute('aria-keyshortcuts', value);
-    }
-  }
-
-  private onPanelTransition = (event: TransitionEvent): void => {
-    if (event.target === event.currentTarget && event.propertyName === 'transform') this.baseEl?.removeAttribute('data-sliding');
-  };
-
   private onCollapseToggleClick = (): void => {
     this.toggleCollapse();
   };
 
-  /** Projects the disclosure state of the mobile overlay onto whatever external element
-   *  `trigger`/`for` resolves to, through the shared ARIA-ownership lease `<lr-popover>` uses for
-   *  the same job. An external trigger lives in the consumer's light DOM while `[part="panel"]`
-   *  lives in this shadow root, so a plain `aria-controls` idref cannot connect them -- the lease
-   *  falls back to the `ariaControlsElements` element-reference form, which crosses the boundary,
-   *  and restores whatever the consumer had written itself once released.
-   *
-   *  Applied in mobile mode, or on desktop when triggerCollapses explicitly opts in. Without
-   *  that option an inline rail publishes no external disclosure. Unlike focus return (resolved
-   *  when the overlay opens and again when it closes), this tracks live: reassigning `trigger` moves the state to the
-   *  new element and clears it from the old one on the next update. */
-  private syncExternalTriggerA11y(): void {
-    if (!this.isConnected) {
-      this.releaseExternalTriggerA11y();
-      return;
-    }
-    const mobile = this._mode === 'mobile';
-    const trigger = mobile || this.triggerCollapses ? this.resolveExternalTrigger() : null;
-    if (!trigger) {
-      this.releaseExternalTriggerA11y();
-      return;
-    }
-    const panel = this.baseEl;
-    const contribution = {
-      attributes: {
-        'aria-expanded': (mobile ? this.open : this._mode === 'full') ? 'true' : 'false',
-        'aria-keyshortcuts': this.resolvedHotkeyShortcuts,
-      },
-      controls: panel ? [panel] : [],
-    };
-    if (this.triggerAria) this.triggerAria.update(trigger, contribution);
-    else this.triggerAria = acquireAriaOwnership(trigger, contribution);
-  }
-
-  private releaseExternalTriggerA11y(): void {
-    this.triggerAria?.release();
-    this.triggerAria = undefined;
-  }
-
-  // Closes the mobile overlay on a nav click, except on controls that are not navigation. A click
-  // that lands on inert surrounding content -- a group heading's text, an `aria-disabled` control,
-  // a disabled item's row -- before reaching any enabled link or button navigates nowhere either.
   private onNavItemClick = (event: Event): void => {
-    if (!this.overlayActive) return;
+    if (!this.mobileOverlay.active) return;
     const modifiedClick = 'button' in event && isModifiedLinkClick(event as MouseEvent);
     const disabledItem = `${tag('app-rail-item')}[disabled]`;
     let activator = false;
@@ -1991,186 +1236,15 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.syncSlottedItems();
   };
 
-  private onResizerPointerDown = (e: PointerEvent): void => {
-    if (
-      !e.isPrimary ||
-      e.button !== 0 ||
-      !this.resizable ||
-      this._mode !== 'full' ||
-      this.resizePointerId !== undefined
-    ) return;
-    const resizer = e.currentTarget as HTMLElement;
-    if (!this.resizeController.start(e, resizer)) return;
-    this.resizePointerId = e.pointerId;
-    this.resizeStartX = e.clientX;
-    this.resizeRtl = isRtl(this);
-    this.resizeScaleX = layoutScale(this).x;
-    this.resizeStartWidth = this.effectiveRailWidthPx;
-    this.resizeGestureChanged = false;
-    this.setDragging(true);
-  };
-
-  private onResizerPointerMove = (e: PointerEvent): void => {
-    if (e.pointerId !== this.resizePointerId) return;
-    if (!this.resizable || this._mode !== 'full' || isRtl(this) !== this.resizeRtl) {
-      this.endResizerGesture();
-      return;
-    }
-    // An end-placed rail's handle sits on its inline-start edge, so moving toward inline-start widens it.
-    const delta = separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.placedAtEnd) / this.resizeScaleX;
-    const next = Math.min(this.safeMaxRailWidthPx, Math.max(this.safeMinRailWidthPx, this.resizeStartWidth + delta));
-    this.requestRailResize(next, false);
-  };
-
-  private onResizerPointerUp = (e: PointerEvent): void => {
-    if (e.pointerId !== this.resizePointerId) return;
-    this.endResizerGesture(e.type === 'pointerup');
-  };
-
-  private endResizerGesture(commit = false): void {
-    const pointerId = this.resizePointerId;
-    const changed = this.resizeGestureChanged;
-    const widthPx = this.effectiveRailWidthPx;
-    this.resizePointerId = undefined;
-    this.resizeGestureChanged = false;
-    this.setDragging(false);
-    if (pointerId !== undefined) this.resizeController.end(pointerId);
-    if (commit && changed) {
-      this.emit('lr-rail-resize', { widthPx });
-      if (this.persistReady) this.persistState();
-    }
+  private get hasVisibleHeaderSlot(): boolean {
+    if (!this.slots.has('header')) return false;
+    const headerChildren = Array.from(this.children).filter(
+      (child) => child.getAttribute('slot') === 'header',
+    );
+    return headerChildren.length === 0 || headerChildren.some((child) => !(child as HTMLElement).hidden);
   }
 
-  /** Emits the cancelable proposal before committing, so a vetoed gesture never mutates width or
-   *  triggers the existing post-commit resize notification. */
-  private requestRailResize(next: number, commit = true): boolean {
-    if (!this.resizable || this._mode !== 'full' || !this.isConnected) return false;
-    if (next === this.effectiveRailWidthPx) return false;
-    let applied = false;
-    requestThenCommit({
-      guard: this.widthWriteGuard,
-      requestDetail: { widthPx: next },
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-rail-resize-request', detail, init),
-      commit: () => {
-        if (!this.resizable || this._mode !== 'full' || !this.isConnected) return;
-        this.railWidth = next;
-        applied = true;
-        if (commit) this.emit('lr-rail-resize', { widthPx: next });
-        else this.resizeGestureChanged = true;
-      },
-    });
-    if (!this.resizable || this._mode !== 'full' || !this.isConnected) this.endResizerGesture();
-    return applied;
-  }
-
-  private onResizerKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
-    const rtl = this.effectiveDirection === 'rtl';
-    const direction = separatorArrowDirection(e, 'inline', rtl !== this.placedAtEnd);
-    const step = 8;
-    const width = this.effectiveRailWidthPx;
-    const next =
-      direction === 1 ? Math.min(this.safeMaxRailWidthPx, width + step)
-      : direction === -1 ? Math.max(this.safeMinRailWidthPx, width - step)
-      : e.key === 'Home' ? this.safeMinRailWidthPx
-      : e.key === 'End' ? this.safeMaxRailWidthPx
-      : width;
-    if (next === width) return;
-    e.preventDefault();
-    this.requestRailResize(next);
-  };
-
-  private readonly resizerPositionObserver = new OwnedResizeObserver(this, () => this.syncResizerPosition());
-  private observedResizer?: HTMLElement;
-  private lastResizerDirection?: 'ltr' | 'rtl';
-
-  private observeResizerPosition(): void {
-    const resizer = this.renderRoot.querySelector<HTMLElement>('[part="resizer"]');
-    if (!this.isConnected || !resizer || !this.baseEl || this._mode !== 'full' || !this.resizable) {
-      this.disconnectResizerPosition();
-      return;
-    }
-    if (this.observedResizer === resizer) return;
-    this.disconnectResizerPosition();
-    // Width transitions can continue after a render, including on the separator hit target.
-    for (const target of [this, this.baseEl, resizer]) {
-      this.resizerPositionObserver.observe(target, { box: 'border-box' });
-    }
-    if (!this.resizerPositionObserver.active) return;
-    this.observedResizer = resizer;
-    this.syncResizerPosition();
-  }
-
-  private disconnectResizerPosition(): void {
-    this.resizerPositionObserver.clear();
-    this.observedResizer = undefined;
-    this.lastResizerDirection = undefined;
-  }
-
-  private syncResizerPosition(): void {
-    const resizer = this.renderRoot.querySelector<HTMLElement>('[part="resizer"]');
-    if (!resizer || !this.baseEl || this._mode !== 'full' || !this.resizable) return;
-    const hostRect = this.getBoundingClientRect();
-    const baseRect = this.baseEl.getBoundingClientRect();
-    const direction = this.effectiveDirection;
-    this.lastResizerDirection = direction;
-    const rtl = direction === 'rtl';
-    let scale = 1;
-    if (this._dragging) {
-      scale = this.resizeScaleX;
-    } else if (this.isConnected && this.offsetWidth > 0 && this.offsetHeight > 0) {
-      const ratio = hostRect.width / this.offsetWidth;
-      if (Number.isFinite(ratio) && ratio > 0) scale = ratio;
-    }
-    const width = this.effectiveRailWidthPx;
-    if (this.placedAtEnd) {
-      // The hit target ends at the rail's inline-start edge and extends outward, into the content.
-      const offset = rtl ? hostRect.right - baseRect.right : baseRect.left - hostRect.left;
-      resizer.style.setProperty(
-        'inset-inline-start',
-        `calc(${offset / scale}px - var(--_lr-app-rail-resizer-hit-area))`,
-      );
-    } else {
-      const offset = rtl ? hostRect.right - baseRect.left : baseRect.right - hostRect.left;
-      // The hit target starts at the rail edge and extends outward (see the styles).
-      resizer.style.setProperty('inset-inline-start', `${offset / scale}px`);
-    }
-    resizer.style.setProperty('inset-inline-end', 'auto');
-    this.resizerWidthPx = width;
-    resizer.setAttribute('aria-valuenow', String(Math.round(width)));
-    resizer.setAttribute('aria-valuetext', this.resizeValueText(width));
-  }
-
-  /** The width `syncResizerPosition()` last measured. A render reuses it rather than forcing a
-   *  layout to measure an unset width; that sync corrects the values right after the render. */
-  private resizerWidthPx?: number;
-
-  private renderResizer(): TemplateResult {
-    const railWidthPx = this.railWidth == null && this.resizerWidthPx !== undefined
-      ? this.resizerWidthPx
-      : this.effectiveRailWidthPx;
-    // hit-area-exempt: a drag separator, not a tap-to-activate icon button. Its pointer band is
-    // the WCAG 2.5.8 minimum outside the rail edge, floored at the icon-button size for coarse
-    // pointers (see app-rail.styles.ts), so it never covers the rail's scrollbar or items.
-    return html`<div
-      part="resizer"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label=${this.localize('resizeNavigation')}
-      aria-valuenow=${Math.round(railWidthPx)}
-      aria-valuetext=${this.resizeValueText(railWidthPx)}
-      aria-valuemin=${this.safeMinRailWidthPx}
-      aria-valuemax=${this.safeMaxRailWidthPx}
-      tabindex="0"
-      @pointerdown=${this.onResizerPointerDown}
-      @keydown=${this.onResizerKeyDown}
-    ><span part="resizer-track"></span></div>`;
-  }
-
-  /** Landmark/dialog name: an explicitly empty host `aria-label` opts out; blank or whitespace
-   *  values never become the name. */
   private navigationName(): string {
-    // A non-empty host attribute outranks an empty property, matching the other labelled groups.
     const authored = hostAriaLabel(this);
     return (authored === '' || (authored === null && this.accessibleLabel === ''))
       ? ''
@@ -2179,15 +1253,15 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   override render(): TemplateResult {
     const mobile = this._mode === 'mobile';
-    // `auto-hide` replaces the collapse control with the pin control, which flips the same preference.
     const showCollapse = this.collapsible && !mobile && !this.autoHide;
     const pinned = this._mode === 'full';
-    const showPin = this.autoHide && !mobile && (this._peeking || pinned);
+    const showPin = this.autoHide && !mobile && (this.peek.peeking || pinned);
     const expanded = this._mode !== 'icon-only';
     const peekEvents = this.autoHide;
-    // Bound flush throughout: an inherited preserving `white-space` would otherwise render the
-    // template's own line breaks and indentation as blank lines inside these block containers.
-    return this.nativeModal.render(html`<button
+    const overlayActive = this.mobileOverlay.active;
+    const nativeModalRequested = this.mobileOverlay.nativeModalRequested;
+    const hideHeader = this.withoutHeader || (!this.hasVisibleHeaderSlot && !showCollapse && !showPin);
+    return this.mobileOverlay.renderModal(html`<button
         part="toggle"
         type="button"
         aria-expanded=${this.open ? 'true' : 'false'}
@@ -2204,21 +1278,21 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         id=${this.navId}
         part=${mobile ? 'panel' : 'base'}
         aria-label=${
-          this.nativeModal.requested ? nothing : this.navigationName()
+          nativeModalRequested ? nothing : this.navigationName()
         }
-        role=${this.nativeModal.requested ? nothing : this.overlayActive ? 'dialog' : this.contentOnly ? 'complementary' : 'navigation'}
-        aria-modal=${this.overlayActive && !this.nativeModal.requested ? 'true' : nothing}
-        tabindex=${this.overlayActive || !mobile ? '-1' : nothing}
+        role=${nativeModalRequested ? nothing : overlayActive ? 'dialog' : this.contentOnly ? 'complementary' : 'navigation'}
+        aria-modal=${overlayActive && !nativeModalRequested ? 'true' : nothing}
+        tabindex=${overlayActive || !mobile ? '-1' : nothing}
         ?inert=${mobile && !this.open}
-        @pointerenter=${peekEvents ? this.onPeekPointerEnter : nothing}
-        @pointermove=${peekEvents ? this.onPeekPointerMove : nothing}
-        @pointerleave=${peekEvents ? this.onPeekPointerLeave : nothing}
-        @focusin=${peekEvents ? this.onPeekFocusIn : nothing}
-        @focusout=${peekEvents ? this.onPeekFocusOut : nothing}
-        @transitionend=${this.onPanelTransition}
-        @transitioncancel=${this.onPanelTransition}
+        @pointerenter=${peekEvents ? this.peek.onPointerEnter : nothing}
+        @pointermove=${peekEvents ? this.peek.onPointerMove : nothing}
+        @pointerleave=${peekEvents ? this.peek.onPointerLeave : nothing}
+        @focusin=${peekEvents ? this.peek.onFocusIn : nothing}
+        @focusout=${peekEvents ? this.peek.onFocusOut : nothing}
+        @transitionend=${this.mobileOverlay.onPanelTransition}
+        @transitioncancel=${this.mobileOverlay.onPanelTransition}
       ><span class="glass-scroll-layer" aria-hidden="true"></span
-        ><div part="header" ?hidden=${!this.slots.has('header') && !showCollapse && !showPin}
+        ><div part="header" ?hidden=${hideHeader}
           ><slot name="header"></slot
           >${showCollapse
             ? html`<button
@@ -2237,7 +1311,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
                 type="button"
                 aria-pressed=${pinned ? 'true' : 'false'}
                 aria-label=${this.localize('appRailPin')}
-                @click=${this.onPinClick}
+                @click=${this.peek.onPinClick}
               ><span part="pin-icon" aria-hidden="true"
                 ><slot name="pin-icon">${pinIcon()}</slot></span
               ></button>`
@@ -2248,8 +1322,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         ><div part="footer" ?hidden=${!this.slots.has('footer')}
           ><slot name="footer"></slot
         ></div
-        >${this.nativeModal.renderHelperSlot()}</div
-      >${this.resizable && this._mode === 'full' ? this.renderResizer() : nothing}`, { label: this.navigationName() });
+        >${this.mobileOverlay.renderHelperSlot()}</div
+      >${this.resizable && this._mode === 'full' ? this.resizer.render() : nothing}`, { label: this.navigationName() });
   }
 }
 

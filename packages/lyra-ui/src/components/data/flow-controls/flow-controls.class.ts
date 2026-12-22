@@ -5,8 +5,8 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import type { LyraFrame } from '../../../internal/variants.js';
-import type { LyraOrientation } from '../../../internal/shared-unions.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
+import { verticalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -102,26 +102,38 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   @property() label = '';
   private _orientation: LyraOrientation = 'vertical';
   /** Layout axis of the button cluster. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: verticalOrientationConverter })
   get orientation(): LyraOrientation {
     return this._orientation;
   }
   set orientation(value: LyraOrientation) {
+    const normalized = verticalOrientationConverter.normalizeReflected(this, 'orientation', value);
     const previous = this._orientation;
-    const next: LyraOrientation = value === 'horizontal' ? 'horizontal' : 'vertical';
-    this._orientation = next;
-    if (next !== previous || value !== next) this.requestUpdate('orientation', previous);
+    if (previous === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', previous);
   }
   /** Omits the lock/unlock toggle button entirely, for canvases that never expose an interaction
    *  lock. */
   @property({ type: Boolean, attribute: 'without-lock' }) withoutLock = false;
 
+  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, shadowed floating cluster. `'plain'` removes the border, background, shadow,
    *  padding and corner radius, so a cluster placed in a host toolbar or panel that already draws
    *  its own surface doesn't double the frame. The buttons keep their shared minimum hit area and
    *  their own hover/focus affordances either way. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(value: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   @state() private atMinZoom = false;
   @state() private atMaxZoom = false;

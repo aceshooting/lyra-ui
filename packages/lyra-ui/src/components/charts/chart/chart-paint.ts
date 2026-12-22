@@ -194,8 +194,14 @@ export class ChartPaint {
       // Only mixed series override config.type. A default here could pair cartesian data with radial scales.
       type: bandLower ? (effectiveType === 'line' ? undefined : 'line') : seriesType,
       fill,
-      ...(datasetType === 'bar' && this.#hasConfiguredBarOption('borderRadius')
-        ? {} : { borderRadius: chartStyle.borderRadius }),
+      ...(series.borderRadius !== undefined
+        ? { borderRadius: series.borderRadius }
+        : datasetType === 'bar' && this.#hasConfiguredBarOption('borderRadius')
+          ? {}
+          : { borderRadius: chartStyle.borderRadius }),
+      ...(datasetType === 'bar' && typeof series.maxBarThickness === 'number' && Number.isFinite(series.maxBarThickness) && series.maxBarThickness > 0
+        ? { maxBarThickness: series.maxBarThickness }
+        : {}),
       ...(
         (datasetType === 'bar' && !Number.isFinite(series.width) && this.#hasConfiguredBarOption('borderWidth')) ||
         (isArcDatasetType(datasetType) && this.#hasConfiguredElementOption(datasetType, 'arc', 'borderWidth'))
@@ -460,7 +466,7 @@ export class ChartPaint {
     return {
       color: theme.tick,
       font: { size: theme.tickFontSize },
-      ...((this.host.formatter || this.host.valueFormatter) && kind === 'value'
+      ...((this.host.formatter || this.host.valueFormatter || (axis === 'y2' && this.host.y2ValueFormatter)) && kind === 'value'
         ? { callback: (value: unknown) => this.text.formatValue(value, 'tick', { axis }) }
         : {}),
     };

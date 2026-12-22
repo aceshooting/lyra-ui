@@ -13,7 +13,7 @@ export const styles = css`
     inset-inline-end: var(--lr-space-m);
     inset-block-end: var(--lr-space-m);
     inline-size: min(var(--lr-size-28rem), calc(100% - 2 * var(--lr-space-m)));
-    z-index: var(--lr-layer-popover);
+    z-index: var(--lr-transfer-manager-z-index, var(--lr-layer-popover));
   }
   [part='base'] {
     box-sizing: border-box;

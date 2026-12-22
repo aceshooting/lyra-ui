@@ -1388,3 +1388,16 @@ it('falls through from a whitespace-only host aria-label to the label property',
   await el.updateComplete;
   expect(base.getAttribute('aria-label')).to.equal('');
 });
+
+it('survives a throwing Proxy assigned to parts', async () => {
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts></lr-message-parts>`);
+  const hostile = new Proxy({}, {
+    get() { throw new Error('hostile-getter'); },
+    ownKeys() { throw new Error('hostile-own-keys'); },
+    getOwnPropertyDescriptor() { throw new Error('hostile-descriptor'); },
+    has() { throw new Error('hostile-has'); },
+  });
+  el.parts = hostile as unknown as LyraMessageParts['parts'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part~="part"]').length).to.equal(0);
+});

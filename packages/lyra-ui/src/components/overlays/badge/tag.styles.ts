@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeWash, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -77,4 +78,5 @@ export const styles = css`
       transition: none !important;
     }
   }
+  ${forcedColorsInteractiveOutline("[part~='remove-button']:not(:disabled)")}
 `;

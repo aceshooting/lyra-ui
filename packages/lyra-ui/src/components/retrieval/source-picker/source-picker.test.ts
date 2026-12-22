@@ -1,4 +1,4 @@
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
@@ -1018,6 +1018,40 @@ describe('accent-insensitive search', () => {
       expect(calls < 10).to.equal(true);
     } finally {
       String.prototype.normalize = original;
+    }
+  });
+});
+
+describe('forced-colors contrast and pointer feedback', () => {
+  it('paints distinct checkbox fill and mark colors under forced-colors: active and keeps hover outlines visible', async () => {
+    await setForcedColors('active');
+    try {
+      const el = await fixture<LyraSourcePicker>(html`
+        <lr-source-picker .sources=${sources} .selectedSourceIds=${['doc1', 'doc3']}></lr-source-picker>
+      `);
+      await el.updateComplete;
+      const mixedBox = el.shadowRoot!.querySelector<HTMLElement>('[part="checkbox"][data-state="mixed"]')!;
+      const checkedBox = el.shadowRoot!.querySelector<HTMLElement>('[part="checkbox"][data-state="true"]')!;
+      const mixedBg = getComputedStyle(mixedBox).backgroundColor;
+      const mixedMark = getComputedStyle(mixedBox, '::after').borderBottomColor;
+      const checkedBg = getComputedStyle(checkedBox).backgroundColor;
+      const checkedMark = getComputedStyle(checkedBox, '::after').borderRightColor;
+      expect(mixedBg).to.not.equal(mixedMark);
+      expect(checkedBg).to.not.equal(checkedMark);
+
+      const disclosure = el.shadowRoot!.querySelector<HTMLElement>('[part="disclosure"]')!;
+      const rect = disclosure.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      expect(getComputedStyle(disclosure).outlineStyle).to.not.equal('none');
+
+      el.readonly = true;
+      await el.updateComplete;
+      const readonlyBg = getComputedStyle(checkedBox).backgroundColor;
+      const readonlyMark = getComputedStyle(checkedBox, '::after').borderRightColor;
+      expect(readonlyBg).to.not.equal(readonlyMark);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
     }
   });
 });

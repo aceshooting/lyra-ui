@@ -1,4 +1,4 @@
-import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -381,7 +381,13 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   }
 
   private onEdit = (event: Event): void => {
-    if (isLiveDisabled(this) || this.readonly) return;
+    if (isLiveDisabled(this) || this.readonly) {
+      event.stopPropagation();
+      const input = event.currentTarget as HTMLInputElement;
+      const expected = this.draft ?? formatDurationDraft(this.value, this.unit, this.format, this.effectiveLocale);
+      if (input.value !== expected) input.value = expected;
+      return;
+    }
     const draft = (event.currentTarget as HTMLInputElement).value;
     const value = parseDurationDraft(draft, this.unit, this.format, this.effectiveLocale);
     // A commit re-formats a parsed draft and drops a blank one, so its placeholder shows again.
@@ -414,7 +420,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
         inputmode=${this.inputMode || 'text'} spellcheck=${this.spellcheck}
         autocapitalize=${this.autocapitalize || nothing} autocomplete=${this.autocomplete || nothing}
         autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)} enterkeyhint=${this.enterKeyHint || nothing}
-        .value=${isServer ? text : live(text)}
+        .value=${live(text)}
         @input=${this.onEdit} @change=${this.onEdit}
         @focus=${this.relayFocus} @blur=${this.relayFocus} @keydown=${this.onKeyDown}
       /></div>
@@ -422,7 +428,13 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     </div>`;
   }
 
-  private relayFocus = (event: FocusEvent): void => { relayNativeEvent(this, event); };
+  private relayFocus = (event: FocusEvent): void => {
+    if (event.type === 'focus' && isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
   private onKeyDown = (event: KeyboardEvent): void => {
     if (!isLiveDisabled(this) && !this.readonly) submitOnEnter(this, event);
   };

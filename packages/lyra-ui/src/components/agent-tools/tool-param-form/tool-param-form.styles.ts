@@ -1,4 +1,4 @@
-import { disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -38,6 +38,12 @@ export const styles = css`
      [part="field"][data-required] beside the usual :host([required]). Boolean, enum and
      number/integer labels belong to their nested <lr-select>/<lr-number-input>. */
   ${formControlRequiredMarker}
+  /* Keep a required parent fieldset's data-required attribute from painting markers on optional
+     descendant fields inside it. */
+  [part='field']:not([data-required]) > [part='label']::after,
+  [part='field']:not([data-required]) > fieldset > [part='label']::after {
+    content: none;
+  }
 
   [part='field'] > lr-select,
   [part='field'] > lr-number-input,
@@ -107,5 +113,95 @@ export const styles = css`
     margin: 0;
     font-size: var(--lr-font-size-md-sm);
     color: var(--lr-color-text-quiet);
+  }
+  [part='group'],
+  [part='array'] {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: var(--lr-space-m);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-radius: var(--lr-radius);
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-m);
+  }
+  [part='group'][aria-invalid='true'],
+  [part='array'][aria-invalid='true'] {
+    border-color: var(--lr-tool-param-form-invalid-border-color, var(--lr-color-danger));
+  }
+  [part='group'] > legend[part='label'],
+  [part='array'] > legend[part='label'] {
+    padding-inline: var(--lr-space-xs);
+  }
+  [part='array-item'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--lr-space-s);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .array-item-content {
+    flex: 1 1 var(--lr-size-12rem);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  [part='array-add'],
+  [part='array-remove'] {
+    box-sizing: border-box;
+    ${iconHitTarget}
+    align-self: flex-start;
+    max-inline-size: 100%;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    font: inherit;
+    font-size: var(--lr-font-size-sm);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    ${interactiveTransition}
+  }
+  [part='array-remove'] {
+    align-self: flex-end;
+  }
+  [part='array-add']:where(:hover:not(:disabled)),
+  [part='array-remove']:where(:hover:not(:disabled)) {
+    background: var(--lr-color-surface-raised);
+  }
+  [part='array-add']:where(:active:not(:disabled)),
+  [part='array-remove']:where(:active:not(:disabled)) {
+    background: ${activeFill('var(--lr-color-surface-raised)')};
+  }
+  [part='array-add']:focus-visible,
+  [part='array-remove']:focus-visible {
+    ${focusRing}
+  }
+  [part='array-add']:disabled,
+  [part='array-remove']:disabled {
+    ${disabledControl}
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [part='array-add'],
+    [part='array-remove'] {
+      transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    [part='array-add']:where(:hover:not(:disabled)),
+    [part='array-remove']:where(:hover:not(:disabled)),
+    [part='array-add']:where(:active:not(:disabled)),
+    [part='array-remove']:where(:active:not(:disabled)) {
+      border-color: Highlight;
+    }
+    [part='array-add']:disabled,
+    [part='array-remove']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
   }
 `;

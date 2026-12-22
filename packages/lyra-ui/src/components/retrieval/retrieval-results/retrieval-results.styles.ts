@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -144,4 +145,5 @@ export const styles = css`
   ${outlinedActionStyles(":is([part='source-retry'], [part='source-selection-retry'])", {
     padding: 'var(--lr-space-xs) var(--lr-space-s)',
   })}
+  ${forcedColorsInteractiveOutline("[part='load-more']")}
 `;

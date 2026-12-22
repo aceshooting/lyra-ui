@@ -13,7 +13,12 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import type { LyraSizeAlias, LyraSizeStep } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  type LyraLabelDisplay,
+  type LyraSizeAlias,
+  type LyraSizeStep,
+} from '../../../internal/variants.js';
 import { semanticVariantConverter, type SemanticVariant } from '../../../internal/semantic-variant.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -251,6 +256,22 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   /** Wraps a long label onto multiple lines instead of ellipsis-truncating it to one, matching
    *  `<lr-suggestion-chips>`'s identical opt-in. `false` (the default) renders a single-line, ellipsis-truncated `[part="label"]`. */
   @property({ type: Boolean, reflect: true }) wrap = false;
+
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+
+  /** Whether the chip renders its label visually (`'visible'`, default) or visually hides it
+   *  (`'hidden'`) while keeping it accessible to assistive technology and action names. */
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
 
   // A `[part]` always contains a literal `<slot>` child regardless of assigned content, so
   // `:empty` never matches -- real emptiness is tracked in JS and reflected through `hidden`.

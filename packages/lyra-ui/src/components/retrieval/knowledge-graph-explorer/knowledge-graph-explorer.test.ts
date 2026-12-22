@@ -1,5 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { graphWork } from '../../../../test/graph-test-support.js';
 import '../../lr-knowledge-graph-explorer.js';
 import type { LyraKnowledgeGraphExplorer, LyraKnowledgeGraphExplorerEventMap } from '../../lr-knowledge-graph-explorer.js';
 import type { LyraGraph, LyraGraphNode } from '../graph/graph.class.js';
@@ -808,5 +810,82 @@ describe('lr-knowledge-graph-explorer', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     expect(popover.accessibleLabel).to.equal('Marie Curie, chemist');
+  });
+
+  it('anchors the detail popover on real canvas pointer clicks without panning the camera', async () => {
+    const el = (await fixture(html`
+      <lr-knowledge-graph-explorer
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:360px"
+        .nodes=${[
+          { id: 'n1', label: 'Alpha', position: { x: 90, y: 90 } },
+          { id: 'n2', label: 'Beta', position: { x: 310, y: 220 } },
+        ]}
+        .edges=${[{ source: 'n1', target: 'n2' }]}
+      ></lr-knowledge-graph-explorer>
+    `)) as LyraKnowledgeGraphExplorer;
+    const graph = graphEl(el);
+    graph.seed = 1;
+    await graph.updateComplete;
+    await waitUntil(() => graph.shadowRoot!.querySelector('canvas') !== null, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    await waitUntil(() => Boolean(graphWork(graph).canvasSurface.canvasScene), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    graphWork(graph).scene.simulation?.stop();
+    await waitUntil(() => graph.getNodeScreenPosition('n1') !== undefined, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+
+    let focusCalls = 0;
+    const originalFocus = graph.focusNode.bind(graph);
+    graph.focusNode = ((id: string) => {
+      focusCalls += 1;
+      return originalFocus(id);
+    }) as typeof graph.focusNode;
+
+    const pos = graph.getNodeScreenPosition('n1')!;
+    const graphRect = graph.getBoundingClientRect();
+    const clickX = Math.round(graphRect.left + pos.x);
+    const clickY = Math.round(graphRect.top + pos.y);
+    const popover = el.shadowRoot!.querySelector('[part="detail-popover"]') as LyraPopover;
+    try {
+      await sendMouse({ type: 'click', position: [clickX, clickY] });
+      await waitUntil(() => popover.open, undefined, { timeout: NODE_COUNT_TIMEOUT });
+      await aTimeout(0);
+      expect(el.selectedNodeId).to.equal('n1');
+      expect(focusCalls).to.equal(0);
+      const anchor = (popover as unknown as { virtualAnchor?: { getBoundingClientRect(): DOMRect } }).virtualAnchor;
+      expect(anchor !== undefined).to.equal(true);
+      const anchorRect = anchor!.getBoundingClientRect();
+      expect(Math.abs(anchorRect.left - clickX)).to.be.below(6);
+      expect(Math.abs(anchorRect.top - clickY)).to.be.below(6);
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('flex-fills a definite-height container when fill is set while preserving default sizing when unset', async () => {
+    const host = await fixture<HTMLDivElement>(html`
+      <div style="height: 620px; width: 500px;">
+        <lr-knowledge-graph-explorer fill .nodes=${nodes} .edges=${links}></lr-knowledge-graph-explorer>
+      </div>
+    `);
+    const filled = host.querySelector('lr-knowledge-graph-explorer') as LyraKnowledgeGraphExplorer;
+    await filled.updateComplete;
+    const filledGraph = graphEl(filled);
+    await filledGraph.updateComplete;
+    expect(filled.fill).to.equal(true);
+    expect(filled.hasAttribute('fill')).to.equal(true);
+    expect(Math.round(filled.getBoundingClientRect().height)).to.be.closeTo(620, 2);
+    expect(filledGraph.getBoundingClientRect().height).to.be.greaterThan(450);
+
+    filled.fill = false;
+    await filled.updateComplete;
+    expect(filled.hasAttribute('fill')).to.equal(false);
+    expect(filledGraph.getBoundingClientRect().height).to.be.below(450);
   });
 });

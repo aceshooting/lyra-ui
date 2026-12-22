@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Интерактивна апликација',
   mcpAppUnavailable: 'Ова интерактивна апликација није могла да се учита.',
   mcpAppLoading: 'Учитавање интерактивне апликације…',
-  taskListLabel: 'Задаци',
   taskListCompletedOfTotal: 'Завршено: {completed} од {total}',
   taskListStepStartedAnnounce: 'Корак је започет: {label}',
   taskListStepCompletedAnnounce: 'Корак је завршен: {label}',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -72,7 +72,9 @@ inherited font size while both are unset),
 `--lr-empty-heading-font-size` (every density; unset with no fallback, so the heading inherits),
 `--lr-empty-heading-font-weight` (every density; unset, semibold at the default density and
 `var(--lr-font-weight-normal)` at the compact density), `--lr-empty-heading-color` (default
-`var(--lr-color-text)`) and `--lr-empty-description-color` (default `var(--lr-color-text-quiet)`),
+`var(--lr-color-text)`), `--lr-empty-description-color` (default `var(--lr-color-text-quiet)`),
+`--lr-empty-description-font-size` (default `var(--lr-font-size-sm)`), and
+`--lr-empty-description-max-inline-size` (default `var(--lr-size-28rem)`),
 all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-2xs/-xs/-s/-l`,
 `--lr-color-text-quiet/-text`).
 

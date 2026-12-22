@@ -13,7 +13,9 @@ preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, 
 elements are removed, and `slot` and `inert` attributes are dropped, so a document can neither
 project the viewer's own children nor hide its text from assistive technology.
 
-**Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+`'event'` retains neutralized HTTP(S) links that emit cancelable `lr-link-activate`, and `'native'`
+opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS
 `max-height` values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
 dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
@@ -34,6 +36,8 @@ own name. It leaves the tab order when the content fits.
 
 **Events:**
 
+- `lr-link-activate` — cancelable, `detail: { href: string }`, emitted when an external HTTP(S)
+  hyperlink is activated while `links` is `'event'` or `'native'`.
 - `lr-load` bubbles across shadow roots after a successfully parsed document renders. Its detail is `null`.
 - `lr-render-error` with `detail.error` when fetching or sanitizing fails.
 - `lr-search-change` — `detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }` — fired

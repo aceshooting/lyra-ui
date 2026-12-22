@@ -340,3 +340,31 @@ it('hands a custom catalog locale to the plot unchanged', async () => {
   const { full, core } = await pair((el) => { el.values = [1, 2, 3]; el.locale = 'x-histogram-plot'; });
   for (const el of [full, core]) expect(lite(el)!.locale).to.equal('x-histogram-plot');
 });
+
+it('handles a throwing-proxy values assignment safely and supports binClosure and withTailBins on lr-histogram-core', async () => {
+  const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core locale="en" .values=${[1, 2, 3]}></lr-histogram-core>`);
+  const throwingProxy = new Proxy({}, {
+    get() { throw new Error('hostile-getter'); },
+    ownKeys() { throw new Error('hostile-own-keys'); },
+    getOwnPropertyDescriptor() { throw new Error('hostile-descriptor'); },
+    has() { throw new Error('hostile-has'); },
+  });
+  el.values = throwingProxy as unknown as readonly number[];
+  await el.updateComplete;
+  expect(el.datasets[0]!.data).to.deep.equal([]);
+
+  el.binEdges = [-Infinity, 0, 10, Infinity];
+  el.binClosure = 'right';
+  el.values = [-2, 0, 10, 15];
+  await el.updateComplete;
+  expect(el.datasets[0]!.data).to.deep.equal([2, 1, 1]);
+  expect(el.labels[0]).to.equal('≤ 0');
+  expect(el.labels[2]).to.equal('> 10');
+
+  el.binEdges = [0, 10];
+  el.withTailBins = true;
+  el.values = [-5, 5, 15];
+  await el.updateComplete;
+  expect(el.datasets[0]!.data).to.deep.equal([1, 1, 1]);
+  expect([el.labels[0], el.labels[2]]).to.deep.equal(['< 0', '> 10']);
+});

@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'ڪئلينڊر کوليو',
-  item: 'شيءِ',
   comboboxLoadError: 'اختيار لوڊ نه ٿي سگهيا.',
   comboboxRichContentUnavailable: 'فارميٽ ٿيل اختيار جو مواد دستياب ناهي. سادا ليبل ڏيکاريا پيا وڃن.',
   comboboxSelectedOverflow: '+{n} وڌيڪ',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'متن',
   comboboxOverflow: '+{n} وڌيڪ — ڳولا کي محدود ڪريو',
   comboboxRequired: 'مهرباني ڪري هڪ اختيار چونڊيو.',
-  comboboxCreate: '{value} ٺاهيو',
   comboboxLabel: 'اختياري فهرست',
   previousMonth: 'اڳوڻو مهينو',
   nextMonth: 'ايندڙ مهينو',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'گهٽ ۾ گهٽ قدر: {min}.',
   inputMaximum: 'وڌ ۾ وڌ قدر: {max}.',
   inputStepMismatch: 'قدم جي ماپ: {step}.',
-  inputPatternMismatch: 'گهربل فارميٽ استعمال ڪريو.',
   inputPatternHint: 'گهربل فارميٽ استعمال ڪريو: {title}',
   showPassword: 'پاسورڊ ڏيکاريو',
   hidePassword: 'پاسورڊ لڪايو',

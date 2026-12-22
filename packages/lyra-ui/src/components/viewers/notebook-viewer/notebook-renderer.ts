@@ -14,6 +14,7 @@ export function notebookRendererCapabilities(): AnchorTargetCapabilities {
 }
 
 export function renderNotebookFile(file: LyraDocumentFile): TemplateResult {
+  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
   return html`<lr-notebook-viewer
     src=${file.src}
     name=${file.name}

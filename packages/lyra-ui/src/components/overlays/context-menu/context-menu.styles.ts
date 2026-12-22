@@ -32,4 +32,9 @@ export const styles = css`
   .shell::part(trigger) {
     display: none;
   }
+
+  .shell::part(popup) {
+    color: var(--lr-context-menu-color, var(--lr-overlay-color, inherit));
+    font-family: var(--lr-context-menu-font-family, inherit);
+  }
 `;

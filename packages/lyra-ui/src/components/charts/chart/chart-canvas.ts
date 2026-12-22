@@ -287,7 +287,9 @@ export class ChartCanvas {
     // Resolve identity once per hover item, only for rescaled slices or formatters that consume metadata.
     const scaledSlices = model.scaledSliceDatasets.size > 0;
     const effective =
-      scaledSlices || this.host.formatter !== undefined ? model.effectiveData() : undefined;
+      scaledSlices || this.host.formatter !== undefined || this.host.valueFormatter !== undefined || this.host.y2ValueFormatter !== undefined
+        ? model.effectiveData()
+        : undefined;
     const hit = effective === undefined ? undefined : model.callbackIndexes(context, effective);
     const indexes = scaledSlices ? hit : undefined;
     const scaled =
@@ -390,7 +392,7 @@ export class ChartCanvas {
     const prepared = model.prepared;
     // Prepared data carries no bands.
     const wantsTooltipLabelCallback =
-      !!(host.formatter || host.valueFormatter) ||
+      !!(host.formatter || host.valueFormatter || host.y2ValueFormatter) ||
       (!prepared && !rawDataEscapeHatch && host.datasets.some(series => series.type === 'band')) ||
       ((effectiveType === 'pie' || effectiveType === 'doughnut') && !rawDataEscapeHatch);
     const labels = prepared ? model.effectiveData().labels : model.canonicalLabels();
@@ -456,7 +458,7 @@ export class ChartCanvas {
             position: controls.legendPosition(),
             labels: {
               color: theme.legend,
-              ...(host.formatter || host.valueFormatter || inputSeries.some(series => series.legend === false)
+              ...(host.formatter || host.valueFormatter || host.y2ValueFormatter || inputSeries.some(series => series.legend === false)
                 ? { generateLabels: (chart: RuntimeChart) => this.legendLabels(chart), }
                 : {}),
             },

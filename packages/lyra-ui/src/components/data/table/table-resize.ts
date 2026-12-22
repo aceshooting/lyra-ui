@@ -26,6 +26,7 @@ export class TableResize<T> {
     private readonly view: Pick<TableView<T>, 'columnsByKey'>,
     private readonly actions: {
       scheduleLayoutSync(): void;
+      effectiveLayout(): 'auto' | 'fixed';
       resizeValueText(width: number): string;
       resizeLabel(label: string): string;
       request(detail: ResizeDetail, init: { cancelable: true }): CustomEvent<ResizeDetail>;
@@ -290,7 +291,7 @@ export class TableResize<T> {
     const hasWidths = this.host.columns.some(column => column.width || this.widths.has(column.key));
     const table = this.host.renderRoot.querySelector('table');
     table?.toggleAttribute('data-has-column-widths', hasWidths);
-    table?.setAttribute('data-layout', this.host.layout === 'fixed' || hasWidths || this.resizeState ? 'fixed' : 'auto');
+    table?.setAttribute('data-layout', this.actions.effectiveLayout());
     // Restore the separator imperatively because Lit still remembers its pre-drag value and would skip
     // the write.
     const restored = column ? this.#currentResizeWidth(column, state.handle) : state.startWidth;

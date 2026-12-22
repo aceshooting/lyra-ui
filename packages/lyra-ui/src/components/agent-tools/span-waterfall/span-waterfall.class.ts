@@ -1,4 +1,4 @@
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { LYRA_FRAME_VALUES, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { niceStep, boundedTicks } from '../../../internal/chart-ticks.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
@@ -24,13 +24,15 @@ import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } 
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanStartedAtOffset, LYRA_DEFAULT_spanWaterfall, LYRA_DEFAULT_spanWaterfallLimit } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+const SPAN_WATERFALL_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
 export type { LyraSpan } from '../trace-tree/span.js';
 export type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 
@@ -181,10 +183,42 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  /** Outer frame. Defaults to `plain`. */
-  @property({ reflect: true }) frame: LyraFrame = 'plain';
-  /** Layout density. Small sizes use compact spacing. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _frame: LyraFrame = 'plain';
+  private _size: LyraSize = 'm';
+
+  /** Outer frame. Defaults to `plain`.
+   *  @default 'plain' */
+  @property({ reflect: true, converter: SPAN_WATERFALL_FRAME })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = SPAN_WATERFALL_FRAME.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  /** Layout density. Small sizes use compact spacing.
+   *  @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+    this.requestUpdate('size', undefined);
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['spans']);

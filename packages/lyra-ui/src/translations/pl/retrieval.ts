@@ -240,7 +240,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Brak dokumentów w kolejce',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Wyświetlane działania dla {label}: {count} z {total}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Spróbuj użyć innego wyszukiwanego hasła lub zmienić filtry.',
   groundingSummaryEvidenceSpan: 'Znaki {start}–{end}',
   knowledgeBaseDocumentCount: 'Zindeksowane dokumenty: {count}',

@@ -63,6 +63,8 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  * @csspart content - The popup's content wrapper, forwarded from `<lr-popover>`.
  * @cssprop [--lr-help-icon-size=var(--lr-size-1em)] - Size of the trigger glyph: the "?", a named
  *   `icon`, or slotted `icon` content sized in `em`.
+ * @cssprop --lr-help-trigger-size - Minimum size of the `<lr-icon-button>` trigger; falls back to
+ *   any host/ancestor `--lr-icon-button-size-scope` when unset.
  * @cssprop [--lr-help-max-inline-size=var(--lr-size-20rem)] - Maximum inline size of the
  *   explanation popup.
  * @status experimental
@@ -178,6 +180,7 @@ export class LyraHelp extends LyraElement {
     return html`<lr-popover
       part="popover"
       exportparts="popup, content"
+      .strings=${this.strings}
       .trigger=${this.trigger}
       .showDelay=${this.showDelay}
       .hideDelay=${this.hideDelay}
@@ -185,7 +188,7 @@ export class LyraHelp extends LyraElement {
       .group=${this.group}
       .topLayer=${this.topLayer}
       placement=${this.placement}
-      .accessibleLabel=${name}
+      aria-label=${name}
       ><lr-icon-button
         slot="trigger"
         part="trigger"

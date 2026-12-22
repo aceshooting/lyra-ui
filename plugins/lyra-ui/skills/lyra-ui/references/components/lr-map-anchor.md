@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-map-anchor-close-reservation`, `--lr-map-anchor-overflow`; `close-button`: `--lr-map-anchor-close-reservation`, `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -22,8 +22,9 @@ The standalone and slotted anchor surfaces share `--lr-map-anchor-bg`, `--lr-map
 Use `--lr-map-anchor-close-position`, `--lr-map-anchor-close-inset-block-start`,
 `--lr-map-anchor-close-inset-inline-end` and `--lr-map-anchor-close-margin` to move the close action
 over a slotted card. `--lr-map-anchor-color`, `--lr-map-anchor-z-index`, `--lr-map-anchor-overflow`,
-`--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size` and `--lr-map-anchor-close-z-index`
-set the panel text color, stacking order, overflow and the close button's size and stacking.
+`--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size`,
+`--lr-map-anchor-close-color`, `--lr-map-anchor-close-radius`, and `--lr-map-anchor-close-z-index`
+set the panel text color, stacking order, overflow and the close button's size, color, radius and stacking.
 
 The popup is sized by the shared positioner through `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`. It is the recommended container for a rich card with a fixed header and scrolling details: the close button owns its own column at the block-start, inline-end corner, so a slotted header never runs under it, and `body` scrolls. `--lr-map-anchor-close-reservation` (default `0px`) adds inline-end padding to `body` for a close button moved over the content through `::part(close-button)`. Its built-in close button is themed with `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`, `--lr-map-popup-close-button-active-bg` and `--lr-map-popup-close-button-active-color`.
 
@@ -57,6 +58,9 @@ with a development warning while it is open, and `focusContent()` returns `false
   and nonmodal Escape ownership. `close()` works either way. The button is named `Close {label}`
   (`mapCloseWithLabel`) with the anchor's name, so several open anchors stay distinguishable, and
   plain `Close` without one.
+- `fill: boolean = false` (attribute `fill`, reflected) — turns `body` into a non-scrolling flex
+  column (`overflow: var(--lr-map-anchor-body-overflow, clip)`) and lets the slotted card fill the
+  panel and own its own scroll region, matching `<lr-map anchor-fill>`.
 - `arrow: boolean = false` (attribute `arrow`, reflected) — shows a pointer toward the projected
   coordinate as the panel flips and shifts. It draws the panel's 1px border along both outer sides.
 - `arrowPadding: number = 8` (attribute `arrow-padding`) — the minimum CSS-pixel distance between the

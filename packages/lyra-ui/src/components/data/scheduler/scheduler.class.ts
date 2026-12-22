@@ -23,218 +23,72 @@ import {
   type ZoneOffset,
 } from '../../../internal/calendar-event-time.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { AllocationObserverController } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
-import { normalizeTimeSpan, readOwnString, readOwnValue, recordKeyBase } from '../../../internal/time-records.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import type { CalendarEvent, LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
+import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
-import { layoutOverlaps, packLanes } from '../../../internal/interval-layout.js';
 import { styles } from './scheduler.styles.js';
+import {
+  DRAG_THRESHOLD,
+  MAX_ALL_DAY_LANES,
+  MIN_GRID_MINUTES,
+  SCHEDULER_VIEW,
+  SLOT_MINUTES,
+  buildSchedulerDisplayItems,
+  computeSchedulerLayout,
+  formatSchedulerItemTime,
+  formatSchedulerRangeTitle,
+  nearestOpenSchedulerRow,
+  orderedSchedulerKeys,
+  projectSchedulerItems,
+  proposalOfSchedulerItem,
+  resolveSchedulerEventTabStop,
+  resolveSchedulerSlotCursor,
+  schedulerCreateSpan,
+  schedulerGapRows,
+  schedulerPointAt,
+  schedulerTimedDayIndexes,
+  segmentsByDay,
+  type LyraSchedulerEventMap,
+  type SchedulerBar,
+  type SchedulerChangeDetail,
+  type SchedulerChangeKind,
+  type SchedulerColumnRect,
+  type SchedulerCreateDetail,
+  type SchedulerCursor,
+  type SchedulerEvent,
+  type SchedulerGesture,
+  type SchedulerItem,
+  type SchedulerLayoutResult,
+  type SchedulerOrderEntry,
+  type SchedulerPreview,
+  type SchedulerProposal,
+  type SchedulerSegment,
+  type SchedulerView,
+} from './scheduler-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_calendarEventsOverflow, LYRA_DEFAULT_calendarInputLimit, LYRA_DEFAULT_schedulerAllDay, LYRA_DEFAULT_schedulerCancelled, LYRA_DEFAULT_schedulerCreated, LYRA_DEFAULT_schedulerLabel, LYRA_DEFAULT_schedulerMoved, LYRA_DEFAULT_schedulerNewEvent, LYRA_DEFAULT_schedulerNextDay, LYRA_DEFAULT_schedulerNextWeek, LYRA_DEFAULT_schedulerPickedUp, LYRA_DEFAULT_schedulerPreviousDay, LYRA_DEFAULT_schedulerPreviousWeek, LYRA_DEFAULT_schedulerResized, LYRA_DEFAULT_schedulerSlotsLabel, LYRA_DEFAULT_schedulerToday } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_showLess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-/**
- * One scheduler event. Every `lr-calendar` `CalendarEvent` is a valid scheduler event; `end` and
- * `allDay` are scheduler additions that `lr-calendar` ignores.
- */
-export interface SchedulerEvent extends CalendarEvent {
-  /** Exclusive end (`Date`, epoch ms, ISO day or ISO date-time). Absent or not after the start:
-   *  one day for an all-day event, one slot for a timed one. */
-  readonly end?: string | number | Date;
-  /** Show in the all-day row. Implied when `date` is an ISO day (`YYYY-MM-DD`). */
-  readonly allDay?: boolean;
-}
-
-/** Time-grid presentations. */
-export type SchedulerView = 'day' | 'week' | 'work-week';
-
-/** Proposal carried by `lr-event-create`. */
-export interface SchedulerCreateDetail {
-  readonly start: Date;
-  readonly end: Date;
-  readonly allDay: boolean;
-  /** All-day proposals only: the first ISO day. Store this, not `start`, to keep the event all-day. */
-  readonly startDay?: string;
-  /** All-day proposals only: the exclusive ISO end day. */
-  readonly endDay?: string;
-}
-
-/** Proposal carried by `lr-event-move` and `lr-event-resize`. */
-export interface SchedulerChangeDetail {
-  /** The caller's event, by identity. */
-  readonly event: SchedulerEvent;
-  readonly start: Date;
-  readonly end: Date;
-  readonly allDay: boolean;
-  readonly previousStart: Date;
-  readonly previousEnd: Date;
-  /** All-day proposals only: the first ISO day. Store this, not `start`, to keep the event all-day. */
-  readonly startDay?: string;
-  /** All-day proposals only: the exclusive ISO end day. */
-  readonly endDay?: string;
-}
-
-export interface LyraSchedulerEventMap {
-  'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
-  'lr-date-select': CustomEvent<{ date: string }>;
-  'lr-range-change': CustomEvent<{ viewDate: string; start: string; end: string }>;
-  'lr-event-create': CustomEvent<SchedulerCreateDetail>;
-  'lr-event-move': CustomEvent<SchedulerChangeDetail>;
-  'lr-event-resize': CustomEvent<SchedulerChangeDetail>;
-}
-
-const SCHEDULER_VIEW = literalSetConverter<SchedulerView>(['day', 'week', 'work-week'], 'week');
-const SLOT_MINUTES = [5, 10, 15, 20, 30, 60] as const;
-/** Events (timed and all-day) mounted per view before the rest collapse behind a notice. */
-const MAX_RENDERED_EVENTS = 500;
-/** All-day lanes drawn before a day's remaining all-day events collapse behind a "+N more" disclosure. */
-const MAX_ALL_DAY_LANES = 3;
-/** Shortest keyboard-grid row in minutes: shorter slots still snap drags, but the grid's
- *  accessibility tree stays at quarter hours (96 rows a day) instead of 288. */
-const MIN_GRID_MINUTES = 15;
-/** Pointer travel, in CSS pixels, before a press on an event becomes a move. */
-const DRAG_THRESHOLD = 4;
-
-interface Item {
-  readonly key: string;
-  /** A caller ID that was unambiguous in the source collection. */
-  readonly rebindKey?: string;
-  readonly source: SchedulerEvent;
-  readonly title: string;
-  readonly color?: string;
-  readonly textColor?: string;
-  readonly allDay: boolean;
-  /** Timed: instants. All-day: civil-day numbers, end exclusive. */
-  readonly start: number;
-  readonly end: number;
-  readonly order: number;
-}
-
-type ChangeKind = 'create' | 'move' | 'resize';
-
-/** A proposed placement shown before (preview) or after (pending) its request event. */
-interface Proposal {
-  readonly kind: ChangeKind;
-  readonly item?: Item;
-  readonly allDay: boolean;
-  /** Timed: wall-clock ms. All-day: civil-day numbers. */
-  readonly start: number;
-  readonly end: number;
-}
-
-interface Segment {
-  readonly item: Item;
-  readonly key: string;
-  readonly dayIndex: number;
-  readonly startMinute: number;
-  readonly endMinute: number;
-  readonly continuesBefore: boolean;
-  readonly continuesAfter: boolean;
-  readonly preview: boolean;
-  readonly pending: boolean;
-  column: number;
-  span: number;
-  columns: number;
-}
-
-interface Bar {
-  readonly item: Item;
-  readonly key: string;
-  readonly first: number;
-  readonly last: number;
-  readonly preview: boolean;
-  readonly pending: boolean;
-  lane: number;
-}
-
-interface LayoutResult {
-  readonly segments: Segment[];
-  readonly bars: Bar[];
-  /** Events past the render cap. */
-  readonly hidden: number;
-  readonly total: number;
-}
-
-/** One keyboard-navigable event position: a timed segment's day, or an all-day bar's days. */
-interface OrderEntry {
-  readonly key: string;
-  readonly dayIndex: number;
-  readonly lastIndex: number;
-  readonly minute: number;
-}
-
-interface ColumnRect { readonly day: number; readonly left: number; readonly right: number; readonly top: number; readonly height: number }
-
-interface Gesture {
-  /** The element holding pointer capture. */
-  readonly target: HTMLElement;
-  readonly kind: ChangeKind;
-  readonly pointerId: number;
-  readonly x: number;
-  readonly y: number;
-  readonly item?: Item;
-  /** Pressed day and minute (timed) or day (all-day). */
-  readonly day: number;
-  readonly minute: number;
-  moved: boolean;
-}
-
-/** Projects caller records into the fields the scheduler renders; malformed rows are omitted. */
-function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
-  const items: Item[] = [];
-  const seen = new Map<string, number>();
-  values.forEach((value, order) => {
-    if (!isSafeNonArrayObject(value)) return;
-    const title = readOwnString(value, 'title');
-    if (!title || !title.trim()) return;
-    const span = normalizeTimeSpan(readOwnValue(value, 'date'), readOwnValue(value, 'end'), offset, readOwnValue(value, 'allDay') === true);
-    if (!span) return;
-    const base = recordKeyBase(readOwnValue(value, 'id'), order);
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    items.push({
-      key: count ? `duplicate:${order}` : base,
-      rebindKey: base.startsWith('id:') ? base : undefined,
-      source: value as unknown as SchedulerEvent,
-      title,
-      color: readOwnString(value, 'color'),
-      textColor: readOwnString(value, 'textColor'),
-      allDay: span.allDay,
-      start: span.start,
-      end: span.end,
-      order,
-    });
-  });
-  return items.map(item => Object.freeze(
-    item.rebindKey && seen.get(item.rebindKey) !== 1 ? { ...item, rebindKey: undefined } : item
-  ));
-}
-
-/** Segments grouped by day in one pass, keeping their order within each day. */
-function segmentsByDay<T extends { readonly dayIndex: number }>(segments: readonly T[]): Map<number, T[]> {
-  const byDay = new Map<number, T[]>();
-  for (const segment of segments) {
-    const list = byDay.get(segment.dayIndex);
-    if (list) list.push(segment);
-    else byDay.set(segment.dayIndex, [segment]);
-  }
-  return byDay;
-}
-
+export type {
+  LyraSchedulerEventMap,
+  SchedulerChangeDetail,
+  SchedulerCreateDetail,
+  SchedulerEvent,
+  SchedulerView,
+};
 /**
  * `<lr-scheduler>` — day, week and work-week time-grid views of the same events `lr-calendar`
  * shows by month.
@@ -400,7 +254,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   /** ISO day (attribute `view-date`) the view shows or contains; empty or invalid means today in `timeZone`. */
   @property({ attribute: 'view-date', converter: declaredDefaultConverter('') }) viewDate = '';
   /** First day of the week: `'auto'` (default) derives it from the effective locale; `'sun'` through `'sat'` pin it. */
-  @property({ attribute: 'first-day-of-week' }) firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto';
+  @property({ attribute: 'first-day-of-week', converter: declaredDefaultConverter('auto') }) firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto';
   /** IANA time zone (attribute `time-zone`) for positioning and labels; empty (default) or unknown uses the runtime's zone. */
   @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
   /** Minutes per slot (attribute `slot-duration`), normalized to the nearest of 5, 10, 15, 20, 30 or 60. */
@@ -429,9 +283,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   @state() private activeDay?: number;
   @state() private activeEventKey = '';
   /** `focusDay` is the visible day index of the segment keyboard focus follows while picked up. */
-  @state() private preview?: Proposal & { readonly grabbed?: boolean; readonly origin?: { readonly start: number; readonly end: number }; readonly focusDay?: number };
-  @state() private pending: readonly Proposal[] = [];
-  @state() private cursor?: { day: number; slot: number; anchor: number };
+  @state() private preview?: SchedulerPreview;
+  @state() private pending: readonly SchedulerProposal[] = [];
+  @state() private cursor?: SchedulerCursor;
   /** The all-day row shows every lane instead of collapsing extra lanes behind "+N more". */
   @state() private allDayExpanded = false;
   /** The allocation is below the collapse threshold, so the day headers act as toggles. */
@@ -441,7 +295,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private readonly foregrounds = new EventForegroundResolver(this);
   private readonly minuteTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
-  private gesture?: Gesture;
+  private gesture?: SchedulerGesture;
   private readonly dragClickKey = nextId('scheduler-drag');
   private disarmDragClick?: () => void;
   /** The click that ends a drag selects nothing, here or in a listener above the scheduler. */
@@ -535,11 +389,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     try { dateTimeFormat(this.effectiveLocale, { timeZone: zone }); return zone; } catch { return undefined; }
   }
 
-  private itemsMemo?: { events: readonly unknown[]; zone: string; items: Item[] };
-  private get items(): Item[] {
+  private itemsMemo?: { events: readonly unknown[]; zone: string; items: SchedulerItem[] };
+  private get items(): SchedulerItem[] {
     const events = this.events as readonly unknown[];
     if (this.itemsMemo?.events !== events || this.itemsMemo.zone !== this.timeZone) {
-      this.itemsMemo = { events, zone: this.timeZone, items: projectItems(Array.isArray(events) ? events : [], this.offset) };
+      this.itemsMemo = { events, zone: this.timeZone, items: projectSchedulerItems(Array.isArray(events) ? events : [], this.offset) };
     }
     return this.itemsMemo.items;
   }
@@ -594,137 +448,33 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   /** Items with the pending and previewed proposals applied, plus proposed new events. */
-  private displayItems(): { item: Item; preview: boolean; pending: boolean }[] {
-    const overrides = new Map<SchedulerEvent, { proposal: Proposal; preview: boolean }>();
-    const created: { proposal: Proposal; preview: boolean }[] = [];
-    for (const proposal of this.pending) {
-      if (proposal.item) overrides.set(proposal.item.source, { proposal, preview: false });
-      else created.push({ proposal, preview: false });
-    }
-    if (this.preview) {
-      if (this.preview.item) overrides.set(this.preview.item.source, { proposal: this.preview, preview: true });
-      else created.push({ proposal: this.preview, preview: true });
-    }
-    const offset = this.offset;
-    const toItem = (base: Item | undefined, proposal: Proposal, key: string): Item => Object.freeze({
-      key,
-      rebindKey: base?.rebindKey,
-      source: base?.source ?? ({ date: '', title: '' } as SchedulerEvent),
-      title: base?.title ?? this.localize('schedulerNewEvent'),
-      color: base?.color,
-      textColor: base?.textColor,
-      allDay: proposal.allDay,
-      start: proposal.allDay ? proposal.start : wallToInstant(proposal.start, offset),
-      end: proposal.allDay ? proposal.end : wallToInstant(proposal.end, offset),
-      order: base?.order ?? Number.MAX_SAFE_INTEGER,
-    });
-    const result = this.items.map(item => {
-      const override = overrides.get(item.source);
-      return override
-        ? { item: toItem(item, override.proposal, item.key), preview: override.preview, pending: !override.preview }
-        : { item, preview: false, pending: false };
-    });
-    created.forEach(({ proposal, preview }, index) =>
-      result.push({ item: toItem(undefined, proposal, `new:${index}`), preview, pending: !preview }));
-    return result;
+  private displayItems(): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
+    return buildSchedulerDisplayItems(this.items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'));
   }
 
-  private layoutMemo?: { key: readonly unknown[]; result: LayoutResult };
+  private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult };
   /** The layout of `days`, recomputed only when its inputs change (render and key handlers share it). */
-  private layout(days: readonly number[]): LayoutResult {
+  private layout(days: readonly number[]): SchedulerLayoutResult {
     // A requested new event is titled with the localized default, which `.strings` or a catalog
     // registration can change without any other input changing.
     const key = [this.items, this.pending, this.preview, days.join(), ...this.range, this.slotMinutes, this.timeZone, this.effectiveLocale,
       this.localize('schedulerNewEvent')];
     const memo = this.layoutMemo;
     if (memo && memo.key.length === key.length && memo.key.every((value, index) => value === key[index])) return memo.result;
-    const result = this.computeLayout(days);
+    const result = computeSchedulerLayout(this.displayItems(), days, this.range, this.slotMinutes, this.offset);
     this.layoutMemo = { key, result };
     return result;
   }
 
-  private computeLayout(days: readonly number[]): LayoutResult {
-    const [rangeStart, rangeEnd] = this.range;
-    const slot = this.slotMinutes;
-    const offset = this.offset;
-    const firstDay = days[0]!;
-    const lastDay = days[days.length - 1]!;
-    const visible: { item: Item; preview: boolean; pending: boolean; first: number }[] = [];
-    for (const entry of this.displayItems()) {
-      const { item } = entry;
-      if (item.allDay) {
-        if (item.end > firstDay && item.start <= lastDay) visible.push({ ...entry, first: item.start });
-        continue;
-      }
-      const wallStart = wallOf(item.start, offset);
-      const wallEnd = Math.max(wallOf(item.end, offset), wallStart + slot * MINUTE_MS);
-      if (wallEnd > firstDay * DAY_MS && wallStart < (lastDay + 1) * DAY_MS) visible.push({ ...entry, first: wallStart / DAY_MS });
-    }
-    visible.sort((a, b) => a.first - b.first || Number(b.item.allDay) - Number(a.item.allDay) || a.item.order - b.item.order);
-    // Previews and pending proposals always render: they are what the user is acting on.
-    const kept = visible.filter((entry, index) => index < MAX_RENDERED_EVENTS || entry.preview || entry.pending);
-    const segments: Segment[] = [];
-    const bars: Bar[] = [];
-    for (const { item, preview, pending } of kept) {
-      if (item.allDay) {
-        const indexes = days.map((day, index) => day >= item.start && day < item.end ? index : -1).filter(index => index >= 0);
-        if (indexes.length) bars.push({ item, key: item.key, first: indexes[0]!, last: indexes[indexes.length - 1]!, preview, pending, lane: 0 });
-        continue;
-      }
-      const wallStart = wallOf(item.start, offset);
-      const wallEnd = Math.max(wallOf(item.end, offset), wallStart + slot * MINUTE_MS);
-      days.forEach((day, dayIndex) => {
-        const base = day * DAY_MS;
-        const startMinute = Math.max((wallStart - base) / MINUTE_MS, rangeStart);
-        const endMinute = Math.min((wallEnd - base) / MINUTE_MS, rangeEnd);
-        if (endMinute <= startMinute) return;
-        segments.push({
-          item, key: item.key, dayIndex, startMinute, endMinute, preview, pending,
-          continuesBefore: wallStart < base + rangeStart * MINUTE_MS,
-          continuesAfter: wallEnd > base + rangeEnd * MINUTE_MS,
-          column: 0, span: 1, columns: 1,
-        });
-      });
-    }
-    const byDay = segmentsByDay(segments);
-    days.forEach((_, dayIndex) => {
-      const daySegments = byDay.get(dayIndex) ?? [];
-      const placed = layoutOverlaps(daySegments.map(segment => ({ start: segment.startMinute, end: segment.endMinute })));
-      daySegments.forEach((segment, index) => Object.assign(segment, placed[index]));
-    });
-    const lanes = packLanes(bars.map(bar => ({ start: bar.first, end: bar.last + 1 })));
-    bars.forEach((bar, index) => { bar.lane = lanes[index]!; });
-    return { segments, bars, hidden: visible.length - kept.length, total: visible.length };
-  }
-
   // ---- formatting ----------------------------------------------------------------------------
-
-  private format(options: Intl.DateTimeFormatOptions, zone = this.intlZone): Intl.DateTimeFormat {
-    return dateTimeFormat(this.effectiveLocale, zone ? { ...options, timeZone: zone } : options);
-  }
 
   private dayFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
     return dateTimeFormat(this.effectiveLocale, { ...options, timeZone: 'UTC' });
   }
 
   /** Spoken and visible time text of an item, e.g. "Tuesday, March 3, 9:00 – 9:30 AM". */
-  private itemTime(item: Item, withDate: boolean): string {
-    if (item.allDay) {
-      const format = this.dayFormat({ weekday: 'long', month: 'long', day: 'numeric' });
-      const first = dayToUtcDate(item.start);
-      const last = dayToUtcDate(item.end - 1);
-      return (item.end - item.start > 1 ? format.formatRange(first, last) : format.format(first)).replace(/\p{Zs}/gu, ' ');
-    }
-    const start = new Date(item.start);
-    const end = new Date(Math.max(item.end, item.start + this.slotMinutes * MINUTE_MS));
-    const options: Intl.DateTimeFormatOptions = withDate
-      ? { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-      : { hour: 'numeric', minute: '2-digit' };
-    try {
-      return this.format(options).formatRange(start, end).replace(/\p{Zs}/gu, ' ');
-    } catch {
-      return this.format(options).format(start);
-    }
+  private itemTime(item: SchedulerItem, withDate: boolean): string {
+    return formatSchedulerItemTime(item, withDate, this.effectiveLocale, this.intlZone, this.slotMinutes);
   }
 
   private minuteLabel(minute: number): string {
@@ -764,7 +514,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
   }
 
-  private currentItem(previous: Item): Item | undefined {
+  private currentItem(previous: SchedulerItem): SchedulerItem | undefined {
     return rebindSubject(this.items, previous);
   }
 
@@ -845,10 +595,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private rangeTitle(days: readonly number[]): string {
-    const format = this.dayFormat({ year: 'numeric', month: 'long', day: 'numeric' });
-    const first = dayToUtcDate(days[0]!);
-    if (days.length === 1) return this.dayFormat({ weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(first);
-    return format.formatRange(first, dayToUtcDate(days[days.length - 1]!)).replace(/\p{Zs}/gu, ' ');
+    return formatSchedulerRangeTitle(days, this.effectiveLocale);
   }
 
   private selectDay(day: number): void {
@@ -866,7 +613,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   // ---- requests ------------------------------------------------------------------------------
 
   /** Emits the cancelable request for a proposal; unless prevented, keeps it drawn as pending. */
-  private requestChange(proposal: Proposal): void {
+  private requestChange(proposal: SchedulerProposal): void {
     const offset = this.offset;
     const toDate = (value: number, allDay: boolean) => new Date(allDay ? wallToInstant(value * DAY_MS, offset) : wallToInstant(value, offset));
     const start = toDate(proposal.start, proposal.allDay);
@@ -883,7 +630,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const days = proposal.allDay ? { startDay: dayToIso(proposal.start), endDay: dayToIso(proposal.end) } : {};
     const commit = () => {
       this.pending = [...this.pending.filter(entry => !item || entry.item?.source !== item.source), proposal];
-      const time = this.itemTime({ ...(item ?? ({} as Item)), allDay: proposal.allDay, start: proposal.allDay ? proposal.start : start.getTime(), end: proposal.allDay ? proposal.end : end.getTime() }, true);
+      const time = this.itemTime({ ...(item ?? ({} as SchedulerItem)), allDay: proposal.allDay, start: proposal.allDay ? proposal.start : start.getTime(), end: proposal.allDay ? proposal.end : end.getTime() }, true);
       this.announcements.announcePolite(proposal.kind === 'create'
         ? this.localize('schedulerCreated', undefined, { time })
         : this.localize(proposal.kind === 'move' ? 'schedulerMoved' : 'schedulerResized', undefined, { title: item!.title, time }));
@@ -911,50 +658,22 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (announce) this.announcements.announcePolite(this.localize('schedulerCancelled'));
   }
 
-  /** Indexes of `days` on which a timed wall-clock span `[start, end)` draws a segment within the
-   *  visible hours, as `computeLayout()` places it. */
   private timedDayIndexes(start: number, end: number, days: readonly number[]): number[] {
-    const [rangeStart, rangeEnd] = this.range;
-    const wallEnd = Math.max(end, start + this.slotMinutes * MINUTE_MS);
-    const indexes: number[] = [];
-    days.forEach((day, index) => {
-      const base = day * DAY_MS;
-      if (Math.min((wallEnd - base) / MINUTE_MS, rangeEnd) > Math.max((start - base) / MINUTE_MS, rangeStart)) indexes.push(index);
-    });
-    return indexes;
+    return schedulerTimedDayIndexes(start, end, days, this.range, this.slotMinutes);
   }
 
-  /** Proposal of `item` at its current placement, in the proposal's units. */
-  private proposalOf(item: Item, kind: ChangeKind): Proposal {
-    if (item.allDay) return { kind, item, allDay: true, start: item.start, end: item.end };
-    const offset = this.offset;
-    const start = wallOf(item.start, offset);
-    return { kind, item, allDay: false, start, end: Math.max(wallOf(item.end, offset), start + this.slotMinutes * MINUTE_MS) };
+  private proposalOf(item: SchedulerItem, kind: SchedulerChangeKind): SchedulerProposal {
+    return proposalOfSchedulerItem(item, kind, this.offset, this.slotMinutes);
   }
 
   // ---- keyboard: events ----------------------------------------------------------------------
 
-  /** Navigable events in reading order. All-day bars in collapsed lanes are left out: they are not
-   *  rendered until the all-day row is expanded. */
-  private orderedKeys(segments: readonly Segment[], bars: readonly Bar[]): OrderEntry[] {
-    const entries = [
-      ...bars.filter(bar => this.allDayExpanded || bar.lane < MAX_ALL_DAY_LANES)
-        .map(bar => ({ key: bar.key, dayIndex: bar.first, lastIndex: bar.last, minute: -1, column: bar.lane })),
-      ...segments.map(segment => ({ key: segment.key, dayIndex: segment.dayIndex, lastIndex: segment.dayIndex, minute: segment.startMinute, column: segment.column })),
-    ].sort((a, b) => a.dayIndex - b.dayIndex || a.minute - b.minute || a.column - b.column);
-    const seen = new Set<string>();
-    return entries.filter(entry => !seen.has(`${entry.key}@${entry.dayIndex}`) && seen.add(`${entry.key}@${entry.dayIndex}`));
+  private orderedKeys(segments: readonly SchedulerSegment[], bars: readonly SchedulerBar[]): SchedulerOrderEntry[] {
+    return orderedSchedulerKeys(segments, bars, this.allDayExpanded);
   }
 
-  /** The events' single tab stop: the last focused event when it is on the shown day, else the
-   *  first event on the shown day, else the first event. In the collapsed layout only the shown
-   *  day is visible, so a stop elsewhere would be unreachable. */
-  private eventTabStop(order: readonly OrderEntry[], shownIndex: number): OrderEntry | undefined {
-    const covers = (entry: OrderEntry) => entry.dayIndex <= shownIndex && entry.lastIndex >= shownIndex;
-    return order.find(entry => entry.key === this.activeEventKey && covers(entry)) ??
-      order.find(covers) ??
-      order.find(entry => entry.key === this.activeEventKey) ??
-      order[0];
+  private eventTabStop(order: readonly SchedulerOrderEntry[], shownIndex: number): SchedulerOrderEntry | undefined {
+    return resolveSchedulerEventTabStop(order, shownIndex, this.activeEventKey);
   }
 
   private focusEvent(key: string, dayIndex?: number): void {
@@ -969,7 +688,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }, 'scheduler-event-focus');
   }
 
-  private onEventKeyDown(event: KeyboardEvent, item: Item, dayIndex: number): void {
+  private onEventKeyDown(event: KeyboardEvent, item: SchedulerItem, dayIndex: number): void {
     if (shouldIgnoreNavigationKey(event)) return;
     if (this.preview?.grabbed && this.preview.item?.source === item.source) {
       this.onGrabbedKeyDown(event, item);
@@ -980,7 +699,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const order = this.orderedKeys(segments, bars);
     const index = order.findIndex(entry => entry.key === item.key && entry.dayIndex === dayIndex);
     const rtl = this.effectiveDirection === 'rtl';
-    let target: OrderEntry | undefined;
+    let target: SchedulerOrderEntry | undefined;
     switch (event.key) {
       case 'ArrowDown': target = order[index + 1]; break;
       case 'ArrowUp': target = index > 0 ? order[index - 1] : undefined; break;
@@ -1022,7 +741,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.focusEvent(target.key, target.dayIndex);
   }
 
-  private onGrabbedKeyDown(event: KeyboardEvent, item: Item): void {
+  private onGrabbedKeyDown(event: KeyboardEvent, item: SchedulerItem): void {
     const preview = this.preview!;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -1087,12 +806,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     event.preventDefault();
     this.preview = { ...preview, start, end, focusDay };
     const offset = this.offset;
-    const shown: Item = { ...item, allDay: preview.allDay, start: preview.allDay ? start : wallToInstant(start, offset), end: preview.allDay ? end : wallToInstant(end, offset) };
+    const shown: SchedulerItem = { ...item, allDay: preview.allDay, start: preview.allDay ? start : wallToInstant(start, offset), end: preview.allDay ? end : wallToInstant(end, offset) };
     this.announcements.announcePolite(this.itemTime(shown, true));
     this.focusEvent(item.key, focusDay);
   }
 
-  private onEventClick(item: Item): void {
+  private onEventClick(item: SchedulerItem): void {
     if (this.preview?.grabbed) return;
     if (item.key.startsWith('new:')) return;
     this.emit('lr-event-select', { event: item.source });
@@ -1121,45 +840,16 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   // ---- keyboard: slot grid -------------------------------------------------------------------
 
-  /** Whether a grid row's wall time on `day` was skipped by a daylight-saving change. */
   private gapRows(day: number, rows: number): ReadonlySet<number> {
-    const offset = this.offset;
-    const base = day * DAY_MS;
-    const gaps = new Set<number>();
-    if (offset(base - DAY_MS / 2) === offset(base + DAY_MS + DAY_MS / 2)) return gaps;
-    const [rangeStart] = this.range;
-    for (let row = 0; row < rows; row += 1) {
-      const wall = base + (rangeStart + row * this.gridMinutes) * MINUTE_MS;
-      if (wallOf(wallToInstant(wall, offset), offset) !== wall) gaps.add(row);
-    }
-    return gaps;
+    return schedulerGapRows(day, rows, this.range[0], this.gridMinutes, this.offset);
   }
 
-  /** The row nearest `row` on `day` that a daylight-saving change did not skip, later rows first;
-   *  `row` itself when the whole visible range was skipped (the grid keeps one tab stop). */
   private nearestOpenRow(day: number, row: number, rows: number): number {
-    const gaps = this.gapRows(day, rows);
-    if (!gaps.has(row)) return row;
-    for (let distance = 1; distance < rows; distance += 1) {
-      if (row + distance < rows && !gaps.has(row + distance)) return row + distance;
-      if (row - distance >= 0 && !gaps.has(row - distance)) return row - distance;
-    }
-    return row;
+    return nearestOpenSchedulerRow(day, row, rows, this.range[0], this.gridMinutes, this.offset);
   }
 
-  /** The slot grid's cursor on the visible days. Without one (or with one on a day no longer
-   *  shown) it starts on the shown day's first slot that a daylight-saving change did not skip. A
-   *  stored cursor keeps its cell while that cell exists and is available; a shorter day range, a
-   *  longer slot or another time zone moves it to the nearest one, so the grid keeps a tab stop. */
-  private slotCursor(days: readonly number[], shown: number, rows: number): { day: number; slot: number; anchor: number } {
-    if (this.cursor && days.includes(this.cursor.day)) {
-      const { day, slot: stored, anchor } = this.cursor;
-      const slot = this.nearestOpenRow(day, Math.min(stored, rows - 1), rows);
-      if (slot === stored && anchor < rows) return this.cursor;
-      return { day, slot, anchor: anchor === stored ? slot : Math.min(anchor, rows - 1) };
-    }
-    const slot = this.nearestOpenRow(shown, 0, rows);
-    return { day: shown, slot, anchor: slot };
+  private slotCursor(days: readonly number[], shown: number, rows: number): SchedulerCursor {
+    return resolveSchedulerSlotCursor(this.cursor, days, shown, rows, this.range[0], this.gridMinutes, this.offset);
   }
 
   private onSlotKeyDown(event: KeyboardEvent, days: readonly number[]): void {
@@ -1240,30 +930,21 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   // ---- pointer -------------------------------------------------------------------------------
 
-  /** Read for every pointer position: the grid and the page may scroll during a drag. */
-  private columnRects(): ColumnRect[] {
+  private columnRects(): SchedulerColumnRect[] {
     return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="day-column"]')]
       .map(column => ({ column, rect: column.getBoundingClientRect() }))
       .filter(({ rect }) => rect.width > 0)
       .map(({ column, rect }) => ({ day: Number(column.dataset['day']), left: rect.left, right: rect.right, top: rect.top, height: rect.height }));
   }
 
-  private pointAt(columns: readonly ColumnRect[], x: number, y: number): { day: number; minute: number } {
-    let best = columns[0]!;
-    for (const column of columns) {
-      if (x >= Math.min(column.left, column.right) && x < Math.max(column.left, column.right)) { best = column; break; }
-      const distance = Math.min(Math.abs(x - column.left), Math.abs(x - column.right));
-      if (distance < Math.min(Math.abs(x - best.left), Math.abs(x - best.right))) best = column;
-    }
-    const [rangeStart, rangeEnd] = this.range;
-    const fraction = best.height > 0 ? (y - best.top) / best.height : 0;
-    return { day: best.day, minute: rangeStart + Math.min(Math.max(fraction, 0), 1) * (rangeEnd - rangeStart) };
+  private pointAt(columns: readonly SchedulerColumnRect[], x: number, y: number): { day: number; minute: number } {
+    return schedulerPointAt(columns, x, y, this.range);
   }
 
   private onPointerDown(event: PointerEvent): void {
     if (!this.editable || event.button !== 0 || this.gesture || this.preview?.grabbed) return;
     const path = event.composedPath();
-    let kind: ChangeKind = 'create';
+    let kind: SchedulerChangeKind = 'create';
     let key: string | undefined;
     let dayElement: HTMLElement | undefined;
     for (const node of path) {
@@ -1292,14 +973,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
   }
 
-  private updateCreatePreview(gesture: Gesture, minute: number): void {
-    const slot = this.slotMinutes;
-    const [rangeStart, rangeEnd] = this.range;
-    const a = Math.floor((gesture.minute - rangeStart) / slot);
-    const b = Math.floor((Math.min(minute, rangeEnd - 1e-6) - rangeStart) / slot);
-    const base = gesture.day * DAY_MS;
-    const start = base + (rangeStart + Math.min(a, b) * slot) * MINUTE_MS;
-    const end = base + Math.min(rangeStart + (Math.max(a, b) + 1) * slot, rangeEnd) * MINUTE_MS;
+  private updateCreatePreview(gesture: SchedulerGesture, minute: number): void {
+    const { start, end } = schedulerCreateSpan(gesture.day, gesture.minute, minute, this.slotMinutes, this.range);
     if (this.preview?.start !== start || this.preview.end !== end) this.preview = { kind: 'create', allDay: false, start, end };
   }
 
@@ -1311,7 +986,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.updateDrag(gesture, event);
   }
 
-  private updateDrag(gesture: Gesture, event: PointerEvent): void {
+  private updateDrag(gesture: SchedulerGesture, event: PointerEvent): void {
     const columns = this.columnRects();
     if (!columns.length) return;
     const point = this.pointAt(columns, event.clientX, event.clientY);
@@ -1390,7 +1065,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     </header>`;
   }
 
-  private eventStyle(item: Item): Record<string, string | undefined> {
+  private eventStyle(item: SchedulerItem): Record<string, string | undefined> {
     const background = item.color ? sanitizeCssColor(item.color) : undefined;
     const explicit = item.textColor ? sanitizeCssColor(item.textColor) : undefined;
     const foreground = explicit ?? (background && !isServer ? this.foregrounds.resolve(background) : undefined);
@@ -1398,7 +1073,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   /** Title and time are the visible name; the day joins it for assistive technology. */
-  private renderEventContent(item: Item, time: string, day: string, resizable: boolean): TemplateResult {
+  private renderEventContent(item: SchedulerItem, time: string, day: string, resizable: boolean): TemplateResult {
     return html`<span part="event-title">${bdi(item.title)}</span> <span part="event-time">${time}</span> <span class="sr-only">${day}</span>${resizable
       ? html`<span part="event-resize-handle" data-resize aria-hidden="true"></span>` : nothing}`;
   }

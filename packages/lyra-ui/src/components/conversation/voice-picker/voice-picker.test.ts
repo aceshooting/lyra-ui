@@ -561,10 +561,34 @@ it('inherits component-scoped gap and radius hooks across both modes and the com
     expect(getComputedStyle(controlRow).gap).to.equal('13px');
     expect(getComputedStyle(control).gap).to.equal('13px');
     expect(getComputedStyle(option).gap).to.equal('13px');
-    for (const rounded of [control, previewButton(picker), listbox(picker), option, optionPreview]) {
+    for (const rounded of [control, previewButton(picker), option, optionPreview]) {
       expect(getComputedStyle(rounded).borderTopLeftRadius).to.equal('17px');
     }
+    // [part="listbox"] is decoupled from --lr-voice-picker-radius and uses --lr-overlay-radius.
+    expect(getComputedStyle(listbox(picker)).borderTopLeftRadius).to.not.equal('17px');
   }
+});
+
+it('rounds only the trigger/combobox when pill is set and reads --lr-overlay-radius on the listbox', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="--lr-overlay-radius: 19px;">
+      <lr-voice-picker pill value="aria" .catalog=${OBJECT_CATALOG}></lr-voice-picker>
+      <lr-voice-picker pill value="aria" allow-custom .catalog=${OBJECT_CATALOG}></lr-voice-picker>
+    </div>
+  `);
+  const [closed, freeText] = Array.from(wrapper.querySelectorAll<LyraVoicePicker>('lr-voice-picker'));
+  closed!.open = true;
+  freeText!.open = true;
+  await Promise.all([closed!.updateComplete, freeText!.updateComplete]);
+
+  const closedTrigger = closed!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  const freeTextCombobox = freeText!.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+  const closedOption = rows(closed!)[0]!;
+
+  expect(parseFloat(getComputedStyle(closedTrigger).borderTopLeftRadius)).to.be.greaterThan(100);
+  expect(parseFloat(getComputedStyle(freeTextCombobox).borderTopLeftRadius)).to.be.greaterThan(100);
+  expect(getComputedStyle(listbox(closed!)).borderTopLeftRadius).to.equal('19px');
+  expect(parseFloat(getComputedStyle(closedOption).borderTopLeftRadius)).to.be.lessThan(100);
 });
 
 it('clicking preview fires cancelable lr-preview-request with the resolved previewUrl', async () => {
@@ -852,3 +876,47 @@ for (const custom of [false, true]) {
     expect(el.hasAttribute('data-invalid')).to.equal(true);
   });
 }
+
+it('ignores trigger keydown, free-text input, and focus in the same task a fieldset disables voice-picker', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(html`
+    <fieldset
+      ><test-voice-picker-disabled-probe></test-voice-picker-disabled-probe
+      ><lr-voice-picker allow-custom .catalog=${CATALOG}></lr-voice-picker
+    ></fieldset>
+  `);
+  const el = fieldset.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+  const probe = fieldset.querySelector<DisabledProbe>('test-voice-picker-disabled-probe')!;
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+  const events: string[] = [];
+  el.addEventListener('lr-input', (event) => events.push(event.detail.value));
+
+  let observedEarly = false;
+  probe.onDisabled = () => {
+    observedEarly = el.matches(':disabled') && !el.effectiveDisabled;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    input.value = 'blocked';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    input.dispatchEvent(new FocusEvent('focus'));
+  };
+  fieldset.disabled = true;
+  probe.onDisabled = undefined;
+  await el.updateComplete;
+
+  expect(observedEarly).to.equal(true);
+  expect(el.open).to.equal(false);
+  expect(events).to.deep.equal([]);
+});
+
+it('normalizes invalid or removed reflected size attribute on lr-voice-picker', async () => {
+  const el = await fixture<LyraVoicePicker>(html`
+    <lr-voice-picker size="bogus" .catalog=${CATALOG}></lr-voice-picker>
+  `);
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  el.size = 'l';
+  await el.updateComplete;
+  el.removeAttribute('size');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+});

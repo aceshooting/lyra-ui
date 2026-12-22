@@ -418,6 +418,27 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
+    button[part~='legend-item']:where(:not(:disabled):not([part~='legend-item-selected'])):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    button[part~='legend-item']:where(:not(:disabled):not([part~='legend-item-selected'])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    button[part~='legend-item-selected']:where(:not(:disabled)):hover,
+    button[part~='legend-item-selected']:where(:not(:disabled)):active {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    button[part~='legend-item-selected']:where(:not(:disabled)):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    button[part~='legend-item-selected']:where(:not(:disabled)):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     button[part~='legend-item-selected'] [part='legend-swatch'] {
       background: HighlightText;
       border-color: Highlight;

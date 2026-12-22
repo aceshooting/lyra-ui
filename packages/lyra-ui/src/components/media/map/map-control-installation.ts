@@ -19,6 +19,7 @@ import { MapSceneConfigurationController } from './map-scene-configuration-contr
 import { loadMapControlRuntime } from './map-feature-loader.js';
 import { MapLayersControl, projectMapLayers } from './map-layers-control.js';
 import type { LyraMapGeolocateDetail, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail } from './map-types.js';
+import type { MapControlIssue, MapHashIssue } from './map-view-state.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 declare module './map-session-context.js' {
@@ -63,7 +64,7 @@ export class MapControlInstallation {
     if (this.session.updating) view.scheduleAfterUpdate(() => { view.sceneControlIssue = this.#pendingSceneControlIssue; }, 'map-scene-control-feedback');
     else view.sceneControlIssue = unavailable;
   }
-  #pendingControlIssue: MapHost['controlIssue'];
+  #pendingControlIssue?: MapControlIssue;
   #pendingControlOutlines: readonly NormalizedMapControlOptions[] = [];
 
   setControlOutlines(outlines: readonly NormalizedMapControlOptions[]): void {
@@ -74,7 +75,7 @@ export class MapControlInstallation {
     else view.controlOutlines = outlines;
   }
 
-  configurationMessage(issue: NonNullable<MapHost['controlIssue'] | MapHost['hashIssue']>): string {
+  configurationMessage(issue: MapControlIssue | MapHashIssue): string {
     const { view } = this.session;
     switch (issue) {
       case 'mapHashConflict': return view.localize('mapHashConflict');
@@ -88,7 +89,7 @@ export class MapControlInstallation {
     }
   }
 
-  setControlIssue(issue: MapHost['controlIssue']): void {
+  setControlIssue(issue: MapControlIssue | undefined): void {
     const { view } = this.session;
     this.#pendingControlIssue = issue;
     if (this.session.updating) view.scheduleAfterUpdate(() => { view.controlIssue = this.#pendingControlIssue; }, 'map-control-feedback');

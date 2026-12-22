@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'በወረፋ ላይ ሰነዶች የሉም',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'ለ{label} ከ{total} ድርጊቶች ውስጥ {count} እየታዩ ነው።',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'ሌላ የፍለጋ ቃል ወይም ማጣሪያዎችን ይሞክሩ።',
   groundingSummaryEvidenceSpan: 'ቁምፊዎች {start}–{end}',
   knowledgeBaseDocumentCount: '{count} በመዝገብ ገብተዋል',

@@ -130,13 +130,14 @@ it('snapshots only string ids and bounds the positions it inspects', async () =>
 });
 
 it('sorts only by documented keys and reports a cleared search term as empty text', async () => {
-  const tagged: LibraryDocument[] = [{ id: 'z', name: 'Zed', tags: ['zeta'] }, { id: 'a', name: 'Ann', tags: ['alpha'] }];
+  const tagged: LibraryDocument[] = [{ id: 'z', name: 'Zed', tags: ['alpha'] }, { id: 'a', name: 'Ann', tags: ['kappa'] }];
   const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library sort-key="tags" search-term="e" .documents=${tagged}></lr-document-library>`);
+  expect(element.sortKey).to.equal('name');
   await waitUntil(() => nameButtons(element).length === 1);
   element.removeAttribute('search-term');
   await element.updateComplete;
   await waitUntil(() => nameButtons(element).length === 2);
-  expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Zed', 'Ann']);
+  expect(nameButtons(element).map((button) => button.textContent!.trim())).to.deep.equal(['Ann', 'Zed']);
   const input = element.shadowRoot!.querySelector<HTMLElement & { value: unknown }>('[part="search"]')!;
   expect(input.value).to.equal('');
   const reported: unknown[] = [];

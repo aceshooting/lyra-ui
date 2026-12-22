@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, focusRingInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { noticeText } from '../../../internal/layout-fragments.styles.js';
@@ -430,5 +430,6 @@ export const styles = css`
       forced-color-adjust: none;
     }
   }
+  ${forcedColorsInteractiveOutline('[part="source-navigator"] button:not([part="search-clear"]):not(:disabled):not([aria-pressed="true"]), [part="source-status"] button:not(:disabled), [part="spatial-control"]:not(:disabled):not([aria-pressed="true"]), [part="spatial-list-item"]:not([aria-pressed="true"]):not([aria-current="true"])')}
   ${forcedColorsPart("[part~='source-row'][aria-pressed='true'], [part='spatial-control'][aria-pressed='true'], [part='spatial-list-item']:is([aria-pressed='true'], [aria-current='true'])")}
 `;

@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Bukak tanggalan',
-  item: 'barang',
   comboboxLoadError: 'Pilihan ora bisa dimuat.',
   comboboxRichContentUnavailable: 'Isi pilihan sing diformat ora kasedhiya. Nampilake label biasa.',
   comboboxSelectedOverflow: '+{n} liyane',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Teks',
   comboboxOverflow: '+{n} liyane — sempitake panelusuran',
   comboboxRequired: 'Pilih salah siji pilihan.',
-  comboboxCreate: 'Gawe {value}',
   comboboxLabel: 'Pilihan gabungan',
   previousMonth: 'Sasi sadurunge',
   nextMonth: 'Sasi sabanjure',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Nilai minimal: {min}.',
   inputMaximum: 'Nilai maksimal: {max}.',
   inputStepMismatch: 'Interval nilai: {step}.',
-  inputPatternMismatch: 'Gunakake format sing dijaluk.',
   inputPatternHint: 'Gunakake format sing dijaluk: {title}',
   showPassword: 'Tampilake sandhi',
   hidePassword: 'Dhelikake sandhi',

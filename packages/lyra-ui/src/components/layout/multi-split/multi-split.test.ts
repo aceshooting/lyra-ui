@@ -1,5 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { fixture, expect, html, elementUpdated, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, elementUpdated, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-multi-split.js';
 import type { LyraMultiSplit } from '../../lr-multi-split.js';
@@ -989,4 +989,143 @@ it("honors a valid pre-set sizes property at connect, without regenerating an eq
   )) as LyraMultiSplit;
   await elementUpdated(el);
   expect(el.sizes).to.deep.equal([30, 70]);
+});
+
+describe('multi-split reflection, drag cancellation, pixel constraints, and collapsePane focus options', () => {
+  it('repairs collapse-state attribute back to effective state for auto and repeated disallowed writes', async () => {
+    const el = await fixture<LyraMultiSplit>(html`
+      <lr-multi-split collapse="start" style="inline-size: 1000px; block-size: 200px">
+        <div>A</div>
+        <div>B</div>
+      </lr-multi-split>
+    `);
+    await elementUpdated(el);
+    expect(el.collapseState).to.equal('wide');
+
+    el.setAttribute('collapse-state', 'auto');
+    await elementUpdated(el);
+    expect(el.collapseState).to.equal('wide');
+    expect(el.getAttribute('collapse-state')).to.equal('wide');
+
+    const disabledCollapse = await fixture<LyraMultiSplit>(html`
+      <lr-multi-split collapse="none" style="inline-size: 1000px; block-size: 200px">
+        <div>A</div>
+        <div>B</div>
+      </lr-multi-split>
+    `);
+    await elementUpdated(disabledCollapse);
+    disabledCollapse.setAttribute('collapse-state', 'rail');
+    await elementUpdated(disabledCollapse);
+    expect(disabledCollapse.getAttribute('collapse-state')).to.equal('wide');
+
+    disabledCollapse.setAttribute('collapse-state', 'rail');
+    await elementUpdated(disabledCollapse);
+    expect(disabledCollapse.collapseState).to.equal('wide');
+    expect(disabledCollapse.getAttribute('collapse-state')).to.equal('wide');
+  });
+
+  it('cancels an active pointer drag when disabled becomes true and does not settle on pointerup', async () => {
+    const storageKey = `test-split-disable-drag-${Math.random()}`;
+    const fullKey = `lr-multi-split:${storageKey}:panels`;
+    localStorage.removeItem(fullKey);
+    const el = await fixture<LyraMultiSplit>(html`
+      <lr-multi-split storage-key=${storageKey} style="inline-size: 500px; block-size: 200px">
+        <div panel-id="a">A</div>
+        <div panel-id="b">B</div>
+      </lr-multi-split>
+    `);
+    await elementUpdated(el);
+    let settled = 0;
+    el.addEventListener('lr-resize-change', () => { settled += 1; });
+
+    const divider = el.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+    pointerDown(divider, 42, 250);
+    pointerMove(42, 300);
+    await elementUpdated(el);
+
+    el.disabled = true;
+    await elementUpdated(el);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 42 }));
+    await elementUpdated(el);
+
+    expect(settled).to.equal(0);
+    expect(localStorage.getItem(fullKey)).to.equal(null);
+  });
+
+  it('computes initial divider ARIA from pixel constraints and re-evaluates maxPx-only constraints on resize', async () => {
+    const el = await fixture<LyraMultiSplit>(html`
+      <lr-multi-split
+        style="inline-size: 500px; block-size: 200px"
+        .panelConstraints=${[{ minPx: 100, maxPx: 200 }, {}]}
+      >
+        <div>A</div>
+        <div>B</div>
+      </lr-multi-split>
+    `);
+    await elementUpdated(el);
+    const divider = el.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+    expect(divider.getAttribute('aria-valuemin')).to.equal('20');
+    expect(divider.getAttribute('aria-valuemax')).to.equal('40');
+
+    const maxOnly = await fixture<LyraMultiSplit>(html`
+      <lr-multi-split
+        style="inline-size: 300px; block-size: 200px"
+        .panelConstraints=${[{ maxPx: 200 }, { maxPx: 200 }]}
+      >
+        <div>A</div>
+        <div>B</div>
+      </lr-multi-split>
+    `);
+    await elementUpdated(maxOnly);
+    const invalidPromise = oneEvent(maxOnly, 'lr-multi-split-constraints-invalid');
+    maxOnly.style.inlineSize = '600px';
+    const invalidEvent = await invalidPromise;
+    expect(invalidEvent.detail.reason).to.equal('maximum-total');
+  });
+
+  it('supports restoreFocus: false and explicit returnFocusTo in collapsePane()', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <button id="launcher" type="button">Menu</button>
+        <input id="destination" aria-label="Destination">
+        <button id="alternate" type="button">Alternate</button>
+        <lr-multi-split
+          collapse="start"
+          for="launcher"
+          float-breakpoint="500"
+          style="inline-size: 320px; block-size: 240px"
+        >
+          <div><button id="inside" type="button">Inside</button></div>
+          <div>Main</div>
+        </lr-multi-split>
+      </div>
+    `);
+    const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    const destination = wrapper.querySelector<HTMLInputElement>('#destination')!;
+    const alternate = wrapper.querySelector<HTMLButtonElement>('#alternate')!;
+    await elementUpdated(split);
+    await waitUntil(() => split.collapseState === 'floating');
+
+    split.expandPane();
+    await elementUpdated(split);
+    expect(split.open).to.equal(true);
+
+    split.collapsePane({ restoreFocus: false });
+    await elementUpdated(split);
+    destination.focus();
+    await nextFrame();
+    await nextFrame();
+    expect(split.open).to.equal(false);
+    expect(document.activeElement?.id).to.equal('destination');
+
+    split.expandPane();
+    await elementUpdated(split);
+    expect(split.open).to.equal(true);
+
+    split.collapsePane({ returnFocusTo: alternate });
+    await elementUpdated(split);
+    await nextFrame();
+    expect(split.open).to.equal(false);
+    expect(document.activeElement?.id).to.equal('alternate');
+  });
 });

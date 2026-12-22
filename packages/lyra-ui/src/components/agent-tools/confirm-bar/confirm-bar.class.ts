@@ -8,7 +8,7 @@ import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderApproveAction, renderDenyAction } from '../approval-action-buttons.js';
-import type { LyraFrame, LyraVariant, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraVariant, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import {
@@ -18,7 +18,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
-import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import type { ButtonAppearance } from '../../forms/button/button.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './confirm-bar.styles.js';
@@ -45,6 +45,8 @@ export type ConfirmBarDecision = ApprovalDecision | null;
  *  a yes/no. Spelled as an `Extract` of the shared union rather than a re-declared literal pair so
  *  the two can never drift apart. */
 export type ConfirmBarVariant = Extract<LyraVariant, 'neutral' | 'danger'>;
+
+const CONFIRM_BAR_VARIANT = literalSetConverter<ConfirmBarVariant>(['neutral', 'danger'], 'neutral');
 
 /**
  * Where the bar hands focus once a decision lands. An element, `null` for "no preference", or a
@@ -317,8 +319,23 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   @property({ attribute: 'approve-appearance', converter: declaredDefaultConverter<ButtonAppearance>('accent') })
   approveAppearance: ButtonAppearance = 'accent';
 
-  /** Token-mapped emphasis for destructive proposals. */
-  @property({ reflect: true }) variant: ConfirmBarVariant = 'neutral';
+  private _variant: ConfirmBarVariant = 'neutral';
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
+  /** Token-mapped emphasis for destructive proposals.
+   *  @default 'neutral' */
+  @property({ reflect: true, converter: CONFIRM_BAR_VARIANT })
+  get variant(): ConfirmBarVariant {
+    return this._variant;
+  }
+  set variant(next: ConfirmBarVariant) {
+    const normalized = CONFIRM_BAR_VARIANT.normalizeReflected(this, 'variant', next);
+    const previous = this._variant;
+    if (previous === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', previous);
+  }
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) collapses the bar from a
@@ -332,8 +349,19 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    * `--lr-confirm-bar-compact-padding`/`-gap`. Everything else -- the event shapes, the
    * focus-to-`[part='status']`-before-unmount contract, `role="group"` and its heading label --
    * is unchanged.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
@@ -341,8 +369,26 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  cell, an `<lr-result-card>` action row) doesn't double it. `plain` wins over the dense `size`
    *  tier when both are set -- there is no padding left to tighten. The Deny/Approve `<lr-button>`s keep
    *  their own border/background either way, so a chrome-less bar still has a visible interactive
-   *  affordance. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  affordance.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('variant', undefined);
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
 
   /** Opt-in focus-on-mount: moves focus into the bar after its own first render, once this
    *  element and (when present) the Deny `<lr-button>` have both completed it. Named after the

@@ -87,6 +87,14 @@ export function editingStyles({ css, activeTint, focusRingOffsetInsetOffset, for
         outline: var(--lr-border-width-medium) solid Highlight;
         outline-offset: calc(-1 * var(--lr-border-width-medium));
       }
+      [part="cell-editor"]:hover:not(:focus-visible) {
+        outline: var(--lr-border-width-thin) solid Highlight;
+        outline-offset: calc(-1 * var(--lr-border-width-thin));
+      }
+      [part="cell-editor"]:active:not(:focus-visible) {
+        outline: var(--lr-border-width-medium) double Highlight;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
     }
 
     ${formControlTouchFontFloor(css`[part="cell-editor"]`)}

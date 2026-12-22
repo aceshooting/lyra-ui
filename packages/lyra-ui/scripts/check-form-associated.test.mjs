@@ -100,27 +100,31 @@ export class LyraFixture extends LyraElement {
 });
 
 check('a direct control with a local label factory may install only internals capture', () => {
-  const source = `
+  for (const specifier of ['./form-control-labels.js', './form-control-label-core.js']) {
+    const source = `
 import { FORM_CONTROL_LABEL_FACTORY } from './lyra-element.js';
-import { installFormControlInternalsCapture } from './form-control-labels.js';
+import { installFormControlInternalsCapture } from '${specifier}';
 installFormControlInternalsCapture();
 export class LyraFixture extends LyraElement {
   static formAssociated = true;
   static [FORM_CONTROL_LABEL_FACTORY] = createFixtureLabelController;
 }
 `;
-  assert.deepEqual(rulesFor(source, { requireLabelSupport: true }), []);
+    assert.deepEqual(rulesFor(source, { requireLabelSupport: true }), [], specifier);
+  }
 });
 
 check('capture-only installation without a local label factory remains incomplete', () => {
-  const source = `
-import { installFormControlInternalsCapture } from './form-control-labels.js';
+  for (const specifier of ['./form-control-labels.js', './form-control-label-core.js']) {
+    const source = `
+import { installFormControlInternalsCapture } from '${specifier}';
 installFormControlInternalsCapture();
 export class LyraFixture extends LyraElement {
   static formAssociated = true;
 }
 `;
-  assert.deepEqual(rulesFor(source, { requireLabelSupport: true }), ['g']);
+    assert.deepEqual(rulesFor(source, { requireLabelSupport: true }), ['g'], specifier);
+  }
 });
 
 check('a shared-mixin control inherits the mixin module label-support installation', () => {

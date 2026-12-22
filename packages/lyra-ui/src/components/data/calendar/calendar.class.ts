@@ -100,13 +100,33 @@ export interface LyraCalendarEventMap {
 }
 const monthStart = (date: Date): Date => localDate(date.getFullYear(), date.getMonth(), 1);
 
-/** The first candidate that parses as an ISO day within `[first, last]`, in canonical form. */
-function firstDayWithin(candidates: readonly string[], first: Date, last: Date): string | undefined {
+/** The first candidate that parses as an ISO day within `[first, last]` (and optional `[min, max]`), in canonical form. */
+function firstDayWithin(
+  candidates: readonly string[],
+  first: Date,
+  last: Date,
+  bounds?: { readonly min?: Date; readonly max?: Date },
+): string | undefined {
   for (const candidate of candidates) {
     const date = parseISO(candidate);
-    if (date && date >= first && date <= last) return formatISO(date);
+    if (!date || date < first || date > last) continue;
+    if (bounds?.min && date < bounds.min) continue;
+    if (bounds?.max && date > bounds.max) continue;
+    return formatISO(date);
   }
   return undefined;
+}
+
+/** First day inside `[first, last]` that also satisfies `[min, max]`, if any. */
+function firstEnabledDay(
+  first: Date,
+  last: Date,
+  bounds: { readonly min?: Date; readonly max?: Date },
+): string | undefined {
+  const start = bounds.min && bounds.min > first ? bounds.min : first;
+  const end = bounds.max && bounds.max < last ? bounds.max : last;
+  if (start > end) return undefined;
+  return formatISO(start);
 }
 
 /** Caps how many event buttons mount inside one day cell of the month grid before the rest
@@ -149,6 +169,7 @@ interface DayCellContext {
   readonly events: ReadonlyMap<string, readonly CanonicalCalendarEvent[]>;
   /** Year-view cells show an event count instead of event buttons. */
   readonly compact: boolean;
+  readonly bounds: { readonly min?: Date; readonly max?: Date };
 }
 
 const canonicalEventSnapshots = new WeakMap<
@@ -365,6 +386,10 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   @property({ attribute: false }) events: readonly CalendarEvent[] = [];
   /** Selected date as an ISO `YYYY-MM-DD` string; empty when no date is selected. Activating a day sets it. */
   @property() value = '';
+  /** Earliest navigable and selectable ISO `YYYY-MM-DD` date. Blank, unparseable, or reversed bounds leave the lower limit unset. */
+  @property({ reflect: true }) min = '';
+  /** Latest navigable and selectable ISO `YYYY-MM-DD` date. Blank, unparseable, or reversed bounds leave the upper limit unset. */
+  @property({ reflect: true }) max = '';
   /** Visible month or year as an ISO day (attribute `view-date`). Defaults to the first day of the current month. */
   @property({ attribute: 'view-date' }) viewDate: string = formatISO(new Date()).slice(0, 7) + '-01';
   /** Displayed Gregorian year, derived from `viewDate`. Setting a year from 0 to 9999 changes
@@ -381,6 +406,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   @property({ attribute: 'without-navigation', type: Boolean, reflect: true }) withoutNavigation = false;
   /** Remove the whole header (navigation buttons and the month or year title), for an application that renders its own. */
   @property({ attribute: 'without-header', type: Boolean, reflect: true }) withoutHeader = false;
+  /** Hides the visible day-of-month number inside each day cell while keeping the full date accessible to assistive technology. */
+  @property({ attribute: 'without-day-number', type: Boolean, reflect: true }) withoutDayNumber = false;
   /** Show numbered week buttons in the month grid. Week one contains January 4. */
   @property({ attribute: 'show-week-numbers', type: Boolean, reflect: true }) showWeekNumbers = false;
   private _view: CalendarView = 'month';
@@ -538,13 +565,30 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private get normalizedFirstDayOfWeek(): number {
     return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
   }
+  private get dateBounds(): { readonly min?: Date; readonly max?: Date } {
+    const min = parseISO(this.min) ?? undefined;
+    const max = parseISO(this.max) ?? undefined;
+    if (min && max && min > max) return {};
+    return { min, max };
+  }
+  private isDateOutOfRange(date: Date, bounds = this.dateBounds): boolean {
+    return (bounds.min !== undefined && date < bounds.min) || (bounds.max !== undefined && date > bounds.max);
+  }
+  private isMonthOutOfRange(month: Date, bounds = this.dateBounds): boolean {
+    const monthEnd = localDate(month.getFullYear(), month.getMonth() + 1, 0);
+    return (bounds.min !== undefined && monthEnd < bounds.min) || (bounds.max !== undefined && month > bounds.max);
+  }
   private changeMonth(delta: number): void {
-    const viewDate = formatISO(addMonths(this.viewStart, delta));
-    if (!viewDate) return;
+    const target = addMonths(this.viewStart, delta);
+    const viewDate = formatISO(target);
+    if (!viewDate || this.isMonthOutOfRange(target)) return;
     this.commitMonth(viewDate);
   }
   private changeYear(delta: number): void {
     const year = this.year + delta;
+    const bounds = this.dateBounds;
+    if (bounds.min && year < bounds.min.getFullYear()) return;
+    if (bounds.max && year > bounds.max.getFullYear()) return;
     const viewDate = formatISO(localDate(year, this.viewStart.getMonth(), 1));
     if (!viewDate) return;
     this.viewDate = viewDate;
@@ -555,10 +599,12 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
 
   private selectMonth(month: Date): void {
     const viewDate = formatISO(month);
-    if (!viewDate) return;
+    const bounds = this.dateBounds;
+    if (!viewDate || this.isMonthOutOfRange(month, bounds)) return;
     const retainsFocus = captureFocusContinuity(this);
-    this.focusedDate = firstDayWithin([this.focusedDate, this.value], month,
-      localDate(month.getFullYear(), month.getMonth() + 1, 0)) ?? viewDate;
+    const monthEnd = localDate(month.getFullYear(), month.getMonth() + 1, 0);
+    this.focusedDate = firstDayWithin([this.focusedDate, this.value], month, monthEnd, bounds) ??
+      firstEnabledDay(month, monthEnd, bounds) ?? viewDate;
     this.view = 'month';
     this.commitMonth(viewDate);
     if (this.view === 'month' && this.viewDate === viewDate) this.emit('lr-month-select', { viewDate });
@@ -572,7 +618,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     this.emit('lr-month-change', { viewDate });
     this.announcements.announcePolite(dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' }).format(this.viewStart));
   }
-  private selectDate(date: string): void { if (!date) return; this.value = date; this.focusedDate = date; this.emit('lr-date-select', { date }); }
+  private selectDate(date: string): void {
+    const parsed = parseISO(date);
+    if (!parsed || this.isDateOutOfRange(parsed)) return;
+    const canonical = formatISO(parsed);
+    if (!canonical) return;
+    this.value = canonical;
+    this.focusedDate = canonical;
+    this.emit('lr-date-select', { date: canonical });
+  }
   /** Invalid rows are omitted; all later rendering uses the descriptor-safe projection. */
   private get effectiveEvents(): readonly CanonicalCalendarEvent[] {
     return canonicalCalendarEvents(this.events);
@@ -631,9 +685,13 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }
     event.preventDefault();
     const overview = this.view === 'year';
-    next = overview
-      ? clampDate(next, localDate(year), localDate(year, 11, 31))
-      : clampDate(next, localDate(0), localDate(9999, 11, 31));
+    const bounds = this.dateBounds;
+    const baseMin = overview ? localDate(year) : localDate(0);
+    const baseMax = overview ? localDate(year, 11, 31) : localDate(9999, 11, 31);
+    const effectiveMin = bounds.min && bounds.min > baseMin ? bounds.min : baseMin;
+    const effectiveMax = bounds.max && bounds.max < baseMax ? bounds.max : baseMax;
+    if (effectiveMin > effectiveMax) return;
+    next = clampDate(next, effectiveMin, effectiveMax);
     const retainsFocus = captureFocusContinuity(this);
     if (!overview) {
       const [gridFirst, gridLast] = this.gridBounds(this.weeks());
@@ -741,28 +799,37 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const monthFormat = dateTimeFormat(this.effectiveLocale, { month: 'long' });
     const monthNameFormat = dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' });
     const selected = this.selectedIso;
+    const bounds = this.dateBounds;
+    const yearStart = localDate(year);
+    const yearEnd = localDate(year, 11, 31);
     const cell: DayCellContext = {
       today,
-      anchor: firstDayWithin([this.focusedDate, selected, today, formatISO(this.viewStart)], localDate(year), localDate(year, 11, 31)),
+      anchor: firstDayWithin([this.focusedDate, selected, today, formatISO(this.viewStart)], yearStart, yearEnd, bounds) ??
+        firstEnabledDay(yearStart, yearEnd, bounds) ??
+        firstDayWithin([this.focusedDate, selected, today, formatISO(this.viewStart)], yearStart, yearEnd),
       selected,
       labels: this.dayLabels(),
       formatNumber: getNumberFormat(this.effectiveLocale),
       events: this.cachedBuckets(this.effectiveEvents),
       compact: true,
+      bounds,
     };
     const grids = this.yearGrid(year, fdow);
     const inputLimit = this.inputLimitMessage();
     const monthEvents = this.monthContent ? this.eventsByMonth(year) : undefined;
     const valueMonth = selected.slice(0, 7);
     const todayMonth = today.slice(0, 7);
+    const canGoBack = year > 0 && (!bounds.min || year - 1 >= bounds.min.getFullYear());
+    const canGoForward = year < 9999 && (!bounds.max || year + 1 <= bounds.max.getFullYear());
 
     return html`<section aria-label=${label} data-clock-month=${formatISO(this.viewStart)} data-clock-day=${today}>
       ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
-      ${this.renderHeader(title, year > 0, year < 9999)}
+      ${this.renderHeader(title, canGoBack, canGoForward)}
       <div part="year">
         ${Array.from({ length: 12 }, (_, index) => {
           const month = localDate(year, index, 1);
           const monthName = monthNameFormat.format(month);
+          const monthDisabled = this.isMonthOutOfRange(month, bounds);
           const weeks = grids[index]!;
           const monthIso = formatISO(month);
           const content = monthEvents ? this.renderMonthContent(month, Object.freeze({
@@ -774,7 +841,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
           })) : undefined;
           const contentId = `month-content-${index}`;
           return html`<div part="year-month">
-            <button type="button" part="month-select" aria-label=${this.localize('calendarOpenMonth', undefined, { month: monthName })}
+            <button type="button" part="month-select" ?disabled=${monthDisabled} aria-label=${this.localize('calendarOpenMonth', undefined, { month: monthName })}
               aria-describedby=${content === undefined ? nothing : contentId}
               @click=${() => this.selectMonth(month)}>${monthFormat.format(month)}</button>
             ${content === undefined ? nothing : html`<div part="month-content" id=${contentId}>${content}</div>`}
@@ -801,6 +868,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const outside = date.getMonth() !== month;
     const current = dateIso === cell.today;
     const selected = dateIso === cell.selected;
+    const outOfRange = this.isDateOutOfRange(date, cell.bounds);
     const context = this.dayContent || this.dayParts ? Object.freeze({
       date: dateIso,
       outside,
@@ -814,10 +882,11 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const [dayNumber, fullDate] = cell.labels(date, dateIso);
     return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)}
       data-today=${String(current)} data-selected=${String(selected)} aria-selected=${String(selected)}
-      aria-current=${current ? 'date' : nothing} tabindex=${dateIso === cell.anchor ? '0' : '-1'}
-      @click=${(event: MouseEvent) => this.onDayClick(event, dateIso)}
-      @keydown=${(event: KeyboardEvent) => { if (event.target === event.currentTarget) this.onDayKeyDown(event, date); }}>
-      <span part="date">${dayNumber}</span>
+      aria-disabled=${outOfRange ? 'true' : nothing}
+      aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}
+      @click=${outOfRange ? nothing : (event: MouseEvent) => this.onDayClick(event, dateIso)}
+      @keydown=${outOfRange ? nothing : (event: KeyboardEvent) => { if (event.target === event.currentTarget) this.onDayKeyDown(event, date); }}>
+      ${this.withoutDayNumber ? nothing : html`<span part="date">${dayNumber}</span>`}
       <span class="sr-only">${fullDate}</span>
       ${dayContent === undefined ? nothing : html`<div part="day-content">${dayContent}</div>`}
       ${cell.compact
@@ -849,8 +918,11 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const monthTitle = dateTimeFormat(this.effectiveLocale, { month: 'long', year: 'numeric' }).format(start);
     const agendaDateFmt = dateTimeFormat(this.effectiveLocale, { dateStyle: 'medium' });
     const events = this.effectiveEvents;
-    const canGoBack = Boolean(formatISO(addMonths(start, -1)));
-    const canGoForward = Boolean(formatISO(addMonths(start, 1)));
+    const bounds = this.dateBounds;
+    const prevMonth = addMonths(start, -1);
+    const nextMonth = addMonths(start, 1);
+    const canGoBack = Boolean(formatISO(prevMonth)) && !this.isMonthOutOfRange(prevMonth, bounds);
+    const canGoForward = Boolean(formatISO(nextMonth)) && !this.isMonthOutOfRange(nextMonth, bounds);
     const monthPrefix = formatISO(start).slice(0, 7);
     const agenda = this.view === 'agenda'
       ? this.agendaEvents(events, monthPrefix)
@@ -859,18 +931,22 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const renderedAgenda = agenda.slice(0, MAX_AGENDA_EVENTS);
     const agendaKeys = occurrenceKeys(renderedAgenda, calendarEventKey);
     // The roving tab stop is the first of focusedDate, value and today inside the visible 6-week
-    // grid; any of them can lie outside it (after navigating months), and the first day of the
-    // displayed month keeps exactly one cell tabbable when none is visible.
+    // grid; any of them can lie outside it (after navigating months), and the first enabled day of
+    // the displayed month keeps one cell tabbable when none is visible.
     const selected = this.selectedIso;
     const [gridFirst, gridLast] = this.gridBounds(weeks);
     const cell: DayCellContext | undefined = this.view === 'month' ? {
       today,
-      anchor: firstDayWithin([this.focusedDate, selected, today], gridFirst, gridLast) ?? formatISO(start),
+      anchor: firstDayWithin([this.focusedDate, selected, today], gridFirst, gridLast, bounds) ??
+        firstEnabledDay(start, localDate(start.getFullYear(), start.getMonth() + 1, 0), bounds) ??
+        firstEnabledDay(gridFirst, gridLast, bounds) ??
+        formatISO(start),
       selected,
       labels: this.dayLabels(),
       formatNumber: getNumberFormat(this.effectiveLocale),
       events: this.cachedBuckets(events),
       compact: false,
+      bounds,
     } : undefined;
     const inputLimit = this.inputLimitMessage();
     return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}

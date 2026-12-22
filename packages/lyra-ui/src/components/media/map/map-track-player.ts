@@ -1,11 +1,16 @@
 import { html, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
-import { isSliderKey } from '../../../internal/numbers.js';
+import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
-import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
+import {
+  preserveRangeKeyboardShortcut,
+  resolveTimeRangeKeyboardTarget,
+} from '../../../internal/range-keyboard-shortcut.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { isFiniteCoordinate, readPeerCamera } from './map-fit.js';
 import {
   admitPlaybackTrack,
   createTrackPlayback,
@@ -24,7 +29,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly playback: MapTrackPlayer; }
 }
 
-type Session = Pick<MapServices, 'model' | 'view'>;
+type Session = Pick<MapServices, 'map' | 'model' | 'updating' | 'view'>;
 
 export class MapTrackPlayer {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -74,7 +79,7 @@ export class MapTrackPlayer {
         this.trackHead = trackPosition(points, detail, reduced);
         this.#trackIndex = detail.index;
         this.paintTrack();
-        view.followTrackHead();
+        this.followTrackHead();
       }
       if (!host.isConnected || this.points !== points) return;
       this.#trackTime = detail.time;
@@ -83,6 +88,27 @@ export class MapTrackPlayer {
       if (ended && host.isConnected && this.points === points) view.emit('lr-map-playback-ended', detail);
     }, host.ownerDocument.defaultView);
     this.player.start();
+  }
+
+  followTrackHead(): void {
+    const host = this.host;
+    const { view } = this.session;
+    if (!host.playbackFollow || !this.trackHead || !host.isConnected) return;
+    // Native camera events synchronously reflect center and zoom onto the host.
+    if (this.session.updating) {
+      view.scheduleAfterUpdate(() => this.followTrackHead(), 'map-playback-camera');
+      return;
+    }
+    let zoom = host.playbackFollowZoom;
+    if (!isFiniteCoordinate(zoom) && isFiniteCoordinate(host.playbackFollowMinZoom)) {
+      const camera = this.session.map ? readPeerCamera(this.session.map) : undefined;
+      if ((camera?.zoom ?? view.safeZoom) < host.playbackFollowMinZoom) zoom = host.playbackFollowMinZoom;
+    }
+    const options = { center: this.trackHead, zoom };
+    const duration = finiteRange(host.playbackFollowDuration, 0, 0, 1_000);
+    // The shared camera path turns ease requests into jumps under reduced motion.
+    if (duration > 0) host.easeTo({ ...options, duration });
+    else host.jumpTo(options);
   }
 
   /** Scrubber keys are pinned in script: `step="any"` leaves native arrow steps engine-defined, and
@@ -97,19 +123,29 @@ export class MapTrackPlayer {
     const span = (this.points.at(-1)?.time ?? first) - first;
     if (!(span > 0) || this.session.view.interactionBlocked) return;
     const current = Math.min(span, Math.max(0, this.#trackTime - first));
-    const step = span / 100, page = span / 10, forward = this.session.view.effectiveDirection === 'rtl' ? -1 : 1;
-    let target: number;
+    const forward = this.session.view.effectiveDirection === 'rtl' ? -1 : 1;
+    let action: number | 'min' | 'max' | undefined;
     switch (event.key) {
-      case 'ArrowRight': target = current + forward * step; break;
-      case 'ArrowLeft': target = current - forward * step; break;
-      case 'ArrowUp': target = current + step; break;
-      case 'ArrowDown': target = current - step; break;
-      case 'PageUp': target = current + page; break;
-      case 'PageDown': target = current - page; break;
-      case 'Home': target = 0; break;
-      case 'End': target = span; break;
+      case 'ArrowRight': action = forward; break;
+      case 'ArrowLeft': action = -forward; break;
+      case 'ArrowUp': action = 1; break;
+      case 'ArrowDown': action = -1; break;
+      case 'PageUp': action = 10; break;
+      case 'PageDown': action = -10; break;
+      case 'Home': action = 'min'; break;
+      case 'End': action = 'max'; break;
       default: return;
     }
+    const target = resolveTimeRangeKeyboardTarget({
+      action,
+      current,
+      lo: 0,
+      hi: span,
+      reachableMin: 0,
+      reachableMax: span,
+      step: 0,
+    });
+    if (target === undefined) return;
     event.preventDefault();
     this.host.seekTrack(first + Math.min(span, Math.max(0, target)));
   };
@@ -132,9 +168,12 @@ export class MapTrackPlayer {
         ${playing ? pauseIcon() : playIcon()}
       </button>
       <input part="playback-position" type="range" min="0" max=${duration} step="any"
-        .value=${String(elapsed)} aria-label=${view.localize('playbackPosition')} aria-valuetext=${timeLabel}
+        .value=${live(String(elapsed))} aria-label=${view.localize('playbackPosition')} aria-valuetext=${timeLabel}
         ?disabled=${disabled} @keydown=${this.#onPlaybackPositionKeyDown}
-        @input=${(event: Event) => { host.seekTrack((this.points[0]?.time ?? 0) + (event.currentTarget as HTMLInputElement).valueAsNumber); }}>
+        @input=${(event: Event) => {
+          host.seekTrack((this.points[0]?.time ?? 0) + (event.currentTarget as HTMLInputElement).valueAsNumber);
+          host.requestUpdate('trackUiRevision', null);
+        }}>
       <span part="playback-time" aria-hidden="true">${timeLabel}</span>
       <select part="playback-rate" aria-label=${view.localize('avPlayerPlaybackRate')} ?disabled=${disabled}
         @change=${(event: Event) => { host.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>

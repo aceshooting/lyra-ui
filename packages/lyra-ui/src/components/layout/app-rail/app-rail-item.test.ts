@@ -4,6 +4,8 @@ import '../../lr-app-rail.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import type { LyraAppRail } from '../../lr-app-rail.js';
 
 if (!customElements.get('app-rail-icon-forwarder')) {
   customElements.define(
@@ -463,4 +465,67 @@ it('does not claim focus for a child removed long before the last one', async ()
   await waitUntil(() => el.shadowRoot!.querySelector('[part="toggle"]') === null);
   await el.updateComplete;
   expect(document.activeElement === document.body).to.equal(true);
+});
+
+it('repairs focus to the rail fallback when collapsing a disabled parent item programmatically', async () => {
+  const rail = await fixture<LyraAppRail>(html`
+    <lr-app-rail force-mode="full">
+      <lr-app-rail-item id="parent" disabled expanded href="/p">
+        Parent
+        <lr-app-rail-item slot="children" id="child" href="/c">Child</lr-app-rail-item>
+      </lr-app-rail-item>
+    </lr-app-rail>
+  `);
+  const parent = rail.querySelector<LyraAppRailItem>('#parent')!;
+  const child = rail.querySelector<LyraAppRailItem>('#child')!;
+  await Promise.all([rail.updateComplete, parent.updateComplete, child.updateComplete]);
+  child.focus();
+  expect(document.activeElement === child).to.equal(true);
+
+  parent.expanded = false;
+  await parent.updateComplete;
+  const railBase = rail.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(rail.shadowRoot!.activeElement === railBase).to.equal(true);
+  expect(document.activeElement === document.body).to.equal(false);
+});
+
+it('anchors the icon-only tooltip inward when the owning rail has placement="end" and reacts live', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div style="inline-size: 400px; margin-inline: auto; display: flex; justify-content: flex-end;">
+      <lr-app-rail placement="end" force-mode="icon-only">
+        <lr-app-rail-item id="item" tooltip href="/settings">
+          <span slot="start" aria-hidden="true">S</span>Settings
+        </lr-app-rail-item>
+      </lr-app-rail>
+    </div>
+  `);
+  const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+  const item = wrapper.querySelector<LyraAppRailItem>('#item')!;
+  await Promise.all([rail.updateComplete, item.updateComplete]);
+  const base = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await focusByKeyboard(base);
+  await waitUntil(() => item.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]') !== null);
+  const tooltip = item.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+  await waitUntil(() => tooltip.getBoundingClientRect().right <= base.getBoundingClientRect().left + 1);
+  expect(tooltip.getBoundingClientRect().right).to.be.at.most(base.getBoundingClientRect().left + 1);
+
+  rail.placement = 'start';
+  await Promise.all([rail.updateComplete, item.updateComplete]);
+  await waitUntil(() => tooltip.getBoundingClientRect().left >= base.getBoundingClientRect().right - 1);
+  expect(tooltip.getBoundingClientRect().left).to.be.at.least(base.getBoundingClientRect().right - 1);
+});
+
+it('paints a forced-colors hover outline on non-current items', async () => {
+  const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item href="/inbox">Inbox</lr-app-rail-item>`);
+  await item.updateComplete;
+  const base = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  try {
+    await setForcedColors('active');
+    await resetMouse();
+    await hoverUntilMatched(base, 'app-rail item hover');
+    expect(getComputedStyle(base).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

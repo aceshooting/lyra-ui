@@ -972,3 +972,50 @@ it('relabels only the two affected markers when keyboard focus moves', async () 
   expect(el.shadowRoot!.querySelector('[tabindex="0"]')?.getAttribute('data-index')).to.equal('1');
   expect(calls).to.be.at.most(2);
 });
+
+it('gives SVG point-hit and collapsed bin-hit targets non-zero spans and near-zero painted opacity for WebKit hit-testing', async () => {
+  const el = await fixture<LyraEmbeddingExplorer>(html`
+    <lr-embedding-explorer .points=${[{ id: 'p1', x: 0, y: 0 }]}></lr-embedding-explorer>
+  `);
+  await el.updateComplete;
+  const hitLine = el.shadowRoot!.querySelector<SVGLineElement>('.point-hit')!;
+  expect(Number(hitLine.getAttribute('x1'))).to.not.equal(Number(hitLine.getAttribute('x2')));
+  const hitStyle = getComputedStyle(hitLine);
+  expect(hitStyle.stroke).to.not.equal('none');
+  expect(hitStyle.stroke).to.not.equal('rgba(0, 0, 0, 0)');
+  expect(Number(hitStyle.strokeOpacity)).to.be.closeTo(0.001, 0.0005);
+
+  const collapsed = await fixture<LyraEmbeddingExplorer>(html`
+    <lr-embedding-explorer .source=${{
+      revision: 'collapsed-bin',
+      count: 5,
+      bounds: { minX: 5, maxX: 5, minY: 5, maxY: 5 },
+      query: () => ({
+        matchedCount: 5,
+        bins: [{ bounds: { minX: 5, maxX: 5, minY: 5, maxY: 5 }, count: 5 }],
+        points: [],
+      }),
+      getPoint: () => null,
+    }}></lr-embedding-explorer>
+  `);
+  await waitUntil(() => collapsed.shadowRoot!.querySelector('.bin-hit') !== null);
+  const collapsedLine = collapsed.shadowRoot!.querySelector<SVGLineElement>('.bin-hit')!;
+  expect(Number(collapsedLine.getAttribute('x1'))).to.not.equal(Number(collapsedLine.getAttribute('x2')));
+
+  const area = await fixture<LyraEmbeddingExplorer>(html`
+    <lr-embedding-explorer .source=${{
+      revision: 'area-bin',
+      count: 5,
+      bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 },
+      query: () => ({
+        matchedCount: 5,
+        bins: [{ bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 }, count: 5 }],
+        points: [],
+      }),
+      getPoint: () => null,
+    }}></lr-embedding-explorer>
+  `);
+  await waitUntil(() => area.shadowRoot!.querySelector('.bin-hit') !== null);
+  const areaLine = area.shadowRoot!.querySelector<SVGLineElement>('.bin-hit')!;
+  expect(Number(getComputedStyle(areaLine).strokeOpacity)).to.be.closeTo(0.001, 0.0005);
+});

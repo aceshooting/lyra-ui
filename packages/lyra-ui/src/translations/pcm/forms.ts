@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Open di calendar',
-  item: 'thing',
   comboboxLoadError: 'E no fit load di options.',
   comboboxRichContentUnavailable: 'Di option content wey dem format no dey available. We dey show plain label.',
   comboboxSelectedOverflow: '+{n} still dey',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Text',
   comboboxOverflow: '+{n} more — make your search clear well',
   comboboxRequired: 'Abeg select one option.',
-  comboboxCreate: 'Make {value}',
   comboboxLabel: 'Combobox',
   previousMonth: 'Di month before',
   nextMonth: 'Di next month',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Smallest value: {min}.',
   inputMaximum: 'Biggest value: {max}.',
   inputStepMismatch: 'How much each step dey add: {step}.',
-  inputPatternMismatch: 'Use di format wey dem ask for.',
   inputPatternHint: 'Use di format wey dem ask for: {title}',
   showPassword: 'Show di password',
   hidePassword: 'Hide di password',

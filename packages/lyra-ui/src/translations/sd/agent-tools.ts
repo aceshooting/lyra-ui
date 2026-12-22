@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'تعاملي ايپ',
   mcpAppUnavailable: 'هي تعاملي ايپ لوڊ نه ٿي سگهي.',
   mcpAppLoading: 'تعاملي ايپ لوڊ ٿي رهي آهي…',
-  taskListLabel: 'ڪم',
   taskListCompletedOfTotal: '{total} مان {completed} مڪمل',
   taskListStepStartedAnnounce: 'مرحلو شروع ٿيو: {label}',
   taskListStepCompletedAnnounce: 'مرحلو مڪمل ٿيو: {label}',

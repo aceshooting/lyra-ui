@@ -38,8 +38,11 @@ entry registers each panel the first time the workspace has data for it.
 For a text transcript with a bounded bundle, import this alternative once in the application:
 
 ```ts
-import '@aceshooting/lyra-ui/components/conversation/agent-workspace/agent-workspace-core-register.js';
+import '@aceshooting/lyra-ui/components/lr-agent-workspace-core.js';
 ```
+
+(Also available at
+`components/conversation/agent-workspace/agent-workspace-core-register.js`.)
 
 It registers the same `lr-agent-workspace` tag, with the same message identities, 500-message
 window, slots, composer and lazy details panels. The built-in transcript renders each ordered text
@@ -140,7 +143,10 @@ Citation; truncated?: boolean; omittedTokens?: number; redactions?: ContextInspe
 **Events:**
 
 - `lr-input` (`detail: { value: string }`) / `lr-submit` (`detail: { value: string }`) / `lr-stop`
-  (`detail: null`) — forwarded from the built-in composer.
+  (`detail: null`) — forwarded from the built-in composer. `lr-input` events emitted by controls
+  slotted into `header-actions` are contained at the `header-actions` wrapper so they do not collide
+  with a host's composer `lr-input` listener (listeners attached directly to the slotted control
+  still observe them).
 - `lr-message-retry` (`detail: { messageId: string }`) — a data-driven message's retry action.
 - `lr-follow-change` (`detail: { following: boolean }`) — forwarded from the transcript viewport.
 - `lr-retrieval-select` (`detail: RetrievalResultsSelectDetail` = `{ chunkIds: string[]; chunks:

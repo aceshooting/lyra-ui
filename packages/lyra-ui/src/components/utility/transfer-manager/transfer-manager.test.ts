@@ -473,4 +473,16 @@ describe('lr-transfer-manager', () => {
     await el.updateComplete;
     expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
   });
+
+  it('honours --lr-transfer-manager-z-index for floating placement', async () => {
+    const el = await fixture<LyraTransferManager>(html`
+      <lr-transfer-manager
+        placement="floating"
+        style="--lr-transfer-manager-z-index: 4321"
+        .transfers=${[{ id: 'z1', name: 'a.bin', status: 'active', bytesDone: 1, bytesTotal: 2 }]}
+      ></lr-transfer-manager>
+    `);
+    await el.updateComplete;
+    expect(getComputedStyle(el).zIndex).to.equal('4321');
+  });
 });

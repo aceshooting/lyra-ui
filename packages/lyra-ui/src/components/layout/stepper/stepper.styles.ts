@@ -218,4 +218,14 @@ export const styles = css`
     flex: 1 1 0;
   }
   ${forcedColorsPart('[part="step"][aria-current="step"]')}
+  @media (forced-colors: active) {
+    :host(:where(:not([orientation="vertical"]))) [part="step"][aria-current="step"]:focus-visible,
+    :host(:where([data-effective-orientation="horizontal"])) [part="step"][aria-current="step"]:focus-visible {
+      outline-color: HighlightText;
+    }
+    [part="step"][aria-disabled="true"] {
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

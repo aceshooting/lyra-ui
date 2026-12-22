@@ -401,4 +401,19 @@ describe('lr-html-viewer source supersession and passive slots', () => {
     expect(content.textContent).to.contain('Fallback');
     expect(viewer.shadowRoot!.querySelectorAll('slot').length).to.equal(0);
   });
+
+  it('keeps links passive by default and routes captured external links through cancelable lr-link-activate when links="event"', async () => {
+    window.fetch = (() => Promise.resolve(new Response('<p><a href="https://example.org/page">Read</a></p>'))) as typeof fetch;
+    const viewer = await fixture<LyraHtmlViewer>(html`<lr-html-viewer src="https://example.test/links.html"></lr-html-viewer>`);
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"]') !== null);
+    expect(viewer.links).to.equal('off');
+    expect(viewer.shadowRoot!.querySelectorAll('[part="html"] a').length).to.equal(0);
+
+    viewer.links = 'event';
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"] a') !== null);
+    const activated: string[] = [];
+    viewer.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
+    viewer.shadowRoot!.querySelector<HTMLAnchorElement>('[part="html"] a')!.click();
+    expect(activated).to.deep.equal(['https://example.org/page']);
+  });
 });

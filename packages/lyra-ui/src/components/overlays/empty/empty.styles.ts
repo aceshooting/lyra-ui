@@ -77,9 +77,9 @@ export const styles = css`
     font-size: var(--lr-empty-compact-font-size, var(--lr-empty-heading-font-size));
   }
   [part='description'] {
-    max-inline-size: 100%;
+    max-inline-size: var(--lr-empty-description-max-inline-size, 100%);
     overflow-wrap: anywhere;
-    font-size: var(--lr-font-size-md-sm);
+    font-size: var(--lr-empty-description-font-size, var(--lr-font-size-md-sm));
     color: var(--lr-empty-description-color, var(--lr-color-text-quiet));
     margin: 0;
   }

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'インタラクティブアプリ',
   mcpAppUnavailable: 'このインタラクティブアプリを読み込めませんでした。',
   mcpAppLoading: 'インタラクティブアプリを読み込み中…',
-  taskListLabel: 'タスク',
   taskListCompletedOfTotal: '{total} 件中 {completed} 件完了',
   taskListStepStartedAnnounce: 'ステップを開始しました：{label}',
   taskListStepCompletedAnnounce: 'ステップが完了しました：{label}',

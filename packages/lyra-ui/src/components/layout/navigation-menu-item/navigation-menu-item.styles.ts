@@ -6,6 +6,7 @@ import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.sty
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { activeFill, focusRingShorthand, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -14,6 +15,7 @@ export const styles = css`
   }
 
   [part~='base'] {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -62,6 +64,23 @@ export const styles = css`
   [part~='base-current'] {
     color: var(--lr-navigation-menu-item-current-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
     font-weight: var(--lr-navigation-menu-item-current-font-weight, var(--lr-font-weight-semibold));
+  }
+  [part~='base-current']::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-block-end: 0;
+    inset-inline: var(--lr-navigation-menu-item-current-indicator-inset, var(--lr-space-s));
+    block-size: var(--lr-navigation-menu-item-current-indicator-size, var(--lr-border-width-thick));
+    border-radius: var(--lr-navigation-menu-item-current-indicator-radius, var(--lr-radius-pill));
+    background: var(--lr-navigation-menu-item-current-indicator-color, currentColor);
+  }
+  [part~='base-current']:where([data-layout='stacked'])::after {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    inset-block: var(--lr-navigation-menu-item-current-indicator-inset, var(--lr-space-xs));
+    inline-size: var(--lr-navigation-menu-item-current-indicator-size, var(--lr-border-width-thick));
+    block-size: auto;
   }
 
   /* The open fill resolves once into a private so hover and press can mix from it. */
@@ -207,12 +226,17 @@ export const styles = css`
       text-decoration: underline;
     }
 
+    [part~='base-current']::after {
+      background: Highlight;
+    }
+
     /* The open fill is forced away; keep the open trigger distinct without displacing a focus ring. */
     [part~='base-open']:where(:not(:focus-visible)) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
+  ${forcedColorsInteractiveOutline('[part~="base"]')}
 
   ${glassScrollLayerStyles}
   ${glassIndependentRootStyles}

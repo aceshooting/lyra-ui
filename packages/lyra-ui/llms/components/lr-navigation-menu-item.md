@@ -9,6 +9,6 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 22 custom properties — see `lr-navigation-menu.md`
+- **Themeable via** 8 parts, 26 custom properties — see `lr-navigation-menu.md`
 - **Documented with** `lr-navigation-menu`: see [lr-navigation-menu.md](./lr-navigation-menu.md).
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`

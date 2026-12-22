@@ -4,7 +4,9 @@ import {
   LyraElement,
   type LyraEventMap,
 } from '../../../internal/lyra-element.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import {
+  appearanceConverter,
   normalizeSize,
   optionalSizeConverter,
   type LyraAppearance,
@@ -30,6 +32,9 @@ export type BadgeAppearance = LyraAppearance;
 /** Opt-in attention-seeking animation. Every value other than `none` stops outright under
  *  `prefers-reduced-motion: reduce`. */
 export type BadgeAttention = 'none' | 'pulse' | 'bounce';
+
+const BADGE_APPEARANCE = appearanceConverter('filled-outlined');
+const BADGE_ATTENTION = literalSetConverter<BadgeAttention>(['none', 'pulse', 'bounce'], 'none');
 
 /**
  * `<lr-badge>` — a compact status label.
@@ -139,19 +144,44 @@ export class LyraBadge<
 
   /** Visual density on the shared `2xs`–`xl` ladder. `m` preserves the original badge
    * dimensions. Valid `small`/`medium`/`large` values round-trip exactly. */
+  // reflected-converter-exempt: unsupported writes remain observable on size while rendering normalizes via data-effective-size
   @property({ reflect: true }) size: BadgeSize = 'm';
+
+  private _appearance: BadgeAppearance = 'filled-outlined';
 
   /** How much of the `variant` palette is spent on fill, border, and text. The default
    *  (`filled-outlined`: quiet tint, loud border, loud text) reproduces the badge's original
    *  treatment. */
-  @property({ reflect: true }) appearance: BadgeAppearance = 'filled-outlined';
+  @property({ reflect: true, converter: BADGE_APPEARANCE })
+  get appearance(): BadgeAppearance {
+    return this._appearance;
+  }
+  set appearance(next: BadgeAppearance) {
+    const normalized = BADGE_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
 
   /** Draws fully-rounded ends instead of the default rounded rectangle. */
   @property({ type: Boolean, reflect: true }) pill = false;
 
+  private _attention: BadgeAttention = 'none';
+
   /** Opt-in attention-seeking animation. An explicit `'none'` suppresses the `pulse` shorthand.
    *  Stops entirely under `prefers-reduced-motion: reduce`. */
-  @property({ reflect: true, useDefault: true }) attention: BadgeAttention = 'none';
+  @property({ reflect: true, useDefault: true, converter: BADGE_ATTENTION })
+  get attention(): BadgeAttention {
+    return this._attention;
+  }
+  set attention(next: BadgeAttention) {
+    const normalized = BADGE_ATTENTION.normalizeReflected(this, 'attention', next);
+    const old = this._attention;
+    if (old === normalized) return;
+    this._attention = normalized;
+    this.requestUpdate('attention', old);
+  }
 
   /** Lets a long label wrap onto several lines instead of truncating with an ellipsis. */
   @property({ type: Boolean, reflect: true }) wrap = false;

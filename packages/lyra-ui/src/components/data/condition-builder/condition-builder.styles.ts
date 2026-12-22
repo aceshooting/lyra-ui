@@ -53,12 +53,50 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  [part='remove-button'] {
+  [part='remove-button'],
+  [part='remove-group-button'] {
     flex: 0 0 auto;
   }
 
-  [part='add-button'] {
+  [part='actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+
+  [part='add-button'],
+  [part='add-group-button'] {
     align-self: flex-start;
+  }
+
+  [part='groups'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-s);
+    min-inline-size: 0;
+  }
+
+  [part='group'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-s);
+    min-inline-size: 0;
+    padding: var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-border-strong);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface-raised);
+  }
+
+  [part='group-header'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
   }
 
   [part='empty'] {
@@ -82,6 +120,16 @@ export const styles = css`
     }
     [part='remove-button'] {
       align-self: flex-end;
+    }
+    [part='group'] {
+      padding: var(--lr-space-xs);
+    }
+  }
+
+  @media (forced-colors: active) {
+    [part='group'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+      border-inline-start-width: var(--lr-border-width-thick);
     }
   }
 `;

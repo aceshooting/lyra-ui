@@ -31,6 +31,9 @@ panel's width and height, then return to their previous size on restore.
   behavior.
 - `collapsible: boolean = false` (reflected — shows the collapse/expand chevron button)
 - `collapsed: boolean = false` (reflected)
+- `fillBody: boolean = false` (attribute `fill-body`, reflected) — lays `[part="body"]` (and the
+  active named view pane when `views` is set) out as a flex column with `min-block-size: 0` so
+  full-height content can fill the widget's remaining block size.
 - `expandable: boolean = false` (reflected — shows the fullscreen toggle button)
 - `fullscreen: boolean = false` (reflected)
 - `fullscreenInset: string = ''` (attribute `fullscreen-inset`) — CSS `inset` shorthand applied to
@@ -152,7 +155,7 @@ control the fill, border and corners. `--lr-widget-header-divider` (default `var
 flex line. The title's primary label reads `--lr-widget-label-font-size` (default `inherit`),
 `--lr-widget-label-font-weight` (default `var(--lr-font-weight-semibold)`), and
 `--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
-label to wrap. `--lr-widget-header-padding`, `--lr-widget-body-padding`
+label to wrap (`overflow-wrap: anywhere` keeps unbroken strings inside the header). `--lr-widget-header-padding`, `--lr-widget-body-padding`
 and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a
 visible outline in forced colors. Collapsing a body that held focus returns focus to its toggle.
 

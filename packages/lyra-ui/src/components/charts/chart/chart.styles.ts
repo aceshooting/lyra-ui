@@ -1,4 +1,5 @@
 import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { chartBaseGrid, chartLegendPositionStyles, chartNoticeText } from './chart-surface.styles.js';
 
@@ -102,4 +103,5 @@ export const styles = css`
       ${activeFill('var(--lr-chart-data-table-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
+  ${forcedColorsInteractiveOutline("[part='data-table-button'], [part='reset-zoom-button']")}
 `;

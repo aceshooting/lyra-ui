@@ -334,7 +334,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
         ${state.kind === 'loading'
           ? html`
               <span class="sr-only">${this.localize('loading')}</span>
-              <lr-skeleton shape="rect" height="4rem" .announce=${false}></lr-skeleton>
+              <lr-skeleton shape="rect" height="4rem" .announce=${false} .strings=${this.strings}></lr-skeleton>
             `
           : state.kind === 'rendered'
             ? state.template

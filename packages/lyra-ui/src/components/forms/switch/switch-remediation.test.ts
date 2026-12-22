@@ -192,3 +192,18 @@ describe('lr-switch external labels and request listener mutations', () => {
     });
   }
 });
+
+describe('lr-switch reflected size attribute', () => {
+  it('restores default size on attribute removal and normalizes invalid size attributes', async () => {
+    const el = await fixture<LyraSwitch>(html`<lr-switch size="l">Alerts</lr-switch>`);
+    await el.updateComplete;
+    el.removeAttribute('size');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+
+    const invalid = await fixture<LyraSwitch>(html`<lr-switch size="bogus">Alerts</lr-switch>`);
+    await invalid.updateComplete;
+    expect(invalid.size).to.equal('m');
+    expect(invalid.getAttribute('size')).to.equal('m');
+  });
+});

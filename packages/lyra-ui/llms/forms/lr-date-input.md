@@ -12,7 +12,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (52):**
+**Properties (54):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -86,6 +86,12 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
   places the nested range calendar's preset list above the calendar (`top`) or at its inline
   start (`start`), which widens the popup to fit both only while at least one preset can render
+- `allowOpenBounds: boolean = false` (attribute `allow-open-bounds`, reflected) — forwarded to
+  the nested `lr-date-picker`, enabling open-bound quick-range presets (`''`, `YYYY-MM-DD/`, or
+  `/YYYY-MM-DD`) when `min`/`max` are unset (per-preset `openBounds: true` also opts in)
+- `presetCommit: LyraDatePickerPresetCommit = 'immediate'` (`'immediate'|'staged'`; attribute
+  `preset-commit`, reflected) — forwarded to the nested `lr-date-picker`; `'immediate'` (default)
+  commits presets and closes the popup in one click, while `'staged'` emits `input` without closing
 - `readonly: boolean = false` and `required: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected; `2xs`–`xl` and aliases)
 - `timeZone: string = ''` (attribute `time-zone`) — IANA reporting zone for the instant

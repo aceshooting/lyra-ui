@@ -20,7 +20,10 @@ when their time-zone data may differ. `value=''` selects nothing automatically.
 
 Identifiers are trimmed and case-sensitive, limited to 256 characters, and never canonicalized.
 Caller catalogs can retain aliases or custom identifiers. Default labels replace underscores
-with spaces; `label` overrides provide other display names, and `searchable` matches both.
+with spaces (`label-format="display"`, the default); set `label-format="iana"` to display raw
+IANA identifiers instead. Explicit `label` overrides still win, and `searchable` matches both
+forms. Set `allow-unknown-value` to accept and display committed identifiers absent from the
+catalog (such as legacy IANA aliases) without raising a catalog mismatch validation error.
 Selection does not change the application's time zone or calculate offsets, clocks or daylight
 saving transitions. Catalog types and `getTimeZoneCodes()` are documented in the
 [catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/country-time-zone-and-unit-catalog-helpers.md#country-time-zone-and-unit-catalog-helpers).
@@ -32,7 +35,8 @@ follow the shared field contract.
 
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
-(`custom-error`), `size`, `clearable`, `searchable`, `topLayer` (`top-layer`),
+(`custom-error`), `size`, `clearable`, `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
+default `'display'`), `allowUnknownValue` (`allow-unknown-value`, default `false`), `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
 Defaults and form/editing methods follow the

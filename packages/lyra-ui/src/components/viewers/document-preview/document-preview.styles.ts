@@ -175,4 +175,19 @@ export const styles = css`
       animation: none !important;
     }
   }
+  @media (forced-colors: active) {
+    .ring {
+      forced-color-adjust: none;
+      border-color: GrayText;
+      border-block-start-color: Highlight;
+    }
+    .ring.determinate {
+      forced-color-adjust: none;
+      border-color: transparent;
+      background: conic-gradient(
+        Highlight calc(var(--lr-document-preview-progress, 0) * 1%),
+        GrayText 0
+      );
+    }
+  }
 `;

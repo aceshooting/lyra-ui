@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 5 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -51,7 +51,10 @@ end and use tabular figures.
 `--lr-description-list-value-font-family` (each default `inherit`, for generated and slotted
 descriptions), `--lr-description-list-font-size` (default
 `var(--lr-font-size-sm)`), `--lr-description-list-lead-gap` (default `var(--lr-space-xs)`),
-`--lr-description-list-swatch-size` (default `0.75em`), `--lr-description-list-column-gap` (default
+`--lr-description-list-lead-inline-size` (defaults to the icon's own inline size),
+`--lr-description-list-lead-color` (default `inherit`),
+`--lr-description-list-swatch-size` (default `0.75em`),
+`--lr-description-list-swatch-radius` (default `var(--lr-radius-xs)`), `--lr-description-list-column-gap` (default
 `var(--lr-space-m)`) and `--lr-description-list-row-gap` (defaults to the density tier's spacing).
 
 ```html

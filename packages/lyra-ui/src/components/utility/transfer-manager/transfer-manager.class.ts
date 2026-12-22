@@ -83,6 +83,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @csspart item-actions - Available actions for one transfer.
  * @csspart action - A transfer action or the button revealing additional rows.
  * @csspart empty - The empty queue message.
+ * @cssprop [--lr-transfer-manager-z-index=var(--lr-layer-popover)] - Stacking layer of the floating manager (`placement="floating"`).
  * @status experimental
  * @since 33.3.0
  */

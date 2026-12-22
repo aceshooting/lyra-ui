@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 17 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `heat-dot`: `--lr-page-rail-heat-accent-color`; `heat-dot-danger`: `--lr-page-rail-heat-danger-color`; `heat-dot-neutral`: `--lr-page-rail-heat-neutral-color`; `heat-dot-success`: `--lr-page-rail-heat-success-color`; `heat-dot-warning`: `--lr-page-rail-heat-warning-color`; `page`: `--lr-page-rail-current-bg`; `page-current`: `--lr-page-rail-current-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -58,11 +58,11 @@ first page.
 
 **CSS parts:** `base` (the rail), `pages` (the embedded `<lr-virtual-list>`), `page` (one page
 button), `page-current` (the button for the current `page`), `thumbnail` (the thumbnail canvas/DOM
-preview wrapper), `thumbnail-target` (the canvas or renderer-owned DOM preview target), `page-number`
-(the visible page number), `heat` (the heat-marker cluster), `heat-dot` (one
-heat marker), `heat-dot-accent`, `heat-dot-success`, `heat-dot-warning`, `heat-dot-danger` and
-`heat-dot-neutral` (the tone-specific name on each marker), and `heat-dot-overflow` (the `+n`
-marker).
+preview wrapper), `thumbnail-target` (the canvas or renderer-owned DOM preview target), `page-number` (the visible page number), `page-number-current` (the page number on the current
+`page`), `heat` (the heat-marker cluster), `heat-dot` (one heat marker), `heat-dot-accent`,
+`heat-dot-success`, `heat-dot-warning`, `heat-dot-danger` and `heat-dot-neutral` (the tone-specific
+name on each marker), `heat-dot-overflow` (the `+n` marker), and `heat-dot-overflow-current` (the
+overflow marker on the current `page`).
 
 Page rows are rendered into the embedded `<lr-virtual-list>`'s own shadow root and forwarded with
 `exportparts`, so `lr-page-rail::part(page)` and the rest reach them from a consuming stylesheet.

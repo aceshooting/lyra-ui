@@ -21,10 +21,19 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { styles } from './textarea.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import type {
   LyraSelectionDirection,
   LyraTextWrap,
@@ -33,6 +42,8 @@ import {
   autocorrectConverter,
   spellcheckConverter,
   blankNumberConverter,
+  literalSetConverter,
+  optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
@@ -53,11 +64,31 @@ import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inp
 export type TextareaResize = LyraTextResize;
 export type TextareaWrap = LyraTextWrap;
 export type TextareaSelectionDirection = LyraSelectionDirection;
+/** Explicit text-direction mode for the internal `<textarea>` (`input-dir`). */
+export type TextareaInputDir = 'ltr' | 'rtl' | 'auto' | 'plaintext';
+/** Whether the field's hint text renders visibly or only in the accessibility tree (`hint-display`). */
+export type TextareaHintDisplay = LyraLabelDisplay;
 /** Scroll offsets read from, or written to, the internal native `<textarea>`. */
 export interface TextareaScrollPosition {
   top: number;
   left: number;
 }
+
+const TEXTAREA_RESIZE = literalSetConverter<TextareaResize>(
+  ['none', 'vertical', 'horizontal', 'both', 'auto'],
+  'vertical',
+);
+const TEXTAREA_APPEARANCE = appearanceConverter('outlined');
+const TEXTAREA_INPUT_DIR = optionalLiteralSetConverter<TextareaInputDir>([
+  'ltr',
+  'rtl',
+  'auto',
+  'plaintext',
+]);
+const TEXTAREA_HINT_DISPLAY = literalSetConverter<TextareaHintDisplay>(
+  ['visible', 'hidden'],
+  'visible',
+);
 
 /**
  * How long the character count waits after the last keystroke before republishing itself to the
@@ -277,21 +308,56 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   // its default for an invalid value instead of throwing, and this file performs no arithmetic on
   // `rows` itself (fitToContent() measures the live DOM scrollHeight, not this property).
   @property({ converter: blankNumberConverter(4), useDefault: true }) rows = 4;
+  private _resize: TextareaResize = 'vertical';
   /** Native CSS `resize` behavior for the textarea (`'none'`, `'vertical'`, `'horizontal'`,
    *  `'both'`), plus `'auto'`: a `ResizeObserver`-driven grow-to-content mode with no manual drag
    *  handle (mirrors `wa-textarea`'s `resize="auto"`). An invalid runtime value falls back to
    *  `'vertical'`. */
-  @property({ reflect: true }) resize: TextareaResize = 'vertical';
+  @property({ reflect: true, converter: TEXTAREA_RESIZE })
+  get resize(): TextareaResize {
+    return this._resize;
+  }
+  set resize(next: TextareaResize) {
+    const previous = this._resize;
+    const normalized = TEXTAREA_RESIZE.normalizeReflected(this, 'resize', next);
+    if (previous === normalized) return;
+    this._resize = normalized;
+    this.requestUpdate('resize', previous);
+  }
+
+  private _size: LyraSize = 'm';
   /** Visual size on the library's one control ladder, shared with `<lr-input>`/`<lr-select>`.
    *  Accepts both the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's
    *  `'small'`/`'medium'`/`'large'` spellings of `s`/`m`/`l`; the two render identically. Governs
    *  the field's padding and font size — a textarea's own height comes from `rows`/`resize`, not
    *  from the ladder's control-height floor. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const previous = this._size;
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment of the field, from the library's shared vocabulary and with the same
    *  meanings as `<lr-input>`'s `appearance`. Each value only swaps
    *  `--lr-textarea-fill`/`--lr-textarea-border-color`. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: TEXTAREA_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraAppearance) {
+    const previous = this._appearance;
+    const normalized = TEXTAREA_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    if (previous === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', previous);
+  }
   /** Shoelace boolean alias for the filled treatment. */
   @property({ type: Boolean, reflect: true }) filled = false;
   /** Fully rounded field corners, matching `<lr-input>`'s/`<lr-select>`'s own `pill` — Shoelace and
@@ -315,13 +381,26 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    *  property is unset. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const previous = this._labelDisplay;
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    if (previous === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', previous);
+  }
+
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -329,7 +408,56 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const previous = this._labelPlacement;
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
+  }
+
+  private _hintDisplay: TextareaHintDisplay = 'visible';
+  /**
+   * Whether the `hint` renders on screen. `hidden` removes the hint visually while keeping it in
+   * the accessibility tree and referenced by `aria-describedby`. Label and error presentation are
+   * unaffected. Reflected so `[hint-display]` selectors match.
+   * @attr hint-display
+   */
+  @property({ attribute: 'hint-display', reflect: true, useDefault: true, converter: TEXTAREA_HINT_DISPLAY })
+  get hintDisplay(): TextareaHintDisplay {
+    return this._hintDisplay;
+  }
+  set hintDisplay(next: TextareaHintDisplay) {
+    const previous = this._hintDisplay;
+    const normalized = TEXTAREA_HINT_DISPLAY.normalizeReflected(this, 'hint-display', next);
+    if (previous === normalized) return;
+    this._hintDisplay = normalized;
+    this.requestUpdate('hintDisplay', previous);
+  }
+
+  private _inputDir?: TextareaInputDir;
+  /**
+   * Explicit text-direction override for the internal `<textarea>`: `'ltr'`, `'rtl'`, `'auto'`
+   * (first-strong direction and alignment), or `'plaintext'` (per-paragraph `unicode-bidi: plaintext`
+   * without forcing a single base direction). Unset keeps the default behavior (first-strong when
+   * populated, inheriting host direction otherwise).
+   * @attr input-dir
+   */
+  @property({ attribute: 'input-dir', reflect: true, converter: TEXTAREA_INPUT_DIR })
+  get inputDir(): TextareaInputDir | undefined {
+    return this._inputDir;
+  }
+  set inputDir(next: TextareaInputDir | undefined) {
+    const previous = this._inputDir;
+    const normalized = TEXTAREA_INPUT_DIR.normalizeReflected(this, 'input-dir', next);
+    if (previous === normalized) return;
+    this._inputDir = normalized;
+    this.requestUpdate('inputDir', previous);
+  }
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are set. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -592,7 +720,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * The native `tooShort`/`tooLong` flags are raised only for a value the *user* edited, so an
    * over-length value assigned from script would report valid. `lengthValidityFlags()` recomputes
    * both from `value` and they are OR-ed into the native flags (see
-   * `internal/length-constraints.ts`). Either length failure uses the localized `valueInvalid` message.
+   * `internal/length-constraints.ts`). Length failures use the localized `inputTooShort` /
+   * `inputTooLong` messages (falling back to `valueInvalid`).
    *
    * Barred controls short-circuit first, through the same `isBarredFromValidation()` predicate the
    * base mixin uses.
@@ -614,7 +743,15 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // The native flags describe the host value only while the native text matches it.
     const native = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
     const length = lengthValidityFlags(this.value, this.minlength, this.maxlength, native);
-    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
+    this[SET_ANCHORED_VALIDITY](
+      length ?? {},
+      length
+        ? () =>
+            lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
+              this.localize(key, fallback, values)
+            )
+        : ''
+    );
   }
 
   private readonly nativeText = new NativeTextSync();
@@ -793,6 +930,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       this.resize === 'auto'
         ? 'none'
         : sanitizeCssResize(this.resize, 'vertical');
+    const textareaDir =
+      this.inputDir === 'plaintext'
+        ? nothing
+        : this.inputDir ?? (this.value ? 'auto' : nothing);
     return html`<div part="form-control">
         <label part="form-control-label" for="textarea" ?hidden=${!hasLabel}
           ><span part="label">${this.label}<slot name="label"></slot></span
@@ -801,7 +942,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
           <textarea
             id="textarea"
             part="textarea"
-            dir=${this.value ? 'auto' : nothing}
+            dir=${textareaDir}
             name=${this.name || nothing}
             rows=${this.rows}
             placeholder=${this.placeholder}

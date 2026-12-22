@@ -6,16 +6,16 @@ import { hasSlotContent } from '../../../internal/slot-content.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import type { LyraSize, LyraVariant } from '../../../internal/variants.js';
-import {
-  LYRA_AVATAR_SHAPE_VALUES,
-  LYRA_SIZE_VALUES,
-  LYRA_VARIANT_VALUES,
-} from '../../../internal/variant-values.js';
+import { requiredSizeConverter, variantConverter, type LyraSize, type LyraVariant } from '../../../internal/variants.js';
+import { LYRA_AVATAR_SHAPE_VALUES } from '../../../internal/variant-values.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { styles } from './avatar.styles.js';
 
 export type LyraAvatarShape = 'circle' | 'rounded' | 'square';
 export type LyraAvatarLoading = 'eager' | 'lazy';
+
+const AVATAR_SHAPE = literalSetConverter<LyraAvatarShape>(LYRA_AVATAR_SHAPE_VALUES, 'circle');
+const AVATAR_VARIANT = variantConverter('neutral');
 
 export interface LyraAvatarErrorDetail {
   image: string;
@@ -89,19 +89,41 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
    *  the viewport — worth setting for avatars far down a long list, never for one above the fold. */
   @property() loading: LyraAvatarLoading = 'eager';
 
+  private _size: LyraSize = 'm';
   /** Visual size, on the shared six-step ladder. `'large'`/`'l'` is a 4rem diameter;
    *  `'medium'`/`'m'` (the default) is the mirrored 3rem diameter. */
-  @property({ reflect: true, useDefault: true }) size: LyraSize = 'm';
+  @property({ reflect: true, useDefault: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(value: LyraSize) {
+    const old = this._size;
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', value);
+    this._size = normalized;
+    this.requestUpdate('size', value !== normalized ? value : old);
+  }
 
+  private _shape: LyraAvatarShape = 'circle';
   /** `'circle'` (the default), `'rounded'` (the shared medium corner radius), or `'square'` (no
    *  corner radius at all). */
-  @property({ reflect: true, useDefault: true }) shape: LyraAvatarShape =
-    'circle';
+  @property({ reflect: true, useDefault: true, converter: AVATAR_SHAPE })
+  get shape(): LyraAvatarShape { return this._shape; }
+  set shape(value: LyraAvatarShape) {
+    const old = this._shape;
+    const normalized = AVATAR_SHAPE.normalizeReflected(this, 'shape', value);
+    this._shape = normalized;
+    this.requestUpdate('shape', value !== normalized ? value : old);
+  }
 
+  private _variant: LyraVariant = 'neutral';
   /** Recolors the initials-fallback background/text, on the library's shared `variant` vocabulary.
    *  `'neutral'` (the default) reads as a plain, unaccented circle. */
-  @property({ reflect: true, useDefault: true }) variant: LyraVariant =
-    'neutral';
+  @property({ reflect: true, useDefault: true, converter: AVATAR_VARIANT })
+  get variant(): LyraVariant { return this._variant; }
+  set variant(value: LyraVariant) {
+    const old = this._variant;
+    const normalized = AVATAR_VARIANT.normalizeReflected(this, 'variant', value);
+    this._variant = normalized;
+    this.requestUpdate('variant', value !== normalized ? value : old);
+  }
 
   @state() private failedSrc?: string;
 
@@ -165,16 +187,6 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
       this.loading !== 'lazy'
     )
       this.loading = 'eager';
-    if (changed.has('size') && !(LYRA_SIZE_VALUES as readonly string[]).includes(this.size))
-      this.size = 'm';
-    if (
-      changed.has('shape') &&
-      !(LYRA_AVATAR_SHAPE_VALUES as readonly string[]).includes(this.shape)
-    ) {
-      this.shape = 'circle';
-    }
-    if (changed.has('variant') && !(LYRA_VARIANT_VALUES as readonly string[]).includes(this.variant))
-      this.variant = 'neutral';
     if (changed.has('image')) {
       this.failedSrc = undefined;
       if (

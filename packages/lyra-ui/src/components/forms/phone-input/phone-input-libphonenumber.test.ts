@@ -442,7 +442,7 @@ it('lets an explicit countries list take precedence over the adapter, applies cu
   // The adapter's own [LU, FR] list would have rendered plain "Luxembourg"
   // for LU -- seeing the custom label proves `.countries` won the tie, not
   // `.adapter.countries`.
-  expect(optionText).to.include('Luxembourg (custom) (+352)');
+  expect(optionText).to.include('Luxembourg (custom) (\u2066+352\u2069)');
   // Normalizes to uppercase, then drops the exact duplicate and the
   // 3-letter code that fails the 2-letter region format.
   expect(optionValues).to.deep.equal(['LU', 'FR']);
@@ -525,7 +525,7 @@ it('falls back to the raw code if Intl.DisplayNames.prototype.of ever returns a 
     // `getDisplayNames(...).of('LU')` was stubbed to return `undefined`; the
     // `?? row.code` fallback in `countryName()` must still resolve to 'LU'
     // rather than rendering "undefined".
-    expect(select.options[0]!.textContent).to.equal('LU (+352)');
+    expect(select.options[0]!.textContent).to.equal('LU (\u2066+352\u2069)');
   } finally {
     Intl.DisplayNames.prototype.of = original;
   }
@@ -547,7 +547,7 @@ it('falls back to the raw code if Intl.DisplayNames throws for a country', async
     `);
     await el.updateComplete;
     const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="country-select"]')!;
-    expect(select.options[0]!.textContent).to.equal('LU (+352)');
+    expect(select.options[0]!.textContent).to.equal('LU (\u2066+352\u2069)');
   } finally {
     Intl.DisplayNames.prototype.of = original;
   }

@@ -83,7 +83,7 @@ export const styles = css`
      deliberate, the active fill being the point; losing the press is not. Mixes from
      --lr-agent-trace-handoff-active-bg rather than transparent, so a retinted active fill gets a
      deeper tier of itself. */
-  [part='handoff'][data-active]:active {
+  [part='handoff']:where([data-active]):active {
     background: ${activeFill('var(--lr-agent-trace-handoff-active-bg, var(--lr-color-brand-quiet))')};
   }
 

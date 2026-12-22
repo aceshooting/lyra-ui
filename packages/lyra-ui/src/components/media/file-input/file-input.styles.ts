@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -306,4 +307,19 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   ${formControlLabelPlacement}
+  @media (forced-colors: active) {
+    :host(:not(:disabled)) [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)):hover,
+    :host(:not(:disabled)) .dropzone:hover [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:not(:disabled)) [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)):active,
+    :host(:not(:disabled)) .dropzone:active [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+  }
+  ${forcedColorsInteractiveOutline("[part~='remove-button']:not(:disabled)")}
 `;

@@ -4,7 +4,7 @@ import {
   observeExternalLabelAssociations,
   resolveExternalLabels,
   resolveExternalLabelText,
-} from '../../../internal/form-control-labels.js';
+} from '../../../internal/form-control-label-core.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 
 
@@ -19,6 +19,7 @@ export function authoredButtonLabel(label: string | null | undefined): string | 
 interface ButtonLabelHost extends HTMLElement, ReactiveControllerHost {
   readonly accessibleLabel: string | null;
   readonly effectiveDisabled: boolean;
+  readonly hasUpdated?: boolean;
   readonly loading: boolean;
   readonly renderRoot: HTMLElement | DocumentFragment;
   click(): void;
@@ -36,7 +37,7 @@ class ButtonExternalLabelController implements ReactiveController {
   hostConnected(): void {
     this.associationSubscription?.disconnect();
     this.associationSubscription = observeExternalLabelAssociations(this.host, () => this.refresh());
-    this.refresh();
+    if (this.host.hasUpdated) this.refresh();
   }
 
   hostUpdated(): void {
@@ -64,6 +65,10 @@ class ButtonExternalLabelController implements ReactiveController {
       // without removing it: an author name equal to it is already the attribute's value, and
       // removing it would delete the author's name behind Lit's back.
       this.applied = undefined;
+      return;
+    }
+    if (this.labels.length === 0) {
+      this.release();
       return;
     }
     const name = resolveExternalLabelText(this.labels, this.host);

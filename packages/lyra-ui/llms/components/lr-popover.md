@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 10 parts, 26 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `content`: `--lr-overlay-content-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -292,6 +292,9 @@ wrappers are valid boundaries. The element must belong to the popover's document
 `showAt()` call replaces the boundary (omitting it clears the previous one); successful close or
 disconnect clears it. Vetoed transitions retain the previous state. Non-finite rectangles remain
 no-ops, including for the boundary.
+When slotted custom elements have pending asynchronous updates (for example right after appending
+them before calling `showAt()`), initial placement waits for their updates before revealing the
+popup so edge flipping uses the rendered box rather than an initial 0px measurement.
 `hide(options?: { focusTrigger?: boolean }): Promise<void>` programmatically closes the popover and
 resolves after `lr-after-hide`; pass
 `{ focusTrigger: false }` to opt out of focus restoration. By default, `hide()`, Escape, light
@@ -346,12 +349,18 @@ limit. `--lr-overlay-min-inline-size` (default `0px`) floors the popup for short
 capped by the available space. `--lr-overlay-content-padding` (default `var(--lr-space-m)`) pads
 `[part~="content"]`. Set `--lr-overlay-content-max-block-size` to cap and scroll that content with or
 without an arrow. Set `closable` (default `false`) to keep a localized `close-button` above the
-scrolling content. It follows `hide()` for the cancelable close lifecycle and focus return.
-Rendering the arrow switches `[part~="popup"]` to
-`overflow: visible` so it is not clipped, moving the scroll container onto `[part~="content"]`.
+scrolling content. It follows `hide()` for the cancelable close lifecycle and focus return, and
+reads the shared icon-button tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
+`--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`,
+`--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
+`--lr-icon-button-active-color`, and `--lr-icon-button-radius`.
+Without an arrow, `[part~="popup"]` keeps `overflow: hidden` so rounded corners clip cleanly while
+`[part~="content"]` owns scrolling. Rendering the arrow switches `[part~="popup"]` to
+`overflow: visible` so it is not clipped, keeping the scroll container on `[part~="content"]`.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-color`
+(default `inherit`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). The arrow takes the fill and the
 edge but never the radius — its corners are already cut by its clip path. None of the four is

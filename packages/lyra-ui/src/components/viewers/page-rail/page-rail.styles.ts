@@ -115,7 +115,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-color-text-quiet);
   }
-  ${forcedColorsPart('lr-virtual-list::part(page-current)')}
+  ${forcedColorsPart('lr-virtual-list::part(page-current), lr-virtual-list::part(page-current):hover, lr-virtual-list::part(page-current):active')}
   /* Heat dots are data drawn only by a background fill, which forced colours would drop: keep the
      authored tone, edge it in CanvasText, and give each status tone its own shape. */
   @media (forced-colors: active) {
@@ -137,6 +137,10 @@ export const styles = css`
     lr-virtual-list::part(heat-dot-overflow) {
       border: 0;
       color: CanvasText;
+    }
+    lr-virtual-list::part(page-number-current),
+    lr-virtual-list::part(heat-dot-overflow-current) {
+      color: HighlightText;
     }
   }
 `;

@@ -1,8 +1,12 @@
 export type {} from '../provenance-panel/provenance-panel.class.js';
 export type {} from '../../agent-tools/confirm-bar/confirm-bar.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import { LYRA_SIZE_VALUES, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -44,10 +48,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_citationHighConfidence, LYRA_DEFAULT_citationLowConfidence, LYRA_DEFAULT_citationMediumConfidence, LYRA_DEFAULT_memoryPanelAdd, LYRA_DEFAULT_memoryPanelAddPosition, LYRA_DEFAULT_memoryPanelAddWithContext, LYRA_DEFAULT_memoryPanelConfirmAddHeading, LYRA_DEFAULT_memoryPanelConfirmForgetBody, LYRA_DEFAULT_memoryPanelConfirmForgetHeading, LYRA_DEFAULT_memoryPanelConfirmRemoveHeading, LYRA_DEFAULT_memoryPanelForgetAll, LYRA_DEFAULT_memoryPanelItemsLimit, LYRA_DEFAULT_memoryPanelLabel, LYRA_DEFAULT_memoryPanelLongTermHeading, LYRA_DEFAULT_memoryPanelShortTermHeading, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_showLess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-const MEMORY_PANEL_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
-const MEMORY_PANEL_FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
-
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 /**
@@ -437,10 +437,10 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   private _frame: LyraFrame = 'card';
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="item"]` padding; `m` (the default) and larger keep the full padding. A removed or unrecognized value falls back to `m`.
    * @default 'm' */
-  @property({ reflect: true, converter: MEMORY_PANEL_SIZE })
+  @property({ reflect: true, converter: requiredSizeConverter })
   get size(): LyraSize { return this._size; }
   set size(next: LyraSize) {
-    const normalized = MEMORY_PANEL_SIZE.normalizeReflected(this, 'size', next);
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
     const old = this._size;
     if (old === normalized) return;
     this._size = normalized;
@@ -448,10 +448,10 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   }
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each memory item's bordered, filled box. `'plain'` removes the border, background and corner radius from every `[part="item"]`, for use inside an already-bordered container. A removed or unrecognized value falls back to `card`.
    * @default 'card' */
-  @property({ reflect: true, converter: MEMORY_PANEL_FRAME })
+  @property({ reflect: true, converter: frameConverter })
   get frame(): LyraFrame { return this._frame; }
   set frame(next: LyraFrame) {
-    const normalized = MEMORY_PANEL_FRAME.normalizeReflected(this, 'frame', next);
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
     const old = this._frame;
     if (old === normalized) return;
     this._frame = normalized;

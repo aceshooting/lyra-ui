@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'هیچ سندی در صف نیست',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'از {total} اقدام برای {label}، تعداد {count} نمایش داده می‌شود.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'عبارت جست‌وجو یا فیلترهای دیگری را امتحان کنید.',
   groundingSummaryEvidenceSpan: 'نویسه‌های {start}–{end}',
   knowledgeBaseDocumentCount: '{count} مورد نمایه‌شده',

@@ -14,7 +14,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import {
@@ -32,7 +32,7 @@ import {
 } from '../../../internal/persisted-restore.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { LYRA_HEADING_LEVEL_VALUES, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -76,6 +76,13 @@ export interface LyraWidgetView {
 
 const MAX_WIDGET_VIEWS = 256;
 const WIDGET_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const WIDGET_HEADING_LEVEL_SET = optionalLiteralSetConverter(LYRA_HEADING_LEVEL_VALUES);
+const WIDGET_HEADING_LEVEL = {
+  fromAttribute: (value: string | null): LyraHeadingLevel | null =>
+    WIDGET_HEADING_LEVEL_SET.normalize(value) ?? null,
+  toAttribute: (value: LyraHeadingLevel | null): string | null =>
+    WIDGET_HEADING_LEVEL_SET.normalize(value) ?? null,
+};
 
 /** Input positions beyond `MAX_WIDGET_VIEWS`, keyed by the frozen snapshot they describe, so a
  *  re-entrant `views` write during normalization can never pair one assignment's views with
@@ -404,9 +411,25 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   @property() label = '';
   /** Semantic level of the header label. Null and `none` leave the label as plain text, as does a
    *  label with no accessible text (blank `label`, or label-slot content that is blank or hidden).
+   *  Unsupported values normalize to `null` and remove the reflected attribute.
    *  A heading assigned to the label slot retains its own semantics. */
-  @property({ attribute: 'heading-level', reflect: true })
-  headingLevel: LyraHeadingLevel | null = null;
+  @property({ attribute: 'heading-level', reflect: true, converter: WIDGET_HEADING_LEVEL })
+  get headingLevel(): LyraHeadingLevel | null {
+    return this._headingLevel;
+  }
+  set headingLevel(next: LyraHeadingLevel | null) {
+    const normalized = WIDGET_HEADING_LEVEL_SET.normalizeReflected(this, 'heading-level', next) ?? null;
+    const previous = this._headingLevel;
+    if (previous === normalized) return;
+    this._headingLevel = normalized;
+    this.requestUpdate('headingLevel', previous);
+  }
+  private _headingLevel: LyraHeadingLevel | null = null;
+  /** Lays `[part="body"]` out as a flex column with `min-block-size: 0` so slotted full-height
+   *  content (such as a table, chart, or scroll container) fills the widget's remaining height.
+   *  Reflects as `fill-body`.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'fill-body', reflect: true }) fillBody = false;
   /** Overrides the fullscreen dialog's accessible name, taking precedence over both `label` and a
    *  slotted `label`. An explicitly empty value remains an explicit name; fallbacks apply only when
    *  the value is absent. Fed only by a host `aria-label`, matching `lr-scroller`'s/`lr-carousel`'s
@@ -726,7 +749,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     }
   }
 
+  private connectionSerial = 0;
+
   override connectedCallback(): void {
+    this.connectionSerial += 1;
     super.connectedCallback();
     // A reconnect (e.g. a drag-and-drop reparent that keeps this same
     // element instance) fires disconnectedCallback then connectedCallback
@@ -749,17 +775,24 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   }
 
   override disconnectedCallback(): void {
-    // Finish connection cleanup before overlay teardown can flush a queued reconnect.
+    const serial = this.connectionSerial;
+    // Finish connection cleanup and suspend the overlay before modal teardown can flush a queued reconnect.
     this.resetOwnerRealmWork();
     cancelDeferredFocusReturn(this);
-    super.disconnectedCallback();
-    this.modalSurface.disconnect();
     this.overlayHandle?.suspend();
+    this.modalSurface.disconnect();
+    super.disconnectedCallback();
+    if (this.isConnected && this.connectionSerial !== serial) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.resetOwnerRealmWork();
+    // Drop snapshots and openers captured in the previous document so exiting fullscreen after
+    // adoption never scrolls or focuses elements across documents.
+    this.savedScroll = undefined;
+    this.fullscreenOpener = undefined;
+    this.explicitTrigger = undefined;
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
     if (this.isConnected && slot) this.syncLabelSlot(slot.assignedElements({ flatten: true }));
     this.labelTextObserver.adopted();
@@ -807,7 +840,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private restoreScrollPositions(saved: ScrollSnapshot): void {
     for (const [element, top, left] of saved.elements) {
-      if (element.isConnected) element.scrollTo({ top, left, behavior: 'instant' });
+      if (element.isConnected && element.ownerDocument === this.ownerDocument) {
+        element.scrollTo({ top, left, behavior: 'instant' });
+      }
     }
     const view = this.ownerDocument.defaultView;
     if (view && (view.scrollX !== saved.doc[0] || view.scrollY !== saved.doc[1])) {

@@ -801,4 +801,13 @@ describe('lr-model-viewer source replacement, alternatives and actions', () => {
     await focusByKeyboard(base);
     expect([viewer.shadowRoot!.activeElement === base, getComputedStyle(base).outlineStyle]).to.deep.equal([true, 'solid']);
   });
+
+  it('omits the download action and hides the footer when suppressDownload is true', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`
+      <lr-model-viewer src=${source} format="obj" .suppressDownload=${true}></lr-model-viewer>
+    `);
+    await ready(viewer);
+    expect(viewer.shadowRoot!.querySelectorAll('[part="download"]').length).to.equal(0);
+    expect(viewer.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')?.hidden).to.equal(true);
+  });
 });

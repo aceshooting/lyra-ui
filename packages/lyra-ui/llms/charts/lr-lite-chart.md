@@ -175,12 +175,14 @@ The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lit
 and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token.
 
 `categoryAlignment?: LyraLiteChartCategoryAlignment` (attribute `category-alignment`) controls
-categorical line placement. Set `band` to center each point in the same category lane as a bar,
-or `edge` to place the first and last points on the plot edges. A single point is centered in both
-modes. Unset, a line uses `band` when its `sync-group` is nonblank and `edge` otherwise. Bars
-keep their band centers, and prepared ordered series use their numeric x coordinates. Points,
-lines, ticks, hit targets, and crosshairs share the same coordinates. Give stacked chart panels
-the same plot width and value-axis gutter for vertical alignment.
+categorical line and bar placement in `layout="fit"`. Set `band` to center each mark in its
+category lane, or `edge` to place the first and last mark centers on the plot edges (matching
+sibling slider endpoints). A single category is centered in both modes. Unset, bars use `band`
+and lines use `band` when `sync-group` is nonblank and `edge` otherwise. Prepared ordered series
+keep their numeric x coordinates. Use `--lr-lite-chart-plot-padding-inline` (default `0px`) to
+inset the plot symmetrically so edge-aligned bars keep room at both ends, and
+`--lr-lite-chart-bar-stroke` / `--lr-lite-chart-bar-stroke-width` (defaults `none` / `0`) for
+stacked bar separation.
 
 `syncGroup: string = ''` (attribute `sync-group`) opts into
 [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/charts-foundations.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
@@ -270,7 +272,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
   `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
-  readonly color?: string; readonly colors?: readonly string[] }`.
+  readonly color?: string; readonly colors?: readonly string[]; readonly legend?: boolean;
+  readonly legendGroup?: string; readonly dash?: boolean | readonly number[] }`.
   For bars, `colors[index]` overrides `color` at the original category index. Omitted and invalid
   entries use the series color. For example, `{ label: 'Visits', data: [12, 18],
   color: 'teal', colors: ['coral'] }` draws the first bar coral and the second teal.
@@ -287,7 +290,15 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - Series without an explicit color use `--lr-chart-color-1`..`--lr-chart-color-8` by dataset
   index; the ninth series reuses the first color, and so on. Give more than eight series a
   distinguishing color through `color` (raw `datasets`) or `seriesColors` (prepared data).
-- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons on Cartesian charts.
+- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of legend items:
+  series toggle buttons on Cartesian charts (reflecting `dash` on swatches via `data-dash`,
+  omitting `legend: false` series, collapsing series sharing `legendGroup` into one toggle, and
+  rendering labelled `timeComparison.bands` with `data-encoding="band"` swatches) and slice
+  focus buttons on pie/doughnut charts.
+- `legendDisplay: LyraChartLegendDisplay = 'auto'` (attribute `legend-display`) controls secondary
+  legend readout text (`'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`) inside
+  `<span part="legend-text">` on both polar slice legends and Cartesian legends; `formatter`
+  receives `surface: 'legend'` with `percentage` and `legendText` applies to polar slices too.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
 - `hiddenDatasets?: readonly number[]` controls visibility by original dataset index, including when
@@ -625,7 +636,9 @@ marks paint black and the grid lines disappear. `exportStandaloneSvg()` returns 
 document for files and other viewers (`''` before the plot renders or without `XMLSerializer`): each
 element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
 weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
-`fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its
+`fill-opacity`/`stroke-opacity`), `style` attributes are dropped, assigned `slot="center"`
+content on pie/doughnut charts is materialized into concrete centered SVG `<text>` nodes with
+resolved typography and fill (replacing `<foreignObject><slot>`), and the root gets `xmlns`, its
 rendered `width`/`height` and a `viewBox`. The live plot is not modified. Web fonts are named, not
 embedded. `lr-data-view` saves this form from its SVG download.
 
@@ -731,7 +744,8 @@ category line; `--lr-chart-tooltip-bg` (default `var(--lr-color-surface)`) and
 defaulting to the matching `var(--lr-color-chart-N)` ramp entry) — the per-series colors, so one element can be recolored
 without moving the library-wide ramp; `--lr-chart-legend-side-max` (default
 `var(--lr-size-15rem)`) caps side legend allocation; the shared legend layout tokens
-`--lr-chart-legend-gap` (default `var(--lr-space-s)`), `--lr-chart-legend-padding` (default
+`--lr-chart-legend-gap` (default `var(--lr-space-s)`), `--lr-chart-legend-margin-block-start`
+(default `0`), `--lr-chart-legend-padding` (default
 `var(--lr-space-xs)`), `--lr-chart-legend-font-size` (default `var(--lr-font-size-xs)`),
 `--lr-chart-legend-swatch-size` (default `var(--lr-size-0-7em)`) and
 `--lr-chart-legend-swatch-radius` (default `var(--lr-radius-xs)`), `--lr-chart-legend-justify`

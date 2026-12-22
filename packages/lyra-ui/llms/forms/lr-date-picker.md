@@ -168,6 +168,14 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
 - `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
   choose `'start'` for a vertical list at inline start. The calendar wraps below the list when
   there is insufficient width.
+- `allowOpenBounds: boolean = false` (attribute `allow-open-bounds`, reflected) — lets quick-range
+  presets omit `start` and/or `end` even when `min`/`max` are unset (per-preset `openBounds: true`
+  opts an individual preset in without enabling it globally). Both open bounds clear `value` to
+  `''`; a single open bound serializes as `YYYY-MM-DD/` or `/YYYY-MM-DD`.
+- `presetCommit: LyraDatePickerPresetCommit = 'immediate'` (`'immediate'|'staged'`; attribute
+  `preset-commit`, reflected) — `'immediate'` (default) commits quick-range presets in one click
+  with `input`/`change`; `'staged'` updates `value` and `appliedPreset` and emits only `input` so a
+  custom footer confirmation flow can commit later.
 - `withTime: boolean = false` (attribute `with-time`) — shows optional time fields in day-range
   mode. The segmented controls use the picker's effective locale for digit and clock display.
   `startTime: string = ''` (attribute `start-time`) and `endTime: string = ''`

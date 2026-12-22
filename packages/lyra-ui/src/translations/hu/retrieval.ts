@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Nincsenek sorban álló dokumentumok',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Megjelenített műveletek ehhez: {label}: {count} / {total}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Próbáljon másik keresőkifejezést vagy szűrőket.',
   groundingSummaryEvidenceSpan: 'Karakterek: {start}–{end}',
   knowledgeBaseDocumentCount: '{count} indexelve',

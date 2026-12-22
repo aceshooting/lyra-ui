@@ -242,7 +242,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Nema dokumenata u redu čekanja',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Prikazane radnje za {label}: {count} od {total}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Probajte drugi pojam za pretragu ili druge filtere.',
   groundingSummaryEvidenceSpan: 'Znakovi {start}–{end}',
   knowledgeBaseDocumentCount: 'Indeksirano: {count}',

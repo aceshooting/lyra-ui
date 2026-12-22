@@ -232,7 +232,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Không có tài liệu nào trong hàng đợi',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Đang hiển thị {count} trong tổng số {total} thao tác cho {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Hãy thử từ khóa tìm kiếm hoặc bộ lọc khác.',
   groundingSummaryEvidenceSpan: 'Ký tự {start}–{end}',
   knowledgeBaseDocumentCount: 'Đã lập chỉ mục {count}',

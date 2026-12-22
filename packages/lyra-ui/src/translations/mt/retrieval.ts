@@ -254,7 +254,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'L-ebda dokument fil-kju',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Qed jintwerew {count} minn {total} azzjonijiet għal {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Ipprova terminu ta’ tfittxija jew filtri differenti.',
   groundingSummaryEvidenceSpan: 'Karattri {start}–{end}',
   knowledgeBaseDocumentCount: 'Indiċjati: {count}',

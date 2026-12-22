@@ -28,6 +28,9 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/charts/chart/chart-preload.ts',
   'src/components/conversation/agent-workspace/agent-workspace-core-register.ts',
   'src/components/conversation/agent-workspace/agent-workspace-register.ts',
+  // Short-path alternative registration entry for `<lr-agent-workspace>` backed by Markdown Core;
+  // defines the same `lr-agent-workspace` tag as `lr-agent-workspace.ts` rather than a second tag.
+  'src/components/lr-agent-workspace-core.ts',
   'src/components/conversation/code-block/code-loader.ts',
   'src/components/conversation/code-block/shiki-oniguruma.ts',
   'src/components/conversation/markdown/markdown-loader.ts',
@@ -137,6 +140,9 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   // contract here today.
   'src/components/conversation/markdown/katex-loader.ts',
   'src/components/forms/emoji-picker/emoji-data-loader.ts',
+  // Private internal reactive controller managing async `localeLoader` requests, retry state, and
+  // polite announcements for `<lr-locale-picker>`; it has no consumer API or public route.
+  'src/components/forms/locale-picker/locale-loader-controller.ts',
   'src/components/media/qr-code/qr-code-loader.ts',
   // The optional 3D engine loader and its platform probe are test seams consumed only by the
   // model viewer's own class; the viewer's public contract is the element and its registration entry.

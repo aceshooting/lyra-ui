@@ -3,7 +3,7 @@ import type { LyraGraphNode, LyraGraphEdge } from './graph-model.js';
 
 type Record = LyraSourceRecord<LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>>;
 /** Accepted child-owned query snapshot; current must be checked before each effect. @internal */
-export interface GraphSourceCompositionSnapshot {
+interface GraphSourceCompositionSnapshot {
   readonly query: LyraGraphSourceQuery;
   readonly page: number;
   readonly pageSize: number;

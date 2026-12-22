@@ -720,4 +720,48 @@ describe('populated accessibility', () => {
     await el.updateComplete;
     expect(cellA.hasAttribute('data-dragging')).to.equal(false);
   });
+
+  it('repairs focus when removing a cell whose slotted control holds focus or when emptying the layout', async () => {
+    const el = await fixture<LyraDashboardGrid>(html`
+      <lr-dashboard-grid columns="4">
+        <div cell-id="a"><button id="del" type="button">Delete</button></div>
+        <div cell-id="b">Beta content</div>
+      </lr-dashboard-grid>
+    `);
+    el.layout = twoCells();
+    await settleChildReconciliation(el);
+
+    const button = el.querySelector<HTMLButtonElement>('#del')!;
+    button.focus();
+    expect(document.activeElement?.id).to.equal('del');
+
+    el.layout = [twoCells()[1]!];
+    await settleChildReconciliation(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-cell-id')).to.equal('b');
+
+    el.layout = [];
+    await settleChildReconciliation(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+  });
+
+  it('forwards and updates strings on generated default widgets and renderers', async () => {
+    const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid columns="4"></lr-dashboard-grid>`);
+    el.strings = { widgetExpandToFullscreen: 'Plein ecran', panelToggle: 'Basculer' };
+    el.layout = [
+      { cellId: 'a', x: 0, y: 0, w: 2, h: 1, label: 'Metrics', widget: { type: 'stat', props: { label: 'Metrics', value: '7' } } },
+    ];
+    await settleChildReconciliation(el);
+
+    const widget = el.querySelector('lr-widget') as HTMLElement & { strings?: Record<string, string>; updateComplete?: Promise<unknown> };
+    const renderer = el.querySelector('lr-widget-renderer') as HTMLElement & { strings?: Record<string, string>; updateComplete?: Promise<unknown> };
+    await Promise.all([widget.updateComplete, renderer.updateComplete]);
+    expect(widget.strings?.['widgetExpandToFullscreen']).to.equal('Plein ecran');
+    expect(renderer.strings?.['panelToggle']).to.equal('Basculer');
+
+    el.strings = { widgetExpandToFullscreen: 'Vollbild', panelToggle: 'Umschalten' };
+    await el.updateComplete;
+    await Promise.all([widget.updateComplete, renderer.updateComplete]);
+    expect(widget.strings?.['widgetExpandToFullscreen']).to.equal('Vollbild');
+    expect(renderer.strings?.['panelToggle']).to.equal('Umschalten');
+  });
 });

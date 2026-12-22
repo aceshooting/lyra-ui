@@ -14,7 +14,7 @@ import { styles } from './background-runs.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_backgroundRunsCancelFor, LYRA_DEFAULT_backgroundRunsEmpty, LYRA_DEFAULT_backgroundRunsLabel, LYRA_DEFAULT_backgroundRunsLimit, LYRA_DEFAULT_backgroundRunsOpenFor, LYRA_DEFAULT_backgroundRunsStatusCompleted, LYRA_DEFAULT_backgroundRunsStatusFailed } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -131,11 +131,29 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
   /** Disables all run actions. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  private _frame: LyraFrame = 'card';
+
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded panel; `'plain'` removes the border, fill, padding and
    *  corner radius, so a panel nested in a container that already draws a border (a transcript
-   *  bubble, a card) does not double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  bubble, a card) does not double it.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+  }
 
   private dispatchingRequest = false;
   private focusedRow?: Element | null;

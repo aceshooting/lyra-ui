@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import '../../lr-video.js';
 import type { LyraVideo } from '../../lr-video.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { parseThumbnailVtt } from './video-thumbnails.js';
@@ -339,4 +340,73 @@ describe('thumbnail WebVTT timestamps', () => {
     const foreign = parseThumbnailVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nthumb.jpg\n', 'app://other/thumbs.vtt', URL, location);
     expect(foreign).to.deep.equal([]);
   });
+});
+
+it('applies --lr-video-radius and --lr-video-shadow tokens on video-wrapper', async () => {
+  const defaultEl = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
+  const defaultWrapper = defaultEl.shadowRoot!.querySelector<HTMLElement>('[part~="video-wrapper"]')!;
+  expect(getComputedStyle(defaultWrapper).boxShadow).to.equal('none');
+
+  const styledEl = await fixture<LyraVideo>(
+    html`<lr-video style="--lr-video-radius: 14px; --lr-video-shadow: rgb(1, 2, 3) 0px 4px 8px 0px;"></lr-video>`,
+  );
+  const styledWrapper = styledEl.shadowRoot!.querySelector<HTMLElement>('[part~="video-wrapper"]')!;
+  expect(getComputedStyle(styledWrapper).borderTopLeftRadius).to.equal('14px');
+  expect(getComputedStyle(styledWrapper).boxShadow).to.equal('rgb(1, 2, 3) 0px 4px 8px 0px');
+});
+
+it('normalizes closed-set properties synchronously and repairs invalid attributes', async () => {
+  const el = await fixture<LyraVideo>(html`<lr-video fit="bogus" aspect-ratio="bogus" controls="bogus" preload="bogus"></lr-video>`);
+  expect([el.fit, el.aspectRatio, el.controls, el.preload]).to.deep.equal(['default', 'fixed', 'standard', 'metadata']);
+  expect([el.getAttribute('fit'), el.getAttribute('aspect-ratio'), el.getAttribute('controls')]).to.deep.equal(['default', 'fixed', 'standard']);
+  el.removeAttribute('controls');
+  expect(el.controls).to.equal('standard');
+});
+
+it('reconciles progress and volume slider DOM values with live() when input is reverted', async () => {
+  const el = await fixture<LyraVideo>(html`<lr-video controls="full"></lr-video>`);
+  const video = el.getVideoElement()!;
+  let heldTime = 2;
+  Object.defineProperty(video, 'duration', { configurable: true, get: () => 10 });
+  Object.defineProperty(video, 'currentTime', {
+    configurable: true,
+    get: () => heldTime,
+    set: (next: number) => { heldTime = next; },
+  });
+  video.dispatchEvent(new Event('durationchange'));
+  await el.updateComplete;
+  el.addEventListener('timeupdate', () => {
+    if (el.currentTime > 2) el.seek(2);
+  });
+  const progress = el.shadowRoot!.querySelector<HTMLInputElement>('[part="progress"]')!;
+  progress.value = '8';
+  progress.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(el.currentTime).to.equal(2);
+  expect(progress.value).to.equal('2');
+
+  const volume = control<HTMLInputElement>(el, 'volume');
+  Object.defineProperty(video, 'volume', { configurable: true, get: () => 0.5, set: () => {} });
+  el.volume = 0.5;
+  await el.updateComplete;
+  volume.value = '0.9';
+  volume.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(volume.value).to.equal('0.5');
+});
+
+it('paints forced-colors hover and press outlines on poster play and toolbar controls', async function () {
+  if (!(await enterForcedColors())) this.skip();
+  try {
+    const el = await fixture<LyraVideo>(html`<lr-video controls="full" poster=${POSTER} style="inline-size: 480px;"></lr-video>`);
+    const posterBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="poster-play-button"]')!;
+    expect(getComputedStyle(posterBtn).outlineStyle).to.equal('none');
+    await hoverUntilMatched(posterBtn, 'poster play hovered');
+    await waitUntil(() => getComputedStyle(posterBtn).outlineStyle === 'solid', 'poster play gains forced-colors hover outline');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => posterBtn.matches(':active') && getComputedStyle(posterBtn).outlineStyle === 'double', 'poster play gains forced-colors active outline');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

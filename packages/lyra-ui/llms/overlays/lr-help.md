@@ -49,8 +49,10 @@ uses `em` units.
 **CSS parts:** `trigger` (the `<lr-icon-button>` host), `trigger-control` (its native button),
 `popover` (the `<lr-popover>` host), `popup` and `content` (forwarded from the popover).
 
-**CSS custom properties:** `--lr-help-icon-size` (default `var(--lr-size-1em)`) and
-`--lr-help-max-inline-size` (default `var(--lr-size-20rem)`); the trigger also reads every
+**CSS custom properties:** `--lr-help-icon-size` (default `var(--lr-size-1em)`),
+`--lr-help-max-inline-size` (default `var(--lr-size-20rem)`), and `--lr-help-trigger-size`
+(default: inherited `--lr-icon-button-size-scope` or `var(--lr-size-1-5rem)` — sizes the trigger
+hit box without clobbering an ancestor `--lr-icon-button-size-scope`); the trigger also reads every
 `--lr-icon-button-*` token.
 
 ```html

@@ -54,6 +54,13 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/data/condition-builder/condition-builder.class.js`.
+  `ConditionBuilderGroup {
+    readonly id: string;
+    readonly combinator: ConditionBuilderCombinator;
+    readonly conditions: readonly ConditionBuilderCondition[];
+    readonly groups?: readonly ConditionBuilderGroup[];
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/condition-builder/condition-builder.class.js`.
   `ConditionBuilderValidationIssue {
     readonly conditionId: string;
     readonly code: ConditionBuilderValidationIssueCode;
@@ -62,6 +69,7 @@ These named interfaces and helper signatures are available to typed integrations
   `ConditionBuilderValue {
     readonly combinator: ConditionBuilderCombinator;
     readonly conditions: readonly ConditionBuilderCondition[];
+    readonly groups?: readonly ConditionBuilderGroup[];
   }`
 
 - **`components-data-context-meter-context-meter-contracts`** — Supporting data types and helpers for this component family.
@@ -771,6 +779,24 @@ These named interfaces and helper signatures are available to typed integrations
   `TableColumnEditOption {
     value: string;
     label: string;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/table/table.class.js`.
+  `TableCellInputDetail<T = unknown> {
+    readonly row: T;
+    readonly columnKey: string;
+    readonly rawValue: string;
+    readonly value: string | number | null;
+    readonly valid: boolean;
+    readonly badInput: boolean;
+    readonly rangeUnderflow: boolean;
+    readonly rangeOverflow: boolean;
+    readonly stepMismatch: boolean;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/table/table.class.js`.
+  `TableMoreFocusContext<T = unknown, K extends string | number = string | number> {
+    readonly addedRowKeys: readonly K[];
+    readonly table: HTMLElement;
+    readonly addedRows: readonly T[];
   }`
   Import: `@aceshooting/lyra-ui/components/data/table/table.class.js`.
   `TableSortCommitDetail {

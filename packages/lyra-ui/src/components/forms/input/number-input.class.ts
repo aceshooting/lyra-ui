@@ -16,7 +16,7 @@ import type { LyraInputEventMap } from './input-shared.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
-import type { LyraAppearance } from '../../../internal/variants.js';
+import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation, isEditEcho } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
@@ -176,7 +176,7 @@ export class LyraNumberInput extends LyraInput {
   @property({ type: Boolean, attribute: 'without-steppers' }) withoutSteppers = false;
 
   /** Numeric inputs use the outlined field treatment by default. */
-  @property({ reflect: true }) override appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: appearanceConverter('outlined') }) override appearance: LyraAppearance = 'outlined';
   /** Requests a numeric virtual keyboard unless the consumer chooses `decimal`. */
   @property({ attribute: 'inputmode' }) override inputMode = 'numeric';
   /** Native step-grid default. */

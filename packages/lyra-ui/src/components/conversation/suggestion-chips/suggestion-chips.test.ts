@@ -1038,3 +1038,19 @@ it('uses the shared interactive transition on chips and collapses it under reduc
     await setReducedMotion('no-preference');
   }
 });
+
+it('forwards .strings overrides to the composed scroller viewport', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips
+      .suggestions=${suggestions}
+      .strings=${{ suggestionsLabel: 'Prompts', scrollerLabel: 'Défilement' }}
+    ></lr-suggestion-chips>
+  `);
+  const scroller = el.shadowRoot!.querySelector('lr-scroller') as HTMLElement & {
+    updateComplete: Promise<unknown>;
+  };
+  await scroller.updateComplete;
+  expect(
+    scroller.shadowRoot!.querySelector('[part="viewport"]')?.getAttribute('aria-label'),
+  ).to.equal('Défilement');
+});

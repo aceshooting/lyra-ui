@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: '開啟日曆',
-  item: '項',
   comboboxLoadError: '無法載入選項。',
   comboboxRichContentUnavailable: '無法使用格式化的選項內容。正在顯示純文字標籤。',
   comboboxSelectedOverflow: '+{n}項',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: '文字',
   comboboxOverflow: '還有{n}項 — 請縮小搜尋範圍',
   comboboxRequired: '請選擇一個選項。',
-  comboboxCreate: '建立{value}',
   comboboxLabel: '組合框',
   previousMonth: '上個月',
   nextMonth: '下個月',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: '最小值：{min}。',
   inputMaximum: '最大值：{max}。',
   inputStepMismatch: '數值間隔：{step}。',
-  inputPatternMismatch: '請使用指定格式。',
   inputPatternHint: '請使用指定格式：{title}',
   showPassword: '顯示密碼',
   hidePassword: '隱藏密碼',

@@ -15,7 +15,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sendIcon, stopIcon } from '../../../internal/icons.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import type {
   LyraSelectionDirection,
   LyraTextWrap,
@@ -284,13 +284,25 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       hasChanged: () => true,
     });
   }
+  private frameValue: ChatComposerFrame = 'card';
   /** Visual chrome, on the library-wide `frame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, padded box. `'plain'` removes the border, background, padding and corner
    *  radius, so a composer docked inside a chat panel, dialog footer or toolbar that already draws
    *  its own border doesn't double the frame. Focus stays visible either way: `plain` swaps the
    *  border-color shift for an underline across the input row, since there is no border left to
-   *  recolor. */
-  @property({ reflect: true }) frame: ChatComposerFrame = 'card';
+   *  recolor.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): ChatComposerFrame {
+    return this.frameValue;
+  }
+  set frame(next: ChatComposerFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this.frameValue;
+    if (previous === normalized) return;
+    this.frameValue = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   private actionsLayoutValue: ChatComposerActionsLayout = 'inline';
   /** Arrangement of the `start`/`end` action slots relative to the textarea, on the shared
@@ -464,6 +476,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   constructor() {
     super();
+    this.requestUpdate('frame', undefined);
     this.requestUpdate('toolbarPlacement', undefined);
     this.requestUpdate('toolbarAlign', undefined);
     installInteractionOnInvalid(this, () => { this.touched = true; });

@@ -150,7 +150,7 @@ describe('quiet button pointer contrast', () => {
   for (const mode of ['light', 'dark'] as const) {
     for (const variant of ['neutral', 'brand', 'success', 'warning', 'danger'] as const) {
       it(`keeps ${mode} ${variant} quiet hover and press text at 4.5:1 while preserving rest`, async () => {
-        const el = await fixture<LyraButton>(html`<lr-button appearance="quiet" variant=${variant} data-lr-theme=${mode} style="--lr-transition-fast: 0s">Save</lr-button>`);
+        const el = await fixture<LyraButton>(html`<lr-button data-lr-theme-scope appearance="quiet" variant=${variant} data-lr-theme=${mode} style="--lr-transition-fast: 0s">Save</lr-button>`);
         await el.updateComplete;
         const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
         const resting = getComputedStyle(base).color;
@@ -182,7 +182,7 @@ describe('quiet button pointer contrast', () => {
     }
 
     it(`preserves ${mode} inherited quiet appearance and public hover overrides in both pointer states`, async () => {
-      const wrapper = await fixture<HTMLElement>(html`<div style="--lr-button-quiet-color: rgb(80, 100, 120); --lr-button-quiet-border: rgb(70, 80, 90);"><lr-button appearance="quiet" data-lr-theme=${mode} style="--lr-transition-fast: 0s">Save</lr-button></div>`);
+      const wrapper = await fixture<HTMLElement>(html`<div style="--lr-button-quiet-color: rgb(80, 100, 120); --lr-button-quiet-border: rgb(70, 80, 90);"><lr-button data-lr-theme-scope appearance="quiet" data-lr-theme=${mode} style="--lr-transition-fast: 0s">Save</lr-button></div>`);
       const el = wrapper.querySelector<LyraButton>('lr-button')!;
       await el.updateComplete;
       const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;

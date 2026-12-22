@@ -1077,4 +1077,36 @@ describe('<lr-data-view>', () => {
       el.remove();
     }
   });
+
+  it('uses locale-formatted fallback numbers in chartFormatter when column.format returns undefined and updates on live lang switch', async () => {
+    const columns = [
+      { id: 'region', label: 'Region' },
+      {
+        id: 'sales',
+        label: 'Sales',
+        format: (value: unknown) => (Number(value) > 2000 ? `${String(value)} EUR` : undefined),
+      },
+    ];
+    const el = await mount(html`
+      <lr-data-view
+        lang="de-DE"
+        view="bar"
+        .columns=${columns}
+        .rows=${[{ region: 'North', sales: 1234.5 }]}
+      ></lr-data-view>
+    `);
+    const target = chart(el)!;
+    await target.updateComplete;
+    const formatDe = target.formatter;
+    expect(typeof formatDe).to.equal('function');
+    expect(formatDe!({ value: 1234.5, surface: 'tooltip' })).to.equal('1.234,5');
+    expect(formatDe!({ value: 3000, surface: 'tooltip' })).to.equal('3000 EUR');
+
+    el.lang = 'en-US';
+    await el.updateComplete;
+    await target.updateComplete;
+    const formatEn = target.formatter;
+    expect(formatEn !== formatDe).to.equal(true);
+    expect(formatEn!({ value: 1234.5, surface: 'tooltip' })).to.equal('1,234.5');
+  });
 });

@@ -172,6 +172,8 @@ export interface LyraPageEventMap {
  * @cssprop [--lr-page-aside-width=auto] - Desktop aside column width.
  * @cssprop [--lr-page-banner-height=0px] - Minimum banner height and default sticky offset.
  * @cssprop [--lr-page-header-height=0px] - Minimum header height and default sticky offset.
+ * @cssprop [--lr-page-header-position=sticky] - CSS `position` of `[part~="header"]` (defaults to
+ *   `sticky` while header stickiness is active, or `static` when `disable-sticky` includes `header`).
  * @cssprop [--lr-page-main-width=1fr] - Desktop main column width.
  * @cssprop [--lr-page-menu-width=auto] - Desktop menu column width.
  * @cssprop [--lr-page-subheader-height=0px] - Minimum subheader height and default sticky offset.
@@ -322,6 +324,13 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     reflect: true,
   })
   disableNavigationToggle = false;
+
+  /** Turns `[part~="main"]` and `[part~="main-content"]` into full-height flex columns with
+   *  `min-block-size: 0` so full-height workspace content fills the remaining page height without
+   *  overflowing. Reflects as `fill-main`.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'fill-main', reflect: true })
+  fillMain = false;
 
   /** Host-level accessible-name override forwarded to the internal navigation landmark. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

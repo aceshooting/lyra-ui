@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'ইন্টার‌্যাক্টিভ অ্যাপ',
   mcpAppUnavailable: 'এই ইন্টার‌্যাক্টিভ অ্যাপটি লোড করা যায়নি।',
   mcpAppLoading: 'ইন্টার‌্যাক্টিভ অ্যাপ লোড হচ্ছে…',
-  taskListLabel: 'কাজ',
   taskListCompletedOfTotal: 'মোট {total}টির মধ্যে {completed}টি সম্পন্ন',
   taskListStepStartedAnnounce: 'ধাপ শুরু হয়েছে: {label}',
   taskListStepCompletedAnnounce: 'ধাপ সম্পন্ন হয়েছে: {label}',

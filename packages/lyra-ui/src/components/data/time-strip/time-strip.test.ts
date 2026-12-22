@@ -586,3 +586,84 @@ it('dismisses an open tooltip and its overlay on document adoption', async () =>
   await strip.updateComplete;
   expect(strip.shadowRoot!.querySelector('[role="tooltip"]') === null).to.equal(true);
 });
+
+it('visually hides the summary when summary-display="hidden" while keeping it accessible and normalizing invalid values', async () => {
+  const visible = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .segments=${segments}></lr-time-strip>`);
+  expect(visible.summaryDisplay).to.equal('visible');
+  expect(part(visible, 'summary').classList.contains('sr-only')).to.equal(false);
+
+  const hidden = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip summary-display="hidden" max="25" .segments=${segments}></lr-time-strip>
+  `);
+  const summaryEl = part(hidden, 'summary');
+  expect(hidden.summaryDisplay).to.equal('hidden');
+  expect(summaryEl.classList.contains('sr-only')).to.equal(true);
+  expect(summaryEl.textContent?.trim().length).to.be.greaterThan(0);
+  expect(summaryEl.getBoundingClientRect().height).to.be.at.most(1);
+  await expect(hidden).to.be.accessible();
+
+  hidden.setAttribute('summary-display', 'bogus');
+  await hidden.updateComplete;
+  expect(hidden.summaryDisplay).to.equal('visible');
+  expect(hidden.getAttribute('summary-display')).to.equal('visible');
+});
+
+it('thins crowded ticks and narrow/overlapping visual annotations when auto-thin is set while keeping all annotations in the table', async () => {
+  const denseTicks = Array.from({ length: 21 }, (_, index) => ({ value: index * 5, label: `${index * 5}m` }));
+  const denseAnnotations = [
+    { start: 0, end: 30, label: 'Alpha' },
+    { start: 10, end: 40, label: 'Overlaps Alpha' },
+    { start: 45, end: 46, label: 'Too narrow' },
+    { start: 60, end: 95, label: 'Beta' },
+  ];
+  const unthinned = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip style="inline-size: 320px" min="0" max="100" .segments=${segments}
+      .ticks=${denseTicks} .annotations=${denseAnnotations}></lr-time-strip>
+  `);
+  expect(allParts(unthinned, 'tick').length).to.equal(21);
+  expect(allParts(unthinned, 'annotation').length).to.equal(4);
+
+  const thinned = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip auto-thin style="inline-size: 320px" min="0" max="100" .segments=${segments}
+      .ticks=${denseTicks} .annotations=${denseAnnotations}></lr-time-strip>
+  `);
+  await waitUntil(() => allParts(thinned, 'tick').length < 21, 'auto-thin reduces crowded ticks');
+  const tickLabels = allParts(thinned, 'tick').map((node) => node.textContent?.trim());
+  expect(tickLabels[0]).to.equal('0m');
+  expect(tickLabels.at(-1)).to.equal('100m');
+  expect(allParts(thinned, 'annotation').map((node) => node.textContent?.trim())).to.deep.equal(['Alpha', 'Beta']);
+  // All annotations remain represented in the accessible data table.
+  const tableText = part(thinned, 'table').textContent ?? '';
+  for (const annotation of denseAnnotations) expect(tableText).to.include(annotation.label);
+});
+
+it('applies track, segment-border, band-height, mark-border, tick-color, and edge-color tokens', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip
+      min="0"
+      max="100"
+      style="
+        --lr-time-strip-track-bg: rgb(11, 22, 33);
+        --lr-time-strip-track-radius: 6px;
+        --lr-time-strip-segment-border: rgb(44, 55, 66);
+        --lr-time-strip-band-height: 10px;
+        --lr-time-strip-mark-border: 3px solid rgb(77, 88, 99);
+        --lr-time-strip-tick-color: rgb(100, 110, 120);
+        --lr-time-strip-edge-color: rgb(130, 140, 150);
+      "
+      .segments=${[{ start: 0, end: 50, kind: 'work' }]}
+      .bands=${[{ start: 0, end: 25, label: 'Band' }]}
+      .marks=${[{ value: 50, label: 'Mid' }]}
+      .ticks=${[{ value: 0, label: '0' }, { value: 100, label: '100' }]}
+      .edges=${[{ start: 0, end: 40, label: 'Edge' }]}
+    ></lr-time-strip>
+  `);
+  expect(getComputedStyle(part(strip, 'track')).backgroundColor).to.equal('rgb(11, 22, 33)');
+  expect(getComputedStyle(part(strip, 'track')).borderTopLeftRadius).to.equal('6px');
+  expect(getComputedStyle(part(strip, 'segment')).boxShadow).to.include('rgb(44, 55, 66)');
+  expect(getComputedStyle(part(strip, 'band-lane')).blockSize).to.equal('10px');
+  expect(getComputedStyle(part(strip, 'mark')).borderInlineStartColor).to.equal('rgb(77, 88, 99)');
+  expect(getComputedStyle(part(strip, 'mark')).borderInlineStartWidth).to.equal('3px');
+  expect(getComputedStyle(part(strip, 'tick')).color).to.equal('rgb(100, 110, 120)');
+  expect(getComputedStyle(part(strip, 'edge')).color).to.equal('rgb(130, 140, 150)');
+});

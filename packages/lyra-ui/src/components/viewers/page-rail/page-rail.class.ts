@@ -107,6 +107,7 @@ type ThumbnailState = 'pending' | 'ready' | 'unavailable';
  * @csspart thumbnail - The thumbnail canvas/DOM-preview wrapper.
  * @csspart thumbnail-target - The canvas or renderer-owned DOM-preview target.
  * @csspart page-number - The visible page number.
+ * @csspart page-number-current - Additional part on `page-number` for the current `page`.
  * @csspart heat - The heat-marker cluster.
  * @csspart heat-dot - One tone-colored heat marker (or the `+n` overflow marker).
  * @csspart heat-dot-accent - An accent-tone heat marker (also carries `heat-dot`).
@@ -115,6 +116,7 @@ type ThumbnailState = 'pending' | 'ready' | 'unavailable';
  * @csspart heat-dot-danger - A danger-tone heat marker (also carries `heat-dot`).
  * @csspart heat-dot-neutral - A neutral-tone heat marker (also carries `heat-dot`).
  * @csspart heat-dot-overflow - The `+n` overflow marker (also carries `heat-dot`).
+ * @csspart heat-dot-overflow-current - Additional part on `heat-dot-overflow` for the current `page`.
  * @cssprop [--lr-page-rail-height=var(--lr-size-24rem)] - Block size of the virtualized rail.
  * @cssprop [--lr-page-rail-current-bg=var(--lr-color-brand-quiet)] - Background of the
  *   `[part="page-current"]` button for the current `page`.
@@ -778,7 +780,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
         <span part="thumbnail" ${ref(this.thumbnailRowRef(number))}>
           ${this.boundViewer
             ? thumbState === 'unavailable'
-              ? html`<lr-file-icon decorative></lr-file-icon>`
+              ? html`<lr-file-icon decorative .strings=${this.strings}></lr-file-icon>`
               : html`${keyed(
                   this.thumbnailGeneration,
                   this.boundViewer.renderPageThumbnailToContainer
@@ -786,13 +788,13 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
                     : html`<canvas part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></canvas>`,
                 )}${thumbState !== 'ready' ? html`<lr-skeleton shape="rect" .announce=${false} aria-hidden="true"
                   style=${styleMap(SKELETON_OVERLAY)}></lr-skeleton>` : nothing}`
-            : html`<lr-file-icon decorative></lr-file-icon>`}
+            : html`<lr-file-icon decorative .strings=${this.strings}></lr-file-icon>`}
         </span>
-        <span part="page-number" aria-hidden="true">${numberFormat.format(number)}</span>
+        <span part=${isCurrent ? 'page-number page-number-current' : 'page-number'} aria-hidden="true">${numberFormat.format(number)}</span>
         ${count > 0
           ? html`<span part="heat" aria-hidden="true">
               ${shownTones.map((tone) => html`<span part="heat-dot heat-dot-${tone}" data-tone=${tone}></span>`)}
-              ${overflow > 0 ? html`<span part="heat-dot heat-dot-overflow" data-overflow="true">${getNumberFormat(this.effectiveLocale, { signDisplay: 'always' }).format(overflow)}</span>` : nothing}
+              ${overflow > 0 ? html`<span part=${isCurrent ? 'heat-dot heat-dot-overflow heat-dot-overflow-current' : 'heat-dot heat-dot-overflow'} data-overflow="true">${getNumberFormat(this.effectiveLocale, { signDisplay: 'always' }).format(overflow)}</span>` : nothing}
             </span>`
           : nothing}
       </button>
@@ -816,7 +818,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
       >
         <lr-virtual-list
           part="pages"
-          exportparts="page:page, page-current:page-current, thumbnail:thumbnail, thumbnail-target:thumbnail-target, page-number:page-number, heat:heat, heat-dot:heat-dot, heat-dot-accent:heat-dot-accent, heat-dot-success:heat-dot-success, heat-dot-warning:heat-dot-warning, heat-dot-danger:heat-dot-danger, heat-dot-neutral:heat-dot-neutral, heat-dot-overflow:heat-dot-overflow"
+          exportparts="page:page, page-current:page-current, thumbnail:thumbnail, thumbnail-target:thumbnail-target, page-number:page-number, page-number-current:page-number-current, heat:heat, heat-dot:heat-dot, heat-dot-accent:heat-dot-accent, heat-dot-success:heat-dot-success, heat-dot-warning:heat-dot-warning, heat-dot-danger:heat-dot-danger, heat-dot-neutral:heat-dot-neutral, heat-dot-overflow:heat-dot-overflow, heat-dot-overflow-current:heat-dot-overflow-current"
           .source=${this.indexedPages(count)}
           .renderItem=${this.renderPageItem}
           .activeItemId=${this.safePage}

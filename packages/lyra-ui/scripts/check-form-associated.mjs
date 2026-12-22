@@ -582,7 +582,7 @@ export function findFormAssociatedViolations(source, options = {}) {
       );
     const callsFullInstaller = /\binstallFormControlLabelSupport\s*\(\s*\)\s*;/.test(code);
     const importsCaptureInstaller =
-      /import\s*\{[^}]*\binstallFormControlInternalsCapture\b[^}]*\}\s*from\s*['"][^'"]*\/form-control-labels\.js['"]\s*;/s.test(
+      /import\s*\{[^}]*\binstallFormControlInternalsCapture\b[^}]*\}\s*from\s*['"][^'"]*\/form-control-label(?:s|-core)\.js['"]\s*;/s.test(
         code,
       );
     const callsCaptureInstaller = /\binstallFormControlInternalsCapture\s*\(\s*\)\s*;/.test(code);

@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Кезекте құжаттар жоқ',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label} үшін {total} әрекеттің {count} әрекеті көрсетілуде.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Басқа іздеу сөзін немесе сүзгілерді қолданып көріңіз.',
   groundingSummaryEvidenceSpan: 'Таңбалар {start}–{end}',
   knowledgeBaseDocumentCount: 'Индекстелді: {count}',

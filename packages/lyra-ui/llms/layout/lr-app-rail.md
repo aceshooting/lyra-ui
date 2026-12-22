@@ -148,6 +148,11 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   been reparented inside the trapped `[part="panel"]` (see the CSS parts entry below) as the
   panel's only in-panel dismiss control, and hiding it there too would leave the open panel with no
   in-panel way to close it at all besides Escape/backdrop.
+- `withoutHeader: boolean = false` (reflected, attribute `without-header`) — hides `[part="header"]`
+  unconditionally, including its border and padding, even when header content is slotted or
+  `collapsible`/`auto-hide` is set. When unset and neither `collapsible` nor `auto-hide` shows a
+  header control, `[part="header"]` also collapses automatically if every slotted `header` child
+  carries `hidden`.
 - `withoutCloseButton: boolean = false` (reflected, attribute `without-close-button`, the same
   spelling as `lr-dialog`) — hides that built-in close control inside the open mobile overlay, for
   an application that renders its own close control in the panel. Only the open-state control is
@@ -365,9 +370,11 @@ panel; no value can paint elevation while closed. Prefer that token over an unqu
 `::part(panel)` shadow rule, which would also paint while closed; state-scope a part override with
 `lr-app-rail[mode="mobile"][open]::part(panel)`.
 
-`--lr-app-rail-peek-shadow` (default `var(--lr-shadow-l)`) and `--lr-app-rail-peek-bg` (default
-`var(--lr-color-surface-overlay)`) restyle the `auto-hide` rail while it overlays the content; the
-overlay sits on the `--lr-layer-dropdown` layer token, below modals and popovers.
+`--lr-app-rail-peek-shadow` (default `var(--lr-shadow-l)`), `--lr-app-rail-peek-bg` (default
+`var(--lr-color-surface-overlay)`) and `--lr-app-rail-peek-radius` (default `0`, or
+`var(--lr-app-rail-frame-radius)` under `frame="card"`) restyle the `auto-hide` rail while it
+overlays the content; the overlay sits on the `--lr-layer-dropdown` layer token, below modals and
+popovers.
 `--lr-app-rail-pin-pressed-color` (defaults to the glass-qualified brand text colour when available, then `--lr-color-brand`), `--lr-app-rail-pin-hover-bg` (default `var(--lr-color-brand-quiet)`) and
 `--lr-app-rail-pin-hover-color` (default `var(--lr-color-brand)`) tint the pin control on hover.
 Motion uses the shared transition tokens and stops under `prefers-reduced-motion`.

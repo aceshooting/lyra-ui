@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -82,4 +83,5 @@ export const styles = css`
   [part='limit'] {
     margin: var(--lr-space-xs) 0 0;
   }
+  ${forcedColorsInteractiveOutline("[part='node'], [part='relation']")}
 `;

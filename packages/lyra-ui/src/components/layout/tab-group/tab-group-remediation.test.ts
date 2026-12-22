@@ -1,10 +1,14 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { moveMouseTo } from '../../../../test/tab-group-fixtures.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 import '../../lr-tab-panel.js';
 import type { LyraTabGroup } from './tab-group.class.js';
 import type { LyraTab } from './tab.class.js';
+import type { LyraTabPanel } from './tab-panel.class.js';
 
 for (const outside of [false, true]) {
   it(`repairs removal of a manually focused unselected tab with outside focus=${outside}`, async () => {
@@ -301,6 +305,186 @@ describe('lr-tab-group descriptor state and presentation', () => {
       group.requestUpdate = original;
       group.remove();
       frame.remove();
+    }
+  });
+
+  it('forwards .strings onto the composed overflow drawer close button', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
+      <lr-tab-group
+        overflow="drawer"
+        mobile-breakpoint="100rem"
+        .strings=${{ close: 'Fermer le tiroir', navigation: 'Sections' }}
+      >
+        <lr-tab panel="a">Alpha</lr-tab>
+        <lr-tab panel="b">Beta</lr-tab>
+        <lr-tab-panel name="a">Alpha panel</lr-tab-panel>
+        <lr-tab-panel name="b">Beta panel</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const trigger = (): HTMLButtonElement | null =>
+      group.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"][data-drawer-trigger]');
+    await waitUntil(() => trigger() !== null, 'drawer trigger appears');
+    trigger()!.click();
+    const drawer = group.shadowRoot!.querySelector<HTMLElement & { open?: boolean; updateComplete: Promise<unknown> }>(
+      '[part="overflow-drawer"]',
+    )!;
+    await waitUntil(() => drawer.open === true, 'overflow drawer opens');
+    await drawer.updateComplete;
+    const closeBtn = drawer.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
+    expect(closeBtn.getAttribute('aria-label')).to.equal('Fermer le tiroir');
+  });
+
+  it('measures menu overflow and active tab reveal in layout pixels under ancestor CSS scale', async () => {
+    const scaledMenu = await fixture<HTMLDivElement>(html`<div style="inline-size: 400px; transform: scale(2); transform-origin: top left;">
+      <lr-tab-group overflow="menu" label="Scaled">
+        <lr-tab panel="a">One</lr-tab>
+        <lr-tab panel="b">Two</lr-tab>
+        <lr-tab panel="c">Three</lr-tab>
+        <lr-tab-panel name="a">A</lr-tab-panel>
+        <lr-tab-panel name="b">B</lr-tab-panel>
+        <lr-tab-panel name="c">C</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const menuGroup = scaledMenu.querySelector<LyraTabGroup>('lr-tab-group')!;
+    await menuGroup.updateComplete;
+    await nextFrame();
+    await nextFrame();
+    const trigger = menuGroup.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]')!;
+    expect(trigger.hidden, 'fitting tabs under scale(2) do not falsely collapse').to.equal(true);
+
+    const scaledScroll = await fixture<HTMLDivElement>(html`<div style="inline-size: 200px; transform: scale(0.5); transform-origin: top left;">
+      <lr-tab-group without-scroll-controls label="Scaled scroll">
+        ${Array.from({ length: 10 }, (_, idx) => html`<lr-tab panel=${`p${idx}`}>Tab Item ${idx}</lr-tab>`)}
+        ${Array.from({ length: 10 }, (_, idx) => html`<lr-tab-panel name=${`p${idx}`}>Panel ${idx}</lr-tab-panel>`)}
+      </lr-tab-group>
+    </div>`);
+    const scrollGroup = scaledScroll.querySelector<LyraTabGroup>('lr-tab-group')!;
+    await scrollGroup.updateComplete;
+    await nextFrame();
+    scrollGroup.show('p9');
+    await scrollGroup.updateComplete;
+    await nextFrame();
+    const list = scrollGroup.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+    const lastTab = scrollGroup.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="p9"]')!;
+    expect(lastTab.getBoundingClientRect().right).to.be.at.most(list.getBoundingClientRect().right + 1);
+  });
+
+  it('re-evaluates rem mobile-breakpoint drawer mode when root font-size changes without host resize', async () => {
+    const previousRootFont = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = '16px';
+    try {
+      const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 800px">
+        <lr-tab-group overflow="drawer" mobile-breakpoint="48rem" label="Responsive">
+          <lr-tab panel="a">One</lr-tab>
+          <lr-tab panel="b">Two</lr-tab>
+          <lr-tab-panel name="a">One body</lr-tab-panel>
+          <lr-tab-panel name="b">Two body</lr-tab-panel>
+        </lr-tab-group>
+      </div>`);
+      const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+      await group.updateComplete;
+      await nextFrame();
+      await nextFrame();
+      expect(group.shadowRoot!.querySelector('[part="overflow-drawer"]') === null).to.equal(true);
+
+      document.documentElement.style.fontSize = '20px';
+      await waitUntil(
+        () => group.shadowRoot!.querySelector('[part="overflow-drawer"]') !== null,
+        'increasing root font-size switches 48rem breakpoint into drawer mode',
+      );
+    } finally {
+      document.documentElement.style.fontSize = previousRootFont;
+    }
+  });
+
+  it('supports overflow="wrap", scrollable/fill panels inside fill-body, nav/panel tokens, and quiet default panel hover outline', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 200px; block-size: 220px;">
+      <lr-tab-group
+        overflow="wrap"
+        fill-body
+        style="
+          block-size: 220px;
+          --lr-tab-group-panel-padding: 10px 14px;
+          --lr-tab-group-nav-border-block-end: 2px solid rgb(10, 20, 30);
+          --lr-tab-group-nav-justify: space-between;
+        "
+      >
+        <lr-tab panel="scroll">Scrollable Panel</lr-tab>
+        <lr-tab panel="flex">Flex Fill Panel</lr-tab>
+        <lr-tab panel="extra">Extra Wrapped Tab</lr-tab>
+        <lr-tab-panel name="scroll"><div style="block-size: 400px;">Tall content</div></lr-tab-panel>
+        <lr-tab-panel name="flex" fill><div style="flex: 1 1 auto;">Fill content</div></lr-tab-panel>
+        <lr-tab-panel name="extra">Extra content</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    await group.updateComplete;
+
+    const nav = group.shadowRoot!.querySelector<HTMLElement>('[part="nav"]')!;
+    const tablist = group.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+    const panelWrap = group.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+    expect(getComputedStyle(tablist).flexWrap).to.equal('wrap');
+    expect(group.shadowRoot!.querySelectorAll('[part~="scroll-button"]').length).to.equal(0);
+    expect(getComputedStyle(nav).justifyContent).to.equal('space-between');
+    expect(getComputedStyle(nav).borderBlockEndWidth).to.equal('2px');
+    expect(getComputedStyle(nav).borderBlockEndColor).to.equal('rgb(10, 20, 30)');
+    expect(getComputedStyle(panelWrap).paddingTop).to.equal('10px');
+    expect(getComputedStyle(panelWrap).paddingLeft).to.equal('14px');
+
+    const scrollPanel = group.querySelector<LyraTabPanel>('lr-tab-panel[name="scroll"]')!;
+    const scrollBase = scrollPanel.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    expect(getComputedStyle(scrollBase).overflowY).to.equal('auto');
+
+    group.show('flex');
+    await group.updateComplete;
+    const flexPanel = group.querySelector<LyraTabPanel>('lr-tab-panel[name="flex"]')!;
+    const flexBase = flexPanel.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    expect(flexPanel.fill).to.equal(true);
+    expect(flexPanel.hasAttribute('fill')).to.equal(true);
+    expect(getComputedStyle(flexPanel).display).to.equal('flex');
+    expect(getComputedStyle(flexBase).display).to.equal('flex');
+    expect(getComputedStyle(scrollPanel).display).to.equal('none');
+
+    try {
+      await resetMouse();
+      const activePanel = group.shadowRoot!.querySelector<HTMLElement>('[part="panel"]:not([hidden])')!;
+      await moveMouseTo(activePanel);
+      await nextFrame();
+      expect(getComputedStyle(activePanel).outlineColor).to.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('paints contrasting inset focus ring and GrayText disabled color under forced-colors', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div>
+      <span id="hl-probe" style="forced-color-adjust: none; background-color: Highlight; color: HighlightText;"></span>
+      <span id="gray-probe" style="forced-color-adjust: none; color: GrayText;"></span>
+      <lr-tab-group aria-label="Contrast" data-lr-theme-scope style="--lr-transition-fast: 0ms">
+        <lr-tab panel="a">Active</lr-tab>
+        <lr-tab panel="b" disabled>Disabled</lr-tab>
+        <lr-tab-panel name="a">A</lr-tab-panel>
+        <lr-tab-panel name="b">B</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const group = root.querySelector<LyraTabGroup>('lr-tab-group')!;
+    await group.updateComplete;
+    if (!(await enterForcedColors())) return;
+    try {
+      const hlProbe = getComputedStyle(root.querySelector('#hl-probe')!);
+      const grayProbe = getComputedStyle(root.querySelector('#gray-probe')!);
+      const activeTab = group.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="a"]')!;
+      const disabledTab = group.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="b"]')!;
+      await focusByKeyboard(activeTab);
+      const activeStyle = getComputedStyle(activeTab);
+      expect(activeStyle.backgroundColor).to.equal(hlProbe.backgroundColor);
+      expect(activeStyle.outlineColor).to.equal(hlProbe.color);
+      expect(activeStyle.outlineColor).to.not.equal(activeStyle.backgroundColor);
+      expect(getComputedStyle(disabledTab).color).to.equal(grayProbe.color);
+      expect(getComputedStyle(disabledTab).opacity).to.equal('1');
+    } finally {
+      await setForcedColors('none');
     }
   });
 });

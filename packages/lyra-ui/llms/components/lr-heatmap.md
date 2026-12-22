@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 27 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 27 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -172,6 +172,8 @@ readiness gates. Additional parts are `source-status`, `source-error`, `source-s
 `source-exact-window`; existing `base`, `canvas`, `cell`, `tooltip` and legend parts apply where
 rendered. The following dense matrix/calendar limits and geometry descriptions apply with
 `matrixSource` unset.
+
+**Additional styling tokens:** `--lr-heatmap-scroll-margin-block-start` (default `0`) sets `scroll-margin-block-start` on the host and focusable canvas, cell, and axis-label controls for sticky page headers; `--lr-heatmap-legend-font-variant-numeric` (default `tabular-nums`) controls numeric alignment on `[part="legend-lo"]`, `[part="legend-hi"]`, and `[part="legend-stop-label"]`.
 
 **Exported matrix-source declarations:**
 

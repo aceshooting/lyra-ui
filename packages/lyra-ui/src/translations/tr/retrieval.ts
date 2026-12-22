@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Sıraya alınan belge yok',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label} için {total} eylemden {count} tanesi gösteriliyor.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Farklı bir arama terimi veya filtre deneyin.',
   groundingSummaryEvidenceSpan: '{start}–{end}. karakterler',
   knowledgeBaseDocumentCount: '{count} dizine eklendi',

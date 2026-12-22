@@ -1686,3 +1686,45 @@ it('paints the mobile navigation drawer from the shared modal surface family', a
   expect(getComputedStyle(drawer).backgroundColor).to.equal('rgb(1, 2, 3)');
   expect(getComputedStyle(drawer).boxShadow).to.equal(resolvedInShadow(page, 'box-shadow: 0 0 0 3px rgb(255, 0, 0)', 'box-shadow'));
 });
+
+it('hides closed dialog-wrapper under disable-navigation-toggle while keeping nav-open functional, exposes --lr-page-header-position, and supports fill-main', async () => {
+  const page = await fixture<LyraPage>(html`
+    <lr-page style="inline-size: 320px; block-size: 480px" disable-navigation-toggle>
+      <div slot="header">Title</div>
+      <div slot="navigation">Nav</div>
+      <div id="workspace" style="flex: 1 1 auto">Workspace</div>
+    </lr-page>
+  `);
+  access(page).applyMeasuredInlineSize(320);
+  await page.updateComplete;
+
+  const dialogWrapper = byPart(page, 'dialog-wrapper');
+  const header = byPart(page, 'header');
+  const main = byPart(page, 'main');
+  const mainContent = byPart(page, 'main-content');
+
+  expect(getComputedStyle(dialogWrapper).display).to.equal('none');
+  // Unset regression for header-position and fill-main.
+  expect(getComputedStyle(header).position).to.equal('sticky');
+  expect(getComputedStyle(main).display).to.equal('block');
+  expect(getComputedStyle(mainContent).display).to.equal('block');
+
+  // Opening navigation via API still shows the drawer even with disable-navigation-toggle.
+  page.showNavigation();
+  await page.updateComplete;
+  expect(getComputedStyle(dialogWrapper).display).to.not.equal('none');
+  page.hideNavigation();
+  await page.updateComplete;
+  expect(getComputedStyle(dialogWrapper).display).to.equal('none');
+
+  page.style.setProperty('--lr-page-header-position', 'relative');
+  page.fillMain = true;
+  await page.updateComplete;
+  expect(page.hasAttribute('fill-main')).to.equal(true);
+  expect(getComputedStyle(header).position).to.equal('relative');
+  expect(getComputedStyle(main).display).to.equal('flex');
+  expect(getComputedStyle(main).flexDirection).to.equal('column');
+  expect(getComputedStyle(mainContent).display).to.equal('flex');
+  expect(getComputedStyle(mainContent).flexDirection).to.equal('column');
+  expect(getComputedStyle(mainContent).minBlockSize).to.equal('0px');
+});

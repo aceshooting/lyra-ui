@@ -835,6 +835,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
           <span part="header-label">${visibleLabel}</span>
           <lr-progress-bar
             part="progress"
+            .strings=${this.strings}
             value=${completed}
             max=${Math.max(resolvedTotal, 1)}
             with-value

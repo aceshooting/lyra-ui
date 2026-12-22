@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Naptár megnyitása',
-  item: 'elem',
   comboboxLoadError: 'Nem sikerült betölteni a lehetőségeket.',
   comboboxRichContentUnavailable: 'A beállítások formázott tartalma nem érhető el. Egyszerű címkék jelennek meg.',
   comboboxSelectedOverflow: '+{n} további',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Szöveg',
   comboboxOverflow: '+{n} további — pontosítsa a keresést',
   comboboxRequired: 'Válasszon egy lehetőséget.',
-  comboboxCreate: 'Létrehozás: {value}',
   comboboxLabel: 'Kombinált lista',
   previousMonth: 'Előző hónap',
   nextMonth: 'Következő hónap',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Minimális érték: {min}.',
   inputMaximum: 'Maximális érték: {max}.',
   inputStepMismatch: 'Lépésköz: {step}.',
-  inputPatternMismatch: 'Használja a megadott formátumot.',
   inputPatternHint: 'Használja a megadott formátumot: {title}',
   showPassword: 'Jelszó megjelenítése',
   hidePassword: 'Jelszó elrejtése',

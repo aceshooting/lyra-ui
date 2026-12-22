@@ -973,3 +973,21 @@ it('keeps a visible border for every status and distinct hover and active cues u
     await setForcedColors('none');
   }
 });
+
+it('honors direct accessibleLabel property writes and prefers an explicit host aria-label attribute', async () => {
+  const el = await fixture<LyraToolCallChip>(html`<lr-tool-call-chip name="web_search"></lr-tool-call-chip>`);
+  const base = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!;
+
+  el.accessibleLabel = 'Inspect search invocation';
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('Inspect search invocation');
+
+  el.setAttribute('aria-label', 'Host override name');
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('Host override name');
+
+  el.removeAttribute('aria-label');
+  el.accessibleLabel = '   ';
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.contain('web_search');
+});

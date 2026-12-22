@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'ಸರದಿಯಲ್ಲಿ ಡಾಕ್ಯುಮೆಂಟ್‌ಗಳಿಲ್ಲ',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label} ಗಾಗಿ {total} ಕ್ರಿಯೆಗಳಲ್ಲಿ {count} ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'ಬೇರೆ ಹುಡುಕಾಟ ಪದ ಅಥವಾ ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಪ್ರಯತ್ನಿಸಿ.',
   groundingSummaryEvidenceSpan: 'ಅಕ್ಷರಗಳು {start}–{end}',
   knowledgeBaseDocumentCount: '{count} ಇಂಡೆಕ್ಸ್ ಮಾಡಲಾಗಿದೆ',

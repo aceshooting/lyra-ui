@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Aplikasi interaktif',
   mcpAppUnavailable: 'Aplikasi interaktif ini tidak dapat dimuat.',
   mcpAppLoading: 'Memuat aplikasi interaktif…',
-  taskListLabel: 'Tugas',
   taskListCompletedOfTotal: '{completed} dari {total} selesai',
   taskListStepStartedAnnounce: 'Langkah dimulai: {label}',
   taskListStepCompletedAnnounce: 'Langkah selesai: {label}',

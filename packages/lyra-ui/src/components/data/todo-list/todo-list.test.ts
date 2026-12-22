@@ -225,4 +225,46 @@ describe('lr-todo-list', () => {
     expect(root.querySelector('details')!.open).to.equal(false);
     expect(seen.length).to.equal(1);
   });
+
+  it('keeps details closed when an lr-toggle listener synchronously reverts open', async () => {
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list .items=${[{ text: 'Draft' }]}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    let toggles = 0;
+    el.addEventListener('lr-toggle', () => {
+      toggles += 1;
+      el.open = false;
+    });
+    root.querySelector<HTMLElement>('summary')!.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(toggles).to.equal(1);
+    expect(el.open).to.equal(false);
+    expect(root.querySelector('details')!.open).to.equal(false);
+
+    root.querySelector<HTMLElement>('summary')!.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(toggles).to.equal(2);
+    expect(root.querySelector('details')!.open).to.equal(false);
+  });
+
+  it('applies container, summary, list, action and severity custom properties', async () => {
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list open style="
+      --lr-todo-list-bg: rgb(10, 20, 30);
+      --lr-todo-list-padding: 12px;
+      --lr-todo-list-summary-color: rgb(40, 50, 60);
+      --lr-todo-list-list-gap: 6px;
+      --lr-todo-list-action-radius: 8px;
+      --lr-todo-list-urgent-bg: rgb(200, 10, 20);
+      --lr-todo-list-urgent-color: rgb(250, 250, 250);
+    " .items=${[{ text: 'Ship fix', severity: 'urgent', action: 'ship' }]}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    expect(getComputedStyle(root.querySelector('[part="base"]')!).backgroundColor).to.equal('rgb(10, 20, 30)');
+    expect(getComputedStyle(root.querySelector('[part="base"]')!).paddingTop).to.equal('12px');
+    expect(getComputedStyle(root.querySelector('[part="summary"]')!).color).to.equal('rgb(40, 50, 60)');
+    expect(getComputedStyle(root.querySelector('[part="list"]')!).rowGap).to.equal('6px');
+    expect(getComputedStyle(root.querySelector('[part="action"]')!).borderTopLeftRadius).to.equal('8px');
+    expect(getComputedStyle(root.querySelector('[part="severity"]')!).backgroundColor).to.equal('rgb(200, 10, 20)');
+    expect(getComputedStyle(root.querySelector('[part="severity"]')!).color).to.equal('rgb(250, 250, 250)');
+  });
 });

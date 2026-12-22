@@ -94,15 +94,14 @@ it('clears pending action focus transfer when disconnected during an update', as
   const el = wrapper.querySelector('lr-realtime-session')!;
   await el.updateComplete;
   let reparentOnRender = true;
-  el.captureOptions = {
-    get mode() {
-      if (reparentOnRender) {
-        reparentOnRender = false;
-        el.remove();
-        wrapper.append(el);
-      }
-      return 'hold' as const;
-    },
+  const origRender = el.render.bind(el);
+  el.render = () => {
+    if (reparentOnRender) {
+      reparentOnRender = false;
+      el.remove();
+      wrapper.append(el);
+    }
+    return origRender();
   };
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="connect"]')!.focus();
   el.state = 'connecting';

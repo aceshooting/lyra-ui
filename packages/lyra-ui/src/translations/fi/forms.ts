@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Avaa kalenteri',
-  item: 'kohde',
   comboboxLoadError: 'Vaihtoehtoja ei voitu ladata.',
   comboboxRichContentUnavailable: 'Vaihtoehtojen muotoiltu sisältö ei ole saatavilla. Näytetään pelkät nimet.',
   comboboxSelectedOverflow: '+{n} muuta',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Teksti',
   comboboxOverflow: '+{n} muuta – tarkenna hakua',
   comboboxRequired: 'Valitse vaihtoehto.',
-  comboboxCreate: 'Luo: {value}',
   comboboxLabel: 'Yhdistelmäruutu',
   previousMonth: 'Edellinen kuukausi',
   nextMonth: 'Seuraava kuukausi',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Vähimmäisarvo: {min}.',
   inputMaximum: 'Enimmäisarvo: {max}.',
   inputStepMismatch: 'Askelväli: {step}.',
-  inputPatternMismatch: 'Käytä pyydettyä muotoa.',
   inputPatternHint: 'Käytä pyydettyä muotoa: {title}',
   showPassword: 'Näytä salasana',
   hidePassword: 'Piilota salasana',

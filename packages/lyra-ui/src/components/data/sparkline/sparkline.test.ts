@@ -655,3 +655,27 @@ it('renders the gradient fill without inline style attribute writes (style-src C
   expect(fill.style.getPropertyValue('fill')).to.match(/^url\(/);
 });
 
+it('normalizes reflected appearance, curve, and trend attributes on removal and bogus tokens', async () => {
+  const el = await fixture<LyraSparkline>(
+    html`<lr-sparkline appearance="gradient" curve="step" trend="positive" data="1 3 2"></lr-sparkline>`,
+  );
+  el.removeAttribute('appearance');
+  el.removeAttribute('curve');
+  el.removeAttribute('trend');
+  await el.updateComplete;
+  expect(el.appearance).to.equal('solid');
+  expect(el.curve).to.equal('linear');
+  expect(el.trend).to.equal(undefined);
+
+  el.setAttribute('appearance', 'bogus');
+  el.setAttribute('curve', 'bogus');
+  el.setAttribute('trend', 'bogus');
+  await el.updateComplete;
+  expect(el.appearance).to.equal('solid');
+  expect(el.getAttribute('appearance')).to.equal('solid');
+  expect(el.curve).to.equal('linear');
+  expect(el.getAttribute('curve')).to.equal('linear');
+  expect(el.trend).to.equal(undefined);
+  expect(el.hasAttribute('trend')).to.equal(false);
+});
+

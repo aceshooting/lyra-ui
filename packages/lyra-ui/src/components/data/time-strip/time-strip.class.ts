@@ -16,9 +16,11 @@ import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
 import { clipTimeStripRange, packTimeStripLanes, timeStripFraction } from './time-strip-range.js';
 import { styles } from './time-strip.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -27,6 +29,11 @@ import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_sequenceStripCategoryCount, L
 import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+const MIN_AUTO_THIN_TICK_GAP_PX = 56;
+const DEFAULT_MIN_AUTO_THIN_TICK_FRACTION = 0.12;
+const MIN_AUTO_THIN_ANNOTATION_PX = 36;
+const DEFAULT_MIN_AUTO_THIN_ANNOTATION_FRACTION = 0.08;
 
 function entries<T>(value: readonly T[]): readonly T[] {
   return isRuntimeArray(value) ? value : [];
@@ -164,7 +171,14 @@ function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | unde
  * @csspart empty - The localized empty state.
  * @cssprop [--lr-time-strip-label-justify=start] - Inline alignment of segment short labels. Use center to center them.
  * @cssprop [--lr-time-strip-height=var(--lr-size-1-5rem)] - Height of a full-size segment.
+ * @cssprop [--lr-time-strip-track-bg=transparent] - Background fill of the primary track behind segments.
+ * @cssprop [--lr-time-strip-track-radius=0] - Corner radius of the primary track.
+ * @cssprop [--lr-time-strip-segment-border=transparent] - Default inset border color of segments and legend swatches when neither the segment nor its kind declares `edgeColor`.
  * @cssprop [--lr-time-strip-band-color=var(--lr-color-text)] - Color of secondary intervals and their legend swatch.
+ * @cssprop [--lr-time-strip-band-height=var(--lr-space-2xs)] - Block size of the secondary band lane.
+ * @cssprop [--lr-time-strip-mark-border=var(--lr-border-width-thin) solid var(--lr-color-text)] - Leading border shorthand of vertical axis marks.
+ * @cssprop [--lr-time-strip-tick-color=inherit] - Color of axis tick marks and labels.
+ * @cssprop [--lr-time-strip-edge-color=inherit] - Color of edge underlines and labels.
  * @status experimental
  * @since 33.10.0
  */
@@ -238,19 +252,43 @@ export class LyraTimeStrip extends LyraElement {
   @property() label = '';
   /** Caller-supplied summary replacing the localized axis and count. */
   @property() summary = '';
+  private _summaryDisplay: LyraLabelDisplay = 'visible';
+  /** Whether the summary renders on screen (`'visible'`, default) or is visually hidden while
+   *  remaining available to assistive technology (`'hidden'`). Unsupported values, `null` and
+   *  attribute removal normalize to `'visible'`. */
+  @property({ attribute: 'summary-display', reflect: true, converter: labelDisplayConverter })
+  get summaryDisplay(): LyraLabelDisplay { return this._summaryDisplay; }
+  set summaryDisplay(value: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'summary-display', value);
+    const previous = this._summaryDisplay;
+    if (previous === normalized) return;
+    this._summaryDisplay = normalized;
+    this.requestUpdate('summaryDisplay', previous);
+  }
+  /** Thins crowded axis ticks and overlapping/narrow visual annotations to fit the measured track
+   *  width; all annotations remain in the accessible data table. Defaults to `false`. */
+  @property({ type: Boolean, attribute: 'auto-thin', reflect: true }) autoThin = false;
 
   @state() private current = 0;
   @state() private hovered: number | null = null;
   @state() private keyboard: number | null = null;
+  @state() private measuredTrackWidth = 0;
   private overlay?: OverlayHandle;
+  private readonly trackObserver = new OwnedResizeObserver(this, (records) => {
+    const width = readInlineSize(records.at(-1)) ?? this.renderRoot.querySelector<HTMLElement>('[part="track"]')?.getBoundingClientRect().width ?? 0;
+    const rounded = Math.round(width);
+    if (rounded > 0 && rounded !== this.measuredTrackWidth) this.measuredTrackWidth = rounded;
+  });
 
   override disconnectedCallback(): void {
+    this.trackObserver.clear();
     this.hideTooltip();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.trackObserver.clear();
     this.hideTooltip();
   }
 
@@ -294,6 +332,12 @@ export class LyraTimeStrip extends LyraElement {
       });
     }
     this.restoreSegmentFocus = undefined;
+    if (this.autoThin) {
+      const track = this.renderRoot.querySelector<HTMLElement>('[part="track"]');
+      if (track) this.trackObserver.observe(track);
+    } else {
+      this.trackObserver.clear();
+    }
     const tip = () => this.renderRoot.querySelector<HTMLElement>('[role="tooltip"]');
     if (tip()) {
       this.overlay ??= activateNonmodalOverlay({ host: this, panel: tip, onEscape: () => this.hideTooltip() });
@@ -358,10 +402,34 @@ export class LyraTimeStrip extends LyraElement {
 
   private renderTicks(min: number, max: number): TemplateResult[] {
     if (min >= max) return [];
-    const ticks = entries(this.ticks).flatMap((tick) => {
+    const allTicks = entries(this.ticks).flatMap((tick) => {
       if (!Number.isFinite(tick?.value) || tick.value < min || tick.value > max) return [];
       return [{ tick, fraction: timeStripFraction(tick.value, min, max) }];
     });
+    let ticks = allTicks;
+    if (this.autoThin && allTicks.length > 2) {
+      const ordered = [...allTicks].sort((a, b) => a.fraction - b.fraction);
+      const minGap = this.measuredTrackWidth > 0
+        ? Math.min(1, Math.max(0.05, MIN_AUTO_THIN_TICK_GAP_PX / this.measuredTrackWidth))
+        : DEFAULT_MIN_AUTO_THIN_TICK_FRACTION;
+      const kept: typeof ordered = [];
+      for (const candidate of ordered) {
+        const prev = kept.at(-1);
+        if (!prev) {
+          kept.push(candidate);
+        } else if (candidate.fraction - prev.fraction >= minGap) {
+          kept.push(candidate);
+        }
+      }
+      const last = ordered.at(-1)!;
+      if (kept.at(-1) !== last && kept.length >= 2) {
+        const beforeLast = kept[kept.length - 2]!;
+        if (last.fraction - beforeLast.fraction >= minGap) {
+          kept[kept.length - 1] = last;
+        }
+      }
+      ticks = kept;
+    }
     const positions = [...new Set(ticks.map(({ fraction }) => fraction))].sort((a, b) => a - b);
     const styles = new Map(positions.map((fraction, index) => [fraction, axisLabelStyles(positions, index)]));
     const shown = new Set<number>();
@@ -450,6 +518,22 @@ export class LyraTimeStrip extends LyraElement {
       return [{ range, label, start, end, category: '',
         detail: this.localize('timeStripSegment', undefined, { label, start, end }) }];
     });
+    let visibleAnnotations = annotations;
+    if (this.autoThin && annotations.length > 0) {
+      const minWidth = this.measuredTrackWidth > 0
+        ? Math.min(1, MIN_AUTO_THIN_ANNOTATION_PX / this.measuredTrackWidth)
+        : DEFAULT_MIN_AUTO_THIN_ANNOTATION_FRACTION;
+      const sorted = [...annotations].sort((a, b) => a.range.offset - b.range.offset || b.range.width - a.range.width);
+      const kept: typeof annotations = [];
+      let occupiedEnd = -1;
+      for (const candidate of sorted) {
+        if (candidate.range.width < minWidth) continue;
+        if (candidate.range.offset < occupiedEnd) continue;
+        kept.push(candidate);
+        occupiedEnd = candidate.range.offset + candidate.range.width;
+      }
+      visibleAnnotations = kept;
+    }
     const bandLabel = normalizeLabel(this.bandLabel) ?? this.localize('timeStripEdge');
     const bands = entries(this.bands).flatMap(band => {
       const range = band && clipTimeStripRange(band.start, band.end, min, max);
@@ -496,7 +580,7 @@ export class LyraTimeStrip extends LyraElement {
         ${this.localize('sequenceStripCategoryCount', undefined, { label: bandLabel, count: format.format(bands.length) })}
       </li>` : nothing}</ul>` : nothing;
 
-    return { hasPlot, summary, data, annotations, bands, marks, markLabels, laneCount, edges, ticks, legend };
+    return { hasPlot, summary, data, annotations, visibleAnnotations, bands, marks, markLabels, laneCount, edges, ticks, legend };
   }
 
   override render(): TemplateResult {
@@ -504,18 +588,19 @@ export class LyraTimeStrip extends LyraElement {
     const inputs = [
       this.min, this.max, this.segments, this.kinds, this.laneMode, this.positionFormatter,
       this.summary, this.annotations, this.bands, this.bandLabel, this.marks, this.markLabelPlacement,
-      this.edges, this.ticks, this.withEmptyAxis, this.withoutLegend, locale, lyraLocaleCatalogVersion(locale), this.strings,
+      this.edges, this.ticks, this.withEmptyAxis, this.withoutLegend, this.autoThin,
+      this.autoThin ? this.measuredTrackWidth : 0, locale, lyraLocaleCatalogVersion(locale), this.strings,
     ];
     const previous = this.projection;
     const projection = previous && inputs.every((value, index) => Object.is(value, previous.inputs[index]))
       ? previous
       : this.projection = { inputs, value: this.project() };
-    const { hasPlot, summary, data, annotations, bands, marks, markLabels, laneCount, edges, ticks, legend } = projection.value;
+    const { hasPlot, summary, data, annotations, visibleAnnotations, bands, marks, markLabels, laneCount, edges, ticks, legend } = projection.value;
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chartData');
     const tip = data[this.hovered ?? this.keyboard ?? -1];
     const active = Math.min(this.current, data.length - 1);
     return html`<div part="base" role="group" aria-label=${name}>
-      ${hasPlot ? html`<p part="summary" tabindex="-1">${summary}</p>
+      ${hasPlot ? html`<p part="summary" class=${this.summaryDisplay === 'hidden' ? 'sr-only' : ''} tabindex="-1">${summary}</p>
         ${this.markLabelPlacement === 'top' ? guard([markLabels], () => markLabels) : nothing}
         <div class="plot"><div class="primary">
           <div part="track" style=${styleMap({ '--_lr-time-strip-lanes': String(laneCount) })} role=${data.length ? 'list' : nothing} aria-label=${data.length ? name : nothing}>
@@ -542,7 +627,7 @@ export class LyraTimeStrip extends LyraElement {
             @keydown=${(event: KeyboardEvent) => this.move(event, i, data)}>${row.shortLabel
               ? html`<span part="segment-label">${row.shortLabel}</span>` : nothing}</div>`))}
           </div>
-          ${guard([annotations], () => annotations.map(annotation => html`<span part="annotation" role="note" aria-label=${annotation.detail}
+          ${guard([visibleAnnotations], () => visibleAnnotations.map(annotation => html`<span part="annotation" role="note" aria-label=${annotation.detail}
             style=${styleMap({ insetInlineStart: `${annotation.range.offset * 100}%`, inlineSize: `${annotation.range.width * 100}%` })}>
             <span part="annotation-text">${annotation.label}</span></span>`))}
           ${guard([marks], () => marks.map(mark => html`<span part="mark" role="img" aria-label=${mark.detail}

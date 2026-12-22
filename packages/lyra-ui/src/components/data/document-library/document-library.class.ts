@@ -1,19 +1,11 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { activeElementIn } from '../../../internal/active-element.js';
-import { compareNullable } from '../../../internal/sort-compare.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { createInputMemo } from '../../../internal/input-memo.js';
-import type { LyraPageResult, LyraSourceRecord, LyraCursorNavigationState } from '../../../data-sources.js';
-import { SourceCursorController } from '../../../internal/source-cursor-controller.js';
+import type { LyraCursorNavigationState } from '../../../data-sources.js';
 import { setSourcePageScope, sourcePageScope, shareSourcePageQueries } from '../../../internal/source-page-scope.js';
-import { cursorIds } from './document-library-cursor.js';
-import type { LibraryDocument, LibraryDocumentFreshness, LibraryDocumentSortKey } from './document-library-types.js';
+import type { LibraryDocument, LibraryDocumentSortKey } from './document-library-types.js';
 export type { LibraryDocument, LibraryDocumentFreshness, LibraryDocumentSortKey } from './document-library-types.js';
-import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
+import { displayedSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { indexByKey } from '../../../internal/keyed-index.js';
-import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -21,24 +13,11 @@ import { property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { createRetryForwarder } from '../../../internal/retry-forwarder.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import {
-  getCollator,
-  getListFormat,
-  getDateTimeFormat,
-} from '../../../internal/intl-cache.js';
-import {
-  getOwnDataDescriptor,
-  readOwnArrayLength,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
 import type {
-  TableColumn,
   TableSortCommitDetail,
   TableSortDirection,
   TableSortRequestDetail,
@@ -51,7 +30,22 @@ import {
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
-import { cursorQuery, FRESHNESS_RANK, MAX_LIBRARY_COLLECTION_ENTRIES, MAX_TAG_FACETS, documentKey, FRESHNESS_TONE, projectLibraryDocument, type DocumentLibrarySourceQuery, type DocumentLibrarySource, type DocumentLibraryCursorSource, type LyraDocumentLibraryEventMap } from './document-library-support.js';
+import {
+  DOCUMENT_LIBRARY_SORT_DIR,
+  DOCUMENT_LIBRARY_SORT_KEY,
+  MAX_LIBRARY_COLLECTION_ENTRIES,
+  MAX_TAG_FACETS,
+  documentKey,
+  snapshotLibraryDocuments,
+  snapshotLibraryIds,
+  type DocumentLibrarySource,
+  type DocumentLibraryCursorSource,
+  type LyraDocumentLibraryEventMap,
+} from './document-library-support.js';
+import { DocumentLibraryCursorController } from './document-library-cursor-controller.js';
+import { DocumentLibraryPageSourceController } from './document-library-page-source.js';
+import { DocumentLibraryLocalProjection } from './document-library-local.js';
+import { DocumentLibraryColumns } from './document-library-columns.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -172,10 +166,10 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * @csspart error-cell - The cell inside `error-row` that holds the failed-load content.
  * @csspart error - The nested table's built-in `<lr-empty>` host rendered while `error` is set.
  * @csspart error-base - Exported from the built-in error `<lr-empty>`'s own `base` part.
- * @csspart error-icon - Exported from the built-in error `<lr-empty>`'s `icon` part.
- * @csspart error-heading - Exported from the built-in error `<lr-empty>`'s `heading` part.
- * @csspart error-description - Exported from the built-in error `<lr-empty>`'s `description` part.
- * @csspart error-actions - Exported from the built-in error `<lr-empty>`'s `actions` part.
+ * @csspart error-icon - Exported from the built-in error `<lr-empty>`'s own `icon` part.
+ * @csspart error-heading - Exported from the built-in error `<lr-empty>`'s own `heading` part.
+ * @csspart error-description - Exported from the built-in error `<lr-empty>`'s own `description` part.
+ * @csspart error-actions - Exported from the built-in error `<lr-empty>`'s own `actions` part.
  * @csspart retry-button - The built-in retry control rendered into the error state's `actions`.
  * @status stable
  * @since 4.1.0
@@ -232,59 +226,78 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   ]);
 
   private _dataSource?: DocumentLibrarySource;
-  private sourceEpoch = 0;
-  private sourceSyncing = false;
-  private sourceInputs?: readonly unknown[];
-  private readonly sourceQueryInputs = new SourceQueryInputs();
-  private sourceFailure: unknown;
-  private sourceResult?: LyraPageResult<LibraryDocument>;
-  private sourceRows: LibraryDocument[] = [];
-  private sourceTags: string[] = [];
-  private sourceFacetLabels = new Map<string, string>();
-  private sourceSelectionInputs?: readonly unknown[];
-  private sourceSelectionEvent?: readonly string[];
-  private sourceLifecycleVersion = 0;
-  private sourceFilterEvent = false;
-  private sourceSelectionAnnouncement = '';
-  private readonly sourcePages = new SourcePageController<LibraryDocument, DocumentLibrarySourceQuery>(this, {
-    normalizeRecord: (record, isCurrent) => this.projectSourceDocument(record, isCurrent),
-    validateMetadata: (result, query) => {
-      if (!result.tags || query.tagFilter.length > MAX_TAG_FACETS || result.tags.unavailableSelected.some(key => !query.tagFilter.includes(key))) throw new TypeError('Invalid document source facets');
+  private _cursorSource?: DocumentLibraryCursorSource;
+  private explicitRefresh = 0;
+
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+
+  // @renderController DocumentLibraryPageSourceController
+  private readonly pageSource = new DocumentLibraryPageSourceController(this, {
+    locale: () => this.effectiveLocale,
+    localize: this.localize.bind(this),
+    emit: this.emit.bind(this),
+    isSourceMode: () => this.sourceMode,
+    explicitRefresh: () => this.explicitRefresh,
+    ensurePageScope: () => this.ensurePageScope(),
+    readSelectedIds: () => this._selectedDocumentIds,
+    writeSelectedIds: (ids) => {
+      this._selectedDocumentIds = ids;
+      this.selectionSource = ids;
     },
-    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
+    selectionCountText: () => this.selectionCountText(),
+    announce: (text) => this.announcements.announcePolite(text),
   });
 
-  private _cursorSource?: DocumentLibraryCursorSource;
-  private cursorEpoch = 0;
-  private cursorBindingVersion = 0;
-  private cursorSelectionVersion = 0;
-  private cursorInputs?: readonly unknown[];
-  private cursorScope?: string;
-  private cursorRows: LibraryDocument[] = [];
-  private readonly cursorDocuments = new WeakSet<LibraryDocument>();
-  private readonly cursorBatches = new WeakSet<LibraryDocument[]>();
-  private cursorAcceptedRows?: object;
-  private cursorSelectionInvalid = false;
-  private cursorTagInvalid = false;
-  private cursorRequest: Promise<boolean> = Promise.resolve(false);
-  private cursorAnnounceTransition = false;
-  private cursorRetryActive = false;
-  private cursorSortVersion = 0;
-  private cursorSortBatch = false;
-  private cursorSortProposal?: { readonly version: number; readonly binding: number; readonly owner: Document;
-    readonly table: EventTarget | null; readonly key: LibraryDocumentSortKey; readonly direction: TableSortDirection };
-  private readonly cursorPages = new SourceCursorController<LibraryDocument, DocumentLibrarySourceQuery>(this, {
-    normalizeRecord: (key, raw, current) => {
-      const projected = this.projectSourceValue(key, raw, current);
-      const date = projected.value.updatedAt;
-      if (isDateObject(date)) {
-        const updatedAt = Number.isFinite(date.getTime()) ? date.toISOString() : '';
-        return { value: Object.freeze({ ...projected.value, updatedAt }), textUnits: projected.textUnits + updatedAt.length };
-      }
-      return projected;
+  // @renderController DocumentLibraryCursorController
+  private readonly cursor = new DocumentLibraryCursorController(this, {
+    locale: () => this.effectiveLocale,
+    localize: this.localize.bind(this),
+    emit: this.emit.bind(this),
+    explicitRefresh: () => this.explicitRefresh,
+    ensurePageScope: () => this.ensurePageScope(),
+    resetCountedSource: () => this.pageSource.resetForCursor(),
+    readSelection: () => ({ current: this._selectedDocumentIds, source: this.selectionSource }),
+    writeSelection: (ids) => {
+      this._selectedDocumentIds = ids;
+      this.selectionSource = ids;
     },
-    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
+    readTagFilter: () => ({ current: this._tagFilter, source: this.tagFilterSource }),
+    writeTagFilter: (tags) => {
+      this._tagFilter = tags;
+      this.tagFilterSource = tags;
+    },
+    announce: (text) => this.announcements.announcePolite(text),
   });
+
+  private readonly local = new DocumentLibraryLocalProjection(
+    this,
+    () => this.effectiveLocale,
+    () => this._documents,
+    () => this.explicitRefresh,
+    (value) => this.normalizeDate(value),
+    () => this.compareDocuments,
+  );
+
+  // @renderController DocumentLibraryColumns
+  private readonly columnBuilder = new DocumentLibraryColumns(this, {
+    locale: () => this.effectiveLocale,
+    messageLocale: () => this.renderMessageLocale,
+    localize: this.localize.bind(this),
+    explicitRefresh: () => this.explicitRefresh,
+    isProviderMode: () => this.providerMode,
+    isSourceBlocked: () => this.sourceBlocked,
+    isSelectionBlocked: () => this.sourceSelectionBlocked,
+    documentDate: (document) => this.local.documentDate(document),
+    stopOwnedEvent: (event) => this.stopOwnedEvent(event),
+    onToggleSelectAll: (checked, visible) => this.toggleSelectAll(checked, visible),
+    onToggleSelection: (document, checked) => this.toggleSelection(document, checked),
+    onOpenDocument: (document) => this.openDocument(document),
+  });
+
+  /** @internal */
+  protected get sourcePages() {
+    return this.pageSource.pages;
+  }
 
   /** Unknown-total, opaque-cursor batches. Mutually exclusive with dataSource. Reassignment or
    * keyless requestUpdate starts over. A new scope clears selection; assign restored IDs afterward. */
@@ -293,46 +306,27 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   set cursorSource(value: DocumentLibraryCursorSource | undefined) {
     const previous = this._cursorSource;
     this._cursorSource = value;
-    this.cursorEpoch += 1;
-    if (value === undefined) {
-      this.cursorSelectionInvalid = false;
-      this.cursorTagInvalid = false;
-    }
+    this.cursor.onSourceAssigned(value);
     this.requestUpdate('cursorSource', previous);
   }
   private get cursorMode(): boolean { return this._cursorSource !== undefined; }
 
   /** Frozen navigation capabilities without totals, positions or continuation tokens. */
   get cursorNavigation(): LyraCursorNavigationState {
-    const state = this.cursorPages.state.navigation;
-    if (!this.cursorMode) return state;
-    if (this.error || this.loading) return Object.freeze({ ...state,
-      status: this.error ? 'error' : 'loading', canGoBack: false, canGoForward: false, atEnd: false });
-    return state;
+    return this.cursor.navigation;
   }
 
   /** Fetch the next batch. Resolves true only when this operation commits. */
   nextCursorPage(): Promise<boolean> {
-    if (!this.cursorMode || !this.cursorNavigation.canGoForward) return Promise.resolve(false);
-    if (!this.prepareCursorTransition()) return Promise.resolve(false);
-    return this.cursorPages.next();
+    return this.cursor.next();
   }
   /** Refetch the preceding retained batch; at most 32 visited cursors are retained. */
   previousCursorPage(): Promise<boolean> {
-    if (!this.cursorMode || !this.cursorNavigation.canGoBack) return Promise.resolve(false);
-    if (!this.prepareCursorTransition()) return Promise.resolve(false);
-    return this.cursorPages.previous();
+    return this.cursor.previous();
   }
   /** Discard continuation history and request the first batch. External loading/error blocks it. */
   restartCursorSource(): Promise<boolean> {
-    if (!this.cursorMode || this.dataSource !== undefined || this.loading || this.error || !this.isConnected) return Promise.resolve(false);
-    if (!this.prepareCursorTransition()) return Promise.resolve(false);
-    const transaction = this.cursorBindingVersion + 1;
-    this.cursorEpoch++;
-    this.syncCursor();
-    if (this.cursorBindingVersion !== transaction) return Promise.resolve(false);
-    this.cursorAnnounceTransition = true;
-    return this.cursorRequest;
+    return this.cursor.restart();
   }
 
   private ensurePageScope(): void {
@@ -340,144 +334,14 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     shareSourcePageQueries(this);
   }
 
-  private prepareCursorTransition(): boolean {
-    const transaction = this.cursorBindingVersion;
-    const owner = this.ownerDocument;
-    this.rehomeCursorFocus();
-    if (transaction !== this.cursorBindingVersion || !this.isConnected || this.ownerDocument !== owner) return false;
-    this.cursorAnnounceTransition = true;
-    this.cursorRows = [];
-    this.cursorAcceptedRows = undefined;
-    return true;
-  }
-
-  private rehomeCursorFocus(): void {
-    const table = this.renderRoot?.querySelector<HTMLElement>('[part="table"]');
-    const active = activeElementIn(table?.shadowRoot);
-    if (active) {
-      this.renderRoot.querySelector<HTMLElement>('[part="cursor-navigation"]')?.focus();
-    }
-  }
-
-  private syncCursor(): void {
-    if (!this.cursorPages) return;
-    const source = this._cursorSource;
-    if (source === undefined && this.cursorInputs?.[0] === undefined) return;
-    const inputs = [source, this.dataSource, this.cursorEpoch, this.explicitRefresh, this.effectiveLocale,
-      this.searchTerm, this.tagFilter, this.sortKey, this.sortDir, this.filter,
-      normalizeSourcePageSize(this.sourcePageSize), this.loading, this.error];
-    if (this.cursorInputs && inputs.every((value, index) => value === this.cursorInputs![index])) return;
-    const transaction = ++this.cursorBindingVersion;
-    const selectionVersion = this.cursorSelectionVersion;
-    const current = (): boolean => transaction === this.cursorBindingVersion && this._cursorSource === source;
-    this.cursorInputs = inputs;
-    this.cursorAnnounceTransition = false;
-    this.rehomeCursorFocus();
-    if (!current()) return;
-    this.cursorRows = []; this.cursorAcceptedRows = undefined;
-    this.cursorPages.invalidate();
-    if (!current()) return;
-    if (source === undefined) {
-      this.cursorSelectionInvalid = false;
-      this.cursorTagInvalid = false;
-      return;
-    }
-    // Retire the counted route before a cursor request can acquire its shared page permit.
-    this.sourcePages.bind(undefined);
-    if (!current()) return;
-    this.sourceInputs = undefined; this.sourceSelectionInputs = undefined;
-    this.sourceRows = []; this.sourceTags = []; this.sourceResult = undefined;
-    this.sourceSelectionEvent = undefined; this.sourceFilterEvent = false;
-    try {
-      if (this.dataSource !== undefined || source === null || (typeof source !== 'object' && typeof source !== 'function')) throw new TypeError('Conflicting or invalid cursor source');
-      const revision = source.revision;
-      if (!current()) return;
-      const scope = source.scope;
-      if (!current()) return;
-      if (typeof scope !== 'string' || scope.length === 0 || scope.length > 8192) throw new TypeError('Invalid cursor scope');
-      if (this.cursorScope !== undefined && this.cursorScope !== scope && selectionVersion === this.cursorSelectionVersion) {
-        this.cursorSelectionVersion++;
-        this._selectedDocumentIds = Object.freeze([]); this.selectionSource = this._selectedDocumentIds;
-        this.cursorSelectionInvalid = false;
-      }
-      if (!current()) return;
-      this.cursorScope = scope;
-      if (this.cursorSelectionInvalid || this.cursorTagInvalid) throw new TypeError('Invalid cursor input');
-      const selectedVersion = this.cursorSelectionVersion;
-      let selected: readonly string[];
-      try {
-        selected = cursorIds(this.selectionSource ?? this._selectedDocumentIds, MAX_LIBRARY_COLLECTION_ENTRIES,
-          () => current() && selectedVersion === this.cursorSelectionVersion);
-      } catch (error) {
-        if (!current()) return;
-        if (selectedVersion === this.cursorSelectionVersion) {
-          // Marks the selection as the cause, so the next valid assignment retries the source.
-          this.cursorSelectionInvalid = true;
-          throw error;
-        }
-        // A controlled assignment made by reflection already admitted its own detached snapshot.
-        selected = this._selectedDocumentIds;
-      }
-      const query = cursorQuery({ searchTerm: this.searchTerm ?? '', tagFilter: this.tagFilterSource ?? this.tagFilter,
-        sortKey: this.sortKey, sortDir: this.sortDir, filter: this.filter } as DocumentLibrarySourceQuery, current);
-      if (!current()) return;
-      if (this.cursorSelectionInvalid) throw new TypeError('Invalid cursor selection');
-      if (selectedVersion === this.cursorSelectionVersion) {
-        this._selectedDocumentIds = selected; this.selectionSource = selected;
-      }
-      this._tagFilter = query.tagFilter; this.tagFilterSource = query.tagFilter;
-      // Keep the fingerprints aligned with the owned snapshots without scheduling another query.
-      this.cursorInputs = [source, this.dataSource, this.cursorEpoch, this.explicitRefresh, this.effectiveLocale,
-        this.searchTerm, this._tagFilter, this.sortKey, this.sortDir, this.filter,
-        normalizeSourcePageSize(this.sourcePageSize), this.loading, this.error];
-      this.ensurePageScope();
-      this.cursorPages.bind({ source, revision, scope, epoch: transaction, locale: this.effectiveLocale });
-      if (!current()) return;
-      if (this.loading || this.error || !this.isConnected) return;
-      this.cursorRequest = this.cursorPages.request(query, normalizeSourcePageSize(this.sourcePageSize));
-    } catch {
-      if (current()) { this.cursorPages.fail(); this.cursorRequest = Promise.resolve(false); }
-    }
-  }
-
-  private acceptCursorPage(): void {
-    const state = this.cursorPages.state;
-    if (state.navigation.status !== 'ready' || this.loading || this.error) {
-      this.cursorRows = []; this.cursorAcceptedRows = undefined; return;
-    }
-    if (this.cursorAcceptedRows !== state.rows) {
-      this.cursorAcceptedRows = state.rows;
-      this.cursorRows = state.rows.map(record => record.value);
-      this.cursorBatches.add(this.cursorRows);
-      for (const document of this.cursorRows) this.cursorDocuments.add(document);
-    }
-  }
-
-  private renderCursorNavigation(): TemplateResult {
-    const navigation = this.cursorNavigation;
-    const blocked = this.loading || this.error || this.dataSource !== undefined;
-    return html`<nav part="cursor-navigation" tabindex="-1" aria-label=${this.localize('documentLibraryCursorNavigation')}>
-      <button type="button" part="cursor-previous" aria-disabled=${String(!navigation.canGoBack)}
-        @click=${() => { void this.previousCursorPage(); }}>${this.localize('previous')}</button>
-      <button type="button" part="cursor-next" aria-disabled=${String(!navigation.canGoForward)}
-        @click=${() => { void this.nextCursorPage(); }}>${this.localize('next')}</button>
-      <button type="button" part="cursor-restart" aria-disabled=${String(blocked)}
-        @click=${() => { void this.restartCursorSource(); }}>${this.localize('documentLibraryCursorRestart')}</button>
-      <span part="cursor-status">${navigation.atEnd
-        ? html`<span>${this.localize('documentLibraryCursorEnd')}</span>`
-        : nothing}${navigation.historyTruncated
-        ? html`<span>${this.localize('documentLibraryCursorHistoryLimit')}</span>`
-        : nothing}</span>
-    </nav>`;
-  }
-
   /** Host-owned full-source pages. Takes precedence over documents, including when invalid.
    * Reassign the same provider or call requestUpdate() to refresh; undefined restores documents. */
   @property({ attribute: false })
   get dataSource(): DocumentLibrarySource | undefined { return this._dataSource; }
   set dataSource(value: DocumentLibrarySource | undefined) {
-    const previous = this._dataSource; this._dataSource = value;
-    this.sourceEpoch += 1;
+    const previous = this._dataSource;
+    this._dataSource = value;
+    this.pageSource.epoch += 1;
     this.requestUpdate('dataSource', previous);
   }
   /** Zero-based provider page. */
@@ -485,146 +349,17 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   /** Provider rows per page, normalized to 1..500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact current-query total, or null while pending, invalid or outside provider mode. */
-  get sourceTotal(): number | null { return this.cursorMode || this.dataSource === undefined ? null : this.sourcePages.state.result?.total ?? null; }
+  get sourceTotal(): number | null { return this.pageSource.total; }
   private get sourceMode(): boolean { return !this.cursorMode && this.dataSource !== undefined; }
   private get providerMode(): boolean { return this.cursorMode || this.sourceMode; }
-  private get sourceBlocked(): boolean { if (this.cursorMode) return !this.isConnected || this.loading || this.error || this.cursorNavigation.status !== 'ready'; return this.sourceMode && (this.loading || this.error || this.sourcePages.state.pending || !!this.sourcePages.state.error || !!this.sourceFailure); }
-  private get sourceSelectionBlocked(): boolean { return this.sourceBlocked || (this.sourceMode && (this.sourcePages.state.selectionPending || !!this.sourcePages.state.selectionError)); }
-
-  private projectSourceDocument(record: LyraSourceRecord<unknown>, isCurrent: () => boolean): LyraSourceRecord<LibraryDocument> {
-    const projected = this.projectSourceValue(record.key, record.value, isCurrent);
-    return { key: record.key, order: record.order, value: projected.value };
+  private get sourceBlocked(): boolean {
+    if (this.cursorMode) {
+      return !this.isConnected || this.loading || this.error || this.cursorNavigation.status !== 'ready';
+    }
+    return this.sourceMode && (this.loading || this.error || this.pageSource.pages.state.pending || !!this.pageSource.pages.state.error || !!this.pageSource.failure);
   }
-
-  private projectSourceValue(key: string, raw: unknown, isCurrent: () => boolean): { value: LibraryDocument; textUnits: number } {
-    const assertCurrent = (): void => { if (!isCurrent()) throw new TypeError('Obsolete source record'); };
-    const descriptorOf = (target: object, key: PropertyKey) => {
-      assertCurrent();
-      const descriptor = getOwnDataDescriptor(target, key);
-      assertCurrent();
-      return descriptor;
-    };
-    assertCurrent();
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError('Invalid source document');
-    const snapshot: Record<string, unknown> = {};
-    for (const key of ['id', 'name', 'mimeType', 'uri', 'version', 'tags', 'owner', 'updatedAt', 'freshness']) {
-      const descriptor = descriptorOf(raw, key);
-      if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('Invalid source document');
-      if (descriptor !== MISSING_OWN_DATA_DESCRIPTOR) snapshot[key] = descriptor.value;
-    }
-    if (snapshot['tags'] !== undefined) {
-      if (!Array.isArray(snapshot['tags'])) throw new TypeError('Invalid source document tags');
-      const rawTags = snapshot['tags'];
-      const length = descriptorOf(rawTags, 'length');
-      if (length === MISSING_OWN_DATA_DESCRIPTOR || length === UNSAFE_OWN_DATA_DESCRIPTOR || typeof length.value !== 'number' || !Number.isSafeInteger(length.value) || length.value < 0 || length.value > MAX_TAG_FACETS) throw new RangeError('Invalid source document tags');
-      const tags: string[] = [];
-      for (let index = 0; index < length.value; index++) {
-        const descriptor = descriptorOf(rawTags, String(index));
-        if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR || typeof descriptor.value !== 'string') throw new TypeError('Invalid source document tag');
-        tags.push(descriptor.value);
-      }
-      snapshot['tags'] = tags;
-    }
-    const value = projectLibraryDocument(snapshot);
-    assertCurrent();
-    if (!value || value.id !== key || (value.tags?.length ?? 0) > MAX_TAG_FACETS) throw new TypeError('Invalid source document');
-    let units = 0;
-    for (const text of [value.id, value.name, value.owner, value.mimeType, value.uri, value.version,
-      typeof value.updatedAt === 'string' ? value.updatedAt : undefined, ...(value.tags ?? [])]) {
-      if (text !== undefined) { units += text.length; if (text.length > 65_536 || units > 65_536) throw new RangeError('Source document too large'); }
-    }
-    assertCurrent();
-    return { value, textUnits: units };
-  }
-
-  private syncSource(): void {
-    if (!this.sourcePages || this.sourceSyncing) return;
-    this.sourceSyncing = true;
-    try {
-      if (!this.sourceMode) {
-        if (this.sourceInputs) this.sourcePages.bind(undefined);
-        this.sourceInputs = undefined; this.sourceQueryInputs.clear(); this.sourceSelectionInputs = undefined;
-        this.sourceSelectionEvent = undefined; this.sourceFilterEvent = false;
-        this.sourceResult = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFailure = undefined;
-        return;
-      }
-      this.ensurePageScope();
-      const source = this.dataSource!;
-      const epoch = this.sourceEpoch + this.explicitRefresh;
-      const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
-      const queryInputs = [this.searchTerm, this.tagFilter, this.sortKey, this.sortDir, this.filter, size];
-      if (this.sourceQueryInputs.changed(queryInputs)) {
-        page = 0; this.sourcePage = 0;
-      }
-      const revision = source.revision;
-      const inputs = [source, revision, epoch, this.effectiveLocale, ...queryInputs, page];
-      if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
-      if (this.sourceInputs && inputs.slice(0, 3).some((value, index) => value !== this.sourceInputs![index])) { this.sourceSelectionEvent = undefined; this.sourceFilterEvent = false; }
-      this.sourceInputs = inputs; this.sourceFailure = undefined;
-      this.sourceRows = []; this.sourceTags = []; this.sourceResult = undefined;
-      this.sourcePages.bind({ source, revision, epoch, locale: this.effectiveLocale });
-      if (this.tagFilter.length > MAX_TAG_FACETS) throw new RangeError('Too many source facets');
-      const query: DocumentLibrarySourceQuery = Object.freeze({ searchTerm: this.searchTerm ?? '', tagFilter: this.tagFilter,
-        sortKey: this.sortKey, sortDir: this.sortDir, filter: this.filter });
-      void this.sourcePages.request(query, page, size);
-      this.syncSourceSelection();
-    } catch (error) {
-      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceTags = []; this.sourceResult = undefined; this.sourceFailure = error;
-    } finally { this.sourceSyncing = false; }
-  }
-
-  private syncSourceSelection(): void {
-    if (!this.sourceMode || this.sourceFailure) return;
-    const ids = this._selectedDocumentIds;
-    const source = this.dataSource;
-    const epoch = this.sourceEpoch + this.explicitRefresh;
-    const inputs = [source, source?.revision, epoch, ids];
-    if (this.sourceSelectionInputs && inputs.every((value, index) => value === this.sourceSelectionInputs![index])) return;
-    this.sourceSelectionInputs = inputs;
-    const owner = this.ownerDocument;
-    const lifecycle = this.sourceLifecycleVersion;
-    void resolveSourceSelection(this.sourcePages, ids).then(records => {
-      if (!records || lifecycle !== this.sourceLifecycleVersion || !this.isConnected || this.ownerDocument !== owner || this.dataSource !== source || epoch !== this.sourceEpoch + this.explicitRefresh || this._selectedDocumentIds !== ids) return;
-      const retained = new Set(records.map(record => record.key));
-      const accepted = Object.freeze(ids.filter(id => retained.has(id)));
-      if (accepted.length !== ids.length) { this._selectedDocumentIds = accepted; this.selectionSource = accepted; this.sourceSelectionInputs = undefined; }
-      if (this.sourceSelectionEvent === ids) {
-        this.sourceSelectionEvent = undefined;
-        this.announcements.announcePolite(this.selectionCountText());
-        const documentIds = Object.freeze([...this._selectedDocumentIds]);
-        this.emit('lr-selection-change', Object.freeze({ documentIds, selectedRowKeys: documentIds }));
-      }
-      this.requestUpdate('sourceStateVersion', null);
-    });
-  }
-
-  private acceptSourcePage(): void {
-    const result = this.sourcePages.state.result;
-    if (!result) {
-      // The page controller dropped the page (a real reconnect or adoption replays the request, or
-      // it failed): the previous page's rows and facets must not stay on screen meanwhile.
-      if (this.sourceResult) {
-        this.sourceResult = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels = new Map();
-      }
-      return;
-    }
-    if (result === this.sourceResult) return;
-    this.sourceResult = result;
-    this.sourceRows = result.rows.map(record => record.value);
-    this.sourceTags = result.tags!.values.map(facet => facet.key);
-    this.sourceFacetLabels = new Map(result.tags!.values.map(facet => [facet.key, facet.label]));
-    const removed = new Set(result.tags!.unavailableSelected);
-    if (this.tagFilter.some(key => removed.has(key))) { this.tagFilter = this.tagFilter.filter(key => !removed.has(key)); return; }
-    if (this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
-      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
-    }
-    if (this.sourceFilterEvent) {
-      this.sourceFilterEvent = false;
-      this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: result.total }));
-      this.emit('lr-filter-change', Object.freeze({ searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]), matchCount: result.total }));
-    }
+  private get sourceSelectionBlocked(): boolean {
+    return this.sourceBlocked || (this.sourceMode && (this.pageSource.pages.state.selectionPending || !!this.pageSource.pages.state.selectionError));
   }
 
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
@@ -661,7 +396,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
    * retained state. Reassign a new collection to update. */
   @property({ attribute: false })
   get documents(): readonly LibraryDocument[] {
-    return (this.documentsView ??= this.snapshotDocuments(this._documents).rows);
+    return (this.documentsView ??= snapshotLibraryDocuments(this._documents, this.documentLimit).rows);
   }
   set documents(value: readonly LibraryDocument[]) {
     if (value === this.documentsSource || value === this.documentsView) return;
@@ -672,7 +407,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   private admitDocuments(value: unknown): void {
     const assignment = ++this.documentAssignment;
     const previous = this._documents;
-    const { rows, omitted } = this.snapshotDocuments(value);
+    const { rows, omitted } = snapshotLibraryDocuments(value, this.documentLimit);
     if (assignment !== this.documentAssignment) return;
     this.omittedDocuments = omitted;
     this._documents = rows;
@@ -696,36 +431,22 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
   set selectedDocumentIds(value: readonly string[]) {
     if (
-      !(this.cursorMode && this.cursorSelectionInvalid) &&
+      !(this.cursorMode && this.cursor.selectionInvalid) &&
       (value === this.selectionSource || value === this._selectedDocumentIds)
     ) {
       this.selectionAssignment += 1;
       return;
     }
-    if (this.cursorMode && this.cursorPages) {
+    if (this.cursorMode && this.cursor?.pages) {
       this.selectionAssignment += 1;
-      const version = ++this.cursorSelectionVersion;
-      const binding = this.cursorBindingVersion;
-      const current = (): boolean => version === this.cursorSelectionVersion && binding === this.cursorBindingVersion;
-      try {
-        const snapshot = cursorIds(value, MAX_LIBRARY_COLLECTION_ENTRIES, current);
-        if (!current()) return;
-        const previous = this._selectedDocumentIds;
-        this.selectionSource = snapshot; this._selectedDocumentIds = snapshot;
-        const recovering = this.cursorSelectionInvalid;
-        this.cursorSelectionInvalid = false;
-        if (recovering) { this.cursorInputs = undefined; this.syncCursor(); }
-        this.requestUpdate('selectedDocumentIds', previous);
-      } catch {
-        if (current()) { this.cursorSelectionInvalid = true; this.cursorPages.fail(); this.requestUpdate('sourceStateVersion', null); }
-      }
+      this.cursor.writeSelection(value);
       return;
     }
     const assignment = ++this.selectionAssignment;
-    const snapshot = this.snapshotIds(value);
+    const snapshot = snapshotLibraryIds(value);
     if (assignment !== this.selectionAssignment || this.cursorMode) return;
-    this.cursorSelectionInvalid = false;
-    this.sourceSelectionEvent = undefined;
+    this.cursor.selectionInvalid = false;
+    this.pageSource.selectionEvent = undefined;
     this.selectionSource = value;
     const previous = this._selectedDocumentIds;
     this._selectedDocumentIds = snapshot;
@@ -744,33 +465,21 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
   set tagFilter(value: readonly string[]) {
     if (
-      !(this.cursorMode && this.cursorTagInvalid) &&
+      !(this.cursorMode && this.cursor.tagInvalid) &&
       (value === this.tagFilterSource || value === this._tagFilter)
     ) {
       this.tagFilterAssignment += 1;
       return;
     }
-    if (this.cursorMode && this.cursorPages) {
+    if (this.cursorMode && this.cursor?.pages) {
       this.tagFilterAssignment += 1;
-      const version = ++this.cursorBindingVersion;
-      try {
-        const snapshot = cursorIds(value, MAX_TAG_FACETS, () => version === this.cursorBindingVersion);
-        if (version !== this.cursorBindingVersion) return;
-        const previous = this._tagFilter;
-        this.tagFilterSource = snapshot; this._tagFilter = snapshot;
-        const recovering = this.cursorTagInvalid;
-        this.cursorTagInvalid = false;
-        if (recovering) { this.cursorInputs = undefined; this.syncCursor(); }
-        this.requestUpdate('tagFilter', previous);
-      } catch {
-        if (version === this.cursorBindingVersion) { this.cursorTagInvalid = true; this.cursorPages.fail(); this.requestUpdate('sourceStateVersion', null); }
-      }
+      this.cursor.writeTagFilter(value);
       return;
     }
     const assignment = ++this.tagFilterAssignment;
-    const snapshot = this.snapshotIds(value);
+    const snapshot = snapshotLibraryIds(value);
     if (assignment !== this.tagFilterAssignment || this.cursorMode) return;
-    this.cursorTagInvalid = false;
+    this.cursor.tagInvalid = false;
     this.tagFilterSource = value;
     const previous = this._tagFilter;
     this._tagFilter = snapshot;
@@ -781,13 +490,38 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
    *  trimmed, lowercased search text, mirroring `<lr-thread-list>`'s identical `filter` contract. */
   @property({ attribute: false }) filter?: (
     document: LibraryDocument,
-    query: string
+    query: string,
   ) => boolean;
 
-  /** Controlled sortable column key. */
-  @property({ attribute: 'sort-key' }) sortKey: LibraryDocumentSortKey = 'name';
-  /** Controlled canonical sort direction shared with `<lr-table>`. */
-  @property({ attribute: 'sort-dir' }) sortDir: TableSortDirection = 'asc';
+  private _sortKey: LibraryDocumentSortKey = 'name';
+  /** Controlled sortable column key.
+   * @default 'name' */
+  @property({ attribute: 'sort-key', converter: DOCUMENT_LIBRARY_SORT_KEY })
+  get sortKey(): LibraryDocumentSortKey {
+    return this._sortKey;
+  }
+  set sortKey(value: LibraryDocumentSortKey) {
+    const previous = this._sortKey;
+    const next = DOCUMENT_LIBRARY_SORT_KEY.normalize(value);
+    if (previous === next) return;
+    this._sortKey = next;
+    this.requestUpdate('sortKey', previous);
+  }
+
+  private _sortDir: TableSortDirection = 'asc';
+  /** Controlled canonical sort direction shared with `<lr-table>`.
+   * @default 'asc' */
+  @property({ attribute: 'sort-dir', converter: DOCUMENT_LIBRARY_SORT_DIR })
+  get sortDir(): TableSortDirection {
+    return this._sortDir;
+  }
+  set sortDir(value: TableSortDirection) {
+    const previous = this._sortDir;
+    const next = DOCUMENT_LIBRARY_SORT_DIR.normalize(value);
+    if (previous === next) return;
+    this._sortDir = next;
+    this.requestUpdate('sortDir', previous);
+  }
 
   /** Controlled search query applied to document names, owners, and tags. Removing the
    * attribute clears filtering while retaining the native null property readback. */
@@ -818,24 +552,14 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (!this.cursorMode) { this.onCountedTableRetry(event); return; }
     event.stopPropagation();
     event.preventDefault();
-    if (this.cursorRetryActive || this.loading || !this.isConnected) return;
-    this.cursorRetryActive = true;
-    const transaction = this.cursorBindingVersion;
-    const owner = this.ownerDocument;
-    try {
-      const proposal = this.emit('lr-retry-request', null, { cancelable: true });
-      if (proposal.defaultPrevented || transaction !== this.cursorBindingVersion || !this.isConnected || this.ownerDocument !== owner) return;
-      if (!this.prepareCursorTransition()) return;
-      if (this.error) this.error = false;
-      else if (this.cursorPages.state.navigation.status === 'error') void this.cursorPages.retry();
-    } finally { this.cursorRetryActive = false; }
+    this.cursor.handleRetry();
   };
 
   private onCountedTableRetry = createRetryForwarder(
     (init) => this.emit('lr-retry-request', null, init),
     () => {
       this.error = false;
-      if (this.sourceMode) { this.sourceInputs = undefined; this.syncSource(); this.requestUpdate('sourceStateVersion', null); }
+      this.pageSource.retry();
     },
   );
 
@@ -856,7 +580,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     return this._size;
   }
   set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, size => { this._size = size; });
+    writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
   }
 
   /** Accessible name for the region and the inner grid. Defaults to the localized
@@ -864,42 +588,26 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
    *  rather than falling back. */
   @property() label?: string;
 
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.cursorMode) { this.cursorInputs = undefined; this.syncCursor(); }
-    if (this.hasUpdated && this.sourceMode) {
-      this.sourceSelectionInputs = undefined;
-      this.syncSourceSelection();
-    }
-  }
-
-  private invalidateSourceSelection(): void {
-    this.sourceLifecycleVersion++;
-    this.sourceSelectionInputs = undefined;
-    this.sourceSelectionEvent = undefined;
-    this.sourceFilterEvent = false;
-    this.sourceAnnouncementInitialized = false;
+    this.cursor.connect();
+    if (this.hasUpdated) this.pageSource.connect();
   }
 
   override disconnectedCallback(): void {
-    this.invalidateSourceSelection();
-    this.cursorBindingVersion++; this.cursorInputs = undefined; this.cursorRows = []; this.cursorPages.invalidate();
-    this.cursorAnnounceTransition = false;
+    this.pageSource.invalidateSelection();
+    this.cursor.disconnect();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
-    this.invalidateSourceSelection();
+    this.pageSource.invalidateSelection();
     super.adoptedCallback();
     this.announcements.adopted();
-    this.sourcePages.adopted();
-    this.cursorBindingVersion++; this.cursorInputs = undefined; this.cursorRows = []; this.cursorPages.invalidate();
-    this.syncCursor();
+    this.pageSource.adopted();
+    this.cursor.adopted();
   }
 
-  private sourceAnnouncementInitialized = false;
   /** Whether the latest render produced the tag facet, the one child whose registration is deferred. */
   private rendersTagFilter = false;
 
@@ -910,95 +618,47 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.rendersTagFilter) ensureLazyChildren(this, 'document-library');
-    if (this.sourceAnnouncementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
+    if (this.pageSource.announcementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
       (changed.has('documents') || changed.has('maxDocuments'))) {
       this.announcements.announcePolite(this.localize('documentLibraryOmitted', undefined, { count: this.documentsTruncated }));
     }
-    if (this.cursorMode) {
-      const state = this.cursorPages.state;
-      if (this.cursorAnnounceTransition &&
-        (state.navigation.status === 'error' || state.navigation.atEnd)) {
-        this.cursorAnnounceTransition = false;
-        this.announcements.announcePolite(this.localize(state.navigation.status === 'error' ? 'documentLibraryCursorFailed' : 'documentLibraryCursorEnd'));
-      }
-      if (state.navigation.status === 'ready') this.cursorAnnounceTransition = false;
-    }
-    const status = this.sourceMode && this.sourcePages.state.selectionError ? this.localize('sourceSelectionFailed')
-      : this.sourceMode && this.sourcePages.state.selectionPending ? this.localize('sourceSelectionLoading') : '';
-    if (this.sourceAnnouncementInitialized && status && status !== this.sourceSelectionAnnouncement) this.announcements.announcePolite(status);
-    this.sourceAnnouncementInitialized = true; this.sourceSelectionAnnouncement = status;
+    this.cursor.announceAfterUpdate();
+    this.pageSource.announceSelectionStatus();
   }
 
-  private snapshotDocuments(documents: unknown): { rows: readonly LibraryDocument[]; omitted: number } {
-    const rows: LibraryDocument[] = [];
-    const seen = new Set<string>();
-    let length = 0;
-    try {
-      if (Array.isArray(documents)) length = readOwnArrayLength(documents) ?? 0;
-      const limit = Math.min(length, this.documentLimit);
-      for (let index = 0; index < limit; index++) {
-        const entry = getOwnDataDescriptor(documents as object, String(index));
-        if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-        const document = projectLibraryDocument(entry.value);
-        if (!document || seen.has(document.id)) continue;
-        seen.add(document.id);
-        rows.push(document);
-      }
-    } catch {
-      // Revoked arrays cannot supply a length.
-    }
-    return { rows: Object.freeze(rows), omitted: length - rows.length };
-  }
-
-  /** At most the first 10,000 unique string ids. Inspected entries are bounded too, so a huge
-   *  sparse or duplicate-heavy array cannot stall the page; non-string, sparse, and
-   *  accessor-backed entries are skipped without invoking getters or iterators. */
-  private snapshotIds(ids: unknown): readonly string[] {
-    const snapshot: string[] = [];
-    const seen = new Set<string>();
-    // Every read below is trap-safe (isRuntimeArray, readOwnArrayLength and getOwnDataDescriptor
-    // contain a hostile proxy themselves), so a revoked array yields an empty or safe-prefix list.
-    if (!isRuntimeArray(ids)) return Object.freeze(snapshot);
-    const length = readOwnArrayLength(ids);
-    if (length === undefined) return Object.freeze(snapshot);
-    const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES * 2);
-    for (let index = 0; index < limit; index++) {
-      const entry = getOwnDataDescriptor(ids, String(index));
-      if (
-        entry === MISSING_OWN_DATA_DESCRIPTOR ||
-        entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof entry.value !== 'string' ||
-        seen.has(entry.value)
-      ) continue;
-      seen.add(entry.value);
-      snapshot.push(entry.value);
-      if (snapshot.length >= MAX_LIBRARY_COLLECTION_ENTRIES) break;
-    }
-    return Object.freeze(snapshot);
-  }
-
-  private explicitRefresh = 0;
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.explicitRefresh = (this.explicitRefresh ?? 0) + 1;
     super.requestUpdate(...args);
-    if (!(this.cursorSortBatch && (args[0] === 'sortKey' || args[0] === 'sortDir')) &&
-      (args[0] === undefined || ['cursorSource', 'dataSource', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter', 'locale', 'lang', 'loading', 'error'].includes(String(args[0])))) this.syncCursor();
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0]))) this.syncSource();
-    if (args[0] === 'selectedDocumentIds') this.syncSourceSelection();
+    if (
+      this.cursor &&
+      !(this.cursor.sortBatch && (args[0] === 'sortKey' || args[0] === 'sortDir')) &&
+      (args[0] === undefined ||
+        ['cursorSource', 'dataSource', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter', 'locale', 'lang', 'loading', 'error'].includes(String(args[0])))
+    ) {
+      this.cursor.sync();
+    }
+    if (
+      this.pageSource &&
+      (args[0] === undefined ||
+        ['dataSource', 'sourcePage', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0])))
+    ) {
+      this.pageSource.sync();
+    }
+    if (this.pageSource && args[0] === 'selectedDocumentIds') this.pageSource.syncSelection();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.syncCursor();
-    this.syncSource();
-    if (this.cursorMode) { this.acceptCursorPage(); return; }
-    if (this.sourceMode) { this.acceptSourcePage(); this.syncSourceSelection(); return; }
+    this.cursor.sync();
+    this.pageSource.sync();
+    if (this.cursorMode) { this.cursor.acceptPage(); return; }
+    if (this.sourceMode) { this.pageSource.acceptPage(); this.pageSource.syncSelection(); return; }
     if (
       (changed.has('documents') || changed.has('selectedDocumentIds') || changed.has('dataSource') || changed.has('cursorSource')) &&
       this.selectedDocumentIds.length > 0
     ) {
       const existing = indexByKey(this._documents, documentKey);
-      const normalized = this.snapshotIds(this.selectedDocumentIds.filter((id) => existing.has(id)));
+      const normalized = snapshotLibraryIds(this.selectedDocumentIds.filter((id) => existing.has(id)));
       if (
         normalized.length !== this.selectedDocumentIds.length ||
         normalized.some((id, index) => id !== this.selectedDocumentIds[index])
@@ -1010,8 +670,8 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
       (changed.has('documents') || changed.has('tagFilter') || changed.has('dataSource') || changed.has('cursorSource')) &&
       this.tagFilter.length > 0
     ) {
-      const availableTags = this.tagSet;
-      const normalized = this.snapshotIds(this.tagFilter.filter((tag) => availableTags.has(tag)));
+      const availableTags = this.local.tagSet;
+      const normalized = snapshotLibraryIds(this.tagFilter.filter((tag) => availableTags.has(tag)));
       if (
         normalized.length !== this.tagFilter.length ||
         normalized.some((tag, index) => tag !== this.tagFilter[index])
@@ -1023,122 +683,34 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private selectionCountText(): string {
     return this.localize('documentLibrarySelectedCount', undefined, {
-      count: this.formatLocaleNumber(this.selectedDocumentIds.length), pluralCount: this.selectedDocumentIds.length,
+      count: this.formatLocaleNumber(this.selectedDocumentIds.length),
+      pluralCount: this.selectedDocumentIds.length,
     });
   }
 
   private normalizeDate(value: Date | string | undefined): Date | undefined {
     if (value === undefined) return undefined;
-    const date = isDateObject(value) ? value : new Date(value);
+    const epoch = readDateEpochMs(value);
+    if (epoch !== undefined) return Number.isFinite(epoch) ? new Date(epoch) : undefined;
+    const date = new Date(value as string);
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
 
-  private corpusMemo?: { documents: readonly LibraryDocument[]; locale: string; fields: ReadonlyMap<LibraryDocument, readonly string[]> };
-  private defaultFilter = (document: LibraryDocument, query: string): boolean => {
-    const locale = this.effectiveLocale;
-    if (this.corpusMemo?.documents !== this._documents || this.corpusMemo.locale !== locale) {
-      const fields = new Map<LibraryDocument, readonly string[]>();
-      for (const row of this._documents) fields.set(row,
-        [row.name, row.owner ?? '', ...(row.tags ?? [])].map(value => foldSearchText(value, locale)));
-      this.corpusMemo = { documents: this._documents, locale, fields };
-    }
-    return this.corpusMemo.fields.get(document)!.some(value => value.includes(query));
-  };
-
-  private readonly documentTags = new WeakMap<LibraryDocument, ReadonlySet<string>>();
-  private matchesTagFilter(document: LibraryDocument): boolean {
-    if (this.tagFilter.length === 0) return true;
-    let tags = this.documentTags.get(document);
-    if (!tags) {
-      tags = new Set(document.tags ?? []);
-      this.documentTags.set(document, tags);
-    }
-    return this.tagFilter.every(tag => tags.has(tag));
-  }
-
-  private readonly documentDates = new WeakMap<LibraryDocument, Date | undefined>();
-  private documentDate(document: LibraryDocument): Date | undefined {
-    if (!this.documentDates.has(document)) this.documentDates.set(document, this.normalizeDate(document.updatedAt));
-    return this.documentDates.get(document);
-  }
-
-  /** Only the documented sort keys read a field; any other (an untyped attribute value) sorts
-   *  nothing, so it can never index an arbitrary or inherited property of a document. */
-  private sortValue(document: LibraryDocument): string | number {
-    switch (this.sortKey) {
-      case 'freshness': return document.freshness ? FRESHNESS_RANK[document.freshness] : 3;
-      case 'updatedAt': return this.documentDate(document)?.getTime() ?? 0;
-      case 'name': return document.name;
-      case 'version': return document.version ?? '';
-      case 'owner': return document.owner ?? '';
-      default: return '';
-    }
-  }
-
-  private sortLocale = this.effectiveLocale;
   private compareDocuments = (a: LibraryDocument, b: LibraryDocument): number =>
-    compareNullable(this.sortValue(a), this.sortValue(b), this.sortDir === 'asc' ? 1 : -1, this.sortLocale);
-
-  private readonly matchDocuments = createInputMemo((
-    documents: readonly LibraryDocument[], query: string, _tags: readonly string[],
-    filter: LyraDocumentLibrary['filter'], _locale: string, _refresh: number
-  ): LibraryDocument[] => {
-    const match = filter ?? this.defaultFilter;
-    return documents.filter(document => (query === '' || match(document, query)) && this.matchesTagFilter(document));
-  });
-
-  /** The current search+tag-facet-filtered view, in input order. */
-  private get matchingDocuments(): LibraryDocument[] {
-    const term = this.searchTerm ?? '';
-    const query = this.filter ? term.trim().toLocaleLowerCase(this.effectiveLocale) : prepareNeedle(term, this.effectiveLocale);
-    return this.matchDocuments(this._documents, query, this.tagFilter, this.filter, this.effectiveLocale,
-      this.filter ? this.explicitRefresh : 0);
-  }
-
-  private readonly sortDocuments = createInputMemo((
-    rows: LibraryDocument[], key: LibraryDocumentSortKey, _direction: TableSortDirection, locale: string
-  ): LibraryDocument[] => {
-    this.sortLocale = locale;
-    if (key === 'updatedAt') for (const row of rows) this.documentDate(row);
-    return [...rows].sort(this.compareDocuments);
-  });
-
-  private get sortedDocuments(): LibraryDocument[] {
-    return this.sortDocuments(this.matchingDocuments, this.sortKey, this.sortDir, this.effectiveLocale);
-  }
-
-  private readonly documentTagIndex = createInputMemo((documents: readonly LibraryDocument[], locale: string) => {
-    const tags = new Set<string>();
-    for (const document of documents)
-      for (const tag of document.tags ?? []) tags.add(tag);
-    return { sorted: [...tags].sort(getCollator(locale).compare), tags };
-  });
-
-  private get allTags(): string[] {
-    return this.documentTagIndex(this._documents, this.effectiveLocale).sorted;
-  }
-
-  private get tagSet(): ReadonlySet<string> {
-    return this.documentTagIndex(this._documents, this.effectiveLocale).tags;
-  }
-
-  private readonly selectedIdSetFor = createInputMemo((ids: readonly string[]) => new Set(ids));
-
-  private get selectedIdSet(): ReadonlySet<string> {
-    return this.selectedIdSetFor(this._selectedDocumentIds);
-  }
+    this.local.compare(a, b);
 
   private emitFilterChange(): void {
     if (this.cursorMode) {
       this.emit('lr-query-change', Object.freeze({ searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]) }));
       return;
     }
-    if (this.sourceMode) { this.sourceFilterEvent = true; return; }
+    if (this.sourceMode) { this.pageSource.filterEvent = true; return; }
     const tags = Object.freeze([...this.tagFilter]);
-    this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.matchingDocuments.length }));
+    const matchCount = this.local.matchingDocuments.length;
+    this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: matchCount }));
     this.emit(
       'lr-filter-change',
-      Object.freeze({ searchTerm: this.searchTerm ?? '', tags, matchCount: this.matchingDocuments.length })
+      Object.freeze({ searchTerm: this.searchTerm ?? '', tags, matchCount }),
     );
   }
 
@@ -1147,7 +719,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     const value = event.detail?.value;
     if (event.target !== event.currentTarget || typeof value !== 'string') return;
     this.searchTerm = value;
-    if (this.cursorMode) this.cursorAnnounceTransition = true;
+    if (this.cursorMode) this.cursor.announceTransition = true;
     this.emitFilterChange();
   };
 
@@ -1173,8 +745,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private onTableSortRequest = (event: CustomEvent<TableSortRequestDetail>): void => {
     event.stopPropagation();
-    if (!this.isCurrentTableEvent(event)) { event.preventDefault(); return; }
-    if (!this.isSortKey(event.detail.sortKey)) {
+    if (!this.isCurrentTableEvent(event) || !this.isSortKey(event.detail.sortKey)) {
       event.preventDefault();
       return;
     }
@@ -1184,17 +755,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
       sortDir: event.detail.sortDir,
     } as const);
     if (this.cursorMode) {
-      const version = ++this.cursorSortVersion;
-      const binding = this.cursorBindingVersion;
-      const owner = this.ownerDocument;
-      this.cursorSortProposal = undefined;
-      if (!this.isConnected) { event.preventDefault(); return; }
-      const proposal = this.emit('lr-sort-request', detail, { cancelable: true });
-      if (proposal.defaultPrevented || version !== this.cursorSortVersion || binding !== this.cursorBindingVersion ||
-        !this.isConnected || this.ownerDocument !== owner || !sourcePageScope(this)?.isCurrent()) {
-        event.preventDefault(); return;
-      }
-      this.cursorSortProposal = { version, binding, owner, table: event.currentTarget, key: detail.sortKey, direction: detail.sortDir };
+      this.cursor.handleSortRequest(event, detail);
       return;
     }
     if (this.emit('lr-sort-request', detail, { cancelable: true }).defaultPrevented) event.preventDefault();
@@ -1202,34 +763,16 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private onTableSortCommit = (event: CustomEvent<TableSortCommitDetail>): void => {
     event.stopPropagation();
-    if (!this.isCurrentTableEvent(event)) return;
-    if (!this.isSortKey(event.detail.sortKey)) return;
-    if (this.cursorMode || this.cursorSortProposal) {
-      const proposal = this.cursorSortProposal;
-      this.cursorSortProposal = undefined;
-      if (!proposal || proposal.version !== this.cursorSortVersion || proposal.binding !== this.cursorBindingVersion ||
-        proposal.table !== event.currentTarget || proposal.key !== event.detail.sortKey || proposal.direction !== event.detail.sortDir ||
-        !this.isConnected || proposal.owner !== this.ownerDocument || !sourcePageScope(this)?.isCurrent()) return;
-      this.cursorSortBatch = true;
-      try {
-        this.sortKey = proposal.key;
-        if (proposal.binding !== this.cursorBindingVersion || !this.isConnected || proposal.owner !== this.ownerDocument) return;
-        this.sortDir = proposal.direction;
-      } finally { this.cursorSortBatch = false; }
-      if (proposal.binding !== this.cursorBindingVersion || !this.isConnected || proposal.owner !== this.ownerDocument) return;
-      const expected = proposal.binding + (this.cursorInputs?.[7] !== this.sortKey || this.cursorInputs?.[8] !== this.sortDir ? 1 : 0);
-      this.syncCursor();
-      if (this.cursorBindingVersion !== expected || !this.isConnected || proposal.owner !== this.ownerDocument ||
-        this.sortKey !== proposal.key || this.sortDir !== proposal.direction) return;
-      this.cursorAnnounceTransition = true;
-      this.emit('lr-sort', Object.freeze({ phase: 'commit', sortKey: proposal.key, sortDir: proposal.direction } as const));
+    if (!this.isCurrentTableEvent(event) || !this.isSortKey(event.detail.sortKey)) return;
+    if (this.cursorMode || this.cursor.sortProposal) {
+      this.cursor.handleSortCommit(event);
       return;
     }
     this.sortKey = event.detail.sortKey;
     this.sortDir = event.detail.sortDir;
     this.emit(
       'lr-sort',
-      Object.freeze({ phase: 'commit', sortKey: this.sortKey, sortDir: this.sortDir } as const)
+      Object.freeze({ phase: 'commit', sortKey: this.sortKey, sortDir: this.sortDir } as const),
     );
   };
 
@@ -1254,8 +797,8 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   };
 
   private openDocument(document: LibraryDocument): void {
-    if (this.cursorDocuments.has(document) && (!this.cursorMode || !this.cursorRows.includes(document))) return;
-    if (this.sourceBlocked || (this.sourceMode && !this.sourceRows.includes(document)) || (this.cursorMode && !this.cursorRows.includes(document))) return;
+    if (this.cursor.documents.has(document) && (!this.cursorMode || !this.cursor.rows.includes(document))) return;
+    if (this.sourceBlocked || (this.sourceMode && !this.pageSource.rows.includes(document)) || (this.cursorMode && !this.cursor.rows.includes(document))) return;
     this.emit('lr-open', Object.freeze({ documentId: document.id }));
   }
 
@@ -1263,15 +806,15 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (this.sourceSelectionBlocked) return;
     const previous = this._selectedDocumentIds;
     this.selectedDocumentIds = [...ids];
-    if (this.cursorMode && (this.cursorSelectionInvalid || this._selectedDocumentIds === previous)) return;
-    if (this.sourceMode) { this.sourceSelectionEvent = this._selectedDocumentIds; return; }
+    if (this.cursorMode && (this.cursor.selectionInvalid || this._selectedDocumentIds === previous)) return;
+    if (this.sourceMode) { this.pageSource.selectionEvent = this._selectedDocumentIds; return; }
     this.announcements.announcePolite(this.selectionCountText());
     const eventIds = Object.freeze([...this.selectedDocumentIds]);
     this.emit('lr-selection-change', Object.freeze({ documentIds: eventIds, selectedRowKeys: eventIds }));
   }
 
   private toggleSelection(document: LibraryDocument, checked: boolean): void {
-    if ((this.cursorMode || this.cursorDocuments.has(document)) && !this.cursorRows.includes(document)) return;
+    if ((this.cursorMode || this.cursor.documents.has(document)) && !this.cursor.rows.includes(document)) return;
     const next = new Set(this.selectedDocumentIds);
     if (checked) next.add(document.id);
     else next.delete(document.id);
@@ -1279,7 +822,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
 
   private toggleSelectAll(checked: boolean, visible: LibraryDocument[]): void {
-    if ((this.cursorMode || this.cursorBatches.has(visible)) && visible !== this.cursorRows) return;
+    if ((this.cursorMode || this.cursor.batches.has(visible)) && visible !== this.cursor.rows) return;
     const next = new Set(this.selectedDocumentIds);
     for (const document of visible) {
       if (checked) next.add(document.id);
@@ -1292,194 +835,40 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.setSelected([]);
   };
 
-  private freshnessLabel(freshness: LibraryDocumentFreshness): string {
-    switch (freshness) {
-      case 'fresh':
-        return this.localize('documentLibraryFreshnessFresh');
-      case 'aging':
-        return this.localize('documentLibraryFreshnessAging');
-      case 'stale':
-        return this.localize('documentLibraryFreshnessStale');
-    }
+  /** @internal */
+  protected get selectedIdSet(): ReadonlySet<string> {
+    return this.local.selectedIdSet(this._selectedDocumentIds);
   }
 
-  private renderSelectAllCheckbox(visible: LibraryDocument[], selected: ReadonlySet<string>): TemplateResult {
-    const allSelected =
-      visible.length > 0 &&
-      visible.every((document) => selected.has(document.id));
-    const someSelected =
-      !allSelected &&
-      visible.some((document) => selected.has(document.id));
-    return html`<lr-checkbox .strings=${this.strings}
-      .checked=${live(allSelected)}
-      .indeterminate=${live(someSelected)}
-      aria-label=${this.localize(this.providerMode ? 'documentLibrarySelectPage' : 'documentLibrarySelectAll')}
-      .disabled=${this.sourceSelectionBlocked}
-      @lr-checkbox-toggle-request=${this.stopOwnedEvent}
-      @input=${this.stopOwnedEvent}
-      @lr-input=${this.stopOwnedEvent}
-      @change=${this.stopOwnedEvent}
-      @lr-change=${(event: CustomEvent<{ checked?: unknown } | null | undefined>) => {
-        event.stopPropagation();
-        const checked = event.detail?.checked;
-        if (event.target !== event.currentTarget || typeof checked !== 'boolean') return;
-        this.toggleSelectAll(checked, visible);
-      }}
-    ></lr-checkbox>`;
-  }
-
-  private renderRowCheckbox(document: LibraryDocument, selected: ReadonlySet<string>): TemplateResult {
-    return html`<lr-checkbox .strings=${this.strings}
-      .checked=${live(selected.has(document.id))}
-      .disabled=${this.sourceSelectionBlocked}
-      aria-label=${this.localize('documentLibrarySelectDocument', undefined, {
-        name: normalizeLabel(document.name) ?? document.id,
-      })}
-      @lr-checkbox-toggle-request=${this.stopOwnedEvent}
-      @input=${this.stopOwnedEvent}
-      @lr-input=${this.stopOwnedEvent}
-      @change=${this.stopOwnedEvent}
-      @lr-change=${(event: CustomEvent<{ checked?: unknown } | null | undefined>) => {
-        event.stopPropagation();
-        const checked = event.detail?.checked;
-        if (event.target !== event.currentTarget || typeof checked !== 'boolean') return;
-        this.toggleSelection(document, checked);
-      }}
-    ></lr-checkbox>`;
-  }
-
-  private renderNameCell(document: LibraryDocument): TemplateResult {
-    return html`<button
-      type="button"
-      part="document-name"
-      @click=${() => this.openDocument(document)}
-      ?disabled=${this.sourceBlocked}
-    >${normalizeLabel(document.name) ?? document.id}</button>`;
-  }
-
-  private renderTagsCell(
-    document: LibraryDocument
-  ): TemplateResult | typeof nothing {
-    const tags = document.tags ?? [];
-    if (tags.length === 0) return nothing;
-    if (this.providerMode) return html`<span>${getListFormat(this.effectiveLocale, { type: 'unit' }).format(tags)}</span>`;
-    return html`<lr-chip-group
-      >${tags.map((tag) => html`<lr-chip>${tag}</lr-chip>`)}</lr-chip-group
-    >`;
-  }
-
-  private renderFreshnessCell(
-    document: LibraryDocument
-  ): TemplateResult | typeof nothing {
-    if (!document.freshness) return nothing;
-    return html`<lr-chip variant=${FRESHNESS_TONE[document.freshness]}
-      >${this.freshnessLabel(document.freshness)}</lr-chip
-    >`;
-  }
-
-  private renderUpdatedCell(document: LibraryDocument): string {
-    const date = this.documentDate(document);
-    return date
-      ? getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium' }).format(
-          date
-        )
-      : '';
-  }
-
-  private columnsMemo?: { inputs: unknown[]; columns: TableColumn<LibraryDocument>[] };
-  private buildColumns(visible: LibraryDocument[], selected: ReadonlySet<string>): TableColumn<LibraryDocument>[] {
-    const messageLocale = this.renderMessageLocale;
-    const inputs = [visible, selected, this.effectiveLocale, messageLocale, this.strings,
-      lyraLocaleCatalogVersion(messageLocale), this.explicitRefresh, this.sourceSelectionBlocked];
-    if (!this.columnsMemo || inputs.some((input, index) => input !== this.columnsMemo!.inputs[index])) {
-      this.columnsMemo = { inputs, columns: this.createColumns(visible, selected) };
-    }
-    return this.columnsMemo.columns;
-  }
-
-  private createColumns(
-    visible: LibraryDocument[],
-    selected: ReadonlySet<string>
-  ): TableColumn<LibraryDocument>[] {
-    return [
-      {
-        key: 'select',
-        label: this.localize('documentLibrarySelectColumn'),
-        headerCell: () => this.renderSelectAllCheckbox(visible, selected),
-        cell: (document) => this.renderRowCheckbox(document, selected),
-      },
-      {
-        key: 'type',
-        label: this.localize('documentLibraryTypeColumn'),
-        cell: (document) =>
-          html`<lr-file-icon
-            mime-type=${document.mimeType ?? ''}
-            name=${document.name}
-            decorative
-          ></lr-file-icon>`,
-      },
-      {
-        key: 'name',
-        label: this.localize('documentLibraryNameColumn'),
-        sortable: true,
-        cell: (document) => this.renderNameCell(document),
-      },
-      {
-        key: 'version',
-        label: this.localize('documentLibraryVersionColumn'),
-        sortable: true,
-        priority: 'medium',
-        cell: (document) => document.version ?? '',
-      },
-      {
-        key: 'owner',
-        label: this.localize('documentLibraryOwnerColumn'),
-        sortable: true,
-        priority: 'medium',
-        cell: (document) => document.owner ?? '',
-      },
-      {
-        key: 'tags',
-        label: this.localize('documentLibraryTagsColumn'),
-        priority: 'low',
-        cell: (document) => this.renderTagsCell(document),
-      },
-      {
-        key: 'freshness',
-        label: this.localize('documentLibraryFreshnessColumn'),
-        sortable: true,
-        priority: 'low',
-        cell: (document) => this.renderFreshnessCell(document),
-      },
-      {
-        key: 'updatedAt',
-        label: this.localize('documentLibraryUpdatedColumn'),
-        sortable: true,
-        priority: 'low',
-        cell: (document) => this.renderUpdatedCell(document),
-      },
-    ];
+  /** @internal */
+  protected get allTags(): readonly string[] {
+    return this.local.allTags;
   }
 
   private tagOptionsMemo?: { tags: string[]; options: TemplateResult[] };
   private renderTagOptions(tags: string[]): TemplateResult[] {
-    if (this.tagOptionsMemo?.tags !== tags) this.tagOptionsMemo = {
-      tags, options: tags.slice(0, MAX_TAG_FACETS).map(tag => html`<lr-option value=${tag}>${this.sourceMode ? this.sourceFacetLabels.get(tag) ?? tag : tag}</lr-option>`),
-    };
+    if (this.tagOptionsMemo?.tags !== tags) {
+      this.tagOptionsMemo = {
+        tags,
+        options: tags.slice(0, MAX_TAG_FACETS).map(
+          (tag) => html`<lr-option value=${tag}>${this.sourceMode ? this.pageSource.facetLabels.get(tag) ?? tag : tag}</lr-option>`,
+        ),
+      };
+    }
     return this.tagOptionsMemo.options;
   }
 
   override render(): TemplateResult {
     const authoredLabel = hostAriaLabel(this) ?? this.label;
     const label = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('documentLibraryLabel');
-    const visible = this.cursorMode ? this.cursorRows : this.sourceMode ? this.sourceRows : this.sortedDocuments;
+    const visible = this.cursorMode ? this.cursor.rows : this.sourceMode ? this.pageSource.rows : this.local.sortedDocuments;
     // A cursor batch owns its composed row DOM, including the table's delegated activation.
     // Legacy routes keep their existing stable table identity; paints retain the accepted batch.
-    const tableIdentity = this.cursorMode ? this.cursorAcceptedRows ?? this._cursorSource : undefined;
-    const selected = this.selectedIdSet;
-    const tags = this.cursorMode ? [] : this.sourceMode ? this.sourceTags : this.allTags;
-    const facetTotal = this.sourceMode ? this.sourceResult?.tags?.total ?? 0 : tags.length;
-    const emptyHeading = this.cursorMode && !(this.cursorPages.state.initial && this.cursorNavigation.atEnd)
+    const tableIdentity = this.cursorMode ? this.cursor.acceptedRows ?? this._cursorSource : undefined;
+    const selected = this.local.selectedIdSet(this._selectedDocumentIds);
+    const tags = this.cursorMode ? [] : this.sourceMode ? this.pageSource.tags : this.local.allTags;
+    const facetTotal = this.sourceMode ? this.pageSource.result?.tags?.total ?? 0 : tags.length;
+    const emptyHeading = this.cursorMode && !(this.cursor.pages.state.initial && this.cursorNavigation.atEnd)
       ? this.localize(this.cursorNavigation.atEnd ? 'documentLibraryCursorEnd' : 'documentLibraryCursorEmptyBatch')
       : (this.providerMode ? !this.searchTerm && this.tagFilter.length === 0 : this._documents.length === 0)
         ? this.localize('documentLibraryEmptyHeading')
@@ -1543,7 +932,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
               >${this.localize('documentLibraryClearSelection')}</button>
             </div>`
           : nothing}
-        ${this.sourceMode && (this.sourcePages.state.selectionPending || this.sourcePages.state.selectionError) ? html`<p part="selection-status">${this.localize(this.sourcePages.state.selectionPending ? 'sourceSelectionLoading' : 'sourceSelectionFailed')}${this.sourcePages.state.selectionError ? html` <button type="button" part="selection-retry" @click=${() => { this.sourceSelectionInputs = undefined; this.syncSourceSelection(); }}>${this.localize('retry')}</button>` : nothing}</p>` : nothing}
+        ${this.pageSource.renderSelectionStatus()}
         ${keyed(tableIdentity, html`<lr-table
           part="table"
           exportparts="row, cell, header-cell, document-name, error-row, error-cell, error, error-base, error-icon, error-heading, error-description, error-actions, retry-button"
@@ -1555,7 +944,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
           .totalItems=${this.sourceMode ? this.sourceTotal ?? 0 : -1}
           .unknownTotal=${this.sourceMode && this.sourceTotal === null}
           .hasNext=${!this.sourceMode || this.sourceTotal !== null}
-          .columns=${this.buildColumns(visible, selected)}
+          .columns=${this.columnBuilder.build(visible, selected)}
           .rows=${visible}
           .rowKey=${documentKey}
           .selectedRowKeys=${selected}
@@ -1563,9 +952,9 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
           .sortKey=${this.sortKey}
           .sortDir=${this.sortDir}
           sort-mode="server"
-          ?loading=${this.loading || (this.cursorMode && this.cursorNavigation.status === 'loading') || (this.sourceMode && this.sourcePages.state.pending)}
+          ?loading=${this.loading || (this.cursorMode && this.cursorNavigation.status === 'loading') || (this.sourceMode && this.pageSource.pages.state.pending)}
           empty-heading=${emptyHeading}
-          ?error=${this.error || (this.cursorMode && this.cursorNavigation.status === 'error') || (this.sourceMode && !!(this.sourceFailure || this.sourcePages.state.error))}
+          ?error=${this.error || (this.cursorMode && this.cursorNavigation.status === 'error') || (this.sourceMode && !!(this.pageSource.failure || this.pageSource.pages.state.error))}
           error-heading=${this.errorHeading ?? nothing}
           error-description=${this.errorDescription}
           @lr-sort-request=${this.onTableSortRequest}
@@ -1583,7 +972,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
         >${this.hasErrorSlot
           ? html`<div slot="error"><slot name="error"></slot></div>`
           : nothing}</lr-table>`)}
-        ${this.cursorMode ? this.renderCursorNavigation() : nothing}
+        ${this.cursorMode ? this.cursor.renderNavigation() : nothing}
       </div>`;
   }
 }

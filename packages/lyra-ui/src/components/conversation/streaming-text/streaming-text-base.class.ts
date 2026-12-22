@@ -3,7 +3,7 @@ import { combineShikiLanguageSources } from '../../../internal/shiki-language-so
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
@@ -17,6 +17,11 @@ export { looksLikeMarkdown } from './markdown-detection.js';
 const DEFAULT_COALESCE_MS = 50;
 
 export type StreamingTextContentMode = 'auto' | 'plain' | 'markdown';
+
+const STREAMING_TEXT_CONTENT_MODE = literalSetConverter<StreamingTextContentMode>(
+  ['auto', 'plain', 'markdown'],
+  'auto',
+);
 
 export interface LyraStreamingTextEventMap {
   'lr-content-settled': CustomEvent<null>;
@@ -62,9 +67,22 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
    *  class doc. */
   @property({ converter: blankNumberConverter(DEFAULT_COALESCE_MS), attribute: 'coalesce-ms' }) coalesceMs = DEFAULT_COALESCE_MS;
 
+  private _contentMode: StreamingTextContentMode = 'auto';
+
   /** Rendering mode. `auto` uses `looksLikeMarkdown`; the other values force
-   *  their named mode regardless of content. */
-  @property({ reflect: true, attribute: 'content-mode' }) contentMode: StreamingTextContentMode = 'auto';
+   *  their named mode regardless of content.
+   *  @default 'auto' */
+  @property({ reflect: true, attribute: 'content-mode', converter: STREAMING_TEXT_CONTENT_MODE })
+  get contentMode(): StreamingTextContentMode {
+    return this._contentMode;
+  }
+  set contentMode(next: StreamingTextContentMode) {
+    const normalized = STREAMING_TEXT_CONTENT_MODE.normalizeReflected(this, 'content-mode', next);
+    const previous = this._contentMode;
+    if (previous === normalized) return;
+    this._contentMode = normalized;
+    this.requestUpdate('contentMode', previous);
+  }
 
   /** Forwarded verbatim to the composed Markdown element's own `languages` -- a fine-grained,
    *  explicit language-grammar bundle scoping shiki's build output to just those grammars. Unset
@@ -175,6 +193,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   constructor() {
     super();
+    this.requestUpdate('contentMode', undefined);
     // Built in the constructor (not a class-field initializer) so it reads
     // `this.coalesceMs` only after that property's own field initializer has
     // already run and set the declared default -- same ordering rationale as

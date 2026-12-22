@@ -715,3 +715,80 @@ it('lets month-view event clicks bubble to host and ancestors without selecting 
   expect(hostClicks).to.equal(1);
   expect(ancestorClicks).to.equal(1);
 });
+
+describe('navigation bounds (min/max) and without-day-number', () => {
+  it('bounds previous/next navigation, marks out-of-range days disabled, and clamps keyboard movement', async () => {
+    const el = await fixture<LyraCalendar>(html`
+      <lr-calendar view-date="2026-07-15" min="2026-07-10" max="2026-07-20"></lr-calendar>
+    `);
+    const root = el.shadowRoot!;
+    const prev = root.querySelector<HTMLButtonElement>('[part~="previous-button"]')!;
+    const next = root.querySelector<HTMLButtonElement>('[part~="next-button"]')!;
+    expect(prev.disabled).to.equal(true);
+    expect(next.disabled).to.equal(true);
+
+    const beforeMin = root.querySelector<HTMLElement>('[data-date="2026-07-09"]')!;
+    const onMin = root.querySelector<HTMLElement>('[data-date="2026-07-10"]')!;
+    const onMax = root.querySelector<HTMLElement>('[data-date="2026-07-20"]')!;
+    const afterMax = root.querySelector<HTMLElement>('[data-date="2026-07-21"]')!;
+    expect(beforeMin.getAttribute('aria-disabled')).to.equal('true');
+    expect(onMin.getAttribute('aria-disabled')).to.equal(null);
+    expect(onMax.getAttribute('aria-disabled')).to.equal(null);
+    expect(afterMax.getAttribute('aria-disabled')).to.equal('true');
+
+    let selects = 0;
+    el.addEventListener('lr-date-select', () => { selects += 1; });
+    beforeMin.click();
+    afterMax.click();
+    expect(selects).to.equal(0);
+
+    onMin.click();
+    expect(selects).to.equal(1);
+
+    await focusByKeyboard(onMin);
+    await sendKeys({ press: 'ArrowLeft' });
+    await el.updateComplete;
+    expect(root.activeElement?.getAttribute('data-date')).to.equal('2026-07-10');
+
+    await focusByKeyboard(onMax);
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(root.activeElement?.getAttribute('data-date')).to.equal('2026-07-20');
+  });
+
+  it('bounds year-view mini-month triggers and ignores reversed min/max bounds', async () => {
+    const el = await fixture<LyraCalendar>(html`
+      <lr-calendar view="year" view-date="2026-06-01" min="2026-04-01" max="2026-08-31"></lr-calendar>
+    `);
+    const root = el.shadowRoot!;
+    const monthButtons = [...root.querySelectorAll<HTMLButtonElement>('[part="month-select"]')];
+    expect(monthButtons.length).to.equal(12);
+    expect(monthButtons[2]!.disabled).to.equal(true);
+    expect(monthButtons[3]!.disabled).to.equal(false);
+    expect(monthButtons[7]!.disabled).to.equal(false);
+    expect(monthButtons[8]!.disabled).to.equal(true);
+    expect(root.querySelector<HTMLButtonElement>('[part~="previous-button"]')!.disabled).to.equal(true);
+    expect(root.querySelector<HTMLButtonElement>('[part~="next-button"]')!.disabled).to.equal(true);
+
+    // Reversed bounds are ignored so the calendar remains usable.
+    el.min = '2026-10-01';
+    el.max = '2026-02-01';
+    await el.updateComplete;
+    expect([...root.querySelectorAll<HTMLButtonElement>('[part="month-select"]')].every((b) => !b.disabled)).to.equal(true);
+    expect(root.querySelector<HTMLButtonElement>('[part~="previous-button"]')!.disabled).to.equal(false);
+    expect(root.querySelector<HTMLButtonElement>('[part~="next-button"]')!.disabled).to.equal(false);
+  });
+
+  it('omits visible day numbers under without-day-number while preserving accessible full dates', async () => {
+    const withNumbers = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`);
+    expect(withNumbers.withoutDayNumber).to.equal(false);
+    expect(withNumbers.shadowRoot!.querySelectorAll('[part="date"]').length).to.equal(42);
+
+    const withoutNumbers = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01" without-day-number></lr-calendar>`);
+    expect(withoutNumbers.withoutDayNumber).to.equal(true);
+    expect(withoutNumbers.shadowRoot!.querySelectorAll('[part="date"]').length).to.equal(0);
+    const dayCell = withoutNumbers.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-07-15"]')!;
+    expect(dayCell.querySelector('.sr-only')?.textContent?.trim()).to.include('2026');
+    await expect(withoutNumbers).to.be.accessible();
+  });
+});

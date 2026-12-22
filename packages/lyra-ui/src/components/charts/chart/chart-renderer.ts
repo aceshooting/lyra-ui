@@ -1,0 +1,358 @@
+import { html, nothing, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
+import { getListFormat } from '../../../internal/intl-cache.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
+import { excludedFromAxisFit, fitChartScaleToIncludedDatasets } from './chart-axis-fit.js';
+import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
+import { tooltipIsolationHook } from './chart-bidi.js';
+import type { ChartJsModule } from './chart-core-loader.js';
+import { projectChartPlugins } from './chart-input-projection.js';
+import type { ChartInteraction } from './chart-interaction.js';
+import type { ChartLayout } from './chart-layout.js';
+import type { ChartModel, RuntimeChartConfiguration } from './chart-model.js';
+import type { ChartPaint } from './chart-paint.js';
+import { ChartSnapshotController, renderChartPng, type LyraChartSnapshotOptions } from './chart-snapshot.js';
+import type { ChartSurface } from './chart-surface.js';
+import { createCanvasChart, disposeChart, guardCanvasRenderer } from './chart-surface-shared.js';
+import type { LazyChartSyncController } from './chart-sync-lazy.js';
+import type { ChartText } from './chart-text.js';
+import type { ChartTokenCache } from './chart-token-cache.js';
+import type { LyraChartConfiguration, LyraChartInstance, LyraChartPlugin, RuntimeChart } from './chart-types.js';
+import type { ChartFeatureController } from './chart-feature-controller.js';
+import type { ChartPreparedController } from './chart-prepared-controller.js';
+
+export interface ChartCanvasRenderHost {
+  readonly isConnected: boolean;
+  readonly updateComplete: Promise<boolean>;
+  readonly effectiveDirection: 'ltr' | 'rtl';
+  readonly effectiveLocale: string;
+  readonly usesChartJs: boolean;
+  readonly loadFailed: boolean;
+  readonly withoutTooltip: boolean;
+  readonly zoomable: boolean;
+  readonly syncGroup: string;
+  readonly dataTableToggle: boolean;
+  readonly dataTableVisible: boolean;
+  readonly viewport: unknown;
+  readonly zoomed: boolean;
+  readonly keyboardDatumAnnouncement: string;
+  readonly rendererReady?: Promise<void>;
+  readonly chartJsModule?: ChartJsModule;
+  canvasUnavailable: boolean;
+  chart?: LyraChartInstance;
+  setZoomed(value: boolean): void;
+  emitZoom(zoomed: boolean): void;
+  canvasElement(): HTMLCanvasElement | undefined;
+  effectiveConfig(): LyraChartConfiguration | undefined;
+  canonicalHiddenDatasets(): readonly number[] | undefined;
+  buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+  announceUnavailable(): void;
+  resetZoom(): void;
+  toggleDataTable(): void;
+  inputLimitMessage(): string;
+  renderSupplement(): TemplateResult | typeof nothing;
+  localize(key: 'chart' | 'chartMissingLibrary' | 'chartRenderUnavailable' | 'resetZoom' | 'chartSpatialDensityLegend' | 'loading' | 'chartPreparedUnavailable' | 'chartData'): string;
+}
+
+/** Whether the rendered Chart.js canvas has no pointer interactions enabled. */
+function isNonInteractiveChartCanvas(
+  host: Pick<ChartCanvasRenderHost, 'withoutTooltip' | 'zoomable' | 'syncGroup'>,
+  config: LyraChartConfiguration | undefined,
+): boolean {
+  const options = isSafeNonArrayObject(config?.options) ? (config.options as Record<string, unknown>) : undefined;
+  const events = options?.['events'];
+  if (Array.isArray(events) && events.length === 0) return true;
+  const plugins = isSafeNonArrayObject(options?.['plugins']) ? (options!['plugins'] as Record<string, unknown>) : undefined;
+  const tooltip = plugins?.['tooltip'];
+  const tooltipDisabled =
+    host.withoutTooltip ||
+    tooltip === false ||
+    (isSafeNonArrayObject(tooltip) && (tooltip as Record<string, unknown>)['enabled'] === false);
+  const synced = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
+  return tooltipDisabled && !host.zoomable && !synced;
+}
+
+/** Owns Chart.js canvas drawing, snapshot capture, and canvas-surface rendering for `<lr-chart>`. */
+export class ChartCanvasRenderer {
+  builtType?: string;
+  builtPlugins: LyraChartPlugin[] = [];
+  readonly snapshots = new ChartSnapshotController();
+  readonly withCanvasRenderer: ReturnType<typeof guardCanvasRenderer>;
+
+  readonly #chartAreaPlugin: {
+    id: string;
+    afterLayout(chart: RuntimeChart): void;
+    afterUpdate(chart: RuntimeChart): void;
+    beforeTooltipDraw: ReturnType<typeof tooltipIsolationHook>;
+    afterDataLimits(chart: RuntimeChart, args: { scale: Parameters<typeof extendChartBandLimits>[1] & Parameters<typeof fitChartScaleToIncludedDatasets>[1] }): void;
+    beforeDatasetsDraw(chart: RuntimeChart): void;
+  };
+
+  constructor(
+    _owner: HTMLElement,
+    private readonly host: ChartCanvasRenderHost,
+    private readonly model: ChartModel,
+    private readonly text: ChartText,
+    private readonly paint: ChartPaint,
+    private readonly layout: ChartLayout,
+    private readonly interaction: ChartInteraction,
+    private readonly surface: ChartSurface,
+    private readonly canvasTokens: ChartTokenCache,
+    private readonly chartSync: LazyChartSyncController,
+    private readonly features: ChartFeatureController,
+    private readonly prepared: ChartPreparedController,
+  ) {
+    this.withCanvasRenderer = guardCanvasRenderer(() => {
+      this.discardChart(false);
+      this.setCanvasUnavailable(true);
+    });
+    this.#chartAreaPlugin = {
+      id: 'lyra-chart-area',
+      afterLayout: (chart: RuntimeChart): void => {
+        this.layout.updateChartArea(chart);
+        this.layout.applyZoomLimits(chart);
+      },
+      afterUpdate: (chart: RuntimeChart): void => this.layout.updateDoughnutOpening(chart),
+      beforeTooltipDraw: tooltipIsolationHook(() => this.host.effectiveDirection),
+      afterDataLimits: (chart, args): void => {
+        const refit = fitChartScaleToIncludedDatasets(chart, args.scale);
+        extendChartBandLimits(chart, args.scale, refit ? excludedFromAxisFit : undefined);
+      },
+      beforeDatasetsDraw: (chart: RuntimeChart): void => drawChartBands(chart, () =>
+        chartBandOpacity(this.paint.computedStyle().getPropertyValue('--lr-chart-band-opacity'))),
+    };
+  }
+
+  discardForPlugin(): void {
+    this.discardChart(true);
+    this.builtType = undefined;
+    this.builtPlugins = [];
+  }
+
+  discardChart(announceZoomReset: boolean, preserveZoom = false): void {
+    this.model.appliedLegendVisibility = undefined;
+    this.chartSync.disconnect();
+    const retiring = this.host.chart;
+    this.host.chart = undefined;
+    disposeChart(retiring);
+    this.layout.resolvedChartArea = undefined;
+    this.layout.doughnutOpening = undefined;
+    if (preserveZoom || !this.host.zoomed) return;
+    this.layout.setCategoryWindow();
+    this.host.setZoomed(false);
+    if (announceZoomReset) this.host.emitZoom(false);
+  }
+
+  setCanvasUnavailable(unavailable: boolean): void {
+    if (this.host.canvasUnavailable === unavailable) return;
+    this.host.canvasUnavailable = unavailable;
+    this.surface.dataTableRows = undefined;
+    this.surface.clearDeferredTable();
+    // Defer fallback rendering when drawing from updated().
+    queueMicrotask(() => {
+      if (this.host.isConnected) this.host.requestUpdate('canvasPresentation', null);
+    });
+    if (unavailable) this.host.announceUnavailable();
+  }
+
+  draw(): void {
+    this.withCanvasRenderer(() => this.#drawCanvas());
+  }
+
+  #drawCanvas(): void {
+    const { host, model } = this;
+    if (
+      (this.prepared.spatialImport && !model.spatialActive) ||
+      this.prepared.preparedInvalid ||
+      (model.spatialActive && model.spatial.error)
+    ) {
+      // The spatial viewport retains zoom across peer loss.
+      this.discardChart(false, model.spatialActive && host.viewport !== null);
+      return;
+    }
+    if (model.spatialActive && model.spatial.loading && host.chart) return;
+    const canvasEl = host.canvasElement();
+    if (!host.chartJsModule || !canvasEl || !this.paint.ownerWindow) return;
+    if (!host.chart && !canvasEl.getContext('2d')) {
+      this.setCanvasUnavailable(true);
+      return;
+    }
+    this.canvasTokens.beginThemeDraw();
+    const config = host.buildConfig();
+    model.scaleExtremeSlices(config);
+    const effectiveType = config.type;
+    const nextPlugins = projectChartPlugins(config.plugins);
+    const samePlugins =
+      nextPlugins.length === this.builtPlugins.length &&
+      nextPlugins.every((plugin, index) => plugin === this.builtPlugins[index]);
+    if (host.chart && this.builtType === effectiveType && samePlugins) {
+      const zoomedBounds = host.zoomed ? host.chart.getZoomedScaleBounds?.() : undefined;
+      host.chart.data = config.data;
+      host.chart.options = config.options ?? {};
+      model.applyDatasetVisibility();
+      host.chart.update('none');
+      this.layout.restoreZoomedBounds(host.chart, zoomedBounds);
+      this.layout.replacingCategoryWindow = false;
+      if (model.applyDatumVisibility()) host.chart.update('none');
+      this.layout.updateChartArea(host.chart);
+      this.chartSync.update(host.syncGroup, typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '' && this.interaction.syncCompatible());
+      this.canvasTokens.rememberTheme();
+      return;
+    }
+    this.discardChart(!model.spatialActive, model.spatialActive && host.viewport !== null);
+    const candidate = createCanvasChart(
+      host.chartJsModule.Chart,
+      canvasEl,
+      { ...config, plugins: [...nextPlugins, this.#chartAreaPlugin] } as never,
+    ) as unknown as RuntimeChart;
+    const context = candidate as unknown as {
+      canvas?: HTMLCanvasElement | null;
+      ctx?: CanvasRenderingContext2D | null;
+    };
+    if (context.canvas === null || context.ctx === null) {
+      disposeChart(candidate);
+      this.setCanvasUnavailable(true);
+      return;
+    }
+    host.chart = candidate;
+    this.layout.replacingCategoryWindow = false;
+    this.setCanvasUnavailable(false);
+    this.builtType = effectiveType;
+    this.builtPlugins = [...nextPlugins];
+    // A new peer honors dataset.hidden. Only controlled visibility needs an extra draw.
+    const datasetsControlled = host.canonicalHiddenDatasets() !== undefined;
+    if (datasetsControlled) model.applyDatasetVisibility();
+    if (model.applyDatumVisibility() || datasetsControlled) {
+      host.chart.update('none');
+    }
+    this.layout.updateChartArea(host.chart);
+    this.chartSync.update(host.syncGroup, typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '' && this.interaction.syncCompatible());
+    this.canvasTokens.rememberTheme();
+  }
+
+  snapshotPng(owner: HTMLElement, options: LyraChartSnapshotOptions): Promise<string> {
+    const { host, model } = this;
+    return this.snapshots.capture(owner, options, async () => {
+      await host.updateComplete;
+      if (!host.usesChartJs) return undefined;
+      await host.rendererReady;
+      await host.updateComplete;
+      await this.prepared.awaitSpatialReady();
+      await this.features.awaitFeaturePlugins();
+      await host.updateComplete;
+      if (this.prepared.preparedInvalid || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
+        throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
+      }
+      return host.usesChartJs && !host.loadFailed ? host.chartJsModule : undefined;
+    }, (module, canvas, encode) => {
+      this.canvasTokens.clear();
+      // Offscreen data can change before redraw. Use the live chart's sampling and scale mappings.
+      const rows = model.visualRows;
+      const series = model.visualSeries;
+      const scaled = model.scaledSliceDatasets;
+      model.scaledSliceDatasets = new Set();
+      try {
+        const config = host.buildConfig(canvas);
+        model.scaleExtremeSlices(config);
+        const { afterLayout: _liveArea, afterUpdate: _liveOpening, ...paintPlugin } = this.#chartAreaPlugin;
+        config.plugins = [...projectChartPlugins(config.plugins), paintPlugin];
+        return renderChartPng(module, canvas, config, encode, chart => {
+          if (host.canonicalHiddenDatasets() !== undefined) model.applyDatasetVisibility(chart);
+          model.applyDatumVisibility(chart);
+        });
+      } finally {
+        model.visualRows = rows;
+        model.visualSeries = series;
+        model.scaledSliceDatasets = scaled;
+      }
+    });
+  }
+
+  renderCanvasChart(descriptionId: string, dataTableId: string): TemplateResult {
+    const { host, surface, layout, model } = this;
+    const unavailable = host.loadFailed || host.canvasUnavailable;
+    const effective = model.effectiveData();
+    const seriesLabels = model.dataTableSample(effective).semanticSeries.map((index) =>
+      model.datasetLabel(effective.datasets[index]!, index)
+    );
+    const label = this.text.accessibleName(
+      (seriesLabels.length
+        ? getListFormat(host.effectiveLocale, { type: 'conjunction' }).format(seriesLabels)
+        : '') || host.localize('chart')
+    );
+    const description = surface.chartDescription();
+    const hasCustomDataTable = surface.hasCustomDataTable();
+    const nonInteractive = isNonInteractiveChartCanvas(host, host.effectiveConfig());
+    return html`
+      ${unavailable
+        ? html`<div part="error">${host.localize(host.loadFailed ? 'chartMissingLibrary' : 'chartRenderUnavailable')}</div>`
+        : nothing}
+      ${host.loadFailed ? nothing : html`<div part="plot" ?hidden=${unavailable}>
+        <canvas
+          part="canvas"
+          role="application"
+          aria-roledescription=${host.localize('chart')}
+          tabindex="0"
+          aria-label=${label}
+          aria-describedby=${descriptionId}
+          ?data-non-interactive=${nonInteractive}
+          @pointermove=${this.interaction.onSyncPointerMove}
+          @focus=${this.interaction.onCanvasFocus}
+          @blur=${this.interaction.onCanvasBlur}
+          @keydown=${this.interaction.onCanvasKeyDown}
+        ></canvas>
+        <div
+          part="center"
+          ?data-fitted=${layout.doughnutOpening !== undefined}
+          style=${styleMap(
+            layout.doughnutOpening ? {
+              left: `${layout.doughnutOpening.x}px`, top: `${layout.doughnutOpening.y}px`,
+              maxInlineSize: `${layout.doughnutOpening.size}px`, maxBlockSize: `${layout.doughnutOpening.size}px`,
+            } : layout.resolvedChartArea
+              ? {
+                  left: `${layout.resolvedChartArea.left + layout.resolvedChartArea.width / 2}px`,
+                  top: `${layout.resolvedChartArea.top + layout.resolvedChartArea.height / 2}px`,
+                }
+              : { left: '50%', top: '50%' }
+          )}
+        >
+          <slot name="center"></slot>
+        </div>
+        ${host.zoomable && this.features.zoomFeatureState === 'available' && host.zoomed
+          ? html`<button part="reset-zoom-button" type="button" @click=${() => host.resetZoom()}>
+              ${host.localize('resetZoom')}
+            </button>`
+          : nothing}
+      </div>`}
+      ${unavailable ? nothing : surface.renderLegend()}
+      <p part="description" id=${descriptionId} class="sr-only">${description}</p>
+      <p class="sr-only" aria-hidden="true">${host.keyboardDatumAnnouncement}</p>
+      <div part="notices">
+        ${host.renderSupplement()}
+        ${model.spatialActive ? html`<p part="feature-warning">${host.localize('chartSpatialDensityLegend')}</p>` : nothing}
+        ${model.pending ? html`<p part="feature-warning">${host.localize('loading')}</p>` : nothing}
+        ${model.failed ? html`<p part="error">${host.localize('chartPreparedUnavailable')}</p>` : nothing}
+        ${host.inputLimitMessage() ? html`<p part="limit">${host.inputLimitMessage()}</p>` : nothing}
+        ${this.features.featureWarningMessages().map(
+          (warning) => html`<p part="feature-warning">${warning}</p>`
+        )}
+        ${renderChartDataTruncation(surface.dataTruncationMessage())}
+      </div>
+      ${renderChartDataTableToggle(host.dataTableToggle && !unavailable, host.dataTableVisible,
+        dataTableId, host.localize('chartData'), () => host.toggleDataTable())}
+      <div
+        id=${dataTableId}
+        part="data-table"
+        ?data-visually-hidden=${!host.dataTableVisible && !unavailable}
+      >
+        <slot
+          name="data-table"
+          @slotchange=${() => host.requestUpdate('dataTableSlot', null)}
+        ></slot>
+        ${hasCustomDataTable ? nothing : surface.renderDataTable()}
+      </div>
+    `;
+  }
+}

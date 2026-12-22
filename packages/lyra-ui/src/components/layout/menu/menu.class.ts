@@ -25,6 +25,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { isRtl, rtlAwarePlacement } from '../../../internal/rtl.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -514,14 +515,29 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       this.presentationPositioned = false;
       if (this.presentationOpen) {
         if (this.submenuAnchor) {
-          if (this.isConnected) this.docPointer.bind();
+          if (this.isConnected) {
+            this.docPointer.bind();
+            if (!this.menubarAnchored && !this.submenuOverlay?.isActive()) {
+              this.submenuOverlay = activateNonmodalOverlay({
+                host: this,
+                panel: () => this.renderRoot.querySelector<HTMLElement>('.submenu-surface'),
+                onEscape: () =>
+                  this.closePresentation({
+                    focusTrigger: composedContains(this, safeDeepActiveElement(this.ownerDocument)),
+                  }),
+                restoreFocusTo: null,
+              });
+            }
+          }
           this.reposition();
         } else {
+          this.deactivateSubmenuOverlay();
           this.docPointer.unbind();
           this.presentationPositioned = true;
           this.focusRoving(this.pendingFocus);
         }
       } else {
+        this.deactivateSubmenuOverlay();
         this.docPointer.unbind();
         this.resetTypeAhead();
         this.activeIndex = -1;
@@ -653,6 +669,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   }
 
   private openingFocus?: () => boolean;
+  private submenuOverlay?: ReturnType<typeof activateNonmodalOverlay>;
+
+  private deactivateSubmenuOverlay(): void {
+    const handle = this.submenuOverlay;
+    this.submenuOverlay = undefined;
+    handle?.deactivate();
+  }
 
   private async focusAfterPlacement(focus: MenuFocusTarget, retainsFocus: () => boolean): Promise<void> {
     if (!this.presentationOpen || !this.submenuAnchor) return;
@@ -671,11 +694,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.deactivateSubmenuOverlay();
     this.hostDescription.adopted();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.deactivateSubmenuOverlay();
     this.cleanup?.();
     this.cleanup = undefined;
     this.presentationPositioned = false;
@@ -723,6 +748,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     if (!this.presentationOpen) return;
+    this.deactivateSubmenuOverlay();
     this.presentationOpen = false;
     this.submenuStateChange?.(false);
     if (options?.focusTrigger && this.submenuAnchor) {
@@ -1040,11 +1066,6 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    * Whether a nested `<lr-menu>` owns this event. Events from a submenu's rows reach this menu's
    * own delegated listeners (a submenu is light-DOM content inside one of this menu's items), and
    * without this guard an Escape or Arrow key inside a submenu would drive both menus at once.
-   *
-   * This is also the whole stacking story for a nested dismissible: the innermost open menu is
-   * the one containing focus, it is the first `<lr-menu>` on the event's path, so it handles the
-   * keypress and every ancestor declines -- no document-level listener and no shared overlay
-   * stack are involved on either side.
    */
   private isForeignEvent(e: Event): boolean {
     for (const node of e.composedPath()) {
@@ -1110,6 +1131,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (this.isForeignEvent(e) || e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
     const isItemTarget = isLyraMenuItemElement(e.target);
     if (e.key === 'Escape' && isItemTarget && !this.hasStandalonePresentation) {
+      if (this.openSubmenuItem()) return;
       e.preventDefault();
       this.closePresentation({ focusTrigger: true });
       return;
@@ -1325,6 +1347,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const listEl = this.popupPart('list');
     if (e.key === 'Escape') {
       if (this.isForeignEvent(e)) return;
+      if (this.openSubmenuItem()) return;
       if (listEl && e.composedPath().includes(listEl)) return;
       if (this.hasStandalonePresentation) return;
       e.preventDefault();

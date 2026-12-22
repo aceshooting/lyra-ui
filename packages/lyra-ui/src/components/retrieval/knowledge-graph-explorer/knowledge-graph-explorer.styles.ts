@@ -11,6 +11,15 @@ export const styles = css`
       --lr-popover-viewport-clamp
     );
   }
+  :host([fill]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  :host([fill]) [part='graph'] {
+    flex: 1 1 0;
+    block-size: auto;
+    min-block-size: 0;
+  }
   /* Makes an explicit host height actually bound the explorer. Without this chain the column sized
      itself from content alone -- chiefly the composed graph's intrinsic svg/canvas aspect ratio --
      so a host height left a dead gap or was overflowed. Same block-size: 100% propagation

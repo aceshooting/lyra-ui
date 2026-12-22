@@ -15,7 +15,7 @@ import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { styles } from './sparkline.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -65,6 +65,10 @@ export type LyraSparklineCurve = 'linear' | 'natural' | 'step';
 export type LyraSparklineTrend = 'positive' | 'negative' | 'neutral';
 /** Geometry used to plot each sample. */
 export type LyraSparklineMark = 'line' | 'bar';
+
+const SPARKLINE_APPEARANCE = literalSetConverter<LyraSparklineAppearance>(['gradient', 'line', 'solid'], 'solid');
+const SPARKLINE_CURVE = literalSetConverter<LyraSparklineCurve>(['linear', 'natural', 'step'], 'linear');
+const SPARKLINE_TREND = optionalLiteralSetConverter<LyraSparklineTrend>(['positive', 'negative', 'neutral']);
 
 interface SparklineSample {
   readonly values: number[];
@@ -173,11 +177,31 @@ export class LyraSparkline extends LyraElement {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _appearance: LyraSparklineAppearance = 'solid';
+
   /** Fill treatment under the trend line. */
-  @property({ reflect: true }) appearance: LyraSparklineAppearance = 'solid';
+  @property({ reflect: true, converter: SPARKLINE_APPEARANCE })
+  get appearance(): LyraSparklineAppearance { return this._appearance; }
+  set appearance(value: LyraSparklineAppearance) {
+    const normalized = SPARKLINE_APPEARANCE.normalizeReflected(this, 'appearance', value);
+    const previous = this._appearance;
+    if (previous === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', previous);
+  }
+
+  private _curve: LyraSparklineCurve = 'linear';
 
   /** Interpolation used to connect adjacent samples. */
-  @property({ reflect: true }) curve: LyraSparklineCurve = 'linear';
+  @property({ reflect: true, converter: SPARKLINE_CURVE })
+  get curve(): LyraSparklineCurve { return this._curve; }
+  set curve(value: LyraSparklineCurve) {
+    const normalized = SPARKLINE_CURVE.normalizeReflected(this, 'curve', value);
+    const previous = this._curve;
+    if (previous === normalized) return;
+    this._curve = normalized;
+    this.requestUpdate('curve', previous);
+  }
 
   /** Space-separated finite numeric samples. At least two are required. An empty or removed
    * data attribute uses values instead; removal retains null property readback. */
@@ -186,8 +210,18 @@ export class LyraSparkline extends LyraElement {
   /** Accessible label applied verbatim to the SVG. */
   @property() label = '';
 
+  private _trend?: LyraSparklineTrend;
+
   /** Semantic default color; public color custom properties take precedence. */
-  @property({ reflect: true }) trend?: LyraSparklineTrend;
+  @property({ reflect: true, converter: SPARKLINE_TREND })
+  get trend(): LyraSparklineTrend | undefined { return this._trend; }
+  set trend(value: LyraSparklineTrend | undefined) {
+    const normalized = SPARKLINE_TREND.normalizeReflected(this, 'trend', value);
+    const previous = this._trend;
+    if (previous === normalized) return;
+    this._trend = normalized;
+    this.requestUpdate('trend', previous);
+  }
 
   /** Compatibility accessible-name property. An authored host `aria-label` wins; otherwise a
    * nonempty `label` precedes a nonempty programmatic value here. */

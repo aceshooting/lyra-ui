@@ -296,6 +296,20 @@ export const styles = css`
     [part='action-button'] {
       border: var(--lr-border-width-thin) solid ButtonBorder;
     }
+    :where([part='action-button']):hover:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    :where([part='action-button']):active:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='action-button']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -81,6 +81,16 @@ export const styles = css`
   /* The run status is the only thing a minimap node shows, so forced colours keep its authored
      fill, edge it in CanvasText, and give each status its own outline pattern as a non-colour cue. */
   @media (forced-colors: active) {
+    [part='base']:not([data-locked]):hover [part='map']:not(:focus-visible),
+    [part='base']:not([data-locked]) [part='map']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='base']:not([data-locked]):active [part='map']:not(:focus-visible),
+    [part='base']:not([data-locked]) [part='map']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     [part='node'] {
       forced-color-adjust: none;
       stroke: CanvasText;

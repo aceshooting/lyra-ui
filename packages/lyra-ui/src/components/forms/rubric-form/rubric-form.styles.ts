@@ -117,6 +117,38 @@ export const styles = css`
   [part='skip']:not(:disabled):active {
     background: var(--lr-rubric-form-skip-active-bg, ${activeFill('var(--lr-rubric-form-skip-hover-bg, var(--lr-color-brand-quiet))')});
   }
+  @media (forced-colors: active) {
+    button[part='submit'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    button[part='submit']:not(:disabled):hover {
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    button[part='submit']:not(:disabled):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: var(--lr-border-width-medium);
+    }
+    button[part='submit']:not(:disabled):active {
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    button[part='submit']:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: var(--lr-border-width-medium);
+    }
+    button[part='submit']:disabled {
+      background-color: ButtonFace;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
   [part='empty'] {
     color: var(--lr-color-text-quiet);
   }

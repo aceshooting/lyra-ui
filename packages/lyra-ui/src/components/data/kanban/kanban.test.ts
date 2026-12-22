@@ -1,7 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraKanban, LyraKanbanCard, LyraKanbanMoveDetail } from './kanban.class.js';
 import '../../lr-kanban.js';
@@ -442,5 +442,29 @@ describe('lr-kanban', () => {
     await el.updateComplete;
     expect(cellIds(el, 'todo', 'x')).to.deep.equal(['a']);
     expect(cellIds(el, 'done', 'y')).to.deep.equal(['b']);
+  });
+
+  it('marks disabled cards aria-disabled, omits grab help, and preserves disabled/hover forced-colors cues', async () => {
+    const el = await board();
+    const disabledCard = card(el, 'd');
+    const enabledCard = card(el, 'a');
+    expect(disabledCard.getAttribute('aria-disabled')).to.equal('true');
+    expect(disabledCard.hasAttribute('aria-describedby')).to.equal(false);
+    expect(enabledCard.hasAttribute('aria-disabled')).to.equal(false);
+    expect(enabledCard.getAttribute('aria-describedby')).to.equal('help');
+    expect(parseFloat(getComputedStyle(disabledCard).opacity)).to.be.lessThan(1);
+
+    await setForcedColors('active');
+    try {
+      expect(getComputedStyle(disabledCard).opacity).to.equal('1');
+      await hoverUntilMatched(enabledCard, 'pointer reaches enabled kanban card');
+      await waitUntil(
+        () => getComputedStyle(enabledCard).outlineStyle === 'solid',
+        'forced-colors hover outline applies to enabled card',
+      );
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

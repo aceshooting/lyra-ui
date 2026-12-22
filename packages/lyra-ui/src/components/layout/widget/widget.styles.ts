@@ -102,6 +102,7 @@ export const styles = css`
   }
   [part="label"] {
     white-space: var(--lr-widget-label-white-space, nowrap);
+    overflow-wrap: anywhere;
     font-size: var(--lr-widget-label-font-size, inherit);
     font-weight: var(--lr-widget-label-font-weight, var(--lr-font-weight-semibold));
   }
@@ -288,6 +289,17 @@ export const styles = css`
     min-block-size: 0;
     overflow: auto;
   }
+  :host([fill-body]) [part="body"] {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  :host([fill-body]) [part="body"] > [data-view-id]:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
   [part="body"][hidden] {
     display: none;
   }
@@ -349,5 +361,5 @@ export const styles = css`
 
   /* The pressed toggle's own rules above out-rank the generic selected-state selectors, so the
      system Highlight pair is declared at the same specificity, resting and held. */
-  ${forcedColorsPart('[part="view-toggle"][aria-pressed="true"], [part="view-toggle"][aria-pressed="true"]:active')}
+  ${forcedColorsPart('[part="view-toggle"][aria-pressed="true"], [part="view-toggle"][aria-pressed="true"]:active', { insetFocus: true })}
 `;

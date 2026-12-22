@@ -445,6 +445,7 @@ export type { OverlayDeactivateOptions } from './internal/overlay-manager.js';
 export type { RegisteredAnimationSpec } from './internal/registered-animation.js';
 export type { LyraHeadingLevel } from './internal/heading-level.js';
 export type { CalendarMode, WeekdayFormat } from './components/forms/date-picker/calendar-core.js';
+export type { LyraDateFirstDayOfWeek } from './components/forms/date-picker/date-selection-period.js';
 export type { TimeHourFormat } from './components/forms/input/time-input-shared.js';
 export type {
   LyraFormatCurrencyDisplay, LyraFormatDateHour, LyraFormatDateMonth, LyraFormatDateNumeric,
@@ -655,18 +656,21 @@ export type {
   LyraBoxPlotSummary, LyraBoxPlotSeries, LyraBoxPlotPointDetail, LyraBoxPlotEventMap,
 } from './components/charts/chart/box-plot.class.js';
 export type {
-  LyraChartAnnotation, LyraChartArea, LyraChartAxes, LyraChartConfiguration, LyraChartDataConfiguration,
-  LyraChartDatasetConfiguration, LyraChartDatumActivateDetail, LyraChartDatumKind, LyraChartExportFormat,
-  LyraChartFormatSurface, LyraChartFormatter, LyraChartFormatterAxis, LyraChartFormatterContext,
-  LyraChartGrid, LyraChartIndexAxis, LyraChartInstance, LyraChartLayoutPosition, LyraChartLegendDisplay,
-  LyraChartLegendMode, LyraChartLegendPosition, LyraChartPlugin, LyraChartPoint, LyraChartPreparedData,
+  LyraChartAnnotation, LyraChartArea, LyraChartAxes, LyraChartBorderRadius, LyraChartConfiguration,
+  LyraChartDataConfiguration, LyraChartDatasetConfiguration, LyraChartDatumActivateDetail,
+  LyraChartDatumKind, LyraChartExportFormat, LyraChartFormatSurface, LyraChartFormatter,
+  LyraChartFormatterAxis, LyraChartFormatterContext, LyraChartGrid, LyraChartIndexAxis,
+  LyraChartInstance, LyraChartLayoutPosition, LyraChartLegendDisplay, LyraChartLegendMode,
+  LyraChartLegendPosition, LyraChartPlugin, LyraChartPoint, LyraChartPreparedData,
   LyraChartScaleType, LyraChartSampling, LyraChartSeries, LyraChartBandPoint, LyraChartZoomAxis,
   LyraChartZoomLimits, LyraChartSnapshotOptions, LyraChartSourceCategorySelectDetail,
   LyraChartSourcePointSelectDetail, LyraChartStatistic, LyraChartTooltipGroupFormatter, LyraChartType,
   LyraChartValueFormatter, LyraChartValueFormatterContext, LyraCsvDecimalOption, LyraCsvTextOptions,
   LyraChartCategoryRange, LyraChartEventMap,
 } from './components/charts/chart/chart.class.js';
-export type { LyraHistogramCoreEventMap } from './components/charts/chart/histogram-core.class.js';
+export type {
+  LyraHistogramBinClosure, LyraHistogramCoreEventMap,
+} from './components/charts/chart/histogram-core.class.js';
 export type {
   LyraHistogramBinLabelFormatter, LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone,
 } from './components/charts/chart/histogram.class.js';
@@ -731,7 +735,7 @@ export type {
 export type {
   MessageFeedbackDetailConfiguration, MessageFeedbackDetailFor, MessageFeedbackReason,
   MessageFeedbackReasonSelection, MessageFeedbackRating, MessageFeedbackSubmitDetail,
-  MessageFeedbackValue, MessageFeedbackWrap, LyraMessageFeedbackEventMap,
+  MessageFeedbackValue, MessageFeedbackWithdrawDetail, MessageFeedbackWrap, LyraMessageFeedbackEventMap,
 } from './components/conversation/message-feedback/message-feedback.class.js';
 export type {
   MessagePartRenderer, MessagePartsContentMode, MessagePartsToolDisplay, LyraMessagePartsEventMap,
@@ -807,7 +811,7 @@ export type {
 } from './components/data/choropleth/choropleth.class.js';
 export type {
   ConditionBuilderFieldType, ConditionBuilderOperator, ConditionBuilderFieldOption, ConditionBuilderField,
-  ConditionBuilderCondition, ConditionBuilderCombinator, ConditionBuilderValue,
+  ConditionBuilderCondition, ConditionBuilderCombinator, ConditionBuilderGroup, ConditionBuilderValue,
   ConditionBuilderValidationIssueCode, ConditionBuilderValidationIssue, LyraConditionBuilderEventMap,
 } from './components/data/condition-builder/condition-builder.class.js';
 export type {
@@ -898,13 +902,15 @@ export type {
 export type {
   LyraSparklineAppearance, LyraSparklineCurve, LyraSparklineMark, LyraSparklineTrend,
 } from './components/data/sparkline/sparkline.class.js';
-export type { StatGoodDirection, StatRow, StatOrientation } from './components/data/stat/stat.class.js';
 export type {
-  TableColumn, TableColumnEditOption, TableColumnEditTrigger, TableColumnWrap, TableEdgeAlign,
-  TableExpansionMode, TableLoadingAppearance, TableScrollMode, TableSelectionMode, TableSortCommitDetail,
-  TableSortDetail, TableSortDirection, TableSortIndicators, TableSortMode, TableSortRequestDetail,
-  TableRowAttributes, TableRowAttributeValue, TableGroupFooter, TableStackHeader, TableStackLayout,
-  TableStackMode, LyraTableEventMap,
+  StatFillAnchor, StatGoodDirection, StatRow, StatOrientation,
+} from './components/data/stat/stat.class.js';
+export type {
+  TableCellInputDetail, TableColumn, TableColumnEditOption, TableColumnEditTrigger, TableColumnWrap,
+  TableEdgeAlign, TableExpansionMode, TableLoadingAppearance, TableMoreFocusContext, TableMoreFocusTarget,
+  TableScrollMode, TableSelectionMode, TableSortCommitDetail, TableSortDetail, TableSortDirection,
+  TableSortIndicators, TableSortMode, TableSortRequestDetail, TableRowAttributes, TableRowAttributeValue,
+  TableGroupFooter, TableStackHeader, TableStackLayout, TableStackMode, LyraTableEventMap,
 } from './components/data/table/table.class.js';
 export type {
   TileMapLayout, TileMapPosition, TileMapRegion,
@@ -940,7 +946,8 @@ export type {
 } from './components/forms/checkbox-group/checkbox-group.class.js';
 export type { LyraCheckboxEventMap } from './components/forms/checkbox/checkbox.class.js';
 export type {
-  LyraCodeEditorEventMap, LyraCodeEditorResize, LyraCodeEditorWrap,
+  CodeEditorDiagnostic, CodeEditorDiagnosticSeverity, LyraCodeEditorEventMap, LyraCodeEditorResize,
+  LyraCodeEditorWrap,
 } from './components/forms/code-editor/code-editor.class.js';
 export type {
   LyraColorPickerEventMap, LyraColorPickerSwatch, LyraColorPickerFormat, LyraColorPickerOutputFormat,
@@ -967,10 +974,11 @@ export type {
   LyraDateInputValidator, LyraDateInputValidatorResult, LyraDateInputEventMap,
 } from './components/forms/date-picker/date-input.class.js';
 export type {
-  DateRange, LyraDateRangePreset, LyraDateRangePresetBounds, LyraDatePickerPresetsPlacement,
-  LyraDatePickerDayContent, LyraDatePickerDisabledDates, LyraDatePickerFirstDayOfWeek,
-  LyraDatePickerPageBy, LyraDatePickerCaptionLayout, LyraDatePickerChangeRequestDetail,
-  LyraDatePickerValueDetail, LyraDatePickerGranularity, LyraDatePickerView, LyraDatePickerEventMap,
+  DateRange, LyraDateRangePreset, LyraDateRangePresetBounds, LyraDatePickerPresetCommit,
+  LyraDatePickerPresetsPlacement, LyraDatePickerDayContent, LyraDatePickerDisabledDates,
+  LyraDatePickerFirstDayOfWeek, LyraDatePickerPageBy, LyraDatePickerCaptionLayout,
+  LyraDatePickerChangeRequestDetail, LyraDatePickerValueDetail, LyraDatePickerGranularity,
+  LyraDatePickerView, LyraDatePickerEventMap,
 } from './components/forms/date-picker/date-picker.class.js';
 export type {
   LyraDateTimeInputEventMap,
@@ -982,7 +990,9 @@ export type { LyraIconButtonEventMap } from './components/forms/icon-button/icon
 export type {
   LyraDurationInputEventMap, LyraDurationInputFormat, LyraDurationInputUnit,
 } from './components/forms/input/duration-input.class.js';
-export type { LyraInputType, LyraInputEventMap } from './components/forms/input/input.class.js';
+export type {
+  LyraInputDirection, LyraInputFormatValue, LyraInputParseValue, LyraInputType, LyraInputEventMap,
+} from './components/forms/input/input.class.js';
 export type {
   LyraNumberInputDecimalSeparator, LyraNumberInputEventMap,
 } from './components/forms/input/number-input.class.js';
@@ -1013,9 +1023,12 @@ export type {
 } from './components/forms/radio/radio-group.class.js';
 export type { RadioAppearance, LyraRadioEventMap } from './components/forms/radio/radio.class.js';
 export type {
-  LyraRichTextAction, LyraRichTextContentSource, LyraRichTextEditorEventMap, LyraRichTextImages,
-  LyraRichTextResize, LyraRichTextSelectionDetail,
+  LyraRichTextAction, LyraRichTextContentSource, LyraRichTextEditorEventMap, LyraRichTextFormatOptions,
+  LyraRichTextImages, LyraRichTextResize, LyraRichTextSelectionDetail, LyraRichTextTableOperation,
 } from './components/forms/rich-text-editor/rich-text-editor.class.js';
+export type {
+  RichTextFormatOptions,
+} from './components/forms/rich-text-editor/rich-text-extensions.js';
 export type {
   CategoryRubricKey, CommentRubricKey, RubricKeyOption, RubricKey, RubricValue, ScoreRubricKey,
   LyraRubricFormEventMap,
@@ -1035,13 +1048,14 @@ export type {
 } from './components/forms/swatch-picker/swatch-picker.class.js';
 export type { LyraSwitchEventMap } from './components/forms/switch/switch.class.js';
 export type {
-  TextareaResize, TextareaWrap, TextareaSelectionDirection, TextareaScrollPosition, LyraTextareaEventMap,
+  TextareaHintDisplay, TextareaInputDir, TextareaResize, TextareaWrap, TextareaSelectionDirection,
+  TextareaScrollPosition, LyraTextareaEventMap,
 } from './components/forms/textarea/textarea.class.js';
 export type {
   TimeRangeHandle, TimeRangePreset, TimeRangeValueFormatter, LyraTimeRangeEventMap,
 } from './components/forms/time-range/time-range.class.js';
 export type {
-  LyraTimeZonePickerEventMap, LyraTimeZoneChangeDetail,
+  LyraTimeZoneLabelFormat, LyraTimeZonePickerEventMap, LyraTimeZoneChangeDetail,
 } from './components/forms/time-zone-picker/time-zone-picker.class.js';
 export type {
   LyraToggleGroupEventMap, LyraToggleGroupSelectionMode, LyraToggleGroupToggleRequestDetail,
@@ -1121,8 +1135,8 @@ export type {
 export type { LyraMenubarItemEventMap } from './components/layout/menubar/menubar-item.class.js';
 export type { LyraMenubarEventMap } from './components/layout/menubar/menubar.class.js';
 export type {
-  LyraMultiSplitCollapseChangeDetail, LyraMultiSplitCollapseMode, LyraMultiSplitCollapseState,
-  LyraMultiSplitCollapseStateInput, LyraMultiSplitConstraintIssueDetail,
+  LyraMultiSplitCollapseChangeDetail, LyraMultiSplitCollapseMode, LyraMultiSplitCollapsePaneOptions,
+  LyraMultiSplitCollapseState, LyraMultiSplitCollapseStateInput, LyraMultiSplitConstraintIssueDetail,
   LyraMultiSplitConstraintIssueReason, LyraMultiSplitEventMap, LyraMultiSplitOrientationChangeDetail,
   LyraMultiSplitPanelCollapseChangeDetail, LyraMultiSplitPanelConstraint, LyraMultiSplitResizeDetail,
   LyraMultiSplitToggleDetail,
@@ -1172,6 +1186,7 @@ export type {
   LyraVirtualListRowHeight, LyraVirtualListRowProjection, LyraVirtualListScroll, LyraVirtualListSource,
   LyraVirtualListEventMap,
 } from './components/layout/virtual-list/virtual-list.class.js';
+export type { VirtualListKey } from './components/layout/virtual-list/virtual-list-measurements.js';
 export type { LyraWidgetView, LyraWidgetEventMap } from './components/layout/widget/widget.class.js';
 
 // Media
@@ -1258,7 +1273,8 @@ export type {
   CalloutAppearance, CalloutSize, CalloutVariant, LyraCalloutEventMap, LyraCalloutCloseDetail,
 } from './components/overlays/callout/callout.class.js';
 export type {
-  ChipGroupChangeDetail, ChipGroupOverflowToggleDetail, LyraChipGroupSelection, LyraChipGroupEventMap,
+  ChipGroupChangeDetail, ChipGroupOverflowToggleDetail, LyraChipGroupSelection, LyraChipGroupWrap,
+  LyraChipGroupEventMap,
 } from './components/overlays/chip/chip-group.class.js';
 export type {
   ChipRemoveDetail, ChipSelectDetail, ChipSize, ChipVariant, LyraChipEventMap,
@@ -1401,7 +1417,8 @@ export type {
 } from './components/utility/resize-observer/resize-observer.class.js';
 export type {
   LyraStylePanelAxis, LyraStylePanelErrorClearDetail, LyraStylePanelErrorDetail, LyraStylePanelEventMap,
-  LyraStylePanelFailureAxis, LyraStylePanelLayout,
+  LyraStylePanelFailureAxis, LyraStylePanelLauncherCollapse, LyraStylePanelLayout,
+  LyraStylePanelModeLauncher,
 } from './components/utility/style-panel/style-panel.class.js';
 export type {
   LyraTourTarget, LyraTourStep, LyraTourEndReason, LyraTourEventMap,
@@ -1435,3 +1452,6 @@ export type {
   ParsedEmail, ParsedEmailAttachment, PdfOutlineItem, SpreadsheetViewerSource, SpreadsheetViewerWorkbook,
   XmlViewerTreeSource,
 } from './components/viewers/index.js';
+export type {
+  PdfCommentEditorState, PdfSignatureRequestState,
+} from './components/viewers/pdf-viewer/pdf-annotations-controller.js';

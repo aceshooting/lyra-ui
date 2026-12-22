@@ -41,6 +41,7 @@ export type LyraChartValueFormatterContext = 'tick' | 'tooltip' | 'legend' | 'ta
 export type LyraChartValueFormatter = (
   value: number,
   context: LyraChartValueFormatterContext,
+  axis?: LyraChartFormatterAxis,
 ) => string;
 
 export type LyraChartFormatSurface =
@@ -187,6 +188,7 @@ export interface ChartHost extends LyraElement<LyraChartEventMap> {
   annotations: readonly LyraChartAnnotation[];
   plugins: readonly LyraChartPlugin[];
   valueFormatter?: LyraChartValueFormatter | undefined;
+  y2ValueFormatter?: LyraChartValueFormatter | undefined;
   formatter?: LyraChartFormatter;
   tooltipTitleFormatter?: LyraChartTooltipGroupFormatter | undefined;
   tooltipFooterFormatter?: LyraChartTooltipGroupFormatter;

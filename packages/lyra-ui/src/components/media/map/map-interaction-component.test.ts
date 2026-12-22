@@ -475,6 +475,7 @@ describe('lr-map interaction and retained state integration', () => {
     expect(gesture.defaultPrevented).to.equal(true);
     const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
     await waitUntil(() => !!menu()?.open);
+    expect(menu()!.hasAttribute('top-layer')).to.equal(true);
     const link = menu()!.querySelector('[href]')!;
     expect(link.getAttribute('href')).to.equal(`https://maps.example/@${peer.center.lat.toFixed(6)},${peer.center.lng.toFixed(6)},17z`);
     expect(link.textContent).to.equal('View location');
@@ -580,6 +581,7 @@ describe('lr-map interaction and retained state integration', () => {
     fire(peer, 'contextmenu');
     const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
     await waitUntil(() => !!menu()?.open);
+    expect(menu()!.hasAttribute('top-layer')).to.equal(true);
     expect(menu()!.querySelector('[data-copy-coordinates]')!.textContent).to.equal('Copy latitude, longitude');
   });
 

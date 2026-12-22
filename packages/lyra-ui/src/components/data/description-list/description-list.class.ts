@@ -81,7 +81,10 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
  * @cssprop [--lr-description-list-row-gap=var(--lr-space-xs)] - Space between grid rows. Defaults to the active size tier.
  * @cssprop [--lr-description-list-font-size=var(--lr-font-size-sm)] - Text size for both terms and descriptions.
  * @cssprop [--lr-description-list-lead-gap=var(--lr-space-xs)] - Space between a lead and its label.
+ * @cssprop [--lr-description-list-lead-inline-size=var(--lr-icon-size,calc(var(--lr-size-1em)*1.25))] - Inline size reserved for a leading icon.
+ * @cssprop [--lr-description-list-lead-color=inherit] - Color of a leading icon.
  * @cssprop [--lr-description-list-swatch-size=0.75em] - Width and height of a swatch.
+ * @cssprop [--lr-description-list-swatch-radius=var(--lr-radius-xs)] - Corner radius of a swatch.
  * @cssprop [--lr-description-list-label-font-weight=var(--lr-font-weight-medium)] - Term font weight.
  * @cssprop [--lr-description-list-value-color=inherit] - Description text color.
  * @cssprop [--lr-description-list-value-font-weight=inherit] - Description font weight.

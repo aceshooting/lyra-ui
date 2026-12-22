@@ -14,6 +14,11 @@ import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { getScratchCtx } from '../../../internal/canvas.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -181,12 +186,29 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
   const inputCount = collectionLength(input) ?? 0;
   const scanCount = Math.min(inputCount, MAX_INPUT_WORDS);
   const words: WordCloudWord[] = [];
-  let dropped = Math.max(0, inputCount - scanCount);
+  let present = 0;
+  let holes = 0;
+  let dropped = 0;
   let truncated = 0;
   let characters = 0;
+  let stoppedAtBudget = false;
   for (let index = 0; index < scanCount; index++) {
     try {
-      const candidate = input[index] as { text?: unknown; weight?: unknown; color?: unknown; group?: unknown;
+      const descriptor = getOwnDataDescriptor(input, String(index));
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) {
+        holes++;
+        continue;
+      }
+      present++;
+      if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) {
+        dropped++;
+        continue;
+      }
+      const candidate = descriptor.value as {
+        text?: unknown;
+        weight?: unknown;
+        color?: unknown;
+        group?: unknown;
       } | null;
       if (typeof candidate !== 'object' || candidate === null) {
         dropped++;
@@ -202,7 +224,8 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
       }
       const remaining = MAX_TOTAL_WORD_TEXT - characters;
       if (remaining <= 0) {
-        dropped += scanCount - index;
+        stoppedAtBudget = true;
+        if (holes === 0) dropped += inputCount - index;
         break;
       }
       const textLimit = Math.min(MAX_WORD_TEXT, remaining);
@@ -240,7 +263,11 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
       dropped++;
     }
   }
-  return { items: Object.freeze(words), dropped, truncated, inputCount };
+  if (!stoppedAtBudget && holes === 0 && inputCount > scanCount) {
+    dropped += inputCount - scanCount;
+  }
+  const effectiveInputCount = holes > 0 ? present : inputCount;
+  return { items: Object.freeze(words), dropped, truncated, inputCount: effectiveInputCount };
 }
 
 function normalizeLegend(value: unknown): NormalizedCollection<WordCloudLegendItem> {

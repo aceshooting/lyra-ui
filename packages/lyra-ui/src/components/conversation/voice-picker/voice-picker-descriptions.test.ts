@@ -628,7 +628,7 @@ it('keeps active option metadata above the AA contrast floor in both themes and 
           data-lr-theme=${theme}
           ?allow-custom=${allowCustom}
           .catalog=${OBJECT_CATALOG}
-          style="--lr-transition-fast: 0s"
+          style="--lr-transition-fast: 0s; --lr-transition-interactive: none"
         ></lr-voice-picker>
       `)) as LyraVoicePicker;
       const owner = allowCustom ? input(el) : trigger(el);

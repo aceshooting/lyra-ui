@@ -28,7 +28,7 @@ export const styles = css`
     min-block-size: 0;
   }
   /* 'contain' and 'width' size the image against the viewport, which must not grow with it. */
-  :host([fit="contain"]) [part="frame"]::part(viewport) {
+  :host(:is([fit="contain"], :not([fit]))) [part="frame"]::part(viewport) {
     container-type: size;
   }
   :host([fit="width"]) [part="frame"]::part(viewport) {
@@ -163,7 +163,7 @@ export const styles = css`
     max-inline-size: none;
   }
   /* 'contain' and 'width' center the image in a viewport-wide box; 'actual' keeps max-content. */
-  :host([fit="contain"]) [part="frame"]::part(content),
+  :host(:is([fit="contain"], :not([fit]))) [part="frame"]::part(content),
   :host([fit="width"]) [part="frame"]::part(content) {
     inline-size: 100%;
   }
@@ -178,13 +178,13 @@ export const styles = css`
     inline-size: auto;
     block-size: 100cqi;
   }
-  :host([fit="contain"]) [part="image"] {
+  :host(:is([fit="contain"], :not([fit]))) [part="image"] {
     max-inline-size: 100cqi;
     max-block-size: 100cqb;
     block-size: auto;
     object-fit: contain;
   }
-  :host([fit="contain"]) :is([data-rotation="90"], [data-rotation="270"]) [part="image"] {
+  :host(:is([fit="contain"], :not([fit]))) :is([data-rotation="90"], [data-rotation="270"]) [part="image"] {
     max-inline-size: 100cqb;
     max-block-size: 100cqi;
   }
@@ -301,9 +301,11 @@ export const styles = css`
   /* filter: brightness() multiplies every channel: it lightened a dark highlight, did nothing to a
      white one, and, applying to the whole subtree, dragged [part='highlight-label']'s text with
      the box. Mixing the fill toward --lr-color-mix-partner always moves, and moves only that. */
+  /* forced-colors-contrast-ok: forced-colors rules below keep background transparent over the image and paint Highlight edges */
   [part="highlight"]:hover {
     background: ${hoverFill('var( --lr-image-viewer-highlight-fill, var(--_lr-image-viewer-highlight-fill) )')};
   }
+  /* forced-colors-contrast-ok: forced-colors rules below keep background transparent over the image and paint Highlight edges */
   [part="highlight"]:active {
     background: ${activeFill('var( --lr-image-viewer-highlight-fill, var(--_lr-image-viewer-highlight-fill) )')};
   }
@@ -357,10 +359,22 @@ export const styles = css`
       border-color: Highlight;
       border-style: double;
     }
+    [part="annotate-toggle"][aria-pressed="true"]:where(:not(:disabled)):active {
+      background: Highlight;
+      color: HighlightText;
+    }
     [part="highlight"] {
       background: transparent;
       border-color: CanvasText;
       forced-color-adjust: none;
+    }
+    [part="highlight"]:hover,
+    [part="highlight"]:active {
+      background: transparent;
+      border-color: Highlight;
+    }
+    [part="highlight"]:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
     }
     [part="highlight"]:where([data-active]) {
       outline-color: Highlight;

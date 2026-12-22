@@ -1056,7 +1056,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       }
       case 'loading':
         return html`<div part="spinner">
-          <lr-skeleton shape="rect" .announce=${false}></lr-skeleton>
+          <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton>
           <span class="sr-only">${this.localize('loadingDocument')}</span>
         </div>`;
       case 'error':

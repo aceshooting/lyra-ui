@@ -1,0 +1,409 @@
+import type { ReactiveController } from 'lit';
+import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { findSourceRow } from '../../../internal/source-row.js';
+import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
+import type { GraphSource, LyraGraph, LyraGraphNode } from '../graph/graph.class.js';
+import type { LyraNeighborList } from '../neighbor-list/neighbor-list.class.js';
+import { canonicalIdentityList, isNonBlankIdentity } from '../retrieval-identity.js';
+import type { KnowledgeGraphIndex } from './knowledge-graph-index.js';
+
+export interface KnowledgeGraphSourceSnapshot {
+  readonly page: number;
+  readonly total: number | null;
+  readonly query: {
+    readonly kind: string;
+    readonly centerKey: string | null;
+    readonly search: string;
+  };
+  readonly current: () => boolean;
+}
+
+interface KnowledgeGraphSourceCompositionApi {
+  readonly set: (
+    graph: LyraGraph,
+    config:
+      | {
+          readonly search: string;
+          readonly nodeTypes: readonly string[];
+          readonly empty: boolean;
+          readonly accepted: (snapshot: KnowledgeGraphSourceSnapshot) => void;
+        }
+      | undefined,
+  ) => void;
+  readonly resolve: (
+    graph: LyraGraph,
+    keys: readonly string[],
+  ) => Promise<
+    | {
+        readonly records: readonly {
+          readonly key: string;
+          readonly value: { readonly kind: 'node'; readonly value: LyraGraphNode } | { readonly kind: 'edge'; readonly value: unknown };
+        }[];
+        readonly current: () => boolean;
+      }
+    | undefined
+  >;
+  readonly focus: (graph: LyraGraph, key: string) => Promise<(() => boolean) | undefined>;
+}
+
+export interface SourceFilter {
+  readonly nodeTypes: readonly string[];
+  readonly empty: boolean;
+  readonly invalid: boolean;
+}
+
+const UNFILTERED_SOURCE: SourceFilter = Object.freeze({
+  nodeTypes: Object.freeze([]),
+  empty: false,
+  invalid: false,
+});
+
+const INVALID_SOURCE_FILTER: SourceFilter = Object.freeze({
+  nodeTypes: Object.freeze([]),
+  empty: true,
+  invalid: true,
+});
+
+export interface KnowledgeGraphSourceHost extends HTMLElement {
+  readonly graphSource: GraphSource | undefined;
+  sourcePage: number;
+  readonly sourcePageSize: number;
+  query: string;
+  hiddenTypes: readonly string[];
+  readonly nodeTypes: readonly LyraNodeTypeStyle[];
+  selectedNodeId: string | null;
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly updateComplete: Promise<boolean>;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+  addController(controller: ReactiveController): void;
+}
+
+export interface KnowledgeGraphSourceHooks {
+  readonly queryText: () => string;
+  readonly activationGeneration: () => number;
+  readonly invalidateActivation: () => number;
+  readonly clearInternalSelectionAssignment: () => void;
+  readonly setInternalSelectedNodeId: (value: string | null, request?: boolean) => boolean;
+  readonly openDetailAt: (id: string, rect: { x: number; y: number; width?: number; height?: number }) => void;
+  readonly closePopoverSilently: () => void;
+  readonly popoverOpen: () => boolean;
+  readonly emitSearchChange: (detail: LyraSearchChangeDetail) => void;
+  readonly bindSourceChild: (element?: Element) => void;
+  readonly sourceAccepted: (snapshot: KnowledgeGraphSourceSnapshot) => void;
+  readonly composition: KnowledgeGraphSourceCompositionApi;
+}
+
+/** Owns provider/source-mode binding, positive type-complement filtering, selection inspection, and source activation. */
+export class KnowledgeGraphSourceController implements ReactiveController {
+  sourceEpoch = 0;
+  #sourceSearchVersion = 0;
+  #sourceSearchIntent?: { readonly query: string; readonly version: number; readonly epoch: number };
+  pendingSourceSearchInput = false;
+  sourceAssigned = false;
+  #sourceChildBinding?: readonly unknown[];
+  sourceChild?: LyraGraph;
+  #sourceInspect?: readonly unknown[];
+  #sourceEntity?: LyraGraphNode;
+  #sourceDetailsOpen = false;
+  #sourceFilterMemo?: readonly [readonly LyraNodeTypeStyle[], readonly string[], SourceFilter];
+
+  constructor(
+    private readonly host: KnowledgeGraphSourceHost,
+    private readonly index: KnowledgeGraphIndex,
+    private readonly hooks: KnowledgeGraphSourceHooks,
+  ) {
+    host.addController(this);
+  }
+
+  hostConnected(): void {}
+
+  get sourceEntity(): LyraGraphNode | undefined {
+    return this.#sourceEntity;
+  }
+
+  set sourceEntity(value: LyraGraphNode | undefined) {
+    if (this.#sourceEntity === value) return;
+    const old = this.#sourceEntity;
+    this.#sourceEntity = value;
+    this.host.requestUpdate('sourceEntity', old);
+  }
+
+  get sourceDetailsOpen(): boolean {
+    return this.#sourceDetailsOpen;
+  }
+
+  set sourceDetailsOpen(value: boolean) {
+    if (this.#sourceDetailsOpen === value) return;
+    const old = this.#sourceDetailsOpen;
+    this.#sourceDetailsOpen = value;
+    this.host.requestUpdate('sourceDetailsOpen', old);
+  }
+
+  get sourceFilter(): SourceFilter {
+    const hidden = canonicalIdentityList(this.host.hiddenTypes);
+    if (!hidden.length) return UNFILTERED_SOURCE;
+    const memo = this.#sourceFilterMemo;
+    if (memo?.[0] === this.host.nodeTypes && memo[1] === hidden) return memo[2];
+    const catalog = canonicalIdentityList(
+      isRuntimeArray(this.host.nodeTypes) ? this.host.nodeTypes.map((type) => type?.id) : [],
+    );
+    let units = 0;
+    let filter: SourceFilter;
+    if (catalog.length > 500 || catalog.some((type) => type.length > 65_536 || (units += type.length) > 2_000_000)) {
+      filter = INVALID_SOURCE_FILTER;
+    } else {
+      const hiddenSet = this.index.hiddenTypeSet(this.host.hiddenTypes);
+      const types = catalog.filter((type) => !hiddenSet.has(type));
+      filter = Object.freeze({ nodeTypes: types, empty: types.length === 0, invalid: false });
+    }
+    this.#sourceFilterMemo = [this.host.nodeTypes, hidden, filter];
+    return filter;
+  }
+
+  get sourceTotal(): number | null {
+    return this.host.graphSource === undefined || this.sourceFilter.invalid
+      ? null
+      : this.sourceFilter.empty
+        ? 0
+        : this.sourceChild?.graphSource === this.host.graphSource
+          ? this.sourceChild.sourceTotal
+          : null;
+  }
+
+  sourceCurrent(): () => boolean {
+    const source = this.host.graphSource;
+    const epoch = this.sourceEpoch;
+    const generation = this.hooks.activationGeneration();
+    const owner = this.host.ownerDocument;
+    let revision: unknown;
+    try {
+      revision = source?.revision;
+    } catch {
+      return () => false;
+    }
+    return () => {
+      try {
+        return source?.revision === revision
+          && this.host.graphSource === source
+          && this.sourceEpoch === epoch
+          && this.hooks.activationGeneration() === generation
+          && this.host.isConnected
+          && this.host.ownerDocument === owner;
+      } catch {
+        return false;
+      }
+    };
+  }
+
+  readonly sourceAccepted = (snapshot: KnowledgeGraphSourceSnapshot): void => {
+    if (!snapshot.current() || this.host.graphSource === undefined || this.sourceChild?.graphSource !== this.host.graphSource) {
+      return;
+    }
+    if (this.host.sourcePage !== snapshot.page) this.host.sourcePage = snapshot.page;
+    this.host.requestUpdate('sourcePaint', null);
+    const intent = this.#sourceSearchIntent;
+    if (
+      !this.sourceFilter.invalid
+      && intent
+      && intent.epoch === this.sourceEpoch
+      && intent.version === this.#sourceSearchVersion
+      && intent.query === this.host.query
+      && snapshot.query.kind === 'nodes'
+      && snapshot.query.centerKey === null
+      && snapshot.query.search === intent.query
+      && snapshot.total !== null
+      && snapshot.current()
+    ) {
+      this.#sourceSearchIntent = undefined;
+      const detail = {
+        query: intent.query,
+        matchCount: intent.query.trim() ? snapshot.total : 0,
+        matchCountExact: true,
+        activeIndex: -1,
+      };
+      if (snapshot.current()) this.hooks.emitSearchChange(detail);
+    }
+    if (snapshot.current()) this.inspectSourceSelection();
+  };
+
+  readonly bindSourceChild = (element?: Element): void => {
+    const graph = element as LyraGraph | undefined;
+    if (!graph) {
+      if (this.sourceChild) this.hooks.composition.set(this.sourceChild, undefined);
+      this.sourceChild = undefined;
+      this.#sourceChildBinding = undefined;
+      return;
+    }
+    this.sourceChild = graph;
+    const size = normalizeSourcePageSize(this.host.sourcePageSize);
+    const page = normalizeSourcePage(this.host.sourcePage, size);
+    if (graph.sourcePageSize !== size) graph.sourcePageSize = size;
+    if (graph.sourcePage !== page) graph.sourcePage = page;
+    if (this.host.graphSource === undefined) {
+      this.hooks.composition.set(graph, undefined);
+      if (graph.graphSource !== undefined) graph.graphSource = undefined;
+      this.#sourceChildBinding = undefined;
+      return;
+    }
+    const filter = this.sourceFilter;
+    this.hooks.composition.set(graph, {
+      search: this.hooks.queryText().slice(0, 65_536),
+      nodeTypes: filter.nodeTypes,
+      empty: filter.empty,
+      accepted: this.hooks.sourceAccepted,
+    });
+    const binding = [graph, this.host.graphSource, this.sourceEpoch];
+    if (!this.#sourceChildBinding || binding.some((value, index) => value !== this.#sourceChildBinding![index])) {
+      this.#sourceChildBinding = binding;
+      graph.graphSource = this.host.graphSource;
+    }
+    this.inspectSourceSelection();
+  };
+
+  inspectSourceSelection(): void {
+    const graph = this.sourceChild;
+    const id = this.host.selectedNodeId;
+    if (!graph || this.host.graphSource === undefined || this.sourceFilter.empty || !id) return;
+    const signature = [graph, this.host.graphSource, this.sourceEpoch, id];
+    if (this.#sourceInspect && signature.every((value, index) => value === this.#sourceInspect![index])) return;
+    this.#sourceInspect = signature;
+    const current = this.sourceCurrent();
+    void this.hooks.composition.resolve(graph, [`node:${id}`]).then((result) => {
+      if (!result || !result.current() || !current() || this.host.selectedNodeId !== id) {
+        if (this.#sourceInspect === signature) this.#sourceInspect = undefined;
+        return;
+      }
+      const record = result.records.find((row) => row.key === `node:${id}`);
+      if (!record || record.value.kind !== 'node') {
+        this.host.selectedNodeId = null;
+        return;
+      }
+      this.sourceEntity = record.value.value;
+    });
+  }
+
+  async revealSourceKey(key: string): Promise<boolean> {
+    if (this.host.graphSource === undefined) return false;
+    this.host.query = '';
+    this.host.hiddenTypes = [];
+    const current = this.sourceCurrent();
+    await this.host.updateComplete;
+    if (!current()) return false;
+    const revealed = await this.sourceChild?.revealSourceKey(key);
+    return current() && revealed === true;
+  }
+
+  closeSourceDetails(closePopover = true): void {
+    this.sourceDetailsOpen = false;
+    const neighbors = this.host.renderRoot?.querySelector<LyraNeighborList>('[part="detail-neighbors"]');
+    if (neighbors?.graphSource !== undefined) neighbors.graphSource = undefined;
+    if (closePopover) this.hooks.closePopoverSilently();
+  }
+
+  onRequestUpdate(name: PropertyKey | undefined): void {
+    if (name === 'graphSource' || name === undefined) {
+      this.sourceEpoch++;
+      this.#sourceInspect = undefined;
+      this.sourceEntity = undefined;
+      this.closeSourceDetails();
+      this.#sourceSearchIntent = undefined;
+      this.hooks.clearInternalSelectionAssignment();
+      this.hooks.invalidateActivation();
+      if (this.sourceChild?.graphSource !== undefined) this.sourceChild.graphSource = undefined;
+    }
+    if (name === 'query') {
+      const fromUserInput = this.pendingSourceSearchInput;
+      this.pendingSourceSearchInput = false;
+      this.#sourceSearchVersion += 1;
+      this.#sourceSearchIntent = fromUserInput && this.host.graphSource !== undefined
+        ? { query: this.host.query, version: this.#sourceSearchVersion, epoch: this.sourceEpoch }
+        : undefined;
+    }
+    if (
+      this.host.graphSource !== undefined
+      && (name === 'hiddenTypes' || name === 'nodeTypes' || (name === 'selectedNodeId' && !this.sourceAssigned))
+    ) {
+      this.hooks.invalidateActivation();
+      this.#sourceInspect = undefined;
+      this.closeSourceDetails();
+      if (name === 'selectedNodeId') {
+        this.sourceEntity = undefined;
+        this.hooks.clearInternalSelectionAssignment();
+      }
+    }
+    if (
+      this.host.graphSource !== undefined
+      && this.sourceChild
+      && ['query', 'hiddenTypes', 'nodeTypes'].includes(String(name))
+    ) {
+      this.hooks.bindSourceChild(this.sourceChild);
+    }
+  }
+
+  async activateSourceEntity(id: string): Promise<void> {
+    if (!isNonBlankIdentity(id) || id.length + 5 > 65_536 || this.sourceFilter.empty) return;
+    const graph = this.sourceChild;
+    if (!graph) return;
+    const key = `node:${id}`;
+    if (graph.view === 'list' && !findSourceRow(graph.renderRoot, key)) {
+      this.host.query = '';
+      this.host.hiddenTypes = [];
+    }
+    this.hooks.invalidateActivation();
+    const current = this.sourceCurrent();
+    await this.host.updateComplete;
+    if (!current() || this.sourceChild !== graph) return;
+    const result = await this.hooks.composition.resolve(graph, [key]);
+    if (!current() || !result?.current()) return;
+    const record = result.records.find((row) => row.key === key);
+    if (!record || record.value.kind !== 'node') return;
+    const previousEntity = this.#sourceEntity;
+    const previousInspect = this.#sourceInspect;
+    this.sourceEntity = record.value.value;
+    this.#sourceInspect = [graph, this.host.graphSource, this.sourceEpoch, id];
+    if (!this.hooks.setInternalSelectedNodeId(id, true)) {
+      if (current() && this.#sourceInspect?.[3] === id) {
+        this.sourceEntity = previousEntity;
+        this.#sourceInspect = previousInspect;
+      }
+      return;
+    }
+    if (!current() || this.host.selectedNodeId !== id) return;
+    const focused = await this.hooks.composition.focus(graph, key);
+    await graph.updateComplete;
+    if (!current() || !focused?.() || this.host.selectedNodeId !== id) return;
+    const target = graph.view === 'list' ? findSourceRow(graph.renderRoot, key) : undefined;
+    const position = graph.view !== 'list' ? graph.getNodeScreenPosition(id) : undefined;
+    const bounds = target?.getBoundingClientRect() ?? graph.getBoundingClientRect();
+    if (!current() || !focused() || (graph.view === 'list' ? !target : !position)) return;
+    this.hooks.openDetailAt(id, {
+      x: bounds.left + (position?.x ?? bounds.width / 2),
+      y: bounds.top + (position?.y ?? bounds.height / 2),
+      width: 0,
+      height: 0,
+    });
+    if (current() && focused() && this.hooks.popoverOpen()) this.sourceDetailsOpen = true;
+  }
+
+  clearInspect(): void {
+    this.#sourceInspect = undefined;
+  }
+
+  disconnect(): void {
+    this.sourceEpoch++;
+    this.#sourceInspect = undefined;
+    this.#sourceDetailsOpen = false;
+    this.#sourceSearchIntent = undefined;
+    if (this.sourceChild) this.hooks.composition.set(this.sourceChild, undefined);
+    this.#sourceChildBinding = undefined;
+  }
+
+  adopted(): void {
+    this.sourceEpoch++;
+    this.#sourceInspect = undefined;
+    this.#sourceDetailsOpen = false;
+    this.#sourceChildBinding = undefined;
+  }
+}

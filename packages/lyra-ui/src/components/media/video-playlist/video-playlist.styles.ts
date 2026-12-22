@@ -168,6 +168,14 @@ export const styles = css`
   ${forcedColorsPart("[part='playlist-item'][aria-current='true']")}
 
   @media (forced-colors: active) {
+    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not(:focus-visible)):hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not(:focus-visible)):active {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     [part='playlist-item'][aria-current='true'] [part='playlist-duration'] {
       color: HighlightText;
     }

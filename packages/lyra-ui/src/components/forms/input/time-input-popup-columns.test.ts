@@ -142,24 +142,24 @@ it('reveals wheel keyboard destinations inside the column without scrolling an o
 it('projects a bounded seconds grid once and reuses it on a chrome-only update', async () => {
   const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="12" step="1"
     min="00:00:01" max="23:59:58" value="08:14:30"></lr-time-input>`);
-  const seam = input as unknown as { validPickerGridMilliseconds(): number[] };
-  const original = seam.validPickerGridMilliseconds.bind(seam);
-  const candidates = original();
-  let visits = 0;
-  const observed = new Proxy(candidates, {
-    get(target, key, receiver) {
-      if (typeof key === 'string' && /^\d+$/.test(key)) visits++;
-      return Reflect.get(target, key, receiver);
-    },
-  });
-  seam.validPickerGridMilliseconds = () => observed;
+  const seam = input as unknown as { getPickerGridIndex(): { masks: Uint32Array } };
+  const original = seam.getPickerGridIndex.bind(seam);
+  let calls = 0;
+  let firstIndex: { masks: Uint32Array } | undefined;
+  seam.getPickerGridIndex = () => {
+    calls += 1;
+    const index = original();
+    firstIndex ??= index;
+    return index;
+  };
   await input.show();
-  expect(visits).to.equal(candidates.length);
+  expect(calls).to.equal(1);
 
   input.label = 'Choose a time';
   await input.updateComplete;
 
-  expect(visits).to.equal(candidates.length);
+  expect(calls).to.equal(1);
+  expect(seam.getPickerGridIndex() === firstIndex).to.equal(true);
   const options = (column: string) => input.shadowRoot!
     .querySelectorAll(`[data-column="${column}"][role="option"]`).length;
   expect([options('hour'), options('minute'), options('second'), options('dayPeriod')])

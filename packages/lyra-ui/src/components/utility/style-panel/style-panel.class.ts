@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -53,6 +54,16 @@ export type LyraStylePanelFailureAxis = 'look' | 'surface' | 'density' | 'accent
 
 /** Presentation of the appearance controls. */
 export type LyraStylePanelLayout = 'panel' | 'launcher';
+
+/** How the colour-mode launcher control behaves in `layout="launcher"`. */
+export type LyraStylePanelModeLauncher = 'toggle' | 'menu';
+
+/** Whether the built-in appearance launchers stay separate (`none`) or collapse into one button (`compact`). */
+export type LyraStylePanelLauncherCollapse = 'none' | 'compact';
+
+const STYLE_PANEL_LAYOUT = literalSetConverter<LyraStylePanelLayout>(['panel', 'launcher'], 'panel');
+const STYLE_PANEL_MODE_LAUNCHER = literalSetConverter<LyraStylePanelModeLauncher>(['toggle', 'menu'], 'toggle');
+const STYLE_PANEL_LAUNCHER_COLLAPSE = literalSetConverter<LyraStylePanelLauncherCollapse>(['none', 'compact'], 'none');
 
 /** One control the panel can render; `surface-opacity` is the glass opacity slider. */
 export type LyraStylePanelAxis =
@@ -202,8 +213,8 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  * launcher locale picker is reported as `lr-locale-change`.
  *
  * In `layout="launcher"` the built-in buttons (accent, light/dark and the design dialog launcher) are `lr-icon-button`s, so the `--lr-icon-button-*` colour, border and radius tokens and
- * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-icon-button-size-scope`, which the launcher group
- * sets to the touch-target minimum.
+ * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-style-panel-launcher-size`,
+ * falling back to any host/ancestor `--lr-icon-button-size-scope`, and then the touch-target minimum.
  *
  * The design dialog builds its controls when it first opens and keeps them from then on, so a
  * launcher that is never opened renders only its buttons.
@@ -261,6 +272,11 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  *   Maximum inline size of the launcher's design dialog. Raise it with `--lr-style-panel-columns` so
  *   the columns fit; an explicit `--lr-overlay-max-inline-size` on the launcher still takes
  *   precedence, and the available space still caps the dialog on narrow screens.
+ * @cssprop --lr-style-panel-launcher-size - Minimum size of the built-in launcher icon buttons and
+ *   locale picker trigger. When unset, preserves any host/ancestor `--lr-icon-button-size-scope`,
+ *   otherwise defaulting to the touch-target minimum.
+ * @cssprop [--lr-style-panel-launcher-justify=flex-start] - Main-axis alignment (`justify-content`)
+ *   of the launcher row in `layout="launcher"`.
  * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent, light/dark and design icons (default `1em`).
  * @status experimental
  * @since 32.0.0
@@ -355,12 +371,62 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   @property() axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
 
+  private _layout: LyraStylePanelLayout = 'panel';
+
   /**
    * Groups the controls in a compact topbar when set to launcher, in this order: a language picker
    * (omit it with `without-language`), a light/dark toggle, an accent popover and a design dialog
    * for the remaining axes.
    */
-  @property({ reflect: true }) layout: LyraStylePanelLayout = 'panel';
+  @property({ reflect: true, converter: STYLE_PANEL_LAYOUT })
+  get layout(): LyraStylePanelLayout {
+    return this._layout;
+  }
+  set layout(next: LyraStylePanelLayout) {
+    const normalized = STYLE_PANEL_LAYOUT.normalizeReflected(this, 'layout', next);
+    const old = this._layout;
+    if (old === normalized) return;
+    this._layout = normalized;
+    this.requestUpdate('layout', old);
+  }
+
+  private _modeLauncher: LyraStylePanelModeLauncher = 'toggle';
+
+  /**
+   * How the colour-mode launcher renders in `layout="launcher"`. `'toggle'` (the default) flips
+   * between light and dark directly; `'menu'` opens a popover with the full Light / Dark / System
+   * segmented selector so System mode remains reachable even with `axes="accent mode"`.
+   */
+  @property({ attribute: 'mode-launcher', reflect: true, converter: STYLE_PANEL_MODE_LAUNCHER })
+  get modeLauncher(): LyraStylePanelModeLauncher {
+    return this._modeLauncher;
+  }
+  set modeLauncher(next: LyraStylePanelModeLauncher) {
+    const normalized = STYLE_PANEL_MODE_LAUNCHER.normalizeReflected(this, 'mode-launcher', next);
+    const old = this._modeLauncher;
+    if (old === normalized) return;
+    this._modeLauncher = normalized;
+    this.requestUpdate('modeLauncher', old);
+  }
+
+  private _launcherCollapse: LyraStylePanelLauncherCollapse = 'none';
+
+  /**
+   * Collapses the built-in appearance launchers (`mode`, `accent`, and design controls) into a
+   * single trigger button opening the design popover when set to `'compact'`. `'none'` (the
+   * default) keeps the separate launcher buttons.
+   */
+  @property({ attribute: 'launcher-collapse', reflect: true, converter: STYLE_PANEL_LAUNCHER_COLLAPSE })
+  get launcherCollapse(): LyraStylePanelLauncherCollapse {
+    return this._launcherCollapse;
+  }
+  set launcherCollapse(next: LyraStylePanelLauncherCollapse) {
+    const normalized = STYLE_PANEL_LAUNCHER_COLLAPSE.normalizeReflected(this, 'launcher-collapse', next);
+    const old = this._launcherCollapse;
+    if (old === normalized) return;
+    this._launcherCollapse = normalized;
+    this.requestUpdate('launcherCollapse', old);
+  }
 
   private readonly looksSnapshot = new SnapshotProperty<readonly LyraLookEntry[]>(
     LYRA_LOOKS,
@@ -874,34 +940,56 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   private renderLaunchers(axes: readonly LyraStylePanelAxis[]): TemplateResult {
-    const { accentName, resolvedMode } = this.current;
+    const { accentName, mode, resolvedMode } = this.current;
     const dark = resolvedMode === 'dark' ||
       (resolvedMode === null && this.systemPrefersDark());
     const nextMode = dark ? 'light' : 'dark';
     const nextModeLabel = nextMode === 'dark' ? this.localize('stylePanelModeDark') : this.localize('stylePanelModeLight');
-    // Accent and mode have their own launchers. The dialog keeps the mode selector for System, but
-    // is omitted when it would hold nothing those launchers do not already offer.
-    const designAxes = axes.filter(axis => axis !== 'accent');
-    const withDesign = designAxes.some(axis => axis !== 'mode');
+    const designLabel = this.label?.trim() ? this.label : this.localize('stylePanelLabel');
+    const compact = this.launcherCollapse === 'compact';
+    // Accent and mode have their own launchers unless collapsed into one compact trigger.
+    // The dialog keeps the mode selector for System when mode uses the direct toggle, and is
+    // omitted when it would hold nothing the separate launchers do not already offer.
+    const designAxes = compact
+      ? axes
+      : axes.filter(axis => axis !== 'accent' && (this.modeLauncher !== 'menu' || axis !== 'mode'));
+    const withDesign = compact
+      ? axes.length > 0
+      : designAxes.some(axis => axis !== 'mode');
     const reset = this.withoutReset ? nothing : this.renderReset();
     const popup = (label: string, icon: TemplateResult, content: unknown, kind = '', onShow?: () => void) => html`<lr-popover
-      class=${kind} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
+      class=${kind} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
       @lr-show=${onShow}
     ><lr-icon-button slot="trigger" label=${label} title=${label} .disabled=${this.disabled}>${icon}</lr-icon-button><div class="controls">${content}</div></lr-popover>`;
+    const modeIcon = mode === 'system' || mode === 'unset'
+      ? monitorIcon()
+      : dark
+        ? moonIcon()
+        : sunIcon();
+    const modeLauncherControl = !compact && axes.includes('mode')
+      ? (this.modeLauncher === 'menu'
+        ? popup(
+            this.localize('stylePanelMode'),
+            modeIcon,
+            this.renderAxis('mode'),
+            'mode-popover',
+          )
+        : html`<lr-icon-button
+            label=${nextModeLabel} title=${nextModeLabel}
+            .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}
+          >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>`)
+      : nothing;
     // Language first, then the appearance controls by how often they change: mode, accent, design.
     return html`${this.withoutLanguage ? nothing : html`<span ?inert=${this.disabled}><slot name="language"><lr-locale-picker
       locale=${this.locale} .strings=${this.strings} top-layer appearance="plain" trigger-display="flag" option-display="label"
       .value=${this.effectiveLocale} .disabled=${this.disabled}
-      @lr-change=${this.onLanguageChange}></lr-locale-picker></slot></span>`}${axes.includes('mode') ? html`<lr-icon-button
-      label=${nextModeLabel} title=${nextModeLabel}
-      .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}
-    >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>` : nothing}${axes.includes('accent') ? popup(
+      @lr-change=${this.onLanguageChange}></lr-locale-picker></slot></span>`}${modeLauncherControl}${!compact && axes.includes('accent') ? popup(
       this.accentLabel(),
       renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
       this.renderAxis('accent'),
       'accent-popover',
     ) : nothing}${withDesign ? popup(
-      this.localize('stylePanelLabel'),
+      designLabel,
       paletteIcon(),
       html`${this.designBuilt ? html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}` : nothing}<div
         class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}

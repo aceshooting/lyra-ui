@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 34 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -294,6 +294,9 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `var(--lr-font-weight-semibold)`), `--lr-dialog-heading-letter-spacing` (default `normal`) and
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
+`--lr-dialog-color` (default `var(--lr-color-text)`) sets the panel's text colour,
+`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, and
+`--lr-dialog-header-wrap` (default `nowrap`) controls `flex-wrap` on the header row.
 `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`)
 is the header's bottom rule as a border shorthand (`none` removes it; the footer rule keeps
 `--lr-dialog-divider-color`), and `--lr-dialog-body-overflow` (default `auto`) is the body's
@@ -335,7 +338,10 @@ on the fixed frame, `--lr-color-overlay` (the scrim default), `--lr-color-text-q
 (the close button's foreground and its hover/pressed fills), `--lr-border-width-thin`,
 `--lr-icon-button-size` (the close button's hit-area floor), `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`, `--lr-font-weight-semibold`,
-`--lr-transition-fast`, and `--lr-layer-modal` behind `--lr-overlay-stack-index`.
+`--lr-transition-fast`, and `--lr-layer-modal` behind `--lr-overlay-stack-index` (whose starting
+base tier can be raised with `--lr-overlay-stack-base`, default `1000`, so overlays stack above
+host-application fixed layers). Under `forced-colors: active`, dialog and drawer panels paint
+explicit `Canvas` fill, `CanvasText` foreground, and a visible `CanvasText` border.
 
 **Optional peer deps:** none.
 

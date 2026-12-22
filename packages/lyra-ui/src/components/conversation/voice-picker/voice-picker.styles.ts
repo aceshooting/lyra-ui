@@ -118,10 +118,35 @@ export const styles = css`
      secondary option text and the row preview action inherit that foreground so they stay
      legible against the system highlight, including while the preview action is hovered or pressed. */
   @media (forced-colors: active) {
-    [part='option']:is([aria-selected='true'], [data-active]) :is([part='option-meta'], [part='option-preview']) {
+    [part='preview-button']:hover:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part='preview-button']:active:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='preview-button']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    [part='preview-button'][data-playing] {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='option-preview']:is(:hover, :active) {
+      background: Highlight;
+      color: HighlightText;
+    }
+    [part='option']:is([aria-selected='true'], [data-active]) :is([part='option-meta'], [part='option-preview']),
+    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) :is([part='option-meta'], [part='option-preview']) {
       color: inherit;
     }
-    [part='option']:is([aria-selected='true'], [data-active]) [part='option-preview']:is(:hover, :active) {
+    [part='option']:is([aria-selected='true'], [data-active]) [part='option-preview']:is(:hover, :active),
+    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-preview']:is(:hover, :active) {
       background: transparent;
       color: inherit;
     }

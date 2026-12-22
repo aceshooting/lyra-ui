@@ -6,6 +6,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import {
+  variantConverter,
   writeOptionalSize,
   optionalSizeConverter,
   type LyraSize,
@@ -26,6 +27,9 @@ import { LYRA_DEFAULT_gaugeLabel, LYRA_DEFAULT_gaugeTarget, LYRA_DEFAULT_gaugeTa
 
 /** The rendered geometry of a gauge. */
 export type GaugeShape = 'radial' | 'ring' | 'linear';
+
+const GAUGE_SHAPE = literalSetConverter<GaugeShape>(['radial', 'ring', 'linear'], 'radial');
+const GAUGE_VARIANT = variantConverter('brand');
 
 /** How assistive technology should describe a linear gauge's target. */
 export type GaugeTargetKind = 'neutral' | 'floor' | 'ceiling';
@@ -185,8 +189,19 @@ export class LyraGauge extends LyraElement {
   @property({ converter: blankNumberConverter(0) }) min = 0;
   /** Inclusive upper bound of the measured range. */
   @property({ converter: blankNumberConverter(100) }) max = 100;
+  #shape: GaugeShape = 'radial';
   /** Visual geometry. Named `shape` because this Lyra-original component is not a native input. */
-  @property({ reflect: true }) shape: GaugeShape = 'radial';
+  @property({ reflect: true, converter: GAUGE_SHAPE })
+  get shape(): GaugeShape {
+    return this.#shape;
+  }
+  set shape(value: GaugeShape) {
+    const normalized = GAUGE_SHAPE.normalizeReflected(this, 'shape', value);
+    const previous = this.#shape;
+    if (previous === normalized) return;
+    this.#shape = normalized;
+    this.requestUpdate('shape', previous);
+  }
   #size?: LyraSize;
 
   /** Density tier on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/
@@ -217,11 +232,22 @@ export class LyraGauge extends LyraElement {
    *  hiding the caption is the opt-out rather than the opt-in. Deliberately not reflected: nothing
    *  styles or queries it. */
   @property({ type: Boolean, attribute: 'without-value' }) withoutValue = false;
+  #variant: LyraProgressVariant = 'brand';
   /** Semantic palette for the fill, read from the library's shared semantic-tone vocabulary
    *  (the same one `<lr-progress-bar>` uses). This is the fallback color: whenever `thresholds`
    *  is non-empty and `value` matches at least one entry, the matching entry's variant wins
    *  instead. */
-  @property({ reflect: true }) variant: LyraProgressVariant = 'brand';
+  @property({ reflect: true, converter: GAUGE_VARIANT })
+  get variant(): LyraProgressVariant {
+    return this.#variant;
+  }
+  set variant(value: LyraProgressVariant) {
+    const normalized = GAUGE_VARIANT.normalizeReflected(this, 'variant', value);
+    const previous = this.#variant;
+    if (previous === normalized) return;
+    this.#variant = normalized;
+    this.requestUpdate('variant', previous);
+  }
   /** Value-to-variant color mapping. The LAST entry (after sorting by `at`, regardless of
    *  authored order) whose `at` is `<=` the current `value` wins; an entry whose `at` is not a
    *  finite number never matches. Leaving this at its default empty array, or leaving `value`

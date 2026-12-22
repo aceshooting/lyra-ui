@@ -47,12 +47,12 @@ export class MapPresentation {
         view.failure
           ? html`<div part="error">${engine.failureMessage()}</div>`
           : view.loading
-            ? html`<span class="sr-only">${view.localize('loading')}</span><lr-skeleton shape="rect" .announce=${false}></lr-skeleton>`
+            ? html`<span class="sr-only">${view.localize('loading')}</span><lr-skeleton shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>`
             : html`<div part="container" id="map-container" tabindex="-1" lang=${view.effectiveLocale}></div>`}${
         placeholder ? html`<div part="initialization-placeholder">${
           engine.awaitingActivation
             ? html`<button type="button" part="initialization-activate" aria-label=${view.localize('mapActivate')}><span class="activate-label" part="initialization-activate-label">${view.localize('mapActivate')}</span></button>`
-            : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false}></lr-skeleton>${
+            : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>${
           outlines}</div>` : initializationControls.length ? outlines : nothing}${
         session.scene.render()}${
         view.hashIssue || view.controlIssue || view.sceneControlIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue ? html`<div class="configuration-errors">${
@@ -80,7 +80,7 @@ export class MapPresentation {
             ?disabled=${view.interactionBlocked} @focus=${() => { drawing.select(handle.index); }}
             @pointerdown=${(event: PointerEvent) => { session.drawing.suppressDrawingClick = false; drawing.begin(event, handle.index); }}
             @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
-            @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}${
+            @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span class="drawing-vertex-dot" aria-hidden="true"></span></button>`)}</div>` : nothing}${
         host.coordinateMenu && view.coordinateTarget ? keyed(view.coordinateTarget, this.#renderCoordinateMenu(view.coordinateTarget)) : nothing}${
         host.hoverReadoutFormatter ? view.hoverReadout.render(view.containerEl, () => view.effectiveDirection) : nothing}<div
         class="anchor-boundary" aria-hidden="true"></div><div part="anchor" hidden @focusin=${anchors.onFocus}><div part="anchor-body"><slot
@@ -127,7 +127,7 @@ export class MapPresentation {
       .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
     const format = getNumberFormat(view.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
     const stop = this.#stopCoordinateMenuEvent;
-    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup" .strings=${host.strings}
+    return html`<lr-context-menu data-coordinate-menu top-layer exportparts="popup:coordinate-menu-popup" .strings=${host.strings}
       @lr-show=${stop} @lr-after-show=${stop} @lr-hide=${stop}
       @lr-after-hide=${(event: Event) => { event.stopPropagation(); if (view.coordinateTarget === target) pointer.dismissCoordinateMenu(); }}
       @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {

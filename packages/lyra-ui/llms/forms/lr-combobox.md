@@ -2,7 +2,11 @@
 
 ## `lr-combobox` / `lr-option`
 
-The trigger takes its vertical inset from `--lr-form-control-padding-block` at each size.
+The trigger takes its vertical inset from `--lr-form-control-padding-block` at each size. Additional
+styling hooks include `--lr-combobox-font-family` (default `inherit`) and `--lr-combobox-shadow`
+(default `var(--lr-overlay-shadow-anchored, var(--lr-shadow-m))`). Under `commit="text"`, dismissing
+the suggestion list without selecting preserves the typed draft in the input until Enter or blur
+commits it.
 
 The editable combobox uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
@@ -249,6 +253,14 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   either one enables the same clear button. Not deprecated: Web Awesome names this attribute
   `with-clear` and Shoelace names it `clearable`, so honouring both is what keeps a mechanical tag
   rename from silently dropping the control
+- `withoutExpandIcon: boolean = false` (attribute `without-expand-icon`, reflected) — omits the
+  trailing `[part="expand-icon"]` dropdown chevron from the combobox row
+- `selectedOptions: ComboboxSourceRow[]` (attribute: false) — pre-selected `{ value, label, ... }`
+  row snapshots used to display labels for committed values immediately before or outside async
+  `source` responses without showing the unknown-value badge
+- `resolveSelectedLabel?: (value: string) => string | undefined` (attribute: false) — synchronous
+  label resolver for committed values whose rows are not currently in the loaded catalog; a
+  non-blank string renders immediately and suppresses the unknown-value badge
 - `withLabel: boolean = false` and `withHint: boolean = false` (attributes `with-label` and
   `with-hint`) — SSR slot-presence hints
 - `getTag: ((option: LyraOption, index: number) => unknown) | undefined` (attribute: false) —

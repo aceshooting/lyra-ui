@@ -176,17 +176,22 @@ describe('column width', () => {
     expect(getComputedStyle(table).tableLayout).to.equal('auto');
   });
 
-  it('sets table-layout: fixed and applies <col> widths when a column defines width', async () => {
-    const columns: TableColumn<{ id: number }>[] = [
-      { key: 'id', label: 'ID', width: '120px', cell: (row) => row.id },
-      { key: 'name', label: 'Name', cell: () => 'x' },
+  it('keeps table-layout: auto when only a subset of columns defines width, while applying per-column widths', async () => {
+    const columns: TableColumn<{ id: number; name: string }>[] = [
+      { key: 'id', label: 'ID', width: '120px', minWidth: '100px', cell: (row) => row.id },
+      { key: 'name', label: 'Name', cell: (row) => row.name },
     ];
-    const el = (await fixture(html`<lr-table .columns=${columns} .rows=${[{ id: 1 }]}></lr-table>`)) as LyraTable;
+    const el = (await fixture(html`<lr-table .columns=${columns} .rows=${[{ id: 1, name: 'Longer auto-sized column content' }]}></lr-table>`)) as LyraTable;
     const table = el.shadowRoot!.querySelector('[part="table"]') as HTMLElement;
-    expect(getComputedStyle(table).tableLayout).to.equal('fixed');
+    expect(getComputedStyle(table).tableLayout).to.equal('auto');
+    expect(table.getAttribute('data-layout')).to.equal('auto');
     const cols = el.shadowRoot!.querySelectorAll('colgroup col');
     expect(cols).to.have.lengthOf(2);
     expect((cols[0] as HTMLElement).style.getPropertyValue('inline-size')).to.equal('120px');
+    const idHeader = el.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="id"]')!;
+    expect(idHeader.style.getPropertyValue('inline-size')).to.equal('120px');
+    expect(idHeader.style.getPropertyValue('min-inline-size')).to.equal('100px');
+    expect(idHeader.getBoundingClientRect().width).to.be.at.least(100);
   });
 
   it('drops a priority-hidden column\'s <col> with its cells, so later columns keep their own widths', async () => {
@@ -672,14 +677,14 @@ describe('layout', () => {
     expect(table.hasAttribute('data-has-column-widths')).to.be.false;
   });
 
-  it('stays fixed under layout="auto" when a column declares a width', async () => {
+  it('stays auto under explicit layout="auto" even when columns declare widths', async () => {
     const el = (await fixture(html`<lr-table layout="auto"></lr-table>`)) as LyraTable<Row>;
-    el.columns = [{ ...plainColumns[0]!, width: '120px' }, plainColumns[1]!];
+    el.columns = [{ ...plainColumns[0]!, width: '120px' }, { ...plainColumns[1]!, width: '180px' }];
     el.rows = rows;
     await el.updateComplete;
     const table = el.shadowRoot!.querySelector('[part="table"]') as HTMLElement;
-    expect(table.getAttribute('data-layout')).to.equal('fixed');
-    expect(getComputedStyle(table).tableLayout).to.equal('fixed');
+    expect(table.getAttribute('data-layout')).to.equal('auto');
+    expect(getComputedStyle(table).tableLayout).to.equal('auto');
   });
 
   it('stays fixed under layout="auto" through an active drag-resize', async () => {

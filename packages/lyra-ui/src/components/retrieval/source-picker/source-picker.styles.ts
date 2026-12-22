@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disclosureChevron, focusRingInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -192,5 +193,22 @@ export const styles = css`
   [part="limit"] {
     color: var(--lr-color-danger);
     font-size: var(--lr-font-size-sm);
+  }
+  ${forcedColorsInteractiveOutline('[part="disclosure"], :host(:not([readonly])) [part="item"]')}
+  @media (forced-colors: active) {
+    [part="checkbox"]:is([data-state="true"], [data-state="mixed"]) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    :host([readonly]) [part="checkbox"] {
+      border-color: GrayText;
+    }
+    :host([readonly]) [part="checkbox"]:is([data-state="true"], [data-state="mixed"]) {
+      background: GrayText;
+      border-color: GrayText;
+      color: Canvas;
+    }
   }
 `;

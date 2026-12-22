@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
@@ -13,24 +13,54 @@ export const styles = css`
     min-inline-size: 0;
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-16rem);
+    background: var(--lr-todo-list-bg, transparent);
+    border: var(--lr-todo-list-border, none);
+    border-radius: var(--lr-todo-list-radius, 0);
+    padding: var(--lr-todo-list-padding, 0);
   }
   [part='summary'], [part='action'] {
     box-sizing: border-box;
     ${iconHitTarget}
-    padding: var(--lr-space-xs);
     color: inherit;
     cursor: pointer;
     ${interactiveTransition}
     overflow-wrap: anywhere;
   }
   /* The summary keeps its list-item disclosure marker; its text centres in the target block. */
-  [part='summary'] { align-content: center; }
-  [part='summary']:hover, [part='action']:hover { background: var(--lr-color-neutral-fill-quiet); }
-  [part='summary']:active, [part='action']:active { background: var(--lr-color-neutral-fill-normal); }
+  [part='summary'] {
+    align-content: center;
+    padding: var(--lr-todo-list-summary-padding, var(--lr-space-xs));
+    color: var(--lr-todo-list-summary-color, inherit);
+  }
+  [part='summary']:hover { background: var(--lr-todo-list-summary-hover-bg, var(--lr-color-neutral-fill-quiet)); }
+  [part='summary']:active {
+    background: var(
+      --lr-todo-list-summary-active-bg,
+      ${activeFill('var(--lr-todo-list-summary-hover-bg, var(--lr-color-neutral-fill-quiet))')}
+    );
+  }
+  [part='action'] {
+    padding: var(--lr-todo-list-action-padding, var(--lr-space-xs));
+    border-radius: var(--lr-todo-list-action-radius, 0);
+  }
+  [part='action']:hover { background: var(--lr-todo-list-action-hover-bg, var(--lr-color-neutral-fill-quiet)); }
+  [part='action']:active {
+    background: var(
+      --lr-todo-list-action-active-bg,
+      ${activeFill('var(--lr-todo-list-action-hover-bg, var(--lr-color-neutral-fill-quiet))')}
+    );
+  }
   [part='summary']:focus-visible, [part='action']:focus-visible {
     ${focusRing}
   }
-  [part='list'] { list-style: none; margin: 0; padding: 0; }
+  [part='list'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-todo-list-list-gap, 0);
+    list-style: none;
+    margin: 0;
+    padding: var(--lr-todo-list-list-padding, 0);
+  }
   [part='action'], .item {
     display: flex;
     align-items: center;
@@ -56,9 +86,21 @@ export const styles = css`
     [part='text'] { white-space: normal; overflow-wrap: anywhere; }
   }
   [part='severity'], [part='count'] { font-size: var(--lr-font-size-sm); }
+  [part='severity'] {
+    --_lr-todo-list-severity-bg: var(--lr-todo-list-normal-bg, transparent);
+    --_lr-todo-list-severity-color: var(--lr-todo-list-normal-color, inherit);
+    padding: var(--lr-todo-list-severity-padding, 0);
+    border-radius: var(--lr-todo-list-severity-radius, 0);
+    background: var(--_lr-todo-list-severity-bg);
+    color: var(--_lr-todo-list-severity-color);
+  }
   [part='row']:where([data-severity='urgent']) [part='severity'] {
-    background: var(--lr-color-danger-fill-quiet);
-    color: var(--lr-color-danger-on-quiet);
+    --_lr-todo-list-severity-bg: var(--lr-todo-list-urgent-bg, var(--lr-color-danger-fill-quiet));
+    --_lr-todo-list-severity-color: var(--lr-todo-list-urgent-color, var(--lr-color-danger-on-quiet));
+  }
+  [part='row']:where([data-severity='info']) [part='severity'] {
+    --_lr-todo-list-severity-bg: var(--lr-todo-list-info-bg, transparent);
+    --_lr-todo-list-severity-color: var(--lr-todo-list-info-color, inherit);
   }
   [part='empty'] { padding: var(--lr-space-xs); }
   [part='limit'] {

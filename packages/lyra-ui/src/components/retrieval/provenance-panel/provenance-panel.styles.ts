@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disclosureChevron, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -85,4 +86,5 @@ export const styles = css`
     justify-content: var(--lr-provenance-panel-entity-justify, flex-start);
     gap: var(--lr-space-xs);
   }
+  ${forcedColorsInteractiveOutline("[part='header']")}
 `;

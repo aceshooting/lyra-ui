@@ -87,5 +87,53 @@ for (const tag of tags) {
       expect(getComputedStyle(inlineCode).color).to.equal('rgb(0, 0, 1)');
       expect(getComputedStyle(rawPreCode).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
     });
+
+    it('themes code-block color, inline code font-size, code-header border, and blockquote surface via custom properties', async () => {
+      await loadMarkdownDeps();
+      const themedStyle = [
+        '--lr-markdown-code-font-size: 15px',
+        '--lr-markdown-code-block-color: rgb(12, 34, 56)',
+        '--lr-markdown-code-header-border-color: rgb(90, 80, 70)',
+        '--lr-markdown-blockquote-bg: rgb(240, 244, 248)',
+        '--lr-markdown-blockquote-border-width: 6px',
+        '--lr-markdown-blockquote-radius: 8px',
+        '--lr-markdown-blockquote-padding-block: 10px',
+        '--lr-markdown-blockquote-padding-inline: 18px 12px',
+      ].join('; ');
+      const wrapper = await fixture<HTMLElement>(html`<div style=${themedStyle}></div>`);
+      const el = document.createElement(tag) as HTMLElement & {
+        content: string;
+        codeBlockHeader: boolean;
+        withoutSyntaxHighlighting: boolean;
+        updateComplete: Promise<unknown>;
+      };
+      el.codeBlockHeader = true;
+      el.withoutSyntaxHighlighting = true;
+      el.content = '> Quoted text\n\nSome `inline` code.\n\n```txt\nfenced\n```';
+      wrapper.append(el);
+      await el.updateComplete;
+      await waitUntil(
+        () =>
+          el.shadowRoot!.querySelector('[part="blockquote"]') &&
+          el.shadowRoot!.querySelector('[part="inline-code"]') &&
+          el.shadowRoot!.querySelector('[part="code-block"]') &&
+          el.shadowRoot!.querySelector('[part~="code-block-header"]'),
+        'markdown parts never rendered',
+        { timeout: 4000 },
+      );
+      const quote = getComputedStyle(el.shadowRoot!.querySelector('[part="blockquote"]')!);
+      const inlineCode = getComputedStyle(el.shadowRoot!.querySelector('[part="inline-code"]')!);
+      const codeBlock = getComputedStyle(el.shadowRoot!.querySelector('[part="code-block"]')!);
+      const codeHeader = getComputedStyle(el.shadowRoot!.querySelector('[part~="code-block-header"]')!);
+      expect(inlineCode.fontSize).to.equal('15px');
+      expect(codeBlock.color).to.equal('rgb(12, 34, 56)');
+      expect(codeHeader.borderBottomColor).to.equal('rgb(90, 80, 70)');
+      expect(quote.backgroundColor).to.equal('rgb(240, 244, 248)');
+      expect(quote.borderInlineStartWidth).to.equal('6px');
+      expect(quote.borderTopLeftRadius).to.equal('8px');
+      expect(quote.paddingTop).to.equal('10px');
+      expect(quote.paddingInlineStart).to.equal('18px');
+      expect(quote.paddingInlineEnd).to.equal('12px');
+    });
   });
 }

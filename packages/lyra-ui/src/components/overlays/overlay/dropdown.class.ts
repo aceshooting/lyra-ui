@@ -1,5 +1,9 @@
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import {
+  blankNumberConverter,
+  declaredDefaultConverter,
+  optionalLiteralSetConverter,
+} from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import {
   resolveOverlayAccessibleTrigger,
@@ -12,7 +16,7 @@ import type { Placement } from '@floating-ui/dom';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { MenuFocusTarget } from '../../layout/menu/menu-shared.js';
 import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import {
@@ -26,6 +30,8 @@ import { styles } from './dropdown.styles.js';
 export type { PlaceStrategy, PlaceSync };
 
 const menuTag = unsafeStatic(tag('menu'));
+const DROPDOWN_SIZE = requiredSizeConverter;
+const DROPDOWN_SYNC = optionalLiteralSetConverter<PlaceSync>(['width', 'height', 'both']);
 
 export interface LyraDropdownEventMap extends LyraPopoverEventMap {
   'lr-select': CustomEvent<MenuItemSelectDetail>;
@@ -90,14 +96,16 @@ interface ConsumerMenuSnapshot {
  *   popover surface; also honoured by a `top-layer` popup.
  * @cssprop [--lr-overlay-min-inline-size=0px] - Minimum inline size of the popup, inherited from the
  *   popover surface and capped by the available viewport space.
- * @cssprop --lr-overlay-content-padding - Inherited from the popover surface but inert here: the
- *   popup keeps a fixed compact `var(--lr-space-xs)` padding around the menu. Use
- *   `--lr-menu-padding` for menu spacing.
+ * @cssprop --lr-overlay-content-padding - Inherited from the popover surface but inert here: use
+ *   `--lr-dropdown-padding` for popup padding and `--lr-menu-padding` for menu list spacing.
+ * @cssprop [--lr-dropdown-padding=var(--lr-space-xs)] - Inner padding around the contained menu.
  * @cssprop [--lr-menu-padding=var(--lr-space-xs)] - Menu spacing: padding of the contained
- *   `lr-menu` list, inside the popup's fixed compact padding.
+ *   `lr-menu` list, inside the popup's padding.
  * @cssprop --lr-overlay-arrow-size - Retained Lyra arrow-size fallback.
  * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared floating-surface fill,
  *   inherited from the popover surface.
+ * @cssprop [--lr-overlay-color=inherit] - Shared floating-surface text colour, inherited from the
+ *   popover surface.
  * @cssprop [--lr-overlay-border=var(--lr-color-border-subtle)] - Shared floating-surface edge
  *   colour, inherited from the popover surface.
  * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius,
@@ -127,8 +135,20 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   @property({ reflect: true, converter: declaredDefaultConverter('bottom-start') })
   override placement: Placement = 'bottom-start';
 
-  /** Density propagated to directly owned mapped items. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _size: LyraSize = 'm';
+  /** Density propagated to directly owned mapped items.
+   * @default 'm' */
+  @property({ reflect: true, converter: DROPDOWN_SIZE })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = DROPDOWN_SIZE.normalizeReflected(this, 'size', next);
+    if (normalized === this._size) return;
+    const old = this._size;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Keeps the menu open after a selection unless the selected branch closes independently. */
   @property({ type: Boolean, attribute: 'stay-open-on-select', reflect: true })
@@ -150,8 +170,19 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     this.positioningStrategy = next ? 'fixed' : 'absolute';
   }
 
+  private _sync?: PlaceSync;
   /** Copies the trigger's width, height, or both onto the popup. */
-  @property({ reflect: true }) sync?: PlaceSync;
+  @property({ reflect: true, converter: DROPDOWN_SYNC })
+  get sync(): PlaceSync | undefined {
+    return this._sync;
+  }
+  set sync(next: PlaceSync | undefined) {
+    const normalized = DROPDOWN_SYNC.normalizeReflected(this, 'sync', next);
+    if (normalized === this._sync) return;
+    const old = this._sync;
+    this._sync = normalized;
+    this.requestUpdate('sync', old);
+  }
 
   /** Optional element that counts as inside for light-dismiss handling. Property-only. */
   @property({ attribute: false }) containingElement?: HTMLElement;
@@ -411,6 +442,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     return staticHtml`
       <${menuTag}
         part="menu"
+        .strings=${this.strings}
         .dropdownOwner=${this}
         .dropdownContained=${true}
         .dropdownRendersMenuRole=${true}

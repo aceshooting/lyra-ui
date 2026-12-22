@@ -511,6 +511,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly values: LyraPdfFormValues;
   }` where `LyraPdfFormValue = string | boolean | readonly string[]` and
   `LyraPdfFormValues = Readonly<Record<string, LyraPdfFormValue>>`.
+  `PdfSignatureRequestState {
+    readonly page: number;
+    readonly rect: LyraPdfRect;
+    readonly field?: string | undefined;
+    readonly opener: HTMLElement | null;
+    readonly mode: 'annotate' | 'forms';
+    open: boolean;
+  }`
 
 - **`components-viewers-pptx-viewer-pptx-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js`.

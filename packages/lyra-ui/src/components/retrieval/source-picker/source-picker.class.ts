@@ -819,6 +819,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         <lr-file-icon
           part="icon"
           decorative
+          .strings=${this.strings}
           mime-type=${row.entry.mimeType ?? ''}
           name=${row.hasChildren ? nothing : row.entry.name ?? row.entry.label}
         ></lr-file-icon>

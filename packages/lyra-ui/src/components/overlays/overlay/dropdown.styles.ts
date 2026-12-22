@@ -15,7 +15,7 @@ export const styles = css`
     flex-direction: column;
     min-block-size: 0;
     overflow: visible;
-    padding: var(--lr-space-xs);
+    padding: var(--lr-dropdown-padding, var(--lr-space-xs));
   }
   [part~='menu'] {
     display: contents;

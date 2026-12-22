@@ -59,6 +59,9 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 `bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, and `empty`.
 
+**CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
+stacking layer of the floating manager when `placement="floating"`.
+
 ```html
 <header>
   <lr-transfer-manager id="downloads"></lr-transfer-manager>

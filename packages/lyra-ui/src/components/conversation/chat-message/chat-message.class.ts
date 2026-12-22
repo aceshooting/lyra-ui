@@ -10,6 +10,7 @@ import { literalSetConverter, trueDefaultBooleanConverter } from '../../../inter
 import { captureFocusContinuity, activeElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { styles } from './chat-message.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -53,6 +54,21 @@ const STATUS_TEXT_KEY: Record<Exclude<ChatMessageStatus, 'sent'>, string> = {
 const CHAT_MESSAGE_STATUS = literalSetConverter<ChatMessageStatus>(
   ['sending', 'sent', 'failed', 'streaming'],
   'sent',
+);
+
+const CHAT_MESSAGE_ROLE = literalSetConverter<ChatMessageRole>(
+  ['user', 'assistant', 'system'],
+  'assistant',
+);
+
+const CHAT_MESSAGE_ACTIONS_PLACEMENT = literalSetConverter<ChatMessageActionsPlacement>(
+  ['inside', 'outside'],
+  'inside',
+);
+
+const CHAT_MESSAGE_AVATAR_PLACEMENT = literalSetConverter<ChatMessageAvatarPlacement>(
+  ['top', 'start', 'end'],
+  'top',
 );
 
 export interface LyraChatMessageEventMap {
@@ -227,8 +243,23 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     status: { reflect: true, noAccessor: true, converter: CHAT_MESSAGE_STATUS },
   };
 
+  private _messageRole: ChatMessageRole = 'assistant';
+
   /** Who authored the message. Its localized identity directly names the internal article. */
-  @property({ reflect: true, attribute: 'message-role' }) messageRole: ChatMessageRole = 'assistant';
+  @property({ reflect: true, attribute: 'message-role', converter: CHAT_MESSAGE_ROLE })
+  get messageRole(): ChatMessageRole {
+    return this._messageRole;
+  }
+  set messageRole(value: ChatMessageRole) {
+    const normalized = CHAT_MESSAGE_ROLE.normalizeReflected(this, 'message-role', value);
+    if (this.hasUpdated && !this.hasAttribute('message-role')) {
+      this.setAttribute('message-role', normalized);
+    }
+    const old = this._messageRole;
+    if (normalized === old) return;
+    this._messageRole = normalized;
+    this.requestUpdate('messageRole', old);
+  }
 
   /** Optional stable application-defined identifier for this message. Included in `lr-message-retry`
    *  detail when set. */
@@ -247,11 +278,26 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   /** Shows the built-in collapse/expand toggle in the header. */
   @property({ type: Boolean, reflect: true }) collapsible = false;
 
+  private _collapsed = false;
+  private readonly collapsedGuard = new VetoWriteGuard();
+  private lifecycleGeneration = 0;
+
   /** Whether the message body is currently hidden. Effective whenever set,
    *  independent of `collapsible` — `collapsible` only controls whether the
    *  built-in toggle button is rendered, mirroring `lr-widget`'s identical
    *  `collapsible`/`collapsed` pair. */
-  @property({ type: Boolean, reflect: true }) collapsed = false;
+  @property({ type: Boolean, reflect: true })
+  get collapsed(): boolean {
+    return this._collapsed;
+  }
+  set collapsed(value: boolean) {
+    markVetoGuardWrite(this.collapsedGuard);
+    const normalized = Boolean(value);
+    const old = this._collapsed;
+    if (normalized === old) return;
+    this._collapsed = normalized;
+    this.requestUpdate('collapsed', old);
+  }
 
   /** Where the `attachments` slot renders relative to the message body.
    *  `'after'` (the default) keeps attachments after the body. `'before'`
@@ -261,15 +307,43 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   @property({ attribute: 'attachments-placement' })
   attachmentsPlacement: ChatMessageAttachmentsPlacement = 'after';
 
+  private _actionsPlacement: ChatMessageActionsPlacement = 'inside';
+
   /** Where the actions row renders relative to the bubble. */
-  @property({ reflect: true, attribute: 'actions-placement' })
-  actionsPlacement: ChatMessageActionsPlacement = 'inside';
+  @property({ reflect: true, attribute: 'actions-placement', converter: CHAT_MESSAGE_ACTIONS_PLACEMENT })
+  get actionsPlacement(): ChatMessageActionsPlacement {
+    return this._actionsPlacement;
+  }
+  set actionsPlacement(value: ChatMessageActionsPlacement) {
+    const normalized = CHAT_MESSAGE_ACTIONS_PLACEMENT.normalizeReflected(this, 'actions-placement', value);
+    if (this.hasUpdated && !this.hasAttribute('actions-placement')) {
+      this.setAttribute('actions-placement', normalized);
+    }
+    const old = this._actionsPlacement;
+    if (normalized === old) return;
+    this._actionsPlacement = normalized;
+    this.requestUpdate('actionsPlacement', old);
+  }
+
+  private _avatarPlacement: ChatMessageAvatarPlacement = 'top';
 
   /** Where the `avatar` slot renders. `'top'` (the default) keeps it in the header row above the
    *  body; `'start'`/`'end'` lay it beside the body at the inline start/end, mirroring under RTL.
    *  Any other value behaves as `'top'`. */
-  @property({ reflect: true, attribute: 'avatar-placement' })
-  avatarPlacement: ChatMessageAvatarPlacement = 'top';
+  @property({ reflect: true, attribute: 'avatar-placement', converter: CHAT_MESSAGE_AVATAR_PLACEMENT })
+  get avatarPlacement(): ChatMessageAvatarPlacement {
+    return this._avatarPlacement;
+  }
+  set avatarPlacement(value: ChatMessageAvatarPlacement) {
+    const normalized = CHAT_MESSAGE_AVATAR_PLACEMENT.normalizeReflected(this, 'avatar-placement', value);
+    if (this.hasUpdated && !this.hasAttribute('avatar-placement')) {
+      this.setAttribute('avatar-placement', normalized);
+    }
+    const old = this._avatarPlacement;
+    if (normalized === old) return;
+    this._avatarPlacement = normalized;
+    this.requestUpdate('avatarPlacement', old);
+  }
 
   /** Whether status transitions are announced through the shared live region (the failure and
    *  streaming-complete announcements described above). `announce-status="false"` silences both
@@ -304,6 +378,13 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
    *  `true` by the time `updated()` first runs, so it can't serve. */
   private isMounting = true;
   private statusAtDisconnect?: ChatMessageStatus;
+
+  constructor() {
+    super();
+    this.requestUpdate('messageRole', undefined);
+    this.requestUpdate('actionsPlacement', undefined);
+    this.requestUpdate('avatarPlacement', undefined);
+  }
 
   /** Delivery/generation state. Drives the footer's status dot/text and,
    *  for `"failed"`, the bubble's danger treatment and the built-in retry
@@ -363,9 +444,15 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.lifecycleGeneration += 1;
     this.statusAtDisconnect = this.status;
     this.isMounting = true;
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    this.lifecycleGeneration += 1;
+    super.adoptedCallback();
   }
 
   /** Whether focus is in one of the host's `slot="failure"` children. Slotting doesn't move an
@@ -405,12 +492,24 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   }
 
   private toggleCollapsed = (): void => {
+    if (!this.isConnected || !this.collapsible) return;
+    const owner = this.ownerDocument;
+    const generation = this.lifecycleGeneration;
     const detail = { expanded: this.collapsed } as const;
     requestThenCommit({
       requestDetail: detail,
       emitRequest: (requestDetail, init: { cancelable: true }) =>
         this.emit('lr-toggle-request', requestDetail, init),
+      guard: this.collapsedGuard,
       commit: () => {
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.collapsible
+        ) {
+          return;
+        }
         this.collapsed = !detail.expanded;
         this.emit('lr-toggle', detail);
       },

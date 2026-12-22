@@ -75,6 +75,12 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   run only when their language is requested; concrete `languages` entries win on duplicate keys
 - `withoutLineNumbers: boolean = false` (attribute `without-line-numbers`, reflected) — omits the
   `gutter` part, which otherwise renders one row per `\n`-separated line.
+- `diagnostics: readonly CodeEditorDiagnostic[] = []` (property only) — line-scoped diagnostics
+  (`{ line: number, severity: 'error' | 'warning' | 'info', message: string }`, 1-based `line`)
+  rendered as gutter severity markers (distinct shapes for error, warning, and info under both
+  standard and `forced-colors` palettes) and an accessible list (`part="diagnostics"`) wired into
+  the textarea's `aria-describedby`. Entries with invalid lines, unsupported severities, or blank
+  messages are ignored.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width
   shared by the native textarea and text measurement. Explicit property/attribute assignment wins
   over `--lr-code-editor-tab-size`; otherwise the token controls the rendered tab width. Sanitized
@@ -146,7 +152,11 @@ the internal textarea; native payload such as `InputEvent.inputType` and
 **CSS parts:** `form-control`, `label` / `form-control-label` (both tokens sit on the same `<label>`
 element — `label` is the historical name, `form-control-label` the one every other form component
 in this family uses), `editor` (the bordered frame and the single scroll viewport), `gutter` (line
-numbers, `aria-hidden`, omitted while `withoutLineNumbers`), `textarea`, `hint`, `error`.
+numbers, `aria-hidden`, omitted while `withoutLineNumbers`), `diagnostic-marker` /
+`diagnostic-marker-error` / `diagnostic-marker-warning` / `diagnostic-marker-info` (gutter
+markers), `diagnostics` / `diagnostic` / `diagnostic-error` / `diagnostic-warning` /
+`diagnostic-info` / `diagnostic-line` / `diagnostic-message` (accessible diagnostic list),
+`textarea`, `hint`, `error`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
 that label element — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not

@@ -8,6 +8,9 @@ export interface HistogramBucket {
   count: number;
 }
 
+/** Which boundary each interior histogram interval includes: `'left'` is `[lo, hi)`, `'right'` is `(lo, hi]`. */
+export type LyraHistogramBinClosure = 'left' | 'right';
+
 const MAX_HISTOGRAM_BINS = 1_000;
 const LEFT_TO_RIGHT_ISOLATE = '\u2066';
 const POP_DIRECTIONAL_ISOLATE = '\u2069';
@@ -49,9 +52,11 @@ export function binValues(
   values: readonly number[],
   binCount: number,
   locale?: string,
+  closure: LyraHistogramBinClosure = 'left',
 ): HistogramBucket[] {
+  if (!Array.isArray(values)) return [];
   const finite = values.filter(Number.isFinite);
-  return histogramBucketsInDomain(finite, normalizeHistogramBinCount(binCount), histogramDomain(finite), locale);
+  return histogramBucketsInDomain(finite, normalizeHistogramBinCount(binCount), histogramDomain(finite), locale, closure);
 }
 
 export function histogramDomain(finite: readonly number[]): readonly [number, number] {
@@ -64,8 +69,23 @@ export function histogramDomain(finite: readonly number[]): readonly [number, nu
   return [lo, hi];
 }
 
-export function histogramBucketIndex(value: number, lo: number, hi: number, bins: number): number {
+export function histogramBucketIndex(
+  value: number, lo: number, hi: number, bins: number, closure: LyraHistogramBinClosure = 'left',
+): number {
   if (lo === hi) return 0;
+  if (closure === 'right') {
+    const estimate = Math.min(bins - 1, Math.max(0, Math.ceil(finiteRatio(value, lo, hi) * bins) - 1));
+    if ((estimate === 0 || finiteInterpolate(lo, hi, estimate / bins) < value) &&
+        value <= finiteInterpolate(lo, hi, (estimate + 1) / bins)) return estimate;
+    let left = 0;
+    let right = bins - 1;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (value <= finiteInterpolate(lo, hi, (middle + 1) / bins)) right = middle;
+      else left = middle + 1;
+    }
+    return left;
+  }
   const estimate = Math.min(bins - 1, Math.max(0, Math.floor(finiteRatio(value, lo, hi) * bins)));
   // Rounded interpolation can put an exact edge on the other side of the ratio estimate.
   if (finiteInterpolate(lo, hi, estimate / bins) <= value &&
@@ -81,7 +101,11 @@ export function histogramBucketIndex(value: number, lo: number, hi: number, bins
 }
 
 export function histogramBucketsInDomain(
-  finite: readonly number[], bins: number, [lo, hi]: readonly [number, number], locale?: string,
+  finite: readonly number[],
+  bins: number,
+  [lo, hi]: readonly [number, number],
+  locale?: string,
+  closure: LyraHistogramBinClosure = 'left',
 ): HistogramBucket[] {
   if (!finite.length || bins <= 0) return [];
   const constant = hi === lo;
@@ -121,7 +145,7 @@ export function histogramBucketsInDomain(
   });
 
   for (const v of finite) {
-    buckets[histogramBucketIndex(v, lo, hi, bins)]!.count++;
+    buckets[histogramBucketIndex(v, lo, hi, bins, closure)]!.count++;
   }
   return buckets;
 }

@@ -927,6 +927,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         ${showProgress
           ? html`<lr-progress-bar
               part="item-progress"
+              .strings=${this.strings}
               .value=${item.progress ?? 0}
               ?indeterminate=${indeterminate}
               aria-label=${this.localize(

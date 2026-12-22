@@ -207,17 +207,18 @@ describe('lr-mention-popover admission, focus transfer and teardown boundaries',
     expect(closes).to.equal(0);
   });
 
-  it('removes the caret point when the anchor switches from a text control to an element', async () => {
+  it('anchors via a virtual caret without appending body nodes and switches cleanly to an element anchor', async () => {
     const { viewer, input } = await popover();
     const caretPoints = () => [...input.ownerDocument.body.children]
       .filter((child) => child instanceof HTMLDivElement && child.style.pointerEvents === 'none' && child.style.position === 'fixed').length;
-    expect(caretPoints()).to.equal(1);
+    expect(caretPoints()).to.equal(0);
     const button = document.createElement('button');
     button.textContent = 'Anchor';
     input.after(button);
     viewer.anchor = button;
     await viewer.updateComplete;
     expect(caretPoints()).to.equal(0);
+    expect(viewer.open).to.equal(true);
   });
 
   it('announces no position while every visible suggestion is disabled', async () => {

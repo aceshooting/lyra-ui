@@ -1,5 +1,8 @@
 import { twoFrames } from '../../../../test/frames.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-pdf-viewer.js';
 import '../../lr-virtual-list.js';
 import '../../lr-page-rail.js';
@@ -624,4 +627,228 @@ it('keeps a style for a font that no item in the same chunk uses', async () => {
   } finally {
     restore();
   }
+});
+
+describe('reflected attribute normalization, safe CMap/font URLs, RTL layers, forced colors, and PDF links', () => {
+  it('normalizes invalid and removed fit, toolbar, and annotation-tool attributes back to defaults', async () => {
+    const el = await fixture<LyraPdfViewer>(
+      html`<lr-pdf-viewer fit="width" toolbar="compact" annotation-tool="ink"></lr-pdf-viewer>`,
+    );
+    el.removeAttribute('fit');
+    el.removeAttribute('toolbar');
+    el.removeAttribute('annotation-tool');
+    await el.updateComplete;
+    expect([el.fit, el.toolbar, el.annotationTool]).to.deep.equal(['none', 'standard', 'select']);
+
+    el.setAttribute('fit', 'bogus');
+    el.setAttribute('toolbar', 'bogus');
+    el.setAttribute('annotation-tool', 'bogus');
+    await el.updateComplete;
+    expect([el.fit, el.getAttribute('fit')]).to.deep.equal(['none', 'none']);
+    expect([el.toolbar, el.getAttribute('toolbar')]).to.deep.equal(['standard', 'standard']);
+    expect([el.annotationTool, el.getAttribute('annotation-tool')]).to.deep.equal(['select', 'select']);
+  });
+
+  it('forwards validated cMapUrl and standardFontDataUrl to getDocument and omits them when unset or unsafe', async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const installRecordingLoader = (el: LyraPdfViewer) => {
+      const doc = fakeDocument(1);
+      (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () =>
+        Promise.resolve({
+          getDocument: (options: Record<string, unknown>) => {
+            calls.push(options);
+            return { promise: Promise.resolve(doc) };
+          },
+          GlobalWorkerOptions: { workerSrc: '' },
+          TextLayer: class { async render(): Promise<void> {} cancel(): void {} },
+        });
+    };
+    const restore = stubFetch();
+    try {
+      const bare = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+      installRecordingLoader(bare);
+      bare.src = 'https://example.test/unset.pdf';
+      await waitFor(bare, '[part="toolbar"]');
+      expect(Object.keys(calls[0]!).sort()).to.deep.equal(['data']);
+
+      const configured = await fixture<LyraPdfViewer>(html`
+        <lr-pdf-viewer
+          c-map-url="https://cdn.example.test/cmaps/"
+          standard-font-data-url="https://cdn.example.test/standard_fonts/"
+        ></lr-pdf-viewer>
+      `);
+      installRecordingLoader(configured);
+      configured.src = 'https://example.test/cjk.pdf';
+      await waitFor(configured, '[part="toolbar"]');
+      expect(calls[1]!['cMapUrl']).to.equal('https://cdn.example.test/cmaps/');
+      expect(calls[1]!['cMapPacked']).to.equal(true);
+      expect(calls[1]!['standardFontDataUrl']).to.equal('https://cdn.example.test/standard_fonts/');
+
+      const unsafe = await fixture<LyraPdfViewer>(html`
+        <lr-pdf-viewer
+          c-map-url="javascript:alert(1)"
+          standard-font-data-url="file:///etc/passwd"
+        ></lr-pdf-viewer>
+      `);
+      installRecordingLoader(unsafe);
+      unsafe.src = 'https://example.test/unsafe.pdf';
+      await waitFor(unsafe, '[part="toolbar"]');
+      expect(Object.keys(calls[2]!).sort()).to.deep.equal(['data']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('routes external PDF Link annotations through cancelable lr-link-activate and ignores unsafe URLs', async () => {
+    const page = {
+      ...fakePage(1),
+      getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({
+        width: 200 * scale,
+        height: 300 * scale,
+        scale,
+        transform: [scale, 0, 0, -scale, 0, 300 * scale],
+      }),
+      getAnnotations: async () => [
+        { subtype: 'Link', url: 'https://example.org/spec', rect: [20, 200, 120, 240], title: 'Specification' },
+        { subtype: 'Link', url: 'javascript:alert(1)', rect: [20, 140, 120, 180] },
+      ],
+    };
+    const doc = { numPages: 1, getPage: () => Promise.resolve(page) };
+    const opened: Array<[unknown, unknown, unknown]> = [];
+    const originalOpen = window.open;
+    window.open = ((url?: string | URL, target?: string, features?: string) => {
+      opened.push([url, target, features]);
+      return null;
+    }) as typeof window.open;
+    const restore = stubFetch();
+    try {
+      const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+      (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () =>
+        Promise.resolve({
+          getDocument: () => ({ promise: Promise.resolve(doc) }),
+          GlobalWorkerOptions: { workerSrc: '' },
+          TextLayer: class { async render(): Promise<void> {} cancel(): void {} },
+        });
+      el.src = 'https://example.test/links.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const rowsRoot = () => el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+      await waitUntil(() => rowsRoot().querySelectorAll('[part="pdf-link"]').length === 1);
+      const linkBtn = rowsRoot().querySelector<HTMLButtonElement>('[part="pdf-link"]')!;
+      expect(linkBtn.getAttribute('aria-label')).to.equal('Specification');
+
+      const seen: string[] = [];
+      el.addEventListener('lr-link-activate', (event) => { seen.push(event.detail.href); });
+      linkBtn.click();
+      linkBtn.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+      linkBtn.focus();
+      await sendKeys({ press: 'Enter' });
+      expect(seen).to.deep.equal([
+        'https://example.org/spec',
+        'https://example.org/spec',
+        'https://example.org/spec',
+      ]);
+      expect(opened.length).to.equal(0);
+
+      el.links = 'native';
+      await el.updateComplete;
+      el.addEventListener('lr-link-activate', (event) => { event.preventDefault(); }, { once: true });
+      linkBtn.click();
+      expect(opened.length).to.equal(0);
+      linkBtn.click();
+      expect(opened).to.deep.equal([['https://example.org/spec', '_blank', 'noopener,noreferrer']]);
+
+      el.links = 'off';
+      await el.updateComplete;
+      await waitUntil(() => rowsRoot().querySelectorAll('[part="pdf-link"]').length === 0);
+      expect(rowsRoot().querySelectorAll('[part="pdf-link"]').length).to.equal(0);
+    } finally {
+      window.open = originalOpen;
+      restore();
+    }
+  });
+
+  it('aligns annotation, form, and link layers with the canvas under dir="rtl"', async () => {
+    const page = {
+      ...fakePage(1),
+      getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({
+        width: 200 * scale,
+        height: 300 * scale,
+        scale,
+        transform: [scale, 0, 0, -scale, 0, 300 * scale],
+      }),
+      getAnnotations: async () => [
+        { subtype: 'Link', url: 'https://example.org/rtl', rect: [10, 10, 80, 40] },
+        { id: 'w1', annotationType: 20, subtype: 'Widget', fieldType: 'Tx', fieldName: 'note', rect: [10, 60, 120, 90] },
+      ],
+    };
+    const doc = { numPages: 1, getPage: () => Promise.resolve(page) };
+    const restore = stubFetch();
+    try {
+      const el = await fixture<LyraPdfViewer>(html`
+        <lr-pdf-viewer
+          dir="rtl"
+          annotate
+          forms
+          annotation-tool="ink"
+          style="width: 480px"
+          .annotations=${[{ id: 'a1', kind: 'rect', page: 1, rect: [10, 10, 80, 80] }]}
+        ></lr-pdf-viewer>
+      `);
+      (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () =>
+        Promise.resolve({
+          getDocument: () => ({ promise: Promise.resolve(doc) }),
+          GlobalWorkerOptions: { workerSrc: '' },
+          TextLayer: class { async render(): Promise<void> {} cancel(): void {} },
+        });
+      el.src = 'https://example.test/rtl-layers.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const rowsRoot = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+      await waitUntil(() =>
+        rowsRoot.querySelector('[part="annotation-layer"]') !== null
+        && rowsRoot.querySelector('[part="annotation-targets"]') !== null
+        && rowsRoot.querySelector('[part="annotation-surface"]') !== null
+        && rowsRoot.querySelector('[part="form-layer"]') !== null
+        && rowsRoot.querySelector('[part="link-layer"]') !== null, undefined, { timeout: 5000 });
+      const canvasRect = rowsRoot.querySelector<HTMLCanvasElement>('[part="page-canvas"]')!.getBoundingClientRect();
+      for (const part of ['annotation-layer', 'annotation-targets', 'annotation-surface', 'form-layer', 'link-layer']) {
+        const layerRect = rowsRoot.querySelector<HTMLElement>(`[part="${part}"]`)!.getBoundingClientRect();
+        expect(Math.abs(layerRect.left - canvasRect.left), part).to.be.below(1);
+        expect(Math.abs(layerRect.right - canvasRect.right), part).to.be.below(1);
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps search matches outlined and pressed annotation tools highlighted under forced-colors: active', async () => {
+    const restore = stubFetch();
+    await setForcedColors('active');
+    try {
+      const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate></lr-pdf-viewer>`);
+      installFakeLoader(el, fakeDocumentWithText(['alpha beta alpha']));
+      el.src = 'https://example.test/forced.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      expect(await el.search('alpha')).to.be.greaterThan(0);
+      await el.updateComplete;
+      const rowsRoot = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+      await waitUntil(() => rowsRoot.querySelector('[part~="search-match-active"]') !== null);
+      const activeMatch = rowsRoot.querySelector<HTMLElement>('[part~="search-match-active"]')!;
+      const matchStyle = getComputedStyle(activeMatch);
+      expect(matchStyle.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+      expect(matchStyle.outlineStyle).to.equal('solid');
+
+      const pressed = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="annotation-tool-pressed"]')!;
+      const restBg = getComputedStyle(pressed).backgroundColor;
+      const restFg = getComputedStyle(pressed).color;
+      expect(restBg).to.not.equal(restFg);
+      const rect = pressed.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      expect(getComputedStyle(pressed).backgroundColor).to.equal(restBg);
+      expect(getComputedStyle(pressed).color).to.equal(restFg);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+      restore();
+    }
+  });
 });

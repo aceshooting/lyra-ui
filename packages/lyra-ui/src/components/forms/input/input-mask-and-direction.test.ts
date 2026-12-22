@@ -1,0 +1,174 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import '../../lr-input.js';
+import '../../lr-duration-input.js';
+import type { LyraInput } from './input.class.js';
+import type { LyraDurationInput } from './duration-input.class.js';
+
+describe('lr-input formatting hooks, direction, hint display, and live disabled guards', () => {
+  it('formats display text via mask while keeping canonical value and FormData unmasked', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-input name="phone" label="Phone" mask="(999) 999-9999"></lr-input>
+      </form>
+    `);
+    const el = form.querySelector('lr-input') as LyraInput;
+    await el.updateComplete;
+    const native = el.input!;
+
+    native.value = '4155551234';
+    native.setSelectionRange(10, 10);
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText' }));
+    await el.updateComplete;
+
+    expect(el.value).to.equal('4155551234');
+    expect(native.value).to.equal('(415) 555-1234');
+    expect(new FormData(form).get('phone')).to.equal('4155551234');
+  });
+
+  it('preserves caret position when editing mid-string under a mask and handles backspace without trapping', async () => {
+    const el = await fixture<LyraInput>(html`
+      <lr-input label="Phone" mask="(999) 999-9999" value="4155551234"></lr-input>
+    `);
+    await el.updateComplete;
+    const native = el.input!;
+    expect(native.value).to.equal('(415) 555-1234');
+
+    // Insert '9' right after '4' -> "(4915) 555-1234" -> canonical "4915555123" -> "(491) 555-5123"
+    native.value = '(4915) 555-1234';
+    native.setSelectionRange(3, 3);
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText' }));
+    await el.updateComplete;
+
+    expect(el.value).to.equal('4915555123');
+    expect(native.value).to.equal('(491) 555-5123');
+    expect(native.selectionStart).to.equal(3);
+
+    // Backspace from "(415) 5" to "(415) " drops trailing literals instead of re-adding ") "
+    el.value = '4155';
+    await el.updateComplete;
+    expect(native.value).to.equal('(415) 5');
+
+    native.value = '(415) ';
+    native.setSelectionRange(6, 6);
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'deleteContentBackward' }));
+    await el.updateComplete;
+
+    expect(el.value).to.equal('415');
+    expect(native.value).to.equal('(415');
+    expect(native.selectionStart).to.equal(4);
+  });
+
+  it('supports formatValue and parseValue adapters and fails safely if a callback throws', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Code"></lr-input>`);
+    el.formatValue = (v: string) => v.toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
+    el.parseValue = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+    await el.updateComplete;
+
+    const native = el.input!;
+    native.value = 'ab12cd34';
+    native.setSelectionRange(8, 8);
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText' }));
+    await el.updateComplete;
+
+    expect(el.value).to.equal('ab12cd34');
+    expect(native.value).to.equal('AB12 CD34');
+
+    el.formatValue = () => { throw new Error('boom'); };
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(native.value).to.equal('ab12cd34');
+  });
+
+  it('applies input-dir, --lr-input-text-align, hint-display="hidden", and --lr-keypad-key-min-size', async () => {
+    const el = await fixture<LyraInput>(html`
+      <div dir="rtl">
+        <lr-input
+          label="Token"
+          hint="Enter token"
+          hint-display="hidden"
+          input-dir="ltr"
+          keypad
+          value="abc"
+          style="--lr-input-text-align: center; --lr-keypad-key-min-size: 40px;"
+        ></lr-input>
+      </div>
+    `);
+    const inputEl = el.querySelector('lr-input') as LyraInput;
+    await inputEl.updateComplete;
+    const native = inputEl.input!;
+    const hint = inputEl.shadowRoot!.querySelector<HTMLElement>('[part~="hint"]')!;
+    const key = inputEl.shadowRoot!.querySelector<HTMLElement>('[part="keypad-key"]')!;
+
+    expect(native.getAttribute('dir')).to.equal('ltr');
+    expect(getComputedStyle(native).direction).to.equal('ltr');
+    expect(getComputedStyle(native).textAlign).to.equal('center');
+    expect(hint.getBoundingClientRect().width).to.be.at.most(1);
+    expect(native.getAttribute('aria-describedby')).to.include(hint.id);
+    expect(getComputedStyle(key).minInlineSize).to.equal('40px');
+    expect(getComputedStyle(key).minBlockSize).to.equal('40px');
+
+    inputEl.inputDir = 'plaintext';
+    await inputEl.updateComplete;
+    expect(native.getAttribute('dir')).to.equal('auto');
+    expect(getComputedStyle(native).unicodeBidi).to.equal('plaintext');
+  });
+
+  it('blocks same-task native input, change, and focus when fieldset disables or readonly is set', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset>
+        <lr-input label="Name" value="initial"></lr-input>
+        <lr-duration-input label="Elapsed" value="90"></lr-duration-input>
+      </fieldset>
+    `);
+    const textInput = fieldset.querySelector('lr-input') as LyraInput;
+    const durationInput = fieldset.querySelector('lr-duration-input') as LyraDurationInput;
+    await Promise.all([textInput.updateComplete, durationInput.updateComplete]);
+
+    let textEvents = 0;
+    let durationEvents = 0;
+    for (const ev of ['input', 'change', 'focus', 'lr-input', 'lr-change']) {
+      textInput.addEventListener(ev, () => { textEvents += 1; });
+      durationInput.addEventListener(ev, () => { durationEvents += 1; });
+    }
+
+    // Disable fieldset synchronously without awaiting render
+    fieldset.disabled = true;
+    const nativeText = textInput.input!;
+    nativeText.value = 'mutated';
+    nativeText.dispatchEvent(new FocusEvent('focus', { bubbles: false, composed: false }));
+    nativeText.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    nativeText.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const nativeDur = durationInput.input!;
+    nativeDur.value = '9:99';
+    nativeDur.dispatchEvent(new FocusEvent('focus', { bubbles: false, composed: false }));
+    nativeDur.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    nativeDur.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(textEvents).to.equal(0);
+    expect(textInput.value).to.equal('initial');
+    expect(nativeText.value).to.equal('initial');
+
+    expect(durationEvents).to.equal(0);
+    expect(durationInput.value).to.equal(90);
+    expect(nativeDur.value).to.equal('1:30');
+
+    // Re-enable and verify readonly blocks input/change synchronously too
+    fieldset.disabled = false;
+    textInput.readonly = true;
+    durationInput.readonly = true;
+    nativeText.value = 'ro-edit';
+    nativeText.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    nativeText.dispatchEvent(new Event('change', { bubbles: true }));
+    nativeDur.value = '2:00';
+    nativeDur.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    nativeDur.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(textEvents).to.equal(0);
+    expect(textInput.value).to.equal('initial');
+    expect(nativeText.value).to.equal('initial');
+    expect(durationEvents).to.equal(0);
+    expect(durationInput.value).to.equal(90);
+    expect(nativeDur.value).to.equal('1:30');
+  });
+});

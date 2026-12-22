@@ -100,7 +100,7 @@ function resolveChartJsModule(value: unknown): ChartJsModule {
   );
 }
 
-const corePeer = createOptionalPeerLoader({
+const corePeer = /* @__PURE__ */ createOptionalPeerLoader({
   load: () => import('chart.js'),
   isCapability: isChartJsModule,
   cache: 'generation',

@@ -546,3 +546,27 @@ it('announces once after unhiding an indicator that mounted hidden, via update o
   await second.updateComplete;
   expect(sinkTexts('polite').filter((text) => text === 'Thinking…')).to.deep.equal(['Thinking…']);
 });
+
+it('normalizes invalid or removed reflected shape, size, and label-placement attributes', async () => {
+  const el = await fixture<LyraTypingIndicator>(html`
+    <lr-typing-indicator shape="bogus" size="bogus" label-placement="bogus"></lr-typing-indicator>
+  `);
+  expect(el.shape).to.equal('dots');
+  expect(el.getAttribute('shape')).to.equal('dots');
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  expect(el.labelPlacement).to.equal('none');
+  expect(el.getAttribute('label-placement')).to.equal('none');
+
+  el.shape = 'pulse';
+  el.size = 'l';
+  el.labelPlacement = 'after';
+  await el.updateComplete;
+  el.removeAttribute('shape');
+  el.removeAttribute('size');
+  el.removeAttribute('label-placement');
+  await el.updateComplete;
+  expect(el.shape).to.equal('dots');
+  expect(el.size).to.equal('m');
+  expect(el.labelPlacement).to.equal('none');
+});

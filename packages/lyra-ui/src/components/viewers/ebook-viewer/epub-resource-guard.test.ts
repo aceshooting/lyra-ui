@@ -148,4 +148,17 @@ describe('EPUB resource guard media types', () => {
     await assertEpubArchiveWithinLimits(await build(5), 10, 100_000, { maxXmlNodes: 30 });
     await expectResourceLimit(async () => assertEpubArchiveWithinLimits(await build(100), 10, 100_000, { maxXmlNodes: 30 }));
   });
+
+  it('rejects malformed UTF-8 bytes in container and package metadata', async () => {
+    const badContainer = new JSZip();
+    badContainer.file('META-INF/container.xml', new Uint8Array([0x3c, 0xff, 0xfe, 0x3e]));
+    await expectResourceLimit(async () =>
+      assertEpubArchiveWithinLimits(await badContainer.generateAsync({ type: 'arraybuffer' }), 10, 100_000));
+
+    const badOpf = new JSZip();
+    badOpf.file('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>');
+    badOpf.file('book.opf', new Uint8Array([0x3c, 0xff, 0xfe, 0x3e]));
+    await expectResourceLimit(async () =>
+      assertEpubArchiveWithinLimits(await badOpf.generateAsync({ type: 'arraybuffer' }), 10, 100_000));
+  });
 });

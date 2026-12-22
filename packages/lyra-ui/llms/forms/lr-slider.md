@@ -253,8 +253,9 @@ than overriding this runtime value. `--lr-slider-track-bg` (default `var(--lr-co
 hover ring), plus `--lr-slider-thumb-border-width` (default `var(--lr-border-width-medium)`) and
 `--lr-slider-thumb-shadow` (default `var(--lr-shadow-s)`; the hover and active rings are appended to
 it, so flatten it with `0 0 transparent`, not `none`). The `value` readout takes
-`--lr-slider-value-color` (default `var(--lr-color-text-quiet)`) and `--lr-slider-value-font-family`
-(default `inherit`). Everything else is shared tokens —
+`--lr-slider-value-color` (default `var(--lr-color-text-quiet)`), `--lr-slider-value-font-family`
+(default `inherit`), and `--lr-slider-value-white-space` (default `normal`; set `nowrap` to keep
+formatted readouts on a single line). Everything else is shared tokens —
 `--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow-s`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 

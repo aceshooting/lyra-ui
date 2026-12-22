@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktīva lietotne',
   mcpAppUnavailable: 'Neizdevās ielādēt šo interaktīvo lietotni.',
   mcpAppLoading: 'Ielādē interaktīvo lietotni…',
-  taskListLabel: 'Uzdevumi',
   taskListCompletedOfTotal: 'Pabeigti {completed} no {total}',
   taskListStepStartedAnnounce: 'Solis sākts: {label}',
   taskListStepCompletedAnnounce: 'Solis pabeigts: {label}',

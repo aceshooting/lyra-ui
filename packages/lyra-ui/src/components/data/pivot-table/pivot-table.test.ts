@@ -421,3 +421,13 @@ it('treats non-array collections as empty and keeps only well-formed fields and 
     .to.deep.equal(['Sum of revenue', 'Sum of revenue', 'Sum of revenue']);
   expect(cells(rowByLabel(el, 'North'))).to.deep.equal(['15.5', '20', '35.5']);
 });
+
+it('contains native input events from the builder aggregation select inside the shadow root', async () => {
+  const el = await pivot(html`<lr-pivot-table with-builder .fields=${fields} .rows=${['region']}
+    .measures=${[sum]} .data=${sales()}></lr-pivot-table>`);
+  const select = root(el).querySelector<HTMLSelectElement>('select[part="aggregation"]')!;
+  let leaked = 0;
+  el.addEventListener('input', () => { leaked += 1; });
+  select.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  expect(leaked).to.equal(0);
+});

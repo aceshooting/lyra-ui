@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Διαδραστική εφαρμογή',
   mcpAppUnavailable: 'Δεν ήταν δυνατή η φόρτωση αυτής της διαδραστικής εφαρμογής.',
   mcpAppLoading: 'Φόρτωση διαδραστικής εφαρμογής…',
-  taskListLabel: 'Εργασίες',
   taskListCompletedOfTotal: 'Ολοκληρώθηκαν {completed} από {total}',
   taskListStepStartedAnnounce: 'Το βήμα ξεκίνησε: {label}',
   taskListStepCompletedAnnounce: 'Το βήμα ολοκληρώθηκε: {label}',

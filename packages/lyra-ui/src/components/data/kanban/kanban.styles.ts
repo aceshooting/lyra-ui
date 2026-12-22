@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsHoverOutline } from '../../../internal/forced-colors.styles.js';
 import { focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { blockHost, noticeText, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -135,6 +136,7 @@ export const styles = css`
   }
   [part~='card-disabled'] {
     cursor: default;
+    opacity: var(--lr-opacity-disabled);
   }
   [part='content'] {
     display: flex;
@@ -168,7 +170,13 @@ export const styles = css`
       grid-template-rows: none;
     }
   }
+  ${forcedColorsHoverOutline("[part~='card']:where(:not([part~='card-disabled'])):where(:not([data-grabbed]))")}
   @media (forced-colors: active) {
+    [part~='card-disabled'] {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
     [part~='card'][data-grabbed] {
       border-color: Highlight;
       border-width: var(--lr-focus-ring-width);

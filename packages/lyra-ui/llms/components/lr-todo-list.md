@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 11 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 11 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -31,6 +31,8 @@ Import the item type from the registration entry or the package root.
 
 **CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `done` (the completed marker), `empty`, `limit`.
 Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) and sets `data-done` when completed for styling.
+
+**CSS custom properties:** `--lr-todo-list-bg` (`transparent`), `--lr-todo-list-border` (`none`), `--lr-todo-list-radius` (`0`), `--lr-todo-list-padding` (`0`), `--lr-todo-list-summary-padding` (`var(--lr-space-xs)`), `--lr-todo-list-summary-color` (`inherit`), `--lr-todo-list-summary-hover-bg` (`var(--lr-color-neutral-fill-quiet)`), `--lr-todo-list-summary-active-bg`, `--lr-todo-list-list-gap` (`0`), `--lr-todo-list-list-padding` (`0`), `--lr-todo-list-action-padding` (`var(--lr-space-xs)`), `--lr-todo-list-action-radius` (`0`), `--lr-todo-list-action-hover-bg` (`var(--lr-color-neutral-fill-quiet)`), `--lr-todo-list-action-active-bg`, `--lr-todo-list-severity-padding` (`0`), `--lr-todo-list-severity-radius` (`0`), `--lr-todo-list-urgent-bg` (`var(--lr-color-danger-fill-quiet)`), `--lr-todo-list-urgent-color` (`var(--lr-color-danger-on-quiet)`), `--lr-todo-list-normal-bg` (`transparent`), `--lr-todo-list-normal-color` (`inherit`), `--lr-todo-list-info-bg` (`transparent`), `--lr-todo-list-info-color` (`inherit`).
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
 `items` as a JavaScript array. Each item has required `text`, optional decorative built-in icon name

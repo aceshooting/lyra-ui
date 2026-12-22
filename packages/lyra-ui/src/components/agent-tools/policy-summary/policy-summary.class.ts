@@ -201,7 +201,7 @@ export class LyraPolicySummary extends LyraElement {
         </div>
         <div part="explanation" data-state=${decision.state}>${decision.explanation}</div>
         ${decision.detail
-          ? html`<lr-details part="detail" summary=${this.localize('policySummaryDetailLabel')}
+          ? html`<lr-details part="detail" .strings=${this.strings} summary=${this.localize('policySummaryDetailLabel')}
               @lr-toggle=${stopChildEvent}
               @lr-show=${stopChildEvent}
               @lr-after-show=${stopChildEvent}

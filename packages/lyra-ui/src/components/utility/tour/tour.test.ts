@@ -1,6 +1,8 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-tour.js';
 import type { LyraTour, LyraTourStep } from '../../lr-tour.js';
 import '../../lr-dialog.js';
@@ -872,5 +874,35 @@ describe('lr-tour', () => {
       clicked,
       "a direct dispatch bypasses hit-testing, so this only proves the fixture button's own listener works",
     ).to.be.true;
+  });
+
+  it('preserves high-contrast primary next-button fill/text and spotlight border under forced colors', async function () {
+    try {
+      await setForcedColors('active');
+      await nextFrame();
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const wrapper = await fixture<HTMLDivElement>(
+        html`<div>
+          <lr-tour .steps=${makeSteps(2)} open></lr-tour>
+          ${targetButtons(2)}
+        </div>`,
+      );
+      const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+      await tour.updateComplete;
+      const nextBtn = tour.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')!;
+      const spotlight = tour.shadowRoot!.querySelector<HTMLElement>('[part="spotlight"]')!;
+      const restingBg = getComputedStyle(nextBtn).backgroundColor;
+      const restingColor = getComputedStyle(nextBtn).color;
+      expect(restingBg, 'primary button has distinct resting contrast').to.not.equal(restingColor);
+      expect(getComputedStyle(spotlight).borderTopStyle).to.equal('solid');
+
+      await hoverUntilMatched(nextBtn, 'tour next-button never hovered');
+      expect(getComputedStyle(nextBtn).backgroundColor, 'hover must not collapse to Canvas/ButtonFace').to.equal(restingBg);
+      expect(getComputedStyle(nextBtn).color, 'hover foreground stays readable').to.equal(restingColor);
+      expect(getComputedStyle(nextBtn).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

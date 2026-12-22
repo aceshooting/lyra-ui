@@ -1,0 +1,394 @@
+import { safeDeepActiveElement } from '../../../internal/active-element.js';
+import { callerFormatted } from '../../../internal/caller-format.js';
+import { writeClipboardText, type LyraClipboardWriteOutcome } from '../../../internal/clipboard.js';
+import { downloadBlob, resolveCsvTextOptions } from '../../../internal/csv.js';
+import {
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
+import { finiteCount, finiteRange } from '../../../internal/numbers.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import { columnId, columnValue, filterList, filterRows, finiteValue, rowsAsDelimited, searchRows } from './data-grid-processing.js';
+import type { DataGridProjection, GridColumnState, GridHost, GridServices } from './data-grid-projection.js';
+import {
+  boundedEntries,
+  freezeSnapshot,
+  MAX_DATA_GRID_KEY_ENTRIES,
+  serializableFilterValue,
+} from './data-grid-support.js';
+import type {
+  DataGridCsvOptions,
+  DataGridExportOptions,
+  DataGridFacets,
+  DataGridFilter,
+  DataGridKey,
+  DataGridPinSide,
+  DataGridSortingState,
+  DataGridState,
+  SortingState,
+} from './data-grid-types.js';
+
+export function snapshotSort(sort: SortingState): SortingState {
+  return freezeSnapshot(sort.map((item) => Object.freeze({ ...item })));
+}
+
+export function snapshotFilters(filters: readonly DataGridFilter[]) {
+  return freezeSnapshot(
+    filters.map(({ id, value }) =>
+      Object.freeze({ id, value: serializableFilterValue(value) }),
+    ),
+  );
+}
+
+/** Admits up to `limit` own data entries from a caller row array without executing getters. */
+export function admitRows<Row>(
+  value: readonly Row[],
+  limit: number,
+): { readonly rows: readonly Row[]; readonly truncated: boolean } {
+  const admitted: Row[] = [];
+  let length = 0;
+  try {
+    if (Array.isArray(value)) {
+      length = readOwnArrayLength(value) ?? 0;
+      const end = Math.min(length, limit);
+      for (let index = 0; index < end; index += 1) {
+        const entry = getOwnDataDescriptor(value, String(index));
+        if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+        const row = entry.value;
+        if (row !== null && (typeof row === 'object' || typeof row === 'function')) admitted.push(row as Row);
+      }
+    }
+  } catch {
+    // Keep the safely admitted prefix of a revoked or hostile array.
+  }
+  return { rows: Object.freeze(admitted), truncated: length > limit };
+}
+
+/** Clones and freezes admitted caller filter records while tolerating hostile entries. */
+export function snapshotFilterEntries(value: readonly DataGridFilter[]): readonly DataGridFilter[] {
+  const next: DataGridFilter[] = [];
+  for (const filter of boundedEntries(value, (entry) => entry as DataGridFilter | undefined)) {
+    try {
+      if (!filter || typeof filter.id !== 'string') continue;
+      const filterRaw = filter.value;
+      const list = filterList(filterRaw);
+      const filterValue = list ? Object.freeze(list) : filterRaw;
+      next.push(Object.freeze({ id: filter.id, value: filterValue }));
+    } catch {
+      // Keep later valid filters when a hostile record/getter fails.
+    }
+  }
+  return Object.freeze(next);
+}
+
+/** Clones and freezes admitted caller sort records while tolerating hostile entries. */
+export function snapshotSortEntries(value: SortingState): SortingState {
+  const next: DataGridSortingState[number][] = [];
+  for (const item of boundedEntries(value, (entry) => entry as DataGridSortingState[number] | undefined)) {
+    try {
+      if (!item || typeof item.id !== 'string') continue;
+      next.push(Object.freeze({ id: item.id, desc: Boolean(item.desc) }));
+    } catch {
+      // Keep later valid sort records when a hostile record/getter fails.
+    }
+  }
+  return Object.freeze(next);
+}
+
+/** Resolves a caller `selectedRows` assignment against the current source rows with reentrancy guard. */
+export function collectAdmittedSelectedRows<Row>(
+  candidates: readonly Row[],
+  source: readonly Row[],
+  single: boolean,
+  isCurrent: () => boolean,
+): readonly Row[] | undefined {
+  const sourceSet = new Set(source);
+  const seen = new Set<Row>();
+  const rows: Row[] = [];
+  try {
+    if (isRuntimeArray(candidates)) {
+      const rawLength = readOwnArrayLength(candidates);
+      const length = Math.min(rawLength ?? 0, MAX_DATA_GRID_KEY_ENTRIES);
+      for (let index = 0; index < length; index += 1) {
+        if (!Object.hasOwn(candidates, index)) continue;
+        // An element getter may reassign the selection; the newer assignment then wins.
+        const row = candidates[index] as Row;
+        if (!isCurrent()) return undefined;
+        if (!sourceSet.has(row) || seen.has(row)) continue;
+        seen.add(row);
+        rows.push(row);
+        if (single) break;
+      }
+    }
+  } catch {
+    // Keep the admitted prefix when a hostile array or element throws.
+  }
+  return rows;
+}
+
+/** Target interface for restoring a persisted partial {@link DataGridState}. */
+export interface GridStateTarget<Row> {
+  readonly columns: GridHost<Row>['columns'];
+  columnOrder: readonly string[];
+  sort: SortingState;
+  filters: readonly DataGridFilter[];
+  searchTerm: string;
+  selectedRowKeys: readonly DataGridKey[];
+  expandedRowKeys: readonly DataGridKey[];
+  page: number;
+  pageSize: number;
+}
+
+function validColumnMap<Value, Input>(
+  record: Record<string, Input>,
+  known: Set<string>,
+  convert: (value: Input) => Value,
+): Map<string, Value> {
+  const result = new Map<string, Value>();
+  for (const id of known) {
+    const descriptor = getOwnDataDescriptor(record, id);
+    if (
+      descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !descriptor.enumerable
+    )
+      continue;
+    result.set(id, convert(descriptor.value as Input));
+  }
+  return result;
+}
+
+/** Builds a frozen, serializable snapshot of the grid's current view state. */
+export function serializeGridState<Row>(
+  host: GridHost<Row>,
+  model: DataGridProjection<Row>,
+  settings: GridColumnState,
+): DataGridState {
+  return Object.freeze({
+    order: freezeSnapshot(host.columnOrder),
+    widths: Object.freeze(Object.fromEntries(settings.widths)),
+    visibility: Object.freeze(Object.fromEntries(settings.visibility)),
+    pinning: Object.freeze(Object.fromEntries(settings.pinning)),
+    sort: snapshotSort(host.sort),
+    filters: snapshotFilters(host.filters),
+    search: host.searchTerm,
+    selectedRowKeys: freezeSnapshot(host.selectedRowKeys),
+    expandedRowKeys: freezeSnapshot(host.expandedKeys),
+    selectedKeys: freezeSnapshot(host.selectedRowKeys),
+    expandedKeys: freezeSnapshot(host.expandedKeys),
+    page: model.safePage,
+    pageSize: model.safePageSize,
+  });
+}
+
+/** Applies known fields from a partial serialized view state, ignoring malformed values. */
+export function applyGridState<Row>(
+  target: GridStateTarget<Row>,
+  settings: GridColumnState,
+  state: DataGridState,
+): void {
+  const isRecord = (value: unknown): boolean => isSafeNonArrayObject(value);
+  const isList = (value: unknown): boolean => isRuntimeArray(value);
+  if (!isRecord(state)) return;
+  const known = new Set(
+    target.columns.map((column, index) => columnId(column, index)),
+  );
+  const knownRecord = <T,>(entry: unknown): T | undefined =>
+    isSafeNonArrayObject(entry) && typeof entry['id'] === 'string' && known.has(entry['id'])
+      ? (entry as T)
+      : undefined;
+  if (isList(state.order))
+    target.columnOrder = boundedEntries(state.order, (id) =>
+      typeof id === 'string' && known.has(id) ? id : undefined,
+    );
+  if (state.widths && isRecord(state.widths))
+    settings.widths = validColumnMap(state.widths, known, (width) =>
+      finiteRange(width, 0, 0),
+    );
+  if (state.visibility && isRecord(state.visibility))
+    settings.visibility = validColumnMap(state.visibility, known, Boolean);
+  if (state.pinning && isRecord(state.pinning))
+    settings.pinning = validColumnMap<DataGridPinSide, unknown>(state.pinning, known, (side) =>
+      side === 'left' || side === 'right' || side === 'start' || side === 'end'
+        ? side
+        : false,
+    );
+  if (isList(state.sort))
+    target.sort = boundedEntries(state.sort, knownRecord<DataGridSortingState[number]>);
+  if (isList(state.filters))
+    target.filters = boundedEntries(state.filters, knownRecord<DataGridFilter>);
+  if (typeof state.search === 'string') target.searchTerm = state.search;
+  const selectedRowKeys = isList(state.selectedRowKeys)
+    ? state.selectedRowKeys
+    : isList(state.selectedKeys)
+      ? state.selectedKeys
+      : undefined;
+  const expandedRowKeys = isList(state.expandedRowKeys)
+    ? state.expandedRowKeys
+    : isList(state.expandedKeys)
+      ? state.expandedKeys
+      : undefined;
+  if (selectedRowKeys) target.selectedRowKeys = selectedRowKeys;
+  if (expandedRowKeys) target.expandedRowKeys = expandedRowKeys;
+  if (state.page !== undefined) target.page = finiteCount(state.page);
+  if (state.pageSize !== undefined)
+    target.pageSize = finiteCount(state.pageSize);
+}
+
+/** Computes facets after every other column filter but before this column's own filter. */
+export function computeColumnFacets<Row>(
+  host: GridHost<Row>,
+  model: DataGridProjection<Row>,
+  columnIdValue: string,
+  locale: string,
+): DataGridFacets {
+  const uniqueValues = new Map<unknown, number>();
+  if (model.usesServerData) return Object.freeze({ uniqueValues });
+  const entry = model.columnIndex.get(columnIdValue);
+  if (!entry) return Object.freeze({ uniqueValues });
+  const otherFilters = host.filters.filter(
+    (filter) => filter.id !== columnIdValue,
+  );
+  const rows = searchRows(
+    filterRows(model.canonicalRootRows, host.columns, otherFilters, locale),
+    host.columns,
+    host.searchTerm,
+    locale,
+    host.searchFn,
+  );
+  let minimum = Number.POSITIVE_INFINITY;
+  let maximum = Number.NEGATIVE_INFINITY;
+  for (const row of rows) {
+    const value = columnValue(entry.column, row);
+    uniqueValues.set(value, (uniqueValues.get(value) ?? 0) + 1);
+    const number = finiteValue(value);
+    if (number !== undefined) {
+      minimum = Math.min(minimum, number);
+      maximum = Math.max(maximum, number);
+    }
+  }
+  return Number.isFinite(minimum) && Number.isFinite(maximum)
+    ? Object.freeze({
+        uniqueValues,
+        minMax: Object.freeze([minimum, maximum] as const),
+      })
+    : Object.freeze({ uniqueValues });
+}
+
+/** Formats visible columns of `rows` as formula-safe delimited text. */
+export function formatDelimitedRows<Row>(
+  model: DataGridProjection<Row>,
+  rows: readonly Row[],
+  options: DataGridCsvOptions,
+  locale: string,
+): string {
+  const active = model.visibleColumns.map(({ column, id }) => ({
+    ...column,
+    id,
+    value: (row: Row): unknown => {
+      const raw = columnValue(column, row);
+      const formatted = callerFormatted(column.formatter, [raw, row], () => undefined);
+      return typeof formatted === 'string' ? formatted : raw;
+    },
+    hidden: false,
+  }));
+  const { delimiter, decimal } = resolveCsvTextOptions(options, locale);
+  return rowsAsDelimited(rows, active, { ...options, delimiter, decimal });
+}
+
+/** Triggers a UTF-8 CSV file download, announcing and emitting `lr-export-error` on failure. */
+export function exportCsvFile<Row>(
+  host: GridHost<Row>,
+  services: GridServices<Row>,
+  text: string,
+  options: DataGridExportOptions,
+  announce: (message: string) => void,
+): void {
+  const ownerDocument = host.ownerDocument;
+  if (!ownerDocument.defaultView) return;
+  const name = options.fileName || 'data';
+  try {
+    downloadBlob(
+      text,
+      /\.[a-z\d]{1,5}$/iu.test(name) ? name : `${name}.csv`,
+      'text/csv;charset=utf-8',
+      ownerDocument,
+    );
+  } catch (error) {
+    announce(services.localize('exportFailed'));
+    services.emit('lr-export-error', Object.freeze({ format: 'csv' as const, error }));
+  }
+}
+
+/** Manages asynchronous clipboard writes, legacy textarea fallback, and copy announcements. */
+export class DataGridClipboardController<Row> {
+  /** Invalidate older copies on each write, disconnect or adoption before reporting or attempting
+   * legacy fallback. */
+  #copyGeneration = 0;
+
+  constructor(
+    private readonly host: GridHost<Row>,
+    private readonly services: GridServices<Row>,
+    private readonly isMounting: () => boolean,
+    private readonly announce: (message: string) => void,
+  ) {}
+
+  invalidate(): void {
+    this.#copyGeneration += 1;
+  }
+
+  async copyAndReport(text: string): Promise<boolean> {
+    const generation = ++this.#copyGeneration;
+    const owner = this.host.isConnected ? this.host.ownerDocument.defaultView : null;
+    const current = () =>
+      generation === this.#copyGeneration &&
+      owner !== null &&
+      this.host.isConnected &&
+      this.host.ownerDocument.defaultView === owner;
+    const outcome = await this.#writeClipboard(text, owner, current);
+    reportCopyOutcome(
+      {
+        emit: (name, detail) => this.services.emit(name, detail),
+        announce: (ok) => {
+          if (!this.isMounting()) {
+            this.announce(this.services.localize(ok ? 'copied' : 'copyFailed'));
+          }
+        },
+      },
+      outcome,
+      current,
+    );
+    return outcome.ok && current();
+  }
+
+  async #writeClipboard(
+    text: string,
+    owner: Window | null,
+    current: () => boolean,
+  ): Promise<LyraClipboardWriteOutcome> {
+    const ownerDocument = this.host.ownerDocument;
+    const outcome = await writeClipboardText(owner, text);
+    if (outcome.ok || !current() || !ownerDocument.body) return outcome;
+    // The temporary clipboard field takes focus. Restore the original target after removal.
+    const previous = safeDeepActiveElement(ownerDocument);
+    const textarea = ownerDocument.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    ownerDocument.body.append(textarea);
+    try {
+      textarea.select();
+      if (ownerDocument.execCommand?.('copy')) return copyOutcome('success', { text });
+    } catch {
+      // A throwing legacy command is one more failed copy, reported through `outcome`.
+    } finally {
+      textarea.remove();
+      if (previous && previous !== ownerDocument.body && previous.isConnected && 'focus' in previous)
+        (previous as HTMLElement).focus({ preventScroll: true });
+    }
+    return outcome;
+  }
+}

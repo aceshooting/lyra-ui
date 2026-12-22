@@ -341,12 +341,21 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** Whether the owning `<lr-app-rail>` has `top-layer` set; pushed by the rail so one attribute
    *  on the rail covers every item without writing to (and clobbering) an item's own value. */
   @state() private railTopLayer = false;
+  /** The owning `<lr-app-rail>`'s `placement`, so icon-only tooltips open inward toward content. */
+  @state() private railPlacement: 'start' | 'end' = 'start';
 
   /** Re-reads the owning rail's `top-layer`. Called by the rail when it changes and on connect.
    *  @internal */
   syncRailTopLayer(): void {
     const rail = this.closest(tag('app-rail')) as { topLayer?: boolean } | null;
     this.railTopLayer = rail?.topLayer === true;
+  }
+
+  /** Re-reads the owning rail's `placement`. Called by the rail when it changes and on connect.
+   *  @internal */
+  syncRailPlacement(): void {
+    const rail = this.closest(tag('app-rail')) as { placement?: string } | null;
+    this.railPlacement = rail?.placement === 'end' ? 'end' : 'start';
   }
 
   private get effectiveTopLayer(): boolean {
@@ -432,6 +441,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.syncRailTopLayer();
+    this.syncRailPlacement();
 
     this.syncOwnedChildren();
   }
@@ -583,7 +593,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     if (changed.has('tooltip') && !this.tooltip) this.dismissTooltip();
     const children = this.renderRoot?.querySelector('[part="children"]');
     if (changed.has('expanded') && !this._expanded && children) {
-      repairComposedFocus(children, () => this.renderRoot.querySelector('[part="toggle"]'));
+      repairComposedFocus(children, () => [
+        this.renderRoot.querySelector<HTMLElement>('[part="toggle"]'),
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+        this.focusFallback(),
+      ]);
     }
     if (changed.has('href') || changed.has('disabled')) {
       const previous = this.renderRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
@@ -687,6 +701,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       changed.has('showTooltip') ||
       changed.has('topLayer') ||
       changed.has('railTopLayer') ||
+      changed.has('railPlacement') ||
       !this.stopPositioning ||
       anchor !== this.tooltipAnchor ||
       direction !== this.tooltipDirection
@@ -696,14 +711,12 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       this.tooltipAnchor = anchor;
       this.tooltipDirection = direction;
       if (!anchor) return;
-      // 'right' is a physical Floating UI placement -- resolve it through the
-      // shared RTL helper (mirrors lr-menu's identical resolution) so the
-      // flyout still anchors to the rail item's trailing edge (away from the
-      // rail) rather than staying pinned to the physical right under RTL.
+      // Resolve physical Floating UI placement through the shared RTL helper so the flyout opens
+      // inward toward content for both start- and end-placed rails in LTR and RTL.
       const topLayer = this.effectiveTopLayer;
       this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, topLayer);
       this.stopPositioning = place(anchor, popup, {
-        placement: rtlAwarePlacement('right', this),
+        placement: rtlAwarePlacement(this.railPlacement === 'end' ? 'left' : 'right', this),
         ...topLayerPlacement(
           topLayer,
           resolveEffectivePositioningStrategy(this, undefined, 'fixed'),

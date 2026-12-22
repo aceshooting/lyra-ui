@@ -1,4 +1,6 @@
-import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-chip.js';
 import type { LyraChip } from '../../lr-chip.js';
 import { ChipLabelForwardWrapper, resolved } from '../../../../test/chip-fixtures.js';
@@ -574,4 +576,45 @@ it('keeps the start adornment at its natural width while a long label ellipsizes
   await chip.updateComplete;
   const start = chip.shadowRoot!.querySelector<HTMLElement>('[part="start"]')!;
   expect(start.getBoundingClientRect().width).to.be.at.least(16);
+});
+
+it('supports label-display="hidden" while keeping toggle/remove accessible names intact', async () => {
+  const el = await fixture<LyraChip>(html`
+    <lr-chip toggleable><span slot="start">●</span>Active filter</lr-chip>
+  `);
+  const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!;
+  expect(el.labelDisplay).to.equal('visible');
+  expect(label.getBoundingClientRect().width).to.be.greaterThan(10);
+
+  el.setAttribute('label-display', 'hidden');
+  await el.updateComplete;
+  expect(el.labelDisplay).to.equal('hidden');
+  expect(label.getBoundingClientRect().width).to.be.at.most(1);
+  expect(toggle.getAttribute('aria-label')).to.equal('Active filter');
+
+  el.setAttribute('label-display', 'bogus');
+  await el.updateComplete;
+  expect(el.labelDisplay).to.equal('visible');
+  expect(label.getBoundingClientRect().width).to.be.greaterThan(10);
+});
+
+it('preserves forced-colors Highlight/HighlightText on selected toggleable chips during hover', async function () {
+  try {
+    await setForcedColors('active');
+    await nextFrame();
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const chip = await fixture<LyraChip>(html`<lr-chip toggleable selected>Active</lr-chip>`);
+    const base = chip.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const restingBg = getComputedStyle(base).backgroundColor;
+    const restingColor = getComputedStyle(base).color;
+    expect(restingBg).to.not.equal(restingColor);
+    await hoverUntilMatched(base, 'selected chip base never hovered');
+    expect(getComputedStyle(base).backgroundColor, 'hover must keep Highlight fill').to.equal(restingBg);
+    expect(getComputedStyle(base).color, 'hover must keep HighlightText foreground').to.equal(restingColor);
+    expect(getComputedStyle(base).outlineStyle, 'hover shows distinct forced-colors outline').to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

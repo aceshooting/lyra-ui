@@ -13,7 +13,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
@@ -141,10 +141,10 @@ const TIMELINE_COLLISION_THRESHOLD = 0.015;
  *  (`toString`, `valueOf`, `Symbol.toPrimitive`) ever runs. */
 function timelineEpochMs(raw: unknown): number | null {
   let ms: number;
-  // A brand check rather than instanceof, so a Date from another realm keeps its milliseconds. The
-  // check contains a hostile value (a revoked proxy) itself, which then places nothing; reading a
-  // branded Date or parsing a string cannot throw.
-  if (isDateObject(raw)) ms = Date.prototype.getTime.call(raw);
+  // Reads epoch milliseconds from a native Date or readonly Date snapshot across realms without
+  // invoking caller methods; hostile values fail closed.
+  const epoch = readDateEpochMs(raw);
+  if (epoch !== undefined) ms = epoch;
   else if (typeof raw === 'number') ms = raw;
   else if (typeof raw === 'string') ms = new Date(raw).getTime();
   else return null;

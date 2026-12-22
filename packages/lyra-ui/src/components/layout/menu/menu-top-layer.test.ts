@@ -79,7 +79,7 @@ describe('top-layer on lr-menu', () => {
     share.closeSubmenu();
   });
 
-  it('stacks a submenu at its enclosing overlay\'s leased stack index', async () => {
+  it('stacks a submenu above its enclosing overlay\'s leased stack index', async () => {
     const dropdown = await fixture<LyraDropdown>(html`<lr-dropdown data-lr-theme-scope style=${NO_MOTION}>
       <button slot="trigger">Open</button>
       <lr-menu label="Actions"><lr-menu-item id="share">Share<lr-menu slot="submenu"
@@ -87,8 +87,14 @@ describe('top-layer on lr-menu', () => {
     </lr-dropdown>`);
     await dropdown.show();
     await waitUntil(() => dropdown.style.getPropertyValue('--lr-overlay-stack-index') !== '', 'the dropdown leases a stack index');
-    const popup = await openSubmenu(dropdown.querySelector<LyraMenuItem>('#share')!);
-    expect(getComputedStyle(popup).zIndex).to.equal(dropdown.style.getPropertyValue('--lr-overlay-stack-index').trim());
+    const share = dropdown.querySelector<LyraMenuItem>('#share')!;
+    const submenu = share.querySelector<LyraMenu>('lr-menu')!;
+    const popup = await openSubmenu(share);
+    const dropdownIndex = Number(dropdown.style.getPropertyValue('--lr-overlay-stack-index').trim());
+    const submenuIndex = submenu.style.getPropertyValue('--lr-overlay-stack-index').trim();
+    expect(submenuIndex).to.not.equal('');
+    expect(Number(submenuIndex)).to.be.greaterThan(dropdownIndex);
+    expect(getComputedStyle(popup).zIndex).to.equal(submenuIndex);
     await dropdown.hide();
   });
 });

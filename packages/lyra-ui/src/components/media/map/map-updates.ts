@@ -39,7 +39,8 @@ export class MapUpdates {
     const { host, session } = this;
     const { lease, camera, view, controls, anchors, pointer, controlsReadiness, readiness, engine,
       chrome } = session;
-    const valueChanged = property === undefined || !Object.is(previous, Reflect.get(host, property));
+    const currentValue = property === undefined ? undefined : (property in host ? Reflect.get(host, property) : Reflect.get(view, property));
+    const valueChanged = property === undefined || !Object.is(previous, currentValue);
     const name = String(property);
     const style = STYLE.includes(name);
     const limits = LIMITS.includes(name);

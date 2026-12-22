@@ -9,7 +9,13 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import { normalizeSize, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  isDenseSize,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
@@ -43,12 +49,6 @@ export interface LyraCommunityCardEventMap {
 
 /** Member identity reader, hoisted so the memoized first-wins projection is reused per snapshot. */
 const memberId = (member: LyraEntity): unknown => member?.id;
-
-/** Whether a `size` sits on the dense tier uses for dense rendering. */
-function isDenseSize(size: LyraSize): boolean {
-  const step = normalizeSize(size);
-  return step === 's' || step === 'xs' || step === '2xs';
-}
 
 /**
  * `<lr-community-card>` — a cluster/community summary card (GraphRAG community report): label,
@@ -126,13 +126,24 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
   @property({ attribute: false }) members: readonly LyraEntity[] = [];
   /** Visible member chips before the "+N" overflow chip. */
   @property({ converter: blankNumberConverter(8), attribute: 'max-members' }) maxMembers = 8;
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) renders the single-row
    * layout (title + member count + drill button, no summary/chips) with tighter `[part="base"]`
    * padding/gap — same convention as the sibling `lr-entity-card`'s `size`. `m` (the default) and
    * larger render the full card.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Whether `size` selects the dense tier (`s` or smaller). */
   private get dense(): boolean {
@@ -141,8 +152,17 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
   /** Container treatment, in the shared `LyraFrame` vocabulary — the same property this
    *  component's sibling `lr-entity-card` carries. `'card'` (the default) keeps the bordered,
    *  filled, padded box. `'plain'` removes the border, background, and padding, so a card nested
-   *  inside a container that already draws a border doesn't double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  inside a container that already draws a border doesn't double it.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
 
   /** `maxMembers` normalized to a finite, non-negative integer count -- passed straight to
    *  `Array.prototype.slice()` below, which would otherwise silently misbehave on a non-finite or

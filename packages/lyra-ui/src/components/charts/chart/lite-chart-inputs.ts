@@ -8,6 +8,14 @@ import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, LONG_
 import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
 
+function safeIsArray(value: unknown): value is readonly unknown[] {
+  try {
+    return Array.isArray(value);
+  } catch {
+    return false;
+  }
+}
+
 /** Align the retained label and dataset windows while their source arrays change independently. */
 export class LiteChartInputs {
   constructor(private readonly host: LiteChartHost, private readonly model: LiteChartModel) {}
@@ -72,8 +80,8 @@ export class LiteChartInputs {
   }
 
   admitLabels(value: unknown): void {
-    this.#labelsExtent = Array.isArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
-    const list = Array.isArray(value) ? value as readonly unknown[] : undefined;
+    const list = safeIsArray(value) ? value : undefined;
+    this.#labelsExtent = list ? readOwnArrayLength(list) ?? 0 : 0;
     const offset = list ? Math.min(this.#newestOffset(), this.#labelsExtent) : 0;
     const source = list && offset > 0
       ? Array.from({ length: this.#labelsExtent - offset }, (_, entry) => readOwnDataValue(list, String(entry + offset)))
@@ -85,7 +93,10 @@ export class LiteChartInputs {
       devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
         `<${this.host.localName}>: 'labels' exceeded its entry bound and kept only its ${this.mode().retain} entries.`);
     }
-    this._labels = Array.isArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
+    this._labels = safeIsArray(snapshot)
+      ? Object.freeze(snapshot.map((entry) =>
+          typeof entry === 'string' ? entry : typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : ''))
+      : Object.freeze([]);
     // The shared offset, even where it passes the end of a shorter `labels`.
     this.offsets.labels = this.#newestOffset();
     this.#rememberSource('labels', value);

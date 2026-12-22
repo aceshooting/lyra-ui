@@ -240,3 +240,30 @@ describe('lr-signature-pad reflected form attributes', () => {
     });
   }
 });
+
+describe('lr-signature-pad reflected closed-set attributes', () => {
+  it('restores defaults on attribute removal and normalizes invalid reflected values', async () => {
+    const el = await fixture<LyraSignaturePad>(
+      html`<lr-signature-pad label="Sign" label-display="hidden" label-placement="start" appearance="filled"></lr-signature-pad>`,
+    );
+    await el.updateComplete;
+    el.removeAttribute('label-display');
+    el.removeAttribute('label-placement');
+    el.removeAttribute('appearance');
+    await el.updateComplete;
+    expect(el.labelDisplay).to.equal('visible');
+    expect(el.labelPlacement).to.equal('top');
+    expect(el.appearance).to.equal('outlined');
+
+    const invalid = await fixture<LyraSignaturePad>(
+      html`<lr-signature-pad label="Sign" label-display="bogus" label-placement="bogus" appearance="bogus"></lr-signature-pad>`,
+    );
+    await invalid.updateComplete;
+    expect(invalid.labelDisplay).to.equal('visible');
+    expect(invalid.getAttribute('label-display')).to.equal('visible');
+    expect(invalid.labelPlacement).to.equal('top');
+    expect(invalid.getAttribute('label-placement')).to.equal('top');
+    expect(invalid.appearance).to.equal('outlined');
+    expect(invalid.getAttribute('appearance')).to.equal('outlined');
+  });
+});

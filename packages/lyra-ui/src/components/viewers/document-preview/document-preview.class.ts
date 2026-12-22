@@ -49,7 +49,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -58,6 +58,11 @@ import { LYRA_DEFAULT_convertingDocument, LYRA_DEFAULT_documentPreviewAlt, LYRA_
 
 
 export type DocumentPreviewStatus = 'idle' | 'converting' | 'ready' | 'error';
+
+const DOCUMENT_PREVIEW_STATUS = literalSetConverter<DocumentPreviewStatus>(
+  ['idle', 'converting', 'ready', 'error'],
+  'idle',
+);
 
 /** What this component can render inline. Anything not `'text'`/`'image'`
  *  dispatches to `'generic'` — the download-or-`unsupported`-slot fallback —
@@ -311,12 +316,22 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    * string when the preview image is decorative. */
   @property() alt?: string;
 
+  private _status: DocumentPreviewStatus = 'idle';
   /** Host-owned lifecycle state. `"converting"` shows the spinner regardless
    *  of `mime-type`/`src`; `"error"` shows `errorText` regardless of
    *  either. `"idle"`/`"ready"` both resume normal format dispatch — this
    *  component doesn't require a host that has no conversion step to ever
-   *  set `"ready"` explicitly. */
-  @property({ reflect: true }) status: DocumentPreviewStatus = 'idle';
+   *  set `"ready"` explicitly.
+   * @default 'idle' */
+  @property({ reflect: true, converter: DOCUMENT_PREVIEW_STATUS })
+  get status(): DocumentPreviewStatus { return this._status; }
+  set status(next: DocumentPreviewStatus) {
+    const normalized = DOCUMENT_PREVIEW_STATUS.normalizeReflected(this, 'status', next);
+    const old = this._status;
+    if (old === normalized) return;
+    this._status = normalized;
+    this.requestUpdate('status', old);
+  }
 
   /** 0-100. Only consulted while `status="converting"`. Unset (the default)
    *  renders the indeterminate spinner instead of a determinate progress bar. */

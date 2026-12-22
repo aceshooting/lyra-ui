@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 10 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -99,6 +99,9 @@ later text renders normally.
   part and the slotted trigger stretch to the host's inline size, so a block trigger such as an
   actionable card in a grid cell fills its column (and a truncated title inside it can ellipsize).
   Off by default, which keeps the `inline-block` trigger. Positioning is unaffected.
+- `fullHeightTrigger: boolean = false` (attribute `full-height-trigger`, reflected) — lays the
+  trigger out at full height: the host, `[part='trigger']`, and the slotted trigger element stretch
+  to `block-size: 100%`, for stretch-aligned grid tiles or full-height cells. Off by default.
 - `content: string = ''` — plain-text tooltip content, used when nothing is slotted. Whitespace-only
   text in the content slot (template indentation around a `slot="trigger"` element) counts as
   nothing, so `content` still supplies the tooltip text.
@@ -170,9 +173,11 @@ bubble even when the trigger sits in a `nowrap` context such as a table header; 
 
 **Themeable custom properties:** mapped `--max-width`, `--show-delay`, `--hide-delay`, and
 `--arrow-size`; retained `--lr-tooltip-max-inline-size`, `--lr-tooltip-bg`,
-`--lr-tooltip-color`, and `--lr-tooltip-arrow-size` remain fallbacks. With the default arrow,
+`--lr-tooltip-color`, `--lr-tooltip-line-height` (default `var(--lr-line-height-compact)`), and
+`--lr-tooltip-arrow-size` remain fallbacks. With the default arrow,
 `[part~="body"]` is the inner scroll wrapper: it caps its block size to the available space and
-scrolls, while the popup itself lets the arrow protrude. Under `forced-colors: active` the bubble
+scrolls only when content overflows (non-overflowing tooltip and dialog bubbles clip instead of
+painting phantom scrollbars). Under `forced-colors: active` the bubble
 and its arrow draw a `CanvasText` edge, since forced colors drop the fill contrast and the shadow.
 
 The bubble paints its high-contrast label with `--lr-tooltip-bg` and `--lr-tooltip-color`.

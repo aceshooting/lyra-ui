@@ -837,7 +837,7 @@ describe('range preset identity and open bounds', () => {
       end: '2026-08-19',
     };
     const descriptorReads: PropertyKey[] = [];
-    const expectedFields = ['end', 'endTime', 'label', 'resolve', 'start', 'startTime'];
+    const expectedFields = ['end', 'endTime', 'label', 'openBounds', 'resolve', 'start', 'startTime'];
     const source = new Proxy(target, {
       get(): never {
         throw new Error('the source preset must not be read after projection');

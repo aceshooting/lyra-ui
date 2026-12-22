@@ -1,9 +1,18 @@
+import { literalSetConverter } from '../../../internal/converters.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
   getOwnDataDescriptor,
 } from '../../../internal/data-descriptors.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+
+/** Whether clicking a quick-range preset commits immediately or stages a draft edit. */
+export type LyraDatePickerPresetCommit = 'immediate' | 'staged';
+
+export const presetCommitConverter = literalSetConverter<LyraDatePickerPresetCommit>(
+  ['immediate', 'staged'],
+  'immediate',
+);
 
 // Quick-range preset projection shared by <lr-date-picker> and the <lr-date-input> that hosts it,
 // so the wrapper's layout and the picker's rendered row agree on which presets exist.
@@ -23,6 +32,12 @@ export interface LyraDateRangePreset extends LyraDateRangePresetBounds {
    * still round-trips by object identity alone.
    */
   readonly id?: string;
+  /**
+   * Permits omitted `start` and/or `end` bounds to stay open even when `min`/`max` are unset.
+   * Both bounds open clears the range (`''`); a single open bound serializes as `YYYY-MM-DD/` or
+   * `/YYYY-MM-DD`.
+   */
+  readonly openBounds?: boolean;
 }
 
 /** Inclusive local dates and optional wall-clock times returned by a quick-range preset. */
@@ -44,6 +59,7 @@ export interface LyraDateRangePresetBounds {
 export interface CanonicalDateRangePreset extends LyraDateRangePresetBounds {
   readonly label: string;
   readonly resolve?: NonNullable<LyraDateRangePreset['resolve']> | undefined;
+  readonly openBounds: boolean;
   readonly source: LyraDateRangePreset;
 }
 
@@ -79,16 +95,19 @@ function projectDateRangePreset(value: unknown): CanonicalDateRangePreset | unde
   if (!isSafeNonArrayObject(value)) return undefined;
   const label = getOwnDataDescriptor(value, 'label');
   const resolve = getOwnDataDescriptor(value, 'resolve');
+  const openBounds = getOwnDataDescriptor(value, 'openBounds');
   if (typeof label !== 'object' || typeof label.value !== 'string' || !label.value.trim() ||
-    resolve === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+    resolve === UNSAFE_OWN_DATA_DESCRIPTOR || openBounds === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
   const callback = resolve === MISSING_OWN_DATA_DESCRIPTOR ? undefined : resolve.value as unknown;
   if (callback !== undefined && typeof callback !== 'function') return undefined;
+  const allowsOpen = openBounds === MISSING_OWN_DATA_DESCRIPTOR ? false : openBounds.value === true;
   const bounds = projectPresetBounds(value);
   if (!bounds) return undefined;
   return Object.freeze({
     ...bounds,
     label: label.value,
     resolve: callback as CanonicalDateRangePreset['resolve'],
+    openBounds: allowsOpen,
     source: value as unknown as LyraDateRangePreset,
   });
 }

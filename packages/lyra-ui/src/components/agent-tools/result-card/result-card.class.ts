@@ -5,7 +5,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './result-card.styles.js';
 
 /** Visual chrome for `<lr-result-card>`'s root — the library's shared container-frame vocabulary. */
@@ -69,14 +69,28 @@ export class LyraResultCard extends LyraElement {
    *  exposes it to heading navigation at that level. Invalid untyped values resolve to the default `none`. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header/body
    * padding for dense contexts (a card rendered as a row in a transcript or result list) -- same
    * convention as `lr-agent-run`'s `size`. `m` (the default) and larger keep the full card padding.
    * Purely a density knob: the border and background stay, so use `frame="plain"` instead to drop
    * the chrome entirely. `frame="plain"` leaves the dense padding and gaps intact when both are set.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Explicit SSR presence hint for an `actions` slot. Browser upgrades also detect assignment
    * automatically, so ordinary client-authored markup does not need it. Server renderers cannot
@@ -89,8 +103,25 @@ export class LyraResultCard extends LyraElement {
    *  removes the border, background, and corner radius, so a card nested inside a host container
    *  that already draws a border (e.g. `<lr-tool-result-view>`'s own chrome) doesn't double it.
    *  `plain` controls chrome only: the dense `size` tier's padding and gaps still apply when both
-   *  are set. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  are set.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
 
   // The wrappers contain slots even when nothing is assigned.
   @state() private hasActionsSlot = false;

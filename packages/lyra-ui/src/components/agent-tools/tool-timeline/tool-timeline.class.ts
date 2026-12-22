@@ -918,6 +918,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         @blur=${this.stopOwnedEvent}
         @lr-approve-request=${this.onDialogDecision}
         @lr-deny-request=${this.onDialogDecision}
+        @lr-request-close=${this.stopOwnedEvent}
         @lr-close=${this.onDialogClose}
         @lr-decision-settled=${this.stopOwnedEvent}
       ></lr-tool-approval-dialog>

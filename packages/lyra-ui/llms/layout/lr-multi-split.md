@@ -222,10 +222,14 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   responsive `collapse` pane is independent: while it is `'rail'`/`'floating'` its own state governs
   that panel, and a per-panel fold of the same panel shows again once it is `'wide'`.
 
-**Methods:** `expandPane()`, `collapsePane()` and `togglePane()` drive the collapse feature
+**Methods:** `expandPane()`, `collapsePane(options?)` and `togglePane()` drive the collapse feature
 semantically, each picking the mechanism the pane's *current band* provides rather than its pinned
 state: inside the `floatBreakpoint` band that is the overlay drawer (`open`), above it it is the
-`collapseState` pin (`'wide'` expanded, `'rail'` collapsed). `togglePane()` reads the pane's current
+`collapseState` pin (`'wide'` expanded, `'rail'` collapsed). `collapsePane(options?)` accepts an
+optional `LyraMultiSplitCollapsePaneOptions` (`{ restoreFocus?: boolean; returnFocusTo?: HTMLElement | null }`)
+so closing an open floating drawer can skip focus restoration (`restoreFocus: false` or
+`returnFocusTo: null`) or direct focus to an explicit target (`returnFocusTo: el`) without fighting
+the overlay's synchronous or deferred focus return. `togglePane()` reads the pane's current
 presentation — `'wide'` counts as expanded, `'rail'` as collapsed, `'floating'` as expanded exactly
 while `open` — so toggling a pane pinned to `'rail'` after the container narrowed into the floating
 band opens the drawer instead of doing nothing visible. All three are no-ops while `collapse='none'`

@@ -5,6 +5,7 @@ import '../../lr-flow-minimap.js';
 import type { LyraFlowMinimap } from '../../lr-flow-minimap.js';
 import type { LyraFlowCanvas, FlowNode } from '../../lr-flow-canvas.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 function sinkElement(doc: Document = document): HTMLElement | null {
@@ -1433,4 +1434,55 @@ it('matches the order of nodes on a horizontal RTL canvas with an external minim
   const panBefore = canvas.viewport.x;
   handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(canvas.viewport.x).to.be.greaterThan(panBefore);
+});
+
+it('restores frame="card" when the frame attribute is removed or invalid', async () => {
+  const el = await fixture<LyraFlowMinimap>(html`<lr-flow-minimap frame="plain"></lr-flow-minimap>`);
+  el.removeAttribute('frame');
+  await el.updateComplete;
+  expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', null]);
+
+  el.setAttribute('frame', 'bogus');
+  await el.updateComplete;
+  expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+
+  el.frame = 'plain';
+  await el.updateComplete;
+  (el as unknown as { frame: string }).frame = 'invalid';
+  await el.updateComplete;
+  expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+});
+
+it('shows hover and active inset outlines on the unlocked map under forced colors', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const wrapper = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas style="width:400px;height:300px" .nodes=${nodes}>
+        <lr-flow-minimap slot="bottom-end"></lr-flow-minimap>
+      </lr-flow-canvas>
+    `);
+    await wrapper.updateComplete;
+    await new Promise((r) => requestAnimationFrame(r));
+    const minimap = wrapper.querySelector<LyraFlowMinimap>('lr-flow-minimap')!;
+    await minimap.updateComplete;
+    const base = minimap.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const map = minimap.shadowRoot!.querySelector<SVGSVGElement>('[part="map"]')!;
+
+    await hoverUntilMatched(base, 'minimap base did not enter :hover', () => {
+      const rect = map.getBoundingClientRect();
+      return [rect.left + 4, rect.top + 4];
+    });
+    const hoverWidth = Number.parseFloat(getComputedStyle(map).outlineWidth);
+    expect(getComputedStyle(map).outlineStyle).to.equal('solid');
+    expect(hoverWidth).to.be.greaterThan(0);
+
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => base.matches(':active'));
+    expect(Number.parseFloat(getComputedStyle(map).outlineWidth)).to.be.greaterThan(hoverWidth);
+    await sendMouse({ type: 'up' });
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

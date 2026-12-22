@@ -6,13 +6,23 @@ import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../.
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
+import { keypadOverrides } from './input.styles.js';
+import {
+  formatMaskedValue,
+  invokeInputAdapter,
+  parseMaskedValue,
+  projectCaretAfterFormat,
+  type LyraInputFormatValue,
+  type LyraInputParseValue,
+} from './input-mask.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_inputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
+export type { LyraInputDirection, LyraInputType, LyraInputEventMap } from './input-shared.js';
+export type { LyraInputFormatValue, LyraInputParseValue } from './input-mask.js';
 
 /**
  * `<lr-input>` — a single-line plain-text input primitive, the `lr-*` equivalent of a plain
@@ -90,6 +100,8 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  * @customElement lr-input
  * @csspart keypad - Optional on-screen digit keypad (`keypad`).
  * @csspart keypad-key - Each digit or backspace key on the keypad.
+ * @cssprop [--lr-keypad-key-min-size=var(--lr-icon-button-size)] - Minimum inline and block size
+ *   for each on-screen keypad button.
  * @status stable
  * @since 4.0.0
  */
@@ -107,7 +119,7 @@ export class LyraInput extends LyraInputShared {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [...LyraInputShared.styles, keypadStyles];
+  static override styles = [...LyraInputShared.styles, keypadStyles, keypadOverrides];
 
   /** Shows an on-screen digit keypad below the field for touch entry. Each key inserts its ASCII
    *  digit verbatim at the caret (replacing a selection) and backspace deletes before the caret,
@@ -117,11 +129,85 @@ export class LyraInput extends LyraInputShared {
    *  caret-bearing types `text`, `search`, `tel`, `url` and `password` only. */
   @property({ type: Boolean, reflect: true }) keypad = false;
 
+  /**
+   * Declarative display mask for caret-bearing text inputs (`text`, `search`, `tel`, `url`,
+   * `password`). Pattern tokens: `9` or `#` for ASCII digits, `a` for ASCII letters, `*` for
+   * alphanumeric characters, and any other character as a literal separator. `value` and form
+   * submission hold the clean unmasked characters while the input displays the masked text.
+   */
+  @property() mask?: string;
+
+  /**
+   * Optional display formatter callback receiving the canonical `value` and returning the formatted
+   * string rendered in the native `<input>`. Only active on caret-bearing text inputs; unset leaves
+   * display text identical to `value`.
+   */
+  @property({ attribute: false }) formatValue?: LyraInputFormatValue;
+
+  /**
+   * Optional parser callback receiving the edited display text from the native `<input>` and
+   * returning the canonical `value` stored and submitted by the form control.
+   */
+  @property({ attribute: false }) parseValue?: LyraInputParseValue;
+
   /** Shoelace alias for {@link withoutSpinButtons}. */
   @property({ type: Boolean, attribute: 'no-spin-buttons' }) noSpinButtons = false;
 
   protected override get hidesSpinButtons(): boolean {
     return this.withoutSpinButtons || this.noSpinButtons;
+  }
+
+  private get hasFormattingHook(): boolean {
+    return TEXT_KEYPAD_TYPES.has(this.type) && (
+      Boolean(this.mask)
+      || typeof this.formatValue === 'function'
+      || typeof this.parseValue === 'function'
+    );
+  }
+
+  protected override get nativeMaxLength(): number | undefined {
+    return this.hasFormattingHook ? undefined : super.nativeMaxLength;
+  }
+
+  protected override get nativeInputText(): string {
+    if (!this.hasFormattingHook) return super.nativeInputText;
+    const base = this.mask ? formatMaskedValue(this.value, this.mask) : this.value;
+    return typeof this.formatValue === 'function'
+      ? invokeInputAdapter(this.formatValue, base, base)
+      : base;
+  }
+
+  protected override valueFromNativeText(text: string): string {
+    if (!this.hasFormattingHook) return super.valueFromNativeText(text);
+    const parsed = typeof this.parseValue === 'function'
+      ? invokeInputAdapter(this.parseValue, text, text)
+      : text;
+    return this.mask ? parseMaskedValue(parsed, this.mask) : parsed;
+  }
+
+  protected override afterNativeInput(editedText: string, editedCaret: number | null): void {
+    if (!this.hasFormattingHook) return;
+    const input = this.input;
+    if (!input) return;
+    const formatted = this.nativeInputText;
+    if (editedText === formatted) return;
+    if (input.value !== formatted) {
+      input.value = formatted;
+      this.recordNativeInputText(formatted);
+    }
+    if (editedCaret !== null) {
+      const nextCaret = projectCaretAfterFormat(
+        editedText,
+        editedCaret,
+        formatted,
+        sample => this.valueFromNativeText(sample),
+      );
+      try {
+        input.setSelectionRange(nextCaret, nextCaret);
+      } catch {
+        /* Input type or state does not accept selection writes. */
+      }
+    }
   }
 
   static get validators(): LyraFormValidator<LyraInput>[] {

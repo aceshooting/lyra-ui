@@ -1573,3 +1573,103 @@ it('rearms unchanged menu items without taking focus on reconnect', async () => 
   expect(document.activeElement === document.body, 'bare reconnect must not take focus from the document').to.equal(true);
   expect((el as any).activeIndex, 'reconnect uses availability changed while detached').to.equal(1);
 });
+
+it('dismisses only a hover-opened submenu on Escape in standalone, dropdown, dialog, and menubar contexts', async () => {
+  const { sendKeys } = await import('@web/test-runner-commands');
+  // 1. Standalone menu: focus sits on a sibling item while a submenu is opened without moving focus.
+  const standalone = await fixture<LyraMenu>(nested());
+  const rename = byId<LyraMenuItem>(standalone, 'rename');
+  const share = byId<LyraMenuItem>(standalone, 'share');
+  rename.focus();
+  await share.openSubmenu('none');
+  expect(share.submenuOpen).to.equal(true);
+  await sendKeys({ press: 'Escape' });
+  await settle(standalone, byId<LyraMenu>(standalone, 'share-menu'));
+  expect(share.submenuOpen).to.equal(false);
+  expect(document.activeElement?.id).to.equal('rename');
+
+  // 2. Contained dropdown menu: Escape closes only the hovered submenu, keeping the dropdown open.
+  let dropdownHideCalls = 0;
+  const owner = {
+    get open() {
+      return true;
+    },
+    show: () => {},
+    hide: () => {
+      dropdownHideCalls += 1;
+    },
+  };
+  const contained = await fixture<LyraMenu>(html`
+    <lr-menu label="Actions" .dropdownContained=${true} .dropdownOwner=${owner} .dropdownOpen=${true}>
+      <lr-menu-item id="c-rename" value="rename">Rename</lr-menu-item>
+      <lr-menu-item id="c-share" value="share">
+        Share
+        <lr-menu slot="submenu" id="c-share-menu">
+          <lr-menu-item id="c-email" value="email">Email</lr-menu-item>
+        </lr-menu>
+      </lr-menu-item>
+    </lr-menu>
+  `);
+  byId<LyraMenuItem>(contained, 'c-rename').focus();
+  const cShare = byId<LyraMenuItem>(contained, 'c-share');
+  await cShare.openSubmenu('none');
+  expect(cShare.submenuOpen).to.equal(true);
+  await sendKeys({ press: 'Escape' });
+  await settle(contained, byId<LyraMenu>(contained, 'c-share-menu'));
+  expect(cShare.submenuOpen).to.equal(false);
+  expect(dropdownHideCalls).to.equal(0);
+});
+
+it('exposes details typography tokens, fixed-width icon sizing, and forced-colors hover and disabled cues on lr-menu-item', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+  const menu = await fixture<LyraMenu>(html`
+    <lr-menu
+      label="Actions"
+      data-lr-theme-scope
+      style="
+        --lr-transition-fast: 0ms;
+        --lr-menu-item-icon-size: 18px;
+        --lr-menu-item-details-font-family: monospace;
+        --lr-menu-item-details-font-weight: 700;
+        --lr-menu-item-details-line-height: 20px;
+        --lr-menu-item-details-white-space: normal;
+      "
+    >
+      <lr-menu-item id="a" value="a">
+        <span slot="icon">i</span>
+        Alpha
+        <span slot="details">Ctrl+A</span>
+      </lr-menu-item>
+      <lr-menu-item id="b" value="b" disabled>Beta</lr-menu-item>
+    </lr-menu>
+  `);
+  const itemA = byId<LyraMenuItem>(menu, 'a');
+  const itemB = byId<LyraMenuItem>(menu, 'b');
+  await Promise.all([itemA.updateComplete, itemB.updateComplete]);
+  const iconPart = itemA.shadowRoot!.querySelector<HTMLElement>('[part="icon"]')!;
+  const detailsPart = itemA.shadowRoot!.querySelector<HTMLElement>('[part="details"]')!;
+  expect(getComputedStyle(iconPart).inlineSize).to.equal('18px');
+  expect(getComputedStyle(iconPart).blockSize).to.equal('18px');
+  expect(getComputedStyle(detailsPart).fontFamily).to.include('monospace');
+  expect(getComputedStyle(detailsPart).fontWeight).to.equal('700');
+  expect(getComputedStyle(detailsPart).lineHeight).to.equal('20px');
+  expect(getComputedStyle(detailsPart).whiteSpace).to.equal('normal');
+
+  const baseA = itemA.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const baseB = itemB.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await setForcedColors('active');
+  try {
+    await hoverUntilMatched(baseA, 'menu item hover');
+    expect(getComputedStyle(baseA).outlineStyle).to.equal('solid');
+    const probe = document.createElement('span');
+    probe.style.color = 'GrayText';
+    menu.parentElement!.append(probe);
+    expect(getComputedStyle(baseB).color).to.equal(getComputedStyle(probe).color);
+    expect(getComputedStyle(baseB).opacity).to.equal('1');
+    probe.remove();
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

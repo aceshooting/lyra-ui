@@ -1,4 +1,5 @@
 import { property } from 'lit/decorators.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { getTimeZoneCodes, type LyraTimeZoneCatalog } from '../../../time-zones.js';
@@ -13,7 +14,10 @@ import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_
 
 export type { LyraTimeZoneCatalog, LyraTimeZoneEntry } from '../../../time-zones.js';
 export type LyraTimeZoneChangeDetail = LyraCatalogPickerChangeDetail;
+/** How default option labels format IANA identifiers: readable spaces (`'display'`) or raw codes (`'iana'`). */
+export type LyraTimeZoneLabelFormat = 'display' | 'iana';
 export interface LyraTimeZonePickerEventMap extends LyraCatalogPickerEventMap {}
+const TIME_ZONE_LABEL_FORMAT = literalSetConverter<LyraTimeZoneLabelFormat>(['display', 'iana'], 'display');
 let defaultEntries: readonly SelectionCatalogEntry[] | undefined;
 
 /**
@@ -106,6 +110,39 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
 
   static override styles = [LyraElement.styles, styles];
   private _timeZones?: readonly SelectionCatalogEntry[];
+  private _labelFormat: LyraTimeZoneLabelFormat = 'display';
+  private _allowUnknownValue = false;
+
+  /** How default labels without a caller `label` override are formatted: `'display'` replaces
+   *  underscores with spaces (`'America/New York'`); `'iana'` keeps the raw IANA identifier
+   *  (`'America/New_York'`). Both forms remain searchable.
+   * @attr label-format
+   * @default 'display' */
+  @property({ attribute: 'label-format', reflect: true, converter: TIME_ZONE_LABEL_FORMAT })
+  get labelFormat(): LyraTimeZoneLabelFormat { return this._labelFormat; }
+  set labelFormat(next: LyraTimeZoneLabelFormat) {
+    const normalized = TIME_ZONE_LABEL_FORMAT.normalizeReflected(this, 'label-format', next);
+    const old = this._labelFormat;
+    if (old === normalized) return;
+    this._labelFormat = normalized;
+    this.requestUpdate('labelFormat', old);
+  }
+
+  /** Accepts and displays committed identifiers absent from the catalog (such as legacy IANA
+   *  aliases) as valid values instead of raising a `customError` catalog mismatch. Explicit
+   *  disabled catalog entries remain invalid.
+   * @attr allow-unknown-value
+   * @default false */
+  @property({ type: Boolean, attribute: 'allow-unknown-value', reflect: true })
+  get allowUnknownValue(): boolean { return this._allowUnknownValue; }
+  set allowUnknownValue(next: boolean) {
+    const normalized = Boolean(next);
+    const old = this._allowUnknownValue;
+    if (old === normalized) return;
+    this._allowUnknownValue = normalized;
+    this.updateValidity();
+    this.requestUpdate('allowUnknownValue', old);
+  }
 
   /** Clone-owned ordered catalog, capped at 1024 rows. Undefined/null restores runtime defaults; [] stays empty. */
   @property({ attribute: false })
@@ -117,13 +154,16 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       () => this.updateValidity());
   }
 
+  protected override get allowsUnknownValue(): boolean { return this._allowUnknownValue; }
+  protected override get rowCacheKey(): string { return `${this.effectiveLocale}\u0000${this._labelFormat}`; }
   protected override get entries(): readonly SelectionCatalogEntry[] {
     return this._timeZones ?? (defaultEntries ??= Object.freeze(getTimeZoneCodes().map((code) => Object.freeze({ code }))));
   }
   protected override get pickerLabel(): string { return this.localize('timeZonePickerLabel'); }
   protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow {
     const readableName = entry.code.replace(/_/g, ' ');
-    const label = entry.label ?? readableName;
+    const defaultLabel = this._labelFormat === 'iana' ? entry.code : readableName;
+    const label = entry.label ?? defaultLabel;
     return Object.freeze({ ...entry, label, searchText: [entry.code, readableName, label].join(' ') });
   }
   protected override resolveRows(): readonly SelectionCatalogRow[] {

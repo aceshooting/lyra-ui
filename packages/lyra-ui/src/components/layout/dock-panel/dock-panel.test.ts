@@ -739,4 +739,52 @@ describe("lr-dock-panel canonical names and the retired edge and resizable attri
     expect(el.hasAttribute("without-resize")).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="handle"]') !== null).to.equal(true);
   });
+
+  it('converts resize measurements and drag deltas across ancestor CSS scale', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="position: relative; width: 1000px; height: 320px; display: flex; transform: scale(0.5); transform-origin: top left;">
+        <lr-dock-panel placement="start" extent="280px" min-extent="160px">panel body</lr-dock-panel>
+        <div style="flex: 1;">main</div>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraDockPanel>('lr-dock-panel')!;
+    await elementUpdated(el);
+    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+    await elementUpdated(el);
+    expect(el.extent).to.equal('296px');
+
+    const startRect = handle.getBoundingClientRect();
+    const startX = startRect.left + startRect.width / 2;
+    const startY = startRect.top + startRect.height / 2;
+    handle.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 11,
+      button: 0,
+      isPrimary: true,
+      clientX: startX,
+      clientY: startY,
+      bubbles: true,
+      composed: true,
+    }));
+    window.dispatchEvent(new PointerEvent('pointermove', {
+      pointerId: 11,
+      button: 0,
+      isPrimary: true,
+      clientX: startX + 50,
+      clientY: startY,
+      bubbles: true,
+      composed: true,
+    }));
+    window.dispatchEvent(new PointerEvent('pointerup', {
+      pointerId: 11,
+      button: 0,
+      isPrimary: true,
+      clientX: startX + 50,
+      clientY: startY,
+      bubbles: true,
+      composed: true,
+    }));
+    await elementUpdated(el);
+    expect(el.extent).to.equal('396px');
+  });
 });

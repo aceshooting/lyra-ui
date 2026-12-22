@@ -2,7 +2,7 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './stack-trace.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { parseStackTrace, DEFAULT_INTERNAL_PATTERNS, type StackFrame, type StackGroup } from './stack-trace-parse.js';
@@ -205,12 +205,26 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   /** Hides the copy-to-clipboard button for the raw trace text. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
 
+  private _frame: LyraFrame = 'card';
+  private _size: LyraSize = 'm';
+
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
    *  corner radius so a trace nested inside an `lr-result-card`/`lr-agent-run` (which already draws
    *  a border) doesn't double the box. `plain` wins over the dense `size` tier when both are set
-   *  (nothing left to tighten). The `max-height` scroll cap and the copy/stack-frame affordances are unaffected. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  (nothing left to tighten). The `max-height` scroll cap and the copy/stack-frame affordances are unaffected.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding and
@@ -218,8 +232,19 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
    * panel) -- same convention as `<lr-agent-run>`'s and `<lr-thinking-panel>`'s `size`. `m` (the
    * default) and larger keep the full card padding. Purely a density knob: the border, corner radius
    * and background stay, so use `frame="plain"` to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Caps the rendered block size and enables an internal scrollbar once content exceeds it
    *  (any valid CSS length, e.g. `'20rem'`). Empty string (the default) grows with content. */
@@ -350,6 +375,8 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
 
   constructor() {
     super();
+    this.requestUpdate('frame', undefined);
+    this.requestUpdate('size', undefined);
     // A capped raw trace (no copy button, no selectable frames) has nothing else to scroll it by.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="base"]');

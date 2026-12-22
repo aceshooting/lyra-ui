@@ -1267,3 +1267,90 @@ it('renders no break-shaped template whitespace under inherited white-space: pre
   await el.updateComplete;
   expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });
+
+it('suppresses automatic collapse commit if a toggle-request listener writes collapsed, disconnects, or clears collapsible', async () => {
+  const el = await fixture<LyraChatMessage>(html`
+    <lr-chat-message collapsible>Body</lr-chat-message>
+  `);
+  const toggles: boolean[] = [];
+  el.addEventListener('lr-toggle', (event) => toggles.push(event.detail.expanded));
+
+  // Listener explicitly writes collapsed back to false without calling preventDefault():
+  const onRequestWrite = () => {
+    el.collapsed = false;
+  };
+  el.addEventListener('lr-toggle-request', onRequestWrite);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="collapse-button"]')!.click();
+  await el.updateComplete;
+  expect(el.collapsed).to.equal(false);
+  expect(toggles).to.deep.equal([]);
+  el.removeEventListener('lr-toggle-request', onRequestWrite);
+
+  // Listener turns off collapsible during lr-toggle-request:
+  const onRequestDisable = () => {
+    el.collapsible = false;
+  };
+  el.addEventListener('lr-toggle-request', onRequestDisable);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="collapse-button"]')!.click();
+  await el.updateComplete;
+  expect(el.collapsed).to.equal(false);
+  expect(toggles).to.deep.equal([]);
+  el.removeEventListener('lr-toggle-request', onRequestDisable);
+
+  // Listener disconnects element during lr-toggle-request:
+  el.collapsible = true;
+  await el.updateComplete;
+  const onRequestDisconnect = () => {
+    el.remove();
+  };
+  el.addEventListener('lr-toggle-request', onRequestDisconnect);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="collapse-button"]')!.click();
+  await el.updateComplete;
+  expect(el.collapsed).to.equal(false);
+  expect(toggles).to.deep.equal([]);
+});
+
+it('normalizes invalid or removed reflected message-role, actions-placement, and avatar-placement attributes', async () => {
+  const el = await fixture<LyraChatMessage>(html`
+    <lr-chat-message
+      message-role="bogus"
+      actions-placement="bogus"
+      avatar-placement="bogus"
+    >Body</lr-chat-message>
+  `);
+  expect(el.messageRole).to.equal('assistant');
+  expect(el.getAttribute('message-role')).to.equal('assistant');
+  expect(el.actionsPlacement).to.equal('inside');
+  expect(el.getAttribute('actions-placement')).to.equal('inside');
+  expect(el.avatarPlacement).to.equal('top');
+  expect(el.getAttribute('avatar-placement')).to.equal('top');
+
+  el.messageRole = 'user';
+  el.actionsPlacement = 'outside';
+  el.avatarPlacement = 'start';
+  await el.updateComplete;
+  el.removeAttribute('message-role');
+  el.removeAttribute('actions-placement');
+  el.removeAttribute('avatar-placement');
+  await el.updateComplete;
+  expect(el.messageRole).to.equal('assistant');
+  expect(el.getAttribute('message-role')).to.equal('assistant');
+  expect(el.actionsPlacement).to.equal('inside');
+  expect(el.getAttribute('actions-placement')).to.equal('inside');
+  expect(el.avatarPlacement).to.equal('top');
+  expect(el.getAttribute('avatar-placement')).to.equal('top');
+});
+
+it('renders a timestamp from a readonly Date without invoking a custom valueOf', async () => {
+  const date = new Date('2024-03-01T10:30:00Z');
+  Object.defineProperty(date, 'valueOf', {
+    value() {
+      throw new Error('custom valueOf should not be called');
+    },
+  });
+  const el = await fixture<LyraChatMessage>(html`
+    <lr-chat-message .timestamp=${date}>Body</lr-chat-message>
+  `);
+  const text = el.shadowRoot!.querySelector('[part="timestamp"]')?.textContent?.trim() ?? '';
+  expect(text.length).to.be.greaterThan(0);
+});

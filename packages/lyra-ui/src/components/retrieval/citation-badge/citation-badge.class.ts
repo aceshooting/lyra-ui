@@ -8,7 +8,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './citation-badge.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -22,6 +22,11 @@ export type CitationBadgeStatus =
   | 'low'
   | 'verified'
   | 'unverified';
+
+const CITATION_BADGE_STATUS = literalSetConverter<CitationBadgeStatus>(
+  ['default', 'high', 'medium', 'low', 'verified', 'unverified'],
+  'default',
+);
 
 export interface CitationActivateDetail {
   sourceId: string;
@@ -178,9 +183,19 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     this.requestUpdate('index', old);
   }
 
+  private _status: CitationBadgeStatus = 'default';
   /** Confidence/verification state — drives the badge's color and (unless
-   *  `label` is set) part of its accessible name. */
-  @property({ reflect: true }) status: CitationBadgeStatus = 'default';
+   *  `label` is set) part of its accessible name.
+   * @default 'default' */
+  @property({ reflect: true, converter: CITATION_BADGE_STATUS })
+  get status(): CitationBadgeStatus { return this._status; }
+  set status(next: CitationBadgeStatus) {
+    const normalized = CITATION_BADGE_STATUS.normalizeReflected(this, 'status', next);
+    const old = this._status;
+    if (old === normalized) return;
+    this._status = normalized;
+    this.requestUpdate('status', old);
+  }
 
   /** Id of a corresponding `<lr-source-card>` elsewhere on the page —
    *  echoed back verbatim in both events, never read or validated here. */

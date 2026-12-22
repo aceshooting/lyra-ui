@@ -15,7 +15,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { sampleLyraChartScale } from '../../../theme/chart-palette.js';
 import type { LyraChartScale } from '../../../theme/options/charts.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import { styles as chartStyles } from './chart.styles.js';
@@ -111,7 +111,7 @@ export class LyraScatterChart extends LyraChart {
   // GENERATED DEFAULT-STRING SLICE: END
 
   // Explicit, mirroring `LyraChart.styles`, plus the color bar and ring tokens.
-  static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, chartStyles, srOnly, bidiStyles, scatterStyles];
+  static override styles = [LyraElement.styles, chartTokens, chartSurfaceStyles, chartStyles, srOnly, bidiStyles, scatterStyles];
 
   protected static override collectionSupport = collectionSupport;
 

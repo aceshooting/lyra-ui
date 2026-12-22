@@ -3,7 +3,8 @@ import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import type { PropertyValues } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { hullPathD } from './graph-hull.js';
 import { drawGraphScene, drawPickingScene, pickTargetAt, type CanvasScene, type PickingScene } from './graph-canvas.js';
@@ -285,6 +286,8 @@ export class GraphCanvasSurface {
         this.host.focusNodeId != null
           ? this.scene.simNodeById.get(this.host.focusNodeId)
           : undefined;
+      const parseOpacity = (raw: string, fallback: number): number =>
+        finiteRange(raw === '' ? Number.NaN : Number(raw), fallback, 0, 1);
       const scene: CanvasScene = {
         hulls,
         links,
@@ -310,8 +313,8 @@ export class GraphCanvasSurface {
           cs.getPropertyValue('--lr-graph-selected-color').trim() ||
             cs.getPropertyValue('--lr-color-success').trim()
         ),
-        dimmedOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-dimmed-opacity').trim()), 0.35, 0, 1),
-        hullOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-hull-opacity').trim()), 0.12, 0, 1),
+        dimmedOpacity: parseOpacity(cs.getPropertyValue('--lr-graph-dimmed-opacity').trim(), 0.35),
+        hullOpacity: parseOpacity(cs.getPropertyValue('--lr-graph-hull-opacity').trim(), 0.12),
         labelColor: resolveColor(cs.getPropertyValue('--lr-color-text').trim()),
         labelHaloColor: resolveColor(
           cs.getPropertyValue('--lr-graph-edge-label-halo').trim() ||
@@ -813,5 +816,83 @@ export class GraphCanvasSurface {
       }
       this.scheduleCanvasDraw();
     } else this.markCanvasDirty();
+  }
+
+  render(
+    limitNotices: TemplateResult,
+    hostOwnsGraphSemantics: boolean,
+    graphLiveText: string,
+  ): TemplateResult {
+    const index = this.scene.normalizedGraphItem();
+    const identity = this.scene.graphItemIdentity(index);
+    const node = identity?.kind === 'node' ? this.scene.simNodes[index] : undefined;
+    const link = identity?.kind === 'link'
+      ? this.scene.navigableLinks()[index - this.scene.linkIndexBase()]
+      : undefined;
+    const community = identity?.kind === 'community'
+      ? this.scene.visibleCommunities()[index - this.scene.communityIndexBase()]
+      : undefined;
+    const activate = (event: MouseEvent | KeyboardEvent) => {
+      if (node) this.actions.onNodeClick(node, event);
+      else if (link) this.actions.onLinkClick(link, event);
+      else if (community) this.actions.onCommunityClick(community.community);
+    };
+    return html`<div part="base"
+        ><canvas
+          part="canvas"
+          role=${hostOwnsGraphSemantics ? nothing : 'group'}
+          aria-label=${hostOwnsGraphSemantics
+            ? nothing
+            : this.host.label
+              ?? this.host.accessibleLabel
+              ?? this.messages.localize('graphDiagram', undefined, {
+                nodeCount: getNumberFormat(this.messages.locale()).format(
+                  this.scene.simNodes.length,
+                ),
+                linkCount: getNumberFormat(this.messages.locale()).format(
+                  this.scene.simLinks.length,
+                ),
+              })}
+          tabindex=${this.scene.graphItemCount() ? '-1' : '0'}
+        ></canvas
+        ><div part="tooltip" hidden></div
+        >${limitNotices}<div part="live-region" class="sr-only" aria-hidden="true"
+          >${graphLiveText
+          || (this.scene.normalizedGraphItem() >= 0
+            ? this.scene.graphItemAnnouncement(this.scene.normalizedGraphItem())
+            : '')}</div
+        >${this.scene.renderDataList()}<div
+          part="cursor-items"
+          class="sr-only"
+          role="list"
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === 'Escape') this.actions.clearSelection();
+          }}
+          @focusout=${() => this.scheduleCanvasDraw()}
+          >${identity
+            ? html`<div role="listitem" aria-posinset=${index + 1} aria-setsize=${this.scene.graphItemCount()}
+              ><!-- hit-area-exempt: offscreen virtual cursor; the canvas owns pointer hit targets. --><button
+                part="cursor-item"
+                type="button"
+                tabindex="0"
+                aria-label=${node
+                  ? this.scene.nodeAccessibleText(node)
+                  : link
+                    ? this.scene.linkAccessibleText(link)
+                    : this.scene.graphItemText(index)}
+                aria-pressed=${identity.kind !== 'community' && this.host.selectionMode !== 'none'
+                  ? String(this.scene.isSelected(identity.kind, identity.id))
+                  : nothing}
+                aria-current=${identity.kind !== 'community' ? this.scene.paintedCurrent(identity.kind, identity.id) : nothing}
+                @focus=${() => {
+                  this.actions.onGraphItemFocus(index);
+                  this.scheduleCanvasDraw();
+                }}
+                @keydown=${(event: KeyboardEvent) => this.actions.onGraphKeyDown(event, index, activate)}
+                @click=${activate}
+              ></button
+            ></div>`
+            : nothing}</div
+      ></div>`;
   }
 }

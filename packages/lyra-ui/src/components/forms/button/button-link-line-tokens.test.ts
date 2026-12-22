@@ -53,4 +53,63 @@ describe('lr-button line height and link tokens', () => {
     await hoverUntilMatched(link, 'the pointer reaches the link');
     await waitUntil(() => getComputedStyle(link).textDecorationLine === 'none', 'hover drops the underline');
   });
+
+  it('exposes --lr-button-link-underline-offset, --lr-button-plain-bg, and --lr-button-pressed-bg', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-button appearance="link" style="--lr-button-link-underline-offset: 6px">Link</lr-button>
+      <lr-button data-lr-theme-scope appearance="plain" style="--lr-button-plain-bg: rgb(11, 22, 33); --lr-button-pressed-bg: rgb(44, 55, 66); --lr-transition-fast: 0ms">Plain</lr-button>
+    </div>`);
+    const [linkEl, plainEl] = Array.from(wrap.querySelectorAll('lr-button'));
+    expect(getComputedStyle(base(linkEl!)).textUnderlineOffset).to.equal('6px');
+    const plainBase = base(plainEl!);
+    expect(getComputedStyle(plainBase).backgroundColor).to.equal('rgb(11, 22, 33)');
+    await hoverUntilMatched(plainBase, 'the pointer reaches the plain button');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => plainBase.matches(':active') && getComputedStyle(plainBase).backgroundColor === 'rgb(44, 55, 66)', 'pressed uses --lr-button-pressed-bg');
+    await sendMouse({ type: 'up' });
+  });
+
+  it('restores default appearance and size when attributes are removed or invalid', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-button']>(html`<lr-button appearance="outlined" size="l">Save</lr-button>`);
+    const accent = await fixture<HTMLElementTagNameMap['lr-button']>(html`<lr-button appearance="accent" size="m">Ref</lr-button>`);
+    el.removeAttribute('appearance');
+    el.removeAttribute('size');
+    await el.updateComplete;
+    expect(el.appearance).to.equal('accent');
+    expect(el.size).to.equal('m');
+    expect(getComputedStyle(base(el)).backgroundColor).to.equal(getComputedStyle(base(accent)).backgroundColor);
+
+    el.setAttribute('appearance', 'bogus');
+    el.setAttribute('size', 'gigantic');
+    await el.updateComplete;
+    expect(el.appearance).to.equal('accent');
+    expect(el.getAttribute('appearance')).to.equal('accent');
+    expect(el.size).to.equal('m');
+    expect(el.getAttribute('size')).to.equal('m');
+  });
+
+  it('rejects unsafe formaction URL schemes while preserving empty, relative, and http/https formaction', async () => {
+    const submitted: Array<string | null> = [];
+    const form = await fixture<HTMLFormElement>(html`<form action="/fallback">
+      <lr-button type="submit">Send</lr-button>
+    </form>`);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitted.push(event.submitter?.getAttribute('formaction') ?? null);
+    });
+    const button = form.querySelector<HTMLElementTagNameMap['lr-button']>('lr-button')!;
+    for (const unsafe of ['javascript:void(0)', 'data:text/html,<svg>', 'vbscript:msgbox(1)', 'java\tscript:void(0)']) {
+      button.setAttribute('formaction', unsafe);
+      await button.updateComplete;
+      button.click();
+    }
+    expect(submitted).to.deep.equal([]);
+
+    for (const safe of ['', '/safe-target', 'https://example.com/submit']) {
+      button.setAttribute('formaction', safe);
+      await button.updateComplete;
+      button.click();
+    }
+    expect(submitted).to.deep.equal(['', '/safe-target', 'https://example.com/submit']);
+  });
 });

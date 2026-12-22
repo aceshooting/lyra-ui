@@ -53,7 +53,9 @@ describe('effective arrow layout', () => {
     `);
 
     expect(popup(popover).querySelectorAll('[part~="arrow"]').length).to.equal(0);
-    expect(getComputedStyle(popup(popover)).overflow).to.equal('auto');
+    expect(getComputedStyle(popup(popover)).overflow).to.equal('hidden');
+    const popoverContent = popover.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;
+    expect(getComputedStyle(popoverContent).overflow).to.equal('auto');
     expect(popup(dropdown).querySelectorAll('[part~="arrow"]').length).to.equal(0);
     expect(getComputedStyle(popup(dropdown)).overflow).to.equal('visible');
     const menu = dropdown.getMenu()!;
@@ -73,7 +75,98 @@ describe('effective arrow layout', () => {
     expect(popup(withArrow).querySelectorAll('[part~="arrow"]').length).to.equal(1);
     expect(getComputedStyle(popup(withArrow)).overflow).to.equal('visible');
     expect(popup(withoutArrow).querySelectorAll('[part~="arrow"]').length).to.equal(0);
-    expect(getComputedStyle(popup(withoutArrow)).overflowY).to.equal('auto');
+    expect(getComputedStyle(popup(withoutArrow)).overflowY).to.equal('clip');
+    const triggerEl = withoutArrow.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(getComputedStyle(triggerEl).display).to.equal('inline-flex');
+    expect(getComputedStyle(triggerEl).alignItems).to.equal('center');
+  });
+
+  it('waits for pending async slotted custom-element updates before showAt() reveals near a viewport edge', async () => {
+    const asyncCardTag = 'lr-test-async-popover-card';
+    if (!customElements.get(asyncCardTag)) {
+      customElements.define(
+        asyncCardTag,
+        class extends HTMLElement {
+          isUpdatePending = true;
+          readonly updateComplete: Promise<boolean>;
+          constructor() {
+            super();
+            const shadow = this.attachShadow({ mode: 'open' });
+            this.updateComplete = new Promise<boolean>((resolve) => {
+              setTimeout(() => {
+                const box = document.createElement('div');
+                box.style.cssText = 'inline-size: 180px; block-size: 140px;';
+                box.textContent = 'Async popover content';
+                shadow.append(box);
+                this.isUpdatePending = false;
+                resolve(true);
+              }, 20);
+            });
+          }
+        },
+      );
+    }
+    const el = await fixture<LyraPopover>(html`
+      <lr-popover placement="bottom" without-arrow style="--show-duration: 0ms; --hide-duration: 0ms"></lr-popover>
+    `);
+    const card = document.createElement(asyncCardTag);
+    el.append(card);
+    el.showAt({ x: 80, y: window.innerHeight - 16, width: 10, height: 10 });
+    await waitUntil(() => !popup(el).hasAttribute('data-hidden'), 'async showAt popup never revealed');
+    const rect = popup(el).getBoundingClientRect();
+    expect(rect.height, 'popup measured the rendered async custom element').to.be.at.least(140);
+    expect(rect.bottom, 'flipped above the bottom viewport edge before reveal').to.be.at.most(window.innerHeight);
+    await el.hide({ focusTrigger: false });
+  });
+
+  it('stretches tooltip trigger height with full-height-trigger and respects --lr-tooltip-line-height', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 96px; align-items: stretch">
+        <lr-tooltip id="plain" content="Tip"><button slot="trigger">A</button></lr-tooltip>
+        <lr-tooltip data-lr-theme-scope id="tall" full-height-trigger open content="Tip" style="--lr-tooltip-line-height: 2; --lr-duration-fast: 0ms; --lr-transition-fast: 0ms">
+          <button slot="trigger">B</button>
+        </lr-tooltip>
+      </div>
+    `);
+    const plain = wrapper.querySelector<LyraTooltip>('#plain')!;
+    const tall = wrapper.querySelector<LyraTooltip>('#tall')!;
+    await Promise.all([plain.updateComplete, tall.updateComplete]);
+    expect(plain.fullHeightTrigger).to.equal(false);
+    expect(tall.fullHeightTrigger).to.equal(true);
+    expect(Math.round(tall.querySelector('button')!.getBoundingClientRect().height)).to.equal(96);
+    const surface = popup(tall);
+    const fontSize = parseFloat(getComputedStyle(surface).fontSize);
+    expect(Math.round(parseFloat(getComputedStyle(surface).lineHeight))).to.equal(Math.round(fontSize * 2));
+    await tall.hide();
+  });
+
+  it('exposes --lr-overlay-color on popover and --lr-dropdown-padding + converters on dropdown', async () => {
+    const pop = await fixture<LyraPopover>(html`
+      <lr-popover open style="--lr-overlay-color: rgb(12, 34, 56); --show-duration: 0ms">
+        <button slot="trigger">Open</button><p>Body</p>
+      </lr-popover>
+    `);
+    expect(getComputedStyle(popup(pop)).color).to.equal('rgb(12, 34, 56)');
+    await pop.hide({ focusTrigger: false });
+
+    const dd = await fixture<LyraDropdown>(html`
+      <lr-dropdown open size="s" sync="width" style="--lr-dropdown-padding: 14px; --show-duration: 0ms">
+        <button slot="trigger">Menu</button><button>Item</button>
+      </lr-dropdown>
+    `);
+    const content = dd.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;
+    expect(getComputedStyle(content).paddingTop).to.equal('14px');
+    dd.removeAttribute('size');
+    dd.removeAttribute('sync');
+    await dd.updateComplete;
+    expect(dd.size).to.equal('m');
+    expect(dd.sync).to.equal(undefined);
+    dd.setAttribute('size', 'invalid');
+    dd.setAttribute('sync', 'bogus');
+    await dd.updateComplete;
+    expect(dd.size).to.equal('m');
+    expect(dd.sync).to.equal(undefined);
+    await dd.hide({ focusTrigger: false });
   });
 });
 
@@ -840,10 +933,15 @@ describe('overlay semantic and lifecycle regressions', () => {
 
     try {
       frameDocument.body.append(frameDocument.adoptNode(el));
-      expect(hostObservations, 'the destination window observes host id changes').to.be.at.least(1);
+      expect(hostObservations, 'only the shared aria-controls target observer watches host id; popover uses observedAttributes').to.equal(1);
       expect(triggerObservations, 'the destination window observes trigger ARIA changes').to.equal(1);
+      el.id = 'adopted-popover-id';
+      expect(trigger.getAttribute('aria-controls')?.split(/\s+/)).to.include('adopted-popover-id');
+      el.removeAttribute('id');
+      expect(el.id.length).to.be.greaterThan(0);
+      expect(trigger.getAttribute('aria-controls')?.split(/\s+/)).to.include(el.id);
       document.adoptNode(el);
-      expect(relevantDisconnects, 'adoption disconnects both owner observers').to.be.at.least(2);
+      expect(relevantDisconnects, 'adoption disconnects the owner observers').to.be.at.least(2);
     } finally {
       frameWindow.MutationObserver = originalMutationObserver;
       if (el.ownerDocument !== document) document.adoptNode(el);

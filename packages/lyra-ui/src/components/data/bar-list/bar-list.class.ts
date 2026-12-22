@@ -9,6 +9,8 @@ import { bdi } from '../../../internal/bidi.js';
 import { callerFormatterString, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { resolveGuardedRel } from '../../../internal/link-rel.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { BarListHints } from './bar-list-hints.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -41,6 +43,14 @@ export interface LyraBarListItem {
   readonly hint?: string;
   /** Absolute portion of the row value to hatch at its logical end. */
   readonly markerValue?: number;
+  /** Optional navigation URL for the row. Validated through `safeLinkHref()`; unsafe schemes and
+   *  blank values are ignored. Ignored on rows rendering a selection `toggle`. */
+  readonly href?: string;
+  /** Optional browsing context target (such as `'_blank'`) for a linked row. */
+  readonly target?: string;
+  /** Optional link relationship tokens for a linked row. `opener` is stripped and
+   *  `noopener noreferrer` are added automatically whenever `target` is non-empty. */
+  readonly rel?: string;
 }
 
 /** Row ordering: largest first, smallest first, or the caller's own order. */
@@ -68,6 +78,9 @@ interface ResolvedRow {
   readonly secondary: string;
   readonly hint: string;
   readonly markerValue: number;
+  readonly href: string | undefined;
+  readonly target: string | undefined;
+  readonly rel: string | undefined;
   /** `null` when the item's value is missing or non-finite. */
   readonly value: number | null;
   readonly variant: LyraVariant | undefined;
@@ -80,13 +93,18 @@ function validRows(value: unknown): ResolvedRow[] {
   const duplicates = new Set<string>();
   for (const entry of value as readonly unknown[]) {
     if (!isSafeNonArrayObject(entry)) continue;
-    const { label, value: rowValue, variant, key, color, secondary, hint, markerValue } = entry as Partial<Record<keyof LyraBarListItem, unknown>>;
+    const { label, value: rowValue, variant, key, color, secondary, hint, markerValue, href, target, rel } = entry as Partial<Record<keyof LyraBarListItem, unknown>>;
     if (typeof label !== 'string') continue;
     const rowKey = typeof key === 'string' && key.trim() ? key : '';
     if (rowKey) {
       if (keys.has(rowKey)) duplicates.add(rowKey);
       keys.add(rowKey);
     }
+    const safeHref = safeLinkHref(href) ?? undefined;
+    const resolvedTarget = safeHref && typeof target === 'string' && target.trim() ? target.trim() : undefined;
+    const resolvedRel = safeHref
+      ? resolveGuardedRel(typeof rel === 'string' ? rel : undefined, resolvedTarget)
+      : undefined;
     rows.push({
       label,
       index: rows.length,
@@ -95,6 +113,9 @@ function validRows(value: unknown): ResolvedRow[] {
       secondary: typeof secondary === 'string' ? secondary : '',
       hint: typeof hint === 'string' ? hint : '',
       markerValue: typeof markerValue === 'number' ? Math.max(0, finiteNumber(markerValue, 0)) : 0,
+      href: safeHref,
+      target: resolvedTarget,
+      rel: resolvedRel,
       value: typeof rowValue === 'number' && Number.isFinite(rowValue) ? rowValue : null,
       variant: (LYRA_VARIANT_VALUES as readonly unknown[]).includes(variant) ? (variant as LyraVariant) : undefined,
     });
@@ -151,6 +172,7 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @event lr-row-activate - A user activated a keyed row. Detail contains its key.
  * @event lr-selection-change - The resulting selected key changed through user activation. An empty key clears selection.
  * @csspart toggle - The row's native toggle button when selection is enabled.
+ * @csspart link - The row's stretched anchor when the item provides a safe `href` (and does not render a `toggle`).
  * @csspart secondary - The secondary line, independent of the row button.
  * @csspart hint - The independent disclosure for caller-provided hint text.
  * @csspart hint-trigger - The disclosure control.
@@ -347,9 +369,14 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
         <span class="hint-panel" role="tooltip" id=${id + '-hint'} hidden>${bdi(row.hint)}</span>
       </span>` : label}
       <span part="value" id=${id + '-value'}>${value}</span>
-      ${this.selectable && row.key ? html`<button part="toggle" type="button"
-        aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selected === row.key)}
-        @click=${() => this.activateRow(row.key)}></button>` : nothing}
+      ${this.selectable && row.key
+        ? html`<button part="toggle" type="button"
+            aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selected === row.key)}
+            @click=${() => this.activateRow(row.key)}></button>`
+        : row.href
+          ? html`<a part="link" href=${row.href} target=${row.target ?? nothing} rel=${row.rel ?? nothing}
+              aria-labelledby=${id + '-label ' + id + '-value'}></a>`
+          : nothing}
       ${marker > 0 ? html`<span class="sr-only">${this.localize('radialBarSegment', undefined, {
         label: row.label, value: this.formatValue(marker), max: value,
       })}</span>` : nothing}

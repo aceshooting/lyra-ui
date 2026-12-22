@@ -100,7 +100,7 @@ import type { LyraKanbanEventMap } from '../components/data/kanban/kanban.class.
 import type { LyraPaginationEventMap } from '../components/data/pagination/pagination.class.js';
 import type { LyraPivotTableEventMap } from '../components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.js';
-import type { LyraSchedulerEventMap } from '../components/data/scheduler/scheduler.class.js';
+import type { LyraSchedulerEventMap } from '../components/data/scheduler/scheduler-model.js';
 import type { LyraSequenceStripEventMap } from '../components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from '../components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from '../components/data/timeline/timeline.class.js';
@@ -643,11 +643,15 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-dialog': { 'lr-close-request': true, 'lr-hide': true, 'lr-initial-focus': true, 'lr-request-close': true, 'lr-show': true },
   'lr-dock-panel': { 'lr-resize-request': true, 'lr-toggle-request': true },
   'lr-document-library': { 'lr-retry-request': true, 'lr-sort-request': true },
+  'lr-document-viewer': { 'lr-link-activate': true },
+  'lr-docx-viewer': { 'lr-link-activate': true },
   'lr-doughnut-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-drawer': { 'lr-close-request': true, 'lr-hide': true, 'lr-initial-focus': true, 'lr-request-close': true, 'lr-show': true },
   'lr-dropdown': { 'lr-hide': true, 'lr-select': true, 'lr-show': true },
   'lr-dropdown-item': { 'lr-menu-item-change-request': true },
   'lr-duration-input': { 'lr-invalid': true },
+  'lr-ebook-viewer': { 'lr-link-activate': true },
+  'lr-email-viewer': { 'lr-link-activate': true },
   'lr-emoji-picker': { 'lr-invalid': true },
   'lr-eval-dataset': { 'lr-example-select-request': true },
   'lr-eval-result': { 'lr-sort-request': true },
@@ -659,6 +663,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-graph-query-builder': { 'lr-invalid': true, 'lr-query-delete-request': true, 'lr-query-load-request': true, 'lr-query-run-request': true, 'lr-query-save-request': true },
   'lr-histogram': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-histogram-core': { 'lr-legend-visibility-change-request': true },
+  'lr-html-viewer': { 'lr-link-activate': true },
   'lr-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-kanban': { 'lr-card-move-request': true },
   'lr-knowledge-base': { 'lr-retry-request': true, 'lr-sort-request': true },
@@ -677,7 +682,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-menu-item': { 'lr-menu-item-change-request': true },
   'lr-menubar': { 'lr-select': true },
   'lr-message-actions': { 'lr-feedback-submit-request': true },
-  'lr-message-feedback': { 'lr-feedback-submit-request': true },
+  'lr-message-feedback': { 'lr-feedback-submit-request': true, 'lr-feedback-withdraw-request': true },
   'lr-message-parts': { 'lr-toggle-request': true },
   'lr-model-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-multi-split': { 'lr-resize-request': true, 'lr-toggle-request': true },
@@ -688,7 +693,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-otp-input': { 'lr-complete': true, 'lr-invalid': true },
   'lr-page': { 'lr-nav-toggle-request': true },
   'lr-pagination': { 'lr-before-page-change': true, 'lr-before-page-size-change': true },
-  'lr-pdf-viewer': { 'lr-annotation-create': true, 'lr-annotation-delete': true, 'lr-annotation-update': true },
+  'lr-pdf-viewer': { 'lr-annotation-create': true, 'lr-annotation-delete': true, 'lr-annotation-update': true, 'lr-link-activate': true },
   'lr-period-picker': { 'lr-change-request': true },
   'lr-permission-rules': { 'lr-permission-rule-change-request': true },
   'lr-phone-input': { 'lr-invalid': true },

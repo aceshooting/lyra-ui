@@ -226,7 +226,6 @@ export const LYRA_DEFAULT_retrievalCompareRank: LyraMessage = 'Rank {rank}';
 export const LYRA_DEFAULT_retrievalCompareRerankScore: LyraMessage = 'Rerank';
 export const LYRA_DEFAULT_retrievalCompareResultLimit: LyraMessage = 'Showing {shown} of {total} retained results in this set.';
 export const LYRA_DEFAULT_retrievalCompareSparseScore: LyraMessage = 'Sparse';
-export const LYRA_DEFAULT_retrievalFilterChipLabel: LyraMessage = '{key}: {value}';
 export const LYRA_DEFAULT_retrievalFiltersLabel: LyraMessage = 'Active filters';
 export const LYRA_DEFAULT_retrievalModeHybrid: LyraMessage = 'Hybrid';
 export const LYRA_DEFAULT_retrievalModeKeyword: LyraMessage = 'Keyword';

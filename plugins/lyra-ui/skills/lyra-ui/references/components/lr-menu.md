@@ -283,9 +283,13 @@ Row density hooks, also inline fallbacks: `--lr-menu-item-padding-block` (defaul
 `var(--lr-form-control-padding-inline)`), `--lr-menu-item-font-size` (default
 `var(--lr-form-control-font-size)`), `--lr-menu-item-font-weight` (default `inherit`),
 `--lr-menu-item-letter-spacing` (default `normal`), `--lr-menu-item-details-font-size` (default
-`var(--lr-font-size-sm)`) and `--lr-menu-item-details-color` (default `var(--lr-color-text-quiet)`)
-for `[part="details"]`, and `--lr-menu-item-icon-size` (default `inherit`), the font
-size of `[part="icon"]`, which sizes a slotted `lr-icon` or any `1em` glyph. `lr-dropdown-item`
+`var(--lr-font-size-sm)`), `--lr-menu-item-details-font-family` (default `inherit`),
+`--lr-menu-item-details-font-weight` (default `inherit`), `--lr-menu-item-details-line-height`
+(default `inherit`), `--lr-menu-item-details-white-space` (default `nowrap`), and
+`--lr-menu-item-details-color` (default `var(--lr-color-text-quiet)`) for `[part="details"]`, and
+`--lr-menu-item-icon-size` (default `inherit`), which sets both the font size and fixed inline/block
+box dimensions of `[part="icon"]` (remaining `auto` when unset) to size and align a slotted
+`lr-icon` or any `1em` glyph. `lr-dropdown-item`
 reads the same row tokens.
 
 ```html

@@ -99,7 +99,7 @@ export const styles = css`
       'var(--lr-markdown-heading-4-font-size, var(--lr-size-1em))',
     ],
     codeFont: 'var(--lr-markdown-font-mono, var(--lr-font-mono))',
-    codeFontSize: 'var(--lr-size-0-875em)',
+    codeFontSize: 'var(--lr-markdown-code-font-size, var(--lr-size-0-875em))',
     codeColor: 'var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)))',
     codeRadius: 'var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5))',
     codePadding: 'var(--lr-markdown-code-padding, var(--lr-size-0-125rem) var(--lr-size-0-3125rem))',
@@ -107,6 +107,13 @@ export const styles = css`
     heading: "[part='heading']", quote: "[part='blockquote']", link: "[part='link']", image: "[part='img']",
     preformatted: false, rule: false, tightListParagraphs: false,
   })}
+  [part='content'] :where(blockquote[part='blockquote']) {
+    padding-block: var(--lr-markdown-blockquote-padding-block, 0);
+    padding-inline: var(--lr-markdown-blockquote-padding-inline, var(--lr-space-m) 0);
+    border-inline-start-width: var(--lr-markdown-blockquote-border-width, var(--lr-border-width-thick));
+    border-radius: var(--lr-markdown-blockquote-radius, 0);
+    background: var(--lr-markdown-blockquote-bg, transparent);
+  }
   ul > [part~='task-item'] {
     list-style: none;
   }
@@ -155,7 +162,7 @@ export const styles = css`
     padding: var(--lr-markdown-code-block-padding, var(--lr-space-s) var(--lr-space-m));
     border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
     border: var(--lr-markdown-code-block-border-width, 0) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
-    color: var(--lr-markdown-color, var(--lr-color-brand-on-quiet));
+    color: var(--lr-markdown-code-block-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)));
     background: var(--lr-markdown-code-block-bg, var(--lr-markdown-code-bg, var(--lr-color-brand-quiet)));
     white-space: pre;
     overflow-wrap: normal;
@@ -292,7 +299,7 @@ export const styles = css`
     padding-inline: var(--lr-space-s) var(--lr-space-2xs);
     background: var(--lr-markdown-code-header-bg, var(--lr-color-surface));
     color: var(--lr-markdown-code-header-color, var(--lr-color-text-quiet));
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-markdown-code-header-border-color, var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle)));
     font: var(--lr-font-size-xs)/var(--lr-line-height-normal) var(--lr-font);
     user-select: none;
   }

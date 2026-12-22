@@ -34,7 +34,11 @@ import { parseProgram, visitAst } from './lib/ast.mjs';
 // Engine3dMessageKey union (+3); their fallback notices read literal tables and stay decidable.
 // Measured 19 unresolved after resolving local aliases and finite imported callback keys.
 // Raised 19 -> 20: `<lr-style-panel>` localizes each look's label key from the shared look table (+1).
-const UNRESOLVED_CEILING = 20;
+// Measured 25 after resolving options-object forwarding callbacks on exported helpers/controllers
+// and narrow imported literal-union key types (excluding the open catalog-wide `LyraMessageKey`):
+// remaining indirect forwarders are chart host adapters, gantt/heatmap field forwarders,
+// color-picker's surfaceOptions() factory, combobox status-text forwarding, and TableViewerController.
+const UNRESOLVED_CEILING = 25;
 
 const componentsRoot = fileURLToPath(new URL('../src/components/', import.meta.url));
 const internalRoot = fileURLToPath(new URL('../src/internal/', import.meta.url));
@@ -301,6 +305,34 @@ function lexicalConstants(node, constants, parents, resolving = []) {
   };
 }
 
+function buildParents(program) {
+  const parents = new WeakMap();
+  visitAst(program, (node) => {
+    for (const child of Object.values(node)) {
+      for (const item of Array.isArray(child) ? child : [child]) {
+        if (item?.type) parents.set(item, node);
+      }
+    }
+  });
+  return parents;
+}
+
+function moduleConstantsFor(program, sharedConstants) {
+  const declared = [...sharedConstants.keys()].filter((name) => declarationIn(program.body, name));
+  const constants = new Map(sharedConstants);
+  for (const name of declared) constants.delete(name);
+  for (const [name, constant] of stringConstants(program)) constants.set(name, constant);
+  return constants;
+}
+
+function propertyKeyName(node) {
+  if (!node || node.computed) return undefined;
+  const key = node.key ?? node.property;
+  if (key?.type === 'Identifier') return key.name;
+  if (key?.type === 'Literal' && typeof key.value === 'string') return key.value;
+  return undefined;
+}
+
 function literalTypeKeys(type) {
   if (!type) return undefined;
   const members = type.type === 'TSUnionType' ? type.types : [type];
@@ -310,50 +342,503 @@ function literalTypeKeys(type) {
   return keys.every((key) => key !== undefined) ? keys : undefined;
 }
 
-/** A callback whose only uses are invocations with literal keys needs no type inference. */
-function directCallbackKeys(body, name) {
-  const keys = new Set();
-  let references = 0;
-  let calls = 0;
-  visitAst(body, (node) => {
-    if (node.type === 'Identifier' && node.name === name) references++;
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' || node.callee.name !== name) return;
-    const key = literalString(node.arguments[0]);
-    if (key !== undefined) {
-      calls++;
-      keys.add(key);
-    }
-  });
-  return calls > 0 && references === calls ? [...keys] : undefined;
+/** Exported non-generic string-literal union type aliases in one module. */
+function exportedLiteralTypes(program) {
+  const exported = new Map();
+  for (const statement of program.body) {
+    if (statement.type !== 'ExportNamedDeclaration') continue;
+    const declaration = statement.declaration;
+    if (declaration?.type !== 'TSTypeAliasDeclaration' || declaration.typeParameters) continue;
+    // `LyraMessageKey` is the catalog-wide open key union (equivalent to `keyof LyraLocaleStrings`),
+    // not a narrowed feature-specific union; resolving it would hide genuinely open forwarders.
+    if (declaration.id.name === 'LyraMessageKey') continue;
+    const keys = literalTypeKeys(declaration.typeAnnotation);
+    if (keys) exported.set(declaration.id.name, keys);
+  }
+  return exported;
 }
 
-/** Collect explicit string-literal unions used by exported functions' callback parameters. */
-function exportedCallbackKeys(program) {
+/** Local and imported non-generic string-literal union type aliases visible in `program`. */
+function visibleLiteralTypes(program, file, typeModules) {
   const types = new Map();
+  for (const statement of program.body) {
+    if (statement.type !== 'ImportDeclaration') continue;
+    const specifier = literalString(statement.source);
+    if (!specifier?.startsWith('.') || !specifier.endsWith('.js')) continue;
+    const imported = typeModules.get(join(dirname(file), specifier.replace(/\.js$/, '.ts')));
+    if (!imported) continue;
+    for (const entry of statement.specifiers) {
+      if (entry.type !== 'ImportSpecifier') continue;
+      const keys = imported.get(entry.imported.name);
+      if (keys) types.set(entry.local.name, keys);
+    }
+  }
   for (const statement of program.body) {
     const declaration = statement.declaration ?? statement;
     if (declaration.type !== 'TSTypeAliasDeclaration' || declaration.typeParameters) continue;
     const keys = literalTypeKeys(declaration.typeAnnotation);
     if (keys) types.set(declaration.id.name, keys);
   }
-  const callbacks = new Map();
-  for (const statement of program.body) {
-    const declaration = statement.declaration;
-    if (statement.type !== 'ExportNamedDeclaration' || declaration?.type !== 'FunctionDeclaration') continue;
-    const parameters = declaration.params.map((parameter) => {
-      const callback = parameter.typeAnnotation?.typeAnnotation;
-      if (callback?.type === 'TSFunctionType' && !callback.typeParameters) {
-        const type = callback.params[0]?.typeAnnotation?.typeAnnotation;
-        const keys = type?.type === 'TSTypeReference' && !type.typeArguments
-          ? types.get(type.typeName.name)
-          : literalTypeKeys(type);
-        if (keys) return keys;
+  return types;
+}
+
+function resolveTypeKeys(type, types) {
+  if (!type) return undefined;
+  if (type.type === 'TSTypeReference' && !type.typeArguments && type.typeName?.type === 'Identifier') {
+    return types.get(type.typeName.name);
+  }
+  return literalTypeKeys(type);
+}
+
+function isValueReference(node, parent, parents) {
+  if (!parent) return false;
+  if (parent.type.startsWith('TS') && parent.type !== 'TSAsExpression' &&
+      parent.type !== 'TSSatisfiesExpression' && parent.type !== 'TSNonNullExpression' &&
+      parent.type !== 'TSTypeAssertion' && parent.type !== 'TSInstantiationExpression') {
+    return false;
+  }
+  if (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) return false;
+  if (parent.type === 'Property') {
+    if (parents?.get(parent)?.type === 'ObjectPattern') return false;
+    if (parent.key === node && !parent.computed && parent.value !== node) return false;
+  }
+  if (parent.type === 'MethodDefinition' && parent.key === node && !parent.computed) return false;
+  if (parent.type === 'PropertyDefinition' && parent.key === node && !parent.computed) return false;
+  if ((parent.type === 'FunctionDeclaration' || parent.type === 'FunctionExpression' ||
+       parent.type === 'ClassDeclaration' || parent.type === 'ClassExpression') && parent.id === node) return false;
+  if (parent.type === 'VariableDeclarator' && parent.id === node) return false;
+  if (parent.type === 'LabeledStatement' || parent.type === 'BreakStatement' || parent.type === 'ContinueStatement') {
+    return false;
+  }
+  if (parent.type === 'ObjectPattern' || parent.type === 'ArrayPattern' || parent.type === 'RestElement') return false;
+  if (parent.type === 'AssignmentPattern' && parent.left === node) return false;
+  if (parent.type.includes('Function') && (parent.params ?? []).includes(node)) return false;
+  if (parent.type === 'CatchClause' && parent.param === node) return false;
+  return true;
+}
+
+function isShadowedInside(node, root, name, parents) {
+  for (let scope = parents.get(node); scope && scope !== root; scope = parents.get(scope)) {
+    if (scope.type === 'BlockStatement' || scope.type === 'StaticBlock') {
+      if (declarationIn(scope.body, name)) return true;
+    } else if (scope.type === 'SwitchStatement') {
+      if (declarationIn(scope.cases.flatMap((branch) => branch.consequent), name)) return true;
+    } else if (scope.type.includes('Function')) {
+      if ((scope.params ?? []).some((parameter) => binds(parameter, name)) || binds(scope.id, name) ||
+        hoistsVar(scope.body?.body, name)) return true;
+    } else if (scope.type.startsWith('For')) {
+      const declaration = scope.init ?? scope.left;
+      if (declaration?.type === 'VariableDeclaration' && declarationIn([declaration], name)) return true;
+    } else if ((scope.type === 'CatchClause' && binds(scope.param, name)) ||
+      (scope.type === 'ClassExpression' && binds(scope.id, name))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A callback whose only value uses are direct calls with decidable keys needs no type inference. */
+function directCallbackKeys(body, name, constants, parents) {
+  const keys = new Set();
+  let calls = 0;
+  let failed = false;
+  visitAst(body, (node) => {
+    if (failed || node.type !== 'Identifier' || node.name !== name) return;
+    const parent = parents.get(node);
+    if (!isValueReference(node, parent, parents) || isShadowedInside(node, body, name, parents)) return;
+    if (parent?.type !== 'CallExpression' || parent.callee !== node) {
+      failed = true;
+      return;
+    }
+    const resolved = resolveKeys(parent.arguments[0], lexicalConstants(parent, constants, parents));
+    if (!resolved || resolved.length === 0) {
+      failed = true;
+      return;
+    }
+    calls += 1;
+    for (const key of resolved) keys.add(key);
+  });
+  return !failed && calls > 0 ? [...keys] : undefined;
+}
+
+function destructuredPropertyBinding(pattern, propName) {
+  let bound;
+  let hasRest = false;
+  for (const property of pattern.properties ?? []) {
+    if (property.type === 'RestElement') {
+      hasRest = true;
+      continue;
+    }
+    if (property.type !== 'Property' || propertyKeyName(property) !== propName) continue;
+    const target = property.value?.type === 'AssignmentPattern' ? property.value.left : property.value;
+    if (target?.type !== 'Identifier') return { unsafe: true };
+    bound = target.name;
+  }
+  if (!bound && hasRest) return { unsafe: true };
+  return { bound };
+}
+
+/**
+ * Traces an options-object holder (either a parameter identifier or a `this.<field>` / `this.#<field>`
+ * property) through its scope and any same-module helper functions it is passed to, proving that
+ * `propName` never escapes and every invocation carries statically decidable keys.
+ */
+function traceOptionsHolderKeys(
+  scopeNode,
+  matcher,
+  propName,
+  constants,
+  parents,
+  localFunctions,
+  visited = new Set(),
+  requireCalls = true,
+) {
+  const keys = new Set();
+  let calls = 0;
+  let failed = false;
+
+  const consumeObjectPattern = (pattern, bindingScope) => {
+    const { bound, unsafe } = destructuredPropertyBinding(pattern, propName);
+    if (unsafe) {
+      failed = true;
+      return;
+    }
+    if (!bound) return;
+    const resolved = directCallbackKeys(bindingScope, bound, constants, parents);
+    if (!resolved) {
+      failed = true;
+      return;
+    }
+    calls += 1;
+    for (const key of resolved) keys.add(key);
+  };
+
+  visitAst(scopeNode, (node) => {
+    if (failed || !matcher(node)) return;
+    const parent = parents.get(node);
+    if (parent?.type === 'MemberExpression' && parent.object === node) {
+      if (parent.computed) {
+        failed = true;
+        return;
       }
-      return parameter.type === 'Identifier' && callback
-        ? directCallbackKeys(declaration.body, parameter.name)
-        : undefined;
+      const accessed = propertyKeyName(parent);
+      if (accessed !== propName) return;
+      const call = parents.get(parent);
+      if (call?.type !== 'CallExpression' || call.callee !== parent) {
+        failed = true;
+        return;
+      }
+      const resolved = resolveKeys(call.arguments[0], lexicalConstants(call, constants, parents));
+      if (!resolved || resolved.length === 0) {
+        failed = true;
+        return;
+      }
+      calls += 1;
+      for (const key of resolved) keys.add(key);
+      return;
+    }
+    if (parent?.type === 'VariableDeclarator' && parent.init === node && parent.id?.type === 'ObjectPattern') {
+      const declaration = parents.get(parent);
+      const block = parents.get(declaration);
+      if (!block) {
+        failed = true;
+        return;
+      }
+      consumeObjectPattern(parent.id, block);
+      return;
+    }
+    if (parent?.type === 'CallExpression' && parent.callee?.type === 'Identifier') {
+      const argIndex = parent.arguments.indexOf(node);
+      if (argIndex >= 0 && !parent.arguments.slice(0, argIndex).some(({ type }) => type === 'SpreadElement')) {
+        const helper = localFunctions.get(parent.callee.name);
+        const helperParam = helper?.params[argIndex];
+        const visitKey = helper ? `${helper.id.name}:${argIndex}` : undefined;
+        if (helper && helperParam) {
+          if (visited.has(visitKey)) return;
+          visited.add(visitKey);
+          const nested = optionsParamCallbackKeys(
+            helper.body,
+            helperParam,
+            propName,
+            constants,
+            parents,
+            localFunctions,
+            visited,
+            false,
+          );
+          if (!nested) {
+            failed = true;
+            return;
+          }
+          if (nested.length > 0) calls += 1;
+          for (const key of nested) keys.add(key);
+          return;
+        }
+      }
+    }
+    failed = true;
+  });
+
+  if (failed) return undefined;
+  return calls > 0 || !requireCalls ? [...keys] : undefined;
+}
+
+function optionsParamCallbackKeys(
+  body,
+  param,
+  propName,
+  constants,
+  parents,
+  localFunctions,
+  visited = new Set(),
+  requireCalls = true,
+) {
+  const target = param.type === 'AssignmentPattern' ? param.left : param;
+  if (target.type === 'ObjectPattern') {
+    const { bound, unsafe } = destructuredPropertyBinding(target, propName);
+    if (unsafe) return undefined;
+    if (!bound) return requireCalls ? undefined : [];
+    return directCallbackKeys(body, bound, constants, parents);
+  }
+  if (target.type !== 'Identifier') return undefined;
+  const paramName = target.name;
+  return traceOptionsHolderKeys(
+    body,
+    (node) =>
+      node.type === 'Identifier' &&
+      node.name === paramName &&
+      isValueReference(node, parents.get(node), parents) &&
+      !isShadowedInside(node, body, paramName, parents),
+    propName,
+    constants,
+    parents,
+    localFunctions,
+    visited,
+    requireCalls,
+  );
+}
+
+/** Identifies the single `this.<field>` / `this.#<field>` where a constructor stores `rawParam`. */
+function constructorStoredField(ctorBody, rawParam, parents) {
+  const isParamProperty = rawParam.type === 'TSParameterProperty';
+  const param = isParamProperty ? rawParam.parameter : rawParam;
+  const target = param.type === 'AssignmentPattern' ? param.left : param;
+  if (target.type !== 'Identifier') return undefined;
+  const paramName = target.name;
+  let field = isParamProperty ? { name: paramName, private: false } : undefined;
+  let unsafe = false;
+  visitAst(ctorBody, (node) => {
+    if (unsafe || node.type !== 'Identifier' || node.name !== paramName) return;
+    const parent = parents.get(node);
+    if (!isValueReference(node, parent, parents) || isShadowedInside(node, ctorBody, paramName, parents)) return;
+    if (
+      parent?.type === 'AssignmentExpression' &&
+      parent.operator === '=' &&
+      parent.right === node &&
+      parent.left?.type === 'MemberExpression' &&
+      !parent.left.computed &&
+      parent.left.object?.type === 'ThisExpression' &&
+      (parent.left.property?.type === 'Identifier' || parent.left.property?.type === 'PrivateIdentifier')
+    ) {
+      const next = {
+        name: parent.left.property.name,
+        private: parent.left.property.type === 'PrivateIdentifier',
+      };
+      if (field && (field.name !== next.name || field.private !== next.private)) {
+        unsafe = true;
+      } else {
+        field = next;
+      }
+      return;
+    }
+    // Reading an unrelated property of the options object during construction is harmless; passing
+    // the options object or its callback anywhere else fails closed.
+    if (parent?.type === 'MemberExpression' && parent.object === node && !parent.computed) return;
+    unsafe = true;
+  });
+  return unsafe ? undefined : field;
+}
+
+function classOptionsCallbackKeys(
+  classBody,
+  ctorBody,
+  rawParam,
+  propName,
+  constants,
+  parents,
+  localFunctions,
+) {
+  const field = constructorStoredField(ctorBody, rawParam, parents);
+  if (!field) return undefined;
+  const param = rawParam.type === 'TSParameterProperty' ? rawParam.parameter : rawParam;
+  const target = param.type === 'AssignmentPattern' ? param.left : param;
+  const paramName = target.type === 'Identifier' ? target.name : undefined;
+  // Also reject direct constructor-body reads of `paramName.<propName>` unless they are decidable calls.
+  let ctorFailed = false;
+  const ctorKeys = new Set();
+  let ctorCalls = 0;
+  if (paramName) {
+    visitAst(ctorBody, (node) => {
+      if (ctorFailed || node.type !== 'Identifier' || node.name !== paramName) return;
+      const parent = parents.get(node);
+      if (!isValueReference(node, parent, parents) || isShadowedInside(node, ctorBody, paramName, parents)) return;
+      if (parent?.type === 'MemberExpression' && parent.object === node && propertyKeyName(parent) === propName) {
+        const call = parents.get(parent);
+        if (call?.type !== 'CallExpression' || call.callee !== parent) {
+          ctorFailed = true;
+          return;
+        }
+        const resolved = resolveKeys(call.arguments[0], lexicalConstants(call, constants, parents));
+        if (!resolved || resolved.length === 0) {
+          ctorFailed = true;
+          return;
+        }
+        ctorCalls += 1;
+        for (const key of resolved) ctorKeys.add(key);
+      }
     });
-    if (parameters.some(Boolean)) callbacks.set(declaration.id.name, parameters);
+  }
+  if (ctorFailed) return undefined;
+
+  const isFieldRead = (node) => {
+    if (
+      node.type !== 'MemberExpression' ||
+      node.computed ||
+      node.object?.type !== 'ThisExpression' ||
+      node.property?.name !== field.name ||
+      (field.private ? node.property.type !== 'PrivateIdentifier' : node.property.type !== 'Identifier')
+    ) {
+      return false;
+    }
+    const parent = parents.get(node);
+    // Ignore the constructor's own `this.<field> = param` initialization.
+    if (parent?.type === 'AssignmentExpression' && parent.left === node) return false;
+    return true;
+  };
+
+  const bodyKeys = traceOptionsHolderKeys(
+    classBody,
+    isFieldRead,
+    propName,
+    constants,
+    parents,
+    localFunctions,
+  );
+  if (bodyKeys) return [...new Set([...ctorKeys, ...bodyKeys])];
+  return ctorCalls > 0 ? [...ctorKeys] : undefined;
+}
+
+function collectObjectPropertyTypes(typeNode, objectTypes) {
+  if (!typeNode) return undefined;
+  if (typeNode.type === 'TSTypeLiteral') {
+    const props = new Map();
+    for (const member of typeNode.members ?? []) {
+      if (member.type !== 'TSPropertySignature') continue;
+      const name = propertyKeyName(member);
+      const annotation = member.typeAnnotation?.typeAnnotation;
+      if (name && annotation) props.set(name, annotation);
+    }
+    return props.size > 0 ? props : undefined;
+  }
+  if (typeNode.type === 'TSTypeReference' && typeNode.typeName?.type === 'Identifier') {
+    return objectTypes.get(typeNode.typeName.name);
+  }
+  return undefined;
+}
+
+function unwrapFunctionType(typeNode, functionTypes) {
+  if (!typeNode) return undefined;
+  if (typeNode.type === 'TSFunctionType' && !typeNode.typeParameters) return typeNode;
+  if (typeNode.type === 'TSTypeReference' && !typeNode.typeArguments && typeNode.typeName?.type === 'Identifier') {
+    return functionTypes.get(typeNode.typeName.name);
+  }
+  return undefined;
+}
+
+/** Collect explicit string-literal unions and direct callback keys for exported functions and classes. */
+function exportedCallbackKeys(program, file = 'module.ts', sharedConstants = new Map(), typeModules = new Map()) {
+  const types = visibleLiteralTypes(program, file, typeModules);
+  const functionTypes = new Map();
+  const objectTypes = new Map();
+  const localFunctions = new Map();
+  for (const statement of program.body) {
+    const declaration = statement.declaration ?? statement;
+    if (declaration?.type === 'TSTypeAliasDeclaration') {
+      if (!declaration.typeParameters && declaration.typeAnnotation?.type === 'TSFunctionType' && !declaration.typeAnnotation.typeParameters) {
+        functionTypes.set(declaration.id.name, declaration.typeAnnotation);
+      } else if (declaration.typeAnnotation?.type === 'TSTypeLiteral') {
+        const props = collectObjectPropertyTypes(declaration.typeAnnotation, objectTypes);
+        if (props) objectTypes.set(declaration.id.name, props);
+      }
+    } else if (declaration?.type === 'TSInterfaceDeclaration') {
+      const props = new Map();
+      for (const member of declaration.body?.body ?? []) {
+        if (member.type !== 'TSPropertySignature') continue;
+        const name = propertyKeyName(member);
+        const annotation = member.typeAnnotation?.typeAnnotation;
+        if (name && annotation) props.set(name, annotation);
+      }
+      if (props.size > 0) objectTypes.set(declaration.id.name, props);
+    } else if (declaration?.type === 'FunctionDeclaration' && declaration.id?.name) {
+      localFunctions.set(declaration.id.name, declaration);
+    }
+  }
+  const constants = moduleConstantsFor(program, sharedConstants);
+  const parents = buildParents(program);
+  const callbacks = new Map();
+
+  const analyzeParam = (rawParam, ownerKind, ownerBody, ctorBody) => {
+    const param = rawParam.type === 'TSParameterProperty' ? rawParam.parameter : rawParam;
+    const target = param.type === 'AssignmentPattern' ? param.left : param;
+    const paramType = param.typeAnnotation?.typeAnnotation ?? target.typeAnnotation?.typeAnnotation;
+
+    const fnType = unwrapFunctionType(paramType, functionTypes);
+    if (fnType) {
+      const keys = resolveTypeKeys(fnType.params[0]?.typeAnnotation?.typeAnnotation, types);
+      if (keys) return { direct: keys };
+    }
+    if (ownerKind === 'function' && target.type === 'Identifier' && paramType) {
+      const direct = directCallbackKeys(ownerBody, target.name, constants, parents);
+      if (direct) return { direct };
+    }
+
+    const propTypes = collectObjectPropertyTypes(paramType, objectTypes);
+    if (!propTypes) return undefined;
+    const properties = new Map();
+    for (const [propName, rawPropType] of propTypes) {
+      const propFn = unwrapFunctionType(rawPropType, functionTypes);
+      if (!propFn) continue;
+      const explicit = resolveTypeKeys(propFn.params[0]?.typeAnnotation?.typeAnnotation, types);
+      if (explicit) {
+        properties.set(propName, explicit);
+        continue;
+      }
+      const direct = ownerKind === 'class'
+        ? classOptionsCallbackKeys(ownerBody, ctorBody, rawParam, propName, constants, parents, localFunctions)
+        : optionsParamCallbackKeys(ownerBody, rawParam, propName, constants, parents, localFunctions);
+      if (direct) properties.set(propName, direct);
+    }
+    return properties.size > 0 ? { properties } : undefined;
+  };
+
+  for (const statement of program.body) {
+    if (statement.type !== 'ExportNamedDeclaration') continue;
+    const declaration = statement.declaration;
+    if (declaration?.type === 'FunctionDeclaration' && declaration.id?.name) {
+      const parameters = declaration.params.map((parameter) =>
+        analyzeParam(parameter, 'function', declaration.body, undefined),
+      );
+      if (parameters.some(Boolean)) callbacks.set(declaration.id.name, parameters);
+    } else if (declaration?.type === 'ClassDeclaration' && declaration.id?.name) {
+      const ctor = declaration.body?.body?.find(
+        (member) => member.type === 'MethodDefinition' && member.kind === 'constructor',
+      );
+      if (!ctor?.value) continue;
+      const parameters = ctor.value.params.map((parameter) =>
+        analyzeParam(parameter, 'class', declaration.body, ctor.value.body),
+      );
+      if (parameters.some(Boolean)) callbacks.set(declaration.id.name, parameters);
+    }
   }
   return callbacks;
 }
@@ -375,19 +860,36 @@ function importedCallbackKeys(program, file, modules, localBindings) {
   return callbacks;
 }
 
-function forwardedKeys(argument, call, parents, callbacks) {
+function forwardedKeys(argument, call, parents, callbacks, types) {
   const expression = unwrap(argument);
   const arrow = parents.get(call);
   if (expression?.type !== 'Identifier' || arrow?.type !== 'ArrowFunctionExpression' ||
       arrow.body !== call || arrow.params[0]?.type !== 'Identifier' ||
       arrow.params[0].name !== expression.name) return undefined;
-  const invocation = parents.get(arrow);
-  if (invocation?.type !== 'CallExpression' || invocation.callee.type !== 'Identifier') return undefined;
-  const index = invocation.arguments.indexOf(arrow);
-  if (index < 0 || invocation.arguments.slice(0, index).some(({ type }) => type === 'SpreadElement')) {
-    return undefined;
+  const annotated = resolveTypeKeys(arrow.params[0].typeAnnotation?.typeAnnotation, types);
+  if (annotated) return annotated;
+  const parent = parents.get(arrow);
+  if (parent?.type === 'CallExpression' && parent.callee.type === 'Identifier') {
+    const index = parent.arguments.indexOf(arrow);
+    if (index < 0 || parent.arguments.slice(0, index).some(({ type }) => type === 'SpreadElement')) {
+      return undefined;
+    }
+    return callbacks.get(parent.callee.name)?.[index]?.direct;
   }
-  return callbacks.get(invocation.callee.name)?.[index];
+  if (parent?.type === 'Property' && !parent.computed && parent.value === arrow) {
+    const propName = propertyKeyName(parent);
+    const object = parents.get(parent);
+    const invocation = parents.get(object);
+    if (!propName || object?.type !== 'ObjectExpression' ||
+        (invocation?.type !== 'CallExpression' && invocation?.type !== 'NewExpression') ||
+        invocation.callee.type !== 'Identifier') return undefined;
+    const index = invocation.arguments.indexOf(object);
+    if (index < 0 || invocation.arguments.slice(0, index).some(({ type }) => type === 'SpreadElement')) {
+      return undefined;
+    }
+    return callbacks.get(invocation.callee.name)?.[index]?.properties?.get(propName);
+  }
+  return undefined;
 }
 
 /**
@@ -403,12 +905,11 @@ export function localizeCalls(
   sharedConstants = new Map(),
   callbackModules = new Map(),
   program = parseProgram(file, source),
+  typeModules = new Map(),
 ) {
   // A module's own declarations win; the shared pool only fills in names it imported.
-  const declared = [...sharedConstants.keys()].filter((name) => declarationIn(program.body, name));
-  const constants = new Map(sharedConstants);
-  for (const name of declared) constants.delete(name);
-  for (const [name, constant] of stringConstants(program)) constants.set(name, constant);
+  const constants = moduleConstantsFor(program, sharedConstants);
+  const types = visibleLiteralTypes(program, file, typeModules);
   const calls = [];
   const callExpressions = [];
   const parents = new WeakMap();
@@ -447,7 +948,7 @@ export function localizeCalls(
     if (!memberCall && !bareCall) continue;
     const argument = node.arguments?.[0];
     const keys = resolveKeys(argument, lexicalConstants(node, constants, parents)) ??
-      forwardedKeys(argument, node, parents, callbacks);
+      forwardedKeys(argument, node, parents, callbacks, types);
     calls.push({
       keys: keys && keys.length > 0 ? keys : undefined,
       line: lineAt(source, node.start ?? 0),
@@ -508,9 +1009,12 @@ export function findMissingDefaultStrings(componentSources, localizationSource) 
 export function scanLocalizeCalls(sources, parse = parseProgram) {
   const parsed = sources.map(({ file, source }) => ({ file, source, program: parse(file, source) }));
   const shared = sharedStringConstants(parsed);
-  const modules = new Map(parsed.map(({ file, program }) => [file, exportedCallbackKeys(program)]));
+  const typeModules = new Map(parsed.map(({ file, program }) => [file, exportedLiteralTypes(program)]));
+  const modules = new Map(
+    parsed.map(({ file, program }) => [file, exportedCallbackKeys(program, file, shared, typeModules)]),
+  );
   return parsed.flatMap(({ file, source, program }) =>
-    localizeCalls(source, file, shared, modules, program).map((call) => ({ ...call, file })),
+    localizeCalls(source, file, shared, modules, program, typeModules).map((call) => ({ ...call, file })),
   );
 }
 

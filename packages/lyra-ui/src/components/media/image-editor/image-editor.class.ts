@@ -271,7 +271,11 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
    *  @default false */
   @property({ type: Boolean, attribute: 'crop-box', converter: value => value === null ? undefined : true })
   get cropBox(): boolean { return this.cropBoxOverride ?? this.settings.freeCrop; }
-  set cropBox(value: boolean | undefined) { this.cropBoxOverride = value; }
+  set cropBox(value: boolean | undefined) {
+    const previous = this.cropBox;
+    this.cropBoxOverride = value;
+    this.requestUpdate('cropBox', previous);
+  }
   private cropBoxOverride?: boolean;
   /** Markup tools to offer, as a space-separated attribute (`tools="pen rect arrow redact"`) or an
    *  array. Unknown and repeated names are ignored. Empty, the default, renders no markup toolbar.
@@ -322,11 +326,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   set editState(value: LyraImageEditorEditState) {
     this.explicitEditPending = true;
     this.requestUpdate();
-    if (this.applyEdit(value, false)) this.preset = this.hasEdits() ? 'custom' : 'original';
+    if (this.applyEdit(value, false)) this.preset = !sameEditorState(this.settings, neutralEdit) ? 'custom' : 'original';
   }
 
-  /** Compare the current edit with a normalized saved snapshot, or with the original when omitted. */
+  /** Compare the current edit with a normalized saved snapshot, or with the original when omitted.
+   *  Non-empty markup annotations always report edits present. */
   hasEdits(baseline?: LyraImageEditorEditState): boolean {
+    if (this._annotations.length > 0) return true;
     if (baseline === this.settings) return false;
     return !sameEditorState(this.settings, baseline === undefined ? neutralEdit : snapshotEditorState(baseline));
   }
@@ -341,13 +347,29 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     return true;
   }
 
-  /** Clear all edits and markup and return to the original preset. Emits lr-change if the edit
-   *  changed and lr-annotation-change if markup was removed; undo() restores the markup. */
+  /** Clear all edits, markup, and any explicit `cropBox` override, returning to the original preset.
+   *  Emits lr-change if the edit changed and lr-annotation-change if markup was removed; undo() restores the markup. */
   reset(): void {
     this.preset = 'original';
     this.showOriginal = false;
+    if (this.cropBoxOverride !== undefined) {
+      const previousCropBox = this.cropBox;
+      this.cropBoxOverride = undefined;
+      this.requestUpdate('cropBox', previousCropBox);
+    }
     this.applyEdit(defaultEditorSettings());
     if (this._annotations.length) this.commitAnnotations(noAnnotations);
+  }
+
+  /** Retry loading the current `src` without clearing it across frames. */
+  reload(): void {
+    this.loadAttempt += 1;
+    this.readyTargets = new WeakSet();
+    this.markupDraft = undefined;
+    this.image = undefined;
+    this.failed = false;
+    this.exportFailed = false;
+    this.exportRequest = undefined;
   }
 
   /** Undo the latest markup change. Returns false when there is nothing to undo. */
@@ -389,6 +411,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   @state() private image?: HTMLImageElement;
   @state() private failed = false;
   @state() private exportFailed = false;
+  @state() private loadAttempt = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
   private readonly themeWatcher = new ThemeWatcher(this, () => {
     this.invalidatePreviewPaint();
@@ -484,16 +507,18 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     // Only the precise value fields compose a child element (the localized number field).
     if (this.image && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) ensureLazyChildren(this, 'image-editor');
     // A server-rendered image can finish before hydration attaches its load listener.
-    if (changed.has('src') && !this.image && !this.failed) {
+    if ((changed.has('src') || changed.has('loadAttempt')) && !this.image && !this.failed) {
       // A source that is already unusable on mount is shown, and reported, without interrupting.
       const announce = this.mounted;
       const source = this.renderRoot.querySelector('img');
       if (typeof this.src === 'string' && this.src.trim() && !safeMediaSrcFor(this, this.src)) {
         const blocked = this.src;
-        queueMicrotask(() => { if (this.src === blocked) this.loadFailed(announce); });
+        const attempt = this.loadAttempt;
+        queueMicrotask(() => { if (this.src === blocked && this.loadAttempt === attempt) this.loadFailed(announce); });
       } else if (source?.complete) {
+        const attempt = this.loadAttempt;
         queueMicrotask(() => {
-          if (this.image || this.failed || source !== this.renderRoot.querySelector('img') || source.getAttribute('src') !== safeMediaSrcFor(this, this.src)) return;
+          if (this.image || this.failed || this.loadAttempt !== attempt || source !== this.renderRoot.querySelector('img') || source.getAttribute('src') !== safeMediaSrcFor(this, this.src)) return;
           if (source.naturalWidth > 0) this.image = source;
           else this.loadFailed(announce);
         });
@@ -504,7 +529,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (!this.image) {
       this.releaseComparisonScratch();
       this.releasePreviewInteraction();
-      if (this.previewCanvas && (changed.has('src') || changed.has('image') || changed.has('previewCanvas'))) {
+      if (this.previewCanvas && (changed.has('src') || changed.has('loadAttempt') || changed.has('image') || changed.has('previewCanvas'))) {
         this.previewCanvas.width = 0;
       }
       return;
@@ -790,7 +815,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       }
     };
     const slider = html`<input name=${key} type="range" min=${min} max=${max} step=${step}
-      .value=${String(displayed)} @input=${onInput}>`;
+      .value=${live(String(displayed))} @input=${onInput}>`;
     const numeric = needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)
       ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} name=${`${key}-number`} aria-label=${label}
           .strings=${this.strings} min=${min} max=${max} step=${step} .value=${String(displayed)} @change=${onInput}></lr-number-input>`
@@ -898,7 +923,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   override render(): TemplateResult {
     const url = safeMediaSrcFor(this, this.src);
     const settings: EditorSettings = this.settings;
-    const source = url ? keyed(url, html`<img hidden alt="" crossorigin="anonymous" src=${url}
+    const source = url ? keyed(`${this.loadAttempt}:${url}`, html`<img hidden alt="" crossorigin="anonymous" src=${url}
       @load=${(event: Event) => { const image = this.currentImage(event); if (image && !this.failed) this.image = image; }}
       @error=${(event: Event) => { if (this.currentImage(event)) this.loadFailed(); }}>`) : nothing;
     const crop = this.cropBox;

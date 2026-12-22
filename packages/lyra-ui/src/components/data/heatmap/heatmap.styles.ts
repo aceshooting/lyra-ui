@@ -34,6 +34,7 @@ export const styles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: var(--lr-heatmap-grid-justify, normal);
+    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
     /* Sequential ramp endpoints for the data-driven cell colors. Canvas can't consume var(), so
        heatmap.class.ts resolves these through getComputedStyle and interpolates between them; tokens,
        not literals, so hosts retheme the ramp without raw hex in the public API. */
@@ -120,6 +121,7 @@ export const styles = css`
   canvas {
     display: block;
     inline-size: 100%;
+    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
     /* ctx.direction defaults to 'inherit' and labels use the default textAlign:'start', so under
        an ancestor dir="rtl" a left-drawn row label (x=2/x=4) anchors right, runs off the left edge
        and keeps only its trailing glyph. The grid is positioned physically either way (see the
@@ -245,6 +247,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     pointer-events: auto;
+    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
     transition: var(--lr-transition-interactive);
     ${iconHitTarget}
   }
@@ -281,6 +284,7 @@ export const styles = css`
     color: transparent;
     cursor: pointer;
     pointer-events: auto;
+    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
     ${iconHitTarget}
   }
   /* A non-interactive cell (disabled in the matrix-source exact window) is not a pointer target. */
@@ -414,10 +418,15 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: var(--lr-heatmap-legend-font-variant-numeric, tabular-nums);
   }
   [part="legend-lo"],
-  [part="legend-hi"],
+  [part="legend-hi"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    font-variant-numeric: var(--lr-heatmap-legend-font-variant-numeric, tabular-nums);
+  }
   [part="legend-value-label"] {
     min-inline-size: 0;
     max-inline-size: 100%;

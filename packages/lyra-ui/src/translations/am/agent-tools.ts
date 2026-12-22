@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'ተግባቢ መተግበሪያ',
   mcpAppUnavailable: 'ይህን ተግባቢ መተግበሪያ መጫን አልተቻለም።',
   mcpAppLoading: 'ተግባቢ መተግበሪያውን በመጫን ላይ…',
-  taskListLabel: 'ተግባራት',
   taskListCompletedOfTotal: 'ከ{total} ውስጥ {completed} ተጠናቋል',
   taskListStepStartedAnnounce: 'ደረጃው ተጀምሯል: {label}',
   taskListStepCompletedAnnounce: 'ደረጃው ተጠናቋል: {label}',

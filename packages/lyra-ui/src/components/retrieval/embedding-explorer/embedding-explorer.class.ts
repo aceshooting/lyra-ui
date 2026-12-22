@@ -786,9 +786,9 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     >
       <line
         class="point-hit"
-        x1="0"
+        x1="-0.5"
         y1="0"
-        x2="0"
+        x2="0.5"
         y2="0"
         aria-hidden="true"
         focusable="false"
@@ -854,7 +854,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
               else this.onPointKeyDown(event, { id: '', x: 0, y: 0 }, index, current);
             }}>
             <rect class="bin-region" x=${a.x} y=${a.y} width=${b.x - a.x} height=${b.y - a.y} fill-opacity=${0.15 + 0.65 * bin.count / Math.max(1, model.result!.matchedCount)}></rect>
-            <line class=${bin.bounds.minX === bin.bounds.maxX || bin.bounds.minY === bin.bounds.maxY ? 'bin-hit bin-axis' : 'bin-hit'} x1=${a.x} y1=${a.y} x2=${b.x} y2=${b.y} aria-hidden="true"></line>
+            <line class=${bin.bounds.minX === bin.bounds.maxX || bin.bounds.minY === bin.bounds.maxY ? 'bin-hit bin-axis' : 'bin-hit'} x1=${a.x === b.x && a.y === b.y ? a.x - 0.5 : a.x} y1=${a.y} x2=${a.x === b.x && a.y === b.y ? a.x + 0.5 : b.x} y2=${b.y} aria-hidden="true"></line>
             ${nativeSvgTitle(name)}
           </g>`;
         }))}

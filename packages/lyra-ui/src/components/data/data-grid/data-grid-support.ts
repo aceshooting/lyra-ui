@@ -1,4 +1,5 @@
 import type { ComplexAttributeConverter } from 'lit';
+import { literalSetConverter } from '../../../internal/converters.js';
 import {
   getOwnDataDescriptor,
   readOwnArrayLength,
@@ -8,10 +9,41 @@ import {
 import { isoDateText } from '../../../internal/dom-guards.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { DataGridCellAddress, DataGridCellRange, DataGridColumn, DataGridEditorOption, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variants.js';
+import type {
+  DataGridAppearance,
+  DataGridCellAddress,
+  DataGridCellRange,
+  DataGridColumn,
+  DataGridEditorOption,
+  DataGridFilter,
+  DataGridKey,
+  DataGridJsonValue,
+  DataGridPinSide,
+  DataGridScrollOptions,
+  DataGridSelectable,
+  DataGridSize,
+  DataGridSortingState,
+} from './data-grid-types.js';
 
 export * from './data-grid-types.js';
 
+export const DATA_GRID_APPEARANCE = literalSetConverter<DataGridAppearance>(
+  ['outlined', 'plain'],
+  'outlined',
+);
+
+export const DATA_GRID_SIZE = literalSetConverter<DataGridSize>(
+  LYRA_SIZE_VALUES.filter((size): size is DataGridSize => size !== '2xs'),
+  'm',
+);
+
+export function normalizeSelectable(value: unknown): DataGridSelectable {
+  if (value === '' || value === 'single' || value === 'multiple' || value === 'none') {
+    return value;
+  }
+  return 'none';
+}
 
 export const selectableConverter: ComplexAttributeConverter<DataGridSelectable> = {
   fromAttribute(value): DataGridSelectable {
@@ -20,8 +52,9 @@ export const selectableConverter: ComplexAttributeConverter<DataGridSelectable> 
     return value === 'single' || value === 'none' ? value : 'none';
   },
   toAttribute(value): string | null {
-    if (value === 'none') return null;
-    return value === '' || value === 'multiple' ? '' : value;
+    const normalized = normalizeSelectable(value);
+    if (normalized === 'none') return null;
+    return normalized === '' || normalized === 'multiple' ? '' : normalized;
   },
 };
 

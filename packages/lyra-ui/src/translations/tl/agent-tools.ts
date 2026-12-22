@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interactive na app',
   mcpAppUnavailable: 'Hindi ma-load ang interactive na app na ito.',
   mcpAppLoading: 'Nilo-load ang interactive na app…',
-  taskListLabel: 'Mga gawain',
   taskListCompletedOfTotal: 'Nakumpleto ang {completed} sa {total}',
   taskListStepStartedAnnounce: 'Nagsimula ang hakbang: {label}',
   taskListStepCompletedAnnounce: 'Nakumpleto ang hakbang: {label}',

@@ -1,4 +1,5 @@
 import { focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsHoverOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
@@ -93,4 +94,5 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
   }
+  ${forcedColorsHoverOutline(":where([part='base'][tabindex])")}
 `;

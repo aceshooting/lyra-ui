@@ -32,6 +32,8 @@ import { tag } from '../../../internal/prefix.js';
 import {
   LYRA_SIZE_VALUES,
   normalizeSize,
+  requiredSizeConverter,
+  variantConverter,
   type LyraSize,
   type LyraSizeStep,
   type LyraVariant,
@@ -39,6 +41,7 @@ import {
 import { variants } from '../../../internal/variants.styles.js';
 import { styles } from './toast-item.styles.js';
 import {
+  AutoDismissTimerController,
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_EVICT,
   TOAST_REGION_REJECT,
@@ -58,6 +61,8 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 export type LyraToastVariant = LyraVariant;
 /** The library's one size ladder. */
 export type LyraToastSize = LyraSize;
+
+const TOAST_VARIANT = variantConverter('neutral');
 
 const CLOSE_LABEL_GRAPHEME_LIMIT = 40;
 
@@ -218,26 +223,66 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   /** Auto-dismiss delay in ms. Set to `Infinity` (or <= 0) to disable. */
   @property({ converter: blankNumberConverter(5000) }) duration = 5000;
 
+  private _size: LyraToastSize = 'm';
+
   /** Visual size. Valid upstream `small`/`medium`/`large` values round-trip verbatim while the CSS
    * maps both spellings onto the same rendered ladder. */
-  @property({ reflect: true }) size: LyraToastSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraToastSize {
+    return this._size;
+  }
+  set size(next: LyraToastSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   private get effectiveSize(): LyraSizeStep {
     const value = this.size as string;
     if (!(LYRA_SIZE_VALUES as readonly string[]).includes(value)) return 'm';
     return normalizeSize(value as LyraSize);
   }
 
+  private _variant: LyraToastVariant = 'neutral';
+
   /** Severity/variant. */
-  @property({ reflect: true }) variant: LyraToastVariant = 'neutral';
+  @property({ reflect: true, converter: TOAST_VARIANT })
+  get variant(): LyraToastVariant {
+    return this._variant;
+  }
+  set variant(next: LyraToastVariant) {
+    const normalized = TOAST_VARIANT.normalizeReflected(this, 'variant', next);
+    const old = this._variant;
+    if (old === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', old);
+  }
 
   /** Show the icon slot. */
   @property({ type: Boolean, attribute: 'with-icon' }) withIcon = false;
 
-  private timer?: number;
-  private timerOwner?: Window;
-  private elapsedMs = 0;
-  private startedAt = 0;
-  private timerStarted = false;
+  private readonly dismissTimer = new AutoDismissTimerController(this, {
+    canRun: () =>
+      this.admitted &&
+      !this.hiding &&
+      this.hasAttribute('data-visible') &&
+      !this.hovering &&
+      !this.focused,
+    getDuration: () => this.safeDuration,
+    onTimeout: () => {
+      void this.requestHide('timeout');
+    },
+    onVisibilityVisible: (started) => {
+      if (started) this.resyncProgressRing();
+    },
+  });
+  private get elapsedMs(): number {
+    return this.dismissTimer.elapsedMs;
+  }
+  private get timerStarted(): boolean {
+    return this.dismissTimer.isStarted;
+  }
   private readonly showFrame = new OwnedFrame(this);
   private showGeneration = 0;
   private showCompletionGeneration = 0;
@@ -254,7 +299,6 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   private pendingFocusRepair?: ComposedFocusRepairSnapshot;
   private focusReturnTarget?: HTMLElement;
   private messageObserver?: MutationObserver;
-  private visibilityDocument?: Document;
   private labelReferenceCleanups: Array<() => void> = [];
   private readonly messageUpgrades = new CustomElementUpgradeObserver(() => {
     if (!this.isConnected) return;
@@ -381,9 +425,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         })
       : undefined;
     this.addEventListener('slotchange', this.onMessageSlotChange);
-    this.detachVisibilityListener();
-    this.visibilityDocument = this.ownerDocument;
-    this.visibilityDocument.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.dismissTimer.attachVisibility();
     this.bindMessageObserverTargets();
     if (this.hasUpdated) this.recomputeMessageText();
     else this.seedFirstRenderState(() => this.recomputeMessageText());
@@ -676,8 +718,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   }
 
   private detachVisibilityListener(): void {
-    this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
-    this.visibilityDocument = undefined;
+    this.dismissTimer.detachVisibility();
   }
 
   private releaseLabelReferenceObservation(): void {
@@ -685,82 +726,23 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   }
 
   private startTimer(): void {
-    this.timerStarted = true;
-    this.elapsedMs = 0;
-    if (this.progressStartElapsedMs !== 0) this.resyncProgressRing();
-    this.resumeTimer();
+    if (this.progressStartElapsedMs !== 0) {
+      this.dismissTimer.resetElapsed();
+      this.resyncProgressRing();
+    }
+    this.dismissTimer.start();
   }
 
   private resumeTimer = (): void => {
-    // Guard against an interleaved pointer+focus pause/resume sequence
-    // calling resumeTimer() twice without a pauseTimer() in between --
-    // without clearing here, the earlier setTimeout is orphaned (not
-    // tracked by `this.timer` anymore) and still fires on its own
-    // schedule, auto-dismissing the toast early even after it's paused
-    // again.
-    if (this.timer !== undefined) {
-      this.timerOwner?.clearTimeout(this.timer);
-      this.timer = undefined;
-      this.timerOwner = undefined;
-    }
-    if (
-      !this.isConnected ||
-      !this.admitted ||
-      this.hiding ||
-      !this.hasAttribute('data-visible') ||
-      this.hovering ||
-      this.focused ||
-      this.ownerDocument.hidden
-    ) {
-      return;
-    }
-    const duration = this.safeDuration;
-    if (!isFinite(duration) || duration <= 0) return;
-    const remaining = duration - this.elapsedMs;
-    // A duration shortened below the already-elapsed time must hide promptly,
-    // not silently never schedule anything. It is still a countdown-driven
-    // request, so a veto restarts a full duration just like a timeout expiry.
-    if (remaining <= 0) {
-      void this.requestHide('timeout');
-      return;
-    }
-    const view = this.ownerDocument.defaultView;
-    if (!view) return;
-    this.startedAt = view.performance.now();
-    this.timerOwner = view;
-    const timer = view.setTimeout(() => {
-      // A pause/resume or duration update may have replaced this timeout. Ignore any stale callback
-      // that a browser had already queued before clearTimeout() ran.
-      if (this.timer !== timer || this.timerOwner !== view) return;
-      this.timer = undefined;
-      this.timerOwner = undefined;
-      void this.requestHide('timeout');
-    }, remaining);
-    this.timer = timer;
-  };
-
-  private onVisibilityChange = (): void => {
-    this.pauseTimer();
-    // The ring's CSS animation keeps advancing in a hidden document while the countdown is paused,
-    // so a returning page restarts it from the countdown's elapsed time.
-    if (!this.ownerDocument.hidden && this.timerStarted) this.resyncProgressRing();
-    this.resumeTimer();
+    this.dismissTimer.resume();
   };
 
   private pauseTimer = (): void => {
-    if (this.timer !== undefined) {
-      const owner = this.timerOwner;
-      owner?.clearTimeout(this.timer);
-      this.timer = undefined;
-      this.timerOwner = undefined;
-      if (owner) this.elapsedMs += owner.performance.now() - this.startedAt;
-    }
+    this.dismissTimer.pause();
   };
 
   private clearTimer(): void {
-    if (this.timer !== undefined) this.timerOwner?.clearTimeout(this.timer);
-    this.timer = undefined;
-    this.timerOwner = undefined;
+    this.dismissTimer.clear();
   }
 
   /**
@@ -1027,8 +1009,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     if (this.emit('lr-hide', null, { cancelable: true }).defaultPrevented ||
         this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
       if (reason === 'timeout') {
-        this.elapsedMs = 0;
-        this.startedAt = 0;
+        this.dismissTimer.resetElapsed();
         // Recreate the SVG animation in the same transaction as the timer reset. Merely changing
         // elapsedMs leaves the finished CSS animation attached to its existing DOM node, making
         // the ring look expired for the entire retry interval.

@@ -3,7 +3,6 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -13,8 +12,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import type { LyraAppearance } from '../../../internal/variants.js';
+import { verticalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
+import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import { styles } from './card.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -29,6 +28,8 @@ export interface LyraCardEventMap {
 const CARD_NAME_SLOTS = [
   '', 'header', 'label-end', 'media', 'image', 'footer', 'actions', 'header-actions', 'footer-actions',
 ] as const;
+
+const CARD_APPEARANCE = appearanceConverter('outlined');
 
 /**
  * `<lr-card>` — a generic, styled bordered content container: the "small bordered surface with
@@ -156,17 +157,40 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _appearance: LyraAppearance = 'outlined';
+  private _orientation: LyraOrientation = 'vertical';
+
+  constructor() {
+    super();
+    this.requestUpdate('appearance', undefined);
+    this.requestUpdate('orientation', undefined);
+  }
+
   /** Visual treatment, mirroring `wa-card`'s `appearance` vocabulary. `'outlined'` (the default)
    *  is a bordered surface -- the common "small bordered surface with padding" idiom. */
-  @property({ reflect: true,
-    converter: declaredDefaultConverter<LyraAppearance>('outlined'),
-  }) appearance: LyraAppearance = 'outlined';
+  @property({ reflect: true, converter: CARD_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(value: LyraAppearance) {
+    const previous = this._appearance;
+    const next = CARD_APPEARANCE.normalizeReflected(this, 'appearance', value);
+    this._appearance = next;
+    this.requestUpdate('appearance', previous);
+  }
 
   /** Section flow, using the shared `LyraOrientation` vocabulary. Horizontal cards arrange
    * media, body, and `actions` side by side. */
-  @property({ reflect: true,
-    converter: declaredDefaultConverter<LyraOrientation>('vertical'),
-  }) orientation: LyraOrientation = 'vertical';
+  @property({ reflect: true, converter: verticalOrientationConverter })
+  get orientation(): LyraOrientation {
+    return this._orientation;
+  }
+  set orientation(value: LyraOrientation) {
+    const previous = this._orientation;
+    const next = verticalOrientationConverter.normalizeReflected(this, 'orientation', value);
+    this._orientation = next;
+    this.requestUpdate('orientation', previous);
+  }
 
   /** SSR presence hints. Hydrated cards also detect populated slots automatically. */
   @property({ type: Boolean, attribute: 'with-header', reflect: true })

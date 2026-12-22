@@ -327,5 +327,45 @@ describe('lr-map route transport', () => {
     const option = controls(map).rate.querySelector('option')!;
     expect([getComputedStyle(option).backgroundColor, getComputedStyle(option).color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
   });
+
+  it('reconciles the playback scrubber DOM value with live() when a listener reverts a scrub', async () => {
+    const { map } = await mountMap(el => {
+      el.playbackControls = true;
+      el.playbackTrack = track;
+    });
+    const { position } = controls(map);
+    map.seekTrack(start + 1_000);
+    await map.updateComplete;
+    expect(position.valueAsNumber).to.equal(1_000);
+
+    map.addEventListener('lr-map-playback-progress', event => {
+      if (event.detail.time > start + 1_000) map.seekTrack(start + 1_000);
+    });
+    position.value = '5000';
+    position.dispatchEvent(new Event('input'));
+    await waitUntil(() => position.value === '1000', 'scrubber reconciles DOM value after reverted scrub');
+    expect(position.value).to.equal('1000');
+  });
+
+  it('paints forced-colors hover and active outlines on legend toggles and pick controls', async () => {
+    const { map } = await mountMap(el => {
+      el.legend = [{ color: '#ff0000', label: 'Alpha', pattern: 'solid', value: 'a' }];
+      el.legendInteractive = true;
+      el.pickMode = true;
+    });
+    const toggle = map.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-toggle"]')!;
+    const pickCancel = map.shadowRoot!.querySelector<HTMLButtonElement>('[part="pick-cancel"]')!;
+    await setForcedColors('active');
+    try {
+      expect([getComputedStyle(toggle).outlineStyle, getComputedStyle(pickCancel).outlineStyle]).to.deep.equal(['none', 'none']);
+      await hoverUntilMatched(toggle, 'legend toggle hovered');
+      expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+      await hoverUntilMatched(pickCancel, 'pick cancel hovered');
+      expect(getComputedStyle(pickCancel).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });
 

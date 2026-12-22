@@ -209,17 +209,39 @@ export class HeatmapCells {
     const annotations = list<HeatmapAnnotation>(this.host.annotations);
     const legendStops = list<HeatmapLegendStop>(this.host.legendStops);
     const colorSteps = list<unknown>(this.host.colorSteps);
-    this.annotations = annotations
-      .slice(0, MAX_HEATMAP_DECORATIONS).map(entry => (entry && typeof entry === 'object' ? entry : {}));
+    // Dense index loops skip sparse holes (which .slice().map() would preserve as undefined).
+    const boundedAnnotations: HeatmapAnnotation[] = [];
+    const annotationEnd = Math.min(annotations.length, MAX_HEATMAP_DECORATIONS);
+    for (let index = 0; index < annotationEnd; index += 1) {
+      if (!(index in annotations)) continue;
+      const entry = annotations[index];
+      boundedAnnotations.push(entry && typeof entry === 'object' ? entry : {});
+    }
+    this.annotations = boundedAnnotations;
     // A stop with neither a finite value nor its own label has nothing to print; drop it rather
     // than render "NaN".
-    this.legendStops = legendStops
-      .slice(0, MAX_HEATMAP_DECORATIONS)
-      .filter((entry): entry is HeatmapLegendStop => entry != null &&
-        (typeof entry.label === 'string' || (typeof entry.value === 'number' && Number.isFinite(entry.value))));
+    const boundedLegendStops: HeatmapLegendStop[] = [];
+    const stopEnd = Math.min(legendStops.length, MAX_HEATMAP_DECORATIONS);
+    for (let index = 0; index < stopEnd; index += 1) {
+      if (!(index in legendStops)) continue;
+      const entry = legendStops[index];
+      if (
+        entry != null &&
+        (typeof entry.label === 'string' || (typeof entry.value === 'number' && Number.isFinite(entry.value)))
+      ) {
+        boundedLegendStops.push(entry);
+      }
+    }
+    this.legendStops = boundedLegendStops;
     // A non-string step is no colour at all; it keeps its slot and paints the fallback colour.
-    this.colorSteps = colorSteps.slice(0, MAX_HEATMAP_DECORATIONS)
-      .map((step) => (typeof step === 'string' ? step : ''));
+    const boundedColorSteps: string[] = [];
+    const stepEnd = Math.min(colorSteps.length, MAX_HEATMAP_DECORATIONS);
+    for (let index = 0; index < stepEnd; index += 1) {
+      if (!(index in colorSteps)) continue;
+      const step = colorSteps[index];
+      boundedColorSteps.push(typeof step === 'string' ? step : '');
+    }
+    this.colorSteps = boundedColorSteps;
     this.warnOnLegendRampMismatch();
     this.annotatedDates = new Set(
       this.annotations.flatMap((annotation) =>

@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Άνοιγμα ημερολογίου',
-  item: 'στοιχείο',
   comboboxLoadError: 'Δεν ήταν δυνατή η φόρτωση των επιλογών.',
   comboboxRichContentUnavailable: 'Το μορφοποιημένο περιεχόμενο των επιλογών δεν είναι διαθέσιμο. Εμφανίζονται απλές ετικέτες.',
   comboboxSelectedOverflow: '+{n} ακόμη',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Κείμενο',
   comboboxOverflow: '+{n} ακόμη — περιορίστε την αναζήτησή σας',
   comboboxRequired: 'Επιλέξτε μια επιλογή.',
-  comboboxCreate: 'Δημιουργία του {value}',
   comboboxLabel: 'Σύνθετο πλαίσιο',
   previousMonth: 'Προηγούμενος μήνας',
   nextMonth: 'Επόμενος μήνας',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Ελάχιστη τιμή: {min}.',
   inputMaximum: 'Μέγιστη τιμή: {max}.',
   inputStepMismatch: 'Βήμα: {step}.',
-  inputPatternMismatch: 'Χρησιμοποιήστε την απαιτούμενη μορφή.',
   inputPatternHint: 'Χρησιμοποιήστε την απαιτούμενη μορφή: {title}',
   showPassword: 'Εμφάνιση κωδικού πρόσβασης',
   hidePassword: 'Απόκρυψη κωδικού πρόσβασης',

@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Hakuna nyaraka kwenye foleni',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Inaonyesha vitendo {count} kati ya {total} vya {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Jaribu neno tofauti la utafutaji au vichujio.',
   groundingSummaryEvidenceSpan: 'Herufi {start}–{end}',
   knowledgeBaseDocumentCount: '{count} zimeorodheshwa',

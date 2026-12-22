@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Mepee kalenda',
-  item: 'ihe',
   comboboxLoadError: 'Enweghị ike ibunye nhọrọ.',
   comboboxRichContentUnavailable: 'Ọdịnaya nhọrọ ahaziri ahazi adịghị. A na-egosi akara dị mfe.',
   comboboxSelectedOverflow: '+{n} ọzọ',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Ederede',
   comboboxOverflow: '+{n} ọzọ — mezie ọchụchọ gị',
   comboboxRequired: 'Biko họrọ nhọrọ.',
-  comboboxCreate: 'Mepụta {value}',
   comboboxLabel: 'Igbe nhọrọ',
   previousMonth: 'Ọnwa gara aga',
   nextMonth: 'Ọnwa na-abịa',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Uru kacha nta: {min}.',
   inputMaximum: 'Uru kacha ukwuu: {max}.',
   inputStepMismatch: 'Ọnụọgụ mmụba: {step}.',
-  inputPatternMismatch: 'Jiri ụdị a rịọrọ.',
   inputPatternHint: 'Jiri ụdị a rịọrọ: {title}',
   showPassword: 'Gosi okwuntughe',
   hidePassword: 'Zoo okwuntughe',

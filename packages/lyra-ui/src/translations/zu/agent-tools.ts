@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Uhlelo lokusebenza olusebenzisanayo',
   mcpAppUnavailable: 'Lolu hlelo lokusebenza alulayisekanga.',
   mcpAppLoading: 'Ilayisha uhlelo lokusebenza…',
-  taskListLabel: 'Imisebenzi',
   taskListCompletedOfTotal: 'Kuqediwe {completed} kokungu-{total}',
   taskListStepStartedAnnounce: 'Isinyathelo siqalile: {label}',
   taskListStepCompletedAnnounce: 'Isinyathelo siqediwe: {label}',

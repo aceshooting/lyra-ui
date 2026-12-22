@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 45 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -163,5 +163,8 @@ The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewpor
 Further custom properties:
 
 - `--lr-dialog-body-overflow` (default `auto`): `overflow` of the body region, for example `hidden` when slotted content manages its own scrolling.
+- `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`): Text colour of the drawer panel.
+- `--lr-dialog-header-bg` (default `transparent`): Background of the header row.
 - `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`): Border shorthand of the header's bottom rule; `none` removes it. The footer rule keeps `--lr-dialog-divider-color`.
+- `--lr-dialog-header-wrap` (default `wrap`): Flex wrapping (`flex-wrap`) of the header row.
 - `--lr-dialog-heading-line-height` (default `inherit`): Line height of the visible header title.

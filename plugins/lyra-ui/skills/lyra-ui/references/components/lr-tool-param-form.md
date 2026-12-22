@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `label`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -23,14 +23,19 @@ Parameter inputs use the shared form-control sizing tokens. Validation messages 
 
 JSON Schema numeric editors use the effective locale for digit and decimal entry and apply finite `minimum` and `maximum` to the edited field. Integer bounds are rounded inward to the nearest admissible integer.
 
-Its supported flat schema now additionally includes: `minLength`/`maxLength` (Unicode code points),
-`format: 'email' | 'uri' | 'date' | 'date-time'`, finite inclusive `minimum`/`maximum`, `enumNames`,
-string `oneOf: [{ const, title }]`, and `type:'array'` for multiple string-enum choices.
-Array items are `{ type:'string', enum:[...] }` or `{ anyOf:[{ const,title }] }`, bounded to 500
-choices. `minItems`/`maxItems` constrain selection counts; duplicate selections are invalid.
-Malformed constraints invalidate even absent optional fields. Defaults populate all supported
-shapes. Arbitrary nested objects/arrays/combinators, regex patterns, `$ref` and additionalProperties
-validation remain outside its scope. `lr-agent-question` rejects unknown keywords before rendering.
+Its supported schema subset includes: `minLength`/`maxLength` (Unicode code points), bounded safe
+ECMA-262 `pattern` regular expressions, `format: 'email' | 'uri' | 'date' | 'date-time'`, finite
+inclusive `minimum`/`maximum`, `enumNames`, string `oneOf: [{ const, title }]`, bounded string-enum
+multi-select arrays (`items: { type:'string', enum:[...] }` or `{ anyOf:[{ const,title }] }`),
+repeatable `type:'array'` items (with add/remove rows and focus continuity), bounded nested
+`type:'object'` fieldsets (with declared `properties` and `required`), and local `#/$defs/...` /
+`#/definitions/...` `$ref` pointers (RFC 6901 unescaping, sibling annotation overrides, cycle-safe).
+`minItems`/`maxItems` constrain array item counts; duplicate selections in choice arrays are invalid.
+Malformed constraints, invalid/cyclic `$ref` pointers, or depth/size limit overflows fail closed even
+on absent optional fields. Defaults populate all supported shapes, including nested objects. Open-ended
+`type:'object'` without `properties`, arbitrary combinators, external `$ref` URIs, and schema-valued
+`additionalProperties` remain outside its scope. `lr-agent-question` keeps the flat elicitation subset
+and rejects unknown keywords before rendering.
 
 Renders one form control per top-level property of a JSON Schema object, for ad hoc tool invocation or
 approval-editing UIs (e.g. "the agent wants to call `create_event(title, attendees, allDay)` — let the
@@ -44,49 +49,60 @@ Choosing Boolean Unset keeps an explicit `undefined` value when a schema default
 that key or replacing the value with an absent key restores default materialization. Without a
 schema default, Unset removes the key.
 
-**Supported schema subset:** a _flat_ object whose properties use string, number, integer, boolean,
-or bounded arrays of string-enum choices. String fields support `enum`/`enumNames`, titled `oneOf`
-choices, Unicode `minLength`/`maxLength`, and `email`, `uri`, `date`, or `date-time` formats;
-numeric fields support finite inclusive `minimum`/`maximum`; enum arrays support `items.enum` or
-titled `items.anyOf` plus `minItems`/`maxItems`. `required`, primitive `const`, and the
-`title`/`description`/`default` annotations are also supported. Free-form string inputs may forward
-native `autocomplete`, `spellcheck`, `autocapitalize`, `autoCorrect`, `inputMode`, and
-`enterKeyHint` hints. Nested objects, arbitrary arrays, type unions, `anyOf`/`allOf`, `$ref`, regex
-patterns, and schema-valued `additionalProperties` are not interpreted. An unsupported property
-type renders a visible fallback and makes the form invalid instead of being silently accepted.
-Schemas are bounded to 100 fields and 500 choices per field; exceeding either ceiling leaves only
-the bounded prefix mounted and fails the form closed with a localized form-wide error. A null,
-array, or other malformed property definition is a schema-shape error, never misreported as a
-value-serialization failure.
+**Supported schema subset:** an object whose properties use string, number, integer, boolean,
+bounded arrays of string-enum choices, repeatable `type: 'array'` items, bounded nested
+`type: 'object'` fieldsets (with declared `properties`), or local `#/$defs/...` /
+`#/definitions/...` `$ref` pointers. String fields support `enum`/`enumNames`, titled `oneOf`
+choices, Unicode `minLength`/`maxLength`, safe ECMA-262 `pattern`, and `email`, `uri`, `date`, or
+`date-time` formats; numeric fields support finite inclusive `minimum`/`maximum`; choice arrays
+support `items.enum` or titled `items.anyOf` plus `minItems`/`maxItems`; repeatable arrays render
+per-item controls with Add/Remove buttons, `minItems`/`maxItems` bounds, and focus continuity.
+`required`, primitive `const`, and `title`/`description`/`default` annotations are supported at root
+and nested object levels. Free-form string inputs may forward native `autocomplete`, `spellcheck`,
+`autocapitalize`, `autoCorrect`, `inputMode`, and `enterKeyHint` hints. Open-ended `type: 'object'`
+without `properties`, arbitrary type unions/`allOf`, external `$ref` URIs, and schema-valued
+`additionalProperties` are not interpreted. An unsupported property type renders a visible fallback
+and makes the form invalid instead of being silently accepted. Schemas are bounded to 100 fields per
+object, 200 cumulative fields across nested groups, depth 6, and 500 choices per field; exceeding a
+ceiling or encountering a cyclic/invalid `$ref` fails the form closed with a localized form-wide
+error. A null, array, or other malformed property definition is a schema-shape error, never
+misreported as a value-serialization failure.
 
 **Exported types:**
 
-- `ToolParamFormPropertyType = 'string' | 'number' | 'integer' | 'boolean' | 'array'` — the
-  supported leaf and string-enum-array property types
+- `ToolParamFormPropertyType = 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object'` —
+  the supported leaf, array, and nested-object property types
 - `ToolParamFormPrimitive = string | number | boolean` — values accepted by the supported `const`
 - `ToolParamStringFormat = 'email' | 'uri' | 'date' | 'date-time'` — the supported string formats.
 - `ToolParamEnumOption` and `ToolParamEnumItems` — titled string constants for a single-select
   `oneOf` or array `items.anyOf`, and the supported string-enum array item shape, respectively.
-- `ToolParamFormProperty { readonly type: ToolParamFormPropertyType; readonly enum?: readonly
-  string[]; readonly enumNames?: readonly string[]; readonly oneOf?: readonly ToolParamEnumOption[];
-  readonly items?: ToolParamEnumItems; readonly minLength?: number; readonly maxLength?: number;
+- `ToolParamFormProperty { readonly type?: ToolParamFormPropertyType; readonly $ref?: string;
+  readonly enum?: readonly string[]; readonly enumNames?: readonly string[];
+  readonly oneOf?: readonly ToolParamEnumOption[];
+  readonly items?: ToolParamEnumItems | ToolParamFormProperty;
+  readonly properties?: Readonly<Record<string, ToolParamFormProperty>>;
+  readonly required?: readonly string[];
+  readonly minLength?: number; readonly maxLength?: number; readonly pattern?: string;
   readonly format?: ToolParamStringFormat; readonly minimum?: number; readonly maximum?: number;
   readonly minItems?: number; readonly maxItems?: number; readonly description?: string;
   readonly title?: string; readonly default?: unknown; readonly const?: ToolParamFormPrimitive;
   readonly autocomplete?: string; readonly spellcheck?: boolean; readonly autocapitalize?: string;
   readonly autoCorrect?: string; readonly inputMode?: string; readonly enterKeyHint?: string }` —
   one `schema.properties` entry. `enum`/`enumNames` describe string select options; `oneOf` uses
-  titled constants, while array `items` uses `enum` or `anyOf` choices. `const` enforces one exact
+  titled constants; array `items` renders either a multi-select (`enum`/`anyOf`) or repeatable item
+  rows; nested `object` properties render grouped `<fieldset>` sections; `$ref` resolves local
+  `#/$defs/...` or `#/definitions/...` entries with sibling overrides. `const` enforces one exact
   primitive value. `title` is the display label, `description` helper text, and `default` pre-fills
   a field when `value` has no corresponding key. String length limits count Unicode code points;
-  formats and inclusive numeric/selection bounds are validated. `const` locks string (non-enum),
-  number, and integer controls to its value, taking precedence over `default`; for boolean and enum
-  selects it is validated after the field is touched. For free-form text inputs, the native editing
-  hints are forwarded when supplied; `spellcheck` defaults to `true`.
+  patterns, formats, and inclusive numeric/item-count bounds are validated. `const` locks string
+  (non-enum), number, and integer controls to its value, taking precedence over `default`; for
+  boolean and enum selects it is validated after the field is touched. For free-form text inputs,
+  the native editing hints are forwarded when supplied; `spellcheck` defaults to `true`.
 - `FlatToolParamSchema { readonly type: 'object'; readonly $schema?: string; readonly properties:
-  Readonly<Record<string, ToolParamFormProperty>>; readonly required?: readonly string[] }` — the
-  intentionally flat schema shape this component can render; `$schema` identifies a dialect but
-  does not expand the supported keyword subset.
+  Readonly<Record<string, ToolParamFormProperty>>; readonly required?: readonly string[];
+  readonly $defs?: Readonly<Record<string, ToolParamFormProperty>>;
+  readonly definitions?: Readonly<Record<string, ToolParamFormProperty>> }` — the supported schema
+  shape this component renders; `$schema` identifies a dialect without expanding the keyword subset.
 - `ToolParamFormValue = Readonly<Record<string, unknown>>` — the clone-owned argument model.
 
 **Properties:**
@@ -205,7 +221,9 @@ exposes `aria-required="true"` on the inner control. Use the aggregate form’s 
 validate JSON Schema property presence. A blank field title falls back to its property key.
 
 **CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
-`error`, `unsupported`, `empty`.
+`error`, `unsupported`, `empty`, `group` (nested object `<fieldset>`), `array` (repeatable array
+`<fieldset>`), `array-item` (one repeatable row), `array-add` (append-row button), `array-remove`
+(remove-row button).
 `control` is the native `<input>` for a `'string'` (non-enum) field or the composed `<lr-number-input>`
 for a `'number'`/`'integer'` field — one shared part name across both text and number inputs, and
 deliberately _not_ present on the `'boolean'`/enum (`<lr-select>`), or unsupported-type fallback

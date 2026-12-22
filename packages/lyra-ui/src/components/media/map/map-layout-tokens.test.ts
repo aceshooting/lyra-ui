@@ -700,4 +700,46 @@ describe('lr-map control corners, avoidance and attribution tokens', () => {
     for (const name of Object.keys(tokens)) element.style.removeProperty(name);
     expect(snapshot()).to.deep.equal(defaults);
   });
+
+  it('centers the scale pill via inline-flex with line-height and tabular-nums tokens, plus attribution popover/gap/shadow/backdrop and legend-toggle tokens', async () => {
+    const { element, root } = await mount('ltr', el => {
+      el.legend = [{ color: '#ff0000', label: 'Alpha', pattern: 'solid', value: 'a' }];
+      el.legendInteractive = true;
+    });
+    const scale = query(root, '.maplibregl-ctrl-scale');
+    expect([getComputedStyle(scale).display, getComputedStyle(scale).alignItems, getComputedStyle(scale).justifyContent, getComputedStyle(scale).fontVariantNumeric])
+      .to.deep.equal(['flex', 'center', 'center', 'tabular-nums']);
+    element.style.setProperty('--lr-map-scale-line-height', '18px');
+    expect(getComputedStyle(scale).lineHeight).to.equal('18px');
+
+    const attribution = query(root, '[part~="attribution"]');
+    const content = query(root, '[part~="attribution-content"]');
+    const corner = query(root, '.maplibregl-ctrl-bottom-right');
+    const toggle = query(root, '[part~="legend-toggle"]');
+    attribution.setAttribute('open', '');
+    attribution.classList.add('maplibregl-compact-show');
+    const tokens: Record<string, string> = {
+      '--lr-map-attribution-link-gap': '8px',
+      '--lr-map-attribution-shadow': '0 2px 6px rgb(1, 2, 3)',
+      '--lr-map-attribution-popover-position': 'absolute',
+      '--lr-map-attribution-popover-padding': '6px',
+      '--lr-map-control-corner-direction': 'row',
+      '--lr-map-legend-toggle-gap': '10px',
+      '--lr-map-legend-toggle-radius': '9px',
+      '--lr-map-legend-toggle-color': 'rgb(11, 22, 33)',
+    };
+    for (const [name, value] of Object.entries(tokens)) element.style.setProperty(name, value);
+    expect([
+      getComputedStyle(content).columnGap,
+      getComputedStyle(content).position,
+      getComputedStyle(content).paddingTop,
+      getComputedStyle(attribution).boxShadow,
+      getComputedStyle(corner).flexDirection,
+      getComputedStyle(toggle).columnGap,
+      getComputedStyle(toggle).borderTopLeftRadius,
+      getComputedStyle(toggle).color,
+    ]).to.deep.equal(['8px', 'absolute', '6px', 'rgb(1, 2, 3) 0px 2px 6px 0px', 'row', '10px', '9px', 'rgb(11, 22, 33)']);
+    for (const name of [...Object.keys(tokens), '--lr-map-scale-line-height']) element.style.removeProperty(name);
+    expect([getComputedStyle(content).position, getComputedStyle(corner).flexDirection]).to.deep.equal(['static', 'column']);
+  });
 });

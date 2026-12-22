@@ -1425,3 +1425,75 @@ it('adds no template whitespace to the sub, spark and caption parts under white-
   >`);
   expect(renderedTemplateWhitespace(el, { allow: (text) => text.getRootNode() !== el.shadowRoot })).to.deep.equal([]);
 });
+
+it('preserves gradient --lr-stat-bg on pressed linked stats via overlay tinting', async () => {
+  const el = await fixture<LyraStat>(html`
+    <lr-stat data-lr-theme-scope
+      label="Revenue"
+      value="$42K"
+      href="#revenue"
+      style="--lr-transition-fast: 0s; --lr-stat-bg: linear-gradient(135deg, rgb(10, 20, 30), rgb(40, 50, 60))"
+    ></lr-stat>
+  `);
+  const anchor = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="base"]')!;
+  anchor.addEventListener('click', (event) => event.preventDefault());
+  expect(getComputedStyle(anchor).backgroundImage).to.include('linear-gradient');
+  const rect = anchor.getBoundingClientRect();
+  try {
+    await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => anchor.matches(':active'), 'anchor enters active state');
+    const bgImage = getComputedStyle(anchor).backgroundImage;
+    expect(bgImage).to.include('rgb(10, 20, 30)');
+    expect(bgImage).to.include('rgb(40, 50, 60)');
+  } finally {
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+  }
+});
+
+it('anchors value and caption together at the block end when fill-anchor="value" and leaves default fill unchanged', async () => {
+  const wrap = await fixture<HTMLElement>(html`
+    <div style="display: grid; grid-template-columns: 1fr 1fr; block-size: 240px; inline-size: 480px">
+      <lr-stat fill label="Default" value="42" caption="Note"></lr-stat>
+      <lr-stat fill fill-anchor="value" label="Anchored" value="42" caption="Note"></lr-stat>
+    </div>
+  `);
+  const [plain, anchored] = [...wrap.querySelectorAll<LyraStat>('lr-stat')] as [LyraStat, LyraStat];
+  await Promise.all([plain.updateComplete, anchored.updateComplete]);
+  expect(plain.fillAnchor).to.equal('caption');
+  expect(anchored.fillAnchor).to.equal('value');
+
+  const plainVal = plain.shadowRoot!.querySelector<HTMLElement>('[part="value-row"]')!.getBoundingClientRect();
+  const plainCap = plain.shadowRoot!.querySelector<HTMLElement>('[part="caption"]')!.getBoundingClientRect();
+  const anchoredVal = anchored.shadowRoot!.querySelector<HTMLElement>('[part="value-row"]')!.getBoundingClientRect();
+  const anchoredCap = anchored.shadowRoot!.querySelector<HTMLElement>('[part="caption"]')!.getBoundingClientRect();
+  // Default fill separates value and caption; fill-anchor="value" keeps them grouped at the bottom.
+  expect(plainCap.top - plainVal.bottom).to.be.greaterThan(40);
+  expect(anchoredCap.top - anchoredVal.bottom).to.be.lessThan(20);
+  expect(anchoredVal.top).to.be.greaterThan(plainVal.top + 40);
+
+  anchored.setAttribute('fill-anchor', 'bogus');
+  await anchored.updateComplete;
+  expect(anchored.fillAnchor).to.equal('caption');
+  expect(anchored.getAttribute('fill-anchor')).to.equal('caption');
+});
+
+it('gives row-label flex: 1 1 0 and tunes horizontal column gap via --lr-stat-column-gap', async () => {
+  const el = await fixture<LyraStat>(html`
+    <lr-stat
+      orientation="horizontal"
+      label="Uptime"
+      value="99.9%"
+      style="--lr-stat-column-gap: 24px"
+      .rows=${[{ label: 'Very long breakdown metric label', value: '99.9%' }]}
+    ></lr-stat>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const rowLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="row-label"]')!;
+  expect(getComputedStyle(base).columnGap).to.equal('24px');
+  expect(getComputedStyle(rowLabel).flexGrow).to.equal('1');
+  expect(getComputedStyle(rowLabel).flexShrink).to.equal('1');
+  expect(getComputedStyle(rowLabel).flexBasis).to.equal('0px');
+  expect(getComputedStyle(rowLabel).minInlineSize).to.equal('0px');
+});

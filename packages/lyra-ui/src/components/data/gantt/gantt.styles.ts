@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { compactContainerQuery, mediumContainerQuery, wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { forcedColorsDivider, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRingInwardOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
@@ -309,6 +310,8 @@ export const styles = css`
 
   @media (forced-colors: active) {
     :is([part~='bar'], [part~='milestone']) { forced-color-adjust: none; background: Canvas; color: CanvasText; border: var(--lr-border-width-thin) solid CanvasText; }
+    :is([part~='bar'], [part~='milestone']):hover { background-image: none; background-color: Canvas; color: CanvasText; border-color: Highlight; }
+    :is([part~='bar'], [part~='milestone']):active { background-image: none; background-color: Canvas; color: CanvasText; border-color: CanvasText; }
     [part='progress'] { inset-block-start: auto; block-size: var(--lr-border-width-thick); background: Highlight; opacity: 1; }
     [part='bar-label'] { background: Canvas; color: CanvasText; }
     [part~='bar-selected'] { outline-color: Highlight; }
@@ -317,5 +320,8 @@ export const styles = css`
     .arrow path, .arrow.conflict path { fill: CanvasText; }
     [part='today-marker'] { border-inline-start-color: Highlight; }
     [part~='row-selected'] { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part='splitter']:is(:hover, :active, :focus-visible) { forced-color-adjust: none; background-color: Highlight; }
   }
+  ${forcedColorsInteractiveOutline('[part="toolbar"] button:not(:disabled), [part="toggle"], [part~="bar"], [part~="milestone"]')}
+  ${forcedColorsDivider('', '[part="splitter"]:is(:hover, :active, :focus-visible)')}
 `;

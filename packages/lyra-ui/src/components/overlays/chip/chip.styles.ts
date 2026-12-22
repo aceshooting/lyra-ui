@@ -1,5 +1,6 @@
+import { visuallyHidden } from '../../../internal/a11y.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeWash, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -218,6 +219,9 @@ export const styles = css`
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  :host([label-display='hidden']) [part='label'] {
+    ${visuallyHidden}
+  }
 
   [part='toggle-button'] {
     position: absolute;
@@ -282,10 +286,21 @@ export const styles = css`
       transition: none !important;
     }
   }
-  ${forcedColorsPart(":host([toggleable][selected]:not([removable])) [part='base']")}
+  ${forcedColorsPart(
+    ":host([toggleable][selected]:not([removable])) [part='base'], :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover, :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active",
+  )}
+  ${forcedColorsInteractiveOutline(":host([toggleable]:not([selected]):not([removable]):not([disabled])) [part='base'], [part='remove-button']:not(:disabled)")}
   @media (forced-colors: active) {
     :host([toggleable][selected]:not([removable])) [part='toggle-button'] {
       color: inherit;
+    }
+    :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
     }
   }
 `;

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'အပြန်အလှန် အသုံးပြုနိုင်သော အက်ပ်',
   mcpAppUnavailable: 'ဤအပြန်အလှန်အက်ပ်ကို မတင်နိုင်ပါ။',
   mcpAppLoading: 'အပြန်အလှန်အက်ပ် တင်နေသည်…',
-  taskListLabel: 'လုပ်ငန်းများ',
   taskListCompletedOfTotal: 'စုစုပေါင်း {total} ခုအနက် {completed} ခု ပြီးစီး',
   taskListStepStartedAnnounce: 'အဆင့် စတင်ပါပြီ: {label}',
   taskListStepCompletedAnnounce: 'အဆင့် ပြီးစီးပါပြီ: {label}',

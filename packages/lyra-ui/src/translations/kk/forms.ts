@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Күнтізбені ашу',
-  item: 'элемент',
   comboboxLoadError: 'Нұсқаларды жүктеу мүмкін болмады.',
   comboboxRichContentUnavailable: 'Пішімделген опция мазмұны қолжетімсіз. Қарапайым белгілер көрсетілуде.',
   comboboxSelectedOverflow: 'тағы +{n}',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Мәтін',
   comboboxOverflow: 'тағы +{n} — іздеуді нақтылаңыз',
   comboboxRequired: 'Нұсқаны таңдаңыз.',
-  comboboxCreate: 'Жасау: {value}',
   comboboxLabel: 'Құрама өріс',
   previousMonth: 'Алдыңғы ай',
   nextMonth: 'Келесі ай',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Ең аз мән: {min}.',
   inputMaximum: 'Ең көп мән: {max}.',
   inputStepMismatch: 'Қадам: {step}.',
-  inputPatternMismatch: 'Қажетті пішімді пайдаланыңыз.',
   inputPatternHint: 'Қажетті пішімді пайдаланыңыз: {title}',
   showPassword: 'Құпиясөзді көрсету',
   hidePassword: 'Құпиясөзді жасыру',

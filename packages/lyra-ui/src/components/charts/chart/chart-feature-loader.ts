@@ -113,10 +113,10 @@ function createPluginLoader(
   return { plugin, withCore, cached: cachedFeature(withCore, importer) };
 }
 
-const zoom = createPluginLoader('chartjs-plugin-zoom', () => import('chartjs-plugin-zoom'),
+const zoom = /* @__PURE__ */ createPluginLoader('chartjs-plugin-zoom', () => import('chartjs-plugin-zoom'),
   (mod, plugin) => mod.Chart.register(plugin));
-const dataLabels = createPluginLoader('chartjs-plugin-datalabels', () => import('chartjs-plugin-datalabels'));
-const annotation = createPluginLoader('chartjs-plugin-annotation', () => import('chartjs-plugin-annotation'), (mod, plugin) => {
+const dataLabels = /* @__PURE__ */ createPluginLoader('chartjs-plugin-datalabels', () => import('chartjs-plugin-datalabels'));
+const annotation = /* @__PURE__ */ createPluginLoader('chartjs-plugin-annotation', () => import('chartjs-plugin-annotation'), (mod, plugin) => {
   mod.Chart.register(plugin);
   notifyAnnotationPluginRegistered();
 });
@@ -184,10 +184,10 @@ function projectCachedFeature<Result>(
   };
 }
 
-const chartWithZoom = projectCachedFeature(loadChartJsWithZoomResult, (result) =>
+const chartWithZoom = /* @__PURE__ */ projectCachedFeature(loadChartJsWithZoomResult, (result) =>
   result.kind === 'core-unavailable' ? null : result.mod,
 );
-const chartWithDataLabels = projectCachedFeature(loadChartJsWithDataLabelsResult, (result) =>
+const chartWithDataLabels = /* @__PURE__ */ projectCachedFeature(loadChartJsWithDataLabelsResult, (result) =>
   result.kind === 'core-unavailable' ? null : {
     mod: result.mod,
     plugin: result.kind === 'available' ? result.plugin : undefined,

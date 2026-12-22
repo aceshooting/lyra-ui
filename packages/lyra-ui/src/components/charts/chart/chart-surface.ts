@@ -10,6 +10,7 @@ import { normalizeHiddenDatasets } from './chart-legend-visibility.js';
 import { type IsolatableMessage, isolatedMessage, type ChartTextDirection, isolateHtml } from './chart-bidi.js';
 import type { LyraChartDatasetConfiguration, LyraChartPoint } from './chart-types.js';
 import { chartDatasetValues, chartDatumNumericValue, chartDatasetValue } from './chart-dataset-values.js';
+import { formatPreparedSeriesSummary } from './chart-prepared-data.js';
 import type { ChartHost, LyraChartFormatterMetadata } from './chart-host.js';
 import { type ChartModel, type ChartDatum, type EffectiveChartData, normalizedChartPoint, labelText, chartDatasetBoolean, chartDatasetAxis } from './chart-model.js';
 import type { ChartText } from './chart-text.js';
@@ -58,7 +59,7 @@ export class ChartSurface {
     if (host.description) return host.description;
     const effective = model.effectiveData();
     const keys = [effective, model.dataTableSample(effective), model.view.locale(), host.strings,
-      model.type(), model.effectiveIndexAxis(), model.view.direction(), host.formatter, host.valueFormatter,
+      model.type(), model.effectiveIndexAxis(), model.view.direction(), host.formatter, host.valueFormatter, host.y2ValueFormatter,
       host.annotations, this.hasCustomDataTable(), ...this.controls.dependencies()];
     if (
       this.descriptionMemo?.keys.length === keys.length &&
@@ -77,23 +78,13 @@ export class ChartSurface {
     if (this.model.prepared) {
       const specialized = this.controls.summary();
       if (specialized !== undefined) return specialized;
-      const model = this.model.prepared;
-      const summary = this.model.view.localize('chartPreparedSummary', undefined, {
-        validCount: text.formatSummaryValue(model.validCount), invalidCount: text.formatSummaryValue(model.invalidCount), displayedCount: text.formatSummaryValue(model.displayedCount),
+      return formatPreparedSeriesSummary({
+        model: this.model.prepared,
+        baseModel: this.model.baseModel,
+        localize: (key, fallback, values) => this.model.view.localize(key, fallback, values),
+        formatCount: (value) => text.formatSummaryValue(value),
+        formatExtreme: (value, context) => text.formatSpokenValue(value, context),
       });
-      const domains = model.series.flatMap((series, index) => {
-        const original = this.model.baseModel?.series[index] ?? series;
-        if (!original.yDomain) return [];
-        const first = original.samples[0]?.y ?? 0;
-        const last = original.samples.at(-1)?.y ?? 0;
-        return [this.model.view.localize('chartSummary', undefined, {
-          label: original.label, count: text.formatSummaryValue(original.counts.validCount),
-          min: text.formatSpokenValue(original.yDomain.min, { datasetIndex: index, seriesLabel: original.label, statistic: 'min' }),
-          max: text.formatSpokenValue(original.yDomain.max, { datasetIndex: index, seriesLabel: original.label, statistic: 'max' }),
-          trend: this.model.view.localize(last > first ? 'chartTrendIncreasing' : last < first ? 'chartTrendDecreasing' : 'chartTrendFlat'),
-        })];
-      });
-      return [...domains, summary].join(this.model.view.localize('chartSummarySeparator'));
     }
     const sample = this.model.dataTableSample(effective);
     const includePointDetails = !this.hasCustomDataTable();
@@ -443,11 +434,11 @@ export class ChartSurface {
     const hiddenDatums = new Set(model.hiddenDatumIndexes(sample.rowCount));
     const needValues = !model.spatialActive && host.legendDisplay !== 'label' &&
       (host.legendDisplay === 'value' || host.legendDisplay === 'percentage' ||
-        host.legendDisplay === 'value-percentage' || host.formatter || host.valueFormatter);
+        host.legendDisplay === 'value-percentage' || host.formatter || host.valueFormatter || host.y2ValueFormatter);
     // Reuse projections and color probes within one render to avoid stale data or theme values.
     const sources = new Map<number, readonly unknown[]>();
     const colorCache = new Map<string, Map<string, string>>();
-    const keys = [effective, sample, datumMode, needValues, host.strings, model.view.locale(), host.formatter, host.valueFormatter];
+    const keys = [effective, sample, datumMode, needValues, host.strings, model.view.locale(), host.formatter, host.valueFormatter, host.y2ValueFormatter];
     const memo = this.legendMemo?.keys.every((key, index) => key === keys[index]) ? this.legendMemo : undefined;
     if (!sample.semanticSeries.length || (datumMode && chartDatasetValue(effective.datasets[0], 'legend') === false)) return nothing;
     const entries: LegendEntry[] = memo?.entries ?? (datumMode ? sample.semanticRows : sample.semanticSeries).map((index) => {

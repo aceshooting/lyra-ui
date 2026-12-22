@@ -762,3 +762,28 @@ it('isolates attachment names and lets plain-text bodies take their own directio
     restore();
   }
 });
+
+it('keeps links passive by default and routes captured external links through cancelable lr-link-activate when links="event"', async () => {
+  const htmlEml = [
+    'From: Alice <alice@example.test>',
+    'To: Bob <bob@example.test>',
+    'Subject: Links',
+    'Content-Type: text/html; charset=utf-8',
+    '',
+    '<p><a href="https://example.org/mail">Open link</a></p>',
+  ].join('\r\n');
+  const { el, restore } = await loaded(htmlEml);
+  try {
+    expect(el.links).to.equal('off');
+    expect(el.shadowRoot!.querySelectorAll('[part="body-html"] a').length).to.equal(0);
+
+    el.links = 'event';
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="body-html"] a') !== null);
+    const activated: string[] = [];
+    el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
+    el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="body-html"] a')!.click();
+    expect(activated).to.deep.equal(['https://example.org/mail']);
+  } finally {
+    restore();
+  }
+});

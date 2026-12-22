@@ -140,8 +140,11 @@ export const styles = css`
        de-emphasises or accents the glyph without touching the label beside it, which a
        ::part(icon) rule could only do by re-stating the row's every state. */
     color: var(--lr-menu-item-icon-color, inherit);
-    /* lr-icon and 1em glyphs size from the font size, so unset this is the row's own size. */
+    /* lr-icon and 1em glyphs size from the font size; when set, inline-size/block-size also fix
+       the leading icon box width so glyphs align across rows. Unset, dimensions stay auto. */
     font-size: var(--lr-menu-item-icon-size, inherit);
+    inline-size: var(--lr-menu-item-icon-size, auto);
+    block-size: var(--lr-menu-item-icon-size, auto);
     line-height: var(--lr-line-height-none);
   }
   /* [hidden] rather than :empty -- the part always contains a literal <slot> child, so :empty never
@@ -177,12 +180,21 @@ export const styles = css`
        alert.styles.ts's [part="content"]/[part="message"] rules. */
     unicode-bidi: plaintext;
   }
-  /* The details hint's own size and colour; the suffix keeps the shared values above. */
+  /* The details hint's own typography and colour; the suffix keeps the shared values above. */
   [part='details'] {
     color: var(--lr-menu-item-details-color, var(--lr-color-text-quiet));
     font-size: var(--lr-menu-item-details-font-size, var(--lr-font-size-sm));
+    font-family: var(--lr-menu-item-details-font-family, inherit);
+    font-weight: var(--lr-menu-item-details-font-weight, inherit);
+    line-height: var(--lr-menu-item-details-line-height, inherit);
+    white-space: var(--lr-menu-item-details-white-space, nowrap);
   }
-  [part='details'] ::slotted(*),
+  [part='details'] ::slotted(*) {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: var(--lr-menu-item-details-white-space, nowrap);
+  }
   [part='suffix'] ::slotted(*) {
     max-inline-size: 100%;
     overflow: hidden;
@@ -247,6 +259,21 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     [part~='spinner'] {
       animation: none;
+    }
+  }
+  @media (forced-colors: active) {
+    :host(:not([disabled]):not([loading]):not(:focus-visible)) [part='base']:hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:not([disabled]):not([loading]):not(:focus-visible)) [part='base']:active {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    :host([disabled]) [part='base'],
+    :host([loading]) [part='base'] {
+      color: GrayText;
+      opacity: 1;
     }
   }
 `;

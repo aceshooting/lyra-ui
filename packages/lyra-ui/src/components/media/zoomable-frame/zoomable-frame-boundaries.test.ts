@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-zoomable-frame.js';
 import type { LyraZoomableFrame } from '../../lr-zoomable-frame.js';
 
@@ -68,5 +69,51 @@ describe('lr-zoomable-frame boundaries', () => {
     } finally {
       delete document.documentElement.dataset['lrTheme'];
     }
+  });
+
+  it('does not emit lr-zoom-change on first connect after detached zoomIn() or zoomOut()', async () => {
+    const el = document.createElement('lr-zoomable-frame') as LyraZoomableFrame;
+    let fired = 0;
+    el.addEventListener('lr-zoom-change', () => { fired += 1; });
+    el.zoomIn();
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(fired).to.equal(0);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('moves focus to the interactive iframe when zoom controls disappear or both disable', async () => {
+    const el = await loaded();
+    const zoomInBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in-button"]')!;
+    await focusByKeyboard(zoomInBtn);
+    el.withoutControls = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('iframe');
+
+    el.withoutControls = false;
+    await el.updateComplete;
+    const zoomInAgain = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in-button"]')!;
+    await focusByKeyboard(zoomInAgain);
+    el.zoom = 1;
+    el.zoomLevels = '100%';
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('iframe');
+  });
+
+  it('normalizes invalid and out-of-range zoom values in both property and reflected attribute', async () => {
+    const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame zoom="NaN"></lr-zoomable-frame>`);
+    expect(el.zoom).to.equal(1);
+    expect(el.getAttribute('zoom')).to.equal('1');
+    el.zoom = -5;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(0.01);
+    expect(el.getAttribute('zoom')).to.equal('0.01');
+    el.zoom = 99999;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(1000);
+    expect(el.getAttribute('zoom')).to.equal('1000');
   });
 });

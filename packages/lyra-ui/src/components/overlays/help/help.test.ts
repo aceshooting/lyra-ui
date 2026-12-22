@@ -150,3 +150,24 @@ it('forwards focus, blur, and click to its trigger button, including before firs
   await hidden;
   expect(popover.open).to.equal(false);
 });
+
+it('forwards aria-label, strings, and --lr-help-trigger-size while preserving host --lr-icon-button-size-scope', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="--lr-icon-button-size-scope: 38px">
+      <lr-help aria-label="Metric help">Explanation text.</lr-help>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraHelp>('lr-help')!;
+  await el.updateComplete;
+  const { popover, trigger } = parts(el);
+  expect(popover.getAttribute('aria-label')).to.equal('Metric help');
+  expect(Math.round(trigger.getBoundingClientRect().width), 'preserves ancestor --lr-icon-button-size-scope').to.equal(38);
+
+  el.style.setProperty('--lr-help-trigger-size', '30px');
+  await el.updateComplete;
+  expect(Math.round(trigger.getBoundingClientRect().width)).to.equal(30);
+
+  el.strings = { close: 'Dismiss help', details: 'Info' };
+  await el.updateComplete;
+  expect((popover as unknown as { strings?: Record<string, unknown> }).strings?.['close']).to.equal('Dismiss help');
+});

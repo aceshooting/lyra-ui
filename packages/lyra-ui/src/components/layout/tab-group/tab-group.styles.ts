@@ -1,6 +1,9 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import {
+  forcedColorsInteractiveOutline,
+  forcedColorsPart,
+} from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
@@ -31,10 +34,12 @@ export const styles = css`
     position: relative;
     display: flex;
     align-items: stretch;
+    justify-content: var(--lr-tab-group-nav-justify, normal);
     min-inline-size: 0;
     min-block-size: 0;
     background: var(--lr-tab-group-nav-bg, transparent);
     border: var(--lr-tab-group-nav-border, none);
+    border-block-end: var(--lr-tab-group-nav-border-block-end, var(--lr-tab-group-nav-border, none));
     border-radius: var(--lr-tab-group-nav-radius, 0);
     padding: var(--lr-tab-group-nav-padding, 0);
     box-shadow: var(--lr-tab-group-nav-shadow, none);
@@ -73,6 +78,13 @@ export const styles = css`
   /* Safe alignment keeps inline-start reachable before overflow measurement, including RTL. */
   [part~="tablist"]:where([data-horizontal]:not([data-scroll-start], [data-scroll-end])) {
     justify-content: safe var(--lr-tab-group-tablist-justify);
+  }
+  :host([overflow="wrap"]:not([placement="start"], [placement="end"])) [part~="tablist"] {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    overflow-y: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   [part~="tablist"][data-menu-mode] {
     overflow: clip;
@@ -385,7 +397,10 @@ export const styles = css`
   }
   [part="panel"] {
     min-inline-size: 0;
-    padding-block-start: var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs));
+    padding: var(
+      --lr-tab-group-panel-padding,
+      var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs)) 0 0 0
+    );
     overflow-wrap: break-word;
   }
   [part="body"] {
@@ -398,11 +413,18 @@ export const styles = css`
     overflow: clip;
   }
   :host([fill-body]) [part="panel"] {
+    display: flex;
+    flex-direction: column;
     block-size: 100%;
+    min-block-size: 0;
     box-sizing: border-box;
+  }
+  :host([fill-body]) [part="panel"][hidden] {
+    display: none;
   }
   :host([fill-body]) [part="panel"] ::slotted(${unsafeCSS(tag('tab-panel'))}) {
     --_lr-tab-panel-block-size: 100%;
+    --_lr-tab-panel-overflow: auto;
     block-size: 100%;
     box-sizing: border-box;
   }
@@ -417,7 +439,7 @@ export const styles = css`
     outline-style: var(--lr-tab-group-panel-hover-outline-style, solid);
     outline-color: var(
       --lr-tab-group-panel-hover-outline-color,
-      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
+      var(--lr-theme-scroll-region-hover-outline-color, transparent)
     );
     ${focusRingOffsetFrom('--lr-tab-group-panel-hover-outline-offset')}
     border-radius: var(--lr-radius);
@@ -586,5 +608,14 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"])')}
+  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"])', { insetFocus: true })}
+  ${forcedColorsInteractiveOutline('[part="tab"]:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"]), [part="overflow-trigger"]:not([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:not(:disabled, [aria-checked="true"], [aria-current="page"]), [part~="scroll-button"]:not([data-inactive])')}
+  @media (forced-colors: active) {
+    [part="tab"][aria-disabled="true"],
+    [part="overflow-item"]:disabled,
+    [part~="scroll-button"][data-inactive] {
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

@@ -324,11 +324,13 @@ minimum block size includes its padding and is the smaller of `--lr-icon-button-
 The summary's and the panel content's padding can also be tuned
 independently of each other and of `--lr-details-spacing`: `--lr-details-summary-padding-block` and
 `--lr-details-summary-padding-inline` control the summary alone, and
-`--lr-details-content-padding-block-end` and `--lr-details-content-padding-inline` control the
-panel content alone. All four default to the same `--lr-details-spacing` resolution described
-above, mirroring how `--lr-details-gap`/`--lr-details-radius` (below) are already independent of
-the spacing knob. `--spacing` aliases the Details rhythm and remains the highest-precedence
-override, ahead of these four as well. `--show-duration` and
+`--lr-details-content-padding-block-start` (default `0`), `--lr-details-content-padding-block-end`,
+and `--lr-details-content-padding-inline` control the panel content alone. The trailing and inline
+padding properties default to the same `--lr-details-spacing` resolution described above, mirroring
+how `--lr-details-gap`/`--lr-details-radius` (below) are already independent of the spacing knob.
+`--lr-details-header-bg` (default `transparent`) and `--lr-details-header-border` (default `none`)
+style `[part="header"]`. `--spacing` aliases the Details rhythm and remains the highest-precedence
+override, ahead of the spacing-derived padding hooks as well. `--show-duration` and
 `--hide-duration` (both default `var(--lr-duration-base)`) tune its icon transitions. Motion stops
 under `prefers-reduced-motion`, so the `lr-after-*` events still settle promptly in that branch.
 `--lr-details-gap` (default `var(--lr-space-s)`) independently controls the summary content/icon
@@ -336,11 +338,13 @@ gap, and `--lr-details-radius` (default `var(--lr-radius-container)`) controls t
 `--lr-details-summary-radius` defaults to the surface radius and applies to all four summary
 corners in both open and closed states. These properties inherit from ancestors and remain
 independent of the `size` density ladder.
-Summary type and height: `--lr-details-summary-font-weight` (default
+Summary type, resting fill, and height: `--lr-details-summary-bg` (default `transparent`),
+`--lr-details-summary-font-family` (default `inherit`), `--lr-details-summary-font-weight` (default
 `var(--lr-font-weight-semibold)`), `--lr-details-summary-color` (default `var(--lr-color-text)`),
 `--lr-details-summary-font-size` (default `inherit`, so it follows `--lr-details-font-size`) and
 `--lr-details-summary-min-block-size` (default `min(var(--lr-icon-button-size),
-var(--lr-form-control-height))`). The 24px pointer-target minimum still wraps the min-block-size
+var(--lr-form-control-height))`). Long unbroken summary labels wrap cleanly via
+`overflow-wrap: anywhere`. The 24px pointer-target minimum still wraps the min-block-size
 hook, so a smaller value is clamped to it. `lr-accordion-item` takes the same four as
 `--lr-accordion-item-summary-font-weight`, `--lr-accordion-item-summary-color` (default
 `inherit`), `--lr-accordion-item-summary-font-size` and `--lr-accordion-item-summary-min-block-size`.

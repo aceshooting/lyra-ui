@@ -185,3 +185,31 @@ it('ignores a stale preset change in the same task as readonly and keeps the res
   expect(new FormData(form).get('schedule')).to.equal('0 * * * *');
   expect(changes).to.deep.equal(['0 0 1 * *']);
 });
+
+it('synchronizes the native input in the same task when writing an invalid recurrence', async () => {
+  const el = await fixture<LyraRecurrenceInput>(
+    html`<lr-recurrence-input label="Schedule" value="0 0 * * *"></lr-recurrence-input>`,
+  );
+  await el.updateComplete;
+  el.value = 'bad';
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.input!.value).to.equal('bad');
+  el.setSelectionRange(0, 1);
+  expect([el.selectionStart, el.selectionEnd]).to.deep.equal([0, 1]);
+  el.setRangeText('X', 0, 1);
+  expect(el.value).to.equal('Xad');
+  await el.updateComplete;
+  expect(el.input!.value).to.equal('Xad');
+});
+
+it('does not throw when pre-populated server preview times meet an invalid time zone', async () => {
+  const el = await fixture<LyraRecurrenceInput>(
+    html`<lr-recurrence-input label="Schedule" value="0 0 * * *" time-zone="UTC" preview-count="2"></lr-recurrence-input>`,
+  );
+  await el.updateComplete;
+  (el as unknown as { serverTimes?: Date[] }).serverTimes = [new Date('2026-01-01T00:00:00Z')];
+  el.timeZone = 'Invalid/Zone';
+  await el.updateComplete;
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="preview"] time').length).to.equal(0);
+});

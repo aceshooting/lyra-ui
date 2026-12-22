@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Järjekorras dokumente pole',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Kuvatakse {count} toimingut {total}-st: {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Proovige teist otsingusõna või filtreid.',
   groundingSummaryEvidenceSpan: 'Märgid {start}–{end}',
   knowledgeBaseDocumentCount: 'Indekseeritud: {count}',

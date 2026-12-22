@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -56,9 +56,20 @@ interface LyraBarListItem {
   readonly secondary?: string;
   readonly hint?: string;
   readonly markerValue?: number;
+  readonly href?: string;
+  readonly target?: string;
+  readonly rel?: string;
   readonly variant?: LyraVariant; // 'neutral' | 'brand' | 'success' | 'warning' | 'danger'
 }
 ```
+
+When an item sets a safe `href` (validated through `safeLinkHref()`; unsafe schemes such as
+`javascript:` and blank strings are ignored) and the row does not render a selection `toggle`, the
+row renders a stretched native `<a part="link">` covering the bar, label, and value, named by the
+row's label and formatted value. `target` is forwarded when non-blank, and `rel` merges caller
+tokens through `resolveGuardedRel()` (stripping `opener` and adding `noopener noreferrer` whenever
+`target` is set). Slotted interactive elements inside `label-<key>`, secondary content, and hint
+controls remain independently interactive.
 
 **Events:** `lr-row-activate` carries `{ key }` and `lr-selection-change` carries `{ selected }`.
 Click, Enter, or Space selects a row. Activating the selected row clears selection. Programmatic
@@ -73,7 +84,7 @@ or button keeps its own focus and activation. Give icon-only label content an ac
 is the caller's `secondary` text. Secondary links and the separately focusable `hint` disclosure
 are outside the row button, so using either leaves selection alone.
 
-**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `toggle`, `secondary`, `hint`, `hint-trigger`, `marker`
+**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `toggle`, `link`, `secondary`, `hint`, `hint-trigger`, `marker`
 
 **Themeable custom properties:** `--lr-bar-list-bar-color` (fill of bars without a `variant`,
 default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block size, default
@@ -123,4 +134,7 @@ explain what the marked portion represents.
     readonly secondary?: string;
     readonly hint?: string;
     readonly markerValue?: number;
+    readonly href?: string;
+    readonly target?: string;
+    readonly rel?: string;
   }`

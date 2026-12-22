@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Oscail an féilire',
-  item: 'mír',
   comboboxLoadError: 'Níorbh fhéidir na roghanna a lódáil.',
   comboboxRichContentUnavailable: 'Níl ábhar formáidithe na roghanna ar fáil. Lipéid shimplí á dtaispeáint.',
   comboboxSelectedOverflow: '+{n} eile',
@@ -37,7 +36,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Téacs',
   comboboxOverflow: '+{n} eile — mionchoigeartaigh do chuardach',
   comboboxRequired: 'Roghnaigh rogha.',
-  comboboxCreate: 'Cruthaigh {value}',
   comboboxLabel: 'Bosca teaglama',
   previousMonth: 'An mhí roimhe seo',
   nextMonth: 'An chéad mhí eile',
@@ -76,7 +74,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Íosluach: {min}.',
   inputMaximum: 'Uasluach: {max}.',
   inputStepMismatch: 'Méid céime: {step}.',
-  inputPatternMismatch: 'Úsáid an fhormáid iarrtha.',
   inputPatternHint: 'Úsáid an fhormáid iarrtha: {title}',
   showPassword: 'Taispeáin an focal faire',
   hidePassword: 'Folaigh an focal faire',

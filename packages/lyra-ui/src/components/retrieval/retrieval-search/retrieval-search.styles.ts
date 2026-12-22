@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
@@ -117,4 +118,5 @@ export const styles = css`
   [part='empty'] {
     align-self: stretch;
   }
+  ${forcedColorsInteractiveOutline("[part='submit']")}
 `;

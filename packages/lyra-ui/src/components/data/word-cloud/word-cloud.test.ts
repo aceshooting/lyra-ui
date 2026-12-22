@@ -602,3 +602,27 @@ describe('.strings overrides (every localize() key)', () => {
     expect(text(el, '[part="error"]')).to.equal('UNAVAILABLE-MARKER');
   });
 });
+
+it('ignores empty sparse arrays without logging an unbounded skipped word count', async () => {
+  let probes = 0;
+  const sparse = new Proxy(new Array(1e7), {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) probes += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) probes += 1;
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+  });
+  const el = await fixture<LyraWordCloud>(html`<lr-word-cloud></lr-word-cloud>`);
+  const warnings = await captureWarnings(async () => {
+    el.words = sparse as unknown as LyraWordCloud['words'];
+    await el.updateComplete;
+  });
+  expect(probes).to.be.at.most(25_000);
+  expect(warnings).to.deep.equal([]);
+  expect(el.words).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});

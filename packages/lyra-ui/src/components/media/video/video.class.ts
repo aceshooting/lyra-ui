@@ -8,6 +8,7 @@ import { PanoramaController, PANORAMA_PROJECTION, type LyraMediaProjection, type
 export type { LyraMediaProjection, LyraPanoramaCamera, LyraPanoramaHotspot, LyraPanoramaHotspotSelectDetail } from '../../../internal/media-panorama.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -42,7 +43,7 @@ import { readResponseText, resolveOwnerFetchTarget } from '../../../internal/res
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { styles } from './video.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_panoramaHotspotsLabel, LYRA_DEFAULT_panoramaInstructions, LYRA_DEFAULT_play, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_videoCaptions, LYRA_DEFAULT_videoCaptionsOff, LYRA_DEFAULT_videoEnterFullscreen, LYRA_DEFAULT_videoExitFullscreen, LYRA_DEFAULT_videoExitPictureInPicture, LYRA_DEFAULT_videoMute, LYRA_DEFAULT_videoPictureInPicture, LYRA_DEFAULT_videoPlayerLabel, LYRA_DEFAULT_videoTimeReadout, LYRA_DEFAULT_videoUnmute, LYRA_DEFAULT_videoVolume } from '../../../internal/default-strings/media.generated.js';
@@ -89,14 +90,10 @@ interface CaptionTrack {
 const MAX_THUMBNAIL_BYTES = 256 * 1024;
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-
-function safeControls(value: unknown): LyraVideoControls {
-  return value === 'none' || value === 'full' ? value : 'standard';
-}
-
-function safePreload(value: unknown): LyraVideoPreload {
-  return value === 'auto' || value === 'none' ? value : 'metadata';
-}
+const VIDEO_CONTROLS = literalSetConverter<LyraVideoControls>(['none', 'standard', 'full'], 'standard');
+const VIDEO_ASPECT_RATIO = literalSetConverter<LyraVideoAspectRatio>(['fixed', 'auto'], 'fixed');
+const VIDEO_FIT = literalSetConverter<LyraVideoFit>(['default', 'contain'], 'default');
+const VIDEO_PRELOAD = literalSetConverter<LyraVideoPreload>(['auto', 'metadata', 'none'], 'metadata');
 
 
 /**
@@ -179,6 +176,8 @@ function safePreload(value: unknown): LyraVideoPreload {
  * @csspart video-wrapper - Alias on the same root node as `base`.
  * @cssprop [--aspect-ratio=16 / 9] - Aspect ratio of the player surface (the media area when the
  *   toolbar is placed below it). In auto mode it supplies the fallback until native dimensions are available.
+ * @cssprop [--lr-video-radius=var(--lr-radius)] - Corner radius of `[part~='video-wrapper']`.
+ * @cssprop [--lr-video-shadow=none] - Box shadow of `[part~='video-wrapper']`.
  * @cssprop [--controls-background=var(--lr-color-overlay-strong)] - Controls, captions, and title
  *   overlay background.
  * @cssprop [--controls-color=var(--lr-color-on-strong-overlay)] - Custom-control foreground color.
@@ -302,10 +301,24 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     super.requestUpdate(name, oldValue, options);
   }
 
+  private _aspectRatio: LyraVideoAspectRatio = 'fixed';
   /** Choose the CSS aspect ratio or use the video's native display dimensions once available. */
-  @property({ attribute: 'aspect-ratio', reflect: true, useDefault: true }) aspectRatio: LyraVideoAspectRatio = 'fixed';
+  @property({ attribute: 'aspect-ratio', reflect: true, useDefault: true, converter: VIDEO_ASPECT_RATIO })
+  get aspectRatio(): LyraVideoAspectRatio { return this._aspectRatio; }
+  set aspectRatio(value: LyraVideoAspectRatio) {
+    const old = this._aspectRatio;
+    this._aspectRatio = VIDEO_ASPECT_RATIO.normalizeReflected(this, 'aspect-ratio', value);
+    this.requestUpdate('aspectRatio', old);
+  }
+  private _fit: LyraVideoFit = 'default';
   /** Center the player inside the available inline and block space when set to contain. */
-  @property({ reflect: true, useDefault: true }) fit: LyraVideoFit = 'default';
+  @property({ reflect: true, useDefault: true, converter: VIDEO_FIT })
+  get fit(): LyraVideoFit { return this._fit; }
+  set fit(value: LyraVideoFit) {
+    const old = this._fit;
+    this._fit = VIDEO_FIT.normalizeReflected(this, 'fit', value);
+    this.requestUpdate('fit', old);
+  }
   @state() private intrinsicRatio?: number;
 
   private readVideoRatio = (): void => {
@@ -320,8 +333,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   @property({ type: Boolean, attribute: 'autoplay-muted' }) autoplayMuted = false;
   /** Pauses playing video outside the viewport and resumes only playback this behavior paused. */
   @property({ type: Boolean, attribute: 'autoplay-on-visible' }) autoplayOnVisible = false;
+  private _controls: LyraVideoControls = 'standard';
   /** Custom controls: none, standard, or standard plus rate and picture-in-picture. */
-  @property({ reflect: true }) controls: LyraVideoControls = 'standard';
+  @property({ reflect: true, converter: VIDEO_CONTROLS })
+  get controls(): LyraVideoControls { return this._controls; }
+  set controls(value: LyraVideoControls) {
+    const old = this._controls;
+    this._controls = VIDEO_CONTROLS.normalizeReflected(this, 'controls', value);
+    this.requestUpdate('controls', old);
+  }
   /** Current playback position in seconds. Assignments are finite and clamped to duration. */
   @property({ converter: blankNumberConverter(0), attribute: 'currentTime' }) currentTime = 0;
   /** Current finite media duration. Read-only in normal use. */
@@ -340,8 +360,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
   /** Poster URL. Executable schemes fail closed. */
   @property() poster = '';
+  private _preload: LyraVideoPreload = 'metadata';
   /** Native preload policy. */
-  @property() preload: LyraVideoPreload = 'metadata';
+  @property({ converter: VIDEO_PRELOAD })
+  get preload(): LyraVideoPreload { return this._preload; }
+  set preload(value: LyraVideoPreload) {
+    const old = this._preload;
+    this._preload = VIDEO_PRELOAD.normalize(value);
+    this.requestUpdate('preload', old);
+  }
   /** Direct video URL. Executable schemes fail closed. */
   @property({ useDefault: true }) src = '';
   /** URL of a WebVTT thumbnail file. Reads are byte- and cue-capped. */
@@ -581,13 +608,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     super.willUpdate(changed);
     // A host aria-label names the whole player, so the host needs a role to carry that name.
     this.semanticInternals.role = normalizeLabel(hostAriaLabel(this)) === undefined ? null : 'region';
-    if (changed.has('fit') && this.fit !== 'contain') this.fit = 'default';
-    if (changed.has('aspectRatio')) {
-      if (this.aspectRatio !== 'auto') this.aspectRatio = 'fixed';
-      this.readVideoRatio();
-    }
-    if (changed.has('controls')) this.controls = safeControls(this.controls);
-    if (changed.has('preload')) this.preload = safePreload(this.preload);
+    if (changed.has('aspectRatio')) this.readVideoRatio();
 
     if (changed.has('volume')) {
       const authored: number | null = this.volume;
@@ -869,8 +890,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Sets finite volume in the inclusive zero-to-one range. */
   setVolume(volume: number): void {
     const next = finiteRange(volume, this.mediaController.volume, 0, 1);
-    this.volume = next;
     this.mediaController.volume = next;
+    this.volume = this.mediaController.volume;
   }
 
   /** Toggles the live native muted state. */
@@ -991,10 +1012,12 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   private onTimelineInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     this.seek(Number(input.value));
+    this.requestUpdate();
   };
 
   private onVolumeInput = (event: Event): void => {
     this.setVolume(Number((event.currentTarget as HTMLInputElement).value));
+    this.requestUpdate();
   };
 
   private onRateChange = (event: Event): void => {
@@ -1294,7 +1317,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               min="0"
               max=${String(max)}
               step="any"
-              .value=${String(this.currentTime)}
+              .value=${live(String(this.currentTime))}
               aria-label=${this.localize('playbackPosition')}
               aria-valuetext=${positionText}
               ?disabled=${max <= 0}
@@ -1310,7 +1333,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
             min="0"
             max="1"
             step="0.01"
-            .value=${String(this.volume)}
+            .value=${live(String(this.volume))}
             aria-label=${this.localize('videoVolume')}
             aria-valuetext=${formatProgressPercent(this.effectiveLocale, finiteRange(this.volume, 1, 0, 1) * 100)}
             @input=${this.onVolumeInput}
@@ -1385,7 +1408,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
           ?loop=${this.loop}
           .muted=${this.mediaController.muted}
           .volume=${finiteRange(this.volume, 1, 0, 1)}
-          preload=${safePreload(this.preload)}
+          preload=${this.preload}
           poster=${safePoster ?? nothing}
           aria-label=${label}
         ></video></div>${this.panorama.renderViewport(label, this.panoramaEnabled)}${posterActive

@@ -155,6 +155,43 @@ function projectDocumentCompareVersion(value: unknown): DocumentCompareVersion |
   }
 }
 
+const MAX_COMPARE_LANGUAGES = 10_000;
+const MAX_COMPARE_LANGUAGE_INSPECTIONS = MAX_COMPARE_LANGUAGES * 2;
+
+function projectDocumentCompareLanguages(
+  value: unknown,
+): Readonly<Record<string, ShikiLanguageInput>> | undefined {
+  if (value === null || typeof value !== 'object') return undefined;
+  try {
+    if (Array.isArray(value)) return undefined;
+    const projected = Object.create(null) as Record<string, ShikiLanguageInput>;
+    const keys = Object.getOwnPropertyNames(value);
+    let inspected = 0;
+    let admitted = 0;
+    for (const key of keys) {
+      if (inspected >= MAX_COMPARE_LANGUAGE_INSPECTIONS || admitted >= MAX_COMPARE_LANGUAGES) break;
+      inspected += 1;
+      const descriptor = getOwnDataDescriptor(value, key);
+      if (
+        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        !descriptor.enumerable
+      )
+        continue;
+      Object.defineProperty(projected, key, {
+        value: descriptor.value as ShikiLanguageInput,
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+      admitted += 1;
+    }
+    return Object.freeze(projected);
+  } catch {
+    return undefined;
+  }
+}
+
 function versionSourceIdentity(version: DocumentCompareVersion | undefined): string {
   if (!version) return '';
   return JSON.stringify([
@@ -326,10 +363,23 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     this.requestUpdate('language', previous);
   }
 
-  /** Forwarded to the internal `<lr-diff-view>`'s own `languages` property while `view="diff"`. */
-  @property({ attribute: false }) languages?: Readonly<
-    Record<string, ShikiLanguageInput>
-  >;
+  private _languages?: Readonly<Record<string, ShikiLanguageInput>>;
+  private _languagesSource?: unknown;
+  /** Forwarded to the internal `<lr-diff-view>`'s own `languages` property while `view="diff"`.
+   *  Own enumerable data entries are copied at assignment so hostile or revoked proxies cannot
+   *  throw during rendering. */
+  @property({ attribute: false })
+  get languages(): Readonly<Record<string, ShikiLanguageInput>> | undefined {
+    return this._languages;
+  }
+  set languages(value: Readonly<Record<string, ShikiLanguageInput>> | undefined) {
+    if (value === undefined && this._languages === undefined) this._languagesSource = undefined;
+    if (value === this._languagesSource || value === this._languages) return;
+    const previous = this._languages;
+    this._languagesSource = value;
+    this._languages = projectDocumentCompareLanguages(value);
+    this.requestUpdate('languages', previous);
+  }
 
   /** Stops scrolling one `view="side-by-side"` pane from proportionally scrolling the other. See
    *  the class doc's "Synchronized anchors" section. */

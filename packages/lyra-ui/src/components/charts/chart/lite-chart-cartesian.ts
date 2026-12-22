@@ -49,17 +49,28 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   const titleSpace = Math.max(14, titleSize * 1.6);
   const axisGutter = padLeft + (showY && host.yLabel ? titleSpace : 0);
   const rtl = model.view.direction() === 'rtl';
-  const plotX = rtl ? PAD_RIGHT : axisGutter;
+  const axisPlotX = rtl ? PAD_RIGHT : axisGutter;
+  const resolvedPlotPadInline = resolveCssTokenLength(
+    computed?.getPropertyValue('--lr-lite-chart-plot-padding-inline').trim(),
+    { host },
+  );
+  const rawPlotPadInline = resolvedPlotPadInline !== undefined && resolvedPlotPadInline > 0
+    ? finiteRange(resolvedPlotPadInline, 0, 0, MAX_SCROLL_CONTENT_WIDTH)
+    : 0;
   const syncedCategories = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
-  const bandCentered = model.type === 'bar' || (model.prepared?.kind !== 'series' &&
+  const barEdgeAligned = model.type === 'bar' && host.categoryAlignment === 'edge' &&
+    host.layout !== 'scroll' && model.prepared?.kind !== 'series';
+  const bandCentered = (model.type === 'bar' && !barEdgeAligned) || (model.prepared?.kind !== 'series' &&
     (host.categoryAlignment === 'band' || (host.categoryAlignment !== 'edge' && syncedCategories)));
   const bands = plot.bandRanges = model.prepared?.kind === 'series' ? [] : resolveCategoryBands(
     host.categoryBands, model.prepared?.categoryIds ?? model.labels, totalCount,
-    zoom || (bandCentered && (host.layout === 'scroll' || (model.type === 'bar' && host.barX))) ? recordSample.rowIndexes : undefined,
+    zoom || ((bandCentered || barEdgeAligned) && (host.layout === 'scroll' || (model.type === 'bar' && host.barX))) ? recordSample.rowIndexes : undefined,
   );
 
   let w: number;
+  let plotX: number;
   let plotW: number;
+  let axisPlotW: number;
   let slot: number;
   let fixedSlot: number | undefined;
   if (host.layout === 'scroll') {
@@ -67,14 +78,22 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     const maxSlot = scrollCount > 0 ? MAX_SCROLL_CONTENT_WIDTH / scrollCount : MAX_SCROLL_CONTENT_WIDTH;
     slot = controls.scrollWidth(maxSlot);
     plotW = scrollCount * slot;
-    w = axisGutter + plotW + PAD_RIGHT;
+    const padInline = Math.min(rawPlotPadInline, Math.max(0, (MAX_SCROLL_CONTENT_WIDTH - plotW) / 2));
+    plotX = axisPlotX + padInline;
+    axisPlotW = plotW + 2 * padInline;
+    w = axisGutter + axisPlotW + PAD_RIGHT;
   } else {
     // Custom slots preserve the measured SVG width.
     w = measuredWidth;
-    plotW = Math.max(0, w - axisGutter - PAD_RIGHT);
+    axisPlotW = Math.max(0, w - axisGutter - PAD_RIGHT);
+    const padInline = Math.min(rawPlotPadInline, axisPlotW / 2);
+    plotX = axisPlotX + padInline;
+    plotW = Math.max(0, axisPlotW - 2 * padInline);
     // A fixed pitch aligns the whole category run with a sibling; a zoomed window spans the plot.
     fixedSlot = model.type === 'bar' && model.prepared?.kind !== 'series' && !zoom ? controls.slotWidth(n) : undefined;
-    slot = fixedSlot ?? (n > 0 ? plotW / n : 0);
+    slot = fixedSlot ?? (barEdgeAligned
+      ? (n > 1 ? plotW / (n - 1) : plotW)
+      : (n > 0 ? plotW / n : 0));
   }
   const selectedIndices = new Set<number>();
   // Index only sampled rows to avoid scanning an unbounded selection per mark.
@@ -88,9 +107,11 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     ) selectedIndices.add(candidate);
   }
   // Resolve barX once in source order so bars and labels share a finite origin even with stateful callbacks.
-  const barOrigins = bandCentered && !awaitingFitMeasurement
+  const barOrigins = (bandCentered || barEdgeAligned) && !awaitingFitMeasurement
     ? new Map(recordSample.rowIndexes.map((index, ordinal) => {
-        const fallback = plotX + (host.layout === 'scroll' ? ordinal : index - offset) * slot;
+        const fallback = barEdgeAligned && fixedSlot === undefined
+          ? (n > 1 ? plotX + ((index - offset) / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
+          : plotX + (host.layout === 'scroll' ? ordinal : index - offset) * slot;
         // barX positions the whole category run, so a zoomed window uses its own slots instead.
         const rawCandidate = model.type === 'bar' && model.prepared?.kind !== 'series' && !zoom
           ? callerFormatterResult(host.barX, index)
@@ -104,10 +125,12 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     : new Map<number, number>();
 
   const categoryLabelX = (i: number): number =>
-    bandCentered && n > 0
-      ? (barOrigins.get(i) ?? plotX + (i - offset) * slot) + slot / 2
+    (bandCentered || barEdgeAligned) && n > 0
+      ? (barOrigins.get(i) ?? (barEdgeAligned
+          ? (n > 1 ? plotX + ((i - offset) / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
+          : plotX + (i - offset) * slot)) + slot / 2
       : plotX + (n > 1 ? ((i - offset) / (n - 1)) * plotW : plotW / 2);
-  const categoryPitch = bandCentered ? slot : n > 1 ? plotW / (n - 1) : plotW;
+  const categoryPitch = bandCentered || barEdgeAligned ? slot : n > 1 ? plotW / (n - 1) : plotW;
   // Scroll layout packs sampled slots. Interpolate unsampled annotations between their visible neighbors.
   const sampledRows = recordSample.rowIndexes;
   const annotationX = (index: number): number => {
@@ -176,7 +199,7 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   const plotY = PAD_TOP + labelRowsHeight + stripHeight;
   const plotH = Math.max(0, h - plotY - padBottom);
   plot.syncPlot = { y: plotY, height: plotH };
-  const grid = plot.renderGrid(plotX, plotY, plotW, plotH, formattedTicks, lo, hi, gridAxes === 'y' || gridAxes === 'both');
+  const grid = plot.renderGrid(axisPlotX, plotY, axisPlotW, plotH, formattedTicks, lo, hi, gridAxes === 'y' || gridAxes === 'both');
   const xGrid = showXGrid && !awaitingFitMeasurement ? recordSample.rowIndexes.map(index => {
     const x = categoryLabelX(index);
     return x < plotX || x > plotX + plotW ? nothing

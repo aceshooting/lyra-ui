@@ -198,6 +198,7 @@ export const styles = css`
     border-radius: var(--lr-combobox-radius, var(--_lr-combobox-radius));
     background: var(--lr-combobox-fill, var(--_lr-combobox-fill));
     color: var(--lr-combobox-color, var(--_lr-combobox-text-color));
+    font-family: var(--lr-combobox-font-family, inherit);
     font-size: var(--lr-combobox-font-size, var(--_lr-combobox-font-size));
     cursor: text;
     ${formControlFieldTransition}
@@ -393,6 +394,11 @@ export const styles = css`
     [part="spinner"] {
       animation: none;
     }
+    [part="listbox"],
+    :host([open]) [part="listbox"][data-positioned] {
+      transition: none !important;
+      transform: none;
+    }
   }
   /* Mirrors <lr-input>'s [part='clear-button']:hover -- the same quiet-to-full text token step, so
      mouse users get the feedback keyboard users get from the focus ring below. */
@@ -435,6 +441,8 @@ export const styles = css`
   ${listboxPopupBase}
   [part="listbox"] {
     position: fixed;
+    font-family: var(--lr-combobox-font-family, inherit);
+    box-shadow: var(--lr-combobox-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
     /* Retain layout during the outgoing transition. Once it settles, hidden removes the
        closed popup from layout so its stale position cannot enlarge an ancestor's scroll area. */
     visibility: hidden;
@@ -535,6 +543,39 @@ export const styles = css`
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   ${dataStateRetryStyles}
+
+  @media (forced-colors: active) {
+    :host([appearance="filled"]) [part="combobox"],
+    :host([appearance="accent"]) [part="combobox"],
+    :host([appearance="plain"]) [part="combobox"] {
+      border-color: ButtonText;
+    }
+    [part~="tag"]:not([data-unknown-value]),
+    [part="option-badge"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    :host(:disabled) [part="combobox"],
+    :host(:disabled) [part~="tag"] {
+      border-color: GrayText;
+    }
+    [part="option"][aria-selected="true"],
+    [part="option"][data-active],
+    [part="option"][aria-selected="true"]:hover:not([aria-disabled="true"]),
+    [part="option"][aria-selected="true"]:active:not([aria-disabled="true"]),
+    [part="option"][data-active]:hover:not([aria-disabled="true"]),
+    [part="option"][data-active]:active:not([aria-disabled="true"]),
+    [part="option"]:where(:not([aria-disabled="true"])):hover,
+    [part="option"]:where(:not([aria-disabled="true"])):active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active) [part="option-sub"],
+    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active) [part="option-icon"] {
+      color: inherit;
+    }
+  }
 
   ${formControlInvalidBorder(css`[part="combobox"]`)}
   ${formControlTouchFontFloor(css`[part="combobox-input"]`)}

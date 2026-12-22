@@ -45,7 +45,9 @@ PushToTalkAudioConstraints` (attribute: false) — merged into the `getUserMedia
 it deliberately excludes `deviceId`, whose single authority is the dedicated property,
 `levelEvents: boolean = false` (attribute `level-events`) — opt in to `lr-level`, `maxDurationMs:
 number = 0` (attribute `max-duration-ms`) — auto-stop cap, `0` disables it, `withoutTimer: boolean =
-false` (attribute `without-timer`) — hides the elapsed timer, `disabled: boolean = false` (reflected), plus two getter-only
+false` (attribute `without-timer`) — hides the elapsed timer, `withoutStatus: boolean = false`
+(attribute `without-status`) — hides the visible status text below the trigger (announcements
+through the internal live region continue), `disabled: boolean = false` (reflected), plus two getter-only
 properties: `state: PushToTalkState` (`'idle' | 'requesting' | 'denied' | 'recording' | 'error'`,
 mirrored to `data-state`) and `stream: MediaStream | null` (the live capture stream, assignable straight onto
 `lr-audio-visualizer.stream`).
@@ -84,7 +86,7 @@ recorder runtime failures), `lr-level`
 
 **CSS parts:** `trigger` (the capture button), `icon`, `pulse` (rendered only while recording),
 `timer` (the localized `M:SS` elapsed-time readout, only while recording and `without-timer` is unset), and `status`
-(visible status text for the `requesting`/`denied`/`error`/unsupported states).
+(visible status text for the `requesting`/`denied`/`error`/unsupported states, omitted when `without-status` is set).
 
 **Themeable custom properties:** `--lr-push-to-talk-size` (default `var(--lr-size-3rem)`) — the
 trigger button's preferred inline and block size; the shared `--lr-icon-button-size` remains its

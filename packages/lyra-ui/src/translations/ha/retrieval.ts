@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Babu takardun da ke jiran lodawa',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Ana nuna ayyuka {count} cikin {total} na {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Gwada wani kalmar nema ko matatu dabam.',
   groundingSummaryEvidenceSpan: 'Haruffa {start}–{end}',
   knowledgeBaseDocumentCount: 'An saka {count} cikin fihirisa',

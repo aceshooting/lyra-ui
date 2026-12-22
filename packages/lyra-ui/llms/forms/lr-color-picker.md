@@ -11,9 +11,10 @@ opens a popover holding a saturation/brightness grid, a hue slider, an optional 
 field accepting any parseable CSS colour, an optional predefined palette, and — where the browser
 supports it — a screen eyedropper.
 
-Host `aria-describedby` references resolve in the host's root and precede the trigger's local error,
-hint and current-value guidance. Same-ID target replacement, removal, reinsertion, reconnection and
-document adoption keep those relationships current. Inline mode has no trigger.
+Host `aria-describedby` and `ariaDescribedByElements` references resolve in the host's root and
+precede the local error, hint and current-value guidance on `[part="trigger"]` in popup mode, or
+on `[part="panel"]` in `inline` mode. Same-ID target replacement, removal, reinsertion, reconnection
+and document adoption keep those relationships current.
 
 Own or fieldset disablement discards an unfinished native text draft without committing it and
 blocks palette/format actions immediately, including before disabled rendering settles. A valid
@@ -93,8 +94,8 @@ and:
   `;`-separated string, an array of colour strings, or an array of
   `{ color: string; label?: string | undefined; disabled?: boolean | undefined; icon?: unknown }` objects. Any colour the
   picker can parse is accepted; blank entries are dropped. An entry that is _not_ parseable is kept
-  in the list and still renders a swatch — it just paints no colour (the bare checkerboard) and
-  clicking it does nothing, so filter the palette yourself if that matters. `label` becomes the
+  in the list as a disabled, non-tabbable swatch (skipped by radiogroup arrow navigation) that
+  paints no colour and commits nothing. `label` becomes the
   swatch's accessible name; a missing, empty, or whitespace-only label falls back to announcing the
   raw colour string.
   `disabled` marks that one swatch non-actionable, independent of the whole control's own

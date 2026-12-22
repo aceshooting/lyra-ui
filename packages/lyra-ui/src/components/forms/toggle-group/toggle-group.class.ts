@@ -1,4 +1,4 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { projectStringList } from '../../../internal/data-descriptors.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -323,9 +323,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     // Unconditional, including an assignment of the value already held: the guard tracks that a
     // write happened, not that a value differs.
     markVetoGuardWrite(this.groupGuard);
-    const requested = Object.freeze(
-      isRuntimeArray(next) ? next.filter((entry): entry is string => typeof entry === 'string') : [],
-    );
+    const requested = projectStringList(next, 10_000) ?? Object.freeze([]);
     const toggles = this.toggles();
     if (toggles.length === 0) {
       this.pendingValue = requested;

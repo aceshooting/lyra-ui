@@ -1,5 +1,6 @@
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
-import { compareNullable } from '../../../internal/sort-compare.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
+import { getCollator } from '../../../internal/intl-cache.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import type { LitElement, PropertyValues } from 'lit';
 import { finiteRatio } from '../../../internal/numbers.js';
@@ -7,6 +8,8 @@ import {
   encodeKey, isImmutableSearchRow, createFilterStringifier, type TableRowEntry, type TableSortDirection,
   type TableGroupFooter, type TableColumn, type TableSortMode
 } from './table-support.js';
+
+const NUMERIC_COLLATOR_OPTIONS: Intl.CollatorOptions = Object.freeze({ numeric: true });
 
 /** Rendered columns shared by the table's interaction and layout controllers. */
 export interface TableSurface<T> extends LitElement {
@@ -31,7 +34,7 @@ interface ViewInputs<T> {
 /** SameValueZero, the equality `Map` buckets group keys by, so consecutive `NaN` keys stay one
  *  group in the header and subtotal passes exactly as they do in the grouped sort. */
 export function sameGroupKey(left: unknown, right: unknown): boolean {
-  return left === right || (left !== left && right !== right);
+  return left === right || (Number.isNaN(left) && Number.isNaN(right));
 }
 
 /** One keyed row model for rendering, actions, navigation, and aggregates. */
@@ -125,20 +128,67 @@ export class TableView<T> {
     locale: string, groupBy: ViewInputs<T>['groupBy']
   ): TableRowEntry<T>[] => {
     const dir = direction === 'desc' ? -1 : 1;
-    // Evaluate caller accessors once per row, outside the comparator.
+    // Evaluate caller accessors and normalize date/missing values once per row, outside the comparator.
+    let hasCollated = false;
+    let lastKind: string | undefined;
+    let hasMixed = false;
     const decorated = entries.map((entry) => {
-      const raw =
+      const raw: unknown =
         typeof column.sortValue === 'function'
           ? column.sortValue(entry.row)
           : typeof column.cell === 'function'
             ? String(column.cell(entry.row) ?? '')
             : '';
-      return { entry, value: typeof raw === 'number' && !Number.isFinite(raw) ? null : raw };
+      if (raw === undefined || raw === null) return { entry, value: null as unknown, epoch: undefined as number | undefined };
+      if (typeof raw === 'number') {
+        if (!Number.isFinite(raw)) return { entry, value: null as unknown, epoch: undefined as number | undefined };
+        if (lastKind !== undefined && lastKind !== 'number') hasMixed = true;
+        lastKind = 'number';
+        return { entry, value: raw as unknown, epoch: undefined as number | undefined };
+      }
+      if (typeof raw === 'bigint') {
+        if (lastKind !== undefined && lastKind !== 'bigint') hasMixed = true;
+        lastKind = 'bigint';
+        return { entry, value: raw as unknown, epoch: undefined as number | undefined };
+      }
+      const epoch = readDateEpochMs(raw);
+      if (epoch !== undefined) {
+        if (Number.isNaN(epoch)) return { entry, value: null as unknown, epoch: undefined as number | undefined };
+        if (lastKind !== undefined && lastKind !== 'date') hasMixed = true;
+        lastKind = 'date';
+        return { entry, value: raw as unknown, epoch };
+      }
+      hasCollated = true;
+      if (lastKind !== undefined && lastKind !== 'string') hasMixed = true;
+      lastKind = 'string';
+      return { entry, value: String(raw) as unknown, epoch: undefined as number | undefined };
     });
+    // Resolve the Intl.Collator once per sort outside Array.prototype.sort to avoid per-comparison cache churn.
+    const collator = hasCollated || hasMixed ? getCollator(locale, NUMERIC_COLLATOR_OPTIONS) : undefined;
     const compare = (
-      a: { value: string | number | null | undefined },
-      b: { value: string | number | null | undefined }
-    ): number => compareNullable(a.value, b.value, dir, locale);
+      a: { value: unknown; epoch: number | undefined },
+      b: { value: unknown; epoch: number | undefined }
+    ): number => {
+      const left = a.value;
+      const right = b.value;
+      if (left === null && right === null) return 0;
+      if (left === null) return 1;
+      if (right === null) return -1;
+      if (typeof left === 'number' && typeof right === 'number') {
+        return left === right ? 0 : (left < right ? -1 : 1) * dir;
+      }
+      if (typeof left === 'bigint' && typeof right === 'bigint') {
+        return left === right ? 0 : (left < right ? -1 : 1) * dir;
+      }
+      if (a.epoch !== undefined && b.epoch !== undefined) {
+        return a.epoch === b.epoch ? 0 : (a.epoch < b.epoch ? -1 : 1) * dir;
+      }
+      const cmp = collator!.compare(
+        typeof left === 'string' ? left : String(left),
+        typeof right === 'string' ? right : String(right)
+      );
+      return cmp === 0 ? 0 : cmp * dir;
+    };
     if (groupBy === undefined) {
       decorated.sort(compare);
       return decorated.map((decoration) => decoration.entry);

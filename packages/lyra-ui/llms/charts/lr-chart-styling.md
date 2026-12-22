@@ -40,7 +40,8 @@ distinct built-in default (10px, not this token's 12px tick default), so leaving
 keeps that separate default rather than adopting the tick size; setting the token brings both the
 ticks and the point labels to the same size; plus
 `--lr-chart-legend-item-hover-bg` / `--lr-chart-legend-item-active-bg`; the DOM legend layout
-tokens `--lr-chart-legend-gap` (default `var(--lr-space-xs)`), `--lr-chart-legend-padding` (block
+tokens `--lr-chart-legend-gap` (default `var(--lr-space-xs)`), `--lr-chart-legend-margin-block-start`
+(default `0`, block-start margin above the legend), `--lr-chart-legend-padding` (block
 padding, default `var(--lr-space-xs)`), `--lr-chart-legend-font-size` (default `1em`),
 `--lr-chart-legend-item-min-height` (default `var(--lr-icon-button-size)`; lowering it below the
 shared hit-area floor trades pointer target size for density), `--lr-chart-legend-item-padding`
@@ -64,7 +65,7 @@ without repainting the other controls;
 the responsive grid also limits it to one third of the chart allocation and stacks it below the
 plot in narrow containers;
 `--lr-chart-canvas-hover-outline-width` (default `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`) — the width of
-`[part="canvas"]`'s own `:hover` outline. Unlike the tokens above, this one is a real CSS
+an interactive `[part="canvas"]`'s own `:hover` outline (non-interactive canvases — `config.options.events: []`, or disabled tooltips without zoom or sync — omit the hover outline while keeping `:focus-visible`). Unlike the tokens above, this one is a real CSS
 declaration on a DOM element (the outline is painted by the stylesheet, not by Chart.js), so it is
 consumed directly with no `getComputedStyle` bridging; it is an inline `var()` fallback at the point
 of use, so it can be set on the element or any ancestor, and left unset the outline is exactly the

@@ -799,4 +799,53 @@ describe('lr-menubar keyboard stop across ancestor visibility', () => {
     expect(stops(bar)).to.equal(1);
     expect(item(bar, 'file').tabIndex).to.equal(0);
   });
+
+  it('closes only a hover-opened nested submenu on Escape before collapsing the menubar', async () => {
+    const bar = await fixture<LyraMenubar>(html`
+      <lr-menubar label="App">
+        <lr-menubar-item id="file">
+          File
+          <lr-menu slot="menu" id="file-menu">
+            <lr-menu-item id="share" value="share">
+              Share
+              <lr-menu slot="submenu" id="share-menu">
+                <lr-menu-item id="email" value="email">Email</lr-menu-item>
+              </lr-menu>
+            </lr-menu-item>
+          </lr-menu>
+        </lr-menubar-item>
+      </lr-menubar>
+    `);
+    const file = item(bar, 'file');
+    file.click();
+    await opened(file);
+    const share = bar.querySelector<HTMLElement & { openSubmenu: (f?: string) => Promise<void>; submenuOpen: boolean }>('#share')!;
+    await share.openSubmenu('none');
+    expect(share.submenuOpen).to.equal(true);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !share.submenuOpen, 'Escape should close only the nested submenu');
+    expect(file.getAttribute('aria-expanded')).to.equal('true');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => file.getAttribute('aria-expanded') === 'false', 'second Escape should close the menubar');
+  });
+
+  it('paints a forced-colors hover outline on closed menubar items', async () => {
+    const { setForcedColors } = await import('../../../../test/wtr-media.js');
+    const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+    const bar = await fixture<LyraMenubar>(html`
+      <lr-menubar label="App">
+        <lr-menubar-item id="file">File</lr-menubar-item>
+      </lr-menubar>
+    `);
+    const file = item(bar, 'file');
+    const base = file.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await setForcedColors('active');
+    try {
+      await hoverUntilMatched(base, 'menubar item hover');
+      expect(getComputedStyle(base).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

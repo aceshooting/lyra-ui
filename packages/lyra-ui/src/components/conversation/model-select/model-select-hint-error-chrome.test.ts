@@ -159,15 +159,41 @@ describe("component-scoped geometry cssprops", () => {
     expect(getComputedStyle(freeTextCombobox).gap).to.equal("13px");
     expect(getComputedStyle(closedOption).gap).to.equal("13px");
     expect(getComputedStyle(closedTrigger).borderTopLeftRadius).to.equal(
-      "17px"
+      '17px'
     );
     expect(getComputedStyle(freeTextCombobox).borderTopLeftRadius).to.equal(
-      "17px"
+      '17px'
     );
-    expect(getComputedStyle(closedListbox).borderTopLeftRadius).to.equal(
-      "17px"
+    // [part="listbox"] is decoupled from --lr-model-select-radius and uses --lr-overlay-radius.
+    expect(getComputedStyle(closedListbox).borderTopLeftRadius).to.not.equal(
+      '17px'
     );
-    expect(getComputedStyle(closedOption).borderTopLeftRadius).to.equal("17px");
+    expect(getComputedStyle(closedOption).borderTopLeftRadius).to.equal('17px');
+  });
+
+  it('rounds only the trigger/combobox when pill is set and reads --lr-overlay-radius on the listbox', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="--lr-overlay-radius: 19px;">
+        <lr-model-select pill .catalog=${CATALOG}></lr-model-select>
+        <lr-model-select pill allow-custom .catalog=${CATALOG}></lr-model-select>
+      </div>
+    `);
+    const [closed, freeText] = Array.from(
+      wrapper.querySelectorAll<LyraModelSelect>('lr-model-select')
+    );
+    closed!.open = true;
+    freeText!.open = true;
+    await Promise.all([closed!.updateComplete, freeText!.updateComplete]);
+
+    const closedTrigger = trigger(closed!);
+    const freeTextCombobox = freeText!.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+    const closedListbox = closed!.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    const closedOption = rows(closed!)[0]!;
+
+    expect(parseFloat(getComputedStyle(closedTrigger).borderTopLeftRadius)).to.be.greaterThan(100);
+    expect(parseFloat(getComputedStyle(freeTextCombobox).borderTopLeftRadius)).to.be.greaterThan(100);
+    expect(getComputedStyle(closedListbox).borderTopLeftRadius).to.equal('19px');
+    expect(parseFloat(getComputedStyle(closedOption).borderTopLeftRadius)).to.be.lessThan(100);
   });
 });
 
@@ -917,3 +943,80 @@ describe("ElementInternals availability", () => {
 });
 
 customElements.define('test-model-select-disabled-probe', DisabledProbe);
+
+describe('lr-filter search event and same-task disabled guards', () => {
+  it('emits lr-filter with the search query while typing in allow-custom mode', async () => {
+    const freeText = await fixture<LyraModelSelect>(html`
+      <lr-model-select allow-custom .catalog=${CATALOG}></lr-model-select>
+    `);
+    const freeQueries: string[] = [];
+    freeText.addEventListener('lr-filter', (event) => {
+      freeQueries.push(event.detail.query);
+    });
+    const input = freeText.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+    input.value = 'claude';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await freeText.updateComplete;
+    expect(freeQueries).to.deep.equal(['claude']);
+  });
+
+  it('ignores keyboard, input, and focus actions in the same task a fieldset disables the picker', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset
+        ><test-model-select-disabled-probe></test-model-select-disabled-probe
+        ><lr-model-select allow-custom .catalog=${CATALOG}></lr-model-select
+      ></fieldset>
+    `);
+    const el = fieldset.querySelector<LyraModelSelect>('lr-model-select')!;
+    const probe = fieldset.querySelector<DisabledProbe>('test-model-select-disabled-probe')!;
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+    const inputs: string[] = [];
+    el.addEventListener('lr-filter', (event) => inputs.push(event.detail.query));
+
+    let observedEarly = false;
+    probe.onDisabled = () => {
+      observedEarly = el.matches(':disabled') && !el.effectiveDisabled;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      input.value = 'blocked';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      input.dispatchEvent(new FocusEvent('focus'));
+    };
+    fieldset.disabled = true;
+    probe.onDisabled = undefined;
+    await el.updateComplete;
+
+    expect(observedEarly).to.equal(true);
+    expect(el.open).to.equal(false);
+    expect(inputs).to.deep.equal([]);
+  });
+
+  it('normalizes invalid or removed reflected size, label-display, and label-placement attributes', async () => {
+    const el = await fixture<LyraModelSelect>(html`
+      <lr-model-select
+        size="bogus"
+        label-display="bogus"
+        label-placement="bogus"
+        .catalog=${CATALOG}
+      ></lr-model-select>
+    `);
+    expect(el.size).to.equal('m');
+    expect(el.getAttribute('size')).to.equal('m');
+    expect(el.labelDisplay).to.equal('visible');
+    expect(el.getAttribute('label-display')).to.equal('visible');
+    expect(el.labelPlacement).to.equal('top');
+    expect(el.getAttribute('label-placement')).to.equal('top');
+
+    el.size = 's';
+    el.labelDisplay = 'hidden';
+    el.labelPlacement = 'start';
+    await el.updateComplete;
+    el.removeAttribute('size');
+    el.removeAttribute('label-display');
+    el.removeAttribute('label-placement');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    expect(el.labelDisplay).to.equal('visible');
+    expect(el.labelPlacement).to.equal('top');
+  });
+});

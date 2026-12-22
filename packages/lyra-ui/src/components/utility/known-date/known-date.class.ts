@@ -5,6 +5,8 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import {
@@ -25,7 +27,7 @@ import {
   type ResolvedAriaRelationshipLease,
 } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './known-date.styles.js';
 import { localeDateOrder, localeDigitMap, normalizeLocaleDigits } from '../../../internal/locale-date.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -61,6 +63,11 @@ export type LyraKnownDateAppearance = Extract<
   LyraAppearance,
   'filled' | 'outlined' | 'filled-outlined'
 >;
+
+const KNOWN_DATE_APPEARANCE = literalSetConverter<LyraKnownDateAppearance>(
+  ['filled', 'outlined', 'filled-outlined'],
+  'outlined',
+);
 
 /** The three raw field strings exposed by `<lr-known-date>`. */
 export interface LyraKnownDateParts {
@@ -307,14 +314,39 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     parts: { attribute: false, noAccessor: true },
   };
 
+  private _size: LyraSize = 'm';
+
   /** Control density, on the library's shared six-step ladder — `'m'` by default. Scales each
    *  field's height floor, padding, font size and corner radius together, so a birthdate field
    *  lines up with the `lr-input`/`lr-date-input` beside it at the same declared size.
    *  `'small'`/`'medium'`/`'large'` are accepted as synonyms of `'s'`/`'m'`/`'l'`. Every tier
    *  resolves to at least the 24px pointer-target floor, so even `'2xs'` stays usable. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+
+  private _appearance: LyraKnownDateAppearance = 'outlined';
+
   /** The field fill treatment. */
-  @property({ reflect: true }) appearance: LyraKnownDateAppearance = 'outlined';
+  @property({ reflect: true, converter: KNOWN_DATE_APPEARANCE })
+  get appearance(): LyraKnownDateAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraKnownDateAppearance) {
+    const normalized = KNOWN_DATE_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
   /** Draws each field with fully rounded corners. */
   @property({ type: Boolean, reflect: true }) pill = false;
   @property() label = '';
@@ -1028,7 +1060,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
           aria-invalid=${invalid ? 'true' : 'false'}
           aria-required=${this.required ? 'true' : 'false'}
           aria-readonly=${this.readonly ? 'true' : 'false'}
-          .value=${this.textFor(field)}
+          .value=${live(this.textFor(field))}
           ?required=${this.required}
           ?disabled=${this.effectiveDisabled}
           ?readonly=${this.readonly}
@@ -1063,7 +1095,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
           hidden
           aria-hidden="true"
           tabindex="-1"
-          .value=${this.value}
+          .value=${live(this.value)}
           min=${this.min || nothing}
           max=${this.max || nothing}
           ?required=${this.required}

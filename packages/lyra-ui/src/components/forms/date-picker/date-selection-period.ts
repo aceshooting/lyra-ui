@@ -1,5 +1,22 @@
 import type { ComplexAttributeConverter } from 'lit';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { clampDate, localDate } from './calendar-core.js';
+
+/** First weekday column vocabulary shared by `<lr-date-picker>` and `<lr-date-input>`. */
+export type LyraDateFirstDayOfWeek =
+  | 'auto'
+  | 'sun'
+  | 'mon'
+  | 'tue'
+  | 'wed'
+  | 'thu'
+  | 'fri'
+  | 'sat';
+
+export const firstDayOfWeekConverter = literalSetConverter<LyraDateFirstDayOfWeek>(
+  ['auto', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+  'auto',
+);
 
 /** What one pick selects: a day, the week containing a day, a month, or a year. */
 export type LyraDatePickerGranularity = 'day' | 'week' | 'month' | 'year';

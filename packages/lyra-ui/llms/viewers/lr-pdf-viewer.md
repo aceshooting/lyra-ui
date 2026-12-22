@@ -29,7 +29,10 @@ page error and `lr-render-error`; a thumbnail render cancelled by pdf.js resolve
 drag_ over a highlighted passage never activates it — the selection-in-progress check exists exactly
 to tell that apart from a genuine activation click.
 
-**Properties:** `src: string = ''` and `name: string = ''`. `page: number = 1` is the one-based
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'event'` renders
+external HTTP(S) PDF Link annotations as interactive overlays that emit cancelable
+`lr-link-activate` without navigating, `'off'` leaves links passive, and `'native'` opens uncanceled
+links in a new tab with `noopener,noreferrer`), and `name: string = ''`. `page: number = 1` is the one-based
 current page and
 `zoom: number = 1` is clamped to `0.25`–`4`. `maxHeight: string = ''` (attribute `max-height`) is a
 CSS length that, once set, overrides `--lr-pdf-viewer-height` — the block size of the virtualized
@@ -43,6 +46,10 @@ Against an auto-height parent `100%` resolves to `auto`, so give the parent a he
 `toolbar: LyraPdfViewerToolbar = 'standard'` (reflected; `'standard' | 'compact'`) are described
 above. `workerSrc: string = ''` (attribute `worker-src`) is the
 URL of the PDF.js web worker chunk — see **Configuring the PDF.js worker** below.
+`cMapUrl: string = ''` (attribute `c-map-url`) and `standardFontDataUrl: string = ''` (attribute
+`standard-font-data-url`) supply safe-origin URLs (validated via `safeFetchUrlFor`) for PDF.js
+packed character maps (`cMapPacked: true`) and standard font data when rendering CJK or
+non-embedded-font PDFs; unsafe or empty values are ignored.
 `anchorKinds: readonly LyraAnchorKind[] = ['page',
 'text-quote', 'region']` (this viewer's supported `LyraAnchor.kind` values for the shared
 anchor-target contract). The other inherited anchor-target properties are `highlights:
@@ -56,6 +63,9 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 
 **Events:**
 
+- `lr-link-activate` — cancelable, `detail: { href: string }` — an external HTTP(S) PDF Link
+  annotation was activated while `links` is `'event'` or `'native'`. Cancel to veto opening in
+  `'native'` mode.
 - `lr-viewer-diagnostic` — `detail.diagnostic` reports `code: 'pdf-worker-unconfigured'`,
   `source: 'pdfjs-dist'`, `severity: 'error'`, and `fatal: true` when PDF.js reports a missing
   worker URL. The original error is available as `cause`.
@@ -156,7 +166,8 @@ exposed to the accessibility tree). The annotation and form parts are `annotatio
 `annotation-signature`, `annotation-active`, `annotation-targets`, `annotation`,
 `annotation-surface`, `annotation-draft`, `annotation-marker`, `form-layer`, `form-field` (with
 `form-field-text`, `form-field-checkbox`, `form-field-radio`, `form-field-choice` or
-`form-field-signature`) and `form-limit`; see Annotations and AcroForm fields below. Search painting is best-effort: a page outside the virtualized
+`form-field-signature`) and `form-limit`, plus `link-layer` and `pdf-link` for external PDF Link
+annotations; see Annotations and AcroForm fields below. Search painting is best-effort: a page outside the virtualized
 render window is skipped and repainted once its text layer mounts, and a match spanning a text-layer
 span boundary that `Range.surroundContents()` can't wrap stays unpainted (still reachable via
 `searchNext()`). While loading, `spinner` shows the shared visible loading treatment; later
@@ -166,8 +177,9 @@ respectively, without adding live semantics inside the viewer shadow.
 **Known capability boundaries** — deliberate, not defects, and stated here so they need not be
 rediscovered: text search and `LyraAnchor` text-quote resolution match **exact** text only, after
 whitespace and soft-hyphen normalization, with no fuzzy or approximate mode. Non-Latin
-cMap-encoded fonts get no special handling beyond whatever the `pdfjs-dist` peer resolves on its
-own — no `cMapUrl`/`cMapPacked` is configured. A scanned or image-only PDF has no text layer at
+cMap-encoded fonts and non-embedded standard fonts require the consuming app to host and pass
+`c-map-url` (`cMapUrl`, forwarded with `cMapPacked: true`) and `standard-font-data-url`
+(`standardFontDataUrl`). A scanned or image-only PDF has no text layer at
 all, so it has nothing to select, search or anchor into; it still renders and paginates normally.
 
 `page`, `page-canvas`, `page-error`, `page-error-visible`, `text-layer`, `text-span`,

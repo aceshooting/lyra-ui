@@ -186,6 +186,14 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
 - `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
   choose `'start'` for a vertical list at inline start. The calendar wraps below the list when
   there is insufficient width.
+- `allowOpenBounds: boolean = false` (attribute `allow-open-bounds`, reflected) — lets quick-range
+  presets omit `start` and/or `end` even when `min`/`max` are unset (per-preset `openBounds: true`
+  opts an individual preset in without enabling it globally). Both open bounds clear `value` to
+  `''`; a single open bound serializes as `YYYY-MM-DD/` or `/YYYY-MM-DD`.
+- `presetCommit: LyraDatePickerPresetCommit = 'immediate'` (`'immediate'|'staged'`; attribute
+  `preset-commit`, reflected) — `'immediate'` (default) commits quick-range presets in one click
+  with `input`/`change`; `'staged'` updates `value` and `appliedPreset` and emits only `input` so a
+  custom footer confirmation flow can commit later.
 - `withTime: boolean = false` (attribute `with-time`) — shows optional time fields in day-range
   mode. The segmented controls use the picker's effective locale for digit and clock display.
   `startTime: string = ''` (attribute `start-time`) and `endTime: string = ''`
@@ -347,7 +355,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (52):**
+**Properties (54):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -421,6 +429,12 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
   places the nested range calendar's preset list above the calendar (`top`) or at its inline
   start (`start`), which widens the popup to fit both only while at least one preset can render
+- `allowOpenBounds: boolean = false` (attribute `allow-open-bounds`, reflected) — forwarded to
+  the nested `lr-date-picker`, enabling open-bound quick-range presets (`''`, `YYYY-MM-DD/`, or
+  `/YYYY-MM-DD`) when `min`/`max` are unset (per-preset `openBounds: true` also opts in)
+- `presetCommit: LyraDatePickerPresetCommit = 'immediate'` (`'immediate'|'staged'`; attribute
+  `preset-commit`, reflected) — forwarded to the nested `lr-date-picker`; `'immediate'` (default)
+  commits presets and closes the popup in one click, while `'staged'` emits `input` without closing
 - `readonly: boolean = false` and `required: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected; `2xs`–`xl` and aliases)
 - `timeZone: string = ''` (attribute `time-zone`) — IANA reporting zone for the instant

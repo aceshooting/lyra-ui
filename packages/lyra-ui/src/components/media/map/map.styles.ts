@@ -146,23 +146,24 @@ export const styles = css`
     position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
     display: grid; place-items: center; touch-action: none; padding: 0; border: 0; background: transparent; color: var(--lr-color-text); cursor: grab;
   }
-  [part='drawing-vertex'] > span { inline-size: var(--lr-space-s); block-size: var(--lr-space-s); border-radius: var(--lr-radius-pill); background: var(--lr-map-drawing-color, var(--lr-color-brand)); border: var(--lr-border-width-thin) solid var(--lr-color-surface); }
-  [part='drawing-vertex']:where(:not(:disabled):hover) > span { background: var(--lr-map-drawing-vertex-hover-bg, ${hoverFill('var(--lr-map-drawing-color, var(--lr-color-brand))')}); }
+  [part='drawing-vertex'] > span.drawing-vertex-dot { inline-size: var(--lr-space-s); block-size: var(--lr-space-s); border-radius: var(--lr-radius-pill); background: var(--lr-map-drawing-color, var(--lr-color-brand)); border: var(--lr-border-width-thin) solid var(--lr-color-surface); }
+  [part='drawing-vertex']:where(:not(:disabled):hover) > span.drawing-vertex-dot { background: var(--lr-map-drawing-vertex-hover-bg, ${hoverFill('var(--lr-map-drawing-color, var(--lr-color-brand))')}); }
   [part='drawing-vertex']:where(:not(:disabled):active) { cursor: grabbing; }
-  [part='drawing-vertex']:where(:not(:disabled):active) > span { background: var(--lr-map-drawing-vertex-active-bg, ${activeFill('var(--lr-map-drawing-vertex-hover-bg, var(--lr-map-drawing-color, var(--lr-color-brand)))')}); }
+  [part='drawing-vertex']:where(:not(:disabled):active) > span.drawing-vertex-dot { background: var(--lr-map-drawing-vertex-active-bg, ${activeFill('var(--lr-map-drawing-vertex-hover-bg, var(--lr-map-drawing-color, var(--lr-color-brand)))')}); }
   [part='drawing-measurements'] { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: var(--lr-layer-content); }
   [part='drawing-measurement'] {
     position: absolute; transform: translate(-50%, -50%); white-space: nowrap; unicode-bidi: plaintext;
     padding: 0 var(--lr-space-2xs); border-radius: var(--lr-radius-xs);
     background: var(--lr-color-surface); color: var(--lr-color-text); font-size: var(--lr-font-size-sm);
+    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
     box-shadow: var(--lr-shadow-s);
   }
   [part='drawing-measurement'][data-kind='length'] { transform: translate(-50%, calc(var(--lr-space-s) + 50%)); }
   [part='drawing-measurement'][data-kind='area'] { font-weight: var(--lr-font-weight-semibold); }
-  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); color: var(--lr-color-text); }
+  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); color: var(--lr-color-text); font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
   [part='drawing-vertex']:focus-visible { ${focusRing} }
   [part='drawing-vertex']:where(:disabled) { ${disabledControl} }
-  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); color: var(--lr-color-text); background: var(--lr-color-surface); padding: var(--lr-space-xs); overflow-wrap: anywhere; }
+  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); color: var(--lr-color-text); background: var(--lr-color-surface); padding: var(--lr-space-xs); overflow-wrap: anywhere; font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
   [part='base'] {
     position: relative;
     inline-size: 100%;
@@ -503,6 +504,7 @@ export const styles = css`
     /* The legend is pinned over the tiles, so it reads as a layer above the map, not a panel
        beside it. */
     box-shadow: var(--lr-map-legend-shadow, var(--lr-shadow-m));
+    backdrop-filter: var(--lr-map-legend-backdrop-filter, none);
     font-family: var(--lr-map-legend-font-family, inherit);
     font-size: var(--lr-map-legend-font-size, var(--lr-font-size-xs));
   }
@@ -626,6 +628,7 @@ export const styles = css`
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: 35%;
+    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -658,6 +661,7 @@ export const styles = css`
     align-items: center;
     translate: -50% 0;
     color: var(--lr-color-text-quiet);
+    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
     white-space: nowrap;
   }
   :host(:dir(rtl)) [part='legend-tick'] {
@@ -729,7 +733,7 @@ export const styles = css`
   button[part~='legend-toggle'] {
     display: flex;
     align-items: center;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-map-legend-toggle-gap, var(--lr-space-xs));
     box-sizing: border-box;
     /* WCAG 2.5.8: a legend row is ~18px tall on its own, so the toggle carries the shared
        icon-button floor in both axes. The panel's own max-block-size + overflow:auto above
@@ -738,10 +742,10 @@ export const styles = css`
     min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-toggle-min-height, var(--lr-icon-button-size)));
     max-inline-size: 100%;
     border: none;
-    border-radius: var(--lr-radius-xs);
+    border-radius: var(--lr-map-legend-toggle-radius, var(--lr-radius-xs));
     padding: var(--lr-map-legend-toggle-padding, var(--lr-size-2px) var(--lr-space-xs));
     background: transparent;
-    color: inherit;
+    color: var(--lr-map-legend-toggle-color, inherit);
     font: inherit;
     font-weight: var(--lr-map-legend-toggle-font-weight, inherit);
     text-align: start;
@@ -754,10 +758,10 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   button[part~='legend-toggle']:where(:not(:disabled):hover) {
-    background: ${hoverFill('transparent')};
+    background: var(--lr-map-legend-toggle-hover-bg, ${hoverFill('transparent')});
   }
   button[part~='legend-toggle']:where(:not(:disabled):active) {
-    background: ${activeFill('transparent')};
+    background: var(--lr-map-legend-toggle-active-bg, ${activeFill('var(--lr-map-legend-toggle-hover-bg, transparent)')});
   }
   button[part~='legend-toggle']:where(:focus-visible) {
     ${focusRing}
@@ -861,6 +865,7 @@ export const styles = css`
     display: grid;
     grid-template-columns: minmax(0, max-content) minmax(0, max-content);
     justify-content: space-between;
+    align-items: var(--lr-map-control-row-align, stretch);
     min-inline-size: 0;
     pointer-events: none;
   }
@@ -873,7 +878,8 @@ export const styles = css`
     position: relative;
     min-inline-size: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: var(--lr-map-control-corner-direction, column);
+    gap: var(--lr-map-control-corner-gap, 0);
     align-items: flex-start;
     max-inline-size: 100%;
     z-index: var(--lr-layer-content);
@@ -1005,6 +1011,8 @@ export const styles = css`
     border-radius: var(--lr-map-attribution-radius, var(--lr-radius));
     background: var(--lr-color-surface);
     color: var(--lr-color-text-quiet);
+    box-shadow: var(--lr-map-attribution-shadow, none);
+    backdrop-filter: var(--lr-map-attribution-backdrop-filter, var(--lr-map-control-backdrop-filter, none));
     font-family: var(--lr-map-attribution-font-family, inherit);
     font-size: var(--lr-map-attribution-font-size, var(--lr-font-size-xs));
     line-height: var(--lr-map-attribution-line-height, inherit);
@@ -1022,6 +1030,7 @@ export const styles = css`
     border: var(--lr-map-control-group-border, var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border)));
     border-radius: var(--lr-map-control-group-radius, var(--lr-map-control-radius, var(--lr-radius)));
     box-shadow: var(--lr-map-control-shadow, var(--lr-shadow));
+    backdrop-filter: var(--lr-map-control-backdrop-filter, none);
     color: var(--lr-map-control-color, var(--lr-color-text));
   }
   .maplibregl-ctrl-group button {
@@ -1130,6 +1139,10 @@ export const styles = css`
   .maplibregl-ctrl-scale {
     position: relative;
     box-sizing: border-box;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     min-inline-size: max-content;
     padding-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
     padding-inline: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
@@ -1139,8 +1152,11 @@ export const styles = css`
     color: var(--lr-map-scale-color, var(--lr-color-text));
     block-size: var(--lr-map-scale-block-size, auto);
     box-shadow: var(--lr-map-scale-shadow, none);
+    backdrop-filter: var(--lr-map-scale-backdrop-filter, var(--lr-map-control-backdrop-filter, none));
     font-family: var(--lr-map-scale-font-family, var(--lr-font));
     font-size: var(--lr-map-scale-font-size, var(--lr-font-size-xs));
+    line-height: var(--lr-map-scale-line-height, normal);
+    font-variant-numeric: var(--lr-map-scale-font-variant-numeric, var(--lr-map-tabular-nums, tabular-nums));
     text-align: center;
     white-space: nowrap;
   }
@@ -1149,6 +1165,7 @@ export const styles = css`
   .maplibregl-ctrl-scale::after {
     content: '';
     display: var(--lr-map-scale-bar-display, block);
+    align-self: flex-start;
     margin-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs)) calc(-1 * var(--lr-map-scale-padding-block, var(--lr-space-2xs)));
     margin-inline-start: calc(-1 * var(--lr-map-scale-padding-inline, var(--lr-space-xs)));
     box-sizing: border-box;
@@ -1174,6 +1191,11 @@ export const styles = css`
     ${focusRing}
   }
   .maplibregl-ctrl-attrib-inner {
+    display: var(--lr-map-attribution-content-display, flex);
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--lr-map-attribution-link-gap, 0);
+    row-gap: var(--lr-map-attribution-link-row-gap, 0);
     overflow-wrap: anywhere;
   }
   .maplibregl-ctrl-attrib-button {
@@ -1212,7 +1234,19 @@ export const styles = css`
     display: grid;
   }
   .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
-    display: block;
+    display: var(--lr-map-attribution-content-display, flex);
+    position: var(--lr-map-attribution-popover-position, static);
+    inset-block-end: var(--lr-map-attribution-popover-inset-block-end, auto);
+    inset-inline-end: var(--lr-map-attribution-popover-inset-inline-end, auto);
+    inline-size: var(--lr-map-attribution-popover-inline-size, auto);
+    max-block-size: var(--lr-map-attribution-popover-max-block-size, none);
+    overflow: var(--lr-map-attribution-popover-overflow, visible);
+    padding: var(--lr-map-attribution-popover-padding, 0);
+    border: var(--lr-map-attribution-popover-border, none);
+    border-radius: var(--lr-map-attribution-popover-radius, var(--lr-map-attribution-radius, var(--lr-radius)));
+    background: var(--lr-map-attribution-popover-bg, transparent);
+    box-shadow: var(--lr-map-attribution-popover-shadow, none);
+    backdrop-filter: var(--lr-map-attribution-popover-backdrop-filter, none);
   }
   /* The expanded credits already show the open state, so the open toggle rests transparent like the
      zoom and geolocate buttons beside it; --lr-map-attribution-toggle-open-bg opts into a fill. Hover
@@ -1266,7 +1300,11 @@ export const styles = css`
      glass action material, painting hover and press from the popup close-button properties. */
   [part='anchor-close'][data-appearance='icon'] {
     display: inline-flex;
+    min-inline-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-inline-size, var(--lr-icon-button-size)));
+    min-block-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-block-size, var(--lr-icon-button-size)));
     ${mapOverlayCloseButton}
+    border-radius: var(--lr-map-anchor-close-radius, var(--lr-radius));
+    color: var(--lr-map-anchor-close-color, var(--lr-color-text-quiet));
     transition: var(--lr-transition-interactive);
     ${iconCentring}
   }
@@ -1336,12 +1374,36 @@ export const styles = css`
       text-decoration-line: line-through;
       text-decoration-thickness: var(--lr-border-width-medium);
     }
-    /* Author fills are replaced here, so hover on a native control gets a system-colour edge. */
-    .maplibregl-ctrl-group button:hover:not(:disabled, :focus-visible),
-    .maplibregl-ctrl-attrib-button:hover:not(:focus-visible),
-    details:where(:not([inert])) > [part='layers-trigger']:hover:not(:focus-visible),
-    .map-layers-picker:where(:not([data-disabled])) > summary:hover:not(:focus-visible),
-    .map-layers-option:where(:not(:has(input:disabled))):hover {
+    /* Author fills are replaced here, so hover and press on native controls, overlay buttons and
+       legend actions get a system-colour edge, and draggable vertex dots keep a visible system fill. */
+    [part='drawing-vertex'] > span.drawing-vertex-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      border-color: Canvas;
+    }
+    [part='drawing-vertex']:where(:not(:disabled)):is(:hover, :active) > span.drawing-vertex-dot {
+      background: Highlight;
+    }
+    .maplibregl-ctrl-group button:where(:not(:disabled):not(:focus-visible)):is(:hover, :active),
+    .maplibregl-ctrl-attrib-button:where(:not(:focus-visible)):is(:hover, :active),
+    details:where(:not([inert])) > [part='layers-trigger']:where(:not(:focus-visible)):is(:hover, :active),
+    .map-layers-picker:where(:not([data-disabled])) > summary:where(:not(:focus-visible)):is(:hover, :active),
+    .map-layers-option:where(:not(:has(input:disabled)):not(:focus-within)):is(:hover, :active),
+    :is(
+      [part='scene-toggle'],
+      button[part='scene-item'],
+      [part='scene-pagination'] button,
+      [part='initialization-activate'],
+      [part='pick-center'],
+      [part='pick-cancel'],
+      [part='drawing-add'],
+      [part='drawing-undo'],
+      [part='drawing-complete'],
+      [part='drawing-cancel'],
+      [part='anchor-close']:not([data-appearance='icon']),
+      button[part='legend-disclosure'],
+      button[part~='legend-toggle']
+    ):where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

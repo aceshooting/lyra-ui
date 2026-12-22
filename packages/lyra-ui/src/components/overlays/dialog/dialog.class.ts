@@ -7,8 +7,8 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { html, isServer, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraSize } from '../../../internal/variants.js';
-import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
+import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import {
@@ -51,6 +51,7 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+const DIALOG_HEADING_LEVEL = headingLevelConverter('3');
 
 /**
  * Reason a dialog was dismissed, forwarded as the `lr-close` event
@@ -306,8 +307,11 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @cssprop [--lr-dialog-panel-bg=var(--lr-overlay-surface)] - Fill of this panel only. Unlike
  *   `--lr-overlay-surface`, it does not reach the popups, menus and listboxes opened inside the
  *   dialog. The glass surface treatment applies to it in the same way.
+ * @cssprop [--lr-dialog-color=var(--lr-overlay-color, inherit)] - Text color of the dialog panel.
  * @cssprop [--lr-dialog-divider-color=var(--lr-overlay-border)] - Colour of the header's and footer's
  *   dividing rules. Left unset they follow the panel edge colour.
+ * @cssprop [--lr-dialog-header-bg=transparent] - Background of the dialog header row.
+ * @cssprop [--lr-dialog-header-wrap=wrap] - Flex wrapping (`flex-wrap`) of the dialog header row.
  * @cssprop [--lr-dialog-heading-font-family=var(--lr-font-heading)] - Font family of the visible
  *   header title.
  * @cssprop [--lr-dialog-heading-color=inherit] - Text color of the visible header title.
@@ -388,10 +392,21 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** Visible mapped title. The richer `label` slot wins when both are supplied. */
   @property({ reflect: true }) label = '';
 
+  private _headingLevel: LyraHeadingLevel = '3';
+
   /** Semantic level of the generated visible title. Use `none` for visual-only text. A direct
    *  light-DOM heading retains its own native/ARIA level; invalid untyped values use level 3. */
-  @property({ attribute: 'heading-level', reflect: true })
-  headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', reflect: true, converter: DIALOG_HEADING_LEVEL })
+  get headingLevel(): LyraHeadingLevel {
+    return this._headingLevel;
+  }
+  set headingLevel(next: LyraHeadingLevel) {
+    const normalized = DIALOG_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
+    const old = this._headingLevel;
+    if (old === normalized) return;
+    this._headingLevel = normalized;
+    this.requestUpdate('headingLevel', old);
+  }
 
   /** Legacy visible title fallback. The richer `label` slot and mapped `label` property win. Has
    *  no effect when a direct light-DOM heading already supplies custom title chrome. */
@@ -431,12 +446,24 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** SSR hint that keeps the footer wrapper rendered before slot assignment is observable. */
   @property({ type: Boolean, attribute: 'with-footer', reflect: true }) withFooter = false;
 
+  private _size: LyraSize = 'm';
+
   /** Visual width tier for the panel, on the library's shared six-step size ladder. `'m'` (the
    *  default) is this component's pre-existing behaviour, unchanged: an unset panel still caps at
    *  `--lr-dialog-max-width`'s literal `32rem` default. Every other tier scales that same cap, from
    *  a compact `20rem` at `2xs` up to a roomy `48rem` at `xl`; an explicit `--lr-dialog-width` or
    *  `--lr-dialog-max-width` override still wins over any tier. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Host-level `aria-label` override for the panel's accessible name — wins by attribute
    *  presence, including an explicitly empty value (a whitespace-only one counts as absent), over

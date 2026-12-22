@@ -12,7 +12,7 @@ import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTarge
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
-import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { parseContactDocument, type VCardAddress, type VCardContact } from './vcard.js';
 import { styles } from './contact-viewer.styles.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
@@ -29,6 +29,8 @@ import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAUL
 import { LYRA_DEFAULT_contactViewerAddressFormat, LYRA_DEFAULT_contactViewerAddressLabel, LYRA_DEFAULT_contactViewerEmailLabel, LYRA_DEFAULT_contactViewerLabel, LYRA_DEFAULT_contactViewerNoContacts, LYRA_DEFAULT_contactViewerOrganization, LYRA_DEFAULT_contactViewerPhoneLabel, LYRA_DEFAULT_contactViewerTypeCell, LYRA_DEFAULT_contactViewerTypeFax, LYRA_DEFAULT_contactViewerTypeHome, LYRA_DEFAULT_contactViewerTypeInternet, LYRA_DEFAULT_contactViewerTypePreferred, LYRA_DEFAULT_contactViewerTypeVoice, LYRA_DEFAULT_contactViewerTypeWork, LYRA_DEFAULT_contactViewerTypedValue, LYRA_DEFAULT_contactViewerUnnamedContact, LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeContact, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+const CONTACT_HEADING_LEVEL = headingLevelConverter('3');
 
 type ContactFetchState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded'; contacts: VCardContact[] } | { kind: 'empty' } | { kind: 'error'; message: () => string };
 export interface LyraContactViewerEventMap extends LyraTextViewerTargetEventMap {
@@ -130,10 +132,19 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
    *  `aria-label` is absent, before the localized fallback. A non-empty host label remains on the
    *  host; an explicitly empty one is preserved on the shadow owner. */
   @property() name = '';
+  private _headingLevel: LyraHeadingLevel = '3';
   /** Semantic level of each rendered contact name. Use `none` for visual-only names; invalid
-   *  untyped values use level 3. */
-  @property({ attribute: 'heading-level', reflect: true })
-  headingLevel: LyraHeadingLevel = '3';
+   *  untyped values use level 3.
+   * @default '3' */
+  @property({ attribute: 'heading-level', reflect: true, converter: CONTACT_HEADING_LEVEL })
+  get headingLevel(): LyraHeadingLevel { return this._headingLevel; }
+  set headingLevel(next: LyraHeadingLevel) {
+    const normalized = CONTACT_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
+    const old = this._headingLevel;
+    if (old === normalized) return;
+    this._headingLevel = normalized;
+    this.requestUpdate('headingLevel', old);
+  }
   /** CSS length that caps the scrollable body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: ContactFetchState = { kind: 'idle' };

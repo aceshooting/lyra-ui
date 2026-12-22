@@ -173,4 +173,16 @@ export const styles = css`
     }
   }
   ${forcedColorsDivider("[part='unread-divider']::before, [part='unread-divider']::after")}
+  @media (forced-colors: active) {
+    [part='jump-pill']:hover {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part='jump-pill']:active {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+  }
 `;

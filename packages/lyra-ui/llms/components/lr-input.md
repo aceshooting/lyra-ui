@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -53,7 +53,15 @@ field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
 ```
 
-Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
+Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`"). Attribute `hint-display` (`'visible'` default, or `'hidden'`) hides the hint visually while preserving its `aria-describedby` association.
+
+Attribute `input-dir` (`'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, default unset) overrides the inline text direction of the internal native `<input>`. `--lr-input-text-align` (default `inherit`) overrides the input's `text-align`, including on auto-directed fields. `--lr-keypad-key-min-size` (default `var(--lr-icon-button-size)`) adjusts the minimum hit target size of keypad keys.
+
+### Display masking and formatting hooks
+
+`mask` (string, optional) applies a pattern mask to caret-bearing text inputs (`text`, `search`, `tel`, `url`, `password`): `9` or `#` matches an ASCII digit, `a` matches an ASCII letter, `*` matches an ASCII alphanumeric character, and any other character renders as a literal separator. `value` and submitted `FormData` store the clean unmasked string while the rendered input shows the formatted text and preserves the caret position across edits.
+
+For custom formatting rules, assign `formatValue?: (value: string) => string` and `parseValue?: (formatted: string) => string` as JavaScript properties. Both are opt-in and leave default behavior unchanged when unset.
 
 A single-line plain-text input primitive, the `lr-*` equivalent of a plain `wa-input`,
 form-associated via the same `FormAssociated` mixin as `lr-textarea`. Ships the same opt-in
@@ -117,6 +125,14 @@ at `m`); `l` and `xl` keep their 40px and 56px heights.
   the clear action then shows a `not-allowed` cursor and `--lr-opacity-disabled`
 - `label: string = ''`
 - `hint: string = ''`
+- `hintDisplay: 'visible' | 'hidden' = 'visible'` (attribute `hint-display`, reflected) — hides the
+  hint visually when `'hidden'` while keeping it linked via `aria-describedby`
+- `inputDir?: 'ltr' | 'rtl' | 'auto' | 'plaintext'` (attribute `input-dir`, reflected) — overrides
+  the internal native `<input>` direction
+- `mask?: string` (attribute `mask`) — declarative display mask (`9`/`#` digit, `a` letter, `*`
+  alphanumeric, literals auto-inserted) keeping `value` unmasked
+- `formatValue?: (value: string) => string` / `parseValue?: (formatted: string) => string` —
+  programmatic display/parse callbacks for custom text formatting
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins when both
   are set. `withLabel`/`withHint` (`with-label`/`with-hint`) provide optional SSR slot-presence hints
 - `errorText: string = ''` (attribute `error-text`) — consumer validation text; the field never
@@ -538,6 +554,10 @@ first field's, referenced here by id.
 
 Further custom properties:
 
+- `--lr-input-text-align` (default `inherit`): Overrides `text-align` on `[part="input"]`, including
+  auto-directed text fields.
+- `--lr-keypad-key-min-size` (default `var(--lr-icon-button-size)`): Minimum inline and block size
+  for each `[part="keypad-key"]` button.
 - `--lr-form-control-label-gap` also spaces a label above the field.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.

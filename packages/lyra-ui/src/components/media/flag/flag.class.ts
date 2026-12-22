@@ -586,6 +586,7 @@ export class LyraFlag extends LyraElement {
               class="skeleton"
               shape=${this.shape === 'circle' ? 'circle' : 'rect'}
               .announce=${false}
+              .strings=${this.strings}
             ></lr-skeleton>
           `
         : null}

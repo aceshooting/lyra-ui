@@ -10,6 +10,7 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
+import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
@@ -35,6 +36,7 @@ const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
 const DEFAULT_OVERLAY_BREAKPOINT = '768px';
 /** `DEFAULT_OVERLAY_BREAKPOINT` in CSS pixels, for an `overlayBreakpoint` that does not resolve. */
 const DEFAULT_OVERLAY_BREAKPOINT_PX = 768;
+const RELATIVE_BREAKPOINT_RE = new RegExp(`^(?:${CSS_NUMBER_SOURCE})(r?em|v[wh])$`, 'i');
 
 export type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 
@@ -277,16 +279,15 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   @state() private headingText?: string;
 
   private readonly allocation = new AllocationObserverController(this, {
-    onInlineSize: (size) => {
-      // Only `mode="auto"` follows the allocation; switching back to it re-measures on its own.
-      if (this.mode !== 'auto') return;
-      if (!this.ownerDocument.defaultView?.ResizeObserver) this.measureAllocation();
-      // One frame per burst: a newer delivery replaces the pending one, and a reconnect, adoption
-      // or disconnect cancels it.
-      else this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
-    },
+    extra: () => this.allocationMetric ?? null,
+    onInlineSize: (size, target) => this.onAllocation(size, target),
   });
   private readonly allocationFrame = new OwnedFrame(this);
+  private allocationInlineSize?: number;
+  private allocationMetric?: HTMLElement;
+  private allocationMetricInlineSize?: number;
+  private resizeView?: Window;
+  private connectionSerial = 0;
   private lastTrigger?: HTMLElement;
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -416,6 +417,9 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.syncHostDescription();
     // Presenting the surface can settle which element owns the dialog role.
     this.hostDescription?.refresh();
+    if (changed.has('overlayBreakpoint') || changed.has('mode')) {
+      this.observeAllocation();
+    }
     if (!this.isFirstUpdate && changed.has('resolvedMode')) {
       // After the update completes, so a listener that assigns a property schedules a fresh
       // update instead of one inside this cycle.
@@ -431,11 +435,14 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   override connectedCallback(): void {
+    this.connectionSerial += 1;
+    this.observeAllocationMetric(this.mode === 'auto' ? this.allocationBreakpointUnit : undefined);
     super.connectedCallback();
     // A server render has no allocation to measure, so a hydrating first render keeps its inline
     // presentation and measures right after it.
     if (this.hasUpdated) this.measureAllocation();
     else this.seedFirstRenderState(() => this.measureAllocation());
+    this.syncViewportResizeListener();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
     // disconnectedCallback then connectedCallback synchronously with no update in between, so
     // willUpdate never reruns to notice overlay chrome that is still engaged -- resume it and
@@ -460,12 +467,13 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   override disconnectedCallback(): void {
-    // Finish connection cleanup before overlay teardown can flush a queued reconnect.
+    const serial = this.connectionSerial;
+    // Finish connection cleanup and suspend the overlay before modal teardown can flush a queued reconnect.
     this.resetOwnerRealmWork();
-    super.disconnectedCallback();
-    // Also cancels any deferred focus return.
-    this.modalSurface.disconnect();
     this.overlayHandle?.suspend();
+    this.modalSurface.disconnect();
+    super.disconnectedCallback();
+    if (this.isConnected && this.connectionSerial !== serial) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
@@ -481,7 +489,91 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   private resetOwnerRealmWork(): void {
     this.ownerRealmGeneration += 1;
     this.allocationFrame.cancel();
+    this.allocationMetric?.remove();
+    this.allocationMetric = undefined;
+    this.allocationMetricInlineSize = undefined;
+    this.allocationInlineSize = undefined;
+    this.resizeView?.removeEventListener('resize', this.onWindowResize);
+    this.resizeView = undefined;
     this.resetHeaderObserver();
+  }
+
+  private get allocationBreakpointUnit(): string | undefined {
+    return typeof this.overlayBreakpoint === 'string'
+      ? RELATIVE_BREAKPOINT_RE.exec(this.overlayBreakpoint.trim())?.[1]?.toLowerCase()
+      : undefined;
+  }
+
+  private observeAllocationMetric(unit: string | undefined): void {
+    const parent =
+      unit === 'rem'
+        ? this.ownerDocument.body ?? this.ownerDocument.documentElement
+        : unit === 'em'
+          ? this.renderRoot
+          : undefined;
+    if (this.allocationMetric?.parentNode === parent) return;
+    if (this.allocationMetric) {
+      this.allocationMetric.remove();
+      this.allocationMetric = undefined;
+    }
+    this.allocationMetricInlineSize = undefined;
+    if (parent) {
+      const metric = this.ownerDocument.createElement('span');
+      metric.setAttribute('aria-hidden', 'true');
+      metric.style.cssText =
+        'all:initial;position:fixed;inset-block-start:0;inset-inline-start:0;block-size:0;overflow:hidden;visibility:hidden;pointer-events:none;font-size:inherit';
+      metric.style.inlineSize = unit === 'rem' ? '1rem' : '1em';
+      parent.appendChild(metric);
+      this.allocationMetric = metric;
+    }
+  }
+
+  private syncViewportResizeListener(): void {
+    this.resizeView?.removeEventListener('resize', this.onWindowResize);
+    this.resizeView = undefined;
+    if (!this.isConnected || this.mode !== 'auto') return;
+    const view = this.ownerDocument.defaultView;
+    const unit = this.allocationBreakpointUnit;
+    if (view?.ResizeObserver && (unit === 'vw' || unit === 'vh')) {
+      this.resizeView = view;
+      view.addEventListener('resize', this.onWindowResize);
+    }
+  }
+
+  private observeAllocation(): void {
+    if (!this.isConnected) return;
+    this.syncViewportResizeListener();
+    const prevMetric = this.allocationMetric;
+    this.observeAllocationMetric(this.mode === 'auto' ? this.allocationBreakpointUnit : undefined);
+    if (prevMetric !== this.allocationMetric) this.allocation.refresh();
+  }
+
+  private readonly onWindowResize = (): void => {
+    if (this.mode !== 'auto') return;
+    this.allocationFrame.schedule(() => {
+      const width = this.allocationInlineSize ?? this.offsetWidth;
+      if (width > 0) this.applyMeasuredInlineSize(width);
+    });
+  };
+
+  private onAllocation(size: number, target: Element): void {
+    if (this.mode !== 'auto') return;
+    if (!this.ownerDocument.defaultView?.ResizeObserver) {
+      this.measureAllocation();
+      return;
+    }
+    if (this.allocationMetric && target === this.allocationMetric) {
+      if (this.allocationMetricInlineSize === size) return;
+      this.allocationMetricInlineSize = size;
+      this.allocationFrame.schedule(() => {
+        const width = this.allocationInlineSize ?? this.offsetWidth;
+        if (width > 0) this.applyMeasuredInlineSize(width);
+      });
+    } else {
+      if (this.allocationInlineSize === size) return;
+      this.allocationInlineSize = size;
+      this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
+    }
   }
 
   private queueOwnerMicrotask(callback: VoidFunction): void {
@@ -538,7 +630,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   private measureAllocation(): void {
     if (this.mode !== 'auto') return;
     const inlineSize = this.offsetWidth;
-    if (inlineSize > 0) this.applyMeasuredInlineSize(inlineSize);
+    if (inlineSize > 0) {
+      this.allocationInlineSize = inlineSize;
+      this.applyMeasuredInlineSize(inlineSize);
+    }
   }
 
   /** Applies an authoritative allocation measurement. Kept separate from observer delivery for

@@ -379,7 +379,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       @lr-activate=${this.stopInternalEvent} @lr-tab-hide=${this.stopInternalEvent} @lr-tab-group-select-request=${this.stopInternalEvent}
       @lr-tab-show=${(event: CustomEvent<{ name: string }>) => {
         event.stopPropagation(); select(Number(event.detail.name.slice(7)));
-      }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`}>${normalizeLabel(name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`)}${names.map((_name, index) =>
+      }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`} .strings=${this.strings}>${normalizeLabel(name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`)}${names.map((_name, index) =>
         html`<lr-tab-panel name=${`source-${index}`}>${index === active ? content : nothing}</lr-tab-panel>`)}</lr-tab-group>`,
     header: () => true,
     columnLimit: () => this.limits.columns,
@@ -698,7 +698,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       @lr-tab-show=${this.onTabsChange}
       >${sheets.map(
         (sheet, index) =>
-          html`<lr-tab panel=${`sheet-${index}`}>${normalizeLabel(sheet.name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`
+          html`<lr-tab panel=${`sheet-${index}`} .strings=${this.strings}>${normalizeLabel(sheet.name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`
       )}${sheets.map(
         (sheet, index) =>
           html`<lr-tab-panel name=${`sheet-${index}`}

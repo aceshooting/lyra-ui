@@ -234,7 +234,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Tiada dokumen dalam baris gilir',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Memaparkan {count} daripada {total} tindakan untuk {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Cuba istilah carian atau penapis yang lain.',
   groundingSummaryEvidenceSpan: 'Aksara {start}–{end}',
   knowledgeBaseDocumentCount: '{count} diindeks',

@@ -25,6 +25,7 @@ export const styles = css`
   .checkbox-layout {
     display: inline-flex;
     align-items: center;
+    min-block-size: var(--lr-checkbox-row-min-block-size, 0);
     /* Derived from the published indent rather than repeating --lr-space-s, so the advertised value
        and the rendered label offset cannot drift: the label always starts exactly
        --lr-checkbox-label-indent from the base's inline start. Defaults to --lr-space-s. */

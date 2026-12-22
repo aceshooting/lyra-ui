@@ -232,7 +232,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'ไม่มีเอกสารในคิว',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'แสดง {count} จาก {total} การดำเนินการสำหรับ {label}',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'ลองใช้คำค้นหาหรือตัวกรองอื่น',
   groundingSummaryEvidenceSpan: 'อักขระ {start}–{end}',
   knowledgeBaseDocumentCount: 'ทำดัชนีแล้ว {count} รายการ',

@@ -101,6 +101,8 @@ the `max-height` attribute instead of this property directly).
 `--lr-media-card-bg` (default `var(--lr-color-surface)`) retints the RESTING `frame="card"`
 chrome — the companion to the pressed state's `--lr-media-card-active-bg` below, and the tier a
 card sits at all day; `frame="plain"` still drops the fill entirely.
+`--lr-media-card-cursor` (default `pointer`) overrides the cursor on enabled image and file card
+actions (`disabled` cards keep `not-allowed`).
 `--lr-media-card-active-border-color` (default
 `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
 and `--lr-media-card-active-bg` (default

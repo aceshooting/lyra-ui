@@ -1,7 +1,13 @@
 import { DAY_MS, parseEventTime, wallOf, type ZoneOffset } from '../../../internal/calendar-event-time.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { packLanes } from '../../../internal/interval-layout.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { normalizeTimeSpan, readOwnString, readOwnValue } from '../../../internal/time-records.js';
 
 /** One task record. Only own data properties are read; the record itself is never changed. */
@@ -50,7 +56,9 @@ export interface GanttResource {
 
 /** Deepest rendered tree level; deeper tasks attach to their ancestor at this depth. */
 export const GANTT_MAX_DEPTH = 32;
+/** Maximum dependency entries inspected and retained from caller input. */
 const GANTT_MAX_DEPENDENCIES = 20_000;
+const EMPTY_DEPENDENCIES: readonly GanttDependency[] = Object.freeze([]);
 const DEPENDENCY_TYPES: readonly GanttDependencyType[] = ['finish-to-start', 'start-to-start', 'finish-to-finish', 'start-to-finish'];
 /** Maximum finite Date epoch ms (±100,000,000 days). */
 export const MAX_WALL_MS = 8_640_000_000_000_000;
@@ -316,11 +324,34 @@ export interface GanttEdge {
   readonly type: GanttDependencyType;
 }
 
-/** Valid dependencies (both endpoints known, no self-edges, typed), capped at 20,000. */
+/** Descriptor-only bounded snapshot of caller dependencies preserving object identity. Hostile
+ *  values (revoked proxies, throwing traps, non-arrays) fail closed to an empty frozen list, and
+ *  at most {@link GANTT_MAX_DEPENDENCIES} array indices are inspected. */
+export function snapshotGanttDependencies(value: unknown): readonly GanttDependency[] {
+  if (!isRuntimeArray(value)) return EMPTY_DEPENDENCIES;
+  const length = readOwnArrayLength(value);
+  if (length === undefined || length === 0) return EMPTY_DEPENDENCIES;
+  const end = Math.min(length, GANTT_MAX_DEPENDENCIES);
+  const entries: GanttDependency[] = [];
+  for (let index = 0; index < end; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    entries.push(descriptor.value as GanttDependency);
+  }
+  return entries.length ? Object.freeze(entries) : EMPTY_DEPENDENCIES;
+}
+
+/** Valid dependencies (both endpoints known, no self-edges, typed), capped at 20,000 inspected entries. */
 export function normalizeDependencies(values: readonly unknown[], model: GanttModel): GanttEdge[] {
+  if (!isRuntimeArray(values)) return [];
+  const length = readOwnArrayLength(values);
+  if (length === undefined || length === 0) return [];
+  const end = Math.min(length, GANTT_MAX_DEPENDENCIES);
   const edges: GanttEdge[] = [];
-  for (const value of values) {
-    if (edges.length >= GANTT_MAX_DEPENDENCIES) break;
+  for (let index = 0; index < end; index += 1) {
+    const descriptor = getOwnDataDescriptor(values, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const value = descriptor.value;
     if (!isSafeNonArrayObject(value)) continue;
     const from = readOwnString(value, 'from');
     const to = readOwnString(value, 'to');
@@ -396,7 +427,7 @@ export function resourceRows(model: GanttModel, resources: readonly unknown[], u
 
 /** Index each dependency at both ends for row rendering and accessible descriptions. */
 export function indexDependencies(model: GanttModel, dependencies: readonly unknown[]) {
-  const edges = normalizeDependencies(Array.isArray(dependencies) ? dependencies : [], model);
+  const edges = normalizeDependencies(dependencies, model);
   const byTask = new Map<string, GanttEdge[]>();
   for (const edge of edges) {
     for (const id of [edge.from, edge.to]) {

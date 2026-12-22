@@ -62,7 +62,8 @@ export const styles = css`
        growing to fit its own segments. */
     block-size: var(--lr-time-input-control-height, auto);
     gap: var(--lr-time-input-gap, var(--lr-form-control-gap));
-    padding-inline: var(--lr-form-control-padding-inline);
+    padding-inline-start: var(--lr-time-input-padding-inline-start, var(--lr-form-control-padding-inline));
+    padding-inline-end: var(--lr-time-input-padding-inline-end, var(--lr-form-control-padding-inline));
     border: var(--lr-border-width-thin) solid
       var(--lr-time-input-border-color, var(--_lr-time-input-border-color-default));
     border-radius: var(--lr-time-input-radius, var(--lr-form-control-radius));
@@ -234,7 +235,7 @@ export const styles = css`
     max-inline-size: var(--lr-positioner-available-inline-size);
     max-block-size: var(--lr-positioner-available-block-size);
     overflow: auto;
-    padding: var(--lr-space-s);
+    padding: var(--lr-time-input-popup-padding, var(--lr-space-s));
     /* Anchored overlay: a positioner-placed picker panel floating over page content, not a modal
        layer. It reads the shared overlay-surface family (internal/overlay-surface.styles.ts), so
        one ancestor declaration retints this panel along with every other popup. Its UNSET fill
@@ -383,6 +384,7 @@ export const styles = css`
 
   @media (prefers-reduced-motion: reduce) {
     [part='popup'],
+    [part='popup']:not([data-hidden]),
     [part='expand-icon'] {
       transition-duration: var(--_lr-motion-duration, var(--lr-duration-fast));
     }

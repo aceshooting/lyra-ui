@@ -10,7 +10,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
 import { emitPopupEvent } from '../../../internal/popup-controller.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -23,8 +23,8 @@ import {
 } from '../../../internal/catalog-picker.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_model, LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_model, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -45,6 +45,7 @@ type DisplayEntry = DisplayCatalogEntry<LyraModelCatalogEntry>;
 
 export interface LyraModelSelectEventMap {
   'lr-invalid': CustomEvent<null>;
+  'lr-filter': CustomEvent<{ query: string }>;
   'lr-input': CustomEvent<{ value: string; inCatalog: boolean; query?: string }>;
   'lr-change': CustomEvent<{ value: string; inCatalog: boolean }>;
   'lr-change-request': CustomEvent<Readonly<{ value: string; inCatalog: boolean }>>;
@@ -94,6 +95,7 @@ export interface LyraModelSelectEventMap {
  * catalog array after changing its rows.
  *
  * @customElement lr-model-select
+ * @event lr-filter - The in-progress search/filter query changed while typing in searchable or free-text mode. `detail: { query: string }`. Never emitted on commit.
  * @event lr-input - Reports the committed `value` and `inCatalog`. Searchable catalog and free-text edits also include the exact draft `query`, including an empty string.
  * @event lr-change - The selected/typed value changed. `detail: { value: string; inCatalog: boolean }`.
  * @event {Event} change - Owner-realm native event fired alongside `lr-change`, mirroring
@@ -186,7 +188,7 @@ export interface LyraModelSelectEventMap {
  * @cssprop [--lr-model-select-font-size=var(--lr-form-control-font-size)] - Trigger/combobox font size, scaled by `size` off the shared control ladder.
  * @cssprop [--lr-model-select-expand-size=var(--lr-size-1-75rem)] - Decorative expand-icon box size, scaled by `size`.
  * @cssprop [--lr-model-select-gap=var(--lr-space-xs)] - Trigger, combobox, and option child gap.
- * @cssprop [--lr-model-select-radius=var(--lr-form-control-radius)] - Trigger, combobox, listbox, and option corner radius.
+ * @cssprop [--lr-model-select-radius=var(--lr-form-control-radius)] - Trigger, combobox, and option corner radius. The listbox popup reads `--lr-overlay-radius` instead.
  * @cssprop [--lr-model-select-trigger-border-color=var(--lr-color-border)] - Resting trigger/combobox border color, independent of the open-state color below.
  * @cssprop [--lr-model-select-trigger-fill=var(--lr-color-surface)] - Resting trigger/combobox background.
  * @cssprop [--lr-model-select-trigger-hover-border-color=var(--lr-model-select-trigger-border-color)] - Trigger
@@ -223,10 +225,7 @@ export interface LyraModelSelectEventMap {
  * @cssprop --lr-select-option-padding - Option padding, defaulting to the control's size treatment.
  * @cssprop --lr-select-option-min-block-size - Minimum option block size, defaulting to the control's size treatment.
  * @cssprop --lr-select-option-radius - Option corner radius, defaulting to the control's option radius.
- * @cssprop --lr-overlay-radius - Shared floating-surface corner radius, read by the listbox only as
- * the middle arm of `--lr-model-select-radius`, which still wins when set. Left unset, the listbox keeps
- * this component's own radius default instead of the overlay family's `var(--lr-radius-container)`,
- * so it keeps matching the trigger.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-model-select-radius` and `pill`.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored surface.
  * @cssprop --lr-form-control-height - Default minimum trigger height.
  * @cssprop --lr-form-control-padding-block - Default block padding of the trigger.
@@ -290,10 +289,21 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
   set open(next: boolean) {
     this.catalogPicker.setOpen(next);
   }
+  private _size: LyraSize = 'm';
   /** Visual size, on the library-wide six-step ladder (`2xs`–`xl`). `small`/`medium`/`large` are
    *  accepted spellings of `s`/`m`/`l` and render identically, so markup migrated from Web Awesome
    *  or Shoelace needs no attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   protected readonly idPrefix = 'model-select';
   private get activeIndex(): number { return this.catalogPicker.activeIndex; }
@@ -312,7 +322,10 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     locale: () => this.effectiveLocale,
     searchableFields: (entry) => [entry.id, entry.label],
     emitInput: (detail) => {
-      if (detail.query !== undefined && this.searchable && !this.allowCustom) this.searchDraftEdited = true;
+      if (detail.query !== undefined) {
+        if (this.searchable && !this.allowCustom) this.searchDraftEdited = true;
+        this.emit('lr-filter', { query: detail.query });
+      }
       this.emit('lr-input', detail);
     },
     emitChange: (detail) => this.emit('lr-change', detail),
@@ -409,6 +422,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
 
   constructor() {
     super();
+    this.requestUpdate('size', undefined);
     new InputLimitAnnouncement(this, {
       limited: () => this.inputLimited,
       announce: () => this.limitAnnouncements.announcePolite(this.localize('catalogPickerInputLimit')),

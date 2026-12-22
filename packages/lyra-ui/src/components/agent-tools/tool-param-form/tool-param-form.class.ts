@@ -28,13 +28,28 @@ import {
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { styles } from './tool-param-form.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_FIELDS, snapshotFormValue, snapshotSchema, type SchemaSnapshot } from './tool-param-snapshot.js';
-import { toolParamChoices, toolParamConstraintFailure, validToolParamConstraints } from './tool-param-constraints.js';
+import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_DEPTH, MAX_SCHEMA_FIELDS, snapshotFormValue, snapshotSchema, type SchemaSnapshot } from './tool-param-snapshot.js';
+import { isNestedObjectProperty, isRepeatableArrayProperty, toolParamChoices } from './tool-param-constraints.js';
+import {
+  appendRepeatableArrayItem,
+  collectMissingRequiredKeys,
+  deleteValueAtSegments,
+  encodeFieldPath,
+  readPropertyAtSegments,
+  readValueAtSegments,
+  removeRepeatableArrayItem,
+  resolveEffectiveSchemaValue,
+  resolveToolParamSchema,
+  schemaPropertyFallback,
+  setValueAtSegments,
+  validateToolParamSchema,
+  type FieldPathSegment,
+} from './tool-param-recursive.js';
 import type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormValue } from './tool-param-types.js';
 export type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormPropertyType, ToolParamFormPrimitive, ToolParamFormValue, ToolParamStringFormat, ToolParamEnumOption, ToolParamEnumItems } from './tool-param-types.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   getFormOwner,
   isBarredFromValidation,
@@ -45,14 +60,11 @@ import {
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_fieldMustBeBoolean, LYRA_DEFAULT_fieldMustBeInteger, LYRA_DEFAULT_fieldMustBeNumber, LYRA_DEFAULT_fieldMustBeOneOf, LYRA_DEFAULT_fieldMustBeString, LYRA_DEFAULT_fieldMustEqual, LYRA_DEFAULT_schemaMustBeObject, LYRA_DEFAULT_schemaPropertiesMustBeFlat, LYRA_DEFAULT_toolParamBooleanFalse, LYRA_DEFAULT_toolParamBooleanTrue, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_toolParamFormat, LYRA_DEFAULT_toolParamInvalidConstraint, LYRA_DEFAULT_toolParamInvalidSelection, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_toolParamMaxLength, LYRA_DEFAULT_toolParamMaximum, LYRA_DEFAULT_toolParamMinItems, LYRA_DEFAULT_toolParamMinLength, LYRA_DEFAULT_toolParamMinimum, LYRA_DEFAULT_toolParamMissingProperty, LYRA_DEFAULT_toolParamSchemaLimit, LYRA_DEFAULT_valueMustBeSerializable } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldMustBeBoolean, LYRA_DEFAULT_fieldMustBeInteger, LYRA_DEFAULT_fieldMustBeNumber, LYRA_DEFAULT_fieldMustBeOneOf, LYRA_DEFAULT_fieldMustBeString, LYRA_DEFAULT_fieldMustEqual, LYRA_DEFAULT_schemaMustBeObject, LYRA_DEFAULT_schemaPropertiesMustBeFlat, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_toolParamBooleanFalse, LYRA_DEFAULT_toolParamBooleanTrue, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_toolParamFormat, LYRA_DEFAULT_toolParamInvalidConstraint, LYRA_DEFAULT_toolParamInvalidSelection, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_toolParamMaxLength, LYRA_DEFAULT_toolParamMaximum, LYRA_DEFAULT_toolParamMinItems, LYRA_DEFAULT_toolParamMinLength, LYRA_DEFAULT_toolParamMinimum, LYRA_DEFAULT_toolParamMissingProperty, LYRA_DEFAULT_toolParamSchemaLimit, LYRA_DEFAULT_valueMustBeSerializable } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_comboboxCreate, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_item, LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
-
-/** A single-choice selection error names its choices only up to this many. */
-const MAX_LISTED_CHOICES = 10;
 
 function sameErrors(left: Record<string, string>, right: Record<string, string>): boolean {
   const keys = Object.keys(left);
@@ -87,22 +99,22 @@ export interface LyraToolParamFormEventMap {
  * (e.g. "the agent wants to call `create_event(title, attendees, allDay)` —
  * let the user tweak the arguments before running it").
  *
- * **Scope limitation (intentional, not accidental):** this renderer only
- * understands a *flat* object schema — every `properties` entry must be
- * `'string'`, `'number'`, `'integer'`, `'boolean'`, or a bounded string-enum array.
- * It validates Unicode string lengths, email/URI/date/date-time formats, numeric minimum/maximum,
- * and minItems/maxItems. String `oneOf` and array `items.anyOf` accept only titled string constants;
- * `enumNames` remains supported for existing schemas. Primitive `const` is enforced.
- * Nested objects, arbitrary arrays/combinators, `$ref`, patterns and schema-valued
- * `additionalProperties` are not read. A full
- * JSON-Schema-to-form renderer is
- * out of scope for this component; a property whose `type` isn't one of the
- * supported shapes renders a visible "Unsupported field type" note and marks the
- * form invalid instead of silently dropping it or throwing.
- * A schema is additionally bounded to 100 fields and 500 enum choices per field. Exceeding either
- * ceiling fails the form closed with a localized form-wide error while the bounded prefix remains
- * available for inspection; malformed null/array property definitions fail as schema errors rather
- * than being misreported as value-serialization failures.
+ * **Supported schema subset:** this renderer supports object schemas whose
+ * properties are `'string'`, `'number'`, `'integer'`, `'boolean'`, bounded
+ * string-enum multi-select arrays, repeatable `'array'` items (with add/remove
+ * rows and focus continuity), bounded nested `'object'` fieldsets (with declared
+ * `properties`), and local `#/$defs/...` / `#/definitions/...` `$ref` pointers.
+ * It validates Unicode string lengths, bounded safe ECMA-262 `pattern` regular
+ * expressions, email/URI/date/date-time formats, numeric minimum/maximum, and
+ * minItems/maxItems. String `oneOf` and array `items.anyOf` accept titled string
+ * constants; `enumNames` remains supported for existing schemas. Primitive `const`
+ * is enforced. Open-ended `type: 'object'` without `properties`, arbitrary schema
+ * combinators, external `$ref` URIs, and schema-valued `additionalProperties` are
+ * outside its scope; an unsupported property renders a visible "Unsupported field
+ * type" note and marks the form invalid instead of silently dropping it or throwing.
+ * Schemas are bounded to 100 fields per object, 200 cumulative fields across nested
+ * groups, depth 6, and 500 enum choices per field. Cyclic, dangling, or external
+ * `$ref` pointers and limit overflows fail closed with a localized form-wide error.
  *
  * Fields render in `Object.keys(schema.properties)` order (insertion order,
  * which is reliable for a plain object's string keys). A nonblank field title labels its control, with the property key as the fallback; `description` renders as helper text below
@@ -182,7 +194,12 @@ export interface LyraToolParamFormEventMap {
  * @csspart error - A text field's or the form's validation message; composed controls show their own.
  * @csspart unsupported - The fallback note rendered in place of a control for
  * a property whose `type` is outside this renderer's scope.
- * @csspart empty - The message shown when `schema.properties` has no entries.
+ * @csspart empty - The message shown when an object schema's `properties` has no entries.
+ * @csspart group - The `<fieldset>` grouping a nested `type: 'object'` property's child fields.
+ * @csspart array - The `<fieldset>` grouping a repeatable `type: 'array'` property's rows and add action.
+ * @csspart array-item - One row wrapper inside a repeatable `type: 'array'` fieldset.
+ * @csspart array-add - The button that appends a new item row to a repeatable `type: 'array'` field.
+ * @csspart array-remove - The button that removes one item row from a repeatable `type: 'array'` field.
  * @cssprop [--lr-form-control-required-content=' *'] - The required-field marker rendered after the
  * `label` part of every field whose key is listed in the schema's `required` array — per field
  * here, not per host, because this control's value is a whole object. Set it to `''` to suppress
@@ -217,6 +234,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    comboboxCreate: LYRA_DEFAULT_comboboxCreate,
     fieldMustBeBoolean: LYRA_DEFAULT_fieldMustBeBoolean,
     fieldMustBeInteger: LYRA_DEFAULT_fieldMustBeInteger,
     fieldMustBeNumber: LYRA_DEFAULT_fieldMustBeNumber,
@@ -224,9 +242,15 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     fieldMustBeString: LYRA_DEFAULT_fieldMustBeString,
     fieldMustEqual: LYRA_DEFAULT_fieldMustEqual,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    inputPatternMismatch: LYRA_DEFAULT_inputPatternMismatch,
+    item: LYRA_DEFAULT_item,
     noData: LYRA_DEFAULT_noData,
+    remove: LYRA_DEFAULT_remove,
+    removeWithContext: LYRA_DEFAULT_removeWithContext,
     schemaMustBeObject: LYRA_DEFAULT_schemaMustBeObject,
     schemaPropertiesMustBeFlat: LYRA_DEFAULT_schemaPropertiesMustBeFlat,
+    schemaViewerCircular: LYRA_DEFAULT_schemaViewerCircular,
+    sentencePair: LYRA_DEFAULT_sentencePair,
     toolParamBooleanFalse: LYRA_DEFAULT_toolParamBooleanFalse,
     toolParamBooleanTrue: LYRA_DEFAULT_toolParamBooleanTrue,
     toolParamBooleanUnset: LYRA_DEFAULT_toolParamBooleanUnset,
@@ -285,8 +309,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private _fieldsetDisabled = false;
   private _name = '';
   private _schema: FlatToolParamSchema = EMPTY_SCHEMA;
+  private _resolvedSchema: FlatToolParamSchema = EMPTY_SCHEMA;
   private schemaInputShapeError: SchemaSnapshot['shapeError'] = '';
   private schemaInputExceededLimits = false;
+  private schemaRefError: '' | 'invalid' | 'cycle' = '';
+  private schemaRefExceededLimits = false;
   private _value: ToolParamFormValue = Object.freeze({});
   /** Last caller-assigned inputs: a parent re-committing the same binding is not a change. */
   private lastSchemaInput: unknown = EMPTY_SCHEMA;
@@ -319,11 +346,13 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private readonly errorAnnouncements = new AnnouncementSinkController(this, {eager: ['assertive']});
   private visibleErrorSnapshot = new Map<string, string>();
   private suppressNextErrorAnnouncement = true;
-  // Active `<lr-number-input>` edits keyed by property name; `true` marks an unparseable draft
+  // Active `<lr-number-input>` edits keyed by field path; `true` marks an unparseable draft
   // (`validity.badInput`). Kept while editing so re-renders do not overwrite partial localized text.
   private numberDrafts = new Map<string, boolean>();
+  private pathSegmentsByKey = new Map<string, readonly FieldPathSegment[]>();
   private pendingNestedValueSync = false;
   private reportValidityGeneration = 0;
+  private arrayFocusGeneration = 0;
 
   constructor() {
     super();
@@ -349,10 +378,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (field) {
       const input = field.querySelector<HTMLElement>('input.control');
       if (input) return input;
-      for (const child of field.children) {
+      for (const child of field.querySelectorAll<HTMLElement>(`${tag('select')}, ${tag('number-input')}`)) {
         const anchor = resolveValidityAnchor(child);
         if (anchor) return anchor;
       }
+      const addButton = field.querySelector<HTMLElement>('[part="array-add"]:not(:disabled)');
+      if (addButton) return addButton;
     }
     return this.firstMissingPropertyError();
   }
@@ -377,10 +408,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   private get missingRequiredKeys(): string[] {
-    const properties = this.schemaProperties;
-    return this.requiredKeys.filter(
-      (key) => !Object.hasOwn(properties, key) && Object.hasOwn(this._errors, key) && Boolean(this._errors[key]),
-    );
+    return collectMissingRequiredKeys(this._resolvedSchema, this._errors);
   }
 
   private firstMissingPropertyError(): HTMLElement | undefined {
@@ -398,7 +426,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   private focusFirstControl(options?: FocusOptions): void {
     if (!this.renderRoot) return;
-    const controls = this.renderRoot.querySelectorAll<HTMLElement>(`input.control, ${tag('select')}, ${tag('number-input')}`);
+    const controls = this.renderRoot.querySelectorAll<HTMLElement>(
+      `input.control, ${tag('select')}, ${tag('number-input')}, button[part="array-add"]`,
+    );
     for (const control of controls) {
       const disabled = (control as HTMLElement & { disabled?: boolean }).disabled
         || control.getAttribute('aria-disabled') === 'true';
@@ -455,6 +485,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.reportValidityGeneration += 1;
+    this.arrayFocusGeneration += 1;
     this.suppressNextErrorAnnouncement = true;
   }
 
@@ -464,53 +495,23 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   private get schemaProperties(): Readonly<Record<string, ToolParamFormProperty>> {
-    return this._schema.properties;
+    return this._resolvedSchema.properties;
   }
 
   private get requiredKeys(): readonly string[] {
-    return this._schema.required ?? Object.freeze([]);
-  }
-
-  /** The value a schema property takes while its key is absent from `value`: `const` wins over
-   * `default` only for controls rendered read-only (non-enum string text inputs and number/integer
-   * fields), so a boolean or choice `const` still requires explicit confirmation. */
-  private schemaFallback(prop: ToolParamFormProperty): unknown {
-    const supportsConstFallback =
-      (prop.type === 'string' && !toolParamChoices(prop)?.length) ||
-      prop.type === 'number' ||
-      prop.type === 'integer';
-    return supportsConstFallback && prop.const !== undefined ? prop.const : prop.default;
+    return this._resolvedSchema.required ?? Object.freeze([]);
   }
 
   private resolveEffectiveValue(): ToolParamFormValue {
-    const props = this.schemaProperties;
-    const out: Record<string, unknown> = { ...this.value };
-    for (const [key, prop] of Object.entries(props)) {
-      // `hasOwnProperty`, not `out[key] === undefined` — a number field the
-      // user has explicitly cleared is `{ days: undefined }` (a real own
-      // property, via the `{...this.value, [key]: val}` spread in
-      // setFieldValue()), and must stay cleared rather than silently
-      // snapping back to its default just because its current value also
-      // happens to be `undefined`. Only a key genuinely absent from `value`
-      // (never touched, or reset back to `{}`) falls back to a default.
-      const fallback = this.schemaFallback(prop);
-      if (!Object.prototype.hasOwnProperty.call(this.value, key) && fallback !== undefined) {
-        Object.defineProperty(out, key, {
-          configurable: true,
-          enumerable: true,
-          writable: true,
-          value: fallback,
-        });
-      }
-    }
-    return snapshotFormValue(out).value;
+    return resolveEffectiveSchemaValue(this._resolvedSchema, this.value);
   }
 
-  /** Detached, deeply frozen schema snapshot. At most 100 fields, 100 required keys, and 500 enum
-   * choices per field are retained. Oversized assignments remain invalid until replaced; reassign
-   * the schema after changing it; re-assigning the same object is not a change. A structurally
-   * different schema starts a fresh form: visited fields and revealed errors are cleared, so a
-   * same-named field of the new schema stays quiet until the user touches it. */
+  /** Detached, deeply frozen schema snapshot. Bounded to 100 fields per object, 200 cumulative
+   * fields, depth 6, and 500 enum choices per field. Oversized assignments or invalid/cyclic local
+   * `$ref` pointers remain invalid until replaced; reassign the schema after changing it;
+   * re-assigning the same object is not a change. A structurally different schema starts a fresh
+   * form: visited fields and revealed errors are cleared, so a same-named field of the new schema
+   * stays quiet until the user touches it. */
   get schema(): FlatToolParamSchema {
     return this._schema;
   }
@@ -519,9 +520,13 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.lastSchemaInput = next;
     const old = this._schema;
     const snapshot = snapshotSchema(next);
+    const resolved = resolveToolParamSchema(snapshot.schema);
     this._schema = snapshot.schema;
+    this._resolvedSchema = resolved.schema;
     this.schemaInputShapeError = snapshot.shapeError;
     this.schemaInputExceededLimits = snapshot.exceededLimits;
+    this.schemaRefError = resolved.refError;
+    this.schemaRefExceededLimits = resolved.exceededLimits;
     // A different schema is a different form: what the user visited on the old one says nothing
     // about a same-named field of the new one, so its errors stay hidden until touched again. A
     // structurally identical re-assignment (a template literal rebuilt every host render) keeps
@@ -559,10 +564,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * schema fallback for an absent key, so `{}` brings a cleared field's default back. */
   private dropChangedNumberDrafts(incoming: ToolParamFormValue): void {
     if (this.numberDrafts.size === 0) return;
-    const props = this.schemaProperties;
-    const read = (record: ToolParamFormValue, key: string): unknown => {
-      if (Object.hasOwn(record, key)) return record[key];
-      return Object.hasOwn(props, key) ? this.schemaFallback(props[key]!) : undefined;
+    const read = (record: ToolParamFormValue, pathKey: string): unknown => {
+      const segments = this.pathSegmentsByKey.get(pathKey) ?? [pathKey];
+      const existing = readValueAtSegments(record, segments);
+      if (existing.present) return existing.value;
+      const prop = readPropertyAtSegments(this._resolvedSchema, segments);
+      return prop ? schemaPropertyFallback(prop) : undefined;
     };
     const changed: string[] = [];
     for (const key of this.numberDrafts.keys()) {
@@ -574,7 +581,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     for (const fieldEl of this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]')) {
       const key = fieldEl.dataset['key'];
       if (key === undefined || !changed.includes(key)) continue;
-      const control = fieldEl.querySelector<LyraNumberInput>(tag('number-input'));
+      const control = fieldEl.querySelector<LyraNumberInput>(`:scope > ${tag('number-input')}`);
       // Writing `.value` back clears any unparsed or partial localized `draftText` even when the
       // canonical string value (`''`) matches the incoming bound value.
       if (control) control.value = control.value;
@@ -642,123 +649,23 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     return this._formError;
   }
 
-  /** Names a short single-choice list by its displayed labels, else a generic selection error. */
-  private selectionMessage(prop: ToolParamFormProperty): string {
-    const choices = prop.type === 'string' ? toolParamChoices(prop) : undefined;
-    if (!choices || choices.length === 0 || choices.length > MAX_LISTED_CHOICES) {
-      return this.localize('toolParamInvalidSelection');
-    }
-    return this.localize('fieldMustBeOneOf', undefined, {
-      values: getListFormat(this.effectiveLocale, { style: 'long', type: 'disjunction' })
-        .format(choices.map((choice) => choice.label)),
-    });
-  }
-
   /**
-   * Computes the supported flat JSON Schema subset against the exact value
+   * Computes the supported JSON Schema subset against the exact value
    * that will be submitted. Defaults are already materialized in `effective`.
    */
-  private computeValidation(effective: Record<string, unknown>): {
+  private computeValidation(effective: ToolParamFormValue): {
     errors: Record<string, string>;
     flags: ValidityStateFlags;
   } {
-    const props = this.schemaProperties;
-    const required = new Set(this.requiredKeys);
-    const out: Record<string, string> = Object.create(null);
-    const flags: ValidityStateFlags = {};
-    const addError = (key: string, message: string): void => {
-      Object.defineProperty(out, key, {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: message,
-      });
-    };
-
-    for (const [key, prop] of Object.entries(props)) {
-      const type = (prop as unknown as { type?: unknown })?.type;
-      if (type !== 'string' && type !== 'number' && type !== 'integer' && type !== 'boolean' && type !== 'array') {
-        addError(key, this.localize('unsupportedFieldType', undefined, { type: String(type) }));
-        flags.customError = true;
-        continue;
-      }
-
-      if (!validToolParamConstraints(prop)) {
-        addError(key, this.localize('toolParamInvalidConstraint'));
-        flags.customError = true;
-        continue;
-      }
-      if ((type === 'number' || type === 'integer') && this.numberDrafts.get(key) === true) {
-        addError(key, this.localize(type === 'integer' ? 'fieldMustBeInteger' : 'fieldMustBeNumber'));
-        flags.badInput = true;
-        continue;
-      }
-      const present = Object.prototype.hasOwnProperty.call(effective, key) && effective[key] !== undefined;
-      if (!present) {
-        if (required.has(key)) {
-          addError(key, this.localize('fieldRequired'));
-          flags.valueMissing = true;
-        }
-        continue;
-      }
-
-      const v = effective[key];
-      if (type === 'string' && typeof v !== 'string') {
-        addError(key, this.localize('fieldMustBeString'));
-        flags.typeMismatch = true;
-        continue;
-      }
-      if (type === 'number' && (typeof v !== 'number' || !Number.isFinite(v))) {
-        addError(key, this.localize('fieldMustBeNumber'));
-        flags.typeMismatch = true;
-        continue;
-      }
-      if (type === 'integer' && (typeof v !== 'number' || !Number.isFinite(v))) {
-        addError(key, this.localize('fieldMustBeInteger'));
-        flags.typeMismatch = true;
-        continue;
-      }
-      if (type === 'integer' && !Number.isInteger(v)) {
-        addError(key, this.localize('fieldMustBeInteger'));
-        flags.stepMismatch = true;
-        continue;
-      }
-      if (type === 'boolean' && typeof v !== 'boolean') {
-        addError(key, this.localize('fieldMustBeBoolean'));
-        flags.typeMismatch = true;
-        continue;
-      }
-
-      const constraint = toolParamConstraintFailure(prop, v);
-      if (constraint) {
-        const number = getNumberFormat(this.effectiveLocale);
-        const message = constraint === 'minLength' ? this.localize('toolParamMinLength', undefined, { count: number.format(prop.minLength!) })
-          : constraint === 'maxLength' ? this.localize('toolParamMaxLength', undefined, { count: number.format(prop.maxLength!) })
-          : constraint === 'minimum' ? this.localize('toolParamMinimum', undefined, { value: number.format(prop.minimum!) })
-          : constraint === 'maximum' ? this.localize('toolParamMaximum', undefined, { value: number.format(prop.maximum!) })
-          : constraint === 'minItems' ? this.localize('toolParamMinItems', undefined, { count: number.format(prop.minItems!) })
-          : constraint === 'maxItems' ? this.localize('toolParamMaxItems', undefined, { count: number.format(prop.maxItems!) })
-          : constraint === 'format' ? this.localize('toolParamFormat', undefined, { format: prop.format! })
-          : this.selectionMessage(prop);
-        addError(key, message);
-        flags.customError = true;
-        continue;
-      }
-      if (prop.const !== undefined && v !== prop.const) {
-        addError(key, this.localize('fieldMustEqual', undefined, { value: JSON.stringify(prop.const) }));
-        flags.customError = true;
-      }
-    }
-
-    for (const key of required) {
-      if (Object.prototype.hasOwnProperty.call(props, key)) continue;
-      if (!Object.prototype.hasOwnProperty.call(effective, key) || effective[key] === undefined) {
-        addError(key, this.localize('fieldRequired'));
-        flags.valueMissing = true;
-      }
-    }
-
-    return { errors: out, flags };
+    return validateToolParamSchema(
+      {
+        schema: this._resolvedSchema,
+        effective,
+        numberDrafts: this.numberDrafts,
+        effectiveLocale: this.effectiveLocale,
+      },
+      (key, fallback, values) => this.localize(key, fallback, values),
+    );
   }
 
   private markInteracted = (): void => {
@@ -845,14 +752,15 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   private syncNestedControlValues(): void {
     if (!this.renderRoot) return;
-    const props = this.schemaProperties;
     const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]');
     for (const fieldEl of fields) {
       const key = fieldEl.dataset['key'];
-      if (key === undefined || !Object.hasOwn(props, key)) continue;
-      const prop = props[key]!;
-      const effective = Object.hasOwn(this._effectiveValue, key) ? this._effectiveValue[key] : undefined;
-      const select = fieldEl.querySelector<LyraSelect>(tag('select'));
+      if (key === undefined) continue;
+      const segments = this.pathSegmentsByKey.get(key) ?? [key];
+      const prop = readPropertyAtSegments(this._resolvedSchema, segments);
+      if (!prop) continue;
+      const effective = readValueAtSegments(this._effectiveValue, segments).value;
+      const select = fieldEl.querySelector<LyraSelect>(`:scope > ${tag('select')}`);
       if (select) {
         if (prop.type === 'array') {
           const next = Array.isArray(effective) ? (effective as string[]) : [];
@@ -867,7 +775,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
           if (shown !== next) select.value = next;
         }
       }
-      const numberInput = fieldEl.querySelector<LyraNumberInput>(tag('number-input'));
+      const numberInput = fieldEl.querySelector<LyraNumberInput>(`:scope > ${tag('number-input')}`);
       if (numberInput && !this.numberDrafts.has(key)) {
         numberInput.value = typeof effective === 'number' && Number.isFinite(effective) ? String(effective) : '';
       }
@@ -876,6 +784,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   private clearInteraction(): void {
     this.reportValidityGeneration += 1;
+    this.arrayFocusGeneration += 1;
     this.hasInteracted = false;
     this.touchedFields = new Set();
     this.showFormError = false;
@@ -889,6 +798,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     // Cleared before the `value` assignment below, whose setter is what republishes the custom
     // states — a reset form is pristine again, so `user-valid`/`user-invalid` must drop off it.
     this.reportValidityGeneration += 1;
+    this.arrayFocusGeneration += 1;
     this.hasInteracted = false;
     this.numberDrafts.clear();
     this.resetNestedControls();
@@ -935,7 +845,13 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (this.schemaInputShapeError === 'properties') {
       return this.localize('schemaPropertiesMustBeFlat');
     }
-    if (this.schemaInputExceededLimits) {
+    if (this.schemaRefError === 'cycle') {
+      return this.localize('schemaViewerCircular');
+    }
+    if (this.schemaRefError === 'invalid') {
+      return this.localize('toolParamInvalidConstraint');
+    }
+    if (this.schemaInputExceededLimits || this.schemaRefExceededLimits) {
       return this.localize('toolParamSchemaLimit', undefined, {
         fields: getNumberFormat(this.effectiveLocale).format(MAX_SCHEMA_FIELDS),
         options: getNumberFormat(this.effectiveLocale).format(MAX_ENUM_OPTIONS),
@@ -1059,10 +975,13 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     }
     this.structuredValidity.publish();
     if (changed.has('value') || changed.has('schema') || changed.has('_errors') || changed.has('_formError')) {
-      const nestedUpdates = Array.from(this.firstInvalidField()?.children ?? [])
-        .filter((element) => typeof (element as unknown as Record<PropertyKey, unknown>)[VALIDITY_ANCHOR] === 'function')
-        .map((element) => (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete)
-        .filter((update): update is Promise<unknown> => update !== undefined);
+      const invalidField = this.firstInvalidField();
+      const nestedUpdates = invalidField
+        ? Array.from(invalidField.querySelectorAll<HTMLElement>(`${tag('select')}, ${tag('number-input')}`))
+          .filter((element) => typeof (element as unknown as Record<PropertyKey, unknown>)[VALIDITY_ANCHOR] === 'function')
+          .map((element) => (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete)
+          .filter((update): update is Promise<unknown> => update !== undefined)
+        : [];
       if (nestedUpdates.length > 0) {
         void Promise.all(nestedUpdates).then(() => {
           if (this.isConnected) this.validityController.refreshAnchor();
@@ -1089,13 +1008,14 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   /** Shown errors by key, from the model: composed controls render theirs in their own shadow. */
   private visibleErrors(): Map<string, string> {
     const visible = new Map<string, string>();
-    for (const key of Object.keys(this.schemaProperties)) {
-      const message = this.touchedFields.has(key) && Object.hasOwn(this._errors, key)
-        ? this._errors[key]
-        : undefined;
-      if (message) visible.set(`field:${key}`, message);
+    const missing = new Set(this.missingRequiredKeys);
+    for (const key of Object.keys(this._errors)) {
+      if (missing.has(key)) continue;
+      if (this.touchedFields.has(key) && this._errors[key]) {
+        visible.set(`field:${key}`, this._errors[key]!);
+      }
     }
-    for (const key of this.missingRequiredKeys) {
+    for (const key of missing) {
       if (this.touchedFields.has(key)) {
         visible.set(`missing:${key}`, this.localize('toolParamMissingProperty', undefined, { key }));
       }
@@ -1104,11 +1024,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     return visible;
   }
 
-  private setFieldValue(key: string, val: unknown, committed = false): void {
+  private setFieldValue(segments: readonly FieldPathSegment[], val: unknown, committed = false): void {
     if (isLiveDisabled(this)) return;
     // Set before the `value` assignment, whose setter republishes the custom states.
     this.hasInteracted = true;
-    this.applyValue({ ...this.value, [key]: val });
+    this.applyValue(setValueAtSegments(this.value, this._effectiveValue, segments, val));
     const detail = { value: this.effectiveValue };
     emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
     if (committed) emitValueEvents(this, 'change', detail, detail => this.emit('lr-change', detail));
@@ -1123,12 +1043,18 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.touchedFields = new Set(this.touchedFields).add(key);
   }
 
-  private onTextInput(key: string, e: Event): void {
-    e.stopPropagation();
-    this.setFieldValue(key, (e.target as HTMLInputElement).value);
+  private markContainerTouched(key: string, event: FocusEvent): void {
+    const related = event.relatedTarget as Node | null;
+    if (related && (event.currentTarget as HTMLElement).contains(related)) return;
+    this.markTouched(key);
   }
 
-  private onNumberInput(key: string, e: Event): void {
+  private onTextInput(segments: readonly FieldPathSegment[], e: Event): void {
+    e.stopPropagation();
+    this.setFieldValue(segments, (e.target as HTMLInputElement).value);
+  }
+
+  private onNumberInput(segments: readonly FieldPathSegment[], pathKey: string, e: Event): void {
     // Mirrors onSelectChange's boundary: the composed <lr-number-input>'s own native-style
     // `input` is this field's real driver, so it's stopped here rather than left to bubble
     // out of <lr-tool-param-form> alongside this component's own separately-emitted `lr-input`.
@@ -1136,35 +1062,140 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (isLiveDisabled(this)) return;
     const raw = e.target as LyraNumberInput;
     const badInput = raw.validity.badInput;
-    this.numberDrafts.set(key, badInput);
+    this.numberDrafts.set(pathKey, badInput);
     const n = raw.valueAsNumber;
-    this.setFieldValue(key, !badInput && Number.isFinite(n) ? n : undefined);
+    this.setFieldValue(segments, !badInput && Number.isFinite(n) ? n : undefined);
   }
 
-  private onSelectChange(key: string, e: Event): void {
+  private onSelectChange(segments: readonly FieldPathSegment[], e: Event): void {
     e.stopPropagation();
-    this.setFieldValue(key, (e.target as LyraSelect).value, true);
+    this.setFieldValue(segments, (e.target as LyraSelect).value, true);
   }
 
-  private onBooleanSelectChange(key: string, e: Event): void {
+  private onBooleanSelectChange(
+    segments: readonly FieldPathSegment[],
+    prop: ToolParamFormProperty,
+    e: Event,
+  ): void {
     e.stopPropagation();
     const value = (e.target as LyraSelect).value;
     if (value === '') {
       if (isLiveDisabled(this)) return;
       this.hasInteracted = true;
-      if (Object.hasOwn(this.schemaProperties, key) && this.schemaProperties[key]?.default !== undefined) {
-        this.applyValue({ ...this.value, [key]: undefined });
+      const isArraySlot = typeof segments[segments.length - 1] === 'number';
+      if (isArraySlot || prop.default !== undefined) {
+        this.applyValue(setValueAtSegments(this.value, this._effectiveValue, segments, undefined));
       } else {
-        const next = { ...this.value };
-        Reflect.deleteProperty(next, key);
-        this.applyValue(next);
+        this.applyValue(deleteValueAtSegments(this.value, this._effectiveValue, segments));
       }
       const detail = { value: this.effectiveValue };
       emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
       emitValueEvents(this, 'change', detail, detail => this.emit('lr-change', detail));
       return;
     }
-    this.setFieldValue(key, value === 'true', true);
+    this.setFieldValue(segments, value === 'true', true);
+  }
+
+  private pruneArrayRowState(pathKey: string): void {
+    const prefix = `${pathKey}[`;
+    for (const draftKey of Array.from(this.numberDrafts.keys())) {
+      if (draftKey.startsWith(prefix)) this.numberDrafts.delete(draftKey);
+    }
+    let changedTouched = false;
+    const nextTouched = new Set<string>();
+    for (const touchedKey of this.touchedFields) {
+      if (touchedKey.startsWith(prefix)) {
+        changedTouched = true;
+      } else {
+        nextTouched.add(touchedKey);
+      }
+    }
+    if (changedTouched) this.touchedFields = nextTouched;
+  }
+
+  private restoreArrayFocus(pathKey: string, targetIndex: number, action: 'add' | 'remove'): void {
+    const generation = ++this.arrayFocusGeneration;
+    void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.arrayFocusGeneration || !this.renderRoot) return;
+      const arrayEl = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="array"]'))
+        .find((el) => el.dataset['key'] === pathKey);
+      if (!arrayEl) return;
+      const rows = Array.from(arrayEl.children).filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('part') === 'array-item',
+      );
+      const focusInRow = (row: HTMLElement | undefined, preferRemove: boolean): boolean => {
+        if (!row) return false;
+        if (preferRemove) {
+          const removeBtn = Array.from(row.children).find(
+            (el): el is HTMLButtonElement =>
+              el instanceof HTMLButtonElement && el.getAttribute('part') === 'array-remove' && !el.disabled,
+          );
+          if (removeBtn) {
+            removeBtn.focus();
+            return true;
+          }
+        }
+        const target = row.querySelector<HTMLElement>(
+          `input.control:not(:disabled), ${tag('select')}:not([disabled]), ${tag('number-input')}:not([disabled]), button:not(:disabled)`,
+        );
+        if (target) {
+          target.focus();
+          return true;
+        }
+        return false;
+      };
+      if (action === 'add') {
+        if (focusInRow(rows[targetIndex], false)) return;
+      } else {
+        if (focusInRow(rows[targetIndex], true)) return;
+        if (focusInRow(rows[targetIndex - 1], true)) return;
+      }
+      const addBtn = Array.from(arrayEl.children).find(
+        (el): el is HTMLButtonElement =>
+          el instanceof HTMLButtonElement && el.getAttribute('part') === 'array-add' && !el.disabled,
+      );
+      addBtn?.focus();
+    });
+  }
+
+  private onArrayAdd(
+    segments: readonly FieldPathSegment[],
+    pathKey: string,
+    prop: ToolParamFormProperty,
+  ): void {
+    if (isLiveDisabled(this)) return;
+    const itemProp = prop.items as ToolParamFormProperty;
+    const existing = readValueAtSegments(this._effectiveValue, segments).value;
+    const list = Array.isArray(existing) ? existing : [];
+    if (prop.maxItems !== undefined && list.length >= prop.maxItems) return;
+    const newIndex = list.length;
+    this.hasInteracted = true;
+    this.markTouched(pathKey);
+    this.applyValue(appendRepeatableArrayItem(this.value, this._effectiveValue, segments, itemProp));
+    this.pendingNestedValueSync = true;
+    const detail = { value: this.effectiveValue };
+    emitValueEvents(this, 'input', detail, d => this.emit('lr-input', d));
+    emitValueEvents(this, 'change', detail, d => this.emit('lr-change', d));
+    this.restoreArrayFocus(pathKey, newIndex, 'add');
+  }
+
+  private onArrayRemove(
+    segments: readonly FieldPathSegment[],
+    pathKey: string,
+    removeIndex: number,
+  ): void {
+    if (isLiveDisabled(this)) return;
+    const existing = readValueAtSegments(this._effectiveValue, segments).value;
+    if (!Array.isArray(existing) || removeIndex < 0 || removeIndex >= existing.length) return;
+    this.hasInteracted = true;
+    this.markTouched(pathKey);
+    this.pruneArrayRowState(pathKey);
+    this.applyValue(removeRepeatableArrayItem(this.value, this._effectiveValue, segments, removeIndex));
+    this.pendingNestedValueSync = true;
+    const detail = { value: this.effectiveValue };
+    emitValueEvents(this, 'input', detail, d => this.emit('lr-input', d));
+    emitValueEvents(this, 'change', detail, d => this.emit('lr-change', d));
+    this.restoreArrayFocus(pathKey, removeIndex, 'remove');
   }
 
   private onValueCommit = (event: Event): void => {
@@ -1184,7 +1215,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   };
 
   private renderControl(
-    key: string,
+    segments: readonly FieldPathSegment[],
+    pathKey: string,
     prop: ToolParamFormProperty,
     fieldId: string,
     label: string,
@@ -1209,7 +1241,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         @input=${this.stopNestedControlEvent}
         @lr-input=${this.stopNestedControlEvent}
         @lr-activate=${this.stopNestedControlEvent}
-        @change=${(e: Event) => this.onSelectChange(key, e)}
+        @change=${(e: Event) => this.onSelectChange(segments, e)}
         @lr-change=${this.stopNestedControlEvent}
         @lr-show=${this.stopNestedControlEvent}
         @lr-after-show=${this.stopNestedControlEvent}
@@ -1239,7 +1271,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .value=${live(typeof effective === 'string' ? effective : '')}
         ?disabled=${this.effectiveDisabled}
         ?readonly=${prop.const !== undefined}
-        @input=${(e: Event) => this.onTextInput(key, e)}
+        @input=${(e: Event) => this.onTextInput(segments, e)}
         @change=${this.onValueCommit}
         @focus=${this.onFieldFocus}
         @blur=${this.onFieldBlur}
@@ -1259,10 +1291,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .min=${prop.minimum !== undefined && Number.isFinite(prop.minimum) ? (prop.type === 'integer' ? Math.ceil(prop.minimum) : prop.minimum) : undefined}
         .max=${prop.maximum !== undefined && Number.isFinite(prop.maximum) ? (prop.type === 'integer' ? Math.floor(prop.maximum) : prop.maximum) : undefined}
         .step=${prop.type === 'integer' ? 1 : 'any'}
-        .value=${live(this.numberDrafts.has(key) ? noChange : numValue)}
+        .value=${live(this.numberDrafts.has(pathKey) ? noChange : numValue)}
         ?disabled=${this.effectiveDisabled}
         .readonly=${prop.const !== undefined}
-        @input=${(e: Event) => this.onNumberInput(key, e)}
+        @input=${(e: Event) => this.onNumberInput(segments, pathKey, e)}
         @lr-input=${this.stopNestedControlEvent}
         @change=${this.onValueCommit}
         @lr-change=${this.stopNestedControlEvent}
@@ -1285,7 +1317,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         @lr-input=${this.stopNestedControlEvent}
         @lr-activate=${this.stopNestedControlEvent}
         @change=${this.stopNestedControlEvent}
-        @lr-change=${(e: Event) => this.onBooleanSelectChange(key, e)}
+        @lr-change=${(e: Event) => this.onBooleanSelectChange(segments, prop, e)}
         @lr-show=${this.stopNestedControlEvent}
         @lr-after-show=${this.stopNestedControlEvent}
         @lr-hide=${this.stopNestedControlEvent}
@@ -1306,16 +1338,136 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     return html`<p part="unsupported" class="unsupported" id=${fieldId}>${this.localize('unsupportedFieldType', undefined, { type: String((prop as { type?: unknown }).type) })}</p>`;
   }
 
-  private renderField(key: string, prop: ToolParamFormProperty, index: number, required: boolean): TemplateResult {
-    const label = normalizeLabel(prop.title) ?? key;
-    const fieldId = `${this.baseId}-f${index}`;
+  private renderField(
+    segments: readonly FieldPathSegment[],
+    key: string,
+    prop: ToolParamFormProperty,
+    idPath: string,
+    required: boolean,
+    depth: number,
+    explicitLabel?: string,
+  ): TemplateResult {
+    const pathKey = encodeFieldPath(segments);
+    this.pathSegmentsByKey.set(pathKey, segments);
+    const label = explicitLabel ?? normalizeLabel(prop.title) ?? key;
+    const fieldId = `${this.baseId}-${idPath}`;
     const descId = prop.description ? `${fieldId}-desc` : '';
-    const fieldError = Object.hasOwn(this._errors, key) ? this._errors[key] : undefined;
+    const fieldError = Object.hasOwn(this._errors, pathKey) ? this._errors[pathKey] : undefined;
     const errId = fieldError ? `${fieldId}-err` : '';
-    const describedBy = [descId, this.touchedFields.has(key) ? errId : ''].filter(Boolean).join(' ');
-    const hasError = this.touchedFields.has(key) && Boolean(fieldError);
+    const describedBy = [descId, this.touchedFields.has(pathKey) ? errId : ''].filter(Boolean).join(' ');
+    const hasError = this.touchedFields.has(pathKey) && Boolean(fieldError);
     const errorMessage = hasError ? fieldError! : '';
-    const effective = Object.hasOwn(this._effectiveValue, key) ? this._effectiveValue[key] : undefined;
+    const effective = readValueAtSegments(this._effectiveValue, segments).value;
+
+    if (isNestedObjectProperty(prop) && depth < MAX_SCHEMA_DEPTH) {
+      const nestedEntries = Object.entries(prop.properties!);
+      const nestedRequired = new Set(prop.required ?? []);
+      return html`
+        <div
+          part="field"
+          class="field"
+          data-key=${pathKey}
+          data-type="object"
+          ?data-required=${required}
+          @focusout=${(e: FocusEvent) => this.markContainerTouched(pathKey, e)}
+        >
+          <fieldset
+            part="group"
+            data-key=${pathKey}
+            aria-describedby=${describedBy || nothing}
+            aria-invalid=${hasError ? 'true' : 'false'}
+          >
+            <legend part="label">${label}</legend>
+            ${prop.description
+              ? html`<p part="description" id=${descId}>${prop.description}</p>`
+              : nothing}
+            ${nestedEntries.length === 0
+              ? html`<p part="empty">${this.localize('noData')}</p>`
+              : nestedEntries.map(([childKey, childProp], childIndex) => this.renderField(
+                [...segments, childKey],
+                childKey,
+                childProp,
+                `${idPath}-${childIndex}`,
+                nestedRequired.has(childKey),
+                depth + 1,
+              ))}
+            ${hasError
+              ? html`<p part="error" id=${errId}>${fieldError}</p>`
+              : nothing}
+          </fieldset>
+        </div>
+      `;
+    }
+
+    if (isRepeatableArrayProperty(prop) && depth < MAX_SCHEMA_DEPTH) {
+      const itemProp = prop.items as ToolParamFormProperty;
+      const rows = Array.isArray(effective) ? effective : [];
+      const itemBaseLabel = normalizeLabel(itemProp.title) ?? this.localize('item');
+      const addLabel = this.localize('comboboxCreate', undefined, { value: itemBaseLabel });
+      const atMax = prop.maxItems !== undefined && rows.length >= prop.maxItems;
+      const numberFormat = getNumberFormat(this.effectiveLocale);
+      return html`
+        <div
+          part="field"
+          class="field"
+          data-key=${pathKey}
+          data-type="array"
+          ?data-required=${required}
+          @focusout=${(e: FocusEvent) => this.markContainerTouched(pathKey, e)}
+        >
+          <fieldset
+            part="array"
+            data-key=${pathKey}
+            aria-describedby=${describedBy || nothing}
+            aria-invalid=${hasError ? 'true' : 'false'}
+          >
+            <legend part="label">${label}</legend>
+            ${prop.description
+              ? html`<p part="description" id=${descId}>${prop.description}</p>`
+              : nothing}
+            ${rows.map((_, rowIndex) => {
+              const rowLabel = this.localize('sentencePair', undefined, {
+                first: itemBaseLabel,
+                second: numberFormat.format(rowIndex + 1),
+              });
+              const removeLabel = this.localize('removeWithContext', undefined, { label: rowLabel });
+              return html`
+                <div part="array-item" data-index=${rowIndex}>
+                  <div class="array-item-content">
+                    ${this.renderField(
+                      [...segments, rowIndex],
+                      String(rowIndex),
+                      itemProp,
+                      `${idPath}-i${rowIndex}`,
+                      false,
+                      depth + 1,
+                      rowLabel,
+                    )}
+                  </div>
+                  <button
+                    part="array-remove"
+                    type="button"
+                    aria-label=${removeLabel}
+                    ?disabled=${this.effectiveDisabled}
+                    @click=${() => this.onArrayRemove(segments, pathKey, rowIndex)}
+                  >${this.localize('remove')}</button>
+                </div>
+              `;
+            })}
+            <button
+              part="array-add"
+              type="button"
+              ?disabled=${this.effectiveDisabled || atMax}
+              @click=${() => this.onArrayAdd(segments, pathKey, prop)}
+            >${addLabel}</button>
+            ${hasError
+              ? html`<p part="error" id=${errId}>${fieldError}</p>`
+              : nothing}
+          </fieldset>
+        </div>
+      `;
+    }
+
     const isBoolean = prop.type === 'boolean';
     const isComposedSelect = (prop.type === 'string' || prop.type === 'array') && Boolean(toolParamChoices(prop)?.length);
     // number/integer fields compose <lr-number-input>, which renders its own label/hint/error
@@ -1325,11 +1477,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const ownsChrome = !isBoolean && !isComposedSelect && !isComposedNumber;
 
     return html`
-      <div part="field" class="field" data-key=${key} data-type=${prop.type} ?data-required=${required}
-        @focusout=${() => this.markTouched(key)}
+      <div part="field" class="field" data-key=${pathKey} data-type=${prop.type ?? 'undefined'} ?data-required=${required}
+        @focusout=${() => this.markTouched(pathKey)}
       >
         ${ownsChrome ? html`<label part="label" for=${fieldId}>${label}</label>` : nothing}
-        ${this.renderControl(key, prop, fieldId, label, required, describedBy, errorMessage, effective)}
+        ${this.renderControl(segments, pathKey, prop, fieldId, label, required, describedBy, errorMessage, effective)}
         ${prop.description && ownsChrome
           ? html`<p part="description" id=${descId}>${prop.description}</p>`
           : nothing}
@@ -1341,6 +1493,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   override render(): TemplateResult {
+    this.pathSegmentsByKey.clear();
     const props = this.schemaProperties;
     const entries = Object.entries(props);
     const required = entries.length > 1 ? new Set(this.requiredKeys) : undefined;
@@ -1358,7 +1511,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       ${entries.length === 0
         ? html`<p part="empty">${this.localize('noData')}</p>`
         : entries.map(([key, prop], i) => this.renderField(
-          key, prop, i, required ? required.has(key) : this.requiredKeys.includes(key),
+          [key], key, prop, `f${i}`, required ? required.has(key) : this.requiredKeys.includes(key), 0,
         ))}
       ${missingRequiredKeys.map(
         (key) => html`<p

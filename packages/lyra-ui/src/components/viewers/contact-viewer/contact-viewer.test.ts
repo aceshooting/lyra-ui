@@ -592,4 +592,15 @@ describe('lr-contact-viewer untrusted card text', () => {
     const found = findDocumentRenderer({ name: 'download', mimeType: 'Text/X-VCard; charset=utf-8', src: 'https://example.test/download' }, getDefaultDocumentRendererRegistry());
     expect([vcard?.matches !== undefined, found?.matches === vcard?.matches]).to.deep.equal([true, true]);
   });
+
+  it('normalizes invalid and removed heading-level attributes back to 3', async () => {
+    const el = await fixture<LyraContactViewer>(html`<lr-contact-viewer heading-level="2"></lr-contact-viewer>`);
+    el.removeAttribute('heading-level');
+    await el.updateComplete;
+    expect(el.headingLevel).to.equal('3');
+    el.setAttribute('heading-level', 'bogus');
+    await el.updateComplete;
+    expect(el.headingLevel).to.equal('3');
+    expect(el.getAttribute('heading-level')).to.equal('3');
+  });
 });

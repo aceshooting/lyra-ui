@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Otvoriť kalendár',
-  item: 'položka',
   comboboxLoadError: 'Možnosti sa nepodarilo načítať.',
   comboboxRichContentUnavailable: 'Formátovaný obsah možností nie je k dispozícii. Zobrazujú sa jednoduché označenia.',
   comboboxSelectedOverflow: '+{n} ďalšie',
@@ -35,7 +34,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Text',
   comboboxOverflow: '+{n} ďalšie — spresnite vyhľadávanie',
   comboboxRequired: 'Vyberte možnosť.',
-  comboboxCreate: 'Vytvoriť {value}',
   comboboxLabel: 'Kombinované pole',
   previousMonth: 'Predchádzajúci mesiac',
   nextMonth: 'Ďalší mesiac',
@@ -74,7 +72,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Minimálna hodnota: {min}.',
   inputMaximum: 'Maximálna hodnota: {max}.',
   inputStepMismatch: 'Veľkosť kroku: {step}.',
-  inputPatternMismatch: 'Použite požadovaný formát.',
   inputPatternHint: 'Použite požadovaný formát: {title}',
   showPassword: 'Zobraziť heslo',
   hidePassword: 'Skryť heslo',

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktyvi programa',
   mcpAppUnavailable: 'Nepavyko įkelti šios interaktyvios programos.',
   mcpAppLoading: 'Įkeliama interaktyvi programa…',
-  taskListLabel: 'Užduotys',
   taskListCompletedOfTotal: 'Užbaigta {completed} iš {total}',
   taskListStepStartedAnnounce: 'Veiksmas pradėtas: {label}',
   taskListStepCompletedAnnounce: 'Veiksmas užbaigtas: {label}',

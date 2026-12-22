@@ -111,4 +111,28 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     color: var(--lr-color-text-quiet);
   }
+  @media (forced-colors: active) {
+    :where([part='trigger']):hover:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    :where([part='trigger']):active:where(:not(:disabled)) {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='trigger']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    :host([data-state='recording']) [part='trigger'] {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    :host([data-state='recording']) [part='pulse'] {
+      border-color: Highlight;
+    }
+  }
 `;

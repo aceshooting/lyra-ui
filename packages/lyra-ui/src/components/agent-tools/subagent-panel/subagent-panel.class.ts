@@ -25,7 +25,7 @@ import { AGENT_STATUS_VARIANTS } from '../../../internal/agent-status-variants.j
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { agentStatusKind } from '../agent-status-presentation.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './subagent-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
@@ -187,21 +187,52 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
    *  default; any supplied string, including `''`, is rendered verbatim. */
   @property() label?: string;
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens run-row
    * padding/gaps and shrinks the task/model text -- same convention as
    * `lr-task-list`/`lr-stack-trace`/`lr-thinking-panel`/`lr-terminal`'s `size`. `m` (the default)
    * and larger keep the full padding. Purely a density knob: each row's own border stays, so use
    * `frame="plain"` instead to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome for each run row, in the library's shared container-frame vocabulary. `'card'`
    *  (the default) keeps each row's own border/radius; `'plain'` drops it, for a transcript or
    *  message-bubble context that already draws its own border around a nested
    *  `<lr-subagent-panel>` and would otherwise double it. The selected run keeps an inline-start
-   *  rule in `--lr-subagent-panel-selected-border-color` so the selection stays visible. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  rule in `--lr-subagent-panel-selected-border-color` so the selection stays visible.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
 
   /** Roving-tabindex focus target. `null` defaults the first rendered row to `tabindex="0"`. */
   @state() private focusedId: string | null = null;

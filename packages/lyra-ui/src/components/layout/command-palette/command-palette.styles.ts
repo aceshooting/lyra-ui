@@ -1,4 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
@@ -285,6 +286,7 @@ export const styles = css`
       font-weight: var(--lr-font-weight-semibold);
     }
   }
+  ${forcedColorsInteractiveOutline('[part="command"]:not(:disabled):not([data-active="true"]), [part="clear-button"]')}
 
   [part='limit'] {
     flex: none;

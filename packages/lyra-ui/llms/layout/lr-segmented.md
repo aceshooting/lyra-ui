@@ -46,6 +46,9 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 - `iconPlacement: LyraSegmentedIconPlacement = 'start'` (attribute `icon-placement`, reflected once
   set) — `'start' | 'end'`, the logical side of the label each item's `icon` renders on; unsupported
   values normalize to `'start'`.
+- `iconOnly: boolean = false` (attribute `icon-only`, reflected) — visually hides each segment's
+  text label while keeping it as the accessible name, and centers each segment's icon without
+  trailing icon margin.
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across
   its container and grows the segments to share the spare width, in every `layout`; a `'scroll'` row
   whose segments no longer fit still scrolls.
@@ -237,9 +240,16 @@ resolves.
 
 **Additional API surface:**
 
-- `--lr-segmented-segment-min-size` — Minimum inline and block size of each segment's hit area;
-  raise it for a touch target, a smaller value never goes below the 24px floor. Default:
-  `var(--lr-size-24px)`.
+- `--lr-segmented-segment-min-size` — Fallback minimum inline and block size of each segment's hit
+  area when the per-axis properties below are unset; raise it for a touch target, a smaller value
+  never goes below the 24px floor. Default: `var(--lr-size-24px)`.
+- `--lr-segmented-segment-min-block-size` — Minimum block size of each segment's hit area, falling
+  back to `--lr-segmented-segment-min-size` and floored at 24px. Default:
+  `var(--lr-segmented-segment-min-size, var(--lr-size-24px))`.
+- `--lr-segmented-segment-min-inline-size` — Minimum inline size of each segment's hit area, falling
+  back to `--lr-segmented-segment-min-size` and floored at 24px. Default:
+  `var(--lr-segmented-segment-min-size, var(--lr-size-24px))`.
+- `--lr-segmented-segment-border` — Border shorthand of each segment button. Default: `none`.
 - `--lr-segmented-color` — Resting text color of unselected segments. Default: `var(--lr-color-text-quiet)`.
 - `--lr-segmented-columns` — Column count of `layout="grid"`; the columns share the track width
   equally. Default: `3`.

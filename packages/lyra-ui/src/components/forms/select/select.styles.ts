@@ -83,6 +83,10 @@ export const styles = css`
   }
   ${formControlChrome}
   ${formControlLabelPlacement}
+  [part="form-control"] {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
 
   ${formControlRequiredMarker}
 
@@ -102,6 +106,8 @@ export const styles = css`
   .control {
     position: relative;
     display: grid;
+    inline-size: 100%;
+    min-inline-size: 0;
   }
 
   .control > [part="trigger"],
@@ -136,6 +142,7 @@ export const styles = css`
     background: var(--lr-select-trigger-fill, var(--lr-color-surface));
     color: inherit;
     font: inherit;
+    font-family: var(--lr-select-font-family, inherit);
     font-size: var(--lr-select-font-size, var(--_lr-select-font-size));
     text-align: start;
     cursor: pointer;
@@ -485,6 +492,7 @@ export const styles = css`
   ${listboxPopupBase}
   [part="listbox"] {
     position: absolute;
+    font-family: var(--lr-select-font-family, inherit);
     /* Retain layout during the outgoing transition. Once it settles, hidden removes the
        closed popup from layout so its stale position cannot enlarge an ancestor's scroll area. */
     ${anchoredPopupReveal}
@@ -615,6 +623,11 @@ export const styles = css`
     :host(:disabled) [part~="tag"] {
       border-color: GrayText;
     }
+  }
+
+  .virtual-spacer {
+    flex: 0 0 auto;
+    pointer-events: none;
   }
 
   [part="option"] {

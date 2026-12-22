@@ -293,6 +293,16 @@ export const styles = css`
     :host([message-role='user']) [part='bubble'] {
       border-color: CanvasText;
     }
+    [part='retry-button']:hover {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part='retry-button']:active {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

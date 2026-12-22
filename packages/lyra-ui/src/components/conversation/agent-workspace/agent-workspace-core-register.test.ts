@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { LyraAgentWorkspace } from './agent-workspace-core-register.js';
+import { LyraAgentWorkspace } from '../../lr-agent-workspace-core.js';
 
 it('renders retained messages through Markdown Core and registers run details on demand', async () => {
   const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace .messages=${[

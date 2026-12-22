@@ -1808,3 +1808,29 @@ it('projects host ariaDescribedByElements, resolves late-inserted descriptions, 
     iframe.remove();
   }
 });
+
+it('hides the visible status part when without-status is set while preserving default status rendering', async () => {
+  const capture = stubDeferredCapture();
+  try {
+    const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+    void el.start();
+    await el.updateComplete;
+    expect(el.state).to.equal('requesting');
+    expect(el.shadowRoot!.querySelectorAll('[part="status"]').length).to.equal(1);
+
+    el.setAttribute('without-status', '');
+    await el.updateComplete;
+    expect(el.withoutStatus).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="status"]').length).to.equal(0);
+
+    el.removeAttribute('without-status');
+    await el.updateComplete;
+    expect(el.withoutStatus).to.equal(false);
+    expect(el.shadowRoot!.querySelectorAll('[part="status"]').length).to.equal(1);
+
+    el.cancel();
+    capture.resolve();
+  } finally {
+    capture.restore();
+  }
+});

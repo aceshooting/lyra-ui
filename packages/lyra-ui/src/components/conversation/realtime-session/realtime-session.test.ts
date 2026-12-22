@@ -618,3 +618,42 @@ it('lets slotted light-DOM input and change events reach host and ancestor liste
   expect(hostEvents).to.deep.equal(['input', 'change']);
   expect(ancestorEvents).to.deep.equal(['input', 'change']);
 });
+
+it('survives revoked Proxy and throwing-getter captureOptions and transcriptOptions', async () => {
+  const el = await fixture<LyraRealtimeSession>(html`<lr-realtime-session></lr-realtime-session>`);
+  const { proxy: revokedCapture, revoke: revokeCapture } = Proxy.revocable({}, {});
+  revokeCapture();
+  const { proxy: revokedTranscript, revoke: revokeTranscript } = Proxy.revocable({}, {});
+  revokeTranscript();
+
+  el.captureOptions = revokedCapture as LyraRealtimeSession['captureOptions'];
+  el.transcriptOptions = revokedTranscript as LyraRealtimeSession['transcriptOptions'];
+  await el.updateComplete;
+
+  const capture = el.shadowRoot!.querySelector('lr-push-to-talk') as HTMLElement & {
+    mode: string;
+    levelEvents: boolean;
+  };
+  const transcript = el.shadowRoot!.querySelector('lr-transcript-feed') as HTMLElement & {
+    follow: boolean;
+    maxRenderedEntries: number;
+  };
+  expect(capture.mode).to.equal('hold');
+  expect(capture.levelEvents).to.equal(true);
+  expect(transcript.follow).to.equal(true);
+  expect(transcript.maxRenderedEntries).to.equal(500);
+
+  el.captureOptions = {
+    get mode() {
+      throw new Error('boom');
+    },
+  } as unknown as LyraRealtimeSession['captureOptions'];
+  el.transcriptOptions = {
+    get follow() {
+      throw new Error('boom');
+    },
+  } as unknown as LyraRealtimeSession['transcriptOptions'];
+  await el.updateComplete;
+  expect(capture.mode).to.equal('hold');
+  expect(transcript.follow).to.equal(true);
+});

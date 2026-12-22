@@ -125,6 +125,39 @@ describe('lr-lite-chart standalone SVG export', () => {
     expect(raw.includes('var(--lr-chart-color-1')).to.equal(true);
   });
 
+  it('materializes assigned slot="center" content into concrete SVG <text> nodes in exportStandaloneSvg()', async () => {
+    const el = await settle(await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="doughnut"
+      style="inline-size: 360px; --lr-chart-color-1: rgb(200, 30, 40); --lr-chart-color-2: rgb(20, 160, 60);"
+      .labels=${['Pass', 'Fail']}
+      .datasets=${[{ label: 'Checks', data: [8, 2] }]}
+    >
+      <div slot="center" style="color: rgb(15, 25, 35); font-size: 18px; font-weight: 700;">
+        <div>80%</div>
+        <div style="color: rgb(90, 95, 100); font-size: 11px; font-weight: 400;">Passing</div>
+      </div>
+    </lr-lite-chart>`));
+    const markup = el.exportStandaloneSvg();
+    expect(markup.includes('<slot')).to.equal(false);
+    expect(markup.includes('<foreignObject')).to.equal(false);
+    expect(markup.includes('var(')).to.equal(false);
+    const isolated = isolate(markup);
+    try {
+      const texts = [...isolated.svg.querySelectorAll('[part="center"] text')];
+      expect(texts.map((node) => node.textContent)).to.deep.equal(['80%', 'Passing']);
+      expect(isolated.style(texts[0]!).fill).to.equal('rgb(15, 25, 35)');
+      expect(isolated.style(texts[0]!).fontSize).to.equal('18px');
+      expect(isolated.style(texts[0]!).fontWeight).to.equal('700');
+      expect(isolated.style(texts[1]!).fill).to.equal('rgb(90, 95, 100)');
+      expect(isolated.style(texts[1]!).fontSize).to.equal('11px');
+      expect(Number(texts[1]!.getAttribute('y'))).to.be.greaterThan(Number(texts[0]!.getAttribute('y')));
+      // Live DOM keeps its original foreignObject and slot untouched.
+      expect(plot(el).querySelector('foreignObject slot[name="center"]') !== null).to.equal(true);
+    } finally {
+      isolated.remove();
+    }
+  });
+
   it('returns an empty standalone SVG when the owner realm has no XMLSerializer', async () => {
     const el = await bar();
     const descriptor = Object.getOwnPropertyDescriptor(window, 'XMLSerializer');

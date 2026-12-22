@@ -157,6 +157,8 @@ readiness gates. Additional parts are `source-status`, `source-error`, `source-s
 rendered. The following dense matrix/calendar limits and geometry descriptions apply with
 `matrixSource` unset.
 
+**Additional styling tokens:** `--lr-heatmap-scroll-margin-block-start` (default `0`) sets `scroll-margin-block-start` on the host and focusable canvas, cell, and axis-label controls for sticky page headers; `--lr-heatmap-legend-font-variant-numeric` (default `tabular-nums`) controls numeric alignment on `[part="legend-lo"]`, `[part="legend-hi"]`, and `[part="legend-stop-label"]`.
+
 **Exported matrix-source declarations:**
 
 Inherited viewport/tile fields are repeated to show the complete effective contracts. `HeatmapSourceCell { readonly value: number | null; readonly rowLabel: string; readonly columnLabel: string }` is the exact-cell reply described above.

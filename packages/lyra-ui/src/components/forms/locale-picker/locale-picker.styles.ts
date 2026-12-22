@@ -99,8 +99,9 @@ export const styles = css`
       var(--lr-locale-picker-radius, var(--_lr-locale-picker-radius-default))
     );
     background: var(--lr-locale-picker-trigger-fill, var(--lr-color-surface));
-    color: inherit;
+    color: var(--lr-locale-picker-color, inherit);
     font: inherit;
+    font-family: var(--lr-locale-picker-font-family, inherit);
     font-size: var(--lr-locale-picker-font-size, var(--_lr-locale-picker-font-size-default));
     text-align: start;
     cursor: pointer;
@@ -158,7 +159,7 @@ export const styles = css`
   :host([appearance='accent']) [part='trigger'] {
     background: var(--lr-locale-picker-trigger-fill, var(--lr-color-brand));
     border-color: var(--lr-locale-picker-trigger-border-color, transparent);
-    color: var(--lr-color-on-brand);
+    color: var(--lr-locale-picker-color, var(--lr-color-on-brand));
   }
   :host([appearance='accent']) [part='trigger'] [part='expand-icon'] {
     color: inherit;
@@ -279,19 +280,22 @@ export const styles = css`
     inline-size: max-content;
     min-inline-size: min(var(--lr-locale-picker-listbox-min-inline-size, var(--lr-size-12rem)), var(--lr-popover-viewport-clamp), var(--lr-positioner-available-inline-size, var(--lr-size-28rem)), var(--lr-size-28rem));
     max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-positioner-available-inline-size, var(--lr-size-28rem)), var(--lr-size-28rem));
-    padding: var(--lr-space-xs);
+    padding: var(--lr-locale-picker-listbox-padding, var(--lr-space-xs));
     /* Fill and edge from the shared overlay-surface family
        (internal/overlay-surface.styles.ts). The radius arm stays this component's own hook, with
        the family only as its middle fallback: a component-scoped override still wins over the
        shared name, which is the alias-not-rename rule applied to Lyra's own prior spelling. */
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
+    background: var(--lr-locale-picker-listbox-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high))));
+    border-color: var(--lr-locale-picker-listbox-border-color, var(--lr-overlay-border, var(--_lr-overlay-edge, var(--lr-color-border))));
     border-radius: var(
       --lr-locale-picker-radius,
       var(--lr-overlay-radius, var(--_lr-locale-picker-radius-default))
     );
     /* Anchored overlay: a positioner-placed listbox floating over page content, not a modal layer. */
-    box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
+    box-shadow: var(--lr-locale-picker-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
+    font-family: var(--lr-locale-picker-font-family, inherit);
     ${anchoredPopupReveal}
   }
   :host([open]) [part='listbox'] {
@@ -476,7 +480,7 @@ export const styles = css`
 
   ${glassScrollLayerStyles}
   ${glassIndependentRootStyles}
-  ${glassSurface('[part="listbox"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
+  ${glassSurface('[part="listbox"]', css`var(--lr-locale-picker-listbox-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high))))`, undefined, true)}
   ${formControlInvalidBorder(css`[part='trigger']`)}
   ${formControlTouchFontFloor(css`[part='search-input']`)}
 `;

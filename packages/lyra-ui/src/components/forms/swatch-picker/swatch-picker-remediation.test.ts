@@ -174,3 +174,20 @@ it('drops a pending focus-reveal frame and view reference when adopted into anot
     iframe.remove();
   }
 });
+
+it('restores default size on attribute removal and normalizes invalid size attributes', async () => {
+  const el = await fixture<LyraSwatchPicker>(
+    html`<lr-swatch-picker aria-label="Pick" size="l" .items=${items}></lr-swatch-picker>`,
+  );
+  await el.updateComplete;
+  el.removeAttribute('size');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+
+  const invalid = await fixture<LyraSwatchPicker>(
+    html`<lr-swatch-picker aria-label="Pick" size="bogus" .items=${items}></lr-swatch-picker>`,
+  );
+  await invalid.updateComplete;
+  expect(invalid.size).to.equal('m');
+  expect(invalid.getAttribute('size')).to.equal('m');
+});

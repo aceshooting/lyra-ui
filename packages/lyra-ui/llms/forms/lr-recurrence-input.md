@@ -36,8 +36,8 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
-`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `keypad`, `label-display`,
-`label-placement`, `match`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
+`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `hint-display`, `input-dir`, `inputmode`, `keypad`, `label-display`,
+`label-placement`, `mask`, `match`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
 `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
 base input and its type-specific applicability. Cron validation uses the schedule's five fields.
@@ -67,8 +67,9 @@ read-only. The inherited parts are `base`, `form-control`, `form-control-label`,
   `--lr-input-font-family`, `--lr-input-font-size`, `--lr-input-font-variant-numeric`,
   `--lr-input-gap`, `--lr-input-line-height`, `--lr-input-number-direction`, `--lr-input-padding-block`,
   `--lr-input-padding-inline`, `--lr-input-placeholder-color`, `--lr-input-radius`,
-  `--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
-  `--lr-input-time-picker-focus-ring`, and `--lr-input-time-picker-hover-bg`.
+  `--lr-input-text-align`, `--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
+  `--lr-input-time-picker-focus-ring`, `--lr-input-time-picker-hover-bg`, and
+  `--lr-keypad-key-min-size`.
 
 ```js
 import { describeRecurrence } from '@aceshooting/lyra-ui/components/lr-recurrence-input.js';

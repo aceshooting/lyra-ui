@@ -9,8 +9,13 @@ announced twice. Show/hide is the group's job too — this element is always pre
 
 **Properties:** `name: string = ''` (reflected) — matches the `panel` of the `<lr-tab>` that reveals
 it; `active: boolean = false` (reflected) — SSR visibility hint, synchronized by the owning group
-after hydration. **Events:** none. **Slots:** default (the panel's content). **CSS parts:** `base`, also named `tab-panel`
-(the content wrapper); the owning group also exposes its outer `panel` wrapper. **Themeable custom
-properties:** `--padding` (default `0`) — inner padding on the panel's own `base` wrapper.
+after hydration; `fill: boolean = false` (reflected) — turns the panel and its `base` wrapper into
+a height-filling flex column (`min-block-size: 0`) so nested scroll containers or full-height
+layouts stretch cleanly inside `<lr-tab-group fill-body>`. **Events:** none. **Slots:** default
+(the panel's content). **CSS parts:** `base`, also named `tab-panel` (the content wrapper); the
+owning group also exposes its outer `panel` wrapper. **Themeable custom properties:** `--padding`
+(default `0`) — inner padding on the panel's own `base` wrapper; `--lr-tab-panel-overflow` (default
+`visible`, or `auto` inside `<lr-tab-group fill-body>`) — controls `overflow` on the panel's own
+`base` wrapper.
 
 ---

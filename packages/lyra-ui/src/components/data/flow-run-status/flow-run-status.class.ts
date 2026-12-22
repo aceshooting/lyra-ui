@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import type { LyraToolStatus } from '../../../internal/shared-unions.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -122,11 +122,22 @@ export class LyraFlowRunStatus extends LyraElement {
 
   /** Accessible name of the summary strip; defaults to a localized label. */
   @property() label = '';
+  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, shadowed floating strip. `'plain'` removes the border, background, shadow,
    *  padding and corner radius, so a summary strip dropped directly into a host toolbar that
    *  already draws its own frame doesn't double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(value: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   @state() private liveText = '';
   /** Handle on the shared light-DOM live region every announcement goes through -- a region

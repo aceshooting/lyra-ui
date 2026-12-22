@@ -8,7 +8,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_approvalQueuePending, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_deny, LYRA_DEFAULT_permissionGrantAllowOnce, LYRA_DEFAULT_permissionGrantAllowSession, LYRA_DEFAULT_permissionGrantLabel, LYRA_DEFAULT_permissionGrantScopeLabel } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -108,11 +108,29 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   /** Disables every available decision action. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  private _frame: LyraFrame = 'card';
+
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded panel; `'plain'` removes the border, fill, padding and
    *  corner radius, so a panel nested in a container that already draws a border (a transcript
-   *  bubble, a card) does not double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  bubble, a card) does not double it.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+  }
 
   private dispatchingDecision = false;
   private moveDecisionFocusToStatus = false;

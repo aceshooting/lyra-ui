@@ -923,3 +923,24 @@ it('keeps the readable files when a directory hands over children that can no lo
   await el.updateComplete;
   expect(ids()).to.deep.equal([]);
 });
+
+describe('legacy onNodeSelect reentrancy guard', () => {
+  it('suppresses stale lr-file-open when an lr-file-select listener mutates nodes, changes selectedPath, or disconnects', async () => {
+    const runCase = async (mutate: (el: LyraFileTree) => void): Promise<number> => {
+      const el = await fixture<LyraFileTree>(html`
+        <lr-file-tree selected-path="README.md" .nodes=${nodes}></lr-file-tree>
+      `);
+      let opens = 0;
+      el.addEventListener('lr-file-select', () => mutate(el), { once: true });
+      el.addEventListener('lr-file-open', () => { opens += 1; });
+      const tree = el.shadowRoot!.querySelector('lr-tree')!;
+      tree.dispatchEvent(new CustomEvent('lr-node-select', { detail: { nodeId: 'README.md' }, bubbles: true, composed: true }));
+      return opens;
+    };
+
+    expect(await runCase((el) => { el.nodes = []; })).to.equal(0);
+    expect(await runCase((el) => { el.selectedPath = null; })).to.equal(0);
+    expect(await runCase((el) => { el.remove(); })).to.equal(0);
+    expect(await runCase(() => {})).to.equal(1);
+  });
+});

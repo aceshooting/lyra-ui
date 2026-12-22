@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'ஊடாடும் செயலி',
   mcpAppUnavailable: 'இந்த ஊடாடும் செயலியை ஏற்ற முடியவில்லை.',
   mcpAppLoading: 'ஊடாடும் செயலி ஏற்றப்படுகிறது…',
-  taskListLabel: 'பணிகள்',
   taskListCompletedOfTotal: '{total}-இல் {completed} முடிந்தன',
   taskListStepStartedAnnounce: 'படி தொடங்கியது: {label}',
   taskListStepCompletedAnnounce: 'படி முடிந்தது: {label}',

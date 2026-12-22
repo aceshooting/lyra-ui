@@ -16,8 +16,9 @@ import {
 import type { LyraLiteChart } from './lite-chart.class.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { normalizeHistogramBinCount } from './histogram-bin.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { normalizeHistogramBinCount, type LyraHistogramBinClosure } from './histogram-bin.js';
+export type { LyraHistogramBinClosure } from './histogram-bin.js';
 import { histogramStyles, styles } from './histogram.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
@@ -28,7 +29,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import { binnedBuckets, type LyraHistogramSample, invalidateHistogramBuckets } from './histogram-buckets.js';
 import {
-  derivedHistogramSeries, forwardHistogramLegendRequest, histogramBinActivation, histogramBuiltinFormatters,
+  derivedHistogramSeries, forwardHistogramLegendRequest, HISTOGRAM_BIN_CLOSURE, histogramBinActivation, histogramBuiltinFormatters,
   histogramBuiltinSeries, histogramContentKeys as sharedContentKeys, histogramDistributionKeys,
   histogramDistributionSummary, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
   HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
@@ -105,7 +106,7 @@ export class LyraHistogram extends LyraChart {
   // here (mirrors `LyraChart.styles`) since the inherited `renderDataTable()`
   // relies on it to visually hide the fallback `<table>`/description when
   // `withDataTable` is false.
-  static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles, histogramStyles];
+  static override styles = [LyraElement.styles, chartTokens, chartSurfaceStyles, styles, srOnly, bidiStyles, histogramStyles];
 
   /** Chart type. Locked to `bar`; attribute and property writes are ignored. */
   override type = 'bar' as const;
@@ -114,10 +115,24 @@ export class LyraHistogram extends LyraChart {
   @property({ converter: { fromAttribute: (value) => (value?.trim() ? normalizeHistogramBinCount(value) : 10) } })
   bins = 10;
   /** Fixed boundaries for values or categorized samples. Supply 2–1,001 strictly increasing
-   * finite numbers. Each bin includes its lower edge and the last bin also includes its upper
-   * edge. Outliers are omitted; empty bins are retained. Invalid edges show an unavailable
-   * state. Null uses automatic bins. An explicit distribution takes precedence. */
+   * numbers; `-Infinity` is allowed as the first boundary and `Infinity` as the last when at
+   * least one finite boundary is present. Closure follows `binClosure`. Outliers outside finite
+   * boundaries are omitted unless `withTailBins` is set; empty bins are retained. Invalid edges
+   * show an unavailable state. Null uses automatic bins. An explicit distribution takes precedence. */
   @property({ attribute: false }) binEdges: readonly number[] | null = null;
+  /** Which boundary each interior bin includes: `'left'` uses `[lo, hi)` (last bin inclusive);
+   * `'right'` uses `(lo, hi]` (first bin inclusive). Defaults to `'left'`. */
+  @property({ attribute: 'bin-closure', reflect: true, converter: HISTOGRAM_BIN_CLOSURE })
+  get binClosure(): LyraHistogramBinClosure { return this._binClosure; }
+  set binClosure(value: LyraHistogramBinClosure) {
+    const old = this._binClosure;
+    this._binClosure = HISTOGRAM_BIN_CLOSURE.normalizeReflected(this, 'bin-closure', value);
+    this.requestUpdate('binClosure', old);
+  }
+  private _binClosure: LyraHistogramBinClosure = 'left';
+  /** Render out-of-range observations (`belowCount`/`aboveCount` on a distribution, or raw values
+   * outside finite `binEdges`) as open-ended underflow/overflow bars when non-zero. */
+  @property({ type: Boolean, attribute: 'with-tail-bins', reflect: true }) withTailBins = false;
   /** Optional display labels for automatic, fixed and prepared bins. Receives exact numeric
    * boundaries; only the final upper edge is included. Unset, throwing, non-string or
    * over-budget results use locale-default labels. Counts and numeric bin bounds stay the same. */
@@ -171,6 +186,7 @@ export class LyraHistogram extends LyraChart {
       this.effectiveLocale,
       this.#effectiveSeriesLabel(),
       this.binLabelFormatter,
+      this.withTailBins,
     );
   }
 
@@ -184,7 +200,7 @@ export class LyraHistogram extends LyraChart {
 
   protected override willUpdate(changed: PropertyValues): void {
     const label = this.#effectiveSeriesLabel();
-    if (this.distributionCache.syncContext(this.effectiveLocale, label) && this._distribution != null) {
+    if (this.distributionCache.syncContext(this.effectiveLocale, label, this.withTailBins) && this._distribution != null) {
       super.requestUpdate('preparedData', undefined);
     }
     if (this.usesChartJs) {
@@ -413,7 +429,7 @@ export class LyraHistogram extends LyraChart {
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
     if ((name === 'values' && !this.sampleAppender?.committing) || name === 'distribution' || name === 'samples' ||
       (name === undefined && this._distribution != null)) this.cancelSampleBatches();
-    if (name === 'samples' || name === 'binEdges' || name === 'bins' && this.samples != null) super.requestUpdate('preparedData', undefined);
+    if (name === 'samples' || name === 'binEdges' || name === 'binClosure' || name === 'withTailBins' || name === 'bins' && this.samples != null) super.requestUpdate('preparedData', undefined);
     if (name === undefined || histogramDistributionKeys.has(name)) {
       this.distributionCache?.invalidate();
       invalidateHistogramBuckets(this);

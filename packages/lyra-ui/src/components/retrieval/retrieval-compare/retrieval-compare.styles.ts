@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -163,4 +164,5 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     margin-block: var(--lr-space-xs);
   }
+  ${forcedColorsInteractiveOutline("[part~='chunk']:not([part~='chunk-selected'])")}
 `;

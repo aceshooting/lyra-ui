@@ -175,3 +175,45 @@ it('names unlabeled slices and drops a queued legend focus when their data disap
   await waitUntil(() => root.activeElement === slices(chart)[1]);
   expect(slices(chart)[1]!.getAttribute('tabindex')).to.equal('0');
 });
+
+it('supports formatter, legendText, part="legend-text", and legend-display in polar legends', async () => {
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart
+    type="doughnut"
+    locale="en-US"
+    with-legend
+    .labels=${['Alpha', 'Beta']}
+    .datasets=${[{ label: 'Share', data: [25, 75] }]}
+  ></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  await waitUntil(() => slices(chart).length === 2);
+  const details = () => [...root.querySelectorAll('[part="legend-text"]')].map((n) => n.textContent?.trim());
+
+  expect(details()).to.deep.equal([]);
+
+  chart.legendDisplay = 'percentage';
+  await chart.updateComplete;
+  expect(details()).to.deep.equal(['25%', '75%']);
+
+  chart.legendDisplay = 'value-percentage';
+  await chart.updateComplete;
+  expect(details()).to.deep.equal(['25 (25%)', '75 (75%)']);
+
+  chart.legendDisplay = 'value';
+  chart.legendText = (label, idx) => `${label}#${idx}`;
+  await chart.updateComplete;
+  expect(details()).to.deep.equal(['Alpha#0', 'Beta#1']);
+
+  const seen: Array<{ surface: string; percentage?: number; index?: number }> = [];
+  chart.formatter = (ctx) => {
+    seen.push({ surface: ctx.surface, percentage: ctx.percentage, index: ctx.index });
+    return `${ctx.value} pts`;
+  };
+  await chart.updateComplete;
+  expect(details()).to.deep.equal(['25 pts', '75 pts']);
+  const legendCalls = seen.filter((c) => c.surface === 'legend');
+  expect(legendCalls.map((c) => c.percentage)).to.deep.equal([0.25, 0.75]);
+
+  chart.legendDisplay = 'label';
+  await chart.updateComplete;
+  expect(details()).to.deep.equal([]);
+});

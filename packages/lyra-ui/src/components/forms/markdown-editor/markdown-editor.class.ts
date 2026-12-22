@@ -20,10 +20,10 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
-import type { LyraLabelDisplay } from '../../../internal/variants.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
 import type { LyraSelectionDirection, LyraTextWrap } from '../../../internal/shared-unions.js';
-import { autocorrectConverter, blankNumberConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
 import { relayNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -53,6 +53,8 @@ export type { LyraMarkdownEditorAction } from './markdown-editor-format.js';
 export type LyraMarkdownEditorMode = 'write' | 'preview' | 'split';
 
 const MODES: readonly LyraMarkdownEditorMode[] = ['write', 'preview', 'split'];
+const MODE_CONVERTER = literalSetConverter<LyraMarkdownEditorMode>(MODES, 'write');
+const RESIZE_CONVERTER = literalSetConverter<LyraTextResize>(['none', 'vertical', 'horizontal', 'both', 'auto'], 'vertical');
 
 /** Selection snapshot carried by `lr-selection-change`. */
 export interface LyraMarkdownEditorSelectionDetail {
@@ -296,9 +298,9 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   @property({ converter: blankNumberConverter(6), useDefault: true }) rows = 6;
   /** Native CSS `resize` of the source (`'none'`, `'vertical'`, `'horizontal'`, `'both'`), or
    *  `'auto'` to grow with the value. An invalid value falls back to `'vertical'`. */
-  @property({ reflect: true, useDefault: true }) resize: LyraTextResize = 'vertical';
+  @property({ reflect: true, useDefault: true, converter: RESIZE_CONVERTER }) resize: LyraTextResize = 'vertical';
   /** Which surfaces are shown. An unknown value renders as `'write'`. */
-  @property({ reflect: true, useDefault: true }) mode: LyraMarkdownEditorMode = 'write';
+  @property({ reflect: true, useDefault: true, converter: MODE_CONVERTER }) mode: LyraMarkdownEditorMode = 'write';
   /** Space-separated toolbar actions in display order. Unknown tokens are ignored and duplicates
    *  keep their first position; an empty list hides the formatting buttons. */
   @property({ useDefault: true }) actions = 'heading bold italic code link quote bulleted-list numbered-list';
@@ -327,7 +329,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
   @property() label = '';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
-  @property({ attribute: 'label-display', reflect: true, useDefault: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
+  labelDisplay: LyraLabelDisplay = 'visible';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
@@ -590,7 +593,13 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     // Computed from the properties alone: the textarea's own length flags trail its attributes by a
     // render, and only ever restate these same code-unit limits.
     const length = lengthValidityFlags(this.value, this.minlength, this.maxlength);
-    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
+    this[SET_ANCHORED_VALIDITY](
+      length ?? {},
+      length
+        ? () => lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
+            this.localize(key, fallback, values))
+        : '',
+    );
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

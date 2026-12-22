@@ -9,37 +9,48 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
-import { composedContains } from '../../../internal/composed-tree.js';
-import {
-  getDateTimeFormat,
-  getListFormat,
-} from '../../../internal/intl-cache.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { parseIsoDate, utcDate } from '../../../internal/calendar-date.js';
-import { bdi } from '../../../internal/bidi.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { styles } from './filter-bar.styles.js';
 import {
-  MAX_FILTER_COLLECTION_ENTRIES,
   EMPTY_FILTERS,
   snapshotFilterDefinitions,
   snapshotFilterFieldValue,
 } from './filter-bar-snapshot.js';
+import {
+  cloneFilterValue,
+  computeResetValue,
+  defineFilterValueEntry,
+  EMPTY_VALUE,
+  filterValueEqualsDefault,
+  formatFilterDisplayValue,
+  isChoiceDefinition,
+  isFilterValueEmpty,
+  isUsableCustomControl,
+  normalizeFilterValue,
+  ownFieldValue,
+  sameFieldValue,
+  valueForFilter,
+  type LyraFilterBarControlDefinition,
+} from './filter-bar-value.js';
+import {
+  focusStaysInside,
+  renderActiveFilterChipContent,
+  renderCheckboxMenu as renderCheckboxMenuControl,
+  renderFilterControl,
+  SAFE_FILTER_ID_PART,
+  type FilterBarControlHost,
+} from './filter-bar-controls.js';
 import type {
-  LyraFilterBarOption,
   LyraFilterBarFieldValue,
-  LyraFilterBarCustomControlContext,
   LyraFilterBarActiveFiltersDisplay,
-  LyraFilterBarSelectDefinition,
   LyraFilterBarCheckboxMenuDefinition,
-  LyraFilterBarComboboxDefinition,
   LyraFilterBarTextDefinition,
   LyraFilterBarCustomDefinition,
-  LyraFilterBarChipDefinition,
   LyraFilterBarFilterDefinition,
   LyraFilterBarValue,
   LyraFilterBarValueFor,
@@ -50,7 +61,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_filterBarActiveFilters, LYRA_DEFAULT_filterBarReset } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_retrievalFilterChipLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -110,263 +121,6 @@ const CONTAINED_CONTROL_EVENTS = [
   'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-option-change',
   'lr-select', 'lr-menu-item-change-request', 'lr-chip-toggle-request', 'lr-chip-change', 'lr-overflow-toggle',
 ];
-const EMPTY_VALUE: LyraFilterBarValue = Object.freeze({});
-// Reuse the empty quick-range array to avoid dirty-checking it on every render.
-const EMPTY_DATE_PRESETS: readonly LyraDateRangePreset[] = Object.freeze([]);
-const EMPTY_OPTIONS: readonly LyraFilterBarOption[] = Object.freeze([]);
-/** First-wins value-to-label lookups, one per admitted (frozen) options array. */
-const OPTION_LABELS = new WeakMap<readonly LyraFilterBarOption[], ReadonlyMap<string, string>>();
-
-function optionLabelMap(options: readonly LyraFilterBarOption[]): ReadonlyMap<string, string> {
-  let labels = OPTION_LABELS.get(options);
-  if (!labels) {
-    const built = new Map<string, string>();
-    for (const option of options) {
-      const optionValue = option.value;
-      if (!built.has(optionValue)) built.set(optionValue, option.label);
-    }
-    labels = built;
-    OPTION_LABELS.set(options, labels);
-  }
-  return labels;
-}
-
-/** A custom definition is admitted only with a callable renderer and an adapter that can turn its
- *  control's event into a value; the adapter's optional hooks are checked where they are called. */
-function isUsableCustomControl(custom: unknown): boolean {
-  if (typeof custom !== 'object' || custom === null) return false;
-  const { adapter, render } = custom as { adapter?: unknown; render?: unknown };
-  return typeof render === 'function' &&
-    typeof adapter === 'object' && adapter !== null &&
-    typeof (adapter as { valueFromEvent?: unknown }).valueFromEvent === 'function';
-}
-
-/** Whether a focusout only moved focus between two parts of the same composed control -- a checkbox
- *  menu's trigger and its own items -- which neither leaves the field nor marks it touched. */
-function focusStaysInside(event: Event): boolean {
-  const field = event.currentTarget as Partial<Element> | null;
-  const next = (event as FocusEvent).relatedTarget as Partial<Element> | null;
-  return field?.nodeType === 1 && next?.nodeType === 1 &&
-    composedContains(field as Element, next as Element);
-}
-
-const SELECT_EXPORT_PARTS = [
-  'form-control-label: filter-control-label',
-  'trigger: filter-control-field',
-  'display-input: filter-control-input',
-  'start: filter-control-start',
-  'end: filter-control-end',
-  'listbox: filter-control-listbox',
-  'option: filter-control-option',
-  'clear-button: filter-control-clear-button',
-  'expand-icon: filter-control-expand-icon',
-  'error: filter-control-error',
-  'hint: filter-control-hint',
-].join(', ');
-
-/** `tag__remove-button`/`tag__remove-button__base` reach a selected tag's own remove button and
- * its inner icon wrapper -- the same reach a standalone `<lr-combobox>`/`<lr-select>` consumer
- * already has, now available from `<lr-filter-bar>` too. The alias targets follow this scheme's
- * own hyphenated convention (`filter-control-tag-remove-button`(`-base`)) rather than carrying the
- * source part's double-underscore compatibility spelling through verbatim, matching every other
- * entry here (`combobox-input` -> `filter-control-input`, not a mechanical rename). Without these
- * a consumer re-skinning filter tags as pills gets a pill with an unstyleable default remove
- * target inside it. */
-const COMBOBOX_EXPORT_PARTS = [
-  'form-control-label: filter-control-label',
-  'combobox: filter-control-field',
-  'combobox-input: filter-control-input',
-  'start: filter-control-start',
-  'end: filter-control-end',
-  'listbox: filter-control-listbox',
-  'option: filter-control-option',
-  'tags: filter-control-tags',
-  'tag: filter-control-tag',
-  'tag-overflow: filter-control-tag-overflow',
-  'tag-label: filter-control-tag-label',
-  'tag__remove-button: filter-control-tag-remove-button',
-  'tag__remove-button__base: filter-control-tag-remove-button-base',
-  'clear-button: filter-control-clear-button',
-  'expand-icon: filter-control-expand-icon',
-  'error: filter-control-error',
-  'hint: filter-control-hint',
-].join(', ');
-
-const INPUT_EXPORT_PARTS = [
-  'form-control-label: filter-control-label',
-  'input-wrapper: filter-control-field',
-  'input: filter-control-input',
-  'start: filter-control-start',
-  'end: filter-control-end',
-  'clear-button: filter-control-clear-button',
-  'error: filter-control-error',
-  'hint: filter-control-hint',
-].join(', ');
-
-const CHECKBOX_MENU_EXPORT_PARTS = [
-  // Expose the dropdown popup under the same options-surface part as select and combobox.
-  'base: filter-control-listbox',
-].join(', ');
-
-/** The `'checkbox-menu'` trigger's forwarded parts. `part="filter-control-field"` written on the
- * `<lr-button>` HOST would be silently inert: that host is `display: inline-block` and paints
- * nothing -- the border, background and radius all live on its internal `[part~='base']`. So a
- * consumer's `lr-filter-bar::part(filter-control-field) { border-color: … }`, which works for
- * every other filter type (a select's `trigger`, an input's/date's `input-wrapper`), would do
- * nothing at all here. Forwarding `base` puts the name on the element that actually draws the
- * field frame. `start` is forwarded for the same reason every other type forwards its own:
- * `'checkbox-menu'` accepts a definition `icon`, and lr-button's adornment wrapper is otherwise
- * unreachable across that shadow boundary. lr-button's own `label` wrapper (the flex row this
- * component lays its `filter-control-label`/`filter-control-input` spans out in -- see
- * `filter-bar.styles.ts`'s `.checkbox-menu lr-button::part(label)`) forwards to
- * `filter-control-label-group`, a THIRD, collision-resistant name distinct from either span it
- * contains. `caret` forwards to `filter-control-expand-icon`, the same name every other filter
- * type's own disclosure chevron already uses, so one consumer rule styles all of them. */
-const CHECKBOX_MENU_TRIGGER_EXPORT_PARTS = [
-  'base: filter-control-field',
-  'start: filter-control-start',
-  'label: filter-control-label-group',
-  'caret: filter-control-expand-icon',
-].join(', ');
-
-const DATE_INPUT_EXPORT_PARTS = [
-  'form-control-label: filter-control-label',
-  'input-wrapper: filter-control-field',
-  'input: filter-control-input',
-  'start: filter-control-start',
-  'end: filter-control-end',
-  'clear-button: filter-control-clear-button',
-  'expand-button: filter-control-expand-button',
-  'expand-icon: filter-control-expand-icon',
-  'popup: filter-control-popup',
-  'error: filter-control-error',
-  'hint: filter-control-hint',
-].join(', ');
-
-/** A `part` attribute is a space-separated token list, exactly like `class` -- so a `filterId`
- * containing whitespace could otherwise fabricate an unrelated extra token when concatenated into
- * one (`"x active-filters"` would silently split into `field-x` and a bare `active-filters` token
- * that collides with this component's own real `active-filters` chip-row part). Requiring the
- * whole id to already read as a plain CSS ident -- ASCII letters, digits, `-`, `_`, starting with
- * a letter -- rules out embedded whitespace and every other character that would need escaping to
- * appear in a `::part()` argument, without attempting to escape one in: `DOMTokenList` tokenizes
- * on raw ASCII whitespace, which a backslash escape cannot suppress. An id that fails this check
- * gets no per-filter handle at all: its wrapper carries the bare `'field'` token. Every other wrapper
- * is `field field-<filterId>`, so `::part(field)` matches every field and `::part(field-status)` one. */
-const SAFE_FILTER_ID_PART = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
-
-/** The three built-in types that declare a closed `options` set. They share option validation,
- * `<lr-option>`-style rendering data and the same option-label chip formatting; only the control
- * they compose differs. */
-type LyraFilterBarChoiceDefinition =
-  | LyraFilterBarSelectDefinition
-  | LyraFilterBarComboboxDefinition
-  | LyraFilterBarCheckboxMenuDefinition;
-
-/** Every filter type that actually renders a control. `'chip'` is the one type that renders none,
- *  so excluding it here is what makes `renderControl()` structurally unreachable for a chip
- *  definition instead of relying on a runtime guard -- the `'select'` fallback at the end of that
- *  method would otherwise render an empty `<lr-select>` for it. */
-type LyraFilterBarControlDefinition = Exclude<
-  LyraFilterBarFilterDefinition,
-  LyraFilterBarChipDefinition
->;
-
-function isChoiceDefinition(
-  definition: LyraFilterBarFilterDefinition
-): definition is LyraFilterBarChoiceDefinition {
-  return (
-    definition.type === 'select' ||
-    definition.type === 'combobox' ||
-    definition.type === 'checkbox-menu'
-  );
-}
-
-/** A built-in filter's value counts as active (shown as a chip, counted toward
- * `hasActiveFilters`, satisfying `required`) once it is neither absent, `false`, `''`, nor `[]`. */
-function isBuiltInSet(value: LyraFilterBarFieldValue): boolean {
-  if (value == null) return false;
-  if (typeof value === 'boolean') return value;
-  return Array.isArray(value) ? value.length > 0 : value !== '';
-}
-
-/** Whether `value` equals a filter definition's own declared `defaultValue` -- the equality
- *  `activeFiltersDisplay: 'changed'` filters active entries against. A `readonly string[]` value
- *  (a multi-select `'combobox'`/`'checkbox-menu'`) compares against a `readonly string[]` default
- *  positionally -- same length, same entry at each index -- matching this component's only other
- *  array-equality precedent, `LyraFilterBarCustomControlAdapter.isEmpty`'s own default `clearValue`
- *  comparison, rather than an order-insensitive set comparison this component has never used
- *  anywhere else. Every other pairing (string, boolean, or a mismatched array/non-array pairing)
- *  compares with `Object.is`, which already covers a `'date-range'` filter's value correctly: it is
- *  a single composed `"start/end"` string (see `displayValueFor`), so two of them are either the
- *  same string or they are not -- no date parsing involved. */
-function filterValueEqualsDefault(
-  value: LyraFilterBarFieldValue,
-  defaultValue: LyraFilterBarCheckboxMenuDefinition['defaultValue'],
-): boolean {
-  const valueIsArray = Array.isArray(value);
-  const defaultIsArray = Array.isArray(defaultValue);
-  if (valueIsArray || defaultIsArray) {
-    if (!valueIsArray || !defaultIsArray) return false;
-    return (
-      value.length === defaultValue.length &&
-      value.every((entry, index) => entry === defaultValue[index])
-    );
-  }
-  return Object.is(value, defaultValue);
-}
-
-/** One filter's committed value, never an inherited `Object.prototype` member. */
-function ownFieldValue(record: LyraFilterBarValue, id: string): LyraFilterBarFieldValue {
-  return Object.prototype.hasOwnProperty.call(record, id) ? record[id] : undefined;
-}
-
-/** Whether two committed field values are equal, comparing string arrays entry by entry. Both
- *  sides come from frozen, normalized records, so an own-property read is safe. */
-function sameFieldValue(a: LyraFilterBarFieldValue, b: LyraFilterBarFieldValue): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((entry, index) => entry === b[index]);
-  }
-  return Object.is(a, b);
-}
-
-/** Defines an arbitrary public filter id as an own data property. Assignment cannot be used here:
- * `__proto__` is a valid id and invokes Object.prototype's legacy setter on an ordinary record. */
-function defineFilterValueEntry(
-  record: Record<string, LyraFilterBarFieldValue>,
-  key: string,
-  value: LyraFilterBarFieldValue,
-): void {
-  Object.defineProperty(record, key, {
-    value,
-    enumerable: true,
-    configurable: true,
-    writable: true,
-  });
-}
-
-/** Clones the controlled value at its object and string-array boundaries into a mutable record. */
-function cloneFilterValueRecord(
-  value: LyraFilterBarValue,
-): Record<string, LyraFilterBarFieldValue> {
-  const clone: Record<string, LyraFilterBarFieldValue> = {};
-  const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(value);
-  let retained = 0;
-  for (const key of Reflect.ownKeys(descriptors)) {
-    if (retained >= MAX_FILTER_COLLECTION_ENTRIES) break;
-    const descriptor = descriptors[key as keyof PropertyDescriptorMap];
-    if (typeof key !== 'string' || !descriptor?.enumerable || !('value' in descriptor)) continue;
-    retained += 1;
-    const fieldValue = snapshotFilterFieldValue(descriptor.value);
-    if (fieldValue !== undefined) defineFilterValueEntry(clone, key, fieldValue);
-  }
-  return clone;
-}
-
-/** Clones and freezes the public controlled-value snapshot. */
-function cloneFilterValue(value: LyraFilterBarValue): LyraFilterBarValue {
-  return Object.freeze(cloneFilterValueRecord(value));
-}
 
 /**
  * `<lr-filter-bar>` — a row of dashboard filters, each declared by the host (`filters`) rather
@@ -577,6 +331,7 @@ export class LyraFilterBar<
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     filterBarActiveFilters: LYRA_DEFAULT_filterBarActiveFilters,
     filterBarReset: LYRA_DEFAULT_filterBarReset,
+    retrievalFilterChipLabel: LYRA_DEFAULT_retrievalFilterChipLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -804,46 +559,15 @@ export class LyraFilterBar<
   }
 
   private isEmpty(def: LyraFilterBarFilterDefinition, value: LyraFilterBarFieldValue): boolean {
-    if (def.type === 'chip') {
-      // Validate the callback at use time so malformed chip data can still use the fallback.
-      return typeof def.isEmpty === 'function' ? def.isEmpty(value) : !isBuiltInSet(value);
-    }
-    if (def.type !== 'custom') return !isBuiltInSet(value);
-    const { adapter } = def.custom;
-    if (typeof adapter.isEmpty === 'function') return adapter.isEmpty(value);
-    const clear = adapter.clearValue;
-    if (Array.isArray(value) && Array.isArray(clear)) {
-      return value.length === clear.length && value.every((entry, index) => entry === clear[index]);
-    }
-    return Object.is(value, clear);
+    return isFilterValueEmpty(def, value);
   }
 
   private valueFor(def: LyraFilterBarFilterDefinition): LyraFilterBarFieldValue {
-    return Object.prototype.hasOwnProperty.call(this._value, def.filterId)
-      ? this._value[def.filterId]
-      : def.type === 'custom'
-        ? def.custom.adapter.clearValue
-        : def.type === 'chip'
-          // Pass an absent key to isEmpty as its declared clearValue sentinel.
-          ? def.clearValue
-          : undefined;
+    return valueForFilter(this._value, def);
   }
 
   private normalizeValue(value: LyraFilterBarValue | null | undefined): LyraFilterBarValue {
-    const normalized: Record<string, LyraFilterBarFieldValue> = {};
-    for (const def of this._filters) {
-      let descriptor: PropertyDescriptor | undefined;
-      try {
-        descriptor = Object.getOwnPropertyDescriptor(value ?? {}, def.filterId);
-      } catch {
-        continue;
-      }
-      if (!descriptor || !('value' in descriptor)) continue;
-      const fieldValue = snapshotFilterFieldValue(descriptor.value);
-      if (this.isEmpty(def, fieldValue)) continue;
-      defineFilterValueEntry(normalized, def.filterId, fieldValue);
-    }
-    return Object.freeze(normalized);
+    return normalizeFilterValue(this._filters, value);
   }
 
   /** Whether any filter currently has a value -- including one sitting at its own declared
@@ -935,16 +659,7 @@ export class LyraFilterBar<
   }
 
   private get resetValue(): LyraFilterBarValue {
-    const out: Record<string, LyraFilterBarFieldValue> = {};
-    for (const def of this._filters) {
-      if (def.defaultValue !== undefined && !this.isEmpty(def, def.defaultValue)) {
-        const value = Array.isArray(def.defaultValue)
-          ? Object.freeze([...def.defaultValue])
-          : def.defaultValue;
-        defineFilterValueEntry(out, def.filterId, value);
-      }
-    }
-    return Object.freeze(out);
+    return computeResetValue(this._filters);
   }
 
   private setFilterValue(
@@ -1175,76 +890,7 @@ export class LyraFilterBar<
     def: LyraFilterBarFilterDefinition,
     value: LyraFilterBarFieldValue
   ): string {
-    if (def.type === 'custom') {
-      const adapter = def.custom?.adapter;
-      const formatted = typeof adapter?.formatValue === 'function'
-        ? adapter.formatValue(value, this.effectiveLocale)
-        : undefined;
-      if (formatted !== undefined) return formatted;
-      if (Array.isArray(value)) {
-        return getListFormat(this.effectiveLocale, {
-          style: 'long',
-          type: 'conjunction',
-        }).format(value);
-      }
-      return value === undefined ? '' : String(value);
-    }
-    if (def.type === 'chip') {
-      // Chip data may contain arbitrary slashes, so bypass
-      // date formatting and match the custom adapter fallback.
-      const formatted =
-        typeof def.formatValue === 'function'
-          ? def.formatValue(value, this.effectiveLocale)
-          : undefined;
-      if (formatted !== undefined) return formatted;
-      if (Array.isArray(value)) {
-        return getListFormat(this.effectiveLocale, {
-          style: 'long',
-          type: 'conjunction',
-        }).format(value);
-      }
-      return value === undefined ? '' : String(value);
-    }
-    if (isChoiceDefinition(def)) {
-      const values = Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === 'string')
-        : typeof value === 'string'
-        ? [value]
-        : [];
-      const optionLabels = values.length > 0 ? optionLabelMap(def.options ?? EMPTY_OPTIONS) : undefined;
-      const labels = values.map((v) => optionLabels?.get(v) ?? v);
-      return labels.length > 1
-        ? getListFormat(this.effectiveLocale, {
-            style: 'long',
-            type: 'conjunction',
-          }).format(labels)
-        : labels[0] ?? '';
-    }
-    if (def.type === 'text') {
-      // Preserve free-text slashes verbatim, bypassing date formatting.
-      return typeof value === 'string' ? value : '';
-    }
-    if (typeof value !== 'string') return '';
-    const formatter = getDateTimeFormat(this.effectiveLocale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    });
-    const parseIso = (input: string): Date | undefined => {
-      const parts = parseIsoDate(input);
-      return parts ? utcDate(parts.y, parts.m - 1, parts.d) : undefined;
-    };
-    const segments = value.split('/');
-    if (
-      (def.type === 'date' && segments.length !== 1) ||
-      (def.type === 'date-range' && segments.length !== 2)
-    ) return value;
-    const [startText, endText] = segments;
-    const start = parseIso(startText ?? '');
-    const end = endText === undefined ? undefined : parseIso(endText);
-    if (!start || (endText !== undefined && (!end || end.getTime() < start.getTime()))) return value;
-    return end ? formatter.formatRange(start, end) : formatter.format(start);
+    return formatFilterDisplayValue(def, value, this.effectiveLocale);
   }
 
   /** The filters `render()`'s chip row shows -- every non-empty filter under `'all'` (the
@@ -1476,76 +1122,6 @@ export class LyraFilterBar<
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
-  /** Optional decorative leading visual, rendered into a composed control's own leading slot as
-   *  inert, aria-hidden chrome so it can neither take focus nor join that control's accessible
-   *  name. Shared by `<lr-option>`'s own `icon` (select/combobox rows), a built-in filter
-   *  definition's own `icon` (the composed field itself), and the `'checkbox-menu'` rows -- whose
-   *  composed `<lr-dropdown-item>` names its leading slot `icon` rather than `start`, which is why
-   *  the slot name is a parameter instead of a constant. */
-  private renderStartAdornment(
-    icon: unknown,
-    slotName = 'start'
-  ): TemplateResult | typeof nothing {
-    return icon === undefined || icon === null
-      ? nothing
-      : html`<span slot=${slotName} aria-hidden="true" inert>${icon}</span>`;
-  }
-
-  /** One `<lr-option>`, shared by the select and combobox branches so an option's optional `icon`
-   *  reaches both and `searchText` reaches the one control that reads it (`<lr-combobox>`; see
-   *  `LyraFilterBarOption.searchText`). */
-  private renderOption(option: LyraFilterBarOption): TemplateResult {
-    return html`<lr-option
-      value=${option.value}
-      search-text=${option.searchText ?? nothing}
-      ?disabled=${option.disabled === true}
-      >${this.renderStartAdornment(option.icon)}${option.label}</lr-option
-    >`;
-  }
-
-  /** The label/placeholder/accessible-name triple one composed control receives, resolved from
-   *  `labelVisibility`. Hiding the label routes it to the control's own `aria-label` (which every
-   *  composed control here honours over its computed internal name) and, when the definition
-   *  declares no `placeholder` of its own, also uses it as the placeholder -- so the field still
-   *  reads as itself once the stacked label is gone.
-   *
-   *  `'auto'` deliberately resolves to the SAME triple as `'visible'`, not to the hidden branch.
-   *  Under `'auto'` the visible label element still exists at every width -- the narrow state only
-   *  clips it visually (see `labelAutoAttribute()`) -- so routing the name onto the control as well
-   *  would name a wide-allocation field twice, and a *narrow* one twice over too, since the clipped
-   *  label is still in the accessibility tree. Anything other than `'hidden'` (including a foreign
-   *  value) therefore keeps the visible routing, matching `activeFiltersDisplay`'s own
-   *  foreign-value handling. */
-  private labelRouting(def: Pick<LyraFilterBarCheckboxMenuDefinition, 'label' | 'placeholder' | 'labelVisibility'>): {
-    readonly label: string;
-    readonly placeholder: string;
-    readonly accessibleLabel: string | typeof nothing;
-  } {
-    const hidden = def.labelVisibility === 'hidden';
-    return {
-      label: hidden ? '' : def.label,
-      placeholder: def.placeholder || (hidden ? def.label : ''),
-      accessibleLabel: hidden ? def.label : nothing,
-    };
-  }
-
-  /** Marks a filter's rendered control as label-auto for `filter-bar.styles.ts`'s container query,
-   *  which is what actually clips the label below the threshold. An attribute rather than a class
-   *  because the same hook has to be readable from a rule reaching into the composed control's own
-   *  shadow root -- `[data-label-auto]::part(form-control-label)` -- where a class on the host
-   *  would work equally well but an attribute matches this component's existing `data-filter-id`
-   *  marker. Absent for every other `labelVisibility`, so an unset filter carries no extra attribute. */
-  private labelAutoAttribute(def: Pick<LyraFilterBarCheckboxMenuDefinition, 'labelVisibility'>): boolean {
-    return def.labelVisibility === 'auto';
-  }
-
-  /** A `'checkbox-menu'` row was activated. The composed `<lr-dropdown-item>` fires this
-   *  cancelable event with its *proposed* next `checked` state and commits that state itself
-   *  unless the event is prevented -- so this handler always prevents it and derives the next
-   *  `string[]` from the bar's own value instead. Without that, the row would self-toggle and the
-   *  `?checked=` binding's dirty check would see no change on the next render, permanently
-   *  desynchronizing a rejected toggle (a `disabled` bar, a removed filter) from the rendered
-   *  checkmark. */
   private onCheckboxMenuToggle(
     def: LyraFilterBarCheckboxMenuDefinition,
     event: Event
@@ -1566,303 +1142,38 @@ export class LyraFilterBar<
     this.setFilterValue(def.filterId, Object.freeze(next));
   }
 
-  /** The `'checkbox-menu'` branch: `<lr-dropdown>` plus one `<lr-dropdown-item type="checkbox">`
-   *  per option. The menu deliberately stays open across toggles (`stay-open-on-select`), which is
-   *  the whole interaction difference from a combobox. Unlike every other built-in branch the
-   *  composed control brings no label/error chrome of its own, so this renders the only copy of
-   *  each: the label as the trigger's own text (visually hidden, never removed, when
-   *  `labelVisibility` is `'hidden'`), and the revealed required error both as a visible,
-   *  `aria-hidden` line under the field and as a screen-reader-only run inside the trigger -- an
-   *  idref cannot reach the trigger's own internal button across that shadow boundary, so joining
-   *  the button's accessible name is the only way the error reaches assistive tech.
-   *
-   *  The label and the selection summary are two separate runs slotted into ONE `<lr-button>`
-   *  label wrapper. lr-button's own `gap` sits between its start/label/end wrappers, not inside the
-   *  label, so left alone the two runs concatenate ("TeamsCore and Design"); `filter-bar.styles.ts`
-   *  lays that wrapper out as a flex row with its own gap instead. Under
-   *  `labelVisibility: 'hidden'` with no declared `placeholder`, `labelRouting()` deliberately
-   *  falls back to the label itself as the summary so the trigger still reads as itself once the
-   *  stacked label is gone -- and the screen-reader-only label run is then dropped, because
-   *  emitting both would name the button twice ("Teams Teams").
-   *
-   *  Two affordances every other built-in type inherits from its composed control are deliberately
-   *  absent here, for mechanical reasons rather than editorial ones:
-   *
-   *  - **No `aria-invalid` on the trigger.** `<lr-button>` forwards exactly eight host ARIA
-   *    attributes onto the internal element that owns the button role (`aria-label`,
-   *    `aria-haspopup`, `aria-keyshortcuts`, `aria-expanded`, `aria-pressed`, `aria-current`,
-   *    `aria-controls`, `aria-describedby`);
-   *    `aria-invalid` is not one of them, so writing it here would leave it on a role-less
-   *    `display: inline-block` host where no assistive technology would ever read it. A
-   *    silently-inert ARIA attribute is worse than none, and the revealed error already reaches
-   *    assistive tech through the trigger's accessible name.
-   *  - **No required marker.** `formControlRequiredMarker` (`internal/form-control.styles.ts`)
-   *    carries the library's only two marker shapes -- `:host([required])
-   *    [part~='form-control-label']` and `[part='field'][data-required] [part='label']` -- and
-   *    neither matches this structure: the host is not the required field, and this trigger's label
-   *    part is `filter-control-label`. Re-typing the `::after` locally is precisely what that
-   *    shared sheet exists to prevent, and renaming the span to `label`/`form-control-label` to fit
-   *    would mint a permanent public part name on `<lr-filter-bar>` for a styling side effect.
-   *  - **No stacked label above the field.** Every other built-in type's stacked label is rendered
-   *    by the COMPOSED control itself (its own `form-control-label`, fed by this component's
-   *    `.label=` binding) -- there is no shared "stacked label" template inside `<lr-filter-bar>`
-   *    for this branch to opt into without inventing one. `labelVisibility` therefore keeps its
-   *    existing, narrower meaning here (whether the label baked into the trigger's own text is
-   *    visible or screen-reader-only), not "stacked vs. inline".
-   *
-   *  The trigger DOES get the same `with-caret` disclosure chevron a `'select'`'s own trigger
-   *  shows, both because a menu button with no expand indicator otherwise reads as a
-   *  call-to-action rather than a field, and because `<lr-button>`'s own `with-caret` layout (the
-   *  label grows to fill the stretched button, pinning the caret to the trailing edge -- see
-   *  `button.class.ts`) is what left-aligns this trigger's content instead of centring it: no new
-   *  layout of this component's own is involved. `label`/`caret` are forwarded from the composed
-   *  `<lr-button>` under collision-resistant `filter-control-*` names -- `filter-control-label` and
-   *  `filter-control-input` already name this component's OWN two spans rendered inside that label
-   *  wrapper, so the wrapper itself needs a third, distinct name
-   *  (`filter-control-label-group`) rather than colliding with either; the caret reuses
-   *  `filter-control-expand-icon`, the same name a select/combobox/date-input's own disclosure
-   *  chevron already forwards to, so one consumer rule styles every filter type's chevron. */
-  private renderCheckboxMenu(
-    def: LyraFilterBarCheckboxMenuDefinition,
+  /** @internal */
+  protected renderCheckboxMenu(
+    definition: LyraFilterBarCheckboxMenuDefinition,
     value: LyraFilterBarFieldValue,
-    errorText: string,
-    precomputedDisplay?: string
+    error: string,
   ): TemplateResult {
-    const selected = Array.isArray(value)
-      ? value.filter((entry): entry is string => typeof entry === 'string')
-      : [];
-    const selectedValues = new Set(selected);
-    const size = def.size ?? 'm';
-    const routing = this.labelRouting(def);
-    const summary = selected.length > 0
-      ? precomputedDisplay ?? this.displayValueFor(def, value)
-      : routing.placeholder;
-    // Emit a screen-reader label only if the summary lacks it to avoid duplicate names.
-    const showLabel = def.labelVisibility !== 'hidden' || summary !== def.label;
-    return html`<div
-      part="filter-control"
-      class="checkbox-menu"
-      ?data-label-auto=${this.labelAutoAttribute(def)}
-    ><lr-dropdown without-arrow
-        exportparts=${CHECKBOX_MENU_EXPORT_PARTS}
-        data-filter-id=${def.filterId}
-        aria-label=${def.label}
-        stay-open-on-select
-        .size=${size}
-        ?disabled=${this.disabled}
-        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
-      ><lr-button
-          slot="trigger"
-          exportparts=${CHECKBOX_MENU_TRIGGER_EXPORT_PARTS}
-          appearance="outlined"
-          with-caret
-          .size=${size}
-          ?disabled=${this.disabled}
-          >${this.renderStartAdornment(def.icon)}${showLabel
-            ? html`<span
-                part="filter-control-label"
-                class=${def.labelVisibility === 'hidden' ? 'sr-only' : ''}
-                >${def.label}</span
-              >`
-            : nothing}${summary
-            ? html`<span part="filter-control-input">${summary}</span>`
-            : nothing}${errorText
-            ? html`<span class="sr-only">${errorText}</span>`
-            : nothing}</lr-button
-        >${def.options.map(
-          (option) => html`<lr-dropdown-item
-            part="filter-control-option"
-            type="checkbox"
-            value=${option.value}
-            ?checked=${selectedValues.has(option.value)}
-            ?disabled=${option.disabled === true}
-            @lr-menu-item-change-request=${(event: Event) => this.onCheckboxMenuToggle(def, event)}
-            >${this.renderStartAdornment(option.icon, 'icon')}${option.label}</lr-dropdown-item
-          >`
-        )}</lr-dropdown
-      >${errorText
-        ? html`<span part="filter-control-error" aria-hidden="true">${errorText}</span>`
-        : nothing}</div>`;
+    return renderCheckboxMenuControl(this.createControlHost(), definition, value, error);
   }
 
-  private renderControl(
-    def: LyraFilterBarControlDefinition,
-    precomputedDisplay?: string
-  ): TemplateResult {
-    const value = this.valueFor(def);
-    const missing = Boolean(def.required) && this.isEmpty(def, value);
-    const errorText =
-      this.touchedFilters.has(def.filterId) && missing
-        ? this.localize('fieldRequired')
-        : '';
-    const onChange = (e: Event) => this.onControlChange(def, e);
-    const onFocusout = (e: Event) => {
-      if (!focusStaysInside(e)) this.markTouched(def.filterId);
+  private createControlHost(): FilterBarControlHost {
+    const bar = this;
+    return {
+      get strings() { return bar.strings; },
+      get disabled() { return bar.disabled; },
+      get effectiveLocale() { return bar.effectiveLocale; },
+      get touchedFilters() { return bar.touchedFilters; },
+      get schemaGeneration() { return bar.schemaGeneration; },
+      get schemaSignal() { return bar.schemaSignal; },
+      hasFilterDefinition: (def) => bar._filters.includes(def),
+      valueFor: (def) => bar.valueFor(def),
+      renderedValue: (id, committed) => bar.renderedValue(id, committed),
+      localizeFieldRequired: () => bar.localize('fieldRequired'),
+      markTouched: (id) => bar.markTouched(id),
+      onFieldFocusout: (id, event) => bar.onFieldFocusout(id, event),
+      onControlChange: (def, e) => bar.onControlChange(def, e),
+      onCustomControlChange: (def, generation, e) => bar.onCustomControlChange(def, generation, e),
+      setCustomContextValue: (def, generation, value, supersedePending) =>
+        bar.setCustomContextValue(def, generation, value, supersedePending),
+      onTextInput: (def, e) => bar.onTextInput(def, e),
+      flushDebounce: (id) => bar.flushDebounce(id),
+      onCheckboxMenuToggle: (def, event) => bar.onCheckboxMenuToggle(def, event),
     };
-
-    if (def.type === 'custom') {
-      const custom = def.custom;
-      const generation = this.schemaGeneration;
-      const signal = this.schemaSignal;
-      const onCustomValueChange = (e: Event) => this.onCustomControlChange(def, generation, e);
-      // Render the pending value so controlled custom
-      // controls retain drafts across unrelated updates.
-      const effectiveValue = this.renderedValue(def.filterId, value);
-      const context: LyraFilterBarCustomControlContext = {
-        filterId: def.filterId,
-        label: def.label,
-        definition: def,
-        value: effectiveValue,
-        disabled: this.disabled,
-        required: Boolean(def.required),
-        errorText,
-        signal,
-        generation,
-        setValue: (next) => this.setCustomContextValue(def, generation, next, true),
-        onValueChange: onCustomValueChange,
-        onInput: onCustomValueChange,
-        onChange: onCustomValueChange,
-        onFocusout: () => {
-          if (
-            generation === this.schemaGeneration &&
-            !signal.aborted &&
-            this._filters.includes(def)
-          ) this.onFieldFocusout(def.filterId);
-        },
-      };
-      return html`<div
-        part="filter-control"
-        data-filter-id=${def.filterId}
-      >${custom.render(context)}</div>`;
-    }
-
-    if (def.type === 'checkbox-menu') return this.renderCheckboxMenu(def, value, errorText, precomputedDisplay);
-
-    const routing = this.labelRouting(def);
-
-    if (def.type === 'combobox') {
-      const multiple = Boolean(def.multiple);
-      // Render the pending selection so unrelated updates
-      // preserve the draft in this controlled binding.
-      const effectiveValue = this.renderedValue(def.filterId, value);
-      // Bind undefined for an unset single combobox. An empty string
-      // is a committed unmatched value and suppresses the placeholder.
-      const comboValue = multiple
-        ? Array.isArray(effectiveValue)
-          ? effectiveValue
-          : []
-        : typeof effectiveValue === 'string'
-        ? effectiveValue
-        : undefined;
-      // `syncControlledPickers()` re-asserts this binding after a rejected or discarded edit.
-      return html`<lr-combobox
-        .strings=${this.strings}
-        part="filter-control"
-        exportparts=${COMBOBOX_EXPORT_PARTS}
-        data-filter-id=${def.filterId}
-        ?data-label-auto=${this.labelAutoAttribute(def)}
-        .label=${routing.label}
-        aria-label=${routing.accessibleLabel}
-        placeholder=${routing.placeholder}
-        ?multiple=${multiple}
-        ?required=${Boolean(def.required)}
-        ?clearable=${Boolean(def.clearable)}
-        .size=${def.size ?? 'm'}
-        .emptyText=${def.emptyText}
-        .errorText=${errorText}
-        .value=${comboValue}
-        ?disabled=${this.disabled}
-        @change=${onChange}
-        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
-        >${this.renderStartAdornment(def.icon)}${(def.options ?? []).map((o) => this.renderOption(o))}</lr-combobox
-      >`;
-    }
-
-    if (def.type === 'text') {
-      // Leave the text value unbound and synchronize via syncTextControls() to preserve the caret
-      // and drafts. Listen to lr-input/lr-change once because native-style input can bubble twice.
-      // Stop typed child events so they cannot escape with a scalar detail in place of the
-      // aggregate value. Native-style events still propagate.
-      return html`<lr-input
-        .strings=${this.strings}
-        part="filter-control"
-        exportparts=${INPUT_EXPORT_PARTS}
-        data-filter-id=${def.filterId}
-        ?data-label-auto=${this.labelAutoAttribute(def)}
-        type=${def.inputType ?? 'text'}
-        .label=${routing.label}
-        aria-label=${routing.accessibleLabel}
-        placeholder=${routing.placeholder}
-        ?required=${Boolean(def.required)}
-        ?clearable=${Boolean(def.clearable)}
-        .size=${def.size ?? 'm'}
-        .errorText=${errorText}
-        ?disabled=${this.disabled}
-        @lr-input=${(e: Event) => {
-          e.stopPropagation();
-          this.onTextInput(def, e);
-        }}
-        @lr-change=${(e: Event) => {
-          e.stopPropagation();
-          this.flushDebounce(def.filterId);
-        }}
-        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
-        >${this.renderStartAdornment(def.icon)}</lr-input
-      >`;
-    }
-
-    if (def.type === 'date' || def.type === 'date-range') {
-      return html`<lr-date-input
-        .strings=${this.strings}
-        part="filter-control"
-        exportparts=${DATE_INPUT_EXPORT_PARTS}
-        data-filter-id=${def.filterId}
-        ?data-label-auto=${this.labelAutoAttribute(def)}
-        .label=${routing.label}
-        aria-label=${routing.accessibleLabel}
-        placeholder=${routing.placeholder}
-        .mode=${def.type === 'date-range' ? 'range' : 'single'}
-        .min=${def.min || ''}
-        .max=${def.max || ''}
-        ?with-clear=${Boolean(def.clearable)}
-        .size=${def.size ?? 'm'}
-        .presets=${def.type === 'date-range'
-          ? def.presets ?? EMPTY_DATE_PRESETS
-          : EMPTY_DATE_PRESETS}
-        ?required=${Boolean(def.required)}
-        .errorText=${errorText}
-        .value=${typeof value === 'string' ? value : ''}
-        ?disabled=${this.disabled}
-        @change=${onChange}
-        @focusout=${onFocusout}
-        >${this.renderStartAdornment(def.icon)}</lr-date-input
-      >`;
-    }
-
-    // Unknown filter types fall back to select. Bind undefined when unset
-    // because an empty string is an unmatched selection that hides the
-    // placeholder. Date inputs accept an empty string without that collision.
-    return html`<lr-select
-      .strings=${this.strings}
-      part="filter-control"
-      exportparts=${SELECT_EXPORT_PARTS}
-      data-filter-id=${def.filterId}
-      ?data-label-auto=${this.labelAutoAttribute(def)}
-      .label=${routing.label}
-      aria-label=${routing.accessibleLabel}
-      placeholder=${routing.placeholder}
-      ?required=${Boolean(def.required)}
-      ?clearable=${Boolean(def.clearable)}
-      .size=${def.size ?? 'm'}
-      .errorText=${errorText}
-      .value=${typeof value === 'string' ? value : undefined}
-      ?disabled=${this.disabled}
-      @change=${onChange}
-      @focusout=${onFocusout}
-      >${this.renderStartAdornment(def.icon)}${(def.options ?? []).map((o) =>
-        this.renderOption(o)
-      )}</lr-select
-    >`;
   }
 
   private rendersValidationError(def: LyraFilterBarFilterDefinition): boolean {
@@ -1878,6 +1189,9 @@ export class LyraFilterBar<
       : resolveAccessibleName(this, this.label) ?? nothing;
     const active = this.activeEntries;
     const activeDisplay = new Map(active.map((entry) => [entry.def.filterId, entry.display]));
+    const controlHost = this.createControlHost();
+    const localizeChipLabel = (values: { key: string; value: string }): string =>
+      this.localize('retrievalFilterChipLabel', undefined, values);
     // Bind flush to avoid blank lines under inherited preserving white-space.
     return html`<div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}
       ><div part="controls"
@@ -1886,7 +1200,7 @@ export class LyraFilterBar<
             // columns. Unknown types must still fall back to select.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
             .map((def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
-              >${this.renderControl(def, activeDisplay.get(def.filterId))}<span
+              >${renderFilterControl(controlHost, def, activeDisplay.get(def.filterId))}<span
                 class="validation-spacer"
                 aria-hidden="true"
                 ?hidden=${this.rendersValidationError(def)}
@@ -1895,6 +1209,7 @@ export class LyraFilterBar<
           ><div class="reset-field"
             ><lr-button
                 part="reset-button"
+                .strings=${this.strings}
                 appearance="quiet"
                 ?disabled=${this.resetDisabled}
                 @click=${() => this.reset()}
@@ -1935,7 +1250,7 @@ export class LyraFilterBar<
                         })()
                       );
                     }}
-                    >${bdi(def.label)}: ${bdi(display)}</lr-chip
+                    >${renderActiveFilterChipContent(localizeChipLabel, def.label, display)}</lr-chip
                   >`
                 )}</lr-chip-group
               ></div>`

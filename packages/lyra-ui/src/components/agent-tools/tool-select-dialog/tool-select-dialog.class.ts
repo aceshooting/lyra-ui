@@ -979,6 +979,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
         <div part="defaults-row">
           <lr-switch
             part="defaults-toggle"
+            .strings=${this.strings}
             .checked=${live(this.useDefaults)}
             @input=${this.stopNestedControlEvent}
             @lr-input=${this.stopNestedControlEvent}

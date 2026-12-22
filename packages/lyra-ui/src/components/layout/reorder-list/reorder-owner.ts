@@ -12,6 +12,8 @@ export interface ReorderOwnerState {
   /** No unlocked valid item follows this one and the owner's window has no rows after it, so a
    *  move down has no target. */
   readonly downBlocked: boolean;
+  /** The owning list enabled `auto-hide-controls` and this row has no available move direction. */
+  readonly controlsHidden: boolean;
 }
 
 /** @internal Private owner-to-item state bridge. */

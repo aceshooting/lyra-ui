@@ -28,6 +28,8 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
 import {
+  applyTreeItemOwnerContext,
+  childTreeItemOwnerContext,
   fromInteractiveDescendant,
   treeItemDataExpansion,
   treeItemMotionPreference,
@@ -251,6 +253,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** Custom states are progressive enhancement. DOM shims and partial polyfills may omit, throw
    *  from, or return no value from `attachInternals()`; none may make the public item unconstructible. */
   private readonly itemInternals = attachInternalsSafely(this);
+  private lastCustomStates = 0;
   private managedItemAriaLabel: string | null = null;
   private writingItemAriaLabel = false;
 
@@ -280,7 +283,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (old === value) return;
     this._item = value;
     // Data rows render their label and children from item; only declarative rows consume slots.
-    this.labelTextObserver.setEnabled(!value);
+    if (value) this._labelTextObserver?.setEnabled(false);
+    else this.ensureLabelTextObserver().setEnabled(true);
     if (value?.selected !== undefined || old?.id !== value?.id) {
       this.selected = Boolean(value?.selected);
     }
@@ -539,22 +543,29 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     }
   }
 
-  /** `slotchange` alone cannot see a child appended with a `slot` attribute already set while this
-   *  node is collapsed (the `children` slot is not rendered then), nor a label edited in place — a
-   *  childList observer sees both, and is the same mechanism `<lr-tab-group>` uses for its own
-   *  light-DOM child model. */
-  private readonly labelTextObserver = new AccessibleTextController(this, [], () => {
-    this.assignChildSlots();
-    this.requestUpdate();
-    if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
-  }, ['slot']);
+  /** Lazily instantiated only for declarative (non-data) items so data-driven rows allocate no
+   *  MutationObserver or upgrade tracking. */
+  private _labelTextObserver?: AccessibleTextController;
+  /** @internal */
+  protected get labelTextObserver(): AccessibleTextController | undefined {
+    return this._labelTextObserver;
+  }
+
+  private ensureLabelTextObserver(): AccessibleTextController {
+    return (this._labelTextObserver ??= new AccessibleTextController(this, [], () => {
+      this.assignChildSlots();
+      this.requestUpdate();
+      if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
+    }, ['slot']));
+  }
 
   private handleLabelSlotChange = (event: Event): void => {
+    if (this.item) return;
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
     if (target.getRootNode() !== this.renderRoot && !this.labelForwardingSlots().includes(target as HTMLSlotElement))
       return;
-    this.labelTextObserver.bind();
+    this.ensureLabelTextObserver().bind();
     this.requestUpdate();
   };
 
@@ -567,10 +578,13 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   @state() private slottedChildren = false;
 
   private sampleLightDomState(): void {
+    if (this.item) {
+      this.slottedLabel = false;
+      this.slottedChildren = false;
+      return;
+    }
     this.slottedLabel = this.hasSlottedLabel;
-    // Only the declarative model answers this from the light DOM; the data model's children come
-    // from `item`, which a server render receives as an ordinary property binding.
-    this.slottedChildren = !this.item && this.hasChildren;
+    this.slottedChildren = this.hasChildren;
   }
 
   override connectedCallback(): void {
@@ -607,7 +621,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.labelTextObserver.adopted();
+    this._labelTextObserver?.adopted();
     this.cancelLifecycleTimer();
   }
 
@@ -628,14 +642,20 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every(key =>
-      key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',
-    )) this.labelTextObserver.preserveBindingForNextUpdate();
-    // Runs before render so a nested child is never briefly painted inside [part="label"].
-    // Doing this during connection can recursively flush descendant connection reactions.
-    this.assignChildSlots();
-    if (this.hasUpdated) this.sampleLightDomState();
-    else this.seedFirstRenderState(() => this.sampleLightDomState());
+    if (!this.item) {
+      const observer = this.ensureLabelTextObserver();
+      if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every(key =>
+        key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',
+      )) observer.preserveBindingForNextUpdate();
+      // Runs before render so a nested child is never briefly painted inside [part="label"].
+      // Doing this during connection can recursively flush descendant connection reactions.
+      this.assignChildSlots();
+      if (this.hasUpdated) this.sampleLightDomState();
+      else this.seedFirstRenderState(() => this.sampleLightDomState());
+    } else {
+      this.slottedLabel = false;
+      this.slottedChildren = false;
+    }
     this.syncDataExpansion(changed);
     // A same-id data refresh deliberately reuses this element and its disclosure state. Once the
     // refreshed item becomes disabled, though, the owning tree removes this entire subtree from
@@ -655,38 +675,57 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.expansionOwner?.read(this.item) === 'awaiting-children') {
       this.expand();
     }
-    this.setAttribute('role', 'treeitem');
+    const syncAttr = (name: string, value: string | null): void => {
+      if (value === null) {
+        if (this.hasAttribute(name)) this.removeAttribute(name);
+      } else if (this.getAttribute(name) !== value) {
+        this.setAttribute(name, value);
+      }
+    };
     const context = this.ownerContext;
-    this.setAttribute('aria-level', String(context.depth + 1));
-    this.setAttribute('aria-setsize', String(context.setSize));
-    this.setAttribute('aria-posinset', String(context.posInSet));
-    if (this.hasChildren) this.setAttribute('aria-expanded', String(this.expanded));
-    else this.removeAttribute('aria-expanded');
+    syncAttr('role', 'treeitem');
+    syncAttr('aria-level', String(context.depth + 1));
+    syncAttr('aria-setsize', String(context.setSize));
+    syncAttr('aria-posinset', String(context.posInSet));
+    syncAttr('aria-expanded', this.hasChildren ? String(this.expanded) : null);
     // Guarded writes inside syncItemAriaLabel() distinguish the component's reflected data label
     // from an author's host override and avoid a self-triggering MutationObserver loop.
     this.syncItemAriaLabel();
     // One semantic owner per row. Multiple selection exposes checked/mixed state on this treeitem;
     // its checkbox-shaped visual is decorative. Single selection uses aria-selected instead.
     if (this.multipleSelection) {
-      this.setAttribute('aria-checked', context.indeterminate ? 'mixed' : String(this.selected));
-      this.removeAttribute('aria-selected');
+      syncAttr('aria-checked', context.indeterminate ? 'mixed' : String(this.selected));
+      syncAttr('aria-selected', null);
     } else {
-      this.removeAttribute('aria-checked');
+      syncAttr('aria-checked', null);
       // A bare data-model item keeps the prior tri-state contract: omitted item.selected means the
       // standalone element does not express selection. An owning tree always manages selection, so
       // every treeitem then renders an explicit true/false value as stateful ARIA requires.
       const selectedIsExpressed = context.ownsSelection || !this.item || this.item.selected !== undefined;
-      if (selectedIsExpressed) this.setAttribute('aria-selected', String(this.selected));
-      else this.removeAttribute('aria-selected');
+      syncAttr('aria-selected', selectedIsExpressed ? String(this.selected) : null);
     }
-    this.setAttribute('aria-disabled', String(this.isDisabled));
-    if (this._loading) this.setAttribute('aria-busy', 'true');
-    else this.removeAttribute('aria-busy');
-    this.tabIndex = !this.isDisabled && this.nodeId === (context.activeNodeId ? context.activeNodeId() : context.activeId) ? 0 : -1;
-    setCustomState(this.itemInternals, 'disabled', this.isDisabled);
-    setCustomState(this.itemInternals, 'expanded', this.expanded);
-    setCustomState(this.itemInternals, 'indeterminate', context.indeterminate);
-    setCustomState(this.itemInternals, 'selected', this.selected);
+    syncAttr('aria-disabled', String(this.isDisabled));
+    syncAttr('aria-busy', this._loading ? 'true' : null);
+    const nextTabIndex = !this.isDisabled && this.nodeId === (context.activeNodeId ? context.activeNodeId() : context.activeId) ? 0 : -1;
+    // Compare the reflected attribute rather than .tabIndex (which reads -1 even when absent and unfocusable).
+    syncAttr('tabindex', String(nextTabIndex));
+    const disabled = this.isDisabled;
+    const expanded = this.expanded;
+    const indeterminate = context.indeterminate;
+    const selected = this.selected;
+    const nextStates =
+      (disabled ? 1 : 0) |
+      (expanded ? 2 : 0) |
+      (indeterminate ? 4 : 0) |
+      (selected ? 8 : 0);
+    const prevStates = this.lastCustomStates;
+    if (nextStates !== prevStates) {
+      this.lastCustomStates = nextStates;
+      if ((nextStates & 1) !== (prevStates & 1)) setCustomState(this.itemInternals, 'disabled', disabled);
+      if ((nextStates & 2) !== (prevStates & 2)) setCustomState(this.itemInternals, 'expanded', expanded);
+      if ((nextStates & 4) !== (prevStates & 4)) setCustomState(this.itemInternals, 'indeterminate', indeterminate);
+      if ((nextStates & 8) !== (prevStates & 8)) setCustomState(this.itemInternals, 'selected', selected);
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1082,6 +1121,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
           : nothing}
       </div>`;
     }
+    const renderChildren =
+      !this.isDisabled &&
+      context.depth < TREE_MAX_RENDER_DEPTH &&
+      Boolean(item.children?.length) &&
+      !context.ancestry.includes(item) &&
+      (this.expanded || this._collapsing);
+    const childAncestry = renderChildren && context.ownsSelection ? [...context.ancestry, item] : undefined;
+    const declaredCount = renderChildren && context.ownsSelection
+      ? (context.dataPath !== undefined ? context.declaredChildCount?.(context.dataPath) : undefined) ??
+        item.children!.length
+      : 0;
+    const childExpansionVisible = Boolean(context.expansionVisible && this.expanded && !this.isDisabled);
     return html`<div part="base tree-item">
       <div part=${this.itemPartNames()}>
         ${this.renderRow({
@@ -1099,17 +1150,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
           )}`,
         })}
       </div>
-      ${!this.isDisabled &&
-      context.depth < TREE_MAX_RENDER_DEPTH &&
-      item.children?.length &&
-      !context.ancestry.includes(item) &&
-      (this.expanded || this._collapsing)
+      ${renderChildren
         ? html`<div part="group" role="group">
             <div part="children" ?data-collapsing=${this._collapsing}>
               ${repeat(
-                this.keyedChildren(item.children),
+                this.keyedChildren(item.children!),
                 (entry) => entry.key,
-                ({ child }) => html`<lr-tree-item
+                ({ child }, index) => html`<lr-tree-item
+                  ${applyTreeItemOwnerContext(
+                    childAncestry
+                      ? childTreeItemOwnerContext(context, childAncestry, declaredCount, index, childExpansionVisible)
+                      : null,
+                  )}
                   exportparts=${TREE_ITEM_EXPORT_PARTS}
                   .item=${child}
                 ></lr-tree-item>`

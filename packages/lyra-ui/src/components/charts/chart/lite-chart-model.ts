@@ -100,9 +100,13 @@ export class LiteChartModel {
   }
   datumLabel(datasetIndex: number, index: number): string {
     const point = this.prepared?.kind === 'series' ? this.prepared.series[datasetIndex]?.samples[index] : undefined;
-    return point ? `${point.sourceIndex}: ${this.view.localize('chartPointCoordinates', undefined, {
-      x: formatChartValue(point.x, this.view.locale()), y: point.y === null ? '' : formatChartValue(point.y, this.view.locale()),
-    })}` : this.labels[index] ?? '';
+    if (point) {
+      return `${point.sourceIndex}: ${this.view.localize('chartPointCoordinates', undefined, {
+        x: formatChartValue(point.x, this.view.locale()), y: point.y === null ? '' : formatChartValue(point.y, this.view.locale()),
+      })}`;
+    }
+    const raw = this.labels[index];
+    return typeof raw === 'string' ? raw : '';
   }
   #preparedXDomainCache?: { model: PreparedChartModel; lo: number; hi: number };
   #preparedXDomain(model: PreparedChartModel): { lo: number; hi: number } {
@@ -243,14 +247,20 @@ export class LiteChartModel {
     return this.forcedColors() ? forcedColorEncoding(index).name : nothing;
   }
 
+  /** Normalized authored stroke-dasharray pattern for a line series, or `undefined` when solid. */
+  seriesDashPattern(index: number): string | undefined {
+    const id = this.prepared?.kind === 'series' && this.host.timeAxis ? this.prepared.series[index]?.id : undefined;
+    const dash = (id === undefined ? undefined : this.host.timeComparison?.series?.[id]?.dash) ?? this.datasets[index]?.dash;
+    if (dash === true) return '6 4';
+    return Array.isArray(dash) && dash.length > 0 && dash.length <= 16 &&
+      dash.every(value => Number.isFinite(value) && value >= 0) && dash.some(value => value > 0)
+      ? dash.join(' ') : undefined;
+  }
+
   /** `stroke-dasharray` for a line series, or `nothing` on a normal palette. */
   markDash(index: number): string | typeof nothing {
     if (!this.forcedColors()) {
-      const id = this.prepared?.kind === 'series' && this.host.timeAxis ? this.prepared.series[index]?.id : undefined;
-      const dash = id === undefined ? undefined : this.host.timeComparison?.series?.[id]?.dash;
-      if (dash === true) return '6 4';
-      return Array.isArray(dash) && dash.length > 0 && dash.length <= 16 && dash.every(value => Number.isFinite(value) && value >= 0) && dash.some(value => value > 0)
-        ? dash.join(' ') : nothing;
+      return this.seriesDashPattern(index) ?? nothing;
     }
     const dash = forcedColorEncoding(index).dash;
     // SVG requires none for a solid stroke.
@@ -456,6 +466,22 @@ export class LiteChartModel {
     if (this.type !== 'line' || !this.host.timeComparison || !this.host.timeAxis || prepared?.kind !== 'series') return false;
     const id = prepared.series[datasetIndex]?.id;
     return id !== undefined && this.host.timeComparison.series?.[id]?.boundOnly === true;
+  }
+
+  /** Whether a series opts out of the built-in legend via `legend: false`. */
+  seriesLegendOmitted(datasetIndex: number): boolean {
+    if (this.datasets[datasetIndex]?.legend === false) return true;
+    const id = this.prepared?.kind === 'series' ? this.prepared.series[datasetIndex]?.id : undefined;
+    return id !== undefined && this.host.timeComparison?.series?.[id]?.legend === false;
+  }
+
+  /** Optional non-empty `legendGroup` collapsing matching series into one legend entry. */
+  seriesLegendGroup(datasetIndex: number): string | undefined {
+    const raw = this.datasets[datasetIndex]?.legendGroup ??
+      (this.prepared?.kind === 'series'
+        ? this.host.timeComparison?.series?.[this.prepared.series[datasetIndex]?.id ?? '']?.legendGroup
+        : undefined);
+    return normalizeLabel(raw);
   }
 
   markIndexMap(): Map<string, number> {

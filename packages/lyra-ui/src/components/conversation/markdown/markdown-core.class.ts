@@ -28,8 +28,8 @@ import {
 import { styles } from './markdown.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_codeRegionWithLanguageIndexed, LYRA_DEFAULT_copyCode, LYRA_DEFAULT_copyCodeIndexed, LYRA_DEFAULT_markdownTableRegion } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_codeRegionWithLanguageIndexed, LYRA_DEFAULT_copyCode, LYRA_DEFAULT_copyCodeIndexed } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_markdownTableRegion } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -219,7 +219,9 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  *   of an inline `code` span.
  * @cssprop [--lr-markdown-code-radius=calc(var(--lr-radius) * 0.5)] - Border radius of an inline
  *   `code` span.
+ * @cssprop [--lr-markdown-code-font-size=var(--lr-size-0-875em)] - Font size of an inline `code` span.
  * @cssprop [--lr-markdown-code-block-bg=var(--lr-markdown-code-bg, var(--lr-color-brand-quiet))] - Plain fenced code background.
+ * @cssprop [--lr-markdown-code-block-color=var(--lr-markdown-color, var(--lr-color-brand-on-quiet))] - Text color of a plain fenced `code-block`.
  * @cssprop [--lr-markdown-code-block-padding=var(--lr-space-s) var(--lr-space-m)] - Padding of the
  *   fenced `code-block` surface.
  * @cssprop [--lr-markdown-code-block-radius=var(--lr-radius)] - Border radius of the fenced
@@ -255,6 +257,11 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-link-color=var(--lr-color-brand)] - Rendered link colour.
  * @cssprop [--lr-markdown-link-hover-color=var(--lr-markdown-link-color)] - Rendered link colour on hover.
  * @cssprop [--lr-markdown-blockquote-border-color=var(--lr-color-border-subtle)] - Blockquote rule colour.
+ * @cssprop [--lr-markdown-blockquote-border-width=var(--lr-border-width-thick)] - Blockquote inline-start rule width.
+ * @cssprop [--lr-markdown-blockquote-bg=transparent] - Blockquote background fill.
+ * @cssprop [--lr-markdown-blockquote-padding-block=0] - Blockquote block-axis padding.
+ * @cssprop [--lr-markdown-blockquote-padding-inline=var(--lr-space-m) 0] - Blockquote inline-axis padding.
+ * @cssprop [--lr-markdown-blockquote-radius=0] - Blockquote corner radius.
  * @cssprop [--lr-markdown-blockquote-color=var(--lr-color-text-quiet)] - Blockquote text colour.
  * @cssprop [--lr-markdown-list-indent=var(--lr-size-2-5rem)] - Inline-start indent of every list.
  * @cssprop [--lr-markdown-highlight-accent-bg=var(--lr-color-brand-quiet)] - Accent highlight fill.
@@ -285,6 +292,7 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @csspart code-block-copy-error - Additional copy-button token during failed confirmation.
  * @cssprop [--lr-markdown-code-header-bg=var(--lr-color-surface)] - Code header background.
  * @cssprop [--lr-markdown-code-header-color=var(--lr-color-text-quiet)] - Code header foreground.
+ * @cssprop [--lr-markdown-code-header-border-color=var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle))] - Code header bottom border color.
  * @cssprop --lr-icon-button-bg - Code-block action button background in the resting state.
  * @cssprop --lr-icon-button-active-bg - Code-block action button background while pressed.
  * @cssprop --lr-icon-button-hover-bg - Code-block action button background on hover.

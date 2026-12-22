@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -75,8 +75,11 @@ Mouse or pen hover shows a segment's details; a touch contact does not. Moving k
 segment replaces details left open by a stationary pointer over another segment.
 Left and Right inspect adjacent segments in the reading direction. In packed mode,
 Up and Down move to the closest segment by midpoint in the adjacent row. Home and End
-inspect the first and last segments. Escape dismisses the tooltip. Set `summary` to
-supply a domain-specific summary in the caller's language.
+inspect the first and last segments. Escape dismisses the tooltip. Set `summary` to supply a domain-specific summary in the caller's language. Set `summaryDisplay`
+(`summary-display`, default `'visible'`) to `'hidden'` to hide the summary visually while keeping it
+in the accessibility tree. Set `autoThin` (`auto-thin`, default `false`) to thin crowded axis ticks
+and drop narrow or overlapping visual annotations to fit the measured track width; every annotation
+remains in the accessible data table.
 
 `positionFormatter(value, role)` converts each numeric position to text. The strip supplies
 `start` and `end` for the endpoints of segments, bands, annotations and edges after clipping,
@@ -128,8 +131,14 @@ describe the data. `table-disclosure` and `table-summary` style the disclosure a
 trigger. `table` exposes the alternative view, and `empty` displays the empty state.
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
-to change the height of each row. `--lr-time-strip-band-color` (default
-`var(--lr-color-text)`) colors the secondary intervals and their legend swatch.
+to change the height of each row, `--lr-time-strip-track-bg` (default `transparent`) and
+`--lr-time-strip-track-radius` (default `0`) to style the primary track,
+`--lr-time-strip-segment-border` (default `transparent`) for the default segment inset border,
+`--lr-time-strip-band-color` (default `var(--lr-color-text)`) and `--lr-time-strip-band-height`
+(default `var(--lr-space-2xs)`) for secondary intervals, `--lr-time-strip-mark-border` (default
+`var(--lr-border-width-thin) solid var(--lr-color-text)`) for point marks,
+`--lr-time-strip-tick-color` (default `inherit`) for axis ticks, and `--lr-time-strip-edge-color`
+(default `inherit`) for edge underlines.
 
 - **`components-data-time-strip-time-strip-contracts`** — Interval, axis position, and segment appearance types.
   Import the types from `@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js`.

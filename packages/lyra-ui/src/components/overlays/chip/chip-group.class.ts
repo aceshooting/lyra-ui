@@ -1,5 +1,12 @@
 import { html, nothing, type PropertyValues, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -28,6 +35,9 @@ export interface ChipGroupOverflowToggleDetail {
 /** How a chip group manages its toggleable chips: `none` (default) leaves them alone. */
 export type LyraChipGroupSelection = 'none' | 'single' | 'multiple';
 
+/** Whether chips wrap onto multiple rows (`wrap`, default) or stay on a single row (`nowrap`). */
+export type LyraChipGroupWrap = 'wrap' | 'nowrap';
+
 export interface ChipGroupChangeDetail {
   /** The new selection: a string (empty when nothing is selected) in `single`, an array in `multiple`. */
   value: string | string[];
@@ -39,6 +49,85 @@ export interface LyraChipGroupEventMap {
 }
 
 const SELECTION = literalSetConverter<LyraChipGroupSelection>(['none', 'single', 'multiple'], 'none');
+const CHIP_GROUP_WRAP = literalSetConverter<LyraChipGroupWrap>(['wrap', 'nowrap'], 'wrap');
+
+/** Reads string entries from a caller-provided array or iterable without throwing on revoked or
+ *  throwing proxies and without unboundedly scanning huge sparse arrays. */
+function safeExtractValues(next: unknown): string | string[] | undefined {
+  if (typeof next === 'string') return next;
+  if (next === null || next === undefined || typeof next !== 'object') return undefined;
+  let isArr = false;
+  try {
+    isArr = Array.isArray(next);
+  } catch {
+    return undefined;
+  }
+  const out: string[] = [];
+  if (isArr) {
+    const length = readOwnArrayLength(next);
+    if (length === undefined || length <= 0) return out;
+    if (length > PUBLIC_COLLECTION_ENTRY_LIMIT) {
+      let ownKeys: string[];
+      try {
+        ownKeys = Object.getOwnPropertyNames(next);
+      } catch {
+        return out;
+      }
+      for (const key of ownKeys) {
+        if (out.length >= PUBLIC_COLLECTION_ENTRY_LIMIT) break;
+        const index = Number(key);
+        if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) continue;
+        const desc = getOwnDataDescriptor(next, key);
+        if (desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+        try {
+          out.push(String(desc.value));
+        } catch {
+          // Skip values whose string conversion throws.
+        }
+      }
+      return out;
+    }
+    for (let i = 0; i < length; i += 1) {
+      const desc = getOwnDataDescriptor(next, String(i));
+      if (desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      try {
+        out.push(String(desc.value));
+      } catch {
+        // Skip values whose string conversion throws.
+      }
+    }
+    return out;
+  }
+  let iteratorFn: unknown;
+  try {
+    iteratorFn = (next as Partial<Iterable<unknown>>)[Symbol.iterator];
+  } catch {
+    return undefined;
+  }
+  if (typeof iteratorFn !== 'function') return undefined;
+  let iterator: Iterator<unknown>;
+  try {
+    iterator = (iteratorFn as () => Iterator<unknown>).call(next);
+  } catch {
+    return undefined;
+  }
+  if (!iterator || typeof iterator.next !== 'function') return undefined;
+  for (let count = 0; count < PUBLIC_COLLECTION_ENTRY_LIMIT; count += 1) {
+    let step: IteratorResult<unknown>;
+    try {
+      step = iterator.next();
+    } catch {
+      break;
+    }
+    if (!step || step.done) break;
+    try {
+      out.push(String(step.value));
+    } catch {
+      // Skip values whose string conversion throws.
+    }
+  }
+  return out;
+}
 
 interface TrackedChipFocus {
   child: HTMLElement;
@@ -96,6 +185,8 @@ interface TrackedChipFocus {
  * @csspart overflow-indicator - The "+N" / "Show less" toggle button. Only rendered while `max-visible` is actively causing an overflow.
  * @cssprop [--lr-chip-group-gap=var(--lr-space-xs)] - Gap between `[part="base"]`'s wrapped
  *   children, chips and the overflow indicator alike.
+ * @cssprop [--lr-chip-group-wrap=wrap] - Flex wrapping of `[part="base"]`. Defaults to `wrap` (or
+ *   `nowrap` when `wrap="nowrap"` is set); an explicit value here still wins.
  * @cssprop [--lr-chip-group-overflow-expanded-color=var(--lr-color-text)] - Text color of
  *   `[part="overflow-indicator"]` while expanded (`aria-expanded="true"`).
  *   `::part(overflow-indicator)[aria-expanded='true']` is invalid CSS, so this is the only way to
@@ -171,19 +262,30 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.requestUpdate('selection', old);
   }
 
-  private selectedValues: string[] = [];
-  private rawValue: string | readonly string[] | null | undefined;
+  private _wrap: LyraChipGroupWrap = 'wrap';
+  /** Controls whether chips wrap across lines (`'wrap'`, default) or remain on a single row (`'nowrap'`). */
+  @property({ reflect: true, useDefault: true, converter: CHIP_GROUP_WRAP })
+  get wrap(): LyraChipGroupWrap {
+    return this._wrap;
+  }
+  set wrap(next: LyraChipGroupWrap) {
+    const normalized = CHIP_GROUP_WRAP.normalizeReflected(this, 'wrap', next);
+    const old = this._wrap;
+    if (old === normalized) return;
+    this._wrap = normalized;
+    this.requestUpdate('wrap', old);
+  }
 
-  private parseSelection(next: string | readonly string[] | null | undefined): string[] {
-    // An untyped write of a non-iterable (a number, a plain object) clears rather than throwing.
-    const list: unknown[] = typeof next === 'string'
+  private selectedValues: string[] = [];
+  private rawValue: string | readonly string[] | undefined;
+
+  private parseSelection(next: string | readonly string[] | undefined): string[] {
+    const list: readonly string[] = typeof next === 'string'
       ? (this.selection === 'multiple' ? next.split(',') : [next])
-      : next != null && typeof (next as Partial<Iterable<unknown>>)[Symbol.iterator] === 'function'
-        ? [...(next as Iterable<unknown>)]
-        : [];
+      : next ?? [];
     // The "all" chip stands for the empty selection, so its value is never part of `value`.
     const allValue = this.activeAllValue;
-    const cleaned = [...new Set(list.map((entry) => String(entry).trim()).filter((entry) => entry !== '' && entry !== allValue))];
+    const cleaned = [...new Set(list.map((entry) => entry.trim()).filter((entry) => entry !== '' && entry !== allValue))];
     return this.selection === 'multiple' ? cleaned : cleaned.slice(0, 1);
   }
 
@@ -198,8 +300,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   }
   set value(next: string | readonly string[] | null | undefined) {
     const old = this.value;
-    this.rawValue = next;
-    this.selectedValues = this.parseSelection(next);
+    const extracted = safeExtractValues(next);
+    this.rawValue = extracted;
+    this.selectedValues = this.parseSelection(extracted);
     this.requestUpdate('value', old);
   }
 

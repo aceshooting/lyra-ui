@@ -33,6 +33,8 @@ import {
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
+import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -66,6 +68,7 @@ type EmailFetchState =
   | { kind: 'error'; message: () => string };
 
 export interface LyraEmailViewerEventMap extends LyraTextViewerTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-load': CustomEvent<null>;
   'lr-render-error': CustomEvent<{ error: unknown }>;
   'lr-attachment-open': CustomEvent<LyraEventDetailSnapshot<LyraEmailAttachmentOpenDetail>>;
@@ -417,6 +420,9 @@ function isQuoteToggleElement(target: EventTarget): target is Element {
  * body. Text-quote anchors remain available across all rendered message text.
  *
  * @customElement lr-email-viewer
+ * @event lr-link-activate - Cancelable. An external HTTP(S) hyperlink in a sanitized HTML body
+ *   was activated while `links` is `'event'` or `'native'`. `detail: { href: string }`. Cancel to
+ *   veto opening in `'native'` mode.
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
  * @event lr-render-error - Fired when fetching or parsing the message fails.
  * @event lr-attachment-open - An attachment button was activated. Recursively frozen `detail:
@@ -503,6 +509,10 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an RFC 822 message. */
   @property() src = '';
+  /** Policy for hyperlinks in sanitized HTML message bodies: `'off'` (default) unwraps links
+   *  passively, `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled
+   *  links in a new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
   /** Display name associated with the message. Used as the accessible name
    *  of `[part='base']` when the host has no `aria-label`, and before the
    *  localized `emailViewerLabel` default, matching the `csvViewerLabel`-
@@ -581,6 +591,12 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   });
   private acquiringMessage = false;
   private lastLoadSrc = '';
+  private loadedCaptureLinks = false;
+  private readonly documentLinks = new ViewerLinks(
+    this,
+    () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
+    (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
+  );
   private readonly announcements = new ViewerAnnouncementController(this);
   private foldedHtmlCache: {
     body: EmailHtml;
@@ -667,7 +683,11 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) {
+    const linksRequireReload = changed.has('links')
+      && (this.links === 'event' || this.links === 'native')
+      && !this.loadedCaptureLinks
+      && Boolean(this.src);
+    if (changed.has('src') || linksRequireReload) {
       // Retire the previous source now, so its late result cannot commit or emit before the
       // successor starts once the update settles.
       this.transport.cancel();
@@ -718,15 +738,23 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     }
     let htmlBody: EmailHtml | undefined;
     let bodyHtml: string | null = null;
+    const captureLinks = this.links === 'event' || this.links === 'native';
     if (parsed.html !== undefined && DOMPurify) {
       const template = this.ownerDocument.createElement('template');
-      template.content.append(sanitizePassiveMarkupFragment(DOMPurify, parsed.html, this.ownerDocument, 'passive-document'));
+      template.content.append(sanitizePassiveMarkupFragment(
+        DOMPurify,
+        parsed.html,
+        this.ownerDocument,
+        'passive-document',
+        captureLinks ? { captureLinks: true } : undefined,
+      ));
       const markup = template.innerHTML;
       if (markup.trim()) {
         bodyHtml = markup;
         htmlBody = { template };
       }
     }
+    this.loadedCaptureLinks = captureLinks;
     if (this.transport.isStale(token)) return null;
     // A blank text alternative renders nothing, so it cannot stand in for unsanitizable HTML.
     if (parsed.html?.trim() && !DOMPurify && !parsed.text?.trim()) {
@@ -903,7 +931,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       case 'loaded': {
         const { email, htmlBody, fromAddress, toAddresses, omittedRecipients } = this.fetchState;
         return html`<div>${this.renderHeaders(email, fromAddress, toAddresses, omittedRecipients)}<div part="body">${htmlBody
-          ? html`<div part="body-html" @click=${this.onBodyClick}>${this.foldQuotes ? this.getFoldedHtml(htmlBody) : templateContent(htmlBody.template)}</div>`
+          ? html`<div part="body-html" ${this.documentLinks.surface('output')} @click=${this.onBodyClick}>${this.foldQuotes ? this.getFoldedHtml(htmlBody) : templateContent(htmlBody.template)}</div>`
           : email.bodyText?.trim()
             ? this.renderTextBody(email.bodyText)
             : html`<p class="empty-note">${this.localize('emailViewerEmptyBody')}</p>`}</div></div>${this.renderAttachments(email.attachments)}`;

@@ -37,9 +37,33 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: var(--lr-style-panel-launcher-justify, flex-start);
     gap: var(--lr-space-xs);
-    --lr-icon-button-size-scope: var(--_lr-touch-target-min);
-    --lr-locale-picker-trigger-height: var(--lr-icon-button-size-scope);
+    --lr-locale-picker-trigger-height: var(
+      --lr-style-panel-launcher-size,
+      var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
+    );
+  }
+
+  [part='base'].launchers > lr-icon-button,
+  [part='base'].launchers > lr-popover > lr-icon-button[slot='trigger'] {
+    --lr-icon-button-size: var(
+      --lr-style-panel-launcher-size,
+      var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
+    );
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    [part='base'].launchers > lr-icon-button,
+    [part='base'].launchers > lr-popover > lr-icon-button[slot='trigger'] {
+      --lr-icon-button-size: max(
+        var(
+          --lr-style-panel-launcher-size,
+          var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
+        ),
+        var(--_lr-touch-target-min)
+      );
+    }
   }
 
   /* The built-in glyphs are 1em SVGs; an inherited --lr-icon-size sizes them like the library's other icons. */
@@ -76,6 +100,7 @@ export const styles = css`
 
   .launcher-end {
     display: contents;
+    --lr-icon-button-size-scope: var(--lr-style-panel-launcher-size, var(--_lr-touch-target-min));
   }
 
   .controls {

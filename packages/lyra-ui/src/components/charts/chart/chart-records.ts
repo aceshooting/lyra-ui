@@ -114,7 +114,7 @@ export function exportChartCsv(
   host: ChartHost, model: ChartModel, text: ChartText, options: LyraCsvTextOptions,
 ): string {
   const csv = resolveCsvTextOptions(options, model.view.locale());
-  const formatters = { formatter: host.formatter, valueFormatter: host.valueFormatter };
+  const formatters = { formatter: host.formatter, valueFormatter: host.valueFormatter, y2ValueFormatter: host.y2ValueFormatter };
   const formatValue = (value: number, metadata: LyraChartFormatterMetadata): string | number =>
     text.formatExportValue(value, metadata, formatters) ?? value;
   if (model.spatialActive) {

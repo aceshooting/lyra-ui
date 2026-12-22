@@ -1,24 +1,32 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { autocorrectConverter, blankNumberConverter, spellcheckConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import {
+  autocorrectConverter,
+  blankNumberConverter,
+  literalSetConverter,
+  spellcheckConverter,
+  trueDefaultBooleanConverter,
+} from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
-import { collectComposedFocusTargets, isActionableElement, isSemanticActionElement } from '../../../internal/focus-navigation.js';
+import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { FORMAT_BASE_ACTIONS, isFormatAction, parseFormatActions } from '../../../internal/format-actions.js';
-import { formatShortcutAction, renderFormatButton, type FormatShortcutWords } from '../../../internal/format-toolbar.js';
+import { renderFormatButton, type FormatShortcutWords } from '../../../internal/format-toolbar.js';
+import { iconFrame } from '../../../internal/icons.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
-import { lengthLimitConverter, lengthValidityFlags } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage } from '../../../internal/length-constraints.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isHandledOrComposingKey, isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, resolveListMove } from '../../../internal/list-navigation.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
@@ -29,16 +37,34 @@ import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
-import { isLyraToolbarActionProvider, type LyraToolbarAction } from '../../../internal/toolbar-actions.js';
-import type { LyraLabelDisplay } from '../../../internal/variants.js';
+import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
+import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { RichTextEngine } from './rich-text-engine.js';
+import {
+  extendedToolbarButtonMeta,
+  isExtendedAction,
+  richTextShortcutAction,
+  type LyraRichTextTableOperation,
+  type RichTextFormatOptions,
+} from './rich-text-extensions.js';
+import {
+  collectSlottedToolbarStops,
+  focusToolbarStop,
+  isToolbarStopAvailable,
+  slottedToolbarRoots,
+  toolbarStopMatchesPath,
+  type RichTextToolbarStop,
+} from './rich-text-toolbar.js';
 import { styles } from './rich-text-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_markdownEditorBold, LYRA_DEFAULT_markdownEditorBulletedList, LYRA_DEFAULT_markdownEditorCode, LYRA_DEFAULT_markdownEditorFormatting, LYRA_DEFAULT_markdownEditorHeading, LYRA_DEFAULT_markdownEditorItalic, LYRA_DEFAULT_markdownEditorLink, LYRA_DEFAULT_markdownEditorNumberedList, LYRA_DEFAULT_markdownEditorQuote, LYRA_DEFAULT_richTextEditorClearFormatting, LYRA_DEFAULT_richTextEditorCodeBlock, LYRA_DEFAULT_richTextEditorContentFiltered, LYRA_DEFAULT_richTextEditorFormatOff, LYRA_DEFAULT_richTextEditorFormatOn, LYRA_DEFAULT_richTextEditorHorizontalRule, LYRA_DEFAULT_richTextEditorLabel, LYRA_DEFAULT_richTextEditorLinkApply, LYRA_DEFAULT_richTextEditorLinkInvalid, LYRA_DEFAULT_richTextEditorLinkRemove, LYRA_DEFAULT_richTextEditorLinkUrl, LYRA_DEFAULT_richTextEditorRedo, LYRA_DEFAULT_richTextEditorStrikethrough, LYRA_DEFAULT_richTextEditorToolbar, LYRA_DEFAULT_richTextEditorUnavailable, LYRA_DEFAULT_richTextEditorUnderline, LYRA_DEFAULT_richTextEditorUndo } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdAltWord, LYRA_DEFAULT_kbdControlVisual, LYRA_DEFAULT_kbdShiftWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdAltWord, LYRA_DEFAULT_kbdControlVisual, LYRA_DEFAULT_kbdShiftWord, LYRA_DEFAULT_markdownTableRegion, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export type { LyraRichTextTableOperation };
+export type LyraRichTextFormatOptions = RichTextFormatOptions;
 
 /** A formatting action `<lr-rich-text-editor>` can apply: the Markdown editor's set plus its own. */
 export type LyraRichTextAction =
@@ -50,6 +76,8 @@ export type LyraRichTextAction =
   | 'quote'
   | 'bulleted-list'
   | 'numbered-list'
+  | 'task-list'
+  | 'table'
   | 'underline'
   | 'strikethrough'
   | 'code-block'
@@ -91,6 +119,8 @@ class LyraRichTextEditorBase extends LyraElement<LyraRichTextEditorEventMap> {}
 
 const RICH_TEXT_ACTIONS: readonly LyraRichTextAction[] = [
   ...FORMAT_BASE_ACTIONS,
+  'task-list',
+  'table',
   'underline',
   'strikethrough',
   'code-block',
@@ -111,6 +141,8 @@ const ACTION_LABELS = {
   quote: 'markdownEditorQuote',
   'bulleted-list': 'markdownEditorBulletedList',
   'numbered-list': 'markdownEditorNumberedList',
+  'task-list': 'taskListLabel',
+  table: 'markdownTableRegion',
   underline: 'richTextEditorUnderline',
   strikethrough: 'richTextEditorStrikethrough',
   'code-block': 'richTextEditorCodeBlock',
@@ -123,11 +155,13 @@ const ACTION_LABELS = {
 /** Actions with an on/off state, rendered with `aria-pressed`. */
 const TOGGLE_ACTIONS: ReadonlySet<LyraRichTextAction> = new Set<LyraRichTextAction>([
   'heading', 'bold', 'italic', 'underline', 'strikethrough', 'code', 'link', 'quote',
-  'bulleted-list', 'numbered-list', 'code-block',
+  'bulleted-list', 'numbered-list', 'task-list', 'code-block',
 ]);
 
 /** Commands that are unavailable rather than merely off when they would do nothing. */
-const CONDITIONAL_ACTIONS: ReadonlySet<LyraRichTextAction> = new Set<LyraRichTextAction>(['undo', 'redo', 'clear-formatting']);
+const CONDITIONAL_ACTIONS: ReadonlySet<LyraRichTextAction> = new Set<LyraRichTextAction>([
+  'undo', 'redo', 'clear-formatting', 'table',
+]);
 
 const INPUT_TYPES: Partial<Record<LyraRichTextAction, string>> = {
   bold: 'formatBold',
@@ -138,7 +172,8 @@ const INPUT_TYPES: Partial<Record<LyraRichTextAction, string>> = {
   redo: 'historyRedo',
 };
 
-const RESIZE_VALUES: readonly LyraRichTextResize[] = ['none', 'vertical', 'auto'];
+const RICH_TEXT_RESIZE = literalSetConverter<LyraRichTextResize>(['none', 'vertical', 'auto'], 'auto');
+const RICH_TEXT_IMAGES = literalSetConverter<LyraRichTextImages>(['none', 'remote'], 'none');
 
 function isRichTextAction(value: unknown): value is LyraRichTextAction {
   return isFormatAction(value, RICH_TEXT_ACTIONS);
@@ -146,20 +181,16 @@ function isRichTextAction(value: unknown): value is LyraRichTextAction {
 
 type EngineState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
-const COMPOSITE_ROLES = new Set(['menu', 'menubar', 'listbox', 'tree', 'treegrid', 'grid', 'tablist', 'radiogroup']);
-
-/** Whether `element` sits inside a nested composite widget that owns its own roving focus. */
-function insideComposite(element: Element, root: Element): boolean {
-  for (let node = composedParentElement(element); node && node !== root; node = composedParentElement(node)) {
-    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+let engineModulePromise: Promise<typeof import('./rich-text-engine.js') | null> | undefined;
+function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.js') | null> {
+  if (!engineModulePromise) {
+    engineModulePromise = import('./rich-text-engine.js').catch(() => {
+      engineModulePromise = undefined;
+      return null;
+    });
   }
-  return false;
+  return engineModulePromise;
 }
-
-type ToolbarStop =
-  | { readonly kind: 'own'; readonly element: HTMLElement }
-  | { readonly kind: 'slotted-element'; readonly element: HTMLElement }
-  | { readonly kind: 'provider'; readonly owner: Element; readonly action: LyraToolbarAction };
 
 /**
  * `<lr-rich-text-editor>` — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML
@@ -355,6 +386,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     markdownEditorLink: LYRA_DEFAULT_markdownEditorLink,
     markdownEditorNumberedList: LYRA_DEFAULT_markdownEditorNumberedList,
     markdownEditorQuote: LYRA_DEFAULT_markdownEditorQuote,
+    markdownTableRegion: LYRA_DEFAULT_markdownTableRegion,
     richTextEditorClearFormatting: LYRA_DEFAULT_richTextEditorClearFormatting,
     richTextEditorCodeBlock: LYRA_DEFAULT_richTextEditorCodeBlock,
     richTextEditorContentFiltered: LYRA_DEFAULT_richTextEditorContentFiltered,
@@ -372,6 +404,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     richTextEditorUnavailable: LYRA_DEFAULT_richTextEditorUnavailable,
     richTextEditorUnderline: LYRA_DEFAULT_richTextEditorUnderline,
     richTextEditorUndo: LYRA_DEFAULT_richTextEditorUndo,
+    taskListLabel: LYRA_DEFAULT_taskListLabel,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -389,9 +422,20 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   // numeric-guard-exempt: only multiplied inside a CSS calc() through a custom property; an invalid
   // number is dropped by the CSS parser and the frame keeps its default size.
   @property({ converter: blankNumberConverter(6), useDefault: true }) rows = 6;
+  private _resize: LyraRichTextResize = 'auto';
   /** `'none'`, `'vertical'` (a resize handle) or `'auto'` (grow with the content up to
    *  `--lr-rich-text-editor-max-block-size`). An invalid value behaves as `'auto'`. */
-  @property({ reflect: true, useDefault: true }) resize: LyraRichTextResize = 'auto';
+  @property({ reflect: true, useDefault: true, converter: RICH_TEXT_RESIZE })
+  get resize(): LyraRichTextResize {
+    return this._resize;
+  }
+  set resize(next: LyraRichTextResize) {
+    const previous = this._resize;
+    const normalized = RICH_TEXT_RESIZE.normalizeReflected(this, 'resize', next);
+    if (previous === normalized) return;
+    this._resize = normalized;
+    this.requestUpdate('resize', previous);
+  }
   /** Space-separated toolbar actions in display order. Unknown tokens are ignored and duplicates keep
    *  their first position; an empty list hides the toolbar. */
   @property({ useDefault: true }) actions = DEFAULT_ACTIONS;
@@ -404,8 +448,19 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    *  the toolbar. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
-  @property({ attribute: 'label-display', reflect: true, useDefault: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const previous = this._labelDisplay;
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    if (previous === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', previous);
+  }
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
@@ -436,8 +491,25 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   /** Maximum length of `getText()`, reported as `tooLong`. */
   // numeric-guard-exempt: only read by lengthValidityFlags(), as for minlength above.
   @property({ converter: lengthLimitConverter }) maxlength?: number;
+  private _images: LyraRichTextImages = 'none';
   /** `'remote'` keeps images whose source is an absolute `https:` URL; `'none'` drops every image. */
-  @property({ reflect: true, useDefault: true }) images: LyraRichTextImages = 'none';
+  @property({ reflect: true, useDefault: true, converter: RICH_TEXT_IMAGES })
+  get images(): LyraRichTextImages {
+    return this._images;
+  }
+  set images(next: LyraRichTextImages) {
+    const previous = this._images;
+    const normalized = RICH_TEXT_IMAGES.normalizeReflected(this, 'images', next);
+    if (previous === normalized) return;
+    this._images = normalized;
+    this.requestUpdate('images', previous);
+  }
+  /** Enables opt-in semantic task lists (`<ul data-type="task-list">` / `<li data-checked>`),
+   *  checkbox toggling, `[ ] ` / `[x] ` input rules, and the `task-list` toolbar action. */
+  @property({ attribute: 'task-list', type: Boolean, reflect: true }) taskList = false;
+  /** Enables opt-in semantic table editing (`<table>`, `<tr>`, `<th>`, `<td>`), cell `Tab`/`Shift+Tab`
+   *  navigation, and the `table` action (`insert`, row/column/header/delete operations). */
+  @property({ type: Boolean, reflect: true }) table = false;
   /** `'_blank'` gives every link in the value `target="_blank"`; empty keeps links in the same tab. */
   @property({ attribute: 'link-target' }) linkTarget: '' | '_blank' = '';
   /** Author `rel` tokens for links; merged with `noopener noreferrer` whenever a target is set. */
@@ -460,6 +532,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   private readonly hostDescription = new HostDescriptionController(this, () => this.surfaceEl);
   private engine: RichTextEngine | undefined;
   private engineGeneration = 0;
+  private engineStarting = false;
+  private skipNextEngineRefresh = false;
   private enginePending: Promise<boolean> | undefined;
   private settleEnginePending: ((ready: boolean) => void) | undefined;
   private readyPromise: Promise<boolean>;
@@ -536,10 +610,12 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    * `link` needs `options.href` (checked against `link-schemes`); without it the link editor opens.
    * `heading` takes an optional `options.level` from `heading-levels`; without it the level cycles.
    */
-  applyFormat(action: LyraRichTextAction, options: { level?: number; href?: string } = {}): boolean {
+  applyFormat(action: LyraRichTextAction, options: LyraRichTextFormatOptions = {}): boolean {
     const engine = this.engine;
     const content = this.contentEl;
     if (!engine || !content || !isRichTextAction(action) || isLiveDisabled(this) || this.readonly) return false;
+    if (action === 'task-list' && !this.taskList) return false;
+    if (action === 'table' && !this.table) return false;
     let href: string | undefined;
     if (action === 'link') {
       if (options.href === undefined) {
@@ -549,9 +625,13 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       href = safeLinkHrefWithin(options.href, richTextLinkSchemes(this.linkSchemes)) ?? undefined;
       if (href === undefined) return false;
     }
-    const formatOptions = {
+    const formatOptions: RichTextFormatOptions = {
       ...(options.level === undefined ? {} : { level: options.level }),
       ...(href === undefined ? {} : { href }),
+      ...(options.rows === undefined ? {} : { rows: options.rows }),
+      ...(options.columns === undefined ? {} : { columns: options.columns }),
+      ...(options.headerRow === undefined ? {} : { headerRow: options.headerRow }),
+      ...(options.operation === undefined ? {} : { operation: options.operation }),
     };
     if (!engine.canApply(action, formatOptions)) return false;
     const intent = dispatchNativeInputEvent(
@@ -569,9 +649,11 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   /** Whether `applyFormat(action)` would make an edit at the selection. */
-  canApplyFormat(action: LyraRichTextAction): boolean {
+  canApplyFormat(action: LyraRichTextAction, options?: LyraRichTextFormatOptions): boolean {
     if (!this.engine || !isRichTextAction(action) || isLiveDisabled(this) || this.readonly) return false;
-    return this.engine.canApply(action);
+    if (action === 'task-list' && !this.taskList) return false;
+    if (action === 'table' && !this.table) return false;
+    return this.engine.canApply(action, options);
   }
 
   /**
@@ -652,7 +734,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.updateBrowserDerivedState(() => {
       this.shortcutIsMac = this.detectMac();
     });
-    if (this.hasUpdated && this.engineState === 'idle') void this.startEngine();
+    if (this.hasUpdated && !this.engine && !this.engineStarting && this.engineState === 'idle') {
+      void this.startEngine();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -715,7 +799,15 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       return;
     }
     const length = lengthValidityFlags(text, this.minlength, this.maxlength);
-    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
+    this[SET_ANCHORED_VALIDITY](
+      length ?? {},
+      length
+        ? () =>
+            lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
+              this.localize(key, fallback, values),
+            )
+        : '',
+    );
   }
 
   private syncInvalidAttribute(): void {
@@ -733,16 +825,15 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   protected override firstUpdated(changed: PropertyValues<this>): void {
     super.firstUpdated(changed);
-    // Started after this update settles: the load changes reactive state.
-    void Promise.resolve().then(() => {
-      if (this.isConnected && this.engineState === 'idle') void this.startEngine();
-    });
+    if (this.isConnected && !this.engineStarting && this.engineState === 'idle') {
+      void this.startEngine();
+    }
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (this.engine && this.hasUpdated) {
-      if (['images', 'linkSchemes', 'headingLevels'].some((key) => changed.has(key as keyof LyraRichTextEditor))) {
+      if (['images', 'linkSchemes', 'headingLevels', 'taskList', 'table'].some((key) => changed.has(key as keyof LyraRichTextEditor))) {
         // The content model's parse rules read these; re-canonicalize the current value under them.
         const checkpoint = this.captureLiveValueCheckpoint();
         const { html: canonical, changed: docChanged } = this.engine.setContent(this.value, { onlyIfChanged: true });
@@ -763,12 +854,25 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if ((this.readonly || this.effectiveDisabled) && this.linkEditorOpen) this.closeLinkEditor(false);
   }
 
+  private hasSlottedToolbarParticipation(): boolean {
+    return (
+      this.slotPresence.has('toolbar-start') ||
+      this.slotPresence.has('toolbar-end') ||
+      this.managedSlottedElements.size > 0 ||
+      this.managedProviderStops.length > 0
+    );
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
-    setCustomState(this.internals, 'readonly', this.readonly);
-    setCustomState(this.internals, 'loading', this.engineState === 'loading' || this.engineState === 'idle');
-    setCustomState(this.internals, 'unavailable', this.engineState === 'unavailable');
+    if (changed.has('readonly') || !changed.size) setCustomState(this.internals, 'readonly', this.readonly);
+    if (changed.has('engineState' as keyof LyraRichTextEditor) || !this.internals.states.has('loading') === (this.engineState === 'loading' || this.engineState === 'idle')) {
+      setCustomState(this.internals, 'loading', this.engineState === 'loading' || this.engineState === 'idle');
+    }
+    if (changed.has('engineState' as keyof LyraRichTextEditor)) {
+      setCustomState(this.internals, 'unavailable', this.engineState === 'unavailable');
+    }
     if (
       changed.has('minlength') ||
       changed.has('maxlength') ||
@@ -779,8 +883,13 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       this.updateValidity();
     }
     this.syncInvalidAttribute();
-    this.engine?.refresh();
-    this.scheduleToolbarStopSync();
+    if (this.engine) {
+      const onlyReadyTransition =
+        this.skipNextEngineRefresh && changed.size === 1 && changed.has('engineState' as keyof LyraRichTextEditor);
+      this.skipNextEngineRefresh = false;
+      if (!onlyReadyTransition) this.engine.refresh();
+    }
+    if (this.hasSlottedToolbarParticipation()) this.scheduleToolbarStopSync();
   }
 
   private attachContentListeners(mount: HTMLElement): void {
@@ -801,7 +910,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.settleEnginePending = undefined;
 
     const generation = ++this.engineGeneration;
-    this.engineState = 'loading';
+    this.engineStarting = true;
     let settled = false;
     let settle: (ready: boolean) => void = () => {};
     const pending = new Promise<boolean>((resolve) => {
@@ -815,6 +924,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.settleEnginePending = settle;
 
     const finish = (ready: boolean): void => {
+      if (generation === this.engineGeneration) this.engineStarting = false;
       if (this.enginePending === pending) this.enginePending = undefined;
       if (this.settleEnginePending === settle) this.settleEnginePending = undefined;
       if (generation === this.engineGeneration) this.resolveReady(ready);
@@ -826,7 +936,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       loaded = await Promise.all([
         loadProseMirror(),
         loadDompurify(),
-        import('./rich-text-engine.js').catch(() => null),
+        loadRichTextEngineModule(),
       ]);
     } catch (error) {
       if (generation === this.engineGeneration && this.isConnected) this.failEngine(error);
@@ -843,7 +953,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       finish(false);
       return;
     }
-    await super.getUpdateComplete();
+    if (this.isUpdatePending) await super.getUpdateComplete();
     if (generation !== this.engineGeneration || !this.isConnected) {
       finish(false);
       return;
@@ -864,7 +974,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         linkTarget: () => this.linkTarget,
         linkRel: () => this.linkRel,
         inputRules: () => this.inputRules !== false,
-        editable: () => !this.readonly && !this.effectiveDisabled,
+        editable: () => !this.readonly && !isLiveDisabled(this),
+        disabled: () => isLiveDisabled(this),
+        taskList: () => this.taskList,
+        table: () => this.table,
         attributes: () => this.contentAttributes(),
       }, {
         documentChanged: (origin) => this.onDocumentChanged(origin),
@@ -883,6 +996,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         this.restoreLiveValueCheckpoint({ value: canonical, dirty: checkpoint.dirty });
         if (this.valueAtFocus !== null) this.valueAtFocus = canonical;
       }
+      this.skipNextEngineRefresh = true;
       this.engineState = 'ready';
       this.updateValidity();
       if (removed > 0) this.emit('lr-content-filtered', { source: 'value', removed });
@@ -914,6 +1028,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   private stopEngine(): void {
     this.engineGeneration++;
+    this.engineStarting = false;
+    this.skipNextEngineRefresh = false;
     const engine = this.engine;
     this.engine = undefined;
     const settlePending = this.settleEnginePending;
@@ -1065,7 +1181,21 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   };
 
   private parsedActions(): LyraRichTextAction[] {
-    return parseFormatActions(this.actions, RICH_TEXT_ACTIONS);
+    const raw = parseFormatActions(this.actions, RICH_TEXT_ACTIONS);
+    const filtered = raw.filter(
+      (action) => (action !== 'task-list' || this.taskList) && (action !== 'table' || this.table),
+    );
+    if (this.actions === DEFAULT_ACTIONS && (this.taskList || this.table)) {
+      const insertAfter = filtered.indexOf('numbered-list');
+      const extras: LyraRichTextAction[] = [];
+      if (this.taskList && !filtered.includes('task-list')) extras.push('task-list');
+      if (this.table && !filtered.includes('table')) extras.push('table');
+      if (extras.length > 0) {
+        const at = insertAfter >= 0 ? insertAfter + 1 : filtered.length;
+        filtered.splice(at, 0, ...extras);
+      }
+    }
+    return filtered;
   }
 
   private get toolbarActions(): LyraRichTextAction[] {
@@ -1082,7 +1212,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     const engine = this.engine;
     if (!engine) return false;
     const offered = this.parsedActions().filter((action) => action !== 'undo' && action !== 'redo');
-    const action = formatShortcutAction(event, offered, this.shortcutIsMac);
+    const action = richTextShortcutAction(event, offered, this.shortcutIsMac);
     if (!action) return false;
     if (action === 'link') {
       this.openLinkEditor();
@@ -1112,69 +1242,18 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.focus();
   };
 
-  private isAuthoredSlottedStop(element: HTMLElement): boolean {
-    const lease = this.slottedLeases.get(element);
-    if (lease) return lease.hasAuthored(element);
-    return element.hasAttribute('tabindex') && element.tabIndex >= 0;
-  }
-
   private slottedRoots(name: string): Element[] {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>(`slot[name="${name}"]`);
-    return slot?.assignedElements({ flatten: true }) ?? [];
+    return slottedToolbarRoots(this.renderRoot, name);
   }
 
-  private slottedStops(name: string): ToolbarStop[] {
-    const toolbar = this.renderRoot.querySelector('[part="toolbar"]');
-    if (!toolbar) return [];
-    const stops: ToolbarStop[] = [];
-    const visit = (element: Element): void => {
-      if (insideComposite(element, toolbar)) return;
-      if (element.hasAttribute('hidden') || element.hasAttribute('inert')) return;
-      if (isLyraToolbarActionProvider(element)) {
-        let provided: readonly LyraToolbarAction[];
-        try {
-          const raw = element.getToolbarActions();
-          provided = Array.isArray(raw) ? raw : [];
-        } catch {
-          return;
-        }
-        for (const action of provided) {
-          if (
-            action &&
-            typeof action.focus === 'function' &&
-            typeof action.setTabIndex === 'function' &&
-            typeof action.matchesEventPath === 'function'
-          ) {
-            stops.push({ kind: 'provider', owner: element, action });
-          }
-        }
-        return;
-      }
-      if (isHtmlElement(element) && (isSemanticActionElement(element) || this.isAuthoredSlottedStop(element))) {
-        stops.push({ kind: 'slotted-element', element });
-        return;
-      }
-      if (element.shadowRoot) {
-        for (const target of collectComposedFocusTargets(element, { mode: 'programmatic', includeRoot: false }).elements) {
-          if (
-            !insideComposite(target, toolbar) &&
-            (isSemanticActionElement(target) || this.isAuthoredSlottedStop(target))
-          ) {
-            stops.push({ kind: 'slotted-element', element: target });
-          }
-        }
-        return;
-      }
-      for (const child of element.children) visit(child);
-    };
-    for (const root of this.slottedRoots(name)) visit(root);
-    return stops;
+  private slottedStops(name: string): RichTextToolbarStop[] {
+    return collectSlottedToolbarStops(this.renderRoot, name, this.slottedLeases);
   }
 
   /** Every roving stop: slotted start items, own buttons, slotted end items. */
-  private toolbarStops(): ToolbarStop[] {
+  private toolbarStops(): RichTextToolbarStop[] {
     const own = [...this.renderRoot.querySelectorAll<HTMLElement>('[data-tool]')].map(
-      (element): ToolbarStop => ({ kind: 'own', element }),
+      (element): RichTextToolbarStop => ({ kind: 'own', element }),
     );
     return [
       ...this.slottedStops('toolbar-start'),
@@ -1183,27 +1262,13 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     ];
   }
 
-  private isStopAvailable(stop: ToolbarStop | undefined): boolean {
-    if (!stop) return false;
-    if (stop.kind === 'provider') {
-      try {
-        return stop.action.disabled !== true &&
-          isHtmlElement(stop.owner) &&
-          isRovingTargetAvailable(stop.owner);
-      } catch {
-        return false;
-      }
-    }
-    return isRovingTargetAvailable(stop.element);
-  }
-
-  private currentStop(stops: readonly ToolbarStop[]): number {
-    const available = stops.map((stop) => this.isStopAvailable(stop));
+  private currentStop(stops: readonly RichTextToolbarStop[]): number {
+    const available = stops.map((stop) => isToolbarStopAvailable(stop));
     if (available[this.activeTool]) return this.activeTool;
     return available.indexOf(true);
   }
 
-  private tabStopIndex(stops: readonly ToolbarStop[]): number {
+  private tabStopIndex(stops: readonly RichTextToolbarStop[]): number {
     const available = this.currentStop(stops);
     if (available >= 0) return available;
     return stops.length > 0 ? 0 : -1;
@@ -1322,37 +1387,13 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.scheduleToolbarStopSync();
   };
 
-  private focusStop(stop: ToolbarStop | undefined): void {
-    if (!stop) return;
-    if (stop.kind === 'provider') {
-      try {
-        stop.action.focus();
-      } catch {
-        // Ignore provider focus errors.
-      }
-      return;
-    }
-    stop.element.focus();
-  }
-
-  private stopMatchesPath(stop: ToolbarStop, path: readonly EventTarget[]): boolean {
-    if (stop.kind === 'provider') {
-      try {
-        return stop.action.matchesEventPath(path);
-      } catch {
-        return false;
-      }
-    }
-    return path.includes(stop.element);
-  }
-
   private focusToolbar(): boolean {
     const stops = this.toolbarStops();
     const index = this.currentStop(stops);
     if (index < 0) return false;
     this.activeTool = index;
     this.syncSlottedToolbarStops();
-    this.focusStop(stops[index]);
+    focusToolbarStop(stops[index]);
     return true;
   }
 
@@ -1360,24 +1401,24 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (event.defaultPrevented) return;
     const stops = this.toolbarStops();
     const path = event.composedPath();
-    const current = stops.findIndex((stop) => this.stopMatchesPath(stop, path));
+    const current = stops.findIndex((stop) => toolbarStopMatchesPath(stop, path));
     const next = resolveListMove(event, {
       count: stops.length,
       current,
       orientation: 'horizontal',
       direction: this.effectiveDirection,
-      isAvailable: (index) => this.isStopAvailable(stops[index]),
+      isAvailable: (index) => isToolbarStopAvailable(stops[index]),
     });
     if (next === null) return;
     event.preventDefault();
     this.activeTool = next;
     this.syncSlottedToolbarStops();
-    this.focusStop(stops[next]);
+    focusToolbarStop(stops[next]);
   };
 
   private onToolbarFocusIn = (event: FocusEvent): void => {
     const path = event.composedPath();
-    const index = this.toolbarStops().findIndex((stop) => this.stopMatchesPath(stop, path));
+    const index = this.toolbarStops().findIndex((stop) => toolbarStopMatchesPath(stop, path));
     if (index >= 0 && index !== this.activeTool) {
       this.activeTool = index;
       this.syncSlottedToolbarStops();
@@ -1489,7 +1530,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         inputmode="url"
         autocomplete="off"
         spellcheck="false"
-        .value=${this.linkDraft}
+        .value=${live(this.linkDraft)}
         aria-invalid=${this.linkInvalid ? 'true' : 'false'}
         aria-describedby=${this.linkInvalid ? 'link-error' : nothing}
         ?disabled=${disabled}
@@ -1508,6 +1549,44 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     </div>`;
   }
 
+  private renderToolbarActionButton(
+    action: LyraRichTextAction,
+    tabStop: boolean,
+    disabled: boolean,
+    pressed: boolean | undefined,
+  ): TemplateResult {
+    const label = this.localize(ACTION_LABELS[action]);
+    if (!isExtendedAction(action)) {
+      return renderFormatButton({
+        action,
+        label,
+        tabStop,
+        disabled,
+        isMac: this.shortcutIsMac,
+        words: this.shortcutWords,
+        ...(pressed === undefined ? {} : { pressed }),
+        onMouseDown: this.keepContentFocus,
+        onClick: this.onActionClick,
+      });
+    }
+    const meta = extendedToolbarButtonMeta(action, this.shortcutIsMac, this.shortcutWords);
+    const pressedPart = pressed ? ' toolbar-button-pressed' : '';
+    return html`<button
+      type="button"
+      part="toolbar-button toolbar-button-${action}${pressedPart}"
+      data-tool
+      data-action=${action}
+      tabindex=${tabStop ? '0' : '-1'}
+      aria-label=${label}
+      aria-pressed=${pressed === undefined ? nothing : pressed ? 'true' : 'false'}
+      aria-keyshortcuts=${meta.shortcut ?? nothing}
+      title=${meta.title ?? nothing}
+      ?disabled=${disabled}
+      @mousedown=${this.keepContentFocus}
+      @click=${this.onActionClick}
+    ><span part="toolbar-icon" aria-hidden="true">${iconFrame(meta.glyph)}</span></button>`;
+  }
+
   private renderToolbar(actions: LyraRichTextAction[]): TemplateResult | typeof nothing {
     if ((actions.length === 0 && !this.linkEditorOpen) || this.readonly || this.engineState === 'unavailable') {
       return nothing;
@@ -1518,9 +1597,11 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       action,
       disabled: disabled || (CONDITIONAL_ACTIONS.has(action) && !engine!.canApply(action)),
     }));
-    const startStops = this.hasUpdated ? this.slottedStops('toolbar-start') : [];
+    const startStops = this.hasUpdated && this.slotPresence.has('toolbar-start')
+      ? this.slottedStops('toolbar-start')
+      : [];
     const desiredOwn = this.activeTool - startStops.length;
-    const hasAvailableStart = startStops.some((stop) => this.isStopAvailable(stop));
+    const hasAvailableStart = startStops.some((stop) => isToolbarStopAvailable(stop));
     let ownTabStop = -1;
     if (desiredOwn >= 0 && desiredOwn < buttonStates.length && !buttonStates[desiredOwn]!.disabled) {
       ownTabStop = desiredOwn;
@@ -1535,17 +1616,14 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
             @lr-toolbar-actions-change=${this.onToolbarSlotChange}>
             <slot name="toolbar-start" @slotchange=${this.onToolbarSlotChange}></slot>
             <div part="formatting" role="group" aria-label=${this.localize('markdownEditorFormatting')}>
-              ${buttonStates.map(({ action, disabled: actionDisabled }, index) => renderFormatButton({
-                action,
-                label: this.localize(ACTION_LABELS[action]),
-                tabStop: index === ownTabStop,
-                disabled: actionDisabled,
-                isMac: this.shortcutIsMac,
-                words: this.shortcutWords,
-                ...(TOGGLE_ACTIONS.has(action) ? { pressed: Boolean(engine?.isActive(action)) } : {}),
-                onMouseDown: this.keepContentFocus,
-                onClick: this.onActionClick,
-              }))}
+              ${buttonStates.map(({ action, disabled: actionDisabled }, index) =>
+                this.renderToolbarActionButton(
+                  action,
+                  index === ownTabStop,
+                  actionDisabled,
+                  TOGGLE_ACTIONS.has(action) ? Boolean(engine?.isActive(action)) : undefined,
+                ),
+              )}
             </div>
             <slot name="toolbar-end" @slotchange=${this.onToolbarSlotChange}></slot>
           </div>`
@@ -1581,7 +1659,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     const supporting = this.supportingOptions();
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
     const hasLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label)) || this.withLabel;
-    const resize = (RESIZE_VALUES as readonly string[]).includes(this.resize) ? this.resize : 'auto';
+    const resize = this.resize;
     const rows = Number.isFinite(this.rows) && this.rows > 0 ? Math.min(Math.trunc(this.rows), 1000) : 6;
     return html`
       <div part="form-control">

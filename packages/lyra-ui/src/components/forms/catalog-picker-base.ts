@@ -8,6 +8,7 @@ import { FormAssociated, isBarredFromValidation, type FormSubmissionValue, isLiv
 import { resolveValidityAnchor, SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../internal/aria-controls.js';
 import { hostAriaLabel } from '../../internal/a11y.js';
+import { normalizeLabel } from '../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { collectionSupport } from '../../internal/collection-snapshot.js';
 import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter } from '../../internal/converters.js';
@@ -24,7 +25,14 @@ import { hasCustomState } from '../../internal/custom-states.js';
 import { getListFormat } from '../../internal/intl-cache.js';
 import { normalizeSelectionValue, selectionCatalogTruncation, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../internal/selection-catalog.js';
 import type { PlaceStrategy } from '../../internal/positioner.js';
-import type { LyraLabelDisplay, LyraSize, LyraLabelPlacement } from '../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraLabelDisplay,
+  type LyraSize,
+  type LyraLabelPlacement,
+} from '../../internal/variants.js';
 import type { LyraSelect, LyraSelectEventMap } from './select/select.class.js';
 import type { LyraCombobox } from './combobox/combobox.class.js';
 import { styles } from './catalog-picker-base.styles.js';
@@ -78,16 +86,37 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected static override readonly immutableEventDetails = Object.freeze(['lr-input', 'lr-change', 'lr-change-request']);
   /** Visible field label; the label slot takes precedence. */
   @property() label = '';
-  /** Whether the `label` renders on screen; `hidden` keeps it as the accessible name. */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /** Whether the `label` renders on screen; `hidden` keeps it as the accessible name.
+   * @attr label-display
+   * @default 'visible' */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
+   * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   /** Field guidance; the hint slot takes precedence. */
   @property() hint = '';
   /** Validation guidance; the error slot takes precedence. */
@@ -96,8 +125,18 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   @property() placeholder?: string;
   /** Host naming override, taking precedence over labels and external aria-labelledby. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  /** Shared form-control size. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _size: LyraSize = 'm';
+  /** Shared form-control size.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   /** Show the supported clear action for a committed value. */
   @property({ type: Boolean }) clearable = false;
   /** Enable an editable filter. If loading fails, the compact control stays usable and offers a retry. */
@@ -149,6 +188,10 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected abstract get entries(): readonly SelectionCatalogEntry[];
   protected abstract get pickerLabel(): string;
   protected abstract resolveRows(): readonly SelectionCatalogRow[];
+  /** Whether a committed value absent from `entries` is valid and retained without a catalog error. */
+  protected get allowsUnknownValue(): boolean { return false; }
+  /** Cache key for resolved catalog rows; subclasses override when presentation props reshape labels. */
+  protected get rowCacheKey(): string { return this.effectiveLocale; }
   protected resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
     return this.rows.find((row) => row.code === entry.code);
   }
@@ -294,21 +337,21 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   }
   private get rows(): readonly SelectionCatalogRow[] {
     const entries = this.entries;
-    const locale = this.effectiveLocale;
-    let byLocale = this.resolvedRows.get(entries);
-    if (!byLocale) this.resolvedRows.set(entries, (byLocale = new Map()));
-    let rows = byLocale.get(locale);
-    if (!rows) byLocale.set(locale, (rows = this.resolveRows()));
+    const key = this.rowCacheKey;
+    let byKey = this.resolvedRows.get(entries);
+    if (!byKey) this.resolvedRows.set(entries, (byKey = new Map()));
+    let rows = byKey.get(key);
+    if (!rows) byKey.set(key, (rows = this.resolveRows()));
     return rows;
   }
   private resolveCurrentOptionRows(code: string): readonly SelectionCatalogRow[] {
     const entries = this.entries;
-    const locale = this.effectiveLocale;
-    const cacheKey = `${locale}\u0000${code}`;
+    const key = this.rowCacheKey;
+    const cacheKey = `${key}\u0000${code}`;
     let byKey = this.resolvedSingleRows.get(entries);
     const cached = byKey?.get(cacheKey);
     if (cached) return cached;
-    const full = this.resolvedRows.get(entries)?.get(locale);
+    const full = this.resolvedRows.get(entries)?.get(key);
     let row: SelectionCatalogRow | undefined;
     if (full) {
       row = full.find((candidate) => candidate.code === code);
@@ -331,10 +374,16 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected override updateValidity(): void {
     if (!this.internals) return;
     if (isBarredFromValidation(this, this.internals)) this[SET_ANCHORED_VALIDITY]({});
-    else if (this.value && !this.entries.some((row) => row.code === this.value && !row.disabled)) {
-      this[SET_ANCHORED_VALIDITY]({ customError: true }, () => this.localize('notInCatalog'));
-    } else if (this.required && !this.value) this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
-    else this[SET_ANCHORED_VALIDITY]({});
+    else {
+      const match = this.value ? this.entries.find((row) => row.code === this.value) : undefined;
+      if (this.value && (match ? match.disabled : !this.allowsUnknownValue)) {
+        this[SET_ANCHORED_VALIDITY]({ customError: true }, () => this.localize('notInCatalog'));
+      } else if (this.required && !this.value) {
+        this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
+      } else {
+        this[SET_ANCHORED_VALIDITY]({});
+      }
+    }
   }
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null { return resolveValidityAnchor(this.control) ?? null; }
@@ -585,16 +634,24 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   override render(): TemplateResult {
     const controlTag = unsafeStatic(tag(this.usingCombobox ? 'combobox' : 'select'));
     const optionTag = unsafeStatic(tag('option'));
-    const hasLabel = Boolean(this.label) || this.slots.has('label');
+    const normalizedLabel = normalizeLabel(this.label);
+    const hasLabel = Boolean(normalizedLabel) || this.slots.has('label');
     // Unmounted pickers resolve at most the single selected entry instead of the entire catalog.
-    const optionRows = this.optionsMounted
+    let optionRows = this.optionsMounted
       ? this.rows
       : this.value
         ? this.resolveCurrentOptionRows(this.value)
         : LyraCatalogPickerBase.emptyRows;
-    const current = this.optionsMounted
+    let current = this.optionsMounted
       ? (this.value ? optionRows.find((row) => row.code === this.value) : undefined)
       : optionRows[0];
+    if (this.allowsUnknownValue && this.value && !current) {
+      const synthetic = this.resolveSingleRow(Object.freeze({ code: this.value }));
+      if (synthetic) {
+        current = synthetic;
+        optionRows = Object.freeze([...optionRows, synthetic]);
+      }
+    }
     const exportParts = [
       'form-control,form-control-label',
       this.usingCombobox ? 'combobox:select-trigger,combobox-input:select-display-input' : 'trigger:select-trigger,display-input:select-display-input',
@@ -609,7 +666,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       .positioningStrategy=${effectiveStrategy ?? noChange}
       .strings=${this.strings} .customError=${this.validity.valid ? null : this.validationMessage}
       .value=${this.usingCombobox ? this.value || null : this.value}
-      .label=${this.slots.has('label') ? '' : this.label} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}
+      .label=${this.slots.has('label') ? '' : normalizedLabel ?? ''} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}
       .hint=${this.slots.has('hint') ? '' : this.hint} .errorText=${this.slots.has('error') ? '' : this.errorText}
       .placeholder=${this.placeholder ?? this.localize('select')}
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
@@ -627,7 +684,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       @focus=${this.onControlFocus} @blur=${this.onControlFocus} @focusout=${this.onControlFocusOut}
       @keydown=${this.onControlKeyDown} @lr-show=${this.onControlShow}
       @lr-activate=${this.onControlOutcome} @lr-clear=${this.onControlOutcome}
-    >${guard([optionRows, this.effectiveLocale, this.rowPresentationEpoch], () => optionRows.map((row) => {
+    >${guard([optionRows, this.rowCacheKey, this.rowPresentationEpoch], () => optionRows.map((row) => {
       const { label, sub } = this.optionDisplay(row);
       return html`<${optionTag} .value=${row.code} .label=${label} .sub=${sub}
         .searchText=${row.searchText} .group=${row.group ?? ''} .disabled=${Boolean(row.disabled)}>

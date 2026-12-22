@@ -4,6 +4,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { RangeDragController, rangePointerRatio, nearestRangeEnd, rangeKeyAction } from '../../../internal/range-drag.js';
 import type { RangeDragState } from '../../../internal/range-drag.js';
+import { resolveTimeRangeKeyboardTarget } from '../../../internal/range-keyboard-shortcut.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController } from '../../../internal/form-control-controller.js';
@@ -16,14 +17,13 @@ import { LyraFormControlElement } from '../../../internal/form-control-element.j
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import {
-  finiteAdd,
   finiteInterpolate,
   finiteNumber,
   finiteRange,
   finiteRatio,
 } from '../../../internal/numbers.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './time-range.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -35,7 +35,7 @@ import {
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -255,12 +255,22 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   @property({ converter: blankNumberConverter(100) }) end = 100;
   /** Increment of pointer and keyboard changes, in the same units as `min` and `max`. */
   @property({ converter: blankNumberConverter(1) }) step = 1;
+  private _size: LyraSize = 'm';
   /** Visual size — proportionally scales the handle, track, and preset buttons via a single
    *  multiplier; the drag hit-area never shrinks below 24px (WCAG 2.5.8). Not pixel-matched to
    *  `lr-input`'s row-height scale -- this component's own dimensions aren't on that ladder. The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
-   *  attribute rewrite. Removing the attribute restores `m`. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
+   *  attribute rewrite. Removing the attribute restores `m`.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   /** Start handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
   @property({ attribute: 'start-label' }) startLabel?: string;
   /** End handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
@@ -406,6 +416,10 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   }
 
   private onHandleFocus = (event: FocusEvent): void => {
+    if (this.liveDisabled) {
+      event.stopPropagation();
+      return;
+    }
     if (!this.movesBetweenHandles(event.relatedTarget)) relayNativeEvent(this, event);
   };
 
@@ -804,18 +818,20 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     const action = rangeKeyAction(e.key, this.effectiveDirection === 'rtl');
     if (action === undefined) return;
     e.preventDefault();
-    let next: number;
-    if (action === 'min' || action === 'max') {
-      next = this.reachableBounds(handle)[action];
-    } else {
-      // Step from the in-domain value: a domain narrowed in the same task has not been applied
-      // by willUpdate() yet, and stepping from the stale value would swallow the key press.
-      const { lo, hi } = this.domain();
-      const current = handle === 'start' ? finiteRange(this.start, lo, lo, hi) : finiteRange(this.end, hi, lo, hi);
-      const delta = finiteRange(finiteRange(this.step, 0, 0) * Math.abs(action), Number.MAX_VALUE, 0, Number.MAX_VALUE);
-      if (delta === 0) return;
-      next = finiteAdd(current, Math.sign(action) * delta, current);
-    }
+    if (action !== 'min' && action !== 'max' && !(Number.isFinite(this.step) && this.step > 0)) return;
+    const { lo, hi } = this.domain();
+    const bounds = this.reachableBounds(handle);
+    const current = handle === 'start' ? finiteRange(this.start, lo, lo, hi) : finiteRange(this.end, hi, lo, hi);
+    const next = resolveTimeRangeKeyboardTarget({
+      action,
+      current,
+      lo,
+      hi,
+      reachableMin: bounds.min,
+      reachableMax: bounds.max,
+      step: this.step,
+    });
+    if (next === undefined) return;
     this.keyboardChanged = this.setValue(handle, next) || this.keyboardChanged;
   };
 

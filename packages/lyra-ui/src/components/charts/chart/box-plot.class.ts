@@ -40,7 +40,7 @@ import {
   forcedColorsActive,
   type ForcedColorEncodingName,
 } from './chart-forced-colors.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import {
@@ -322,7 +322,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     'hiddenDatasets',
   ]);
 
-  static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles];
+  static override styles = [LyraElement.styles, chartTokens, chartSurfaceStyles, styles, srOnly, bidiStyles];
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-datum-activate',
@@ -1504,7 +1504,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       return html`
         <div part="base">
           <span class="sr-only">${this.localize('loading')}</span>
-          <lr-skeleton shape="rect" .announce=${false}></lr-skeleton>
+          <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton>
         </div>
       `;
     }

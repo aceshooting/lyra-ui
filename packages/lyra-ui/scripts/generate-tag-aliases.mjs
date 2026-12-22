@@ -16,6 +16,11 @@ import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 const TAG_PATTERN = /^lr-[a-z][a-z0-9-]*$/u;
+// Curated short-path alternate registration entries that define an existing inventory tag with a
+// leaner composed-child variant (not a separate custom element tag).
+const CURATED_ALTERNATE_TAG_ENTRIES = Object.freeze(
+  new Map([['src/components/lr-agent-workspace-core.ts', 'lr-agent-workspace']]),
+);
 
 function invariant(condition, message) {
   if (!condition) throw new Error(`Invalid tag-entry inventory: ${message}`);
@@ -84,7 +89,10 @@ export function generateTagAliases({ packageDir = defaultPackageDir } = {}) {
     if (source === undefined || !registersTag(source, alias.tag)) stale.push(alias.sourceFile);
   }
   for (const file of existingEntryFiles(packageDir)) {
-    if (!expected.has(file)) stale.push(file);
+    if (expected.has(file)) continue;
+    const alternateFor = CURATED_ALTERNATE_TAG_ENTRIES.get(file);
+    if (alternateFor && expected.has(`src/components/${alternateFor}.ts`)) continue;
+    stale.push(file);
   }
 
   return { aliases, stale: [...new Set(stale)].sort() };

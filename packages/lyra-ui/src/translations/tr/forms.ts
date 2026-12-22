@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Takvimi aç',
-  item: 'öğe',
   comboboxLoadError: 'Seçenekler yüklenemedi.',
   comboboxRichContentUnavailable: 'Biçimlendirilmiş seçenek içeriği kullanılamıyor. Düz etiketler gösteriliyor.',
   comboboxSelectedOverflow: '+{n} tane daha',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Metin',
   comboboxOverflow: '+{n} tane daha — aramanızı daraltın',
   comboboxRequired: 'Bir seçenek belirleyin.',
-  comboboxCreate: '{value} oluştur',
   comboboxLabel: 'Birleşik giriş kutusu',
   previousMonth: 'Önceki ay',
   nextMonth: 'Sonraki ay',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'En küçük değer: {min}.',
   inputMaximum: 'En büyük değer: {max}.',
   inputStepMismatch: 'Adım aralığı: {step}.',
-  inputPatternMismatch: 'İstenen biçimi kullanın.',
   inputPatternHint: 'İstenen biçimi kullanın: {title}',
   showPassword: 'Parolayı göster',
   hidePassword: 'Parolayı gizle',

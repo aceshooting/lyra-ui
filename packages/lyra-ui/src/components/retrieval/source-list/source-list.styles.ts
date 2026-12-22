@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost, disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -75,4 +76,5 @@ export const styles = css`
   [part='list'][hidden] {
     display: none;
   }
+  ${forcedColorsInteractiveOutline("[part='header']")}
 `;

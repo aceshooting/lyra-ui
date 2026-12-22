@@ -64,7 +64,7 @@ export async function loadBoxPlotAndRegister(
   }
 }
 
-const boxPeer = createOptionalPeerLoader({
+const boxPeer = /* @__PURE__ */ createOptionalPeerLoader({
   load: () => import('@sgratzl/chartjs-chart-boxplot'),
   isCapability: isBoxPlotModule,
   cache: 'generation',

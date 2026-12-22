@@ -95,7 +95,7 @@ import type { LyraKanbanEventMap } from './components/data/kanban/kanban.class.j
 import type { LyraPaginationEventMap } from './components/data/pagination/pagination.class.js';
 import type { LyraPivotTableEventMap } from './components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from './components/data/sankey/sankey.class.js';
-import type { LyraSchedulerEventMap } from './components/data/scheduler/scheduler.class.js';
+import type { LyraSchedulerEventMap } from './components/data/scheduler/scheduler-model.js';
 import type { LyraSequenceStripEventMap } from './components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from './components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from './components/data/timeline/timeline.class.js';
@@ -700,6 +700,11 @@ export type LyraCellEditInvalidEvent = LyraDataGridEventMap['lr-cell-edit-invali
  * `LyraDataGridEventMap['lr-cell-edit-request']`.
  */
 export type LyraCellEditRequestEvent = LyraDataGridEventMap['lr-cell-edit-request'];
+
+/**
+ * `lr-cell-input` — dispatched by `<lr-table>`; detail `LyraTableEventMap['lr-cell-input']`.
+ */
+export type LyraCellInputEvent = LyraTableEventMap['lr-cell-input'];
 
 /**
  * `lr-cell-move` — dispatched by `<lr-dashboard-grid>`; detail
@@ -1583,6 +1588,12 @@ export type LyraFeedbackSubmitRequestEvent =
   | LyraMessageFeedbackEventMap['lr-feedback-submit-request'];
 
 /**
+ * `lr-feedback-withdraw-request` — dispatched by `<lr-message-feedback>`; detail
+ * `LyraMessageFeedbackEventMap['lr-feedback-withdraw-request']`.
+ */
+export type LyraFeedbackWithdrawRequestEvent = LyraMessageFeedbackEventMap['lr-feedback-withdraw-request'];
+
+/**
  * `lr-file-open` — dispatched by `<lr-file-tree>`; detail `LyraFileTreeEventMap['lr-file-open']`.
  */
 export type LyraFileOpenEvent = LyraFileTreeEventMap['lr-file-open'];
@@ -1605,9 +1616,12 @@ export type LyraFilesEvent =
   | LyraFileInputEventMap['lr-files'];
 
 /**
- * `lr-filter` — dispatched by `<lr-combobox>`; detail `LyraComboboxEventMap['lr-filter']`.
+ * `lr-filter` — dispatched by 2 components: `<lr-combobox>`, `<lr-model-select>`; detail union of
+ * 2, e.g. `LyraComboboxEventMap['lr-filter']`.
  */
-export type LyraFilterEvent = LyraComboboxEventMap['lr-filter'];
+export type LyraFilterEvent =
+  | LyraComboboxEventMap['lr-filter']
+  | LyraModelSelectEventMap['lr-filter'];
 
 /**
  * `lr-filter-change` — dispatched by 5 components: `<lr-data-grid>`, `<lr-document-library>`,
@@ -2060,14 +2074,22 @@ export type LyraLevelEvent = LyraPushToTalkEventMap['lr-level'];
 export type LyraLineActivateEvent = LyraCodeBlockBaseEventMap['lr-line-activate'];
 
 /**
- * `lr-link-activate` — dispatched by 7 components: `<lr-markdown-core>`, `<lr-markdown>`,
- * `<lr-message-parts>`, `<lr-notebook-viewer>`, `<lr-pptx-viewer>`, `<lr-streaming-text-core>`,
- * `<lr-streaming-text>`; detail union of 5, e.g. `LyraMarkdownCoreEventMap['lr-link-activate']`.
+ * `lr-link-activate` — dispatched by 13 components: `<lr-document-viewer>`, `<lr-docx-viewer>`,
+ * `<lr-ebook-viewer>`, `<lr-email-viewer>`, `<lr-html-viewer>`, `<lr-markdown-core>`,
+ * `<lr-markdown>`, `<lr-message-parts>`, `<lr-notebook-viewer>`, `<lr-pdf-viewer>`,
+ * `<lr-pptx-viewer>`, `<lr-streaming-text-core>`, `<lr-streaming-text>`; detail union of 11, e.g.
+ * `LyraDocumentViewerEventMap['lr-link-activate']`.
  */
 export type LyraLinkActivateEvent =
+  | LyraDocumentViewerEventMap['lr-link-activate']
+  | LyraDocxViewerEventMap['lr-link-activate']
+  | LyraEbookViewerEventMap['lr-link-activate']
+  | LyraEmailViewerEventMap['lr-link-activate']
+  | LyraHtmlViewerEventMap['lr-link-activate']
   | LyraMarkdownCoreEventMap['lr-link-activate']
   | LyraMarkdownEventMap['lr-link-activate']
   | LyraNotebookViewerEventMap['lr-link-activate']
+  | LyraPdfViewerEventMap['lr-link-activate']
   | LyraPptxViewerEventMap['lr-link-activate']
   | LyraStreamingTextEventMap['lr-link-activate'];
 
@@ -4568,6 +4590,7 @@ export interface LyraGlobalEventMap {
   'lr-cell-edit': LyraCellEditEvent;
   'lr-cell-edit-invalid': LyraCellEditInvalidEvent;
   'lr-cell-edit-request': LyraCellEditRequestEvent;
+  'lr-cell-input': LyraCellInputEvent;
   'lr-cell-move': LyraCellMoveEvent;
   'lr-cell-range-change': LyraCellRangeChangeEvent;
   'lr-cell-resize': LyraCellResizeEvent;
@@ -4666,6 +4689,7 @@ export interface LyraGlobalEventMap {
   'lr-export-request': LyraExportRequestEvent;
   'lr-feedback-change': LyraFeedbackChangeEvent;
   'lr-feedback-submit-request': LyraFeedbackSubmitRequestEvent;
+  'lr-feedback-withdraw-request': LyraFeedbackWithdrawRequestEvent;
   'lr-file-open': LyraFileOpenEvent;
   'lr-file-select': LyraFileSelectEvent;
   'lr-files': LyraFilesEvent;

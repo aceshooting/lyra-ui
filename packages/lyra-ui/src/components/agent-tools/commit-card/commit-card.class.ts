@@ -5,7 +5,7 @@ import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { styles } from './commit-card.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -144,6 +144,8 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
 
   constructor() {
     super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
     new InputLimitAnnouncement(this, {
       limited: () => this.filesExpanded && this.normalizedFiles.length > MAX_RENDERED_FILES,
       announce: () => this.limitAnnouncements.announcePolite(this.localize('commitCardFilesLimit', undefined, {
@@ -190,20 +192,45 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   /** Hides the hash copy button. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * for dense contexts (a commit rendered as a row in a list or PR timeline) -- same convention as
    * `<lr-agent-run>`'s own `size`. `m` (the default) and larger keep the full card padding. Purely
    * a density knob: the border stays, so use `frame="plain"` instead to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary (the same `frame` property
    *  `<lr-agent-run>` carries). `'card'` (the default) keeps the bordered, padded box. `'plain'`
    *  removes the border, padding and corner radius, so a commit nested inside a host list that
    *  already draws its own row chrome doesn't double it. `plain` wins over the dense `size` tier when
-   *  both are set (nothing left to tighten). */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  both are set (nothing left to tighten).
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   private readonly copyFeedback = new RecordCopyFeedback(this, () => this.safeHash, outcome => {
     reportCopyOutcome(

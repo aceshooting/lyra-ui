@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 36 parts, 62 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 36 parts, 63 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-select-option-badge-bg`; `tag`: `--lr-select-unknown-value-border-style`; `tag__remove-button`: `--lr-select-tag-remove-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -246,7 +246,12 @@ the normal combobox trigger continues to expose `aria-required`.
   oversized selections remain committed even when every selected row cannot mount. Zero omits
   the ordinary prefix while retaining selected/active rows; non-finite values use 200. Rows keep
   source order. `option-overflow` reports omitted rows, which cannot be reached by scrolling;
-  use a filterable combobox or async source for larger searchable catalogs
+  set `virtualize` to scroll through catalogs larger than 1,000 rows, or use a filterable combobox
+  or async source for larger searchable catalogs
+- `virtualize: boolean = false` (reflected) — opt-in virtualized option rendering for large
+  catalogs (including beyond 1,000 rows): exposes the full logical catalog while mounting only the
+  visible scroll window plus overscan, preserving keyboard navigation, type-ahead, and
+  `aria-setsize`/`aria-posinset`
 - `withClear: boolean = false` (attribute `with-clear`, reflected) — renders a clear button while
   anything is selected (and nothing at all while the selection is empty). It sits in the trigger's
   inline-end band as a **sibling** of the trigger rather than a child of it — same nesting reason as
@@ -427,7 +432,8 @@ unchanged, and an untyped `<lr-select>` keeps `string | string[]`.
 With no label text the part is hidden and no glyph is painted.
 
 **Themeable custom properties:** `--lr-select-trigger-padding`, `--lr-select-trigger-min-height`,
-`--lr-select-font-size`, `--lr-select-expand-size` — all four have private defaults that follow
+`--lr-select-font-family` (default `inherit`, applied to both the trigger and listbox options),
+`--lr-select-font-size`, `--lr-select-expand-size` — the sized four have private defaults that follow
 `size` (`xs`…`xl`), while inherited or direct public values remain authoritative; the same pattern
 `lr-toast-item`'s `--lr-toast-padding`/`--lr-toast-font-size` use. `--lr-select-gap` (default
 `--lr-space-xs`, the gap inside `[part='trigger']`) is retunable without a `::part(trigger)` rule

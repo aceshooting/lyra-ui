@@ -11,7 +11,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { lengthOrNumberConverter } from '../../../internal/converters.js';
+import { lengthOrNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -27,6 +27,8 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_mcpAppLabel, LYRA_DEFAULT_mcpAppLoading, LYRA_DEFAULT_mcpAppUnavailable } from '../../../internal/default-strings/agent-tools.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+const MCP_APP_PROTOCOL = literalSetConverter<McpAppProtocol>(['legacy', 'mcp-apps'], 'legacy');
 
 export interface McpAppPermissions {
   readonly camera?: boolean;
@@ -390,8 +392,20 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
 
   /** Clone-owned resource snapshot. Reassign a new record after changing its CSP collections. */
   @property({ attribute: false }) resource: McpAppResource | null = null;
-  /** Transport dialect. Changing it remounts the app; legacy remains the default. */
-  @property() protocol: McpAppProtocol = 'legacy';
+  private _protocol: McpAppProtocol = 'legacy';
+  /** Transport dialect. Changing it remounts the app; legacy remains the default.
+   *  @default 'legacy' */
+  @property({ converter: MCP_APP_PROTOCOL })
+  get protocol(): McpAppProtocol {
+    return this._protocol;
+  }
+  set protocol(next: McpAppProtocol) {
+    const normalized = MCP_APP_PROTOCOL.normalize(next);
+    const previous = this._protocol;
+    if (previous === normalized) return;
+    this._protocol = normalized;
+    this.requestUpdate('protocol', previous);
+  }
   /** Clone-owned capabilities for official negotiation. Empty denies external actions; changing
    * these capabilities remounts the app so grants cannot drift during a session. */
   @property({ attribute: false }) hostCapabilities: McpAppHostCapabilities = {};

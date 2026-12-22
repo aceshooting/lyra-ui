@@ -8,7 +8,7 @@ import type { LyraAppRail } from '../../lr-app-rail.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraAppRailGroup } from './app-rail-group.class.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
@@ -892,4 +892,64 @@ describe('app-rail-group naming, motion and narrow allocation', () => {
       expect(direction === 'rtl' ? actionsRect.right <= toggleRect.left + 0.5 : actionsRect.left >= toggleRect.right - 0.5).to.equal(true);
     });
   }
+
+  it('repairs focus to header actions or owning rail when collapsing a non-collapsible group', async () => {
+    const rail = await fixture<LyraAppRail>(html`
+      <lr-app-rail force-mode="full">
+        <lr-app-rail-group id="with-actions" heading="Team">
+          <button slot="header-actions" id="act" type="button">Toggle</button>
+          <lr-app-rail-item id="item-a" href="/a">Item A</lr-app-rail-item>
+        </lr-app-rail-group>
+        <lr-app-rail-group id="no-actions" heading="Other">
+          <lr-app-rail-item id="item-b" href="/b">Item B</lr-app-rail-item>
+        </lr-app-rail-group>
+      </lr-app-rail>
+    `);
+    const groupA = rail.querySelector<LyraAppRailGroup>('#with-actions')!;
+    const groupB = rail.querySelector<LyraAppRailGroup>('#no-actions')!;
+    const act = rail.querySelector<HTMLButtonElement>('#act')!;
+    const itemA = rail.querySelector<LyraAppRailItem>('#item-a')!;
+    const itemB = rail.querySelector<LyraAppRailItem>('#item-b')!;
+    await Promise.all([rail.updateComplete, groupA.updateComplete, groupB.updateComplete, itemA.updateComplete, itemB.updateComplete]);
+
+    itemA.focus();
+    expect(document.activeElement === itemA).to.equal(true);
+    groupA.collapsed = true;
+    await groupA.updateComplete;
+    expect(document.activeElement === act).to.equal(true);
+
+    itemB.focus();
+    expect(document.activeElement === itemB).to.equal(true);
+    groupB.collapsed = true;
+    await groupB.updateComplete;
+    const railBase = rail.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(rail.shadowRoot!.activeElement === railBase).to.equal(true);
+    expect(document.activeElement === document.body).to.equal(false);
+  });
+
+  it('paints forced-colors hover outlines on collapsible group toggle and highlight="header"', async () => {
+    const group = await fixture<LyraAppRailGroup>(html`
+      <lr-app-rail-group collapsible heading="Workspaces">
+        <lr-app-rail-item href="/one">One</lr-app-rail-item>
+      </lr-app-rail-group>
+    `);
+    await group.updateComplete;
+    const toggle = group.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+    try {
+      await setForcedColors('active');
+      await resetMouse();
+      await hoverUntilMatched(toggle, 'collapsible group toggle hover');
+      expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+
+      group.highlight = 'header';
+      await group.updateComplete;
+      const header = group.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+      await resetMouse();
+      await hoverUntilMatched(header, 'highlight header hover');
+      expect(getComputedStyle(header).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

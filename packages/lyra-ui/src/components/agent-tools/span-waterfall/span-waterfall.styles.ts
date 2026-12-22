@@ -247,6 +247,10 @@ export const styles = css`
 
   ${forcedColorsPart("[part~='row'][data-active], [part~='source-row'][data-active]")}
   @media (forced-colors: active) {
+    :is([part~='row'], [part~='source-row'])[data-active]
+      :is([part='name'], [part='status-text'], [part='duration']) {
+      color: HighlightText;
+    }
     [part='bar'][data-tone] {
       forced-color-adjust: none;
       background-color: Highlight;

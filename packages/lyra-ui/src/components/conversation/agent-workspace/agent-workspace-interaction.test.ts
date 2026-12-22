@@ -150,3 +150,100 @@ it('forwards lr-run-retry from the built-in run with its run id and attempt coun
     { detail: { runId: 'run-7', attempt: 2 }, bubbles: true, composed: true, target: true },
   ]);
 });
+
+it('resyncs controlled composer value, follow state, and retrieval selection when the host rejects edits', async () => {
+  const chunk = {
+    id: 'chunk-1',
+    text: 'Reference text',
+    score: 0.9,
+    source: { id: 'doc-1', name: 'Guide' },
+  };
+  const el = await fixture<HTMLElementTagNameMap['lr-agent-workspace']>(html`
+    <lr-agent-workspace
+      composer-value="locked"
+      .retrievalChunks=${[chunk]}
+      .selectedRetrievalChunkIds=${[]}
+    ></lr-agent-workspace>
+  `);
+  await el.updateComplete;
+
+  const composer = el.shadowRoot!.querySelector('lr-chat-composer') as HTMLElement & {
+    value: string;
+    updateComplete: Promise<unknown>;
+  };
+  const viewport = el.shadowRoot!.querySelector('lr-chat-viewport') as HTMLElement & {
+    follow: boolean;
+    updateComplete: Promise<unknown>;
+  };
+  const results = el.shadowRoot!.querySelector('lr-retrieval-results') as HTMLElement & {
+    selectedChunkIds: readonly string[];
+    updateComplete: Promise<unknown>;
+  };
+  await Promise.all([composer.updateComplete, viewport.updateComplete, results.updateComplete]);
+
+  // Reject composer edit (no-op listener leaves composerValue === 'locked').
+  const textarea = composer.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
+  textarea.value = 'edited';
+  textarea.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await Promise.resolve();
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect(composer.value).to.equal('locked');
+
+  // Reject viewport unfollow (no-op listener leaves follow === true).
+  viewport.follow = false;
+  viewport.dispatchEvent(new CustomEvent('lr-follow-change', { bubbles: true, composed: true, detail: { following: false } }));
+  await Promise.resolve();
+  await el.updateComplete;
+  await viewport.updateComplete;
+  expect(viewport.follow).to.equal(true);
+
+  // Reject retrieval selection (no-op listener leaves selectedRetrievalChunkIds === []).
+  const checkbox = results.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (checkbox) {
+    checkbox.click();
+  } else {
+    results.selectedChunkIds = ['chunk-1'];
+    results.dispatchEvent(
+      new CustomEvent('lr-selection-change', {
+        bubbles: true,
+        composed: true,
+        detail: { selectedChunkIds: ['chunk-1'], chunks: [chunk] },
+      }),
+    );
+  }
+  await Promise.resolve();
+  await el.updateComplete;
+  await results.updateComplete;
+  expect([...results.selectedChunkIds]).to.deep.equal([]);
+});
+
+it('contains lr-input from slotted header-actions so it does not collide with composer lr-input', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-agent-workspace']>(html`
+    <lr-agent-workspace>
+      <div slot="header-actions" id="header-control"></div>
+    </lr-agent-workspace>
+  `);
+  await el.updateComplete;
+  const hostInputs: string[] = [];
+  const childInputs: string[] = [];
+  el.addEventListener('lr-input', (event) => {
+    hostInputs.push((event as CustomEvent<{ value: string }>).detail.value);
+  });
+  const headerControl = el.querySelector<HTMLElement>('#header-control')!;
+  headerControl.addEventListener('lr-input', (event) => {
+    childInputs.push((event as CustomEvent<{ value: string }>).detail.value);
+  });
+
+  headerControl.dispatchEvent(
+    new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'model-search' } }),
+  );
+  expect(childInputs).to.deep.equal(['model-search']);
+  expect(hostInputs).to.deep.equal([]);
+
+  const composer = el.shadowRoot!.querySelector('lr-chat-composer')!;
+  composer.dispatchEvent(
+    new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'hello' } }),
+  );
+  expect(hostInputs).to.deep.equal(['hello']);
+});

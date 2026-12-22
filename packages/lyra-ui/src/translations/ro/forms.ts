@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Deschide calendarul',
-  item: 'element',
   comboboxLoadError: 'Opțiunile nu au putut fi încărcate.',
   comboboxRichContentUnavailable: 'Conținutul formatat al opțiunilor nu este disponibil. Se afișează etichete simple.',
   comboboxSelectedOverflow: '+{n} altele',
@@ -33,7 +32,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Text',
   comboboxOverflow: '+{n} altele — rafinează căutarea',
   comboboxRequired: 'Selectează o opțiune.',
-  comboboxCreate: 'Creează {value}',
   comboboxLabel: 'Casetă combinată',
   previousMonth: 'Luna precedentă',
   nextMonth: 'Luna următoare',
@@ -72,7 +70,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Valoare minimă: {min}.',
   inputMaximum: 'Valoare maximă: {max}.',
   inputStepMismatch: 'Pas: {step}.',
-  inputPatternMismatch: 'Folosește formatul solicitat.',
   inputPatternHint: 'Folosește formatul solicitat: {title}',
   showPassword: 'Afișează parola',
   hidePassword: 'Ascunde parola',

@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Otvori kalendar',
-  item: 'stavka',
   comboboxLoadError: 'Učitavanje mogućnosti nije uspjelo.',
   comboboxRichContentUnavailable: 'Oblikovani sadržaj opcija nije dostupan. Prikazuju se obične oznake.',
   comboboxSelectedOverflow: '+{n} više',
@@ -33,7 +32,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Tekst',
   comboboxOverflow: '+{n} više — suzite pretraživanje',
   comboboxRequired: 'Odaberite jednu mogućnost.',
-  comboboxCreate: 'Stvori: {value}',
   comboboxLabel: 'Kombinirani okvir',
   previousMonth: 'Prethodni mjesec',
   nextMonth: 'Sljedeći mjesec',
@@ -72,7 +70,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Najmanja vrijednost: {min}.',
   inputMaximum: 'Najveća vrijednost: {max}.',
   inputStepMismatch: 'Veličina koraka: {step}.',
-  inputPatternMismatch: 'Upotrijebite traženi format.',
   inputPatternHint: 'Upotrijebite traženi format: {title}',
   showPassword: 'Prikaži lozinku',
   hidePassword: 'Sakrij lozinku',

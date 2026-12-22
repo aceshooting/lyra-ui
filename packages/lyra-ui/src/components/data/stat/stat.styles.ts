@@ -97,9 +97,9 @@ export const styles = css`
     /* A hovered tile is resting chrome, not an overlay, so the lift stops at the card step. */
     box-shadow: var(--lr-stat-link-hover-shadow, var(--lr-shadow-s));
   }
-  /* Pressed keeps the hovered border and lift and adds a fill: a shadow change alone is nearly
-     invisible on a card this large. Mixing toward --lr-color-mix-partner (the text colour) darkens
-     a light theme and lightens a dark one. */
+  /* Pressed keeps the hovered border and lift and layers a translucent tint over the resting
+     background rather than passing --lr-stat-bg through color-mix(), so gradient backgrounds stay
+     valid while explicit --lr-stat-link-active-bg overrides still win directly. */
   :where([part='base'][href]):active {
     border-color: var(
       --lr-stat-link-active-border-color,
@@ -108,7 +108,8 @@ export const styles = css`
     box-shadow: var(--lr-stat-link-active-shadow, var(--lr-stat-link-hover-shadow, var(--lr-shadow-s)));
     background: var(
       --lr-stat-link-active-bg,
-      ${activeFill('var(--lr-stat-bg, var(--lr-color-surface))')}
+      linear-gradient(${activeFill('transparent')}, ${activeFill('transparent')}),
+        var(--lr-stat-bg, var(--lr-color-surface))
     );
   }
   [part='base'][href]:focus-visible {
@@ -352,6 +353,7 @@ export const styles = css`
     font-size: var(--lr-stat-row-font-size, var(--lr-font-size-sm));
   }
   [part='row-label'] {
+    flex: 1 1 0;
     min-inline-size: 0;
     overflow-wrap: anywhere;
     color: var(--lr-color-text-quiet);
@@ -455,20 +457,23 @@ export const styles = css`
   :host([fill]) .linked-content {
     block-size: 100%;
   }
-  :host([fill]:not([orientation='horizontal'])) [part='caption'] {
+  :host([fill]:not([orientation='horizontal']):not([fill-anchor='value'])) [part='caption'] {
+    margin-block-start: auto;
+  }
+  :host([fill][fill-anchor='value']:not([orientation='horizontal'])) [part='value-row'] {
     margin-block-start: auto;
   }
   :host([orientation='horizontal']) [part='base'] {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: var(--lr-space-s);
+    column-gap: var(--lr-stat-column-gap, var(--lr-space-s));
   }
   :host([orientation='horizontal']) .linked-content {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: var(--lr-space-s);
+    column-gap: var(--lr-stat-column-gap, var(--lr-space-s));
   }
   /* The trend pill opts out of baseline alignment when stacked; on a single baseline row it has to
      sit on that baseline like everything else. */

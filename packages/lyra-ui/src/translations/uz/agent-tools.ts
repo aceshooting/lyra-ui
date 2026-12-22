@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktiv ilova',
   mcpAppUnavailable: 'Bu interaktiv ilovani yuklab boʻlmadi.',
   mcpAppLoading: 'Interaktiv ilova yuklanmoqda…',
-  taskListLabel: 'Vazifalar roʻyxati',
   taskListCompletedOfTotal: '{total} tadan {completed} tasi bajarildi',
   taskListStepStartedAnnounce: 'Qadam boshlandi: {label}',
   taskListStepCompletedAnnounce: 'Qadam bajarildi: {label}',

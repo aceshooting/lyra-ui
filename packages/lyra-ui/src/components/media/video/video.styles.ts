@@ -49,7 +49,8 @@ export const styles = css`
     overflow: hidden;
     inline-size: 100%;
     aspect-ratio: var(--_lr-video-ratio);
-    border-radius: var(--lr-radius);
+    border-radius: var(--lr-video-radius, var(--lr-radius));
+    box-shadow: var(--lr-video-shadow, none);
     background: var(--lr-color-overlay-strong);
   }
 
@@ -534,6 +535,20 @@ export const styles = css`
     [part='progress']:hover:where(:not(:disabled, :focus-visible)) ~ [part='timeline-track'],
     [part='progress']:active:where(:not(:disabled, :focus-visible)) ~ [part='timeline-track'] {
       outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='poster-play-button']:where(:not(:disabled):not(:focus-visible)):hover,
+    [part='controls'] button:where(:not(:disabled):not(:focus-visible)):hover,
+    [part='controls'] select:where(:not(:disabled):not(:focus-visible)):hover,
+    [data-control='volume']:where(:not(:disabled):not(:focus-visible)):hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='poster-play-button']:where(:not(:disabled):not(:focus-visible)):active,
+    [part='controls'] button:where(:not(:disabled):not(:focus-visible)):active,
+    [part='controls'] select:where(:not(:disabled):not(:focus-visible)):active,
+    [data-control='volume']:where(:not(:disabled):not(:focus-visible)):active {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 

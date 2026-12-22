@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Atidaryti kalendorių',
-  item: 'elementas',
   comboboxLoadError: 'Nepavyko įkelti parinkčių.',
   comboboxRichContentUnavailable: 'Suformatuotas parinkčių turinys nepasiekiamas. Rodomos paprastos etiketės.',
   comboboxSelectedOverflow: 'Dar +{n}',
@@ -35,7 +34,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Tekstas',
   comboboxOverflow: 'Dar +{n} — patikslinkite paiešką',
   comboboxRequired: 'Pasirinkite parinktį.',
-  comboboxCreate: 'Sukurti {value}',
   comboboxLabel: 'Sąrašas su įvestimi',
   previousMonth: 'Ankstesnis mėnuo',
   nextMonth: 'Kitas mėnuo',
@@ -74,7 +72,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Mažiausia reikšmė: {min}.',
   inputMaximum: 'Didžiausia reikšmė: {max}.',
   inputStepMismatch: 'Žingsnio dydis: {step}.',
-  inputPatternMismatch: 'Naudokite nurodytą formatą.',
   inputPatternHint: 'Naudokite nurodytą formatą: {title}',
   showPassword: 'Rodyti slaptažodį',
   hidePassword: 'Slėpti slaptažodį',

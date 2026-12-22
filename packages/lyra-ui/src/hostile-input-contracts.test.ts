@@ -52,31 +52,10 @@ const SPARSE_PROBE_LIMIT = 25_000;
 const SHARED_SPARSE_ARRAY: unknown[] = new Array(SPARSE_ARRAY_LENGTH);
 
 /**
- * Pre-existing component defects discovered by this contract suite. Each entry quarantines only
- * the exact failing `<tag>.<property>:<payload>` triple so every other tag, property, and payload
- * stays strictly enforced while component fixes drain this map to zero.
+ * Pre-existing component defects discovered by this contract suite. Drained to zero so every
+ * `ROOT_BARREL_TAGS` object/array property and hostile payload stays strictly enforced.
  */
-const KNOWN_PREEXISTING_FAILURES: ReadonlyMap<string, string> = new Map([
-  ['lr-checkbox-group.value:sparse-1e7', 'KNOWN-ISSUE: unbounded iteration over sparse array length'],
-  ['lr-chip-group.value:revoked-proxy', 'KNOWN-ISSUE: throws TypeError on revoked Proxy'],
-  ['lr-chip-group.value:throwing-proxy', 'KNOWN-ISSUE: propagates throwing getter Proxy'],
-  ['lr-chip-group.value:sparse-1e7', 'KNOWN-ISSUE: unbounded iteration over sparse array length'],
-  ['lr-combobox.selectedRows:sparse-1e7', 'KNOWN-ISSUE: unbounded iteration over sparse array length'],
-  ['lr-document-compare.languages:revoked-proxy', 'KNOWN-ISSUE: throws TypeError on revoked Proxy during render'],
-  ['lr-document-compare.languages:throwing-proxy', 'KNOWN-ISSUE: propagates throwing getter Proxy during render'],
-  ['lr-heatmap.annotations:sparse-1e7', 'KNOWN-ISSUE: throws TypeError reading row of sparse hole'],
-  ['lr-heatmap.colorSteps:sparse-1e7', 'KNOWN-ISSUE: throws TypeError reading trim of sparse hole'],
-  ['lr-histogram-core.values:throwing-proxy', 'KNOWN-ISSUE: throws TypeError values.filter is not a function'],
-  ['lr-lite-chart.labels:revoked-proxy', 'KNOWN-ISSUE: throws TypeError IsArray on revoked Proxy'],
-  ['lr-lite-chart.labels:throwing-entry', 'KNOWN-ISSUE: throws TypeError (label ?? "").trim is not a function'],
-  ['lr-lite-chart.labels:proto-payload', 'KNOWN-ISSUE: throws TypeError (label ?? "").trim is not a function'],
-  ['lr-message-actions.controls:throwing-proxy', 'KNOWN-ISSUE: throws TypeError this.controls is not iterable'],
-  ['lr-message-parts.parts:throwing-proxy', 'KNOWN-ISSUE: throws TypeError parts.filter is not a function'],
-  ['lr-select.selectedOptions:sparse-1e7', 'KNOWN-ISSUE: unbounded iteration over sparse array length'],
-  ['lr-test-results.statusFilter:throwing-proxy', 'KNOWN-ISSUE: throws TypeError object is not iterable'],
-  ['lr-toggle-group.value:sparse-1e7', 'KNOWN-ISSUE: unbounded iteration over sparse array length'],
-  ['lr-word-cloud.words:sparse-1e7', 'KNOWN-ISSUE: logs unbounded sparse length as skipped word count'],
-]);
+const KNOWN_PREEXISTING_FAILURES: ReadonlyMap<string, string> = new Map();
 
 function makeRevokedProxy(asArray: boolean): unknown {
   const { proxy, revoke } = Proxy.revocable(asArray ? [] : {}, {});

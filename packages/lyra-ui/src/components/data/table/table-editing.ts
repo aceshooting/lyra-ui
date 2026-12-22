@@ -2,11 +2,13 @@ import { needsLocalizedNumberField } from '../../../internal/native-number-local
 import { tag } from '../../../internal/prefix.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import {
-  BODY_CELL_SELECTOR, normalizedEditTrigger, eventInteractiveTarget, type TableColumn, type LyraTableEventMap
+  BODY_CELL_SELECTOR, normalizedEditTrigger, eventInteractiveTarget, type TableCellInputDetail,
+  type TableColumn, type LyraTableEventMap
 } from './table-support.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import type { TableSurface, TableView } from './table-view.js';
@@ -26,6 +28,7 @@ export class TableEditing<T> {
       editorLabel(column: string, rowName?: string): string;
       editingCell(): Cell | null;
       edit(cell: Cell | null): void;
+      input(detail: TableCellInputDetail<T>): void;
       commit(detail: LyraTableEventMap<T>['lr-cell-edit']['detail']): void;
     },
   ) {}
@@ -40,14 +43,139 @@ export class TableEditing<T> {
   /** Whether a closing transient editor owned focus before render. */
   #closingEditorHadFocus = false;
 
-  #onEditorInput = (event: Event): void => {
+  #inspectEditorField(
+    field: HTMLInputElement | HTMLSelectElement,
+    row: T,
+    column: TableColumn<T>,
+  ): TableCellInputDetail<T> {
+    const isLocalizedNumber = field.localName === tag('number-input');
+    const innerInput = isLocalizedNumber ? field.shadowRoot?.querySelector('input') : null;
+    const canonicalValue = field.value ?? '';
+    const rawValue = isLocalizedNumber && innerInput ? innerInput.value : canonicalValue;
+    const validity = field.validity;
+    const isNumber = column.editType === 'number';
+    const constrained = isNumber && (column.editMin != null || column.editMax != null || column.editStep != null);
+    const badInput = Boolean(validity?.badInput);
+    let rangeUnderflow = isNumber && Boolean(validity?.rangeUnderflow);
+    let rangeOverflow = isNumber && Boolean(validity?.rangeOverflow);
+    const stepMismatch = isNumber && Boolean(validity?.stepMismatch);
+    let value: string | number | null;
+    let valid: boolean;
+    if (!isNumber) {
+      value = rawValue;
+      valid = !badInput && (validity ? validity.valid : true);
+    } else if (badInput) {
+      value = null;
+      valid = false;
+    } else if (canonicalValue === '') {
+      value = '';
+      valid = !(constrained && validity && !validity.valid);
+    } else {
+      const parsed = Number(canonicalValue);
+      if (!Number.isFinite(parsed)) {
+        value = null;
+        valid = false;
+        if (parsed === Number.POSITIVE_INFINITY) rangeOverflow = true;
+        else if (parsed === Number.NEGATIVE_INFINITY) rangeUnderflow = true;
+      } else {
+        value = parsed;
+        valid = !(constrained && validity && !validity.valid);
+      }
+    }
+    return Object.freeze({
+      row,
+      columnKey: column.key,
+      rawValue,
+      value,
+      valid,
+      badInput,
+      rangeUnderflow,
+      rangeOverflow,
+      stepMismatch,
+    });
+  }
+
+  #emitCellInput(field: HTMLInputElement | HTMLSelectElement, rowKey: string, columnKey: string): void {
+    const entry = this.view.rowsByKey.get(rowKey);
+    const column = this.view.columnsByKey.get(columnKey);
+    if (!entry || !column || normalizedEditTrigger(column.editTrigger) === undefined) return;
+    this.actions.input(this.#inspectEditorField(field, entry.row, column));
+  }
+
+  #onEditorInput(event: Event, rowKey: string, columnKey: string): void {
     event.stopPropagation();
-    const input = event.currentTarget as HTMLInputElement;
+    const field = event.currentTarget as HTMLInputElement | HTMLSelectElement;
+    if (field.localName === 'input' && (field as HTMLInputElement).type === 'text') {
+      if (field.value) field.dir = 'auto';
+      else field.removeAttribute('dir');
+    }
+    this.#emitCellInput(field, rowKey, columnKey);
+  }
+
+  /** Whether any mounted cell editor currently reports constraint, parse, or application invalidity. */
+  get hasInvalidEditors(): boolean {
+    return !this.checkEditorValidity();
+  }
+
+  /** Returns `true` when every mounted cell editor is valid, or `false` if any editor is invalid. */
+  checkEditorValidity(): boolean {
+    for (const editor of this.host.renderRoot.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[part="cell-editor"]')) {
+      const cell = editor.closest(BODY_CELL_SELECTOR) as HTMLElement | null;
+      const rowEl = editor.closest('tr[data-row-key]') as HTMLElement | null;
+      const columnKey = cell?.dataset['colKey'];
+      const rowKey = rowEl?.dataset['rowKey'];
+      if (columnKey === undefined || rowKey === undefined) continue;
+      const entry = this.view.rowsByKey.get(rowKey);
+      const column = this.view.columnsByKey.get(columnKey);
+      if (!entry || !column) continue;
+      if (editor.getAttribute('aria-invalid') === 'true') return false;
+      if (!this.#inspectEditorField(editor, entry.row, column).valid) return false;
+    }
+    return true;
+  }
+
+  /** Resyncs one mounted cell editor (for example a dirty `editTrigger="always"` field) back to its model value. */
+  resetCellEditor(rowKey: string, columnKey: string): void {
+    const entry = this.view.rowsByKey.get(rowKey);
+    const column = this.view.columnsByKey.get(columnKey);
+    if (!entry || !column) return;
+    const editor = this.#editorElementFor(rowKey, columnKey);
+    if (!editor) return;
+    const expected = this.#editorValue(entry.row, column);
+    if (editor.localName === 'select') {
+      const select = editor as HTMLSelectElement;
+      for (const option of select.options) option.selected = option.value === expected;
+      select.value = expected;
+      return;
+    }
+    if (editor.localName === tag('number-input')) {
+      (editor as HTMLInputElement).value = expected;
+      return;
+    }
+    const input = editor as HTMLInputElement;
+    if (input.type === 'number' && input.validity?.badInput && expected === '') {
+      input.value = '0';
+    }
+    input.defaultValue = expected;
+    input.value = expected;
     if (input.type === 'text') {
-      if (input.value) input.dir = 'auto';
+      if (expected) input.dir = 'auto';
       else input.removeAttribute('dir');
     }
-  };
+  }
+
+  /** Resyncs every mounted cell editor back to its current model value. */
+  resetEditors(): void {
+    for (const editor of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="cell-editor"]')) {
+      const cell = editor.closest(BODY_CELL_SELECTOR) as HTMLElement | null;
+      const rowEl = editor.closest('tr[data-row-key]') as HTMLElement | null;
+      const columnKey = cell?.dataset['colKey'];
+      const rowKey = rowEl?.dataset['rowKey'];
+      if (columnKey !== undefined && rowKey !== undefined) {
+        this.resetCellEditor(rowKey, columnKey);
+      }
+    }
+  }
 
   stopOwnedEvent = (event: Event): void => {
     event.stopPropagation();
@@ -94,12 +222,14 @@ export class TableEditing<T> {
       return;
     }
     if (column.editType === 'number') {
-      const constrained = column.editMin != null || column.editMax != null || column.editStep != null;
-      if (field.validity && (field.validity.badInput || (constrained && !field.validity.valid))) return;
+      const inspected = this.#inspectEditorField(field, entry.row, column);
+      if (!inspected.valid) {
+        // Keep the editor open for correction and report the rejected validity snapshot.
+        this.actions.input(inspected);
+        return;
+      }
     }
     const value = column.editType === 'number' && field.value !== '' ? Number(field.value) : field.value;
-    // An overflowing literal such as 1e309 would serialize as null. Keep the editor open for
-    // correction.
     if (typeof value === 'number' && !Number.isFinite(value)) return;
     if (event.type === 'change' && field.localName === tag('number-input')) {
       this.#localizedEditorCommits.set(field, field.value);
@@ -209,6 +339,7 @@ export class TableEditing<T> {
     const value = this.#editorValue(row, col);
     const column = columnName(col);
     const label = callbackLabel(() => col.editLabel?.(row)) ?? this.actions.editorLabel(column, rowName);
+    const onInput = (event: Event): void => this.#onEditorInput(event, rowKey, col.key);
     const onChange = (event: Event): void => this.#commitEdit(event, rowKey, col.key);
     const onKeyDown = (event: KeyboardEvent): void => this.#onEditorKeyDown(event, rowKey, col.key);
     if (type === 'select') {
@@ -218,6 +349,7 @@ export class TableEditing<T> {
       return html`<span class="cell-editor-select"><select
         part="cell-editor"
         aria-label=${label}
+        @input=${onInput}
         @change=${onChange}
         @focus=${this.relayEditorFocusEvent}
         @blur=${this.relayEditorFocusEvent}
@@ -238,14 +370,14 @@ export class TableEditing<T> {
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.host.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.#onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
+            @input=${onInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
             @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`
         : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.host.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.#onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
+            @input=${onInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
             @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
       return editor;
     }
@@ -265,7 +397,7 @@ export class TableEditing<T> {
           spellcheck=${spellcheck}
           autocapitalize=${autocapitalize}
           autocorrect=${autocorrect}
-          @input=${this.#onEditorInput}
+          @input=${onInput}
           @change=${onChange}
           @focus=${this.relayEditorFocusEvent}
           @blur=${this.relayEditorFocusEvent}
@@ -281,12 +413,12 @@ export class TableEditing<T> {
           aria-invalid=${message ? 'true' : 'false'}
           aria-describedby=${message ? errorId : nothing}
           dir=${isText && value ? 'auto' : nothing}
-          .value=${value}
+          .value=${live(value)}
           aria-label=${label}
           spellcheck=${spellcheck}
           autocapitalize=${autocapitalize}
           autocorrect=${autocorrect}
-          @input=${this.#onEditorInput}
+          @input=${onInput}
           @change=${onChange}
           @focus=${this.relayEditorFocusEvent}
           @blur=${this.relayEditorFocusEvent}

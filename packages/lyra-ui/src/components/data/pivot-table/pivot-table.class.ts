@@ -10,6 +10,7 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import {
   writeClipboardText,
@@ -912,6 +913,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       // The selected attribute sets the server default. The select's live value restores a vetoed choice.
       return html`<label part="aggregation-field"><span part="aggregation-label">${bdi(label)}</span><select part="aggregation"
         aria-label=${this.localize('pivotTableAggregationLabel', undefined, { field: label })} .value=${live(measure.aggregation)}
+        @input=${stopChildEvent}
         @change=${(event: Event) => this.changeAggregation(measure, (event.currentTarget as HTMLSelectElement).value)}
         >${choices.map((aggregation) => html`<option value=${aggregation} ?selected=${aggregation === measure.aggregation}>${this.localize(AGGREGATION_LABEL_KEYS[aggregation])}</option>`)}</select></label>`;
     })}</div>`;

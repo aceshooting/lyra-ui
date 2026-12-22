@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'કૅલેન્ડર ખોલો',
-  item: 'વસ્તુ',
   comboboxLoadError: 'વિકલ્પો લોડ કરી શકાયા નથી.',
   comboboxRichContentUnavailable: 'ફોર્મેટ કરેલી વિકલ્પ સામગ્રી ઉપલબ્ધ નથી. સાદા લેબલ બતાવવામાં આવી રહ્યા છે.',
   comboboxSelectedOverflow: '+{n} વધુ',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'ટેક્સ્ટ',
   comboboxOverflow: '+{n} વધુ — તમારી શોધને વધુ ચોક્કસ બનાવો',
   comboboxRequired: 'એક વિકલ્પ પસંદ કરો.',
-  comboboxCreate: '{value} બનાવો',
   comboboxLabel: 'કોમ્બોબૉક્સ',
   previousMonth: 'પહેલો મહિનો',
   nextMonth: 'આગળનો મહિનો',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'ન્યૂનતમ મૂલ્ય: {min}.',
   inputMaximum: 'મહત્તમ મૂલ્ય: {max}.',
   inputStepMismatch: 'મૂલ્યમાં ફેરફારનું અંતર: {step}.',
-  inputPatternMismatch: 'જણાવેલ ફોર્મેટ વાપરો.',
   inputPatternHint: 'જણાવેલ ફોર્મેટ વાપરો: {title}',
   showPassword: 'પાસવર્ડ બતાવો',
   hidePassword: 'પાસવર્ડ છુપાવો',

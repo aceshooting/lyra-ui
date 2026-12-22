@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: '대화형 앱',
   mcpAppUnavailable: '이 대화형 앱을 불러오지 못했습니다.',
   mcpAppLoading: '대화형 앱 로드 중...',
-  taskListLabel: '작업',
   taskListCompletedOfTotal: '{total}개 중 {completed}개 완료',
   taskListStepStartedAnnounce: '시작 단계: {label}',
   taskListStepCompletedAnnounce: '단계 완료: {label}',

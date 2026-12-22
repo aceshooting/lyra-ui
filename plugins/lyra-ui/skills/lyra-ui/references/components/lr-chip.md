@@ -71,6 +71,10 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   ellipsis-truncating it to one line. `false` (the default) reproduces the chip's original
   single-line, ellipsis-truncated label exactly. Matches `<lr-suggestion-chips>`'s identical `wrap`
   opt-in.
+- `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
+  visually hides `[part='label']` while keeping its accessible name and toggle/remove button labels
+  intact, for icon-only or swatch-only chips that retain a full label for assistive technology.
+  Unsupported values normalize to reflected `visible`.
 
 **Events:** `lr-remove` (`detail: { value }` — the remove (×) button was activated via click or
 Enter/Space while focused; only rendered/reachable while `removable`), `lr-chip-toggle-request`
@@ -218,6 +222,9 @@ no `.items` array prop).
   unsupported values fall back to `none`. See **Selection** above.
 - `value: string | string[] = ''` — the pressed chips' values: a string in `single` (empty when
   none), a `string[]` in `multiple`. `null`/`undefined` clears; assigning it is silent.
+- `wrap: 'wrap' | 'nowrap' = 'wrap'` (reflected) — controls whether `[part='base']` wraps chips
+  onto multiple rows (`wrap`, the default) or keeps them on a single non-wrapping row (`nowrap`,
+  useful inside horizontal scroll strips). Unsupported values normalize to reflected `wrap`.
 
 **Events:** `lr-overflow-toggle` (`detail: { expanded }` — the overflow indicator was activated,
 revealing or re-collapsing the excess children; fires only from that click, i.e. only when
@@ -241,6 +248,8 @@ shared minimum hit area in both axes)
 
 **Themeable custom properties:** `--lr-chip-group-gap` (default `var(--lr-space-xs)`) — the gap
 between `[part='base']`'s wrapped children (chips and the overflow indicator alike).
+`--lr-chip-group-wrap` (default `wrap`, or `nowrap` when `wrap="nowrap"` is set) — `flex-wrap`
+override on `[part='base']`.
 `--lr-chip-group-overflow-expanded-color` (default
 `var(--lr-color-text)`) — text color of `[part="overflow-indicator"]` while expanded
 (`aria-expanded="true"`). `--lr-chip-group-overflow-expanded-border-style` (default `solid`) —

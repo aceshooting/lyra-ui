@@ -4,6 +4,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-app-rail.js';
 import { computeAppRailMode, type LyraAppRail, type LyraAppRailModeChangeDetail } from '../../lr-app-rail.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { type PrivateMediaListener, fireMobileChange } from '../../../../test/app-rail-fixtures.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
@@ -812,4 +813,84 @@ it('makes "currently auto-tracking" observable via forceMode, distinct from a pi
   // this is the specific observable this accessor split was built for.
   el.forceMode = 'auto';
   expect(el.forceMode).to.equal('auto');
+});
+
+describe('lr-app-rail header suppression, peek radius, and forced-colors cues', () => {
+  it('hides the header with without-header or when every slotted header child is hidden', async () => {
+    const rail = await fixture<LyraAppRail>(html`
+      <lr-app-rail collapsible>
+        <span slot="header">Brand</span>
+        <a href="/a">A</a>
+      </lr-app-rail>
+    `);
+    await rail.updateComplete;
+    const header = rail.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    expect(getComputedStyle(header).display).to.not.equal('none');
+
+    rail.withoutHeader = true;
+    await rail.updateComplete;
+    expect(rail.hasAttribute('without-header')).to.equal(true);
+    expect(getComputedStyle(header).display).to.equal('none');
+
+    const hiddenSlotRail = await fixture<LyraAppRail>(html`
+      <lr-app-rail>
+        <span slot="header" hidden>Hidden Brand</span>
+        <a href="/a">A</a>
+      </lr-app-rail>
+    `);
+    await hiddenSlotRail.updateComplete;
+    const hiddenHeader = hiddenSlotRail.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    expect(hiddenHeader.hidden).to.equal(true);
+    expect(getComputedStyle(hiddenHeader).display).to.equal('none');
+  });
+
+  it('applies --lr-app-rail-peek-radius while peeking and preserves card frame radius when unset', async () => {
+    const rail = await fixture<LyraAppRail>(html`
+      <lr-app-rail auto-hide peek-open-delay="0" style="--lr-app-rail-peek-radius: 14px">
+        <a href="/a">A</a>
+      </lr-app-rail>
+    `);
+    await rail.updateComplete;
+    const base = rail.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    base.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 5, clientY: 5 }));
+    base.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 12, clientY: 5, movementX: 7 }));
+    await rail.updateComplete;
+    expect(rail.peeking).to.equal(true);
+    expect(getComputedStyle(base).borderStartEndRadius).to.equal('14px');
+
+    const cardRail = await fixture<LyraAppRail>(html`
+      <lr-app-rail auto-hide frame="card" peek-open-delay="0" style="--lr-app-rail-frame-radius: 10px">
+        <a href="/a">A</a>
+      </lr-app-rail>
+    `);
+    await cardRail.updateComplete;
+    const cardBase = cardRail.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    cardBase.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 5, clientY: 5 }));
+    cardBase.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 12, clientY: 5, movementX: 7 }));
+    await cardRail.updateComplete;
+    expect(cardRail.peeking).to.equal(true);
+    expect(getComputedStyle(cardBase).borderStartEndRadius).to.equal('10px');
+  });
+
+  it('paints a forced-colors hover outline on collapse-toggle', async () => {
+    const rail = await fixture<LyraAppRail>(html`
+      <lr-app-rail collapsible>
+        <span slot="header">Brand</span>
+        <a href="/a">A</a>
+      </lr-app-rail>
+    `);
+    await rail.updateComplete;
+    const toggle = rail.shadowRoot!.querySelector<HTMLButtonElement>('[part="collapse-toggle"]')!;
+    try {
+      await setForcedColors('active');
+      await resetMouse();
+      const rect = toggle.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      await waitUntil(() => toggle.matches(':hover'));
+      expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

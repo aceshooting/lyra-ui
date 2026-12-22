@@ -89,14 +89,14 @@ export const styles = css`
     opacity: var(--lr-opacity-disabled);
   }
 
-  [part='request']:not(:disabled):hover {
+  [part='request']:where(:not(:disabled)):hover {
     background: var(--lr-approval-queue-row-hover-bg, var(--lr-color-surface-raised));
   }
 
   /* Pressed pushes the hovered tint a further --lr-color-mix-active toward --lr-color-mix-partner
      (which follows the text colour), so it reads as a distinctly deeper step than hover in both
      light and dark themes. */
-  [part='request']:not(:disabled):active {
+  [part='request']:where(:not(:disabled)):active {
     background: var(--lr-approval-queue-row-active-bg, ${activeFill('var(--lr-approval-queue-row-hover-bg, var(--lr-color-surface-raised))')});
   }
 
@@ -147,4 +147,9 @@ export const styles = css`
     }
   }
   ${forcedColorsPart('[part="request"][aria-current="true"]')}
+  @media (forced-colors: active) {
+    [part='request'][aria-current='true'] [part='request-id'] {
+      color: HighlightText;
+    }
+  }
 `;

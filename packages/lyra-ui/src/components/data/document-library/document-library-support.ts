@@ -1,4 +1,7 @@
-import type { LyraPageSource, LyraCursorSource } from '../../../data-sources.js';
+import type { LyraPageSource, LyraCursorSource, LyraSourceRecord } from '../../../data-sources.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { cursorQueryText } from './document-library-cursor.js';
 import type { LibraryDocument, LibraryDocumentFreshness, LibraryDocumentSortKey } from './document-library-types.js';
 export type { LibraryDocument, LibraryDocumentFreshness } from './document-library-types.js';
@@ -10,6 +13,16 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import type { TableSortDirection } from '../table/table.class.js';
+
+export const DOCUMENT_LIBRARY_SORT_KEY = literalSetConverter<LibraryDocumentSortKey>(
+  ['name', 'version', 'owner', 'freshness', 'updatedAt'],
+  'name',
+);
+
+export const DOCUMENT_LIBRARY_SORT_DIR = literalSetConverter<TableSortDirection>(
+  ['asc', 'desc'],
+  'asc',
+);
 
 /** Full-source document query; tags use AND semantics and filter receives folded search text. */
 export interface DocumentLibrarySourceQuery {
@@ -116,14 +129,11 @@ function projectLibraryStringArray(value: unknown): readonly string[] | undefine
 function projectLibraryDate(value: unknown): Date | string | typeof INVALID_DOCUMENT_DATE {
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return new Date(value);
-  try {
-    return new Date(Date.prototype.getTime.call(value));
-  } catch {
-    return INVALID_DOCUMENT_DATE;
-  }
+  const epoch = readDateEpochMs(value);
+  return epoch === undefined ? INVALID_DOCUMENT_DATE : new Date(epoch);
 }
 
-export function projectLibraryDocument(candidate: unknown): LibraryDocument | undefined {
+function projectLibraryDocument(candidate: unknown): LibraryDocument | undefined {
   try {
     if (
       candidate === null ||
@@ -197,5 +207,136 @@ export function projectLibraryDocument(candidate: unknown): LibraryDocument | un
   } catch {
     return undefined;
   }
+}
+
+/** Validates and projects one provider record value under a caller-supplied liveness guard. */
+export function projectSourceValue(
+  key: string,
+  raw: unknown,
+  isCurrent: () => boolean,
+): { value: LibraryDocument; textUnits: number } {
+  const assertCurrent = (): void => {
+    if (!isCurrent()) throw new TypeError('Obsolete source record');
+  };
+  const descriptorOf = (target: object, prop: PropertyKey) => {
+    assertCurrent();
+    const descriptor = getOwnDataDescriptor(target, prop);
+    assertCurrent();
+    return descriptor;
+  };
+  assertCurrent();
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
+    throw new TypeError('Invalid source document');
+  const snapshot: Record<string, unknown> = {};
+  for (const field of ['id', 'name', 'mimeType', 'uri', 'version', 'tags', 'owner', 'updatedAt', 'freshness']) {
+    const descriptor = descriptorOf(raw, field);
+    if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('Invalid source document');
+    if (descriptor !== MISSING_OWN_DATA_DESCRIPTOR) snapshot[field] = descriptor.value;
+  }
+  if (snapshot['tags'] !== undefined) {
+    if (!Array.isArray(snapshot['tags'])) throw new TypeError('Invalid source document tags');
+    const rawTags = snapshot['tags'];
+    const length = descriptorOf(rawTags, 'length');
+    if (
+      length === MISSING_OWN_DATA_DESCRIPTOR ||
+      length === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof length.value !== 'number' ||
+      !Number.isSafeInteger(length.value) ||
+      length.value < 0 ||
+      length.value > MAX_TAG_FACETS
+    )
+      throw new RangeError('Invalid source document tags');
+    const tags: string[] = [];
+    for (let index = 0; index < length.value; index += 1) {
+      const descriptor = descriptorOf(rawTags, String(index));
+      if (
+        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        typeof descriptor.value !== 'string'
+      )
+        throw new TypeError('Invalid source document tag');
+      tags.push(descriptor.value);
+    }
+    snapshot['tags'] = tags;
+  }
+  const value = projectLibraryDocument(snapshot);
+  assertCurrent();
+  if (!value || value.id !== key || (value.tags?.length ?? 0) > MAX_TAG_FACETS)
+    throw new TypeError('Invalid source document');
+  let units = 0;
+  for (const text of [
+    value.id,
+    value.name,
+    value.owner,
+    value.mimeType,
+    value.uri,
+    value.version,
+    typeof value.updatedAt === 'string' ? value.updatedAt : undefined,
+    ...(value.tags ?? []),
+  ]) {
+    if (text !== undefined) {
+      units += text.length;
+      if (text.length > 65_536 || units > 65_536) throw new RangeError('Source document too large');
+    }
+  }
+  assertCurrent();
+  return { value, textUnits: units };
+}
+
+export function projectSourceDocument(
+  record: LyraSourceRecord<unknown>,
+  isCurrent: () => boolean,
+): LyraSourceRecord<LibraryDocument> {
+  const projected = projectSourceValue(record.key, record.value, isCurrent);
+  return { key: record.key, order: record.order, value: projected.value };
+}
+
+/** Snapshots at most `documentLimit` own document entries, deduplicating by first-wins `id`. */
+export function snapshotLibraryDocuments(
+  documents: unknown,
+  documentLimit: number,
+): { rows: readonly LibraryDocument[]; omitted: number } {
+  const rows: LibraryDocument[] = [];
+  const seen = new Set<string>();
+  let length = 0;
+  try {
+    if (Array.isArray(documents)) length = readOwnArrayLength(documents) ?? 0;
+    const limit = Math.min(length, documentLimit);
+    for (let index = 0; index < limit; index += 1) {
+      const entry = getOwnDataDescriptor(documents as object, String(index));
+      if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      const document = projectLibraryDocument(entry.value);
+      if (!document || seen.has(document.id)) continue;
+      seen.add(document.id);
+      rows.push(document);
+    }
+  } catch {
+    // Revoked arrays cannot supply a length.
+  }
+  return { rows: Object.freeze(rows), omitted: length - rows.length };
+}
+
+/** At most the first 10,000 unique string ids, skipping non-string, sparse, and accessor entries. */
+export function snapshotLibraryIds(ids: unknown): readonly string[] {
+  const snapshot: string[] = [];
+  const seen = new Set<string>();
+  if (!isRuntimeArray(ids)) return Object.freeze(snapshot);
+  const length = readOwnArrayLength(ids);
+  if (length === undefined) return Object.freeze(snapshot);
+  const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES * 2);
+  for (let index = 0; index < limit; index += 1) {
+    const entry = getOwnDataDescriptor(ids, String(index));
+    if (
+      entry === MISSING_OWN_DATA_DESCRIPTOR ||
+      entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof entry.value !== 'string' ||
+      seen.has(entry.value)
+    )
+      continue;
+    seen.add(entry.value);
+    snapshot.push(entry.value);
+    if (snapshot.length >= MAX_LIBRARY_COLLECTION_ENTRIES) break;
+  }
+  return Object.freeze(snapshot);
 }
 

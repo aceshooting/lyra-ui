@@ -120,6 +120,10 @@ export function catalogPickerStyles(
       font: inherit;
       font-size: var(${hook}font-size, var(--_lr-picker-font-size));
     }
+    :host([pill]) [part='trigger'],
+    :host([pill]) [part='combobox'] {
+      border-radius: var(${hook}radius, var(--lr-radius-pill));
+    }
     [part='trigger'] {
       cursor: pointer;
       text-align: start;
@@ -209,7 +213,7 @@ export function catalogPickerStyles(
       padding: var(--lr-space-xs);
       ${overlaySurfaceFill}
       ${overlaySurfaceControlEdge}
-      border-radius: var(${hook}radius, var(--lr-overlay-radius, var(--_lr-picker-radius-default)));
+      border-radius: var(--lr-overlay-radius, var(--lr-radius-container));
       box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
       ${anchoredPopupReveal}
     }
@@ -286,9 +290,30 @@ export function catalogPickerStyles(
     ${glassIndependentRootStyles}
     ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
     /* Scoped to the option part so it outranks the resting option state rules above. */
-    ${forcedColorsPart("[part='option']:is([aria-selected='true'], [data-active])")}
+    ${forcedColorsPart(
+      "[part='option']:is([aria-selected='true'], [data-active]), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
+    )}
     @media (forced-colors: active) {
-      [part='option']:is([aria-selected='true'], [data-active]) [part='option-badge'] {
+      :where([part='trigger']):hover:where(:not(:disabled)) {
+        background: Highlight;
+        border-color: Highlight;
+        color: HighlightText;
+      }
+      :where([part='trigger']):active:where(:not(:disabled)) {
+        background: Highlight;
+        border-color: HighlightText;
+        color: HighlightText;
+      }
+      :host([open]) [part='trigger'] {
+        border-color: Highlight;
+      }
+      :host(:disabled) [part='trigger'],
+      :host(:disabled) [part='combobox'] {
+        border-color: GrayText;
+        color: GrayText;
+      }
+      [part='option']:is([aria-selected='true'], [data-active]) [part='option-badge'],
+      [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-badge'] {
         color: inherit;
       }
     }

@@ -7,7 +7,8 @@ import { hasSlotContent } from '../../../internal/slot-content.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { spinnerIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
@@ -62,8 +63,8 @@ const STEP_TO_TASK_STATUS: ReadonlyMap<string, TaskStatus> = new Map<string, Tas
 function toTaskItem(step: AgentStep): TaskItem {
   const kind = agentStatusKind(step.status);
   return {
-    id: step.id,
-    label: step.label,
+    id: typeof step.id === 'string' ? step.id : '',
+    label: typeof step.label === 'string' ? step.label : '',
     status: STEP_TO_TASK_STATUS.get(kind) ?? 'pending',
     detail: agentStatusMessage(step.status),
   };
@@ -75,7 +76,14 @@ function ownString(record: Readonly<Record<string, string>>, key: string): strin
 }
 
 function runSteps(run: AgentRun | null): readonly AgentStep[] {
-  return Array.isArray(run?.steps) ? run.steps : [];
+  if (!run || !Array.isArray(run.steps)) return [];
+  const steps: AgentStep[] = [];
+  for (let index = 0; index < run.steps.length; index += 1) {
+    const entry = run.steps[index];
+    if (!isSafeNonArrayObject(entry)) continue;
+    steps.push(entry as unknown as AgentStep);
+  }
+  return steps;
 }
 
 export interface AgentRunMetric {
@@ -314,21 +322,56 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  retryable (`error`/`cancelled`). */
   @property({ type: Boolean, attribute: 'without-retry' }) withoutRetry = false;
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and header/body gap for dense contexts (a run rendered as a row in a list, a side panel); `m`
    * (the default) and larger keep the full card padding. Purely a density knob: the border and
    * background stay, so use `frame="plain"` instead to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
    *  corner radius, so a run nested inside a host container that already draws a border doesn't
    *  double it. `plain` wins over the dense `size` tier when both are set (nothing left to tighten). The
    *  built-in Cancel/Retry buttons draw their own border/background and stay visibly interactive
-   *  either way. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  either way.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
+
+  private get safeRun(): AgentRun | null {
+    return isSafeNonArrayObject(this.run) ? (this.run as AgentRun) : null;
+  }
 
   private retryAttempt = 0;
   @state() private hasHeaderSlot = false;
@@ -358,9 +401,10 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
       this.syncSlotPresence();
     });
     if (changed.has('run')) {
-      if (this.hasUpdated && !changed.get('run') && this.run) this.syncSlotPresence();
-      if (this.run?.id !== this.previousRunId) this.retryAttempt = 0;
-      this.updateTaskItems(runSteps(this.run));
+      const run = this.safeRun;
+      if (this.hasUpdated && !changed.get('run') && run) this.syncSlotPresence();
+      if (run?.id !== this.previousRunId) this.retryAttempt = 0;
+      this.updateTaskItems(runSteps(run));
     }
     this.focusWasInside = captureComposedFocusRepair(this, this) !== null;
   }
@@ -399,7 +443,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   private handleRunChange(): void {
-    const runId = this.run?.id;
+    const runId = this.safeRun?.id;
     const kind = this.runKind;
     const isFreshRun = runId !== this.previousRunId;
     if (!isFreshRun && kind !== undefined && kind !== this.previousStatusKind && this.isAttentionKind(kind)) {
@@ -427,11 +471,12 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   private get runKind(): AgentStatusKind | undefined {
-    return this.run ? agentStatusKind(this.run.status) : undefined;
+    const run = this.safeRun;
+    return run ? agentStatusKind(run.status) : undefined;
   }
 
   private get currentStep(): AgentStep | undefined {
-    const steps = runSteps(this.run);
+    const steps = runSteps(this.safeRun);
     for (let i = steps.length - 1; i >= 0; i--) {
       if (agentStatusKind(steps[i]!.status) === 'running') return steps[i];
     }
@@ -440,14 +485,14 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   private get isTicking(): boolean {
     const kind = this.runKind;
-    return kind !== undefined && TICKING_KINDS.has(kind) && Number.isFinite(this.run?.startedAt);
+    return kind !== undefined && TICKING_KINDS.has(kind) && Number.isFinite(this.safeRun?.startedAt);
   }
 
   /** The static formatted duration for a terminal run with both `startedAt` and `endedAt` --
    *  `undefined` while ticking, not yet terminal, or missing either timestamp (see the class
    *  doc's "elapsed time" section for why a terminal run doesn't reuse the live ticker). */
   private get staticElapsedText(): string | undefined {
-    const run = this.run;
+    const run = this.safeRun;
     if (!run || !TERMINAL_KINDS.has(agentStatusKind(run.status))) return undefined;
     const startedAt = run.startedAt;
     const endedAt = run.endedAt;
@@ -472,7 +517,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   private get costText(): string {
-    const cost = this.run?.costEstimate;
+    const cost = this.safeRun?.costEstimate;
     if (cost == null || !Number.isFinite(cost)) return '';
     const value = finiteRange(cost, cost, 0);
     const locale = this.effectiveLocale;
@@ -511,7 +556,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   private onRunAction(event: Event, run: AgentRun, runId: string, retry: boolean): void {
     if (!(event.currentTarget as HTMLButtonElement).isConnected ||
-      this.run !== run || run.id !== runId) return;
+      this.safeRun !== run || run.id !== runId) return;
     if (retry) {
       if (this.canRetry) this.emit('lr-run-retry', { runId, attempt: ++this.retryAttempt });
     } else if (this.canCancel) {
@@ -520,7 +565,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   override render(): TemplateResult {
-    const run = this.run;
+    const run = this.safeRun;
     if (!run) {
       return html`<div part="base"><lr-empty part="empty" tabindex="-1" heading=${this.localize('noData')}></lr-empty></div>`;
     }

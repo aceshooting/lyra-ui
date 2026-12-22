@@ -1511,3 +1511,49 @@ it('tracks visible heading text across the header child shadow root', async () =
   nested.textContent = 'Sort options';
   await waitUntil(() => panel.getAttribute('aria-label') === 'Sort options');
 });
+
+it('keeps overlay dismissal active when a reparent flushes connectedCallback mid-disconnect', async () => {
+  const hostA = await fixture<HTMLDivElement>(html`<div></div>`);
+  const hostB = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-responsive-panel') as LyraResponsivePanel;
+  el.mode = 'overlay';
+  el.open = true;
+  el.innerHTML = '<button>Inside</button>';
+  hostA.append(el);
+  await el.updateComplete;
+
+  const surface = (el as unknown as { modalSurface: { disconnect: () => void } }).modalSurface;
+  const origDisconnect = surface.disconnect.bind(surface);
+  surface.disconnect = () => {
+    origDisconnect();
+    // Simulate a re-entrant connectedCallback flushed during teardown.
+    el.connectedCallback();
+  };
+  try {
+    hostB.append(el);
+    await el.updateComplete;
+  } finally {
+    surface.disconnect = origDisconnect;
+  }
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+});
+
+it('re-evaluates a rem overlay-breakpoint when the root font size changes', async () => {
+  const prevRootFont = document.documentElement.style.fontSize;
+  document.documentElement.style.fontSize = '16px';
+  try {
+    const el = await fixture<LyraResponsivePanel>(html`
+      <lr-responsive-panel style="width: 800px" overlay-breakpoint="48rem" open>Body</lr-responsive-panel>
+    `);
+    await waitUntil(() => el.effectiveMode === 'inline', '800px > 48rem (768px) starts inline');
+    document.documentElement.style.fontSize = '20px';
+    await waitUntil(() => el.effectiveMode === 'overlay', '800px <= 48rem (960px) switches to overlay');
+    el.open = false;
+    await el.updateComplete;
+  } finally {
+    document.documentElement.style.fontSize = prevRootFont;
+  }
+});

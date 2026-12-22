@@ -394,6 +394,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     font-family: var(--lr-slider-value-font-family, inherit);
     color: var(--lr-slider-value-color, var(--lr-color-text-quiet));
+    white-space: var(--lr-slider-value-white-space, normal);
     /* The readout ticks as the thumb moves; tabular-nums holds its inline-size stable instead of
        jittering the layout beside it. */
     font-variant-numeric: tabular-nums;

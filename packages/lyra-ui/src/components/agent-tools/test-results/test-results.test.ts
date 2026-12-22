@@ -8,7 +8,7 @@ import '../../lr-test-results.js';
 // warning that strict-console browser lanes treat as fatal.
 import '../../../translations/ar/agent-tools.js';
 import '../../../translations/ar/shared.js';
-import { testResultDetailSlotName, type LyraTestResults, type TestSuiteResult } from '../../lr-test-results.js';
+import { testResultDetailSlotName, type LyraTestResults, type TestStatus, type TestSuiteResult } from '../../lr-test-results.js';
 import type { LyraEmpty } from '../../lr-empty.js';
 
 const suites: TestSuiteResult[] = [
@@ -1119,5 +1119,35 @@ describe('lr-test-results remediation (evals batch)', () => {
       { id: 's', name: 'suite', tests: [{ id: 'a', name: '   ', status: 'passed' }] },
     ]}></lr-test-results>`);
     expect(el.shadowRoot!.querySelector('[part="test-name"]')!.textContent!.trim()).to.equal('Unnamed test');
+  });
+
+  it('survives a hostile throwing-Proxy statusFilter assignment and normalizes invalid reflected run-state', async () => {
+    const throwingProxy = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('hostile proxy read');
+        },
+        getOwnPropertyDescriptor() {
+          throw new Error('hostile proxy descriptor');
+        },
+        ownKeys() {
+          throw new Error('hostile proxy keys');
+        },
+      },
+    );
+    const el = await fixture<LyraTestResults>(html`
+      <lr-test-results run-state="bogus" .suites=${suites}></lr-test-results>
+    `);
+    expect(el.runState).to.equal('idle');
+    expect(el.getAttribute('run-state')).to.equal('idle');
+
+    el.statusFilter = throwingProxy as unknown as TestStatus[];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="test"]').length).to.equal(3);
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-toggle"][data-status="failed"]')!.click();
+    await el.updateComplete;
+    expect(el.statusFilter).to.deep.equal(['failed']);
   });
 });

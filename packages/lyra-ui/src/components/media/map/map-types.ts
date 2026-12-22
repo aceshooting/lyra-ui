@@ -795,3 +795,58 @@ export type LyraMapHoverReadoutFormatter = (detail: LyraMapHoverReadoutDetail) =
 export interface LyraMapPickDetail extends LyraMapInteractionDetail {
   readonly trigger: 'pointer' | 'keyboard';
 }
+
+export type {
+  LyraMapPosition, LyraMapQuaternion, LyraMapModelFormat, LyraMapModelSource,
+  LyraMapSceneObjectBase, LyraMapSceneMarker, LyraMapScenePath, LyraMapSceneArc, LyraMapSceneModel,
+  LyraMapSceneObject, LyraMapScene, LyraMapSceneErrorCode, LyraMapSceneStateDetail,
+  LyraMapSceneActivateDetail,
+} from './map-scene-types.js';
+export type {
+  LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorBoundary, LyraMapAnchorSafeArea,
+  LyraMapAnchorCloseReason, LyraMapAnchorCloseDetail, LyraMapAnchorDisconnectDetail,
+} from './map-anchor-options.js';
+export type {
+  LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail, LyraMapPlaybackTrackOptions,
+} from './map-track-playback.js';
+export type { LyraMapFeatureValue } from './map-hit-test.js';
+export type { LyraMapFeatureState, LyraMapFeatureStateValue, LyraMapFeatureIdentifier } from './map-feature-state.js';
+export type { LyraMapFeatureOrigin, LyraMapFeatureStateTarget, LyraMapResolvedFeatureStateTarget } from './map-feature-state-router.js';
+export type {
+  LyraMapDrawingSnapshot, LyraMapDrawingMetrics, LyraMapDrawingMode, LyraMapDrawingPoint,
+  LyraMapDrawingCancelReason, LyraMapDrawingCancelDetail, LyraMapDrawingVertexEndDetail,
+} from './map-drawing.js';
+export type {
+  LyraMapInteractionOptions, LyraMapBasemapInteraction, LyraMapStyleLayerSelector, LyraMapStyleLayer,
+  LyraMapStyleSource,
+} from './map-interaction-options.js';
+export type {
+  LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapControlPosition, LyraMapScaleUnit,
+  LyraMapNavigationControlOptions, LyraMapScaleControlOptions, LyraMapGeolocateControlOptions,
+  LyraMapAttributionControlOptions, LyraMapAttributionLink, LyraMapGeolocationErrorCode,
+} from './map-control-options.js';
+export type { LyraMapAttributionOrder } from './map-attribution-order.js';
+export type { LyraMapProjection, LyraMapTerrain } from './map-scene-configuration.js';
+export type { LyraMapImageExportOptions, LyraMapImageExportType, LyraMapImageExportErrorCode } from './map-image-export-error.js';
+export type { LyraMapInitialization } from './map-construction-scheduler.js';
+export type { LyraMapImageProvider } from './map-image-provider.js';
+export type {
+  LyraMapLayerChangeDetail, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerIcon, LyraMapLayerOverlay,
+  LyraMapLayerPicker, LyraMapLayerStandalonePicker, LyraMapLayersControlOptions,
+} from './map-layers-control.js';
+export type { LyraMapPointIconLineCap, LyraMapPointIconLineJoin, LyraMapPointIconMode } from './map-descriptor-values.js';
+export type {
+  LyraMapVectorPaintProperty, LyraMapVectorLayoutProperty, LyraMapVectorStyleExpression,
+  LyraMapVectorNumericValue, LyraMapVectorColorValue, LyraMapVectorPaint, LyraMapVectorLayout,
+} from './map-vector-style.js';
+export type {
+  LyraMapSourceCoordinates, LyraMapLabelValue, LyraMapLabelOptions, LyraMapLabelAnchor, LyraMapTileSource,
+  LyraMapExternalDataLayerOptions, LyraMapVectorDataLayer, LyraMapRasterDataLayer, LyraMapImageDataLayer,
+  LyraMapCanvasDataLayer, LyraMapExternalDataLayer,
+} from './map-data-layer-model.js';
+export type { LyraMapOverlaySource, LyraMapOverlayLayer } from './map-overlay-admission.js';
+export type { LyraMapImage } from './map-image-admission.js';
+export type { LyraMapStyleOverride, LyraMapStyleValue } from './map-style-override-admission.js';
+export type { LyraMapCameraOptions } from './map-camera.js';
+export type { LyraMapStyleSpecification } from './map-empty-style.js';
+export type { LyraMapFeatureRequirements } from './map-loader.js';

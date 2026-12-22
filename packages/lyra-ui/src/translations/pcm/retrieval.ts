@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'No document dey queue',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'We dey show {count} out of {total} actions for {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Try another search word or filters.',
   groundingSummaryEvidenceSpan: 'Characters {start}–{end}',
   knowledgeBaseDocumentCount: 'Dem don index {count}',

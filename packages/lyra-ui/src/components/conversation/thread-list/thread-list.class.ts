@@ -1,66 +1,67 @@
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPageSource } from '../../../data-sources.js';
 import type { SourcePageState } from '../../../internal/source-page-controller.js';
-
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord, SourceQueryInputs } from '../../../internal/source-paging.js';
-import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
+import {
+  normalizeSourcePage,
+  normalizeSourcePageSize,
+  sourcePageOfRecord,
+  SourceQueryInputs,
+} from '../../../internal/source-paging.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { tag } from '../../../internal/prefix.js';
 import {
-  html,
-  nothing,
-  type PropertyValues,
-  type TemplateResult,
-} from 'lit';
+  collectionSupport,
+  observeOwnedCollectionWrites,
+  publicCollectionTruncation,
+} from '../../../internal/collection-snapshot.js';
+import { tag } from '../../../internal/prefix.js';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { guard } from 'lit/directives/guard.js';
-import { isCompiledTemplateResult, isTemplateResult } from 'lit/directive-helpers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import {
-  archiveIcon,
-  chevronIcon,
-  closeIcon,
-  pinIcon,
-  trashIcon,
-} from '../../../internal/icons.js';
 import type { LyraConversationItem } from '../conversation-item/conversation-item.class.js';
 import type {
   LyraVirtualList,
   LyraVirtualListGroup,
-  LyraVirtualListIndexedSource,
 } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
-import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './thread-list.styles.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { renderDataState } from '../../../internal/data-state-renderer.js';
-import { bucketFor, dateForBucket } from './thread-list-buckets.js';
-import { canonicalThreads, sourceThread, ThreadListPageController, type ThreadListItem, type ThreadListModel } from './thread-list-source.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import {
+  canonicalThreads,
+  ThreadListPageController,
+  type ThreadListItem,
+  type ThreadListModel,
+} from './thread-list-source.js';
 import { startOfLocalDay } from '../../../internal/group-by-recency.js';
-import {
-  optionalSizeConverter,
-  type LyraSize,
-} from '../../../internal/variants.js';
-import {
-  getDateTimeFormat,
-  getNumberFormat,
-} from '../../../internal/intl-cache.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import type { LyraChatThread, ThreadBucketKey, ThreadListGrouping } from './thread-list-types.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import type { LyraChatThread, ThreadListGrouping } from './thread-list-types.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
+import {
+  ThreadListModelCache,
+  threadListItemKey,
+  type ThreadGroupContext,
+  type ThreadListGroupItem,
+  type ThreadRowAction,
+} from './thread-list-model.js';
+import {
+  ThreadListInteractionController,
+  type ThreadRowDragDetail,
+} from './thread-list-interaction.js';
+import {
+  renderThreadListDataContent,
+  renderThreadListGroupHeader,
+  renderThreadListRow,
+  renderThreadListSearch,
+} from './thread-list-templates.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_archiveConversation, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_deleteConversation, LYRA_DEFAULT_pinConversation, LYRA_DEFAULT_searchThreads, LYRA_DEFAULT_threadGroupArchived, LYRA_DEFAULT_threadGroupPinned, LYRA_DEFAULT_threadGroupPrevious30Days, LYRA_DEFAULT_threadGroupPrevious7Days, LYRA_DEFAULT_threadGroupToday, LYRA_DEFAULT_threadGroupYesterday, LYRA_DEFAULT_threadListEmpty, LYRA_DEFAULT_threadListInputLimit, LYRA_DEFAULT_threadListLabel, LYRA_DEFAULT_threadListMatchAnnounce, LYRA_DEFAULT_unarchiveConversation, LYRA_DEFAULT_unpinConversation } from '../../../internal/default-strings/conversation.generated.js';
@@ -74,9 +75,9 @@ const THREAD_LIST_CHILDREN = {
 };
 
 export type { LyraChatThread, ThreadBucketKey, ThreadListGrouping } from './thread-list-types.js';
-export type ThreadRowAction = 'pin' | 'archive' | 'delete';
+export type { ThreadGroupContext, ThreadRowAction } from './thread-list-model.js';
+export type { ThreadRowDragDetail } from './thread-list-interaction.js';
 
-type ThreadListGroupItem = Extract<ThreadListItem, { kind: 'group' }>;
 const NO_STRINGS: readonly string[] = Object.freeze([]);
 const NO_ROW_ACTIONS: readonly ThreadRowAction[] = Object.freeze([]);
 
@@ -107,12 +108,6 @@ export interface ThreadListSourcePageChangeDetail {
   page: number;
 }
 
-/** Identity and native transfer for a managed row's drag session. */
-export interface ThreadRowDragDetail {
-  readonly conversationId: string;
-  readonly dataTransfer: DataTransfer;
-}
-
 export interface LyraThreadListEventMap {
   'lr-source-page-change-request': CustomEvent<ThreadListSourcePageChangeDetail>;
   'lr-source-page-change': CustomEvent<ThreadListSourcePageChangeDetail>;
@@ -135,31 +130,6 @@ export interface LyraThreadListEventMap {
   'lr-retry-request': CustomEvent<null>;
   blur: FocusEvent;
   focus: FocusEvent;
-}
-
-export interface ThreadGroupContext {
-  id: string;
-  threads: readonly LyraChatThread[];
-  bucket?: ThreadBucketKey;
-  date?: Date;
-}
-
-const EXCERPT_SELECTOR = '[part="row-excerpt"]';
-
-const THREADS_AND_SLOTTED_CONTENT_WARNING_KEY =
-  'lyra-thread-list:threads-and-slotted-content';
-const THREADS_AND_SLOTTED_CONTENT_WARNING =
-  '<lr-thread-list>: both `threads` and slotted content were supplied; `threads` data mode wins and the default slot is ignored.';
-
-function hasRenderedContent(value: unknown): boolean {
-  if (value == null || value === nothing) return false;
-  if (typeof value === 'string') return value.trim().length > 0;
-  // An empty mapped list (a tagless row's `${tags.map(...)}`) renders nothing either.
-  if (Array.isArray(value)) return value.some(hasRenderedContent);
-  if (isTemplateResult(value) && !isCompiledTemplateResult(value)) {
-    return value.strings.some((text) => text.trim().length > 0) || value.values.some(hasRenderedContent);
-  }
-  return true;
 }
 
 /**
@@ -279,10 +249,10 @@ function hasRenderedContent(value: unknown): boolean {
  * @csspart limit - Original thread input-loss notice.
  * @csspart error - The built-in `<lr-empty>` host rendered while `error` is set.
  * @csspart error-base - Exported from the built-in error `<lr-empty>`'s own `base` part.
- * @csspart error-icon - Exported from the built-in error `<lr-empty>`'s `icon` part.
- * @csspart error-heading - Exported from the built-in error `<lr-empty>`'s `heading` part.
- * @csspart error-description - Exported from the built-in error `<lr-empty>`'s `description` part.
- * @csspart error-actions - Exported from the built-in error `<lr-empty>`'s `actions` part.
+ * @csspart error-icon - Exported from the built-in error `<lr-empty>`'s own `icon` part.
+ * @csspart error-heading - Exported from the built-in error `<lr-empty>`'s own `heading` part.
+ * @csspart error-description - Exported from the built-in error `<lr-empty>`'s own `description` part.
+ * @csspart error-actions - Exported from the built-in error `<lr-empty>`'s own `actions` part.
  * @csspart retry-button - The built-in retry control rendered into the error state's `actions`.
  * @csspart viewport - The real scroll container, exported from the internal `lr-virtual-list`. It
  *   fills this component's height with no consumer CSS (and falls back to `lr-virtual-list`'s own
@@ -431,37 +401,49 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['threads', 'groupOrder', 'collapsedGroupIds', 'rowActions']);
+  protected static override readonly ownedCollectionProperties = Object.freeze([
+    'threads',
+    'groupOrder',
+    'collapsedGroupIds',
+    'rowActions',
+  ]);
   protected static override readonly identityCollectionProperties = Object.freeze(['threads']);
 
   static override styles = [LyraElement.styles, contextualSizes, srOnly, styles];
-  private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
-  private get inputLimitMessage(): string {
-    if (this.sourceMode) return '';
-    return publicCollectionTruncation(this, 'threads') ? this.localize('threadListInputLimit') : '';
-  }
-  private syncInputLimitAnnouncement(): void {
-    const loss = this.sourceMode ? undefined : publicCollectionTruncation(this, 'threads');
-    syncInputLimit(this.inputLimitAnnouncements, loss, this.inputLimitMessage);
-  }
-  private readonly hostDescription = new HostDescriptionController(
-    this, () => this.renderRoot.querySelector<HTMLElement>(this.dataMode ? '[part="base"][role="region"]' : '[part="list"][role="list"]'),
-  );
 
-  override adoptedCallback(): void {
-    this.lifecycleGeneration++;
-    this.dragGeneration++;
-    this.activeRowDrag = undefined;
-    this.focusTaskGeneration++;
-    this.stopPendingFocus?.();
-    super.adoptedCallback();
-    this.hostDescription.adopted();
-    this.inputLimitAnnouncements.adopted();
-    this.sourcePages.adopted();
-    this.sourceRequestVersion++; this.sourceActiveInputs = undefined; this.sourceFilterIntent = undefined;
-  }
+  private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
+  private readonly hostDescription = new HostDescriptionController(this, () =>
+    this.renderRoot.querySelector<HTMLElement>(
+      this.dataMode ? '[part="base"][role="region"]' : '[part="list"][role="list"]',
+    ),
+  );
+  private readonly modelCache = new ThreadListModelCache();
+  private readonly sourcePageWrites = new VetoWriteGuard();
+  private readonly collapsedGroupWrites = new VetoWriteGuard();
+  private readonly interaction = new ThreadListInteractionController({
+    element: this,
+    getVirtualList: () => this.virtualListEl,
+    isDataMode: () => this.dataMode,
+    isSourceMode: () => this.sourceMode,
+    getNormalizedThreads: () => this.normalizedThreads,
+    getModelItems: () => this.model().items,
+    hasRenderExcerpt: () => Boolean(this.renderExcerpt),
+    areRowsDraggable: () => this.rowsDraggable,
+    canUseThread: (thread) => this.canUseThread(thread),
+    setHasDefaultSlotContent: (value) => {
+      this.hasDefaultSlotContent = value;
+    },
+    emitDragStart: (detail, init: { cancelable: true }) =>
+      this.emit('lr-thread-drag-start', detail, init),
+    emitDragEnd: (detail) => {
+      this.emit('lr-thread-drag-end', detail);
+    },
+  });
 
   private _dataSource?: ThreadListSource;
+  private _sourcePage = 0;
+  private _size: LyraSize = 'm';
+  private lifecycleGeneration = 0;
   private sourceEpoch = 0;
   private sourceSyncing = false;
   /** Set by a component-owned `sourcePage` write; the first connected `updated()` reports it once.
@@ -474,158 +456,56 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private sourceFilterIntent?: { text: string; version: number };
   private sourceActiveInputs?: readonly unknown[];
   private sourceActiveReveal?: { id: string; version: number };
-  private readonly sourcePages = new ThreadListPageController<ThreadListSourceQuery>(this, () => { this.requestUpdate('sourceStateVersion', null); });
+  private readonly sourcePages = new ThreadListPageController<ThreadListSourceQuery>(this, () => {
+    this.requestUpdate('sourceStateVersion', null);
+  });
+  private stickyGroupItems?: ReadonlyMap<string, ThreadListGroupItem>;
+  private contentRefreshPending = false;
+  private sourceStatusInitialized = false;
+  private previousSourceStatus = '';
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+    observeOwnedCollectionWrites(this, 'collapsedGroupIds', () =>
+      markVetoGuardWrite(this.collapsedGroupWrites),
+    );
+  }
 
   /** Full-source page provider, taking precedence over threads and the default slot. Present
    * invalid providers fail visibly. Reassign even the same source or call requestUpdate() to
    * refresh; undefined restores legacy data/slotted mode. */
   @property({ attribute: false })
-  get dataSource(): ThreadListSource | undefined { return this._dataSource; }
+  get dataSource(): ThreadListSource | undefined {
+    return this._dataSource;
+  }
   set dataSource(value: ThreadListSource | undefined) {
-    const previous = this._dataSource; this._dataSource = value; this.sourceEpoch++;
+    const previous = this._dataSource;
+    this._dataSource = value;
+    this.sourceEpoch++;
     this.requestUpdate('dataSource', previous);
   }
-  /** Zero-based source record page. Collapsing groups preserves this page and its record positions. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+
+  /** Zero-based source record page. Collapsing groups preserves this page and its record positions.
+   * @default 0 */
+  @property({ converter: blankNumberConverter(0), attribute: 'source-page' })
+  get sourcePage(): number {
+    return this._sourcePage;
+  }
+  set sourcePage(value: number) {
+    const previous = this._sourcePage;
+    this._sourcePage = value;
+    markVetoGuardWrite(this.sourcePageWrites);
+    this.requestUpdate('sourcePage', previous);
+  }
+
   /** Source records per page, normalized to 1..500. Size changes reset page 0. */
-  @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
+  @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' })
+  sourcePageSize = 100;
+
   /** Exact current-query record count before group collapse, or null before success/without a source. */
-  get sourceTotal(): number | null { return this.sourceMode ? this.sourcePages.state.result?.total ?? null : null; }
-  private get sourceMode(): boolean { return this.dataSource !== undefined; }
-  private get sourceFailed(): boolean { return this.sourceMode && !this.sourcePages.state.pending && !this.sourcePages.state.result; }
-  private get sourceBlocked(): boolean { return this.sourceMode && (!this.isConnected || this.error || this.sourcePages.state.pending || this.sourceFailed); }
-
-  private syncSource(): void {
-    if (!this.sourcePages || this.sourceSyncing) return;
-    this.sourceSyncing = true;
-    try {
-      if (!this.sourceMode) {
-        if (this.sourceInputs) { this.sourceRequestVersion++; this.focusTaskGeneration++; this.sourcePages.bind(undefined); }
-        this.sourcePageChangePending = false;
-        this.sourceInputs = undefined; this.sourceQueryInputs.clear();
-        this.sourcePages.clearPage(); this.sourceActiveInputs = undefined;
-        this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined; return;
-      }
-      const source = this.dataSource!;
-      const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
-      const queryInputs = [this.searchText, this.withArchived, this.grouping, this.filter, this.groupBy, this.getGroupLabel, this.groupOrder, size];
-      if (this.sourceQueryInputs.changed(queryInputs) && this.hasUpdated) {
-        if (this.sourcePage !== 0) this.sourcePageChangePending = true;
-        page = 0; this.sourcePage = 0;
-      }
-      const revision = source.revision;
-      const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, ...queryInputs, this.safeCollapsedGroupIds, page];
-      if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
-      this.sourceInputs = inputs; this.sourceRequestVersion++; this.focusTaskGeneration++;
-      this.sourcePages.clearPage();
-      this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined;
-      this.sourcePages.bind({ source, revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
-      const query: ThreadListSourceQuery = Object.freeze({ search: this.searchText, withArchived: this.withArchived,
-        grouping: this.grouping, collapsedGroupIds: this.safeCollapsedGroupIds, filter: this.filter, groupBy: this.groupBy,
-        getGroupLabel: this.getGroupLabel, groupOrder: this.groupOrder });
-      void this.sourcePages.request(query, page, size);
-    } catch {
-      this.sourcePages.bind(undefined); this.sourcePages.clearPage();
-    } finally { this.sourceSyncing = false; }
-  }
-
-  private acceptSourcePage(): void {
-    const result = this.sourcePages.state.result;
-    if (!result || !this.sourcePages.acceptPage(result)) return;
-    if (this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
-      this.sourcePageChangePending = true;
-      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
-    }
-    const intent = this.sourceFilterIntent;
-    this.sourceFilterIntent = undefined;
-    if (intent?.version === this.sourceRequestVersion) {
-      const source = this.dataSource;
-      const epoch = this.sourceEpoch;
-      const state = this.sourcePages.state;
-      const owner = this.ownerDocument;
-      this.emit('lr-filter-change', { text: intent.text, matchCount: result.total });
-      if (!this.isConnected || this.ownerDocument !== owner || this.dataSource !== source ||
-          this.sourceEpoch !== epoch || this.sourceRequestVersion !== intent.version ||
-          this.sourcePages.state !== state || this.sourceBlocked) return;
-      this.announceMatchCount(result.total);
-    }
-    const reveal = this.sourceActiveReveal;
-    this.sourceActiveReveal = undefined;
-    if (reveal?.version === this.sourceRequestVersion) this.revealSourceActive(reveal.id, reveal.version);
-  }
-
-  private syncSourceActive(): void {
-    if (!this.activeConversationId) { this.sourceActiveInputs = undefined; return; }
-    if (!this.sourceMode || this.sourceBlocked) return;
-    const source = this.dataSource!;
-    const id = this.activeConversationId;
-    const inputs = [source, source.revision, this.sourceEpoch, this.effectiveLocale, ...(this.sourceQueryInputs.current ?? []), id];
-    if (this.sourceActiveInputs && inputs.every((value, index) => value === this.sourceActiveInputs![index])) return;
-    this.sourceActiveInputs = inputs;
-    const version = this.sourceRequestVersion;
-    const owner = this.ownerDocument;
-    void this.sourcePages.locate(id).then(index => {
-      if (index === null || !this.isConnected || this.ownerDocument !== owner || !this.sourceMode || this.dataSource !== source || this.activeConversationId !== id || this.sourceRequestVersion !== version) return;
-      const page = sourcePageOfRecord(index, this.sourcePageSize);
-      // Compare the page actually loaded: an unnormalized host value (-1, NaN) already resolves to it.
-      if (page === this.sourcePages.state.page) { this.revealSourceActive(id, version); return; }
-      this.sourcePage = page; this.sourcePageChangePending = true;
-      this.sourceActiveReveal = { id, version: this.sourceRequestVersion };
-    });
-  }
-
-  private revealSourceActive(id: string, version: number): void {
-    const owner = this.ownerDocument;
-    void this.updateComplete.then(async () => {
-      const list = this.virtualListEl;
-      if (!list) return;
-      await list.updateComplete;
-      if (!this.isConnected || this.ownerDocument !== owner || !this.sourceMode || this.sourceBlocked || this.sourceRequestVersion !== version || this.activeConversationId !== id || list !== this.virtualListEl) return;
-      const index = this.model().items.findIndex(item => item.kind === 'thread' && item.thread.id === id);
-      if (index >= 0) list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
-    });
-  }
-
-  private canUseThread(thread: LyraChatThread): boolean {
-    return !(this.sourceMode || this.sourcePages.sourceRowIdentities.has(thread)) || (this.sourceMode && !this.sourceBlocked && this.sourcePages.sourceRows.includes(thread));
-  }
-  private canUseGroup(item: Extract<ThreadListItem, { kind: 'group' }>): boolean {
-    if (this.sourceMode) return !this.sourceBlocked && this.model().items.includes(item);
-    // Array mode rebuilds its items whenever an input changes, so the group is matched by id.
-    return !this.sourcePages.sourceGroupIdentities.has(item)
-      && this.model().items.some((entry) => entry.kind === 'group' && entry.id === item.id);
-  }
-  private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
-    event.stopPropagation();
-    if (!this.sourceMode || this.sourceBlocked) return;
-    const owner = this.ownerDocument;
-    const generation = this.lifecycleGeneration;
-    const detail: ThreadListSourcePageChangeDetail = { page: event.detail.page - 1 };
-    requestThenCommit({
-      requestDetail: detail,
-      emitRequest: (requestDetail, init: { cancelable: true }) =>
-        this.emit('lr-source-page-change-request', requestDetail, init),
-      commit: () => {
-        if (
-          !this.isConnected ||
-          this.ownerDocument !== owner ||
-          this.lifecycleGeneration !== generation ||
-          !this.sourceMode ||
-          this.sourceBlocked
-        ) return;
-        this.sourcePage = detail.page;
-        this.emit('lr-source-page-change', detail);
-      },
-    });
-  };
-  private currentSourceRetry(source: ThreadListSource | undefined, state: SourcePageState<LyraChatThread>): boolean {
-    return this.isConnected && this.sourceMode && this.dataSource === source && this.sourcePages.state === state && (this.error || this.sourceFailed);
-  }
-  private retrySource(source: ThreadListSource | undefined, state: SourcePageState<LyraChatThread>): void {
-    if (!this.currentSourceRetry(source, state)) return;
-    this.error = false; this.sourceInputs = undefined; this.syncSource(); this.requestUpdate('sourceStateVersion', null);
+  get sourceTotal(): number | null {
+    return this.sourceMode ? (this.sourcePages.state.result?.total ?? null) : null;
   }
 
   /** At least one valid thread ⇒ data mode (the default slot is ignored). No valid threads and no
@@ -648,14 +528,25 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Shared size tier for the built-in search field and data-mode rows. Defaults to `m`.
    * Explicit `small`/`medium`/`large` spellings remain accepted; invalid or omitted writes
-   * restore `m`. Slotted rows keep their own size. */
-  @property({ reflect: true }) size: LyraSize | undefined = 'm';
+   * restore `m`. Slotted rows keep their own size.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize | undefined) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    if (this.hasUpdated && !this.hasAttribute('size')) {
+      this.setAttribute('size', normalized);
+    }
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Overrides the default case-insensitive `title` + `excerpt` substring match. */
-  @property({ attribute: false }) filter?: (
-    thread: LyraChatThread,
-    query: string
-  ) => boolean;
+  @property({ attribute: false }) filter?: (thread: LyraChatThread, query: string) => boolean;
 
   /** Data mode: bucket rows under localized date headers (a future timestamp counts as today, a
    *  missing or invalid one files under "Previous 30 days"), use `groupBy` with `'custom'`, or use
@@ -668,14 +559,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Returns the semantic string label for any date or custom group. Re-invoked when the threads,
    *  grouping inputs, locale or this callback change, or on `requestUpdate()`. */
-  @property({ attribute: false }) getGroupLabel?: (
-    context: ThreadGroupContext
-  ) => string;
+  @property({ attribute: false }) getGroupLabel?: (context: ThreadGroupContext) => string;
 
   /** Renders optional rich content beside (never inside) a group toggle. Re-invoked like
    *  `getGroupLabel`. */
   @property({ attribute: false }) renderGroupAdornment?: (
-    context: ThreadGroupContext
+    context: ThreadGroupContext,
   ) => TemplateResult;
 
   /** `grouping="custom"`: explicit group-id order, or a comparator. Unlisted ids follow in their
@@ -697,61 +586,26 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   @property({ type: Boolean, attribute: 'rows-draggable' }) rowsDraggable = false;
 
   /** Data mode only: appended after any built-in `rowActions` buttons in the same row's `actions`
-   *  slot -- the escape hatch for a fully custom per-row action surface (e.g. an `<lr-dropdown>`
-   *  containing `<lr-menu>` with
-   *  Rename/Delete, mirroring an app's own richer row-action menu) that `rowActions`'s closed
-   *  `pin | archive | delete` set can't express. Additive, not a replacement: both render together
-   *  when `rowActions` is also non-empty, the same composition direction `wrapRow` already takes
-   *  elsewhere on the row (it only ever adds content, never removes built-in output) -- set
-   *  `rowActions` to `[]` (its default) to omit the built-in buttons and use only the callback's
-   *  content. Receives the *current* thread on every render, re-invoked per row through the
-   *  virtualized `renderItem` path exactly like `wrapRow` -- never memoized or stale. Rendered as a
-   *  DOM sibling of the row's own selectable region (`lr-conversation-item`'s `[part="select-button"]`),
-   *  the same structural reason the built-in `rowActions` buttons don't also trigger `lr-select` --
-   *  so ordinary Lyra controls returned here (`lr-dropdown`, `lr-icon-button`, etc.) fire their own
-   *  events normally without also selecting the row. A nested open `lr-dropdown` also keeps its
-   *  virtual row above later rows even if focus temporarily leaves the menu. Overlays returned here
-   *  default to the `fixed` strategy inside the virtual row and open at full size outside the list
-   *  (in the browser top layer where the native Popover API exists), in both directions; a
-   *  promoted menu whose trigger scrolls out of the list is hidden until the trigger returns. An
-   *  explicit `positioning-strategy="absolute"` keeps a menu inside the row. While such a menu is
-   *  open its row carries `row-item-base-menu-open`, so a trigger revealed on row hover or focus
-   *  can stay revealed while the pointer or focus is inside the top-layer menu. Arrow, Home and End
-   *  keys a returned control already handled (`preventDefault()`, as `lr-menu` does) stay with that
-   *  control instead of also moving between rows. */
-  @property({ attribute: false }) renderActions?: (
-    thread: LyraChatThread
-  ) => TemplateResult;
+   *  slot -- the escape hatch for a fully custom per-row action surface. */
+  @property({ attribute: false }) renderActions?: (thread: LyraChatThread) => TemplateResult;
 
   /** Data mode only: renders non-interactive content in the row's start slot, before its label
    *  and excerpt. An empty template omits the start wrapper. */
-  @property({ attribute: false }) renderStart?: (
-    thread: LyraChatThread
-  ) => TemplateResult;
+  @property({ attribute: false }) renderStart?: (thread: LyraChatThread) => TemplateResult;
 
   /** Data mode only: renders the row's meta content. Built-in pin metadata remains available when
-   *  present. Empty text, empty templates (including one interpolating only an empty list), or a
-   *  nullish value or `nothing` omit the custom wrapper. */
+   *  present. Empty text, empty templates, or a nullish value or `nothing` omit the custom wrapper. */
   @property({ attribute: false }) renderMeta?: (
-    thread: LyraChatThread
+    thread: LyraChatThread,
   ) => TemplateResult | string | typeof nothing | null | undefined;
 
   /** Data mode only: renders the row's excerpt content into the row item's own `excerpt` slot,
-   *  which wins over its plain-string `excerpt` property whenever it has assigned content -- see
-   *  `<lr-conversation-item>`'s own `excerpt` slot doc. Use this for rich content the plain
-   *  `LyraChatThread.excerpt` string can't carry, e.g. a server-highlighted search-match snippet.
-   *  Unlike `renderRowContent`, this leaves the built-in label layout and inline-rename affordance
-   *  untouched -- only the excerpt line is replaced. */
-  @property({ attribute: false }) renderExcerpt?: (
-    thread: LyraChatThread
-  ) => TemplateResult;
+   *  which wins over its plain-string `excerpt` property whenever it has assigned content. */
+  @property({ attribute: false }) renderExcerpt?: (thread: LyraChatThread) => TemplateResult;
 
   /** Data mode only: replaces the conversation item's label/excerpt/meta content area with a
-   *  host-rendered row body. Use this for structured, non-interactive row content while keeping
-   *  the selectable row and timestamp semantics supplied by `<lr-conversation-item>`. */
-  @property({ attribute: false }) renderRowContent?: (
-    thread: LyraChatThread
-  ) => TemplateResult;
+   *  host-rendered row body. */
+  @property({ attribute: false }) renderRowContent?: (thread: LyraChatThread) => TemplateResult;
 
   /** Overrides the default locale-aware formatting used for month group dates.
    * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
@@ -770,15 +624,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Data mode: omits the decorative `group-icon` chevron from group headers (and their
    *  `sticky-groups` copy). The group toggle keeps `aria-expanded`, so its state is unchanged. */
-  @property({ type: Boolean, attribute: 'without-group-icon', reflect: true }) withoutGroupIcon = false;
+  @property({ type: Boolean, attribute: 'without-group-icon', reflect: true })
+  withoutGroupIcon = false;
 
   /** Data mode only: pins the current date/custom group's header to the top of the scroll viewport
-   *  while its rows are in view, pushing it off as the next group's header arrives. Group headers
-   *  are ordinary virtualized rows, so this renders a `aria-hidden` copy of the header into
-   *  `lr-virtual-list`'s sticky layer (`[part="group-sticky"]`) — the real row keeps the
-   *  `role="heading"`, focus, and collapse-action ownership, while the copy is presentational,
-   *  inert, and pointer-transparent. Default `false` leaves rendering exactly as it is without
-   *  this feature; `grouping="none"` has no headers to pin, so it is a no-op there. */
+   *  while its rows are in view, pushing it off as the next group's header arrives. */
   @property({ type: Boolean, attribute: 'sticky-groups', reflect: true })
   stickyGroups = false;
 
@@ -786,9 +636,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    *  `threadListLabel` message; an explicit empty string renders no visible/accessible label. */
   @property() label?: string;
 
-  /** Reports a failed thread-list load. While set, the built-in failed-load state (matching
-   *  `<lr-table>`'s own `error` contract) replaces the virtual list/empty state; `error` beats the
-   *  built-in empty state. Reflected so `[error]` is selectable from outside. */
+  /** Reports a failed thread-list load. While set, the built-in failed-load state replaces the
+   *  virtual list/empty state; `error` beats the built-in empty state. */
   @property({ type: Boolean, reflect: true }) error = false;
 
   /** Failed-load heading override. Omitted localizes `<lr-table>`'s own `tableLoadFailed`
@@ -799,90 +648,147 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   @property({ attribute: 'error-description' }) errorDescription = '';
 
   /** Data mode only: wraps each row's built-in `<lr-conversation-item>` with host-supplied
-   *  content that has no home in the item's own `label`/`excerpt`/`meta`/`actions` surface — e.g. a
-   *  start-side purpose icon (`lr-conversation-item` has no default slot to receive one) or trailing
-   *  tag chips. Receives the thread and the already-built row `TemplateResult`; returns the final
-   *  row content. Unset renders the built-in row unwrapped -- no extra element is added at all.
-   *  When set, the returned content is placed inside a library-owned `part="row-wrapper"` block
-   *  `<div>`, so the whole wrapped row is styleable from outside as
-   *  `lr-thread-list::part(row-wrapper)` (padding, border, background, `display: flex`, …) without
-   *  the host having to thread its own class through this callback. That wrapper is deliberately
-   *  unstyled and block-level: the box `lr-virtual-list` measures for windowing is its own
-   *  `[part="row"]` one level up, and an unstyled block box contributes exactly its child's height
-   *  to it, so adding it leaves every measured row height unchanged. Applies to rows only -- group
-   *  headers never pass through `wrapRow` and never carry `row-wrapper`. */
+   *  content placed inside a library-owned `part="row-wrapper"` block `<div>`. */
   @property({ attribute: false }) wrapRow?: (
     thread: LyraChatThread,
-    row: TemplateResult
+    row: TemplateResult,
   ) => TemplateResult;
-
-  /** Group header items by id for each built set of sticky anchors, so the sticky callback renders
-   *  the header of the model actually displayed -- a cached array model and a provider page model
-   *  each keep their own. */
-  private readonly stickyGroupItemsByAnchors = new WeakMap<readonly LyraVirtualListGroup[], ReadonlyMap<string, ThreadListGroupItem>>();
-  private stickyGroupItems?: ReadonlyMap<string, ThreadListGroupItem>;
-
-  private dataModel?: ThreadListModel;
 
   @state() private searchText = '';
   @state() private hasEmptySlot = false;
   @state() private hasDefaultSlotContent = false;
+  /** False on a server and while its markup hydrates. Date groups depend on the reader's day and
+   *  time zone, so threads stay ungrouped until a browser can place them. */
+  @state() private clockReady = false;
 
   @query(tag('virtual-list')) private virtualListEl?: LyraVirtualList;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   @query('[part="search-input"]') private searchInputEl?: HTMLInputElement;
-  private focusTaskGeneration = 0;
-  private stopPendingFocus?: () => void;
-  private readonly excerptObserver = new OwnedMutationObserver(this, records => this.updateMutatedExcerpts(records));
-  /** Data mode renders no default slot, so no `slotchange` can report a light-DOM child appended
-   *  (or un-slotted) there; this observer re-derives slotted-mode eligibility instead. */
-  private readonly lightChildObserver = new OwnedMutationObserver(this, () => {
-    if (this.hasUpdated) this.hasDefaultSlotContent = this.defaultSlottedElements().length > 0;
-  });
-  private excerptRoot?: Node & ParentNode;
-  private excerptObservationGeneration = 0;
-  private readonly injectedListItemRoles = new Set<Element>();
 
-  // Slotted mode is only for a host that's actually relying on it (real slotted content present)
-  // and hasn't also supplied `threads` -- empty `threads` with nothing slotted is still data mode,
-  // just with zero rows, so it renders the built-in empty state rather than a silently blank slot.
+  private get inputLimitMessage(): string {
+    if (this.sourceMode) return '';
+    return publicCollectionTruncation(this, 'threads')
+      ? this.localize('threadListInputLimit')
+      : '';
+  }
+
+  private syncInputLimitAnnouncement(): void {
+    const loss = this.sourceMode ? undefined : publicCollectionTruncation(this, 'threads');
+    syncInputLimit(this.inputLimitAnnouncements, loss, this.inputLimitMessage);
+  }
+
+  private get sourceMode(): boolean {
+    return this.dataSource !== undefined;
+  }
+
+  private get sourceFailed(): boolean {
+    return this.sourceMode && !this.sourcePages.state.pending && !this.sourcePages.state.result;
+  }
+
+  private get sourceBlocked(): boolean {
+    return (
+      this.sourceMode &&
+      (!this.isConnected || this.error || this.sourcePages.state.pending || this.sourceFailed)
+    );
+  }
+
   private get dataMode(): boolean {
     return this.sourceMode || this.normalizedThreads.length > 0 || !this.hasDefaultSlotContent;
+  }
+
+  private get normalizedThreads(): readonly LyraChatThread[] {
+    return canonicalThreads(this.threads);
+  }
+
+  private get safeCollapsedGroupIds(): readonly string[] {
+    return Array.isArray(this.collapsedGroupIds) ? this.collapsedGroupIds : NO_STRINGS;
+  }
+
+  private get safeRowActions(): readonly ThreadRowAction[] {
+    return Array.isArray(this.rowActions) ? this.rowActions : NO_ROW_ACTIONS;
+  }
+
+  /** @internal */
+  protected get focusTaskGeneration(): number {
+    return this.interaction.focusTaskGeneration;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     // A component-owned page write that landed while detached is reported once reconnected.
-    if (this.hasUpdated && this.sourcePageChangePending) this.requestUpdate('sourceStateVersion', null);
-    if (this.hasUpdated) {
-      if (this.sourceMode) { this.sourceActiveInputs = undefined; this.requestUpdate('sourceStateVersion', null); }
-      this.syncInputLimitAnnouncement();
-      const defaultSlotted = this.defaultSlottedElements();
-      this.hasDefaultSlotContent = defaultSlotted.length > 0;
-      if (!this.sourceMode && this.normalizedThreads.length === 0) this.markAsListItems(defaultSlotted);
-      void this.observeRenderedExcerpts();
+    if (this.hasUpdated && this.sourcePageChangePending) {
+      this.requestUpdate('sourceStateVersion', null);
     }
-    this.lightChildObserver.observe(this, { childList: true, subtree: true, attributeFilter: ['slot'] });
+    if (this.hasUpdated) {
+      if (this.sourceMode) {
+        this.sourceActiveInputs = undefined;
+        this.requestUpdate('sourceStateVersion', null);
+      }
+      this.syncInputLimitAnnouncement();
+    }
   }
 
-  private contentRefreshPending = false;
+  override adoptedCallback(): void {
+    this.lifecycleGeneration++;
+    this.interaction.adopted();
+    super.adoptedCallback();
+    this.hostDescription.adopted();
+    this.inputLimitAnnouncements.adopted();
+    this.sourcePages.adopted();
+    this.sourceRequestVersion++;
+    this.sourceActiveInputs = undefined;
+    this.sourceFilterIntent = undefined;
+  }
+
+  override disconnectedCallback(): void {
+    this.lifecycleGeneration++;
+    this.sourceRequestVersion++;
+    this.sourceActiveInputs = undefined;
+    this.sourceActiveReveal = undefined;
+    this.sourceFilterIntent = undefined;
+    this.sourceStatusInitialized = false;
+    this.previousSourceStatus = '';
+    super.disconnectedCallback();
+  }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === undefined) { this.contentRefreshPending = true; this.sourceEpoch = (this.sourceEpoch ?? 0) + 1; }
+    if (args[0] === undefined) {
+      this.contentRefreshPending = true;
+      this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
+    }
     // Component writes run under `sourceSyncing` or set the flag again right after the write.
     if (args[0] === 'sourcePage' && !this.sourceSyncing) this.sourcePageChangePending = false;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'searchText', 'withArchived', 'grouping', 'filter', 'groupBy', 'getGroupLabel', 'groupOrder', 'collapsedGroupIds'].includes(String(args[0]))) this.syncSource();
+    if (
+      args[0] === undefined ||
+      [
+        'dataSource',
+        'sourcePage',
+        'sourcePageSize',
+        'searchText',
+        'withArchived',
+        'grouping',
+        'filter',
+        'groupBy',
+        'getGroupLabel',
+        'groupOrder',
+        'collapsedGroupIds',
+      ].includes(String(args[0]))
+    ) {
+      this.syncSource();
+    }
     super.requestUpdate(...args);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.syncSource();
-    if (this.sourceMode) { this.acceptSourcePage(); this.syncSourceActive(); }
+    if (this.sourceMode) {
+      this.acceptSourcePage();
+      this.syncSourceActive();
+    }
     // Keep explicit refresh authority when another property joins the same update.
-    if (this.contentRefreshPending) this.dataModel = undefined;
+    if (this.contentRefreshPending) this.modelCache.invalidate();
     this.contentRefreshPending = false;
-    if (changed.has('size') && optionalSizeConverter.normalize(this.size) === undefined) this.size = 'm';
     if (
       changed.has('threads') ||
       changed.has('searchText') ||
@@ -893,40 +799,20 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       changed.has('collapsedGroupIds') ||
       changed.has('withArchived')
     ) {
-      this.focusTaskGeneration++;
+      this.interaction.invalidateFocusTask();
     }
-    const syncSlottedContent = (): void => {
-      const defaultSlotted = this.defaultSlottedElements();
-      this.hasDefaultSlotContent = defaultSlotted.length > 0;
-      const hasDataThreads = this.sourceMode || this.normalizedThreads.length > 0;
-      if (hasDataThreads && defaultSlotted.length > 0) {
-        this.restoreInjectedListItemRoles();
-        if (!this.sourceMode) devWarnOnce(
-          THREADS_AND_SLOTTED_CONTENT_WARNING_KEY,
-          THREADS_AND_SLOTTED_CONTENT_WARNING
-        );
-      } else if (!hasDataThreads) {
-        this.markAsListItems(defaultSlotted);
-      }
-    };
     if (!this.hasUpdated) {
-      this.seedFirstRenderState(() => { this.clockReady = true; });
-      // A server render sees no light-DOM children, so it always renders data mode; a hydrating
-      // list reproduces that first and adopts slotted rows on the update right after. Every
-      // light-DOM read of the first update goes through the one deferral, including the
-      // `threads` branch below -- the initial property values reach it as changes too, and a
-      // single live read there is enough to contradict the markup being hydrated.
+      this.seedFirstRenderState(() => {
+        this.clockReady = true;
+      });
       this.seedFirstRenderState(() => {
         this.hasEmptySlot = hasSlotContent(this, 'empty');
-        syncSlottedContent();
+        this.interaction.syncSlottedContent();
       });
     } else if (changed.has('threads') || changed.has('dataSource')) {
-      syncSlottedContent();
+      this.interaction.syncSlottedContent();
     }
   }
-
-  private sourceStatusInitialized = false;
-  private previousSourceStatus = '';
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -946,309 +832,331 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       : this.sourceMode && !this.error && this.sourceFailed
         ? this.localize('tableLoadFailed')
         : '';
-    if (this.sourceStatusInitialized && status && status !== this.previousSourceStatus) this.inputLimitAnnouncements.announcePolite(status);
-    this.sourceStatusInitialized = true; this.previousSourceStatus = status;
-    void this.observeRenderedExcerpts();
+    if (this.sourceStatusInitialized && status && status !== this.previousSourceStatus) {
+      this.inputLimitAnnouncements.announcePolite(status);
+    }
+    this.sourceStatusInitialized = true;
+    this.previousSourceStatus = status;
+    void this.interaction.observeRenderedExcerpts();
   }
 
-  private async observeRenderedExcerpts(): Promise<void> {
-    const generation = ++this.excerptObservationGeneration;
-    const list = this.virtualListEl;
-    if (list) await list.updateComplete;
-    if (!this.isConnected || generation !== this.excerptObservationGeneration || list !== this.virtualListEl) return;
-    const root = this.renderExcerpt ? list?.renderRoot : undefined;
-    if (root === this.excerptRoot && this.excerptObserver.active) return;
-    this.excerptObserver.clear();
-    this.excerptRoot = root;
-    if (!root) return;
-    this.syncRenderedExcerpts(root.querySelectorAll<HTMLElement>(EXCERPT_SELECTOR));
-    this.excerptObserver.observe(root, { childList: true, characterData: true, subtree: true });
+  /** The rendered `<lr-conversation-item>` for one thread's `conversationId`, or `null` when it is
+   *  not currently rendered. */
+  itemElement(conversationId: string): LyraConversationItem | null {
+    return this.interaction.itemElement(conversationId);
   }
 
-  private updateMutatedExcerpts(records: MutationRecord[]): void {
-    const wrappers = new Set<HTMLElement>();
-    for (const record of records) {
-      const parent = isElementNode(record.target) ? record.target : record.target.parentElement;
-      const wrapper = parent?.closest<HTMLElement>(EXCERPT_SELECTOR);
-      if (wrapper) wrappers.add(wrapper);
-      for (const node of record.addedNodes) {
-        if (!isElementNode(node)) continue;
-        if (node.matches(EXCERPT_SELECTOR)) wrappers.add(node as HTMLElement);
-        for (const nested of node.querySelectorAll<HTMLElement>(EXCERPT_SELECTOR)) wrappers.add(nested);
+  private syncSource(): void {
+    if (!this.sourcePages || this.sourceSyncing) return;
+    this.sourceSyncing = true;
+    try {
+      if (!this.sourceMode) {
+        if (this.sourceInputs) {
+          this.sourceRequestVersion++;
+          this.interaction.invalidateFocusTask();
+          this.sourcePages.bind(undefined);
+        }
+        this.sourcePageChangePending = false;
+        this.sourceInputs = undefined;
+        this.sourceQueryInputs.clear();
+        this.sourcePages.clearPage();
+        this.sourceActiveInputs = undefined;
+        this.sourceActiveReveal = undefined;
+        this.sourceFilterIntent = undefined;
+        return;
       }
-    }
-    this.syncRenderedExcerpts(wrappers);
-  }
-
-  private syncRenderedExcerpts(wrappers: Iterable<HTMLElement>): void {
-    // The renderer's span is plumbing, not excerpt content. Keep all element children meaningful
-    // (including icons and images), while an empty Lit template contributes no slot or row gap.
-    for (const wrapper of wrappers) {
-      if (wrapper.parentElement?.localName !== tag('conversation-item')) continue;
-      const present = Array.from(wrapper.childNodes).some(node =>
-        node.nodeType === 1 || (node.nodeType === 3 && node.textContent!.trim().length > 0));
-      const slot = present ? 'excerpt' : '';
-      if (wrapper.slot !== slot) wrapper.slot = slot;
-    }
-  }
-
-  private defaultSlottedElements(): Element[] {
-    return Array.from(this.children).filter((el) => !el.getAttribute('slot'));
-  }
-
-  // Slotted rows need listitem semantics here. Preserve any role the caller supplied.
-  private markAsListItems(elements: Element[]): void {
-    for (const el of elements) {
-      if (!el.hasAttribute('role')) {
-        el.setAttribute('role', 'listitem');
-        this.injectedListItemRoles.add(el);
+      const source = this.dataSource!;
+      const size = normalizeSourcePageSize(this.sourcePageSize);
+      let page = normalizeSourcePage(this.sourcePage, size);
+      const queryInputs = [
+        this.searchText,
+        this.withArchived,
+        this.grouping,
+        this.filter,
+        this.groupBy,
+        this.getGroupLabel,
+        this.groupOrder,
+        size,
+      ];
+      if (this.sourceQueryInputs.changed(queryInputs) && this.hasUpdated) {
+        if (this.sourcePage !== 0) this.sourcePageChangePending = true;
+        page = 0;
+        this.sourcePage = 0;
       }
+      const revision = source.revision;
+      const inputs = [
+        source,
+        revision,
+        this.sourceEpoch,
+        this.effectiveLocale,
+        ...queryInputs,
+        this.safeCollapsedGroupIds,
+        page,
+      ];
+      if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) {
+        return;
+      }
+      this.sourceInputs = inputs;
+      this.sourceRequestVersion++;
+      this.interaction.invalidateFocusTask();
+      this.sourcePages.clearPage();
+      this.sourceActiveReveal = undefined;
+      this.sourceFilterIntent = undefined;
+      this.sourcePages.bind({
+        source,
+        revision,
+        epoch: this.sourceEpoch,
+        locale: this.effectiveLocale,
+      });
+      const query: ThreadListSourceQuery = Object.freeze({
+        search: this.searchText,
+        withArchived: this.withArchived,
+        grouping: this.grouping,
+        collapsedGroupIds: this.safeCollapsedGroupIds,
+        filter: this.filter,
+        groupBy: this.groupBy,
+        getGroupLabel: this.getGroupLabel,
+        groupOrder: this.groupOrder,
+      });
+      void this.sourcePages.request(query, page, size);
+    } catch {
+      this.sourcePages.bind(undefined);
+      this.sourcePages.clearPage();
+    } finally {
+      this.sourceSyncing = false;
     }
   }
 
-  private restoreInjectedListItemRoles(keep = new Set<Element>()): void {
-    for (const element of this.injectedListItemRoles) {
-      if (keep.has(element)) continue;
-      if (element.getAttribute('role') === 'listitem')
-        element.removeAttribute('role');
-      this.injectedListItemRoles.delete(element);
+  private acceptSourcePage(): void {
+    const result = this.sourcePages.state.result;
+    if (!result || !this.sourcePages.acceptPage(result)) return;
+    if (this.sourcePage !== this.sourcePages.state.page) {
+      this.sourceSyncing = true;
+      this.sourcePage = this.sourcePages.state.page;
+      this.sourceSyncing = false;
+      this.sourcePageChangePending = true;
+      this.sourceInputs = this.sourceInputs
+        ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page]
+        : undefined;
+    }
+    const intent = this.sourceFilterIntent;
+    this.sourceFilterIntent = undefined;
+    if (intent?.version === this.sourceRequestVersion) {
+      const source = this.dataSource;
+      const epoch = this.sourceEpoch;
+      const state = this.sourcePages.state;
+      const owner = this.ownerDocument;
+      this.emit('lr-filter-change', { text: intent.text, matchCount: result.total });
+      if (
+        !this.isConnected ||
+        this.ownerDocument !== owner ||
+        this.dataSource !== source ||
+        this.sourceEpoch !== epoch ||
+        this.sourceRequestVersion !== intent.version ||
+        this.sourcePages.state !== state ||
+        this.sourceBlocked
+      ) {
+        return;
+      }
+      this.announceMatchCount(result.total);
+    }
+    const reveal = this.sourceActiveReveal;
+    this.sourceActiveReveal = undefined;
+    if (reveal?.version === this.sourceRequestVersion) {
+      this.revealSourceActive(reveal.id, reveal.version);
     }
   }
 
-  override disconnectedCallback(): void {
-    this.lifecycleGeneration++;
-    this.dragGeneration++;
-    this.activeRowDrag = undefined;
-    this.excerptObservationGeneration++;
-    this.excerptObserver.clear();
-    this.lightChildObserver.disconnect();
-    this.excerptRoot = undefined;
-    this.sourceRequestVersion++; this.sourceActiveInputs = undefined; this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined;
-    this.sourceStatusInitialized = false; this.previousSourceStatus = '';
-    this.focusTaskGeneration++;
-    this.stopPendingFocus?.();
-    this.restoreInjectedListItemRoles();
-    super.disconnectedCallback();
+  private syncSourceActive(): void {
+    if (!this.activeConversationId) {
+      this.sourceActiveInputs = undefined;
+      return;
+    }
+    if (!this.sourceMode || this.sourceBlocked) return;
+    const source = this.dataSource!;
+    const id = this.activeConversationId;
+    const inputs = [
+      source,
+      source.revision,
+      this.sourceEpoch,
+      this.effectiveLocale,
+      ...(this.sourceQueryInputs.current ?? []),
+      id,
+    ];
+    if (
+      this.sourceActiveInputs &&
+      inputs.every((value, index) => value === this.sourceActiveInputs![index])
+    ) {
+      return;
+    }
+    this.sourceActiveInputs = inputs;
+    const version = this.sourceRequestVersion;
+    const owner = this.ownerDocument;
+    void this.sourcePages.locate(id).then((index) => {
+      if (
+        index === null ||
+        !this.isConnected ||
+        this.ownerDocument !== owner ||
+        !this.sourceMode ||
+        this.dataSource !== source ||
+        this.activeConversationId !== id ||
+        this.sourceRequestVersion !== version
+      ) {
+        return;
+      }
+      const page = sourcePageOfRecord(index, this.sourcePageSize);
+      // Compare the page actually loaded: an unnormalized host value (-1, NaN) already resolves to it.
+      if (page === this.sourcePages.state.page) {
+        this.revealSourceActive(id, version);
+        return;
+      }
+      this.sourcePage = page;
+      this.sourcePageChangePending = true;
+      this.sourceActiveReveal = { id, version: this.sourceRequestVersion };
+    });
   }
 
-  private get normalizedThreads(): readonly LyraChatThread[] {
-    return canonicalThreads(this.threads);
+  private revealSourceActive(id: string, version: number): void {
+    const owner = this.ownerDocument;
+    void this.updateComplete.then(async () => {
+      const list = this.virtualListEl;
+      if (!list) return;
+      await list.updateComplete;
+      if (
+        !this.isConnected ||
+        this.ownerDocument !== owner ||
+        !this.sourceMode ||
+        this.sourceBlocked ||
+        this.sourceRequestVersion !== version ||
+        this.activeConversationId !== id ||
+        list !== this.virtualListEl
+      ) {
+        return;
+      }
+      const index = this.model().items.findIndex(
+        (item) => item.kind === 'thread' && item.thread.id === id,
+      );
+      if (index >= 0) list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
+    });
   }
 
-  /** `collapsedGroupIds`, or none when a non-array was assigned. */
-  private get safeCollapsedGroupIds(): readonly string[] {
-    return Array.isArray(this.collapsedGroupIds) ? this.collapsedGroupIds : NO_STRINGS;
+  private canUseThread(thread: LyraChatThread): boolean {
+    return (
+      !(this.sourceMode || this.sourcePages.sourceRowIdentities.has(thread)) ||
+      (this.sourceMode && !this.sourceBlocked && this.sourcePages.sourceRows.includes(thread))
+    );
   }
 
-  /** `rowActions`, or none when a non-array was assigned. */
-  private get safeRowActions(): readonly ThreadRowAction[] {
-    return Array.isArray(this.rowActions) ? this.rowActions : NO_ROW_ACTIONS;
+  private canUseGroup(item: ThreadListGroupItem): boolean {
+    if (this.sourceMode) return !this.sourceBlocked && this.model().items.includes(item);
+    // Array mode rebuilds its items whenever an input changes, so the group is matched by id.
+    return (
+      !this.sourcePages.sourceGroupIdentities.has(item) &&
+      this.model().items.some((entry) => entry.kind === 'group' && entry.id === item.id)
+    );
   }
 
-  /** The message locale and its registered catalogs: a catalog registered or loaded later, or a
-   *  synthetic locale sharing the same formatting locale, changes the localized model text. */
+  private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
+    event.stopPropagation();
+    if (!this.sourceMode || this.sourceBlocked) return;
+    const owner = this.ownerDocument;
+    const generation = this.lifecycleGeneration;
+    const detail: ThreadListSourcePageChangeDetail = { page: event.detail.page - 1 };
+    requestThenCommit({
+      guard: this.sourcePageWrites,
+      requestDetail: detail,
+      emitRequest: (requestDetail, init: { cancelable: true }) =>
+        this.emit('lr-source-page-change-request', requestDetail, init),
+      commit: () => {
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.sourceMode ||
+          this.sourceBlocked
+        ) {
+          return;
+        }
+        this.sourcePage = detail.page;
+        this.emit('lr-source-page-change', detail);
+      },
+    });
+  };
+
+  private currentSourceRetry(
+    source: ThreadListSource | undefined,
+    state: SourcePageState<LyraChatThread>,
+  ): boolean {
+    return (
+      this.isConnected &&
+      this.sourceMode &&
+      this.dataSource === source &&
+      this.sourcePages.state === state &&
+      (this.error || this.sourceFailed)
+    );
+  }
+
+  private retrySource(
+    source: ThreadListSource | undefined,
+    state: SourcePageState<LyraChatThread>,
+  ): void {
+    if (!this.currentSourceRetry(source, state)) return;
+    this.error = false;
+    this.sourceInputs = undefined;
+    this.syncSource();
+    this.requestUpdate('sourceStateVersion', null);
+  }
+
+  private toggleGroupCollapsed = (item: ThreadListGroupItem, collapsed: boolean): void => {
+    if (!this.isConnected || !this.canUseGroup(item)) return;
+    const owner = this.ownerDocument;
+    const generation = this.lifecycleGeneration;
+    const groupId = item.id;
+    const detail: ThreadGroupToggleDetail = { groupId, expanded: !collapsed };
+    requestThenCommit({
+      guard: this.collapsedGroupWrites,
+      requestDetail: detail,
+      emitRequest: (requestDetail, init: { cancelable: true }) =>
+        this.emit('lr-group-toggle-request', requestDetail, init),
+      commit: () => {
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.canUseGroup(item)
+        ) {
+          return;
+        }
+        const next = new Set(this.safeCollapsedGroupIds);
+        if (collapsed) next.add(groupId);
+        else next.delete(groupId);
+        this.collapsedGroupIds = [...next];
+        this.emit('lr-group-toggle', detail);
+      },
+    });
+  };
+
   private messageCatalogInputs(): readonly [string, string] {
     const locale = this.renderMessageLocale;
     return [locale, lyraLocaleCatalogVersion(locale)];
   }
 
-  private sourceThreads(threads: readonly LyraChatThread[]): readonly LyraChatThread[] {
-    return Object.freeze(threads.map(sourceThread));
-  }
-
-  private readonly titleHaystacks = createHaystackMemo<LyraChatThread>((thread, locale) => foldSearchText(thread.title, locale));
-  private readonly excerptHaystacks = createHaystackMemo<LyraChatThread>((thread, locale) => foldSearchText(thread.excerpt ?? '', locale));
-
-  private get visibleThreads(): LyraChatThread[] {
-    const q = this.searchText.trim().toLocaleLowerCase(this.effectiveLocale);
-    const needle = q && !this.filter ? prepareNeedle(this.searchText, this.effectiveLocale) : '';
-    const threads = this.normalizedThreads;
-    const titles = q && !this.filter ? this.titleHaystacks(threads, this.effectiveLocale) : [];
-    const excerpts = q && !this.filter ? this.excerptHaystacks(threads, this.effectiveLocale) : [];
-    return threads.filter((thread, index) => (this.withArchived || !thread.archived) &&
-      (!q || (this.filter ? this.matchesCustomFilter(thread, q) : titles[index]!.includes(needle) || excerpts[index]!.includes(needle))));
-  }
-
-  private matchesCustomFilter(thread: LyraChatThread, query: string): boolean {
-    try {
-      return Boolean(this.filter?.(sourceThread(thread), query));
-    } catch {
-      return false;
-    }
-  }
-
-  private bucketLabel(key: ThreadBucketKey): string {
-    const groupDate = key.startsWith('month:')
-      ? dateForBucket(key)
-      : undefined;
-    switch (key) {
-      case 'pinned':
-        return this.localize('threadGroupPinned');
-      case 'today':
-        return this.localize('threadGroupToday');
-      case 'yesterday':
-        return this.localize('threadGroupYesterday');
-      case 'previous7':
-        return this.localize('threadGroupPrevious7Days');
-      case 'previous30':
-        return this.localize('threadGroupPrevious30Days');
-      case 'archived':
-        return this.localize('threadGroupArchived');
-      default: {
-        return callerFormattedText(this.formatDate, [groupDate!], () =>
-          getDateTimeFormat(this.effectiveLocale, {
-            month: 'long',
-            year: 'numeric',
-          }).format(groupDate!)
-        );
-      }
-    }
-  }
-
-  private orderedCustomGroupIds(grouped: Map<string, LyraChatThread[]>): string[] {
-    const firstSeen = [...grouped.keys()];
-    if (typeof this.groupOrder === 'function') {
-      // Sorts a copy, not `firstSeen` itself: `Array.prototype.sort` reorders in place before a
-      // throwing comparator surfaces its exception, so sorting `firstSeen` directly would leave the
-      // fallback below with a partially-shuffled array instead of the documented first-seen order.
-      try {
-        return [...firstSeen].sort(this.groupOrder);
-      } catch {
-        return firstSeen;
-      }
-    }
-    if (!Array.isArray(this.groupOrder)) return firstSeen;
-    const ordered = [...new Set(this.groupOrder as readonly string[])].filter((id) =>
-      grouped.has(id)
-    );
-    const listed = new Set(ordered);
-    return [...ordered, ...firstSeen.filter((id) => !listed.has(id))];
-  }
-
-  private groupedItems(
-    grouped: Map<string, LyraChatThread[]>,
-    order: string[],
-    contextFor: (id: string, threads: LyraChatThread[]) => ThreadGroupContext,
-    defaultLabel: (context: ThreadGroupContext) => string
-  ): ThreadListItem[] {
-    const collapsedIds = new Set(this.safeCollapsedGroupIds);
-    const items: ThreadListItem[] = [];
-    for (const id of order) {
-      const groupedThreads = grouped.get(id);
-      if (!groupedThreads || groupedThreads.length === 0) continue;
-      const context = contextFor(id, groupedThreads);
-      let label: string | undefined;
-      let adornment: TemplateResult | undefined;
-      try {
-        label = normalizeLabel(this.getGroupLabel?.(context));
-      } catch {
-        // Use the group's default name.
-      }
-      try {
-        adornment = this.renderGroupAdornment?.(context);
-      } catch {
-        // Keep the group's name and rows available without its optional content.
-      }
-      items.push({
-        kind: 'group',
-        id,
-        label: label ?? defaultLabel(context),
-        adornment,
-        collapsed: collapsedIds.has(id),
-      });
-      if (!collapsedIds.has(id)) {
-        items.push(
-          ...groupedThreads.map(
-            (thread): ThreadListItem => ({ kind: 'thread', thread })
-          )
-        );
-      }
-    }
-    return items;
-  }
-
-  private buildItems(visible: LyraChatThread[], today: number | null): ThreadListItem[] {
-    if (this.grouping === 'none' || (this.grouping !== 'custom' && today === null)) {
-      return visible.map((thread) => ({ kind: 'thread', thread }));
-    }
-
-    if (this.grouping === 'custom') {
-      if (!this.groupBy)
-        return visible.map((thread) => ({ kind: 'thread', thread }));
-      const grouped = new Map<string, LyraChatThread[]>();
-      for (const thread of visible) {
-        let id: unknown;
-        try {
-          id = this.groupBy(sourceThread(thread));
-        } catch {
-          continue;
-        }
-        if (typeof id !== 'string' || id.trim().length === 0) continue;
-        const existing = grouped.get(id);
-        if (existing) existing.push(thread);
-        else grouped.set(id, [thread]);
-      }
-      return this.groupedItems(
-        grouped,
-        this.orderedCustomGroupIds(grouped),
-        (id, groupedThreads) => ({
-          id,
-          threads: this.sourceThreads(groupedThreads),
-        }),
-        (context) => context.id
-      );
-    }
-
-    const grouped = new Map<string, LyraChatThread[]>();
-    const monthKeys = new Map<ThreadBucketKey, number>();
-    for (const thread of visible) {
-      const id = bucketFor(thread, today!);
-      const existing = grouped.get(id);
-      if (existing) existing.push(thread);
-      else grouped.set(id, [thread]);
-      if (id.startsWith('month:') && !monthKeys.has(id)) monthKeys.set(id, dateForBucket(id)!.getTime());
-    }
-    const order: ThreadBucketKey[] = [
-      'pinned',
-      'today',
-      'yesterday',
-      'previous7',
-      'previous30',
-      ...[...monthKeys.keys()].sort((a, b) => monthKeys.get(b)! - monthKeys.get(a)!),
-      'archived',
-    ];
-    return this.groupedItems(
-      grouped,
-      order,
-      (id, groupedThreads) => {
-        const bucket = id as ThreadBucketKey;
-        return {
-          id,
-          threads: this.sourceThreads(groupedThreads),
-          bucket,
-          date: bucket.startsWith('month:')
-            ? dateForBucket(bucket)
-            : undefined,
-        };
-      },
-      (context) => this.bucketLabel(context.bucket!)
-    );
-  }
-
-  /** Applies a new search value, emitting the same mode-appropriate event
-   *  (`lr-query-change`/`lr-filter-change`) whether the text came from typing or from the clear
-   *  button -- both are just "the search value changed" as far as a host is concerned. */
   private setSearchText(text: string): void {
-    this.focusTaskGeneration++;
+    this.interaction.invalidateFocusTask();
     this.searchText = text;
-    if (this.sourceMode) { this.sourceFilterIntent = { text, version: this.sourceRequestVersion }; return; }
+    if (this.sourceMode) {
+      this.sourceFilterIntent = { text, version: this.sourceRequestVersion };
+      return;
+    }
     if (!this.dataMode) {
       this.emit('lr-query-change', { text });
       return;
     }
     const count = this.model().visible.length;
     this.emit('lr-filter-change', { text, matchCount: count });
-    if (this.isConnected && this.dataMode && !this.sourceMode) this.announceMatchCount(this.model().visible.length);
+    if (this.isConnected && this.dataMode && !this.sourceMode) {
+      this.announceMatchCount(this.model().visible.length);
+    }
   }
 
   private onSearchInput = (e: Event): void => {
@@ -1256,13 +1164,6 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.setSearchText((e.target as HTMLInputElement).value);
   };
 
-  // Mirrors <lr-input>'s own clearable contract (part name `clear-button`, `this.localize('clear')`
-  // accessible name) rather than composing <lr-input> itself: this search field is a lightweight
-  // filter box, not a form control, and swapping the plain `<input part="search-input">` for
-  // <lr-input> would turn the documented `search-input` part from the actual input element into a
-  // wrapper custom element, breaking every consumer style rule written against it, on top of
-  // pulling in <lr-input>'s label/hint/error/password/form-associated machinery this field has no
-  // use for.
   private onClearSearch = (): void => {
     if (this.searchText === '') return;
     this.setSearchText('');
@@ -1275,34 +1176,14 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       this.localize('threadListMatchAnnounce', undefined, {
         count: getNumberFormat(this.effectiveLocale).format(count),
         pluralCount: count,
-      })
+      }),
     );
   }
 
   private onSearchKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'ArrowDown' || shouldIgnoreNavigationKey(e)) return;
-    const focusGeneration = ++this.focusTaskGeneration;
-    this.stopPendingFocus?.();
-    const rows = this.navigableRows();
-    const list = this.virtualListEl;
-    // The complete item model: a large list hands the virtual list an indexed source, not items.
-    const items = this.dataMode ? this.model().items : [];
-    const first = items[items.findIndex((item) => item.kind === 'thread')];
-    const firstId = first?.kind === 'thread' ? first.thread.id : undefined;
-    // The first rendered row can be an overscan row above the viewport; target the first match.
-    if (rows[0] && (!this.dataMode || rows[0].conversationId === firstId)) {
-      e.preventDefault();
-      this.selectButtonEl(rows[0])?.focus();
-    } else if (this.dataMode && list?.scrollContainer && firstId !== undefined) {
-      e.preventDefault();
-      this.focusVirtualThreadFromItemIndex(list, items, 0, 1, focusGeneration);
-    }
+    this.interaction.handleSearchKeyDown(e);
   };
 
-  // Native focus/blur on the shadow-DOM search <input> neither bubble nor cross the shadow
-  // boundary, so a host listening for focus/blur on the custom element itself is never notified
-  // without this bridge -- same convention as `<lr-textarea>`'s/`<lr-chat-composer>`'s own
-  // onFocus/onBlur.
   private onSearchFocus = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };
@@ -1311,540 +1192,18 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     relayNativeEvent(this, event);
   };
 
-  /** The rendered `<lr-conversation-item>` for one thread's `conversationId` -- a data-mode
-   *  thread's own `id`, or a slotted item's own `conversation-id` -- or `null` when it is not
-   *  currently rendered: filtered out by `withArchived`/search, windowed out of the virtualized
-   *  viewport, removed from `threads`, or never present.
-   *  Reads the DOM as it stands -- `await threadList.updateComplete`
-   *  before calling it after changing `threads`, the search text, `withArchived`, or scroll
-   *  position. */
-  itemElement(conversationId: string): LyraConversationItem | null {
-    return (
-      this.rowElements().find((row) => row.conversationId === conversationId) ?? null
-    );
-  }
-
-  // Data mode's rows are rendered into `lr-virtual-list`'s own shadow root (this component only
-  // supplies the `renderItem` callback), so they are reached through that component's public
-  // `renderedRows` accessor -- the currently-windowed row wrappers -- rather than by querying its
-  // render root directly. Slotted mode includes only children assigned to the default slot.
-  private rowElements(): LyraConversationItem[] {
-    if (!this.dataMode)
-      return this.defaultSlottedElements().flatMap((element) =>
-        element.localName === tag('conversation-item')
-          ? [element as LyraConversationItem]
-          : [...element.querySelectorAll<LyraConversationItem>(tag('conversation-item'))]
-      );
-    return (this.virtualListEl?.renderedRows ?? []).flatMap((row) => [
-      ...row.querySelectorAll<LyraConversationItem>(tag('conversation-item')),
-    ]);
-  }
-
-  private selectButtonEl(row: LyraConversationItem): HTMLElement | null {
-    return (
-      row.shadowRoot?.querySelector<HTMLElement>('[part="select-button"]') ??
-      null
-    );
-  }
-
-
-  private isNavigableRow(row: LyraConversationItem): boolean {
-    const option = this.selectButtonEl(row);
-    return option !== null &&
-      option.getAttribute('role') === 'button' &&
-      isRovingTargetAvailable(row) &&
-      isRovingTargetAvailable(option, row);
-  }
-
-  private navigableRows(): LyraConversationItem[] {
-    return this.rowElements().filter((row) => this.isNavigableRow(row));
-  }
-
-  private focusedRowIndex(rows: LyraConversationItem[]): number {
-    return rows.findIndex((row) => row.matches(':focus-within'));
-  }
-
-  /**
-   * Mounts and focuses the first navigable thread at or beyond a complete-model item index. Group
-   * records and unavailable rendered rows are skipped in `direction`; a newer navigation, search,
-   * disconnect, adoption, list replacement, or outside focus invalidates the pending focus task.
-   */
-  private focusVirtualThreadFromItemIndex(
-    list: LyraVirtualList,
-    items: ThreadListItem[],
-    initialItemIndex: number,
-    direction: 1 | -1,
-    focusGeneration: number
-  ): void {
-    this.stopPendingFocus?.();
-    const ownerDocument = this.ownerDocument;
-    const stop = (): void => {
-      ownerDocument.removeEventListener('focusin', onFocusIn, true);
-      if (this.stopPendingFocus === stop) this.stopPendingFocus = undefined;
-    };
-    const onFocusIn = (event: FocusEvent): void => {
-      // Observe actual transfers; removing a focused virtual row can leave body active without one.
-      if (!event.isTrusted || this.matches(':focus-within')) return;
-      if (focusGeneration === this.focusTaskGeneration) this.focusTaskGeneration++;
-      stop();
-    };
-    this.stopPendingFocus = stop;
-    ownerDocument.addEventListener('focusin', onFocusIn, true);
-    void (async () => {
-      let targetItemIndex = initialItemIndex;
-      while (targetItemIndex >= 0 && targetItemIndex < items.length) {
-        while (items[targetItemIndex]?.kind === 'group')
-          targetItemIndex += direction;
-        const targetItem = items[targetItemIndex];
-        if (!targetItem || targetItem.kind !== 'thread') return;
-        const targetId = targetItem.thread.id;
-        list.scrollToIndex(targetItemIndex, {
-          align: 'auto',
-          behavior: 'auto',
-        });
-
-        // A focus-induced scroll for the old row and the virtual list's coalesced render may both
-        // still be queued. The second pass covers a measurement update that mounts the exact target
-        // one frame later.
-        let targetRow: LyraConversationItem | undefined;
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          await new Promise<void>((resolve) => {
-            const view = ownerDocument.defaultView;
-            if (view && !ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
-              view.requestAnimationFrame(() => resolve());
-            } else if (view) {
-              view.setTimeout(() => resolve(), 0);
-            } else {
-              setTimeout(() => resolve(), 0);
-            }
-          });
-          if (
-            focusGeneration !== this.focusTaskGeneration ||
-            !this.isConnected ||
-            this.ownerDocument !== ownerDocument ||
-            this.virtualListEl !== list
-          ) {
-            return;
-          }
-          await list.updateComplete;
-          if (
-            focusGeneration !== this.focusTaskGeneration ||
-            !this.isConnected ||
-            this.ownerDocument !== ownerDocument ||
-            this.virtualListEl !== list
-          ) {
-            return;
-          }
-          targetRow = this.rowElements().find(
-            (row) => row.conversationId === targetId
-          );
-          if (targetRow) break;
-        }
-        if (targetRow && this.isNavigableRow(targetRow)) {
-          this.selectButtonEl(targetRow)?.focus();
-          return;
-        }
-        targetItemIndex += direction;
-      }
-    })().finally(stop);
-  }
-
   private onListKeyDown = (e: KeyboardEvent): void => {
-    if (
-      e.key !== 'ArrowDown' &&
-      e.key !== 'ArrowUp' &&
-      e.key !== 'Home' &&
-      e.key !== 'End'
-    )
-      return;
-    // A control inside a row already consumed this key -- an open `renderActions` `lr-menu` moving
-    // between its own items, or a dropdown trigger opening its menu. Row navigation on top of that
-    // would pull focus out of the menu it just moved within.
-    if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
-    if (keyEventOwnedByInnerControl(e, { container: e.currentTarget as Element })) return;
-    const origin = e.composedPath()[0];
-    if (
-      (origin as Partial<Node> | undefined)?.nodeType === 1 &&
-      (origin as Element).closest('[part="group-toggle"]')
-    )
-      return;
-    const focusGeneration = ++this.focusTaskGeneration;
-    this.stopPendingFocus?.();
-    const list = this.virtualListEl;
-    if (
-      this.dataMode &&
-      (e.key === 'Home' || e.key === 'End') &&
-      list?.scrollContainer
-    ) {
-      const items = this.model().items;
-      e.preventDefault();
-      this.focusVirtualThreadFromItemIndex(
-        list,
-        items,
-        e.key === 'Home' ? 0 : items.length - 1,
-        e.key === 'Home' ? 1 : -1,
-        focusGeneration
-      );
-      return;
-    }
-    const rows = this.navigableRows();
-    if (rows.length === 0) return;
-    const currentIndex = this.focusedRowIndex(rows);
-    let targetIndex: number;
-    if (e.key === 'Home') targetIndex = 0;
-    else if (e.key === 'End') targetIndex = rows.length - 1;
-    else if (e.key === 'ArrowDown')
-      targetIndex = currentIndex < 0 ? 0 : currentIndex + 1;
-    else targetIndex = currentIndex < 0 ? rows.length - 1 : currentIndex - 1;
-
-    e.preventDefault();
-    if (targetIndex >= 0 && targetIndex < rows.length) {
-      this.selectButtonEl(rows[targetIndex]!)?.focus(); // safe: targetIndex in [0, rows.length) checked above
-      return;
-    }
-    // Past the currently-rendered edge: resolve the exact adjacent thread in the child's complete
-    // item model, scroll that item into view, then focus it by stable id after the scroll has been
-    // folded into a render. Focusing an overscanned edge row may itself move the viewport; choosing
-    // whichever row happens to land at the new rendered edge can therefore skip several threads on
-    // browsers that apply that focus scroll later in the frame.
-    if (!list?.scrollContainer) return;
-    const currentRow = rows[currentIndex];
-    if (!currentRow || !this.dataMode) return;
-    const items = this.model().items;
-    const currentItemIndex = items.findIndex(
-      (item) =>
-        item.kind === 'thread' && item.thread.id === currentRow.conversationId
-    );
-    if (currentItemIndex < 0) return;
-    const direction = e.key === 'ArrowDown' ? 1 : -1;
-    this.focusVirtualThreadFromItemIndex(
-      list,
-      items,
-      currentItemIndex + direction,
-      direction,
-      focusGeneration
-    );
+    this.interaction.handleListKeyDown(e);
   };
-
-  private rowActionLabel(thread: LyraChatThread, action: string): string {
-    return this.localize('conversationActionWithTitle', undefined, {
-      action,
-      title: normalizeLabel(thread.title) ?? thread.id,
-    });
-  }
-
-  private renderRowActions(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const source = sourceThread(thread);
-    const rowActions = this.safeRowActions;
-    const hasPin = rowActions.includes('pin');
-    const hasArchive = rowActions.includes('archive');
-    const hasDelete = rowActions.includes('delete');
-    const customActions = callerFormatted(this.renderActions, [source], () => nothing);
-    const hasCustom = hasRenderedContent(customActions);
-    if (!hasPin && !hasArchive && !hasDelete && !hasCustom) return nothing;
-    return html`
-      <span slot="actions" part="row-actions">
-        ${hasPin
-          ? html`<button
-              type="button"
-              part="row-action"
-              aria-label=${this.rowActionLabel(thread, this.localize(thread.pinned ? 'unpinConversation' : 'pinConversation'))}
-              @click=${() =>
-                this.canUseThread(thread) && this.emit('lr-thread-pin', {
-                  conversationId: thread.id,
-                  pinned: !thread.pinned,
-                })}
-            >
-              ${pinIcon()}
-            </button>`
-          : nothing}
-        ${hasArchive
-          ? html`<button
-              type="button"
-              part="row-action"
-              aria-label=${this.rowActionLabel(thread, this.localize(thread.archived ? 'unarchiveConversation' : 'archiveConversation'))}
-              @click=${() =>
-                this.canUseThread(thread) && this.emit('lr-thread-archive', {
-                  conversationId: thread.id,
-                  archived: !thread.archived,
-                })}
-            >
-              ${archiveIcon()}
-            </button>`
-          : nothing}
-        ${hasDelete
-          ? html`<button
-              type="button"
-              part="row-action"
-              aria-label=${this.rowActionLabel(thread, this.localize('deleteConversation'))}
-              @click=${() =>
-                this.canUseThread(thread) && this.emit('lr-thread-delete', { conversationId: thread.id })}
-            >
-              ${trashIcon()}
-            </button>`
-          : nothing}
-        ${hasCustom ? customActions : nothing}
-      </span>
-    `;
-  }
-
-  private toggleGroupCollapsed(item: Extract<ThreadListItem, { kind: 'group' }>, collapsed: boolean): void {
-    if (!this.isConnected || !this.canUseGroup(item)) return;
-    const owner = this.ownerDocument;
-    const generation = this.lifecycleGeneration;
-    const groupId = item.id;
-    const detail: ThreadGroupToggleDetail = { groupId, expanded: !collapsed };
-    requestThenCommit({
-      requestDetail: detail,
-      emitRequest: (requestDetail, init: { cancelable: true }) =>
-        this.emit('lr-group-toggle-request', requestDetail, init),
-      commit: () => {
-        if (
-          !this.isConnected ||
-          this.ownerDocument !== owner ||
-          this.lifecycleGeneration !== generation ||
-          !this.canUseGroup(item)
-        ) return;
-        const next = new Set(this.safeCollapsedGroupIds);
-        if (collapsed) next.add(groupId);
-        else next.delete(groupId);
-        this.collapsedGroupIds = [...next];
-        this.emit('lr-group-toggle', detail);
-      },
-    });
-  }
-
-  /** The header markup for one group. The `sticky` copy repeats only the visual label/glyph:
-   *  `lr-virtual-list` renders it `aria-hidden` and inert, so the real row remains the group's sole
-   *  heading and collapse action. */
-  private renderGroupHeader(
-    item: Extract<ThreadListItem, { kind: 'group' }>,
-    options: { sticky?: boolean } = {}
-  ): TemplateResult {
-    const nextCollapsed = !item.collapsed;
-    const icon = this.withoutGroupIcon
-      ? nothing
-      : html`<span
-          part=${item.collapsed ? 'group-icon group-icon-collapsed' : 'group-icon'}
-          aria-hidden="true"
-          >${chevronIcon()}</span
-        >`;
-    return html`
-      <div
-        part="group-header"
-        data-group-id=${item.id}
-        role=${options.sticky ? nothing : 'heading'}
-        aria-level=${options.sticky ? nothing : '2'}
-      >
-        ${options.sticky
-          ? html`
-              ${icon}
-              <span part="group-label">${item.label}</span>
-            `
-          : html`
-              <button
-                type="button"
-                part="group-toggle"
-                aria-expanded=${item.collapsed ? 'false' : 'true'}
-                @click=${() =>
-                  this.toggleGroupCollapsed(item, nextCollapsed)}
-              >
-                ${icon}
-                <span part="group-label">${item.label}</span>
-              </button>
-            `}
-        ${!options.sticky && hasRenderedContent(item.adornment)
-          ? html`<span part="group-adornment">${item.adornment}</span>`
-          : nothing}
-      </div>
-    `;
-  }
-
-  private lifecycleGeneration = 0;
-  private dragGeneration = 0;
-  private activeRowDrag?: { row: EventTarget; conversationId: string };
-
-  private startRowDrag(event: DragEvent, thread: LyraChatThread): void {
-    const row = event.currentTarget;
-    const transfer = event.dataTransfer;
-    if (!row || event.composedPath()[0] !== row || event.defaultPrevented || !transfer ||
-      !this.rowsDraggable || !this.canUseThread(thread)) return;
-    this.activeRowDrag = undefined;
-    const owner = this.ownerDocument;
-    const generation = ++this.dragGeneration;
-    const conversationId = thread.id;
-    transfer.setData('application/x-lyra-thread-id', conversationId);
-    transfer.setData('text/plain', conversationId);
-    transfer.effectAllowed = 'copyMove';
-    const detail = Object.freeze({ conversationId, dataTransfer: transfer });
-    if (this.emit('lr-thread-drag-start', detail, { cancelable: true }).defaultPrevented) {
-      event.preventDefault();
-      return;
-    }
-    if (!this.isConnected || this.ownerDocument !== owner || this.dragGeneration !== generation) return;
-    const active = this.activeRowDrag = { row, conversationId };
-    queueMicrotask(() => {
-      if (event.defaultPrevented && this.activeRowDrag === active) this.activeRowDrag = undefined;
-    });
-  }
-
-  private finishRowDrag = (event: DragEvent): void => {
-    const active = this.activeRowDrag;
-    if (!active || active.row !== event.currentTarget || event.composedPath()[0] !== active.row) return;
-    this.activeRowDrag = undefined;
-    if (!event.dataTransfer) return;
-    this.emit('lr-thread-drag-end', Object.freeze({
-      conversationId: active.conversationId,
-      dataTransfer: event.dataTransfer,
-    }));
-  };
-
-  // Row render hooks run inside the virtual list's own render: a failing hook omits only its own
-  // output for that row instead of breaking every row.
-  private renderRowStart(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = callerFormatted(this.renderStart, [thread], () => nothing);
-    return hasRenderedContent(content)
-      ? html`<span slot="start" part="row-start" inert>${content}</span>`
-      : nothing;
-  }
-
-  private renderRowMeta(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = callerFormatted(this.renderMeta, [thread], () => nothing);
-    return hasRenderedContent(content)
-      ? html`<span slot="meta" part="row-meta">${content}</span>`
-      : nothing;
-  }
-
-  private renderRowExcerpt(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = callerFormatted(this.renderExcerpt, [thread], () => nothing);
-    return hasRenderedContent(content)
-      ? html`<span slot="excerpt" part="row-excerpt" data-lr-virtual-list-mark>${content}</span>`
-      : nothing;
-  }
-
-  private renderRowBodyContent(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = callerFormatted(this.renderRowContent, [thread], () => nothing);
-    return hasRenderedContent(content)
-      ? html`<span slot="content" part="row-content">${content}</span>`
-      : nothing;
-  }
-
-  private renderRow = (item: unknown): unknown => {
-    const thread = item as LyraChatThread;
-    const source = sourceThread(thread);
-    const row = html`
-      <lr-conversation-item
-        exportparts="base:row-item-base, base-menu-open:row-item-base-menu-open, active-indicator:row-item-active-indicator, select-button:row-item-select-button, start:row-item-start, content:row-item-content, label:row-item-label, label-input:row-item-label-input, rename-button:row-item-rename-button, excerpt:row-item-excerpt, meta:row-item-meta, timestamp:row-item-timestamp, actions:row-item-actions"
-        conversation-id=${thread.id}
-        label=${thread.title}
-        excerpt=${thread.excerpt ?? ''}
-        .timestamp=${thread.timestamp}
-        ?active=${thread.id === this.activeConversationId}
-        size=${this.size ?? 'm'}
-        .strings=${this.strings}
-        .withoutRename=${this.withoutRename}
-        draggable=${this.rowsDraggable ? 'true' : nothing}
-        @dragstart=${this.rowsDraggable ? (event: DragEvent) => this.startRowDrag(event, thread) : nothing}
-        @dragend=${this.finishRowDrag}
-        @lr-select=${(e: Event) => {
-          e.stopPropagation();
-          // Descendant controls can also dispatch selection events.
-          if (e.target !== e.currentTarget || !this.canUseThread(thread)) return;
-          this.emit('lr-select', { conversationId: thread.id });
-        }}
-        @lr-rename=${(
-          e: CustomEvent<{ conversationId: string; label: string } | null | undefined>
-        ) => {
-          e.stopPropagation();
-          const label = e.detail?.label;
-          if (e.target !== e.currentTarget || !this.canUseThread(thread) || typeof label !== 'string') return;
-          this.emit('lr-thread-rename', {
-            conversationId: thread.id,
-            label,
-          });
-        }}
-      >
-        ${this.renderRowStart(source)}
-        ${this.renderRowExcerpt(source)}
-        ${this.renderRowBodyContent(source)}
-        ${!thread.pinned
-          ? nothing
-          : this.withoutPinIcon
-          ? html`<span slot="meta" class="sr-only">${this.localize('threadGroupPinned')}</span>`
-          : html`<span slot="meta" part="row-meta pin-icon"
-              ><span role="img" aria-label=${this.localize('threadGroupPinned')}>${pinIcon()}</span> </span
-            >`}
-        ${this.renderRowMeta(source)}
-        ${this.safeRowActions.length > 0 || this.renderActions
-          ? this.renderRowActions(thread)
-          : nothing}
-      </lr-conversation-item>
-    `;
-    return this.wrapRow
-      ? html`<div part="row-wrapper">${callerFormatted(this.wrapRow, [source, row], () => row)}</div>`
-      : row;
-  };
-
-  private renderItem = (item: unknown): unknown => {
-    const listItem = item as ThreadListItem;
-    return listItem.kind === 'group'
-      ? this.renderGroupHeader(listItem)
-      : this.renderRow(listItem.thread);
-  };
-
-  /** Position anchors for `lr-virtual-list`'s sticky layer: one entry per group header row, keyed by
-   *  group id. Every label is empty on purpose -- the header is already rendered as a real row, so a
-   *  `[part="group"]` marker would be a second, duplicate header stacked on top of it. */
-  private stickyAnchors(items: ThreadListItem[]): LyraVirtualListGroup[] {
-    const anchors: LyraVirtualListGroup[] = [];
-    const groupItems = new Map<string, ThreadListGroupItem>();
-    items.forEach((item, index) => {
-      if (item.kind !== 'group') return;
-      groupItems.set(item.id, item);
-      anchors.push({ key: item.id, label: '', startIndex: index });
-    });
-    this.stickyGroupItemsByAnchors.set(anchors, groupItems);
-    return anchors;
-  }
-
-  // Stable identity: a fresh arrow per render would invalidate the child's property on every update.
-  private renderStickyGroup = (group: LyraVirtualListGroup): unknown => {
-    const item = this.stickyGroupItems?.get(String(group.key));
-    return item ? this.renderGroupHeader(item, { sticky: true }) : nothing;
-  };
-
-  private itemKey = (item: unknown): string => {
-    const listItem = item as ThreadListItem;
-    return listItem.kind === 'group'
-      ? this.groupItemKey(listItem.id)
-      : this.threadItemKey(listItem.thread.id);
-  };
-
-  /** Internal namespaces keep unrestricted public thread ids distinct from group-header keys. */
-  private groupItemKey(id: string): string {
-    return `group:${id}`;
-  }
-
-  private threadItemKey(id: string): string {
-    return `thread:${id}`;
-  }
 
   private onDefaultSlotChange = (e: Event): void => {
-    const assigned = (e.target as HTMLSlotElement).assignedElements({
-      flatten: true,
-    });
-    const keep = new Set(assigned);
-    this.restoreInjectedListItemRoles(keep);
-    this.markAsListItems(assigned);
-    this.hasDefaultSlotContent = assigned.length > 0;
+    this.interaction.handleDefaultSlotChange(e);
   };
 
-  // Children keep their own events for listeners attached to them; only documented events leave.
   private stopEvent = (e: Event): void => {
     e.stopPropagation();
   };
 
-  // A row's re-dispatched focus/blur bubbles; the platform's own focus events still reach the host.
   private stopRowFocus = (e: Event): void => {
     if (e.bubbles) e.stopPropagation();
   };
@@ -1853,53 +1212,168 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.hasEmptySlot = hasSlotContent(this, 'empty');
   };
 
-  private renderSearch(): TemplateResult {
-    return html`
-      <div part="search">
-        <input
-          part="search-input"
-          type="search"
-          spellcheck="false"
-          autocapitalize="off"
-          autocorrect="off"
-          autocomplete="off"
-          enterkeyhint="search"
-          .value=${this.searchText}
-          aria-label=${this.localize('searchThreads')}
-          placeholder=${this.localize('searchThreads')}
-          @input=${this.onSearchInput}
-          @keydown=${this.onSearchKeyDown}
-          @focus=${this.onSearchFocus}
-          @blur=${this.onSearchBlur}
-        />
-        ${this.searchText !== ''
-          ? html`<button
-              type="button"
-              part="clear-button"
-              aria-label=${this.localize('clear')}
-              @click=${this.onClearSearch}
-            >
-              ${closeIcon()}
-            </button>`
-          : nothing}
-      </div>
-    `;
+  private onErrorRetry = (): void => {
+    this.error = false;
+  };
+
+  private readonly formatRowAction = (action: string, title: string): string =>
+    this.localize('conversationActionWithTitle', undefined, { action, title });
+
+  private readonly onRowSelect = (event: Event, thread: LyraChatThread): void => {
+    event.stopPropagation();
+    if (event.target !== event.currentTarget || !this.canUseThread(thread)) return;
+    this.emit('lr-select', { conversationId: thread.id });
+  };
+
+  private readonly onRowRename = (
+    event: CustomEvent<{ conversationId: string; label: string } | null | undefined>,
+    thread: LyraChatThread,
+  ): void => {
+    event.stopPropagation();
+    const label = event.detail?.label;
+    if (
+      event.target !== event.currentTarget ||
+      !this.canUseThread(thread) ||
+      typeof label !== 'string'
+    ) {
+      return;
+    }
+    this.emit('lr-thread-rename', { conversationId: thread.id, label });
+  };
+
+  private readonly onRowPin = (thread: LyraChatThread): void => {
+    if (!this.canUseThread(thread)) return;
+    this.emit('lr-thread-pin', { conversationId: thread.id, pinned: !thread.pinned });
+  };
+
+  private readonly onRowArchive = (thread: LyraChatThread): void => {
+    if (!this.canUseThread(thread)) return;
+    this.emit('lr-thread-archive', { conversationId: thread.id, archived: !thread.archived });
+  };
+
+  private readonly onRowDelete = (thread: LyraChatThread): void => {
+    if (!this.canUseThread(thread)) return;
+    this.emit('lr-thread-delete', { conversationId: thread.id });
+  };
+
+  private readonly onRowDragStart = (event: DragEvent, thread: LyraChatThread): void => {
+    this.interaction.startRowDrag(event, thread);
+  };
+
+  private readonly onRowDragEnd = (event: DragEvent): void => {
+    this.interaction.finishRowDrag(event);
+  };
+
+  private renderItem = (item: unknown): unknown => {
+    const listItem = item as ThreadListItem;
+    if (listItem.kind === 'group') {
+      return renderThreadListGroupHeader(listItem, {
+        withoutGroupIcon: this.withoutGroupIcon,
+        onToggle: this.toggleGroupCollapsed,
+      });
+    }
+    return renderThreadListRow(listItem.thread, {
+      activeConversationId: this.activeConversationId,
+      size: this.size,
+      strings: this.strings,
+      withoutRename: this.withoutRename,
+      withoutPinIcon: this.withoutPinIcon,
+      rowsDraggable: this.rowsDraggable,
+      rowActions: this.safeRowActions,
+      renderStart: this.renderStart,
+      renderExcerpt: this.renderExcerpt,
+      renderRowContent: this.renderRowContent,
+      renderMeta: this.renderMeta,
+      renderActions: this.renderActions,
+      wrapRow: this.wrapRow,
+      labels: {
+        pinned: this.localize('threadGroupPinned'),
+        pinAction: this.localize('pinConversation'),
+        unpinAction: this.localize('unpinConversation'),
+        archiveAction: this.localize('archiveConversation'),
+        unarchiveAction: this.localize('unarchiveConversation'),
+        deleteAction: this.localize('deleteConversation'),
+        formatAction: this.formatRowAction,
+      },
+      onStartDrag: this.onRowDragStart,
+      onFinishDrag: this.onRowDragEnd,
+      onSelect: this.onRowSelect,
+      onRename: this.onRowRename,
+      onPin: this.onRowPin,
+      onArchive: this.onRowArchive,
+      onDelete: this.onRowDelete,
+    });
+  };
+
+  private renderStickyGroup = (group: LyraVirtualListGroup): unknown => {
+    const item = this.stickyGroupItems?.get(String(group.key));
+    return item
+      ? renderThreadListGroupHeader(item, {
+          withoutGroupIcon: this.withoutGroupIcon,
+          sticky: true,
+          onToggle: this.toggleGroupCollapsed,
+        })
+      : nothing;
+  };
+
+  private model(): ThreadListModel {
+    if (this.sourceMode) {
+      return this.sourcePages.model(this.safeCollapsedGroupIds, this.stickyGroups, (items) =>
+        this.modelCache.stickyAnchors(items),
+      );
+    }
+    return this.modelCache.build({
+      normalizedThreads: this.normalizedThreads,
+      searchText: this.searchText,
+      searchQuery: this.searchText.trim().toLocaleLowerCase(this.effectiveLocale),
+      filter: this.filter,
+      withArchived: this.withArchived,
+      grouping: this.grouping,
+      groupBy: this.groupBy,
+      groupOrder: this.groupOrder,
+      collapsedGroupIds: this.safeCollapsedGroupIds,
+      getGroupLabel: this.getGroupLabel,
+      renderGroupAdornment: this.renderGroupAdornment,
+      formatDate: this.formatDate,
+      stickyGroups: this.stickyGroups,
+      effectiveLocale: this.effectiveLocale,
+      strings: this.strings,
+      today: this.clockReady ? startOfLocalDay(new Date()) : null,
+      messageCatalogInputs: this.messageCatalogInputs(),
+      groupLabels: {
+        pinned: this.localize('threadGroupPinned'),
+        today: this.localize('threadGroupToday'),
+        yesterday: this.localize('threadGroupYesterday'),
+        previous7: this.localize('threadGroupPrevious7Days'),
+        previous30: this.localize('threadGroupPrevious30Days'),
+        archived: this.localize('threadGroupArchived'),
+      },
+    });
   }
 
   override render(): TemplateResult {
-    const fallback = this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('threadListLabel');
+    const fallback =
+      this.label === '' ? '' : (normalizeLabel(this.label) ?? this.localize('threadListLabel'));
     const override = this.getAttribute('aria-label');
-    const label = override === '' ? '' : normalizeLabel(override) ?? fallback;
-    // Both modes share one outer template so the mode switch replaces only the list inside it.
-    // Slotted rows are invisible to a server renderer, which therefore always emits data mode; a
-    // hydrating list has to reuse that markup rather than discard it on its corrective update.
+    const label = override === '' ? '' : (normalizeLabel(override) ?? fallback);
     return html`
       <div
         part="base"
         role=${this.dataMode ? 'region' : nothing}
         aria-label=${this.dataMode ? label : nothing}
       >
-        ${this.searchable ? this.renderSearch() : nothing}
+        ${this.searchable
+          ? renderThreadListSearch({
+              searchText: this.searchText,
+              searchLabel: this.localize('searchThreads'),
+              clearLabel: this.localize('clear'),
+              onInput: this.onSearchInput,
+              onKeyDown: this.onSearchKeyDown,
+              onFocus: this.onSearchFocus,
+              onBlur: this.onSearchBlur,
+              onClear: this.onClearSearch,
+            })
+          : nothing}
         ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
         ${this.dataMode ? this.renderDataList() : this.renderSlottedList(label)}
       </div>
@@ -1915,50 +1389,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     </div>`;
   }
 
-  private onErrorRetry = (): void => {
-    this.error = false;
-  };
-
-  /** False on a server and while its markup hydrates. Date groups depend on the reader's day and
-   *  time zone, so threads stay ungrouped until a browser can place them. */
-  @state() private clockReady = false;
-
-  /** The visible threads and item model, rebuilt only when one of their inputs changes. */
-  private model(): ThreadListModel {
-    if (this.sourceMode) return this.sourcePages.model(this.safeCollapsedGroupIds, this.stickyGroups, items => this.stickyAnchors(items));
-    const today = this.clockReady ? startOfLocalDay(new Date()) : null;
-    const key = [
-      this.normalizedThreads, this.searchText, this.filter, this.withArchived, this.grouping,
-      this.groupBy, this.groupOrder, this.safeCollapsedGroupIds, this.getGroupLabel,
-      this.renderGroupAdornment, this.formatDate, this.stickyGroups, this.effectiveLocale,
-      this.strings, today, ...this.messageCatalogInputs(),
-    ];
-    const previous = this.dataModel;
-    if (previous && key.every((value, index) => Object.is(value, previous.key[index]))) return previous;
-    const visible = this.visibleThreads;
-    const items = this.buildItems(visible, today);
-    // The public thread admission already bounded these records. Structural headings must not
-    // consume a second array admission budget in the child list.
-    let source: LyraVirtualListIndexedSource | undefined;
-    if (items.length > 10000) {
-      const keys = items.map((item) => this.itemKey(item));
-      const indices = new Map<string | number, number>();
-      keys.forEach((itemKey, index) => { if (!indices.has(itemKey)) indices.set(itemKey, index); });
-      source = Object.freeze({
-        count: items.length,
-        itemAt: (index: number) => items[index],
-        keyAt: (index: number) => keys[index]!,
-        indexOfKey: (itemKey: string | number) => indices.get(itemKey) ?? -1,
-      });
-    }
-    this.dataModel = { key, visible, items, source, groups: this.stickyGroups ? this.stickyAnchors(items) : undefined };
-    return this.dataModel;
-  }
-
   private renderDataList(): TemplateResult {
     const { visible, items, source, groups } = this.model();
-    this.stickyGroupItems = groups ? this.stickyGroupItemsByAnchors.get(groups) : undefined;
-    const showEmpty = visible.length === 0 && !this.hasEmptySlot;
+    this.stickyGroupItems = this.modelCache.stickyItemsFor(groups);
     const provider = this.sourceMode;
     const retrySource = this.dataSource;
     const retryState = this.sourcePages.state;
@@ -1970,72 +1403,68 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         this.safeRowActions.length +
         (this.renderActions ? 1 : 0) >=
         3;
-    return html`
-      <div part="list" aria-busy=${pending ? 'true' : 'false'} @keydown=${this.onListKeyDown}>
-        ${pending ? html`<p part="source-status">${this.localize('loading')}</p>` : failed
-          ? renderDataState(
-              this,
-              {
-                loading: false,
-                error: true,
-                empty: false,
-                errorHeading: this.errorHeading,
-                errorDescription: this.errorDescription,
-                onRetry: provider ? () => this.retrySource(retrySource, retryState) : this.onErrorRetry,
-                emitRetryRequest: (detail, init: { cancelable: true }) => {
-                  if (provider && !this.currentSourceRetry(retrySource, retryState)) {
-                    const event = new CustomEvent('lr-retry-request', init); event.preventDefault(); return event;
-                  }
-                  return this.emit('lr-retry-request', detail, init);
-                },
-              },
-              'error',
-              'lr-retry-request'
-            )
-          : showEmpty
-          ? html`<div part="empty">
-              ${this.searchText.trim()
-                ? this.localize('noMatches')
-                : this.localize('threadListEmpty')}
-            </div>`
-          : html`<lr-virtual-list
-              ?data-stacked-actions=${hasStackedRowActions}
-              exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
-              row-height="auto"
-              .items=${guard([items, source], () => source ? [] : items)}
-              .source=${source}
-              .groups=${guard([groups], () => groups)}
-              .renderStickyGroup=${this.stickyGroups
-                ? guard([this.withoutGroupIcon], () => (group: LyraVirtualListGroup) => this.renderStickyGroup(group))
-                : undefined}
-              .renderItem=${guard([
-                this.activeConversationId, this.size, this.withoutRename, this.withoutPinIcon, this.withoutGroupIcon, this.rowActions, this.rowsDraggable,
-                this.renderStart, this.renderRowContent, this.renderExcerpt, this.renderMeta,
-                this.renderActions, this.wrapRow, this.strings, this.effectiveLocale, ...this.messageCatalogInputs(),
-              ], () => (item: unknown) => this.renderItem(item))}
-              .keyFunction=${source ? undefined : this.itemKey}
-              .activeItemId=${this.activeConversationId
-                ? this.threadItemKey(this.activeConversationId)
-                : ''}
-              @focus=${this.stopRowFocus}
-              @blur=${this.stopRowFocus}
-              @lr-visible-range-change=${this.stopEvent}
-              @lr-load-more=${this.stopEvent}
-              @lr-virtual-scroll=${this.stopEvent}
-            ></lr-virtual-list>`}
-        <slot
-          name="empty"
-          ?hidden=${failed || pending || !(visible.length === 0 && this.hasEmptySlot)}
-          @slotchange=${this.onEmptySlotChange}
-        ></slot>
-      </div>
-      ${provider ? html`<lr-pagination part="source-pagination" format="compact"
-        .page=${displayedSourcePage(this.sourcePage)} .pageSize=${normalizeSourcePageSize(this.sourcePageSize)}
-        .total=${this.sourceTotal ?? -1} .disabled=${this.sourceBlocked || this.sourceTotal === null} .strings=${this.strings}
-        @lr-page-change=${this.onSourcePage} @lr-before-page-change=${this.stopEvent} @lr-activate=${this.stopEvent}
-        @focus=${this.stopEvent} @blur=${this.stopEvent}></lr-pagination>` : nothing}
-      <lr-live-region></lr-live-region>
-    `;
+    return renderThreadListDataContent({
+      host: this,
+      visibleCount: visible.length,
+      items,
+      source,
+      groups,
+      hasEmptySlot: this.hasEmptySlot,
+      provider,
+      failed,
+      pending,
+      hasStackedRowActions,
+      searchText: this.searchText,
+      errorHeading: this.errorHeading,
+      errorDescription: this.errorDescription,
+      stickyGroups: this.stickyGroups,
+      withoutGroupIcon: this.withoutGroupIcon,
+      activeConversationId: this.activeConversationId,
+      sourcePage: this.sourcePage,
+      sourcePageSize: this.sourcePageSize,
+      sourceTotal: this.sourceTotal,
+      sourceBlocked: this.sourceBlocked,
+      strings: this.strings,
+      renderItemDeps: [
+        this.activeConversationId,
+        this.size,
+        this.withoutRename,
+        this.withoutPinIcon,
+        this.withoutGroupIcon,
+        this.rowActions,
+        this.rowsDraggable,
+        this.renderStart,
+        this.renderRowContent,
+        this.renderExcerpt,
+        this.renderMeta,
+        this.renderActions,
+        this.wrapRow,
+        this.strings,
+        this.effectiveLocale,
+        ...this.messageCatalogInputs(),
+      ],
+      loadingLabel: this.localize('loading'),
+      emptyLabel: this.searchText.trim()
+        ? this.localize('noMatches')
+        : this.localize('threadListEmpty'),
+      renderItem: this.renderItem,
+      renderStickyGroup: this.renderStickyGroup,
+      itemKey: threadListItemKey,
+      onListKeyDown: this.onListKeyDown,
+      onRetry: provider ? () => this.retrySource(retrySource, retryState) : this.onErrorRetry,
+      emitRetryRequest: (detail, init: { cancelable: true }) => {
+        if (provider && !this.currentSourceRetry(retrySource, retryState)) {
+          const event = new CustomEvent('lr-retry-request', init);
+          event.preventDefault();
+          return event;
+        }
+        return this.emit('lr-retry-request', detail, init);
+      },
+      onEmptySlotChange: this.onEmptySlotChange,
+      onSourcePage: this.onSourcePage,
+      stopEvent: this.stopEvent,
+      stopRowFocus: this.stopRowFocus,
+    });
   }
 }
 

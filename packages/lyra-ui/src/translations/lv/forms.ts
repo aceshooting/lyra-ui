@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Atvērt kalendāru',
-  item: 'vienums',
   comboboxLoadError: 'Neizdevās ielādēt opcijas.',
   comboboxRichContentUnavailable: 'Formatētais opciju saturs nav pieejams. Tiek rādītas vienkāršas etiķetes.',
   comboboxSelectedOverflow: '+{n} vēl',
@@ -33,7 +32,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Teksts',
   comboboxOverflow: '+{n} vēl — precizējiet meklēšanu',
   comboboxRequired: 'Lūdzu, atlasiet opciju.',
-  comboboxCreate: 'Izveidot {value}',
   comboboxLabel: 'Kombinētais lodziņš',
   previousMonth: 'Iepriekšējais mēnesis',
   nextMonth: 'Nākamais mēnesis',
@@ -72,7 +70,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Minimālā vērtība: {min}.',
   inputMaximum: 'Maksimālā vērtība: {max}.',
   inputStepMismatch: 'Soļa lielums: {step}.',
-  inputPatternMismatch: 'Izmantojiet norādīto formātu.',
   inputPatternHint: 'Izmantojiet norādīto formātu: {title}',
   showPassword: 'Rādīt paroli',
   hidePassword: 'Paslēpt paroli',

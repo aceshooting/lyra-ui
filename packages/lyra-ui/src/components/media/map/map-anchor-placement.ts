@@ -1,10 +1,11 @@
 import { html, type TemplateResult } from 'lit';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { finiteNumber } from '../../../internal/numbers.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import type { MapAnchorChildren, MapAnchorController, MapAnchorHost, MapAnchorMapHost } from './map-anchor-controller.js';
-import { MAP_ANCHOR_SEAM, type MapAnchorChild } from './map-anchor-seam.js';
+import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { tag } from '../../../internal/prefix.js';
 import { MapAnchorAvoidance, mergeSafeAreas } from './map-anchor-avoid.js';
 import { loadMapAnchorRuntime } from './map-feature-loader.js';
@@ -164,6 +165,27 @@ export class MapAnchorPlacement {
       ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClick}
           ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
       : html`<button type="button" part="anchor-close" @click=${onClick}>${view.localize('close')}</button>`;
+  }
+
+  get safeAnchorGap(): number {
+    return Math.max(0, finiteNumber(this.host.anchorAvoidGap, 0));
+  }
+
+  handleChildSeam(anchor: MapAnchorChild, operation: MapAnchorOwnerOperation, value?: unknown): unknown {
+    if (operation === 'disconnect') {
+      this.session.view.emit('lr-map-anchor-disconnect', {
+        anchor,
+        reason: value === 'map-removed' ? 'map-removed' : 'disconnect',
+      });
+      return;
+    }
+    if (operation === 'attach') this.childSet.add(anchor);
+    if (operation === 'detach') this.childSet.delete(anchor);
+    if (anchor.open && this.childSet.has(anchor)) this.openChildAnchors.add(anchor);
+    else this.openChildAnchors.delete(anchor);
+    // A new open request retries a runtime whose import failed.
+    if (operation === 'request' && this.load === 'failed') this.load = undefined;
+    return this.anchorChildren()?.run(anchor, operation, value);
   }
 
   /** Writes the observed `controlsAvoid` overlap onto `[part="base"]` as private inset edges that

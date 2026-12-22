@@ -1,3 +1,11 @@
+import { noChange, nothing } from 'lit';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { LyraFilterBarFieldValue, LyraFilterBarFilterDefinition } from './filter-bar-types.js';
 
 // Copies authored filter definitions into detached, validated records.
@@ -8,9 +16,143 @@ const MAX_FILTER_COLLECTION_NODES = 50_000;
 
 const MAX_FILTER_COLLECTION_DEPTH = 16;
 
+const MAX_FILTER_ICON_VALUES = 256;
+const MAX_FILTER_ICON_DEPTH = 8;
+
 const OMIT_FILTER_VALUE = Symbol('omit-filter-value');
+const REJECTED_FILTER_ICON = Symbol('rejected-filter-icon');
 
 export const EMPTY_FILTERS: readonly LyraFilterBarFilterDefinition[] = Object.freeze([]);
+
+function projectFilterIconArray(
+  value: unknown,
+  budget: { remaining: number },
+  depth: number,
+): unknown[] | typeof REJECTED_FILTER_ICON {
+  const length = getOwnDataDescriptor(value as object, 'length');
+  if (length === MISSING_OWN_DATA_DESCRIPTOR || length === UNSAFE_OWN_DATA_DESCRIPTOR) {
+    return REJECTED_FILTER_ICON;
+  }
+  const count = length.value;
+  if (
+    typeof count !== 'number' ||
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    count > budget.remaining
+  ) {
+    return REJECTED_FILTER_ICON;
+  }
+  const out: unknown[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const entry = getOwnDataDescriptor(value as object, index);
+    if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_FILTER_ICON;
+    const projected = projectFilterIconValue(
+      entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value,
+      budget,
+      depth + 1,
+    );
+    if (projected === REJECTED_FILTER_ICON) return REJECTED_FILTER_ICON;
+    out.push(projected);
+  }
+  return out;
+}
+
+/**
+ * Returns a safe, renderable copy of a filter or option `icon`: text, a finite number, a DOM
+ * element, or a genuine Lit template/directive result read strictly through own data descriptors.
+ * Rejects symbols, revoked/trapping proxies, accessor-backed fake templates, and plain objects
+ * whose coercion could throw inside `render()`.
+ */
+function projectFilterIconValue(
+  value: unknown,
+  budget: { remaining: number },
+  depth: number,
+): unknown {
+  budget.remaining -= 1;
+  if (budget.remaining < 0 || depth > MAX_FILTER_ICON_DEPTH) return REJECTED_FILTER_ICON;
+  if (
+    value === undefined ||
+    value === null ||
+    typeof value === 'boolean' ||
+    typeof value === 'string'
+  ) {
+    return value;
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : REJECTED_FILTER_ICON;
+  if (value === nothing || value === noChange) return value;
+  if (typeof value === 'function') return depth > 0 ? value : REJECTED_FILTER_ICON;
+  if (typeof value !== 'object') return REJECTED_FILTER_ICON;
+  if (isElementNode(value)) return value;
+  if (isRuntimeArray(value)) return projectFilterIconArray(value, budget, depth);
+  const type = getOwnDataDescriptor(value, '_$litType$');
+  if (type !== MISSING_OWN_DATA_DESCRIPTOR) {
+    if (
+      type === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      (type.value !== 1 && type.value !== 2 && type.value !== 3)
+    ) {
+      return REJECTED_FILTER_ICON;
+    }
+    const strings = getOwnDataDescriptor(value, 'strings');
+    const values = getOwnDataDescriptor(value, 'values');
+    if (
+      strings === MISSING_OWN_DATA_DESCRIPTOR ||
+      strings === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      values === MISSING_OWN_DATA_DESCRIPTOR ||
+      values === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !isRuntimeArray(strings.value) ||
+      !Object.isFrozen(strings.value) ||
+      typeof getOwnDataDescriptor(strings.value, 'raw') === 'symbol' ||
+      !isRuntimeArray(values.value)
+    ) {
+      return REJECTED_FILTER_ICON;
+    }
+    const projected = projectFilterIconArray(values.value, budget, depth);
+    if (projected === REJECTED_FILTER_ICON) return REJECTED_FILTER_ICON;
+    return { ['_$litType$']: type.value, strings: strings.value, values: projected };
+  }
+  const directive = getOwnDataDescriptor(value, '_$litDirective$');
+  if (
+    directive === MISSING_OWN_DATA_DESCRIPTOR ||
+    directive === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof directive.value !== 'function'
+  ) {
+    return REJECTED_FILTER_ICON;
+  }
+  const args = getOwnDataDescriptor(value, 'values');
+  if (
+    args === MISSING_OWN_DATA_DESCRIPTOR ||
+    args === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    !isRuntimeArray(args.value)
+  ) {
+    return REJECTED_FILTER_ICON;
+  }
+  const length = getOwnDataDescriptor(args.value, 'length');
+  if (length === MISSING_OWN_DATA_DESCRIPTOR || length === UNSAFE_OWN_DATA_DESCRIPTOR) {
+    return REJECTED_FILTER_ICON;
+  }
+  const count = length.value;
+  if (
+    typeof count !== 'number' ||
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    count > budget.remaining
+  ) {
+    return REJECTED_FILTER_ICON;
+  }
+  budget.remaining -= count;
+  const copied: unknown[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const entry = getOwnDataDescriptor(args.value, index);
+    if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_FILTER_ICON;
+    copied.push(entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value);
+  }
+  return { ['_$litDirective$']: directive.value, values: copied };
+}
+
+function projectFilterIcon(value: unknown): unknown {
+  const projected = projectFilterIconValue(value, { remaining: MAX_FILTER_ICON_VALUES }, 0);
+  return projected === REJECTED_FILTER_ICON ? OMIT_FILTER_VALUE : projected;
+}
 
 interface FilterSnapshotBudget {
   remaining: number;
@@ -103,10 +245,10 @@ function snapshotFilterEntry(
     if (!descriptor?.enumerable || !('value' in descriptor)) continue;
     retained += 1;
     budget.remaining -= 1;
-    // Lit TemplateResults are immutable rendering identities rather than plain filter data. Their
-    // `strings` array carries a non-enumerable `raw` contract that a record clone cannot preserve.
+    // Validate icons against hostile values (symbols, proxies, fake templates) while preserving
+    // genuine Lit TemplateResults, directives, DOM elements, strings, and finite numbers.
     const entry = key === 'icon'
-      ? descriptor.value
+      ? projectFilterIcon(descriptor.value)
       : snapshotFilterEntry(descriptor.value, budget, depth + 1, false, key === 'options');
     if (entry !== OMIT_FILTER_VALUE) {
       Object.defineProperty(output, key, {

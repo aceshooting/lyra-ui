@@ -7,7 +7,12 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import { isElement } from '../../../internal/rendered-tree-traversal.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { styles } from './source-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -108,20 +113,40 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
    *  (see the class doc). Takes precedence over `label` when both are set. */
   @property({ attribute: 'label-plural' }) labelPlural = '';
 
+  private _size: LyraSize = 'm';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and list
    * padding/gap, for a panel rendered repeatedly down a message transcript — same convention as
    * this component's slotted `<lr-source-card>` children's own `size`. `m` (the default) and larger
    * keep the regular density. This changes density only; the outer border and surface remain, so
    * use `frame="plain"` to remove card chrome.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
+  private _frame: LyraFrame = 'card';
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
    *  and corner radius so a list nested inside existing message chrome does not double it. Plain
-   *  preserves the header/list divider and whichever regular or dense padding applies. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  preserves the header/list divider and whichever regular or dense padding applies.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
 
   // The public count tracks slot assignment independently of rendering.
   private slottedCount = 0;

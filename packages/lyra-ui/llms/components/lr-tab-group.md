@@ -10,8 +10,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
+- **Themeable via** 23 parts, 36 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `nav`: `--lr-tab-group-nav-justify`; `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -154,7 +154,8 @@ selection.
   upstream finds their own attribute working. Left unset, an overflowing horizontal strip gets the
   controls.
 - `overflow: LyraTabGroupOverflow = 'scroll'` (reflected) — horizontal strips support native scrolling,
-  a More menu for trailing tabs (`'menu'`), or a responsive navigation drawer (`'drawer'`).
+  a More menu for trailing tabs (`'menu'`), a responsive navigation drawer (`'drawer'`), or
+  multi-row wrapping (`'wrap'`).
   Vertical strips use native scrolling.
 - `mobileBreakpoint: string = '48rem'` (attribute `mobile-breakpoint`) — maximum allocated inline size
   at which a horizontal drawer-enabled strip moves into its drawer.
@@ -312,7 +313,9 @@ so it never repaints a hovered unselected tab. `--lr-tab-group-indicator-color` 
 `var(--lr-color-brand)`) — the selected tab's indicator rule, themeable independently of its text
 color (an underline on a `top`/`bottom` strip, an inline edge on a vertical one).
 The navigation track accepts `--lr-tab-group-nav-bg`, `--lr-tab-group-nav-border`,
-`--lr-tab-group-nav-radius`, `--lr-tab-group-nav-padding` and `--lr-tab-group-nav-shadow`.
+`--lr-tab-group-nav-border-block-end` (default `var(--lr-tab-group-nav-border, none)`),
+`--lr-tab-group-nav-justify` (default `normal`), `--lr-tab-group-nav-radius`,
+`--lr-tab-group-nav-padding` and `--lr-tab-group-nav-shadow`.
 Use `--lr-tab-group-tab-radius` for the tab corners, `--lr-tab-group-tab-selected-bg` for the
 selected tab, and `--lr-tab-group-tab-hover-bg` for hovering an unselected tab. Both fills default
 to transparent. To make a contained track, use a tinted nav and rounded tabs with
@@ -350,9 +353,7 @@ selection, or the other control state.
 
 `--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
 
-Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
-block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts
-`0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
+Set `--lr-tab-group-panel-padding` (default `var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs)) 0 0 0`) or `--lr-tab-group-panel-padding-block-start` (default `var(--lr-space-xs)`) on the group or an ancestor to adjust the padding of the `panel` wrapper; both accept `0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
 
 The active panel's mouse-hover preview — a subtler cue than `:focus-visible` for a panel that is
 also keyboard-focusable, matching `lr-scroller`'s viewport and `lr-carousel`'s scroll container —
@@ -360,8 +361,8 @@ has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-wid
 `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
 `--lr-tab-group-panel-hover-outline-style` (default `solid`),
 `--lr-tab-group-panel-hover-outline-color` (default
-`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent`
-to opt out entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
+`var(--lr-theme-scroll-region-hover-outline-color, transparent)`, keeping non-interactive panels
+quiet by default unless opted in), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`).
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,

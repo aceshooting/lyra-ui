@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'カレンダーを開く',
-  item: '件',
   comboboxLoadError: '選択肢を読み込めませんでした。',
   comboboxRichContentUnavailable: '書式付きの選択肢コンテンツは利用できません。プレーンなラベルを表示しています。',
   comboboxSelectedOverflow: '他 {n} 件',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'テキスト',
   comboboxOverflow: '他 {n} 件 — 検索条件を絞り込んでください',
   comboboxRequired: '選択肢を選んでください。',
-  comboboxCreate: '{value}を作成',
   comboboxLabel: 'コンボボックス',
   previousMonth: '前の月',
   nextMonth: '次の月',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: '最小値：{min}。',
   inputMaximum: '最大値：{max}。',
   inputStepMismatch: '刻み幅：{step}。',
-  inputPatternMismatch: '指定された形式で入力してください。',
   inputPatternHint: '指定された形式で入力してください：{title}',
   showPassword: 'パスワードを表示',
   hidePassword: 'パスワードを非表示',

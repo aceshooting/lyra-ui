@@ -5,6 +5,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { safeActionLinkHref } from '../../../internal/safe-url.js';
 import { styles } from './todo-list.styles.js';
@@ -74,6 +75,28 @@ function hasIcon(item: LyraTodoItem): boolean {
  * @csspart done - The visible completed marker of a done item.
  * @csspart empty - The empty state.
  * @csspart limit - The notice shown when the item collection limit was reached.
+ * @cssprop [--lr-todo-list-bg=transparent] - Background of the disclosure or empty-state container.
+ * @cssprop [--lr-todo-list-border=none] - Border shorthand of the disclosure or empty-state container.
+ * @cssprop [--lr-todo-list-radius=0] - Corner radius of the disclosure or empty-state container.
+ * @cssprop [--lr-todo-list-padding=0] - Padding of the disclosure or empty-state container.
+ * @cssprop [--lr-todo-list-summary-padding=var(--lr-space-xs)] - Padding of the disclosure summary control.
+ * @cssprop [--lr-todo-list-summary-color=inherit] - Text color of the disclosure summary control.
+ * @cssprop [--lr-todo-list-summary-hover-bg=var(--lr-color-neutral-fill-quiet)] - Hover background of the disclosure summary control.
+ * @cssprop --lr-todo-list-summary-active-bg - Pressed background of the disclosure summary control; defaults to an active mix of `--lr-todo-list-summary-hover-bg`.
+ * @cssprop [--lr-todo-list-list-gap=0] - Gap between rows in the ordered list.
+ * @cssprop [--lr-todo-list-list-padding=0] - Padding of the ordered list.
+ * @cssprop [--lr-todo-list-action-padding=var(--lr-space-xs)] - Padding of each row action link or button.
+ * @cssprop [--lr-todo-list-action-radius=0] - Corner radius of each row action link or button.
+ * @cssprop [--lr-todo-list-action-hover-bg=var(--lr-color-neutral-fill-quiet)] - Hover background of each row action link or button.
+ * @cssprop --lr-todo-list-action-active-bg - Pressed background of each row action link or button; defaults to an active mix of `--lr-todo-list-action-hover-bg`.
+ * @cssprop [--lr-todo-list-severity-padding=0] - Padding of the severity badge.
+ * @cssprop [--lr-todo-list-severity-radius=0] - Corner radius of the severity badge.
+ * @cssprop [--lr-todo-list-urgent-bg=var(--lr-color-danger-fill-quiet)] - Background of an `urgent` severity label.
+ * @cssprop [--lr-todo-list-urgent-color=var(--lr-color-danger-on-quiet)] - Text color of an `urgent` severity label.
+ * @cssprop [--lr-todo-list-normal-bg=transparent] - Background of a `normal` severity label.
+ * @cssprop [--lr-todo-list-normal-color=inherit] - Text color of a `normal` severity label.
+ * @cssprop [--lr-todo-list-info-bg=transparent] - Background of an `info` severity label.
+ * @cssprop [--lr-todo-list-info-color=inherit] - Text color of an `info` severity label.
  * @event lr-action - The user activated an application command. Detail contains the action and item.
  * @event lr-toggle - The user opened or closed the disclosure. `detail: { expanded }`; assigning
  *   `open` does not echo it.
@@ -180,7 +203,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     });
     const truncation = publicCollectionTruncation(this, 'items');
     // The host name labels the disclosure group, so the control keeps its visible counts as its name.
-    return html`<details part="base" ?open=${this.open} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
+    return html`<details part="base" .open=${liveBooleanProperty(this.open)} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${this.onToggle}>
       <summary part="summary">${summary}</summary>
       <ol part="list" role="list">${items.map(item => this.renderItem(item))}</ol>

@@ -9,14 +9,13 @@ import {
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
   :host {
-    ${blockHost}
-    container-type: inline-size;
-    contain-intrinsic-inline-size: var(--lr-size-16rem);
+    display: inline-block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     --_lr-period-picker-radius: var(--lr-period-picker-radius, var(--lr-radius));
     --_lr-period-picker-hover-bg: var(--lr-period-picker-hover-bg, var(--lr-color-brand-quiet));
     --_lr-period-picker-pressed-bg: var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet));
@@ -81,7 +80,7 @@ export const styles = css`
 
   [part='trigger'] {
     flex: 0 1 auto;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-period-picker-trigger-gap, var(--lr-space-xs));
     justify-content: space-between;
     min-inline-size: min(100%, var(--lr-period-picker-trigger-min-inline-size, var(--lr-size-8rem)));
     padding: var(--lr-space-xs) var(--lr-space-s);
@@ -182,8 +181,10 @@ export const styles = css`
   }
 
   [part='panel'] {
+    container-type: inline-size;
+    contain-intrinsic-inline-size: var(--lr-period-picker-panel-min-inline-size, var(--lr-size-20rem));
     display: flex;
-    flex: 999 1 var(--lr-size-20rem);
+    flex: 999 1 var(--lr-period-picker-panel-min-inline-size, var(--lr-size-20rem));
     flex-direction: column;
     align-items: stretch;
     gap: var(--lr-space-s);
@@ -209,13 +210,11 @@ export const styles = css`
   }
 
   @container ${compactContainerQuery} {
-    [part='base'] {
-      gap: 0;
+    .endpoints {
+      flex-direction: column;
     }
-    [part='trigger'] {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-      padding-inline: var(--lr-space-xs);
+    [part='apply'] {
+      align-self: stretch;
     }
   }
 

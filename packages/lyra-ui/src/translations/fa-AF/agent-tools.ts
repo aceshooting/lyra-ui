@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'اپلیکیشن تعاملی',
   mcpAppUnavailable: 'بارگذاری این اپلیکیشن تعاملی ممکن نشد.',
   mcpAppLoading: 'در حال بارگذاری اپلیکیشن تعاملی…',
-  taskListLabel: 'وظیفه‌ها',
   taskListCompletedOfTotal: '{completed} از {total} کامل شد',
   taskListStepStartedAnnounce: 'مرحله آغاز شد: {label}',
   taskListStepCompletedAnnounce: 'مرحله کامل شد: {label}',

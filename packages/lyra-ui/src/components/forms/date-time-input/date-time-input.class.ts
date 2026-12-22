@@ -343,7 +343,10 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const minDate = readDateTime(this.min, this.timeZone)?.date ?? '';
     const maxDate = readDateTime(this.max, this.timeZone)?.date ?? '';
     const barred = isBarredFromValidation(this, this.internals);
-    const surfacedError = !barred && (this.edited || this.hasInteracted) ? this.validationMessage : '';
+    // Slotted error content is the author's replacement for the built-in validation message.
+    const surfacedError = !barred && (this.edited || this.hasInteracted) && !this.slots.has('error')
+      ? this.validationMessage
+      : '';
     const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
       errorText: this.errorText || surfacedError, helpTextSlot: false };
     const state = formControlSupportingState(support);

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Interaktívna aplikácia',
   mcpAppUnavailable: 'Túto interaktívnu aplikáciu sa nepodarilo načítať.',
   mcpAppLoading: 'Načítava sa interaktívna aplikácia…',
-  taskListLabel: 'Úlohy',
   taskListCompletedOfTotal: 'Dokončené: {completed} z {total}',
   taskListStepStartedAnnounce: 'Krok sa začal: {label}',
   taskListStepCompletedAnnounce: 'Krok dokončený: {label}',

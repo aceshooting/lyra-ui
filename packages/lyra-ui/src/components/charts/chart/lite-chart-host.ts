@@ -8,7 +8,7 @@ import type { LyraChartLegendVisibilityChangeDetail } from './chart-legend-visib
 import type { LyraChartSourcePointSelectDetail, LyraChartSourceCategorySelectDetail } from './chart-prepared-data.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraCsvTextOptions } from '../../../internal/csv.js';
-import type { LyraChartDatumActivateDetail, LyraChartFormatter } from './chart-host.js';
+import type { LyraChartDatumActivateDetail, LyraChartFormatter, LyraChartLegendDisplay } from './chart-host.js';
 
 export type LyraLiteChartNullStyle = 'skip' | 'gap-mark';
 
@@ -40,6 +40,12 @@ export interface LyraLiteChartSeries {
   readonly color?: string;
   /** Bar or slice colors in category order. Unspecified slices use the series color or the category palette. */
   readonly colors?: readonly string[];
+  /** Set false to omit this series from the built-in legend while keeping its marks painted. */
+  readonly legend?: boolean;
+  /** Collapse series sharing the same non-empty group label into one legend entry. */
+  readonly legendGroup?: string;
+  /** Dashes a line series' stroke (`true` draws `'6 4'`, or a custom positive dash array). */
+  readonly dash?: boolean | readonly number[];
 }
 
 /** The activation target for categorical bar charts. */
@@ -170,6 +176,8 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   followLatest: boolean;
   withOverview: boolean;
   resetZoom(): void;
+  legendDisplay: LyraChartLegendDisplay;
+  legendText?: (label: string, datasetIndex: number) => string;
   syncGroup: string;
   withoutTooltip: boolean;
 }

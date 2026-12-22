@@ -418,7 +418,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
       <button
         part="base"
         type="button"
-        aria-label=${normalizeLabel(hostAriaLabel(this)) ?? this.computedLabel(name, statusText, duration)}
+        aria-label=${normalizeLabel(hostAriaLabel(this)) ?? normalizeLabel(this.accessibleLabel) ?? this.computedLabel(name, statusText, duration)}
         aria-describedby=${this.hasDetailSlot && (this.tooltipOpen || this.focusDescribed)
           ? this.tooltipId
           : nothing}

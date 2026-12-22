@@ -511,4 +511,27 @@ describe('<lr-counter> hardening', () => {
       Date.now = priorClock;
     }
   });
+
+  it('normalizes removed/invalid direction back to down and reads cross-realm Date instances safely', async () => {
+    const el = await fixture<LyraCounter>(html`<lr-counter direction="up" without-labels></lr-counter>`);
+    expect(el.direction).to.equal('up');
+    el.removeAttribute('direction');
+    await el.updateComplete;
+    expect(el.direction).to.equal('down');
+    el.setAttribute('direction', 'sideways');
+    await el.updateComplete;
+    expect(el.direction).to.equal('down');
+
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const FrameDate = (frame.contentWindow as unknown as { Date: DateConstructor }).Date;
+      const future = new FrameDate(Date.now() + 90_000);
+      el.date = future;
+      await el.updateComplete;
+      expect(texts(el, 'value')[2]).to.equal('01');
+    } finally {
+      frame.remove();
+    }
+  });
 });

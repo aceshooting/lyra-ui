@@ -13,7 +13,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { styles } from './permission-rules.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_deny, LYRA_DEFAULT_permissionRulesAllow, LYRA_DEFAULT_permissionRulesAsk, LYRA_DEFAULT_permissionRulesDecisionFor, LYRA_DEFAULT_permissionRulesEmpty, LYRA_DEFAULT_permissionRulesLabel, LYRA_DEFAULT_permissionRulesLimit, LYRA_DEFAULT_permissionRulesScope } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -119,11 +119,29 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
   /** Presents each decision as plain text instead of a select, so nothing looks operable. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
+  private _frame: LyraFrame = 'card';
+
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded panel; `'plain'` removes the border, fill, padding and
    *  corner radius, so a panel nested in a container that already draws a border (a transcript
-   *  bubble, a card) does not double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  bubble, a card) does not double it.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+  }
 
   private get normalizedRules(): readonly PermissionRule[] {
     return firstByIdentityMemo(this.rules, admittedId);

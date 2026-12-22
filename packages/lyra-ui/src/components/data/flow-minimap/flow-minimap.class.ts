@@ -9,7 +9,7 @@ import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
@@ -155,13 +155,24 @@ export class LyraFlowMinimap extends LyraElement {
   /** Accessible name for the map region when the host has no `aria-label`; falls back to
    *  `flowMinimapLabel`. */
   @property() label = '';
+  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled corner surface. `'plain'` removes the border, background and corner radius,
    *  for a minimap placed in a host panel or toolbar that already draws its own surface, so the
    *  frame isn't doubled. The map's own hover/click affordances and the viewport rect stay either
    *  way -- only the outer `[part="base"]` decoration goes. Mirrors `lr-flow-controls`'/
    *  `lr-flow-run-status`'s identical `frame`. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(value: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', value);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   @state() private snapshot: FlowStructureSnapshot | null = null;
   @state() private liveText = '';

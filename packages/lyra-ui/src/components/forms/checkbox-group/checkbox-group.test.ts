@@ -1407,3 +1407,29 @@ it('treats a null name or custom message as none', async () => {
   expect(el.name).to.equal('');
   expect([...new FormData(form).keys()]).to.deep.equal([]);
 });
+
+it('bounds sparse array value assignments without unbounded iteration and normalizes reflected label props', async () => {
+  const group = await fixture<LyraCheckboxGroup>(html`
+    <lr-checkbox-group label="Topics" label-display="bogus" label-placement="invalid">
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group>
+  `);
+  expect(group.labelDisplay).to.equal('visible');
+  expect(group.labelPlacement).to.equal('top');
+
+  let probes = 0;
+  const sparse = new Proxy(new Array<string>(1e7), {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) probes += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) probes += 1;
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+  });
+  group.value = sparse;
+  await group.updateComplete;
+  expect(probes).to.be.at.most(20_000);
+  expect(group.value).to.deep.equal([]);
+});

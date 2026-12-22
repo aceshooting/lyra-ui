@@ -6,7 +6,7 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 import { expandIcon, fileIcon } from '../../../internal/icons.js';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../../../internal/safe-url.js';
 import { styles } from './media-card.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_mediaCardImageAttachment, LYRA_DEFAULT_mediaCardOpenFileAttachment, LYRA_DEFAULT_mediaCardOpenImageAttachment, LYRA_DEFAULT_mediaCardOpenVideoAttachment, LYRA_DEFAULT_mediaCardUntitledFile, LYRA_DEFAULT_mediaCardVideoAttachment } from '../../../internal/default-strings/media.generated.js';
@@ -25,7 +25,6 @@ import { LYRA_DEFAULT_mediaCardOpenName } from '../../../internal/default-string
 export type LyraMediaCardKind = 'image' | 'video' | 'file';
 
 const kindConverter = optionalLiteralSetConverter<LyraMediaCardKind>(['image', 'video', 'file']);
-const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 
 export interface LyraMediaCardOpenDetail {
   src: string;
@@ -159,6 +158,7 @@ function detectKind(mimeType: unknown): LyraMediaCardKind {
  * @cssprop [--lr-media-card-bg=var(--lr-color-surface)] - Background of the RESTING `frame="card"`
  * chrome, the companion to the pressed state's `--lr-media-card-active-bg`. `frame="plain"` still
  * drops the fill entirely.
+ * @cssprop [--lr-media-card-cursor=pointer] - Cursor of enabled image and file card actions.
  * @cssprop [--lr-media-card-hover-border-color=var(--lr-color-brand)] - Hovered border color for image/file card actions (an outline under `frame="plain"`).
  * @cssprop [--lr-media-card-active-border-color=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed border color for image/file card actions.
  * @cssprop [--lr-media-card-active-bg=color-mix(in oklab, var(--lr-media-card-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background color for image/file card actions.

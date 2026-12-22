@@ -135,6 +135,16 @@ export const styles = css`
   /* These stay focusable (aria-disabled, not disabled), so forced colours do not grey them on
      their own; the system disabled colour marks them the way it marks a native disabled button. */
   @media (forced-colors: active) {
+    :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='false']):hover {
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+    :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='false']):active {
+      background: Highlight;
+      color: HighlightText;
+      border-color: HighlightText;
+    }
     :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='true']) {
       color: GrayText;
       border-color: GrayText;

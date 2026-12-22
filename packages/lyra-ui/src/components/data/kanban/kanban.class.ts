@@ -932,7 +932,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
           const blocked = this.disabled || card.disabled === true;
           const context: LyraKanbanCardContext = { column, lane, index: row.index, total: cards.length, grabbed: moving };
           return html`<li part=${statePart('card', { grabbed: moving, disabled: blocked })} data-card-id=${card.id}
-            tabindex=${card.id === tabStop ? '0' : '-1'} aria-describedby="help" aria-setsize=${cards.length}
+            tabindex=${card.id === tabStop ? '0' : '-1'} aria-disabled=${blocked ? 'true' : nothing}
+            aria-describedby=${blocked ? nothing : 'help'} aria-setsize=${cards.length}
             aria-posinset=${row.index + 1} ?data-grabbed=${moving}><div part="content">${this.renderCard
               ? this.renderCard(card, context)
               : this.renderDefaultCard(card)}</div></li>`;

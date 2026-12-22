@@ -14,7 +14,7 @@ import { isElementNode, isHtmlElement, isShadowRootNode } from '../../../interna
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import { styles } from './context-menu.styles.js';
@@ -192,6 +192,9 @@ function isContextMenuKey(event: KeyboardEvent): boolean {
  * @cssprop [--lr-context-menu-min-inline-size=var(--lr-overlay-min-inline-size, 0px)] - Minimum
  *   inline size of the menu, capped by the available viewport space. Wins over the shared
  *   `--lr-overlay-min-inline-size`, so a menu can be floored without widening other popups.
+ * @cssprop [--lr-context-menu-color=var(--lr-overlay-color, inherit)] - Text color of the context
+ *   menu surface.
+ * @cssprop [--lr-context-menu-font-family=inherit] - Font family of the context menu surface.
  * @cssprop [--lr-overlay-min-inline-size=0px] - Shared minimum inline size of anchored popups,
  *   read when `--lr-context-menu-min-inline-size` is unset.
  * @status stable
@@ -230,8 +233,20 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    *  @default false */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  private _size: LyraSize = 'm';
+
   /** Density propagated to the directly owned rows. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /**
    * Shows the open menu in the browser top layer wherever the native Popover API exists, so it
@@ -839,7 +854,8 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
       .distance=${POINTER_GAP_PX}
       .size=${this.size}
       .disabled=${this.disabled}
-      .accessibleLabel=${this.resolvedLabel}
+      .strings=${this.strings}
+      aria-label=${this.resolvedLabel}
       @lr-show=${this.onInnerShow}
       @lr-after-show=${this.onInnerAfterShow}
       @lr-hide=${this.onInnerHide}

@@ -914,3 +914,58 @@ it('paints the overflow indicator hover from its scoped hover tokens', async () 
     await resetMouse();
   }
 });
+
+describe('lr-chip-group wrap and hostile value contracts', () => {
+  it('defaults to wrap="wrap", switches to nowrap via wrap="nowrap" or --lr-chip-group-wrap, and normalizes invalid tokens', async () => {
+    const el = await fixture<LyraChipGroup>(html`<lr-chip-group><lr-chip>A</lr-chip><lr-chip>B</lr-chip></lr-chip-group>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    expect(el.wrap).to.equal('wrap');
+    expect(getComputedStyle(base).flexWrap).to.equal('wrap');
+
+    el.setAttribute('wrap', 'nowrap');
+    await el.updateComplete;
+    expect(el.wrap).to.equal('nowrap');
+    expect(getComputedStyle(base).flexWrap).to.equal('nowrap');
+
+    el.setAttribute('wrap', 'invalid');
+    await el.updateComplete;
+    expect(el.wrap).to.equal('wrap');
+    expect(getComputedStyle(base).flexWrap).to.equal('wrap');
+
+    el.style.setProperty('--lr-chip-group-wrap', 'nowrap');
+    expect(getComputedStyle(base).flexWrap).to.equal('nowrap');
+  });
+
+  it('survives revoked proxy, throwing proxy, and sparse 1e7 array writes to value without throwing or looping unboundedly', async () => {
+    const el = await fixture<LyraChipGroup>(html`
+      <lr-chip-group selection="multiple">
+        <lr-chip value="a">A</lr-chip>
+        <lr-chip value="b">B</lr-chip>
+      </lr-chip-group>
+    `);
+    const revocable = Proxy.revocable(['a'], {});
+    revocable.revoke();
+    const throwingProxy = new Proxy(['a'], {
+      get() {
+        throw new Error('hostile proxy');
+      },
+      ownKeys() {
+        throw new Error('hostile ownKeys');
+      },
+    });
+    const sparse = new Array<string>(1e7);
+    sparse[0] = 'a';
+    sparse[9_999_999] = 'b';
+
+    const start = performance.now();
+    for (const hostile of [revocable.proxy, throwingProxy, sparse] as unknown[]) {
+      expect(() => {
+        el.value = hostile as string[];
+      }).not.to.throw();
+      await el.updateComplete;
+    }
+    expect(performance.now() - start, 'sparse 1e7 array stayed bounded').to.be.lessThan(500);
+    expect(el.value).to.deep.equal(['a', 'b']);
+    expect([...el.querySelectorAll('lr-chip')].map((chip) => chip.selected)).to.deep.equal([true, true]);
+  });
+});

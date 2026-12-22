@@ -282,8 +282,13 @@ every heading; a leading heading keeps none), `--lr-markdown-heading-1-font-size
 browser scale — `--lr-markdown-heading-font-weight`
 (default `var(--lr-font-weight-bold)`), `--lr-markdown-heading-color` (default `inherit`, so
 headings take the content colour), `--lr-markdown-link-color` (default `var(--lr-color-brand)`)
-and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-blockquote-border-color`
-(default `var(--lr-color-border-subtle)`), `--lr-markdown-blockquote-color` (default
+and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
+`--lr-markdown-blockquote-border-width` (default `var(--lr-border-width-thick)`),
+`--lr-markdown-blockquote-bg` (default `transparent`),
+`--lr-markdown-blockquote-padding-block` (default `0`),
+`--lr-markdown-blockquote-padding-inline` (default `var(--lr-space-m) 0`),
+`--lr-markdown-blockquote-radius` (default `0`),
+`--lr-markdown-blockquote-color` (default
 `var(--lr-color-text-quiet)`) and `--lr-markdown-list-indent` (default `var(--lr-size-2-5rem)`).
 `--lr-markdown-paragraph-gap` and `--lr-markdown-list-gap` (both default `--lr-markdown-block-gap`)
 split the space after paragraphs and after lists from the shared rhythm, and
@@ -291,8 +296,10 @@ split the space after paragraphs and after lists from the shared rhythm, and
 `--lr-markdown-line-height` (default `var(--lr-line-height-loose)`), set the rendered prose's body
 type and colour without a host rule.
 The `code-block` and `inline-code` surfaces have `--lr-markdown-code-block-padding`,
-`--lr-markdown-code-block-radius`, `--lr-markdown-code-block-bg`, `--lr-markdown-code-padding`,
-`--lr-markdown-code-radius` and `--lr-markdown-code-bg` (all listed below);
+`--lr-markdown-code-block-radius`, `--lr-markdown-code-block-bg`,
+`--lr-markdown-code-block-color` (default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`),
+`--lr-markdown-code-padding`, `--lr-markdown-code-radius`,
+`--lr-markdown-code-font-size` (default `var(--lr-size-0-875em)`), and `--lr-markdown-code-bg` (all listed below);
 `--lr-markdown-code-color` (default `inherit`) colours inline `code` text only, and
 `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and
 `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block,
@@ -364,6 +371,7 @@ fenced `code-block` surface's padding), `--lr-markdown-code-block-radius` (defau
 `--lr-markdown-task-checkbox-size` (default `var(--lr-size-0-875em)` — checkbox and aligned gutter),
 `--lr-markdown-code-header-bg` (default `var(--lr-color-surface)`),
 `--lr-markdown-code-header-color` (default `var(--lr-color-text-quiet)`),
+`--lr-markdown-code-header-border-color` (default `var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle))`),
 `--lr-code-block-tab-size` (default `2` — tab
 width inside a rendered fenced or indented `code-block`), plus shared tokens
 `--lr-space-xs/-s/-m/-l`, `--lr-color-brand-quiet`, `--lr-color-brand`,

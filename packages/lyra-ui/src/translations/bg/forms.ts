@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Отвори календара',
-  item: 'елемент',
   comboboxLoadError: 'Опциите не можаха да бъдат заредени.',
   comboboxRichContentUnavailable: 'Форматираното съдържание на опциите не е налично. Показват се обикновени етикети.',
   comboboxSelectedOverflow: '+{n} още',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Текст',
   comboboxOverflow: '+{n} още — прецизирайте търсенето',
   comboboxRequired: 'Моля, изберете опция.',
-  comboboxCreate: 'Създай {value}',
   comboboxLabel: 'Комбинирано поле',
   previousMonth: 'Предишен месец',
   nextMonth: 'Следващ месец',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Минимална стойност: {min}.',
   inputMaximum: 'Максимална стойност: {max}.',
   inputStepMismatch: 'Стъпка: {step}.',
-  inputPatternMismatch: 'Използвайте изисквания формат.',
   inputPatternHint: 'Използвайте изисквания формат: {title}',
   showPassword: 'Покажи паролата',
   hidePassword: 'Скрий паролата',

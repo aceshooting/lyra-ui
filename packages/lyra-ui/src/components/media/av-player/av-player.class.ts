@@ -1,4 +1,3 @@
-import { readIntersecting } from '../../../internal/owned-observer.js';
 import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -9,7 +8,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -18,12 +17,9 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
-import { snapshotLyraHighlightAnchorKind } from '../../../internal/highlight-collection.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type {
   LyraAnchor,
   LyraAnchorKind,
-  LyraHighlight,
   HighlightActivateDetail,
   AnchorResultDetail,
 } from '../../../internal/document-anchors.js';
@@ -35,9 +31,8 @@ import {
 } from '../../../internal/media-controller.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { finiteRange } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
@@ -47,9 +42,6 @@ import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../inte
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { styles } from './av-player.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
-import { paintWaveformBars, reduceWaveformPeaks } from '../../../internal/waveform-peaks.js';
-import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
 export type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -61,6 +53,23 @@ import {
   type LyraAvCue,
   type LyraAvTrack,
 } from './av-metadata.js';
+import {
+  CONTROLS_SURFACE,
+  DEFAULT_AV_RATES,
+  highlightTimeRange,
+  normalizeAvRates,
+  projectTimeRange,
+  type LyraAvControlsSurface,
+  type LyraAvCueChangeDetail,
+  type LyraAvKind,
+  type LyraAvPreload,
+} from './av-player-helpers.js';
+import {
+  admitAvPeaks,
+  AvWaveformController,
+  EMPTY_AV_PEAKS,
+  snapshotWaveform,
+} from './av-player-waveform-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_avPlayerHighlightAt, LYRA_DEFAULT_avPlayerHighlightRange, LYRA_DEFAULT_avPlayerLabel, LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_avPlayerTimeline, LYRA_DEFAULT_avPlayerTranscript, LYRA_DEFAULT_avPlayerTranscriptUnavailable, LYRA_DEFAULT_avPlayerWaveformUnavailable, LYRA_DEFAULT_viewerHighlightLabel } from '../../../internal/default-strings/media.generated.js';
@@ -68,220 +77,21 @@ import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAUL
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraAvCue, LyraAvTrack } from './av-metadata.js';
-
-/** Surface treatment for the player-owned playback-rate controls. */
-export type LyraAvControlsSurface = 'regular' | 'clear';
-const CONTROLS_SURFACE = literalSetConverter<LyraAvControlsSurface>(['regular', 'clear'], 'regular');
-
-interface TimeRangeProjection {
-  readonly start: number;
-  readonly end?: number;
-}
-
-/** An own data field of a caller-owned anchor, never through an accessor or proxy trap. */
-function anchorField(anchor: object, key: string): unknown {
-  const descriptor = getOwnDataDescriptor(anchor, key);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-}
-
-/**
- * Reads a `time-range` anchor's seconds without invoking caller code: highlight anchors stay
- * caller-owned objects, so a getter or revoked proxy must not reach render or seeking. A start
- * that is not a finite, nonnegative number names no position; an unusable end reads as a point.
- */
-function projectTimeRange(anchor: unknown, kind?: string): TimeRangeProjection | null {
-  // anchorField() contains a hostile proxy's descriptor trap, so nothing here can throw.
-  if (anchor === null || typeof anchor !== 'object') return null;
-  if ((kind ?? anchorField(anchor, 'kind')) !== 'time-range') return null;
-  const start = anchorField(anchor, 'start');
-  if (typeof start !== 'number' || !Number.isFinite(start) || start < 0) return null;
-  const end = anchorField(anchor, 'end');
-  return typeof end === 'number' && Number.isFinite(end) && end >= start ? { start, end } : { start };
-}
-
-/** One projection per admitted highlight record; the snapshot is immutable, so this never goes stale. */
-const highlightTimeRanges = new WeakMap<LyraHighlight, TimeRangeProjection | null>();
-
-function highlightTimeRange(highlight: LyraHighlight): TimeRangeProjection | null {
-  let range = highlightTimeRanges.get(highlight);
-  if (range === undefined) {
-    range = projectTimeRange(highlight.anchor, snapshotLyraHighlightAnchorKind(highlight));
-    highlightTimeRanges.set(highlight, range);
-  }
-  return range;
-}
-
-/**
- * Lit does not reflect while it applies an attribute, and a write that normalizes to the current
- * value schedules nothing, so a clamped or invalid numeric attribute would otherwise stay in the
- * DOM. Repairs a present attribute that disagrees with the normalized value; adding an absent one
- * stays Lit's reflection.
- */
-function repairReflectedNumber(host: Element, attribute: string, value: number): void {
-  const reflected = String(value);
-  if (host.hasAttribute(attribute) && host.getAttribute(attribute) !== reflected) host.setAttribute(attribute, reflected);
-}
-
-export type LyraAvKind = 'audio' | 'video';
-export type LyraAvPreload = 'none' | 'metadata' | 'auto';
-
-export interface LyraAvCueChangeDetail {
-  readonly cueId: string | null;
-  readonly index: number;
-}
+export type {
+  LyraAvControlsSurface,
+  LyraAvCueChangeDetail,
+  LyraAvKind,
+  LyraAvPreload,
+} from './av-player-helpers.js';
 
 /** Throttle window for `lr-time-change` while playing -- at most 4/s, plus one extra emission per
  *  discrete `seek()` regardless of the window. */
 const TIME_CHANGE_THROTTLE_MS = 250;
-const MAX_AV_RATES = 32;
-const MAX_AV_PEAKS = 65_536;
-const MAX_CANVAS_DIMENSION = 4096;
-const MAX_CANVAS_PIXELS = 8_388_608;
-const OWNED_AV_COLLECTIONS = new WeakSet<object>();
 const NO_REPORTED_ERROR = Symbol('no-reported-av-error');
-
-function ownedSnapshot<T>(values: T[]): readonly T[] {
-  const snapshot = Object.freeze(values);
-  OWNED_AV_COLLECTIONS.add(snapshot);
-  return snapshot;
-}
-
-const EMPTY_RATES = ownedSnapshot<number>([]);
-const DEFAULT_RATES = ownedSnapshot([0.75, 1, 1.25, 1.5, 2]);
+const DEFAULT_RATES = DEFAULT_AV_RATES;
 const EMPTY_CUES = EMPTY_LYRA_AV_CUES;
-const EMPTY_PEAKS = ownedSnapshot<number>([]);
+const EMPTY_PEAKS = EMPTY_AV_PEAKS;
 const EMPTY_TRACKS = EMPTY_LYRA_AV_TRACKS;
-
-function normalizeArray<T>(
-  value: unknown,
-  limit: number,
-  normalize: (candidate: unknown, index: number) => T | undefined,
-  fallback: readonly T[],
-): readonly T[] {
-  try {
-    if (!Array.isArray(value)) return fallback;
-    if (OWNED_AV_COLLECTIONS.has(value)) return value as readonly T[];
-    const result: T[] = [];
-    const length = Math.min(value.length, limit);
-    for (let index = 0; index < length; index++) {
-      try {
-        const normalized = normalize(value[index], index);
-        if (normalized !== undefined) result.push(normalized);
-      } catch {
-        // A hostile entry does not discard earlier valid entries.
-      }
-    }
-    return ownedSnapshot(result);
-  } catch {
-    return fallback;
-  }
-}
-
-function normalizeRates(value: unknown): readonly number[] {
-  const seen = new Set<number>();
-  return normalizeArray(
-    value,
-    MAX_AV_RATES,
-    (candidate) => {
-      if (
-        typeof candidate !== 'number' ||
-        !Number.isFinite(candidate) ||
-        candidate < MIN_PLAYBACK_RATE ||
-        candidate > MAX_PLAYBACK_RATE ||
-        seen.has(candidate)
-      ) {
-        return undefined;
-      }
-      seen.add(candidate);
-      return candidate;
-    },
-    EMPTY_RATES,
-  );
-}
-
-function normalizePeaks(value: unknown): readonly number[] {
-  return normalizeArray(
-    value,
-    MAX_AV_PEAKS,
-    (candidate) => typeof candidate === 'number' ? finiteRange(candidate, 0, 0, 1) : undefined,
-    EMPTY_PEAKS,
-  );
-}
-
-/** Read authored descriptors without executing field accessors or inheriting missing positions. */
-function waveformField(value: unknown, name: PropertyKey): unknown {
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid waveform record');
-  const field = Object.getOwnPropertyDescriptor(value, name);
-  if (!field || !('value' in field)) throw new TypeError('Invalid waveform field');
-  return field.value;
-}
-
-function waveformAmplitude(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid waveform amplitude');
-  return value;
-}
-
-function snapshotWaveform(value: unknown): LyraPreparedWaveform {
-  const revision = sourceRevision(waveformField(value, 'revision'));
-  const sampleCount = sourceCount(waveformField(value, 'sampleCount'));
-  const duration = waveformField(value, 'duration');
-  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) throw new RangeError('Invalid waveform duration');
-  const counts = waveformField(value, 'counts');
-  const source = sourceCount(waveformField(counts, 'sourceCount'));
-  const valid = sourceCount(waveformField(counts, 'validCount'));
-  const invalid = sourceCount(waveformField(counts, 'invalidCount'));
-  if (source !== sampleCount || valid > source || invalid !== source - valid) throw new RangeError('Invalid waveform counts');
-  const input = waveformField(value, 'buckets');
-  if (!Array.isArray(input)) throw new TypeError('Invalid waveform buckets');
-  const length = sourceCount(waveformField(input, 'length'));
-  if (length > MAX_AV_PEAKS) throw new RangeError('Invalid waveform buckets');
-  const buckets: LyraPreparedWaveform['buckets'][number][] = [];
-  let next = 0;
-  for (let index = 0; index < length; index++) {
-    const bucket = waveformField(input, index);
-    const startIndex = sourceCount(waveformField(bucket, 'startIndex'));
-    const endIndex = sourceCount(waveformField(bucket, 'endIndex'));
-    const maxAmplitude = waveformAmplitude(waveformField(bucket, 'maxAmplitude'));
-    if (startIndex !== next || endIndex <= startIndex || endIndex > sampleCount || (!valid && maxAmplitude !== 0)) throw new RangeError('Invalid waveform interval');
-    buckets.push(Object.freeze({ startIndex, endIndex, maxAmplitude }));
-    next = endIndex;
-  }
-  if (next !== sampleCount) throw new RangeError('Incomplete waveform coverage');
-  const first = waveformField(value, 'firstAmplitude'), last = waveformField(value, 'lastAmplitude');
-  const firstAmplitude = first === null ? null : waveformAmplitude(first);
-  const lastAmplitude = last === null ? null : waveformAmplitude(last);
-  if ((!valid && (firstAmplitude !== null || lastAmplitude !== null)) ||
-    (firstAmplitude !== null && firstAmplitude > buckets[0]!.maxAmplitude) ||
-    (lastAmplitude !== null && lastAmplitude > buckets.at(-1)!.maxAmplitude)) throw new RangeError('Invalid waveform endpoints');
-  return Object.freeze({ revision, sampleCount, duration, counts: Object.freeze({ sourceCount: source, validCount: valid, invalidCount: invalid }),
-    buckets: Object.freeze(buckets), firstAmplitude, lastAmplitude });
-}
-
-/** Merge interval maxima onto physical columns in one monotone walk over both partitions. */
-function preparedWaveformPeaks(waveform: LyraPreparedWaveform, maxBars: number): readonly number[] {
-  const barCount = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.floor(finiteNumber(maxBars, 1))));
-  const peaks = new Array<number>(barCount).fill(0);
-  let bucketIndex = 0, bar = 0;
-  while (bucketIndex < waveform.buckets.length && bar < barCount) {
-    const bucket = waveform.buckets[bucketIndex]!;
-    peaks[bar] = Math.max(peaks[bar]!, bucket.maxAmplitude);
-    const bucketEnd = bucket.endIndex / waveform.sampleCount;
-    const barEnd = (bar + 1) / barCount;
-    if (bucketEnd <= barEnd) bucketIndex++;
-    if (barEnd <= bucketEnd) bar++;
-  }
-  return peaks;
-}
-
-interface OwnedAnimationFrame {
-  owner: Window;
-  handle: number;
-}
-
-function positiveFinite(value: number): number {
-  const finite = finiteNumber(value, 1);
-  return finite > 0 ? finite : 1;
-}
 
 export interface LyraAvPlayerEventMap {
   ended: Event;
@@ -525,9 +335,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   get controlsSurface(): LyraAvControlsSurface { return this._controlsSurface; }
   set controlsSurface(value: LyraAvControlsSurface) {
     const old = this._controlsSurface;
+    const hadAttribute = this.hasAttribute('controls-surface');
     this._controlsSurface = CONTROLS_SURFACE.normalizeReflected(this, 'controls-surface', value);
-    // Restore a removed attribute even if the invalid write normalizes to the current value.
-    this.requestUpdate('controlsSurface', value === this._controlsSurface ? old : value);
+    // Restore a removed attribute even if the write normalizes to the current value.
+    if (!hadAttribute && this.hasUpdated) this.setAttribute('controls-surface', this._controlsSurface);
+    this.requestUpdate('controlsSurface', old);
   }
 
   // Recognize reassignment without retaining the caller's potentially oversized arrays.
@@ -539,7 +351,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   set rates(value: readonly number[]) {
     if (this.inputSources.isRebind('rates', value, this._rates)) return;
     const previous = this._rates;
-    this._rates = normalizeRates(value);
+    this._rates = normalizeAvRates(value);
     this.requestUpdate('rates', previous);
   }
   private _cues: readonly LyraAvCue[] = EMPTY_CUES;
@@ -640,9 +452,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (this.inputSources.isRebind('peaks', value, this._peaks)) return;
     const previous = this._peaks;
     const previousInvalid = this.peaksInvalid;
-    try { this.peaksInvalid = Array.isArray(value) && sourceCount(waveformField(value, 'length')) > MAX_AV_PEAKS; }
-    catch { this.peaksInvalid = true; }
-    this._peaks = this.peaksInvalid ? EMPTY_PEAKS : normalizePeaks(value);
+    const admitted = admitAvPeaks(value);
+    this.peaksInvalid = admitted.invalid;
+    this._peaks = admitted.peaks;
     this.requestUpdate('peaks', previous);
     if (previousInvalid !== this.peaksInvalid) this.requestUpdate('waveformValidity', previousInvalid);
   }
@@ -758,28 +570,29 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private searchMatchIndices = new Set<number>();
   private cueKeys: string[] = [];
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
-  private resizeWindow?: Window;
-  private waveformResizeObserver?: ResizeObserver;
-  private waveformResizeObserverWindow?: Window;
-  private waveformResizeTarget?: HTMLCanvasElement;
-  private waveformIntersectionObserver?: IntersectionObserver;
-  private waveformObserverWindow?: Window;
-  private waveformDetachedObserverWindow?: Window;
-  private waveformDrawFrame?: OwnedAnimationFrame;
-  // Wait for visibility before drawing unless the owner has no observer.
-  private waveformVisible = false;
-  private waveformDirty = false;
-  private lastWaveformAllocation?: {
-    target: HTMLCanvasElement;
-    width: number;
-    height: number;
-    dpr: number;
-  };
+  private readonly waveformController = new AvWaveformController(this, {
+    getCanvas: () => this.canvasEl,
+    getHasWaveform: () => this.hasWaveform,
+    getWaveform: () => this._waveform,
+    getWaveformSnapshot: () => this.waveformSnapshot,
+    getPeaks: () => this.peaks,
+    onRedraw: () => this.drawWaveform(),
+    onPaint: () => this.paintWaveform(),
+  });
   private pendingSeekEmission: number | null = null;
   private lastEmittedTime: number | null = null;
   private lastReportedSourceError: unknown = NO_REPORTED_ERROR;
   /** A connection begins from state, not from a publicly observable source transition. */
   private connectionEventBaselinePending = true;
+
+  /** @internal Test-seam bridge for waveform visibility state. */
+  protected get waveformVisible(): boolean {
+    return this.waveformController.visible;
+  }
+  /** @internal */
+  protected set waveformVisible(value: boolean) {
+    this.waveformController.visible = value;
+  }
 
   constructor() {
     super();
@@ -919,13 +732,20 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     ensureLazyChildren(this, 'av-player');
     if (changed.has('playbackRate')) {
       this.mediaController.playbackRate = this.playbackRate;
-      if (changed.get('playbackRate') !== undefined) this.emit('lr-rate-change', { rate: this.playbackRate });
+      if (
+        this.isConnected &&
+        !this.connectionEventBaselinePending &&
+        changed.get('playbackRate') !== undefined &&
+        changed.get('playbackRate') !== this.playbackRate
+      ) {
+        this.emit('lr-rate-change', { rate: this.playbackRate });
+      }
     }
     if (changed.has('volume')) this.mediaController.volume = this.volume;
     if (changed.has('muted')) this.mediaController.muted = this.muted;
     if (this.waveformInputChanged || ['peaks', 'duration', 'metadataLoaded', 'src', 'kind', 'mimeType'].some(key => changed.has(key))) {
-      this.syncWaveformVisibilityObserver();
-      this.syncWaveformResizeObserver();
+      this.waveformController.syncVisibility();
+      this.waveformController.syncResize();
       this.drawWaveform();
     }
     this.waveformInputChanged = false;
@@ -973,10 +793,10 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.connectionEventBaselinePending = true;
     this.mediaController.reconnect();
     // Rebind the owning window after every reconnect, including cross-document adoption.
-    this.bindResizeWindow();
-    this.syncWaveformVisibilityObserver();
-    this.syncWaveformResizeObserver();
-    if (this.waveformDirty) this.drawWaveform();
+    this.waveformController.bindWindow();
+    this.waveformController.syncVisibility();
+    this.waveformController.syncResize();
+    if (this.waveformController.dirty) this.drawWaveform();
     this.requestUpdate();
   }
 
@@ -1004,13 +824,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.activeCueId = null;
     this.activeCueIndex = -1;
     this.mediaController.disconnect();
-    this.unbindResizeWindow();
-    this.unbindWaveformResizeObserver();
-    this.cancelWaveformDrawFrame();
-    // Remember the observer's realm so a reconnect cannot reuse stale visibility.
-    this.waveformDetachedObserverWindow = this.waveformObserverWindow;
-    this.unbindWaveformVisibilityObserver();
-    this.waveformDirty = this.hasWaveform;
+    this.waveformController.release();
   }
 
   override adoptedCallback(): void {
@@ -1020,143 +834,30 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.cueSourceController.adopted();
     this.cueSourceDirty = true;
     this.requestUpdate('cueSourceAdopted', null);
-    this.bindResizeWindow();
-    this.syncWaveformVisibilityObserver();
-    this.syncWaveformResizeObserver();
-    if (this.isConnected && this.waveformDirty) this.drawWaveform();
+    this.waveformController.bindWindow();
+    this.waveformController.syncVisibility();
+    this.waveformController.syncResize();
+    if (this.isConnected && this.waveformController.dirty) this.drawWaveform();
   }
 
   private announceRenderError(): void {
     this.announcements.announceAssertive(this.localize('avPlayerFailedToLoad'));
   }
 
-  private bindResizeWindow(): void {
-    const nextWindow = this.isConnected ? this.ownerDocument.defaultView : null;
-    if (this.resizeWindow === nextWindow) return;
-    this.unbindResizeWindow();
-    this.resizeWindow = nextWindow ?? undefined;
-    this.resizeWindow?.addEventListener('resize', this.onWindowResize);
-  }
-
-  private unbindResizeWindow(): void {
-    this.resizeWindow?.removeEventListener('resize', this.onWindowResize);
-    this.resizeWindow = undefined;
-  }
-
-  /** Binds canvas visibility to the document currently owning this element. */
-  private syncWaveformVisibilityObserver(): void {
-    const owner = this.isConnected && this.hasWaveform ? this.ownerDocument.defaultView : null;
-    if (this.waveformIntersectionObserver && this.waveformObserverWindow === owner) return;
-    // Removing just the waveform also invalidates visibility while the player can still scroll.
-    if (owner === null && this.waveformObserverWindow) {
-      this.waveformDetachedObserverWindow = this.waveformObserverWindow;
-    }
-
-    // A move within the same realm can put the player offscreen. Wait for a fresh observation in
-    // that case. Cross-document resize and missing observers still allow eager drawing.
-    const needsFreshSameRealmVisibility = owner !== null && this.waveformDetachedObserverWindow === owner;
-    if (owner !== null) this.waveformDetachedObserverWindow = undefined;
-    this.cancelWaveformDrawFrame();
-    this.unbindWaveformVisibilityObserver();
-    if (!owner) return;
-    const IntersectionObserverCtor = owner.IntersectionObserver;
-    if (!IntersectionObserverCtor) {
-      this.waveformVisible = true;
-      return;
-    }
-    if (needsFreshSameRealmVisibility) this.waveformVisible = false;
-    this.waveformDirty = true;
-
-    let observer: IntersectionObserver;
-    observer = new IntersectionObserverCtor((entries) => {
-      if (
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== owner ||
-        this.waveformIntersectionObserver !== observer
-      ) {
-        return;
-      }
-      const visible = readIntersecting(entries, this);
-      if (visible === undefined || visible === this.waveformVisible) return;
-      this.waveformVisible = visible;
-      if (!this.waveformVisible) this.cancelWaveformDrawFrame();
-      else if (this.waveformDirty) this.scheduleWaveformDraw();
-    });
-    this.waveformObserverWindow = owner;
-    this.waveformIntersectionObserver = observer;
-    observer.observe(this);
-  }
-
-  private unbindWaveformVisibilityObserver(): void {
-    this.waveformIntersectionObserver?.disconnect();
-    this.waveformIntersectionObserver = undefined;
-    this.waveformObserverWindow = undefined;
-  }
-
-  private onWindowResize = (): void => this.drawWaveform();
-
-  private syncWaveformResizeObserver(): void {
-    const target = this.isConnected && this.hasWaveform ? this.canvasEl : undefined;
-    const owner = target?.ownerDocument.defaultView;
-    if (
-      target &&
-      owner &&
-      this.waveformResizeObserver &&
-      this.waveformResizeObserverWindow === owner &&
-      this.waveformResizeTarget === target
-    ) {
-      return;
-    }
-    this.unbindWaveformResizeObserver();
-    if (!target || !owner || typeof owner.ResizeObserver !== 'function') return;
-    let observer: ResizeObserver;
-    observer = new owner.ResizeObserver((entries) => {
-      if (
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== owner ||
-        this.waveformResizeObserver !== observer ||
-        this.waveformResizeTarget !== target ||
-        !entries.some((entry) => entry.target === target)
-      ) {
-        return;
-      }
-      const width = positiveFinite(target.clientWidth);
-      const height = positiveFinite(target.clientHeight);
-      const dpr = positiveFinite(owner.devicePixelRatio);
-      const previous = this.lastWaveformAllocation;
-      if (
-        previous?.target === target &&
-        previous.width === width &&
-        previous.height === height &&
-        previous.dpr === dpr
-      ) {
-        return;
-      }
-      this.drawWaveform();
-    });
-    this.waveformResizeObserver = observer;
-    this.waveformResizeObserverWindow = owner;
-    this.waveformResizeTarget = target;
-    observer.observe(target);
-  }
-
-  private unbindWaveformResizeObserver(): void {
-    this.waveformResizeObserver?.disconnect();
-    this.waveformResizeObserver = undefined;
-    this.waveformResizeObserverWindow = undefined;
-    this.waveformResizeTarget = undefined;
-    this.lastWaveformAllocation = undefined;
+  /** @internal Test-seam bridge for waveform visibility teardown. */
+  protected unbindWaveformVisibilityObserver(): void {
+    this.waveformController.unbindVisibility();
   }
 
   // Lit treats a new ref callback as a remount. Keep its identity
   // stable to avoid redrawing the waveform on every timeupdate.
   private canvasRef = (el?: Element): void => {
     if (!el) {
-      this.unbindWaveformResizeObserver();
+      this.waveformController.unbindResize();
       return;
     }
-    this.syncWaveformVisibilityObserver();
-    this.syncWaveformResizeObserver();
+    this.waveformController.syncVisibility();
+    this.waveformController.syncResize();
     this.drawWaveform();
   };
 
@@ -1533,71 +1234,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   private drawWaveform(): void {
-    const canvas = this.canvasEl;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!this.hasWaveform) {
-      this.waveformDirty = false;
-      return;
-    }
-    if (!this.isConnected || !canvas || !ownerWindow || !this.waveformVisible) {
-      this.waveformDirty = true;
-      return;
-    }
-    this.cancelWaveformDrawFrame();
-    this.waveformDirty = false;
-    this.paintWaveform();
+    this.waveformController.draw();
   }
 
-  /** Paints once the visibility gate has confirmed that waveform work is useful. */
   private paintWaveform(): void {
-    const canvas = this.canvasEl;
-    if (!canvas || !this.hasWaveform) return;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return;
-    const dpr = positiveFinite(ownerWindow.devicePixelRatio);
-    const width = positiveFinite(canvas.clientWidth);
-    const height = positiveFinite(canvas.clientHeight);
-    const allocation = resolveBoundedCanvasAllocation({
-      cssWidth: width,
-      cssHeight: height,
-      desiredScale: dpr,
-      maxDimension: MAX_CANVAS_DIMENSION,
-      maxPixels: MAX_CANVAS_PIXELS,
-    });
-    this.lastWaveformAllocation = { target: canvas, width, height, dpr };
-    canvas.width = allocation.pixelWidth;
-    canvas.height = allocation.pixelHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const scaleX = allocation.scaleX;
-    const scaleY = allocation.scaleY;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = resolveCanvasColor(this, 'var(--lr-color-brand)', ownerWindow.getComputedStyle(this).color);
-    const peaks = this._waveform !== null && this.waveformSnapshot
-      ? preparedWaveformPeaks(this.waveformSnapshot, canvas.width)
-      : reduceWaveformPeaks(this.peaks, canvas.width);
-    paintWaveformBars(ctx, peaks, width, height, scaleX);
-  }
-
-  /** Coalesces the one deferred paint when an off-screen waveform returns to view. */
-  private scheduleWaveformDraw(): void {
-    if (this.waveformDrawFrame) return;
-    const owner = this.ownerDocument.defaultView;
-    if (!owner || !this.isConnected) return;
-    const request: OwnedAnimationFrame = { owner, handle: 0 };
-    request.handle = owner.requestAnimationFrame(() => {
-      if (this.waveformDrawFrame !== request) return;
-      this.waveformDrawFrame = undefined;
-      if (this.isConnected && this.ownerDocument.defaultView === owner) this.drawWaveform();
-    });
-    this.waveformDrawFrame = request;
-  }
-
-  private cancelWaveformDrawFrame(): void {
-    const request = this.waveformDrawFrame;
-    if (request) request.owner.cancelAnimationFrame(request.handle);
-    this.waveformDrawFrame = undefined;
+    this.waveformController.paint();
   }
 
   private onHighlightActivate = (id: string, start: number): void => {

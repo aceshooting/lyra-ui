@@ -20,7 +20,16 @@ import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabilities.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { styles } from './phone-input.styles.js';
 import {
@@ -49,7 +58,6 @@ import {
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
 import {
-  declaredDefaultConverter,
   autocorrectConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -306,15 +314,25 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   /** Country selected when no explicit `country` has been set. */
   @property({ attribute: 'default-country' }) defaultCountry = '';
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match. Removing the attribute
    * restores `visible`.
    * @attr label-display
+   * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true,
-    converter: declaredDefaultConverter<LyraLabelDisplay>('visible') }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -322,9 +340,17 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match. Removing the
    * attribute restores `top`.
    * @attr label-placement
+   * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true,
-    converter: declaredDefaultConverter<LyraLabelPlacement>('top') }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hint for label content that cannot be inspected before hydration. */
@@ -333,18 +359,36 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   /** Placeholder shown in the national-number input while it is empty. */
   @property() placeholder = '';
+  private _size: LyraSize = 'm';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`. The Web Awesome /
    *  Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a
-   *  tag rename with no attribute rewrite. */
-  @property({ reflect: true,
-    converter: declaredDefaultConverter<LyraSize>('m'),
-  }) size: LyraSize = 'm';
+   *  tag rename with no attribute rewrite.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   /** Rounds the field's corners to a full pill, mirroring `lr-input`'s own `pill`. The country
    *  trigger's leading corners follow, since both read `--lr-phone-input-radius`. */
   @property({ type: Boolean, reflect: true }) pill = false;
+  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment, with the same vocabulary and paint as every Lyra field. Removing the
-   *  attribute restores `outlined`. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraAppearance>('outlined') }) appearance: LyraAppearance = 'outlined';
+   *  attribute restores `outlined`.
+   * @default 'outlined' */
+  @property({ reflect: true, converter: appearanceConverter('outlined') })
+  get appearance(): LyraAppearance { return this._appearance; }
+  set appearance(next: LyraAppearance) {
+    const normalized = appearanceConverter('outlined').normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
   /** Native telephone input name. An empty override is preserved. Whitespace alone falls back through phoneLabel, label, placeholder, and the localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Accessible name for the country selector, also shown as its empty-catalog placeholder.
@@ -499,6 +543,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       super.value = raw;
       return;
     }
+    this.compositionPending = false;
     this.compositionCommitted = false;
     const parsed = this.parse(raw);
     this.applyParsed(raw, parsed);
@@ -684,6 +729,12 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this[SET_ANCHORED_VALIDITY](flags, message);
   }
 
+  override disconnectedCallback(): void {
+    this.compositionPending = false;
+    this.compositionCommitted = false;
+    super.disconnectedCallback();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
@@ -825,6 +876,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   };
 
   private onBlur = (event: FocusEvent): void => {
+    this.compositionPending = false;
     this.compositionCommitted = false;
     if (!isLiveDisabled(this)) this.touched = true;
     relayNativeEvent(this, event);
@@ -878,6 +930,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.reconcileCountryCatalog();
     super.formResetCallback();
     this.touched = false;
+    this.compositionPending = false;
     this.compositionCommitted = false;
   }
 
@@ -928,11 +981,11 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
                 : rows.map((row, index) => html`<option
                       value=${row.code}
                       ?selected=${row.code === country}
-                    >${names[index]}${row.callingCode ? ` (+${row.callingCode})` : ''}</option>`)}
+                    >${names[index]}${row.callingCode ? ` (\u2066+${row.callingCode}\u2069)` : ''}</option>`)}
             </select>
             <span part="country-trigger" aria-hidden="true">
               ${this.flags && country
-                ? staticHtml`<${flagTag} part="flag" country=${country} fidelity="compact" aria-label=""></${flagTag}>`
+                ? staticHtml`<${flagTag} part="flag" country=${country} fidelity="compact" .strings=${this.strings} aria-label=""></${flagTag}>`
                 : nothing}
               <span part="country-code" ?data-placeholder=${!country}>${
                 country || this.effectiveCountryLabel
@@ -949,7 +1002,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
               part="input"
               type="tel"
               dir="ltr"
-              .value=${this.editableValue}
+              .value=${live(this.editableValue)}
               placeholder=${this.placeholder}
               autocomplete=${this.autocomplete}
               name=${this.name || nothing}

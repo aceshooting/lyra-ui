@@ -672,3 +672,18 @@ it('keeps the declared ASCII alpha vocabulary under a Turkish locale case transf
   expect(upper.value).to.equal('I');
   expect(lower.value).to.equal('i');
 });
+
+it('coerces non-string value, format, and setRangeText inputs without throwing', async () => {
+  const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="6"></lr-otp-input>`);
+  (el as unknown as { value: unknown }).value = 123456;
+  await el.updateComplete;
+  expect(el.value).to.equal('123456');
+
+  (el as unknown as { format: unknown }).format = 123;
+  await el.updateComplete;
+  expect(el.effectiveLength).to.equal(6);
+
+  el.setRangeText(99 as unknown as string, 0, 2);
+  await el.updateComplete;
+  expect(el.value).to.equal('993456');
+});

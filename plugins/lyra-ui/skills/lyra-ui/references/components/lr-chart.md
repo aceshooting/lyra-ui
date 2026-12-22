@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** `chart.js`; `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` only for extra features — see `llms/peers.md`
-- **Themeable via** 19 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `canvas`: `--lr-chart-canvas-hover-outline-color`, `--lr-chart-canvas-hover-outline-width`; `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
+- **Themeable via** 19 parts, 55 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `canvas`: `--lr-chart-canvas-hover-outline-color`, `--lr-chart-canvas-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -117,7 +117,8 @@ canvas capability becomes available.
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraChartSeries[] = []` (attribute: false) — `LyraChartSeries { readonly
   label: string; readonly data?: readonly (number|null)[]; readonly points?: readonly
-  LyraChartPoint[]; readonly color?: string|readonly string[]; readonly stack?: string; ... }`.
+  LyraChartPoint[]; readonly color?: string|readonly string[]; readonly borderRadius?:
+  LyraChartBorderRadius; readonly maxBarThickness?: number; readonly stack?: string; ... }`.
   - `stack` is a Chart.js dataset `stack` group id: series sharing one `stack` value on the same
     (stacked) axis accumulate into one stack; a different id starts an independent stack Chart.js
     draws side by side with the first on that axis. Omitted series share one implicit group, so a chart that never sets `stack` sums all series together. Only meaningful on an
@@ -151,6 +152,10 @@ canvas capability becomes available.
     still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
     Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
     with calendar ticks and nearest observations across independent timelines.
+  - `borderRadius?: LyraChartBorderRadius` sets a uniform pixel radius or per-corner object
+    (`{ topLeft?, topRight?, bottomLeft?, bottomRight? }`) on bar series, overriding theme and
+    `config.options` bar radius defaults.
+  - `maxBarThickness?: number` caps bar thickness in CSS pixels on bar series.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
     supports both natively. Useful for emphasizing a single outlier or the latest reading without
@@ -263,10 +268,12 @@ canvas capability becomes available.
   it names in both directions — the rendered DOM legend honors both, so `legend-position="start"`
   really does paint at the reading-start edge under `dir="rtl"`
 - `valueFormatter?: LyraChartValueFormatter` (attribute: false) — formats numeric (value-axis)
-  tick, tooltip, legend, and generated accessible-table values; the callback receives the value
-  and `'tick'`, `'tooltip'`, `'legend'`, or `'table'` context. Never runs against the categorical
-  x-axis's own labels (line/bar's `labels` strings) — Chart.js's category scale passes the tick
-  index to `ticks.callback`, not the label text
+  tick, tooltip, legend, and generated accessible-table values; the callback receives `(value,
+  context, axis?)` where `context` is `'tick' | 'tooltip' | 'legend' | 'table'` and `axis` is
+  `'x' | 'y' | 'y2' | 'r' | undefined`. Never runs against the categorical x-axis's own labels
+- `y2ValueFormatter?: LyraChartValueFormatter` (attribute: false) — optional formatter dedicated to
+  secondary `y2` axis ticks, tooltips, legends, data labels, table cells, and exports; falls back
+  to `valueFormatter` when unset
 - `formatter?: LyraChartFormatter` (attribute: false) — the family-wide context-object formatter:
   `({ value, surface, datasetIndex?, index?, label?, seriesLabel?, statistic?, axis?, percentage? }) => string`.
   `surface` identifies `visual`, `spoken`, `export`, `tick`, `tooltip`, `legend`, or `table`.
@@ -925,7 +932,8 @@ distinct built-in default (10px, not this token's 12px tick default), so leaving
 keeps that separate default rather than adopting the tick size; setting the token brings both the
 ticks and the point labels to the same size; plus
 `--lr-chart-legend-item-hover-bg` / `--lr-chart-legend-item-active-bg`; the DOM legend layout
-tokens `--lr-chart-legend-gap` (default `var(--lr-space-xs)`), `--lr-chart-legend-padding` (block
+tokens `--lr-chart-legend-gap` (default `var(--lr-space-xs)`), `--lr-chart-legend-margin-block-start`
+(default `0`, block-start margin above the legend), `--lr-chart-legend-padding` (block
 padding, default `var(--lr-space-xs)`), `--lr-chart-legend-font-size` (default `1em`),
 `--lr-chart-legend-item-min-height` (default `var(--lr-icon-button-size)`; lowering it below the
 shared hit-area floor trades pointer target size for density), `--lr-chart-legend-item-padding`
@@ -949,7 +957,7 @@ without repainting the other controls;
 the responsive grid also limits it to one third of the chart allocation and stacks it below the
 plot in narrow containers;
 `--lr-chart-canvas-hover-outline-width` (default `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`) — the width of
-`[part="canvas"]`'s own `:hover` outline. Unlike the tokens above, this one is a real CSS
+an interactive `[part="canvas"]`'s own `:hover` outline (non-interactive canvases — `config.options.events: []`, or disabled tooltips without zoom or sync — omit the hover outline while keeping `:focus-visible`). Unlike the tokens above, this one is a real CSS
 declaration on a DOM element (the outline is painted by the stylesheet, not by Chart.js), so it is
 consumed directly with no `getComputedStyle` bridging; it is an inline `var()` fallback at the point
 of use, so it can be set on the element or any ancestor, and left unset the outline is exactly the

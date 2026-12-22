@@ -386,4 +386,131 @@ assert.deepEqual(
   'and still resolves keys across files',
 );
 
+const optionsForwardingSources = [
+  {
+    file: 'internal/keys.ts',
+    source: [
+      "export type SharedEngineKey = 'present' | 'missingSharedUnion';",
+      "export type LyraMessageKey = 'present' | 'template-key';",
+    ].join('\n'),
+  },
+  {
+    file: 'components/widget-render.ts',
+    source: `
+      import type { SharedEngineKey } from '../internal/keys.js';
+      const STATE_KEYS = { ok: 'present', bad: 'missingTable' };
+      export interface RenderOptions {
+        readonly localize: (key: string) => string;
+        readonly typed: (key: SharedEngineKey) => string;
+      }
+      function helper(opts: RenderOptions) { return opts.localize(STATE_KEYS[kind]); }
+      export function renderWidget(opts: RenderOptions) {
+        const { localize } = opts;
+        return [localize('present'), helper(opts)];
+      }
+      export function renderLeaking(opts: RenderOptions) {
+        externalSink(opts.localize);
+        return opts.localize('present');
+      }
+      export function renderDynamic(opts: RenderOptions) {
+        return opts.localize(getRuntimeKey());
+      }
+      export interface ControllerHooks {
+        readonly localizeMessage: (key: 'present' | 'missingUnionProp') => string;
+        readonly localize: (key: string) => string;
+      }
+      export class WidgetController {
+        constructor(private readonly hooks: ControllerHooks) {}
+        announce() {
+          return this.hooks.localize('missingControllerKey');
+        }
+      }
+      export class LeakingController {
+        #hooks: ControllerHooks;
+        constructor(hooks: ControllerHooks) { this.#hooks = hooks; }
+        run() {
+          externalSink(this.#hooks);
+          return this.#hooks.localize('present');
+        }
+      }
+    `,
+  },
+  {
+    file: 'components/widget.class.ts',
+    source: `
+      import type { LyraMessageKey, SharedEngineKey } from '../internal/keys.js';
+      import {
+        LeakingController,
+        renderDynamic,
+        renderLeaking,
+        renderWidget,
+        WidgetController,
+      } from './widget-render.js';
+      class Widget {
+        openForwarder = (key: LyraMessageKey) => this.localize(key);
+        ctrl = new WidgetController({
+          localizeMessage: (key) => this.localize(key),
+          localize: (key) => this.localize(key),
+        });
+        badCtrl = new LeakingController({
+          localizeMessage: (key) => this.localize(key),
+          localize: (key) => this.localize(key),
+        });
+        render() {
+          renderWidget({
+            localize: (key) => this.localize(key),
+            typed: (key) => this.localize(key),
+          });
+          renderLeaking({
+            localize: (key) => this.localize(key),
+            typed: (key) => this.localize(key),
+          });
+          renderDynamic({
+            localize: (key) => this.localize(key),
+            typed: (key) => this.localize(key),
+          });
+          return (key: SharedEngineKey) => this.localize(key);
+        }
+      }
+    `,
+  },
+];
+
+const optionsScanned = scanLocalizeCalls(optionsForwardingSources)
+  .filter(({ file }) => file === 'components/widget.class.ts');
+assert.deepEqual(
+  optionsScanned.map(({ keys }) => keys),
+  [
+    undefined,
+    ['present', 'missingUnionProp'],
+    ['missingControllerKey'],
+    ['present', 'missingUnionProp'],
+    undefined,
+    ['present', 'missingTable'],
+    ['present', 'missingSharedUnion'],
+    undefined,
+    ['present', 'missingSharedUnion'],
+    undefined,
+    ['present', 'missingSharedUnion'],
+    ['present', 'missingSharedUnion'],
+  ],
+  'options-object callbacks on exported functions/classes and narrow imported literal-union types resolve soundly while LyraMessageKey, leaking, or dynamic sinks stay unresolved',
+);
+assert.deepEqual(
+  findMissingDefaultStrings(optionsForwardingSources, localization)
+    .filter(({ file }) => file === 'components/widget.class.ts')
+    .map(({ key }) => key),
+  [
+    'missingControllerKey',
+    'missingSharedUnion',
+    'missingSharedUnion',
+    'missingSharedUnion',
+    'missingSharedUnion',
+    'missingTable',
+    'missingUnionProp',
+    'missingUnionProp',
+  ],
+  'missing English defaults inside options-object callbacks and imported union types are reported',
+);
+
 console.log('Default-string checker self-tests passed.');

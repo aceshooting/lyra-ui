@@ -1,7 +1,10 @@
-import { expect, html } from '@open-wc/testing';
+import { expect, html, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { RESOURCES, TASKS, bar, mountGantt, root, rowIds } from '../../../../test/gantt-fixtures.js';
-import type { GanttTask } from './gantt.class.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import type { GanttDependency, GanttTask } from './gantt.class.js';
+import { formatGanttTaskLabel } from './gantt-render.js';
 import '../../../translations/ar/data.js';
 
 describe('<lr-gantt>', () => {
@@ -369,5 +372,118 @@ describe('<lr-gantt>', () => {
         }
       }
     }
+  });
+
+  it('snapshots dependencies safely against revoked proxies, sparse arrays, and caller mutations', async () => {
+    const dep: GanttDependency = { from: 'spec', to: 'review' };
+    const deps: GanttDependency[] = [dep];
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+      .tasks=${TASKS} .dependencies=${deps}></lr-gantt>`);
+    expect(el.dependencies).to.have.length(1);
+    expect(el.dependencies[0] === dep).to.equal(true);
+    expect(Object.isFrozen(el.dependencies)).to.equal(true);
+    // Caller in-place mutations do not affect the owned snapshot or rendered connectors.
+    deps.pop();
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.dependencies).to.have.length(1);
+    expect(root(el).querySelectorAll('[part~="dependency"]')).to.have.length(1);
+
+    // Revoked Proxy fails closed without breaking render.
+    const revoked = Proxy.revocable<GanttDependency[]>([], {});
+    revoked.revoke();
+    el.dependencies = revoked.proxy;
+    await el.updateComplete;
+    expect(el.dependencies).to.have.length(0);
+    expect(root(el).querySelectorAll('[part~="dependency"]')).to.have.length(0);
+
+    // Sparse huge array inspects only bounded positions and does not hang.
+    const sparse = new Array<GanttDependency>(5_000_000);
+    sparse[0] = dep;
+    const start = performance.now();
+    el.dependencies = sparse;
+    await el.updateComplete;
+    expect(performance.now() - start).to.be.lessThan(2000);
+    expect(el.dependencies).to.have.length(1);
+    expect(root(el).querySelectorAll('[part~="dependency"]')).to.have.length(1);
+  });
+
+  it('respects ancestor data-lr-motion="reduce" for scrollToDate and Today scrolls', async () => {
+    const el = await mountGantt(html`<div data-lr-motion="reduce"><lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-03-31"
+      .tasks=${TASKS}></lr-gantt></div>`);
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    const calls: ScrollToOptions[] = [];
+    const original = body.scrollTo.bind(body);
+    body.scrollTo = ((arg: ScrollToOptions | number, top?: number) => {
+      if (typeof arg === 'object' && arg !== null) {
+        calls.push(arg);
+        return original(arg);
+      }
+      return original(arg, top ?? 0);
+    }) as typeof body.scrollTo;
+    el.scrollToDate('2026-03-10', { align: 'center' });
+    expect(calls.length).to.be.greaterThan(0);
+    expect(calls.at(-1)?.behavior).to.equal('instant');
+  });
+
+  it('paints forced-colors hover and active cues for toolbar buttons, toggles, bars, and splitter', async () => {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const el = await mountGantt();
+      el.dataset['lrMotion'] = 'reduce';
+      const zoomIn = root(el).querySelector<HTMLElement>('[part="zoom-in-button"]')!;
+      await hoverUntilMatched(zoomIn, 'pointer hovers zoom-in button');
+      expect(getComputedStyle(zoomIn).outlineStyle).to.equal('solid');
+      const specBar = bar(el, 'spec')!;
+      await hoverUntilMatched(specBar, 'pointer hovers task bar');
+      expect(getComputedStyle(specBar).backgroundImage).to.equal('none');
+      expect(getComputedStyle(specBar).outlineStyle).to.equal('solid');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => specBar.matches(':active'), 'task bar enters active state');
+      expect(getComputedStyle(specBar).backgroundImage).to.equal('none');
+      expect(getComputedStyle(specBar).outlineStyle).to.equal('double');
+      await sendMouse({ type: 'up' });
+      const splitter = root(el).querySelector<HTMLElement>('[part="splitter"]')!;
+      const restingSplitterBg = getComputedStyle(splitter).backgroundColor;
+      await hoverUntilMatched(splitter, 'pointer hovers splitter');
+      expect(getComputedStyle(splitter).backgroundColor).to.not.equal(restingSplitterBg);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('uses locale-appropriate punctuation for Arabic dependency descriptions and unscheduled task labels', async () => {
+    const el = await mountGantt(html`<div dir="rtl" lang="ar"><lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+      .tasks=${TASKS} .dependencies=${[{ from: 'spec', to: 'review' }, { from: 'review', to: 'ship' }]}></lr-gantt></div>`);
+    const reviewBar = bar(el, 'review')!;
+    const description = root(el).getElementById(reviewBar.getAttribute('aria-describedby')!)!.textContent ?? '';
+    expect(description).to.include('Write spec');
+    expect(description).to.include('Ship');
+    expect(description).to.not.include('; ');
+    expect(description).to.not.include(', ');
+
+    const unscheduledNode = {
+      source: TASKS[4]!,
+      id: 'later',
+      rebindKey: 'later',
+      title: 'مهمة مؤجلة',
+      allDay: true,
+      milestone: false,
+      progress: 0,
+      critical: false,
+      collapsed: false,
+      children: [],
+      depth: 0,
+      order: 4,
+    };
+    const label = formatGanttTaskLabel('ar', key => (key === 'ganttUnscheduled' ? 'غير مجدول' : key), unscheduledNode, {
+      start: 0,
+      end: 0,
+      progress: 0,
+    });
+    expect(label).to.not.include(', ');
+    expect(label).to.include('غير مجدول');
   });
 });

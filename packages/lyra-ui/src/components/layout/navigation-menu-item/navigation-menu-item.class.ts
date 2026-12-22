@@ -127,6 +127,14 @@ const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
  *   `current` item.
  * @cssprop [--lr-navigation-menu-item-current-font-weight=var(--lr-font-weight-semibold)] - Font
  *   weight of the `current` item.
+ * @cssprop [--lr-navigation-menu-item-current-indicator-color=currentColor] - Colour of the
+ *   `current` item's indicator bar.
+ * @cssprop [--lr-navigation-menu-item-current-indicator-size=var(--lr-border-width-thick)] -
+ *   Thickness of the `current` item's indicator bar (set `0` to hide it).
+ * @cssprop [--lr-navigation-menu-item-current-indicator-inset=var(--lr-space-s)] - Edge inset of
+ *   the `current` item's indicator bar (`var(--lr-space-xs)` in stacked/collapsed layout).
+ * @cssprop [--lr-navigation-menu-item-current-indicator-radius=var(--lr-radius-pill)] - Corner
+ *   radius of the `current` item's indicator bar.
  * @cssprop [--lr-navigation-menu-panel-padding=var(--lr-space-s)] - Padding of the panel.
  * @cssprop [--lr-navigation-menu-panel-max-inline-size=var(--lr-size-48rem)] - Maximum inline size
  *   of a floating panel, further capped by the space the viewport leaves.

@@ -918,3 +918,132 @@ it('blur() releases focus from open detail panel controls and relays comment blu
   el.blur();
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });
+
+it('normalizes and removes invalid reflected rating attributes', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback rating="bogus"></lr-message-feedback>
+  `);
+  expect(el.rating).to.equal(null);
+  expect(el.hasAttribute('rating')).to.equal(false);
+
+  el.setAttribute('rating', 'up');
+  await el.updateComplete;
+  expect(el.rating).to.equal('up');
+  expect(el.getAttribute('rating')).to.equal('up');
+
+  el.setAttribute('rating', 'sideways');
+  await el.updateComplete;
+  expect(el.rating).to.equal(null);
+  expect(el.hasAttribute('rating')).to.equal(false);
+});
+
+it('hydrates controlled reasonIds and comment when opening a rated message for editing', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback
+      rating="down"
+      .reasonIds=${['wrong', 'missing-source']}
+      comment="Missing citation"
+      .detail=${{ reasons, commentable: true }}
+    ></lr-message-feedback>
+  `);
+
+  expect(el.reasonIds).to.deep.equal(['wrong', 'missing-source']);
+  expect(el.comment).to.equal('Missing citation');
+
+  // Clicking the active thumb opens the edit panel prefilled with controlled state.
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+
+  const chips = Array.from(el.shadowRoot!.querySelectorAll<LyraChip>('[part="reasons"] lr-chip'));
+  await Promise.all(chips.map((c) => c.updateComplete));
+  expect(chips[0]!.selected).to.equal(true);
+  expect(chips[1]!.selected).to.equal(false);
+
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+  expect(textarea.value).to.equal('Missing citation');
+
+  // External comment update while editing is reflected via live() binding.
+  el.comment = 'Updated server note';
+  await el.updateComplete;
+  expect(textarea.value).to.equal('Updated server note');
+});
+
+it('supports withdrawable feedback in thumbs-only and detail-panel modes, including async cancelable confirmation', async () => {
+  const plain = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback
+      rating="down"
+      .detail=${{ reasons, commentable: true }}
+    ></lr-message-feedback>
+  `);
+  // Unset regression: when withdrawable is false, no withdraw button renders and no withdraw event fires.
+  const plainEvents: string[] = [];
+  plain.addEventListener('lr-feedback-withdraw-request', () => plainEvents.push('withdraw'));
+  plain.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await plain.updateComplete;
+  expect(plain.shadowRoot!.querySelector('[part="withdraw-button"]') === null).to.equal(true);
+  expect(plain.rating).to.equal('down');
+  expect(plainEvents).to.deep.equal([]);
+
+  // Thumbs-only withdrawable mode: clicking active thumb emits withdraw-request and clears rating.
+  const thumbs = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback rating="up" withdrawable></lr-message-feedback>
+  `);
+  const withdrawReq = oneEvent(thumbs, 'lr-feedback-withdraw-request');
+  thumbs.shadowRoot!.querySelector<HTMLButtonElement>('[part="up-button"]')!.click();
+  const reqEv = await withdrawReq;
+  expect(reqEv.cancelable).to.equal(true);
+  expect(reqEv.detail.rating).to.equal('up');
+  await thumbs.updateComplete;
+  expect(thumbs.rating).to.equal(null);
+
+  // Detail-panel withdrawable mode with async preventDefault + finalizePendingSubmit / revertPendingSubmit.
+  const detailed = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback
+      rating="down"
+      withdrawable
+      .reasonIds=${['wrong']}
+      comment="Bad answer"
+      .detail=${{ reasons, commentable: true }}
+    ></lr-message-feedback>
+  `);
+  detailed.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await detailed.updateComplete;
+  const withdrawBtn = detailed.shadowRoot!.querySelector<HTMLButtonElement>('[part="withdraw-button"]')!;
+  expect(withdrawBtn !== null).to.equal(true);
+
+  let mode: 'revert' | 'finalize' = 'revert';
+  let lastSubmissionId = '';
+  const detailsSeen: Array<{ rating: string; hasSubmissionId: boolean }> = [];
+  detailed.addEventListener('lr-feedback-withdraw-request', (event) => {
+    event.preventDefault();
+    lastSubmissionId = event.detail.submissionId;
+    detailsSeen.push({
+      rating: event.detail.rating,
+      hasSubmissionId: typeof event.detail.submissionId === 'string' && event.detail.submissionId.length > 0,
+    });
+  });
+
+  withdrawBtn.click();
+  await detailed.updateComplete;
+  expect(detailed.pending).to.equal(true);
+  expect(detailed.hasAttribute('pending')).to.equal(true);
+  expect(detailsSeen).to.deep.equal([{ rating: 'down', hasSubmissionId: true }]);
+
+  if (mode === 'revert') {
+    expect(detailed.revertPendingSubmit(lastSubmissionId)).to.equal(true);
+    await detailed.updateComplete;
+    expect(detailed.rating).to.equal('down');
+    expect(detailed.pending).to.equal(false);
+    expect(detailed.hasAttribute('pending')).to.equal(false);
+    mode = 'finalize';
+  }
+
+  detailed.shadowRoot!.querySelector<HTMLButtonElement>('[part="withdraw-button"]')!.click();
+  await detailed.updateComplete;
+  expect(detailed.pending).to.equal(true);
+  expect(detailed.finalizePendingSubmit(lastSubmissionId)).to.equal(true);
+  await detailed.updateComplete;
+  expect(detailed.rating).to.equal(null);
+  expect(detailed.pending).to.equal(false);
+  expect(detailed.shadowRoot!.querySelector('[part="panel"]')?.hasAttribute('data-open')).to.equal(false);
+});

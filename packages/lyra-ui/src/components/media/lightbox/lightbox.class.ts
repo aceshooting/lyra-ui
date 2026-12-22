@@ -19,7 +19,6 @@ import { isAccessibilityVisible, nextId, srOnly } from '../../../internal/a11y.j
 import { closeIcon, chevronIcon, minusIcon, playIcon, plusIcon } from '../../../internal/icons.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { animateRegistered, type RegisteredAnimationSpec } from '../../../internal/registered-animation.js';
 import type { LyraLightboxItem } from './lightbox-item.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
@@ -28,7 +27,6 @@ import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './lightbox.styles.js';
 import { LightboxSourceController, SOURCE_THUMBNAIL_WINDOW } from './lightbox-source.js';
-import { prefersReducedMotion } from '../../../internal/motion.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { isElement } from '../../../internal/rendered-tree-traversal.js';
@@ -38,9 +36,21 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import {
+  collectLightboxItems,
+  CUSTOM_SLIDE_SLOT,
+  EMPTY_LIGHTBOX_IMAGES,
+  isCustomSlideMutation,
+  scanLightboxItems,
+  setItemViewerState,
+  snapshotLightboxImages,
+  syncCustomSlideElement,
+  type CustomSlideHandle,
+  type LightboxItemRecord,
+} from './lightbox-items.js';
+import { LightboxMotionController } from './lightbox-motion.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_lightboxImagePosition, LYRA_DEFAULT_lightboxLabel } from '../../../internal/default-strings/media.generated.js';
@@ -48,51 +58,11 @@ import { LYRA_DEFAULT_close, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DE
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-fit.js';
-const MAX_LIGHTBOX_IMAGES = 10_000;
-const EMPTY_LIGHTBOX_IMAGES: readonly LyraLightboxImage[] = Object.freeze([]);
-
-function snapshotLightboxImages(value: unknown): readonly LyraLightboxImage[] {
-  try {
-    if (!Array.isArray(value)) return EMPTY_LIGHTBOX_IMAGES;
-    const count = Math.min(value.length, MAX_LIGHTBOX_IMAGES);
-    const images: LyraLightboxImage[] = [];
-    for (let index = 0; index < count; index++) {
-      try {
-        const candidate = value[index] as Partial<LyraLightboxImage> | null;
-        if (typeof candidate !== 'object' || candidate === null) continue;
-        const src = candidate.src;
-        if (typeof src !== 'string') continue;
-        const alt = candidate.alt;
-        const caption = candidate.caption;
-        const thumbnail = candidate.thumbnail;
-        images.push(Object.freeze({
-          src,
-          ...(typeof alt === 'string' ? { alt } : {}),
-          ...(typeof caption === 'string' ? { caption } : {}),
-          ...(typeof thumbnail === 'string' ? { thumbnail } : {}),
-        }));
-      } catch {
-        // A hostile getter invalidates only its own record; later valid images remain reachable.
-      }
-    }
-    return images.length ? Object.freeze(images) : EMPTY_LIGHTBOX_IMAGES;
-  } catch {
-    return EMPTY_LIGHTBOX_IMAGES;
-  }
-}
 
 /** Where details sit relative to the active slide. */
 export type LyraLightboxDetailsPlacement = 'end' | 'bottom';
 
-/**
- * Reason a lightbox was dismissed, forwarded as the `lr-close-request` and `lr-close` event detail.
- * `'escape'` and `'backdrop'`
- * are emitted by the lightbox's own built-in dismiss triggers; `'close-button'` by the built-in
- * close button; `'unmount'` is emitted when the lightbox is removed from the DOM while still
- * open by something other than its own `close()`; any other string is whatever a caller passes
- * to `close()` directly.
- * `'api'` covers `close()` with no argument, `hide()`, and `open = false`.
- */
+/** Reason a lightbox was dismissed, forwarded as `lr-close-request` and `lr-close` detail. */
 export type LyraLightboxCloseReason =
   | 'escape'
   | 'backdrop'
@@ -101,7 +71,7 @@ export type LyraLightboxCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** The close affordance, or the lightbox host for `close()`/`hide()` and when removal closes an open instance. */
+/** The close affordance, or the lightbox host for `close()`/`hide()` and unmount dismissal. */
 export interface LyraLightboxHideDetail {
   source: Element;
 }
@@ -111,8 +81,7 @@ export interface LyraLightboxCloseDetail {
   reason: LyraLightboxCloseReason;
 }
 
-/** Detail of `lr-item-change`: the new and previous position, with the matching `<lr-lightbox-item>`
- *  elements when the lightbox is showing slotted items (`null` for `images`/`imageSource` data). */
+/** Detail of `lr-item-change`: new and previous positions plus matching `<lr-lightbox-item>` elements (`null` in data mode). */
 export interface LyraLightboxItemChangeDetail {
   index: number;
   previousIndex: number;
@@ -120,36 +89,8 @@ export interface LyraLightboxItemChangeDetail {
   previousItem: LyraLightboxItem | null;
 }
 
-/** The viewer's record for one slotted item. */
-interface LightboxItemRecord {
-  readonly element: LyraLightboxItem;
-  /** `custom` items show a copy of their `<template>` instead of an image or video. */
-  readonly type: 'image' | 'video' | 'custom';
-  readonly template?: HTMLTemplateElement;
-  readonly thumbnail: string;
-  readonly width?: number;
-  readonly height?: number;
-}
-
-/** Sets an item's viewer-owned custom state; an element that has not upgraded yet is skipped. */
-function setItemViewerState(item: LyraLightboxItem, name: 'active' | 'morphing', present: boolean): void {
-  (item as Partial<LyraLightboxItem>).setViewerState?.(name, present);
-}
-
-const SWIPE_DISTANCE = 50;
-const SWIPE_SLOP = 10;
-/** Share of the drag distance the slide follows when there is no item in that direction. */
-const SWIPE_EDGE_RESISTANCE = 0.3;
-/** The light-DOM slot name of the copied custom slide content. */
-const CUSTOM_SLIDE_SLOT = 'slide-content';
-const CUSTOM_SLIDE_ATTRIBUTE = 'data-lightbox-slide';
-/** Pointer targets that own their own drag or tap, so a swipe never starts on them. */
-const SWIPE_EXEMPT = 'slot[name="stage-overlay"], video, button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"])';
 const MAX_THUMBNAILS = 200;
 const LIGHTBOX_FIT = literalSetConverter<LyraImageFit>(['contain', 'width', 'actual'], 'actual');
-/** The documented opening and closing duration properties the surface animations read. */
-const SHOW_DURATION_PROPERTY = '--show-duration';
-const HIDE_DURATION_PROPERTY = '--hide-duration';
 
 export interface LyraLightboxEventMap {
   'lr-show': CustomEvent<null>;
@@ -531,7 +472,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
    * preserves the current natural-size behavior; `contain` fits the complete image inside the
    * available stage and `width` fills its inline size. Fit recalculates from layout when the
    * stage allocation changes. Explicit user zoom remains in effect until navigation or a reset. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: LIGHTBOX_FIT })
   get fit(): LyraImageFit {
     return this._fit;
   }
@@ -572,15 +513,22 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private renderedRecord?: LightboxItemRecord;
   private lastShownSrc = '';
   private firstUpdateDone = false;
-  private swipe?: { id: number; x: number; y: number; dx: number; dragging: boolean };
-  private transitionAnimations: Animation[] = [];
-  private morphGeneration = 0;
-  private morphingItem?: LyraLightboxItem;
   private lastItemSignature = '';
+  private readonly motion = new LightboxMotionController(this, {
+    getDirection: () => this.effectiveDirection,
+    getImageCount: () => this.imageCount(),
+    getZoomLevel: () => this.zoomLevel,
+    hasNeighbor: (forward) => this.hasNeighbor(forward),
+    navigate: (forward) => {
+      if (forward) this.next();
+      else this.previous();
+      return this.pendingIndexChange !== undefined;
+    },
+  });
 
   /** The slotted `<lr-lightbox-item>` elements in document order, including those without usable media. */
   get items(): LyraLightboxItem[] {
-    return this.collectItems();
+    return collectLightboxItems(this);
   }
 
   /** The current slotted item, or `undefined` in data mode. Useful for download/share buttons in `actions`. */
@@ -594,13 +542,6 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   private get activeImages(): readonly LyraLightboxImage[] {
     return this.itemMode ? this.itemImages : this._images;
-  }
-
-  private collectItems(): LyraLightboxItem[] {
-    const own = tag('lightbox');
-    return Array.from(this.querySelectorAll<LyraLightboxItem>(tag('lightbox-item'))).filter(
-      (element) => element.closest(own) === this && !element.closest(`[${CUSTOM_SLIDE_ATTRIBUTE}]`),
-    );
   }
 
   /** @internal Called by a child item whenever its media-describing state changes, and when it
@@ -627,51 +568,20 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.activeItem = element;
   }
 
-  /** Skips mutations made only by the shown custom slide: its copy is never an item source, and
-   *  content in it may change constantly (a player, a live chart). */
+  /** Skips mutations made only by the shown custom slide: its copy is never an item source. */
   private onItemMutations = (records: MutationRecord[]): void => {
-    const slide = `[${CUSTOM_SLIDE_ATTRIBUTE}]`;
-    const ownsSlide = (record: MutationRecord): boolean => {
-      if (isElement(record.target) && record.target.closest(slide)) return true;
-      const nodes = [...record.addedNodes, ...record.removedNodes];
-      return nodes.length > 0 && nodes.every((node) => isElement(node) && node.hasAttribute(CUSTOM_SLIDE_ATTRIBUTE));
-    };
-    if (!records.every(ownsSlide)) this.syncItems();
+    if (!isCustomSlideMutation(records)) this.syncItems();
   };
 
   private syncItems(): void {
-    const records: LightboxItemRecord[] = [];
-    const images: LyraLightboxImage[] = [];
-    for (const element of this.collectItems()) {
-      const raw = element as Partial<LyraLightboxItem> & Element;
-      const src = raw.mediaSrc ?? safeMediaSrcFor(this, element.getAttribute('src')) ?? '';
-      const template = raw.slideTemplate ?? element.querySelector<HTMLTemplateElement>(':scope > template') ?? undefined;
-      if (!src && !template) continue;
-      const type = template ? 'custom' : (raw.type ?? element.getAttribute('type')) === 'video' ? 'video' : 'image';
-      const alt = raw.resolvedAlt ?? element.getAttribute('alt') ?? '';
-      const caption = raw.captionText ?? element.getAttribute('caption') ?? '';
-      const width = Number(raw.width ?? element.getAttribute('width'));
-      const height = Number(raw.height ?? element.getAttribute('height'));
-      records.push({
-        element: element as LyraLightboxItem,
-        type,
-        ...(template ? { template } : {}),
-        thumbnail: raw.thumbnailSrc ?? safeMediaSrcFor(this, element.getAttribute('thumbnail')) ?? '',
-        ...(Number.isFinite(width) && width > 0 ? { width } : {}),
-        ...(Number.isFinite(height) && height > 0 ? { height } : {}),
-      });
-      images.push(Object.freeze({ src, alt, ...(caption ? { caption } : {}) }));
-    }
-    const signature = records
-      .map((record, i) => `${i}\u0000${images[i]!.src}\u0000${images[i]!.alt}\u0000${images[i]!.caption ?? ''}\u0000${record.type}\u0000${record.thumbnail}\u0000${record.width ?? ''}x${record.height ?? ''}`)
-      .join('\u0001');
+    const { records, images, signature } = scanLightboxItems(this);
     const sameElements =
       records.length === this.itemRecords.length &&
       records.every((record, i) => record.element === this.itemRecords[i]!.element && record.template === this.itemRecords[i]!.template);
     if (signature === this.lastItemSignature && sameElements) return;
     this.lastItemSignature = signature;
-    this.itemRecords = Object.freeze(records);
-    this.itemImages = images.length ? Object.freeze(images) : EMPTY_LIGHTBOX_IMAGES;
+    this.itemRecords = records;
+    this.itemImages = images;
     this.itemsVersion++;
   }
 
@@ -721,93 +631,6 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     for (const video of this.renderRoot.querySelectorAll('video')) video.pause();
   }
 
-  private onSwipeStart = (event: PointerEvent): void => {
-    if (event.defaultPrevented || event.pointerType === 'mouse' || !event.isPrimary || this.imageCount() < 2) return;
-    if (this.zoomLevel > 1) return;
-    if ((event.composedPath() as Node[]).some((node) => isElement(node) && node.matches(SWIPE_EXEMPT))) return;
-    this.releaseDrag(false);
-    this.swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dragging: false };
-  };
-
-  /** Moves the slide with the pointer once the gesture is clearly horizontal. Under reduced motion
-   *  the slide stays put and only the release decides. */
-  private onSwipeMove = (event: PointerEvent): void => {
-    const swipe = this.swipe;
-    if (!swipe || swipe.id !== event.pointerId) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe.dx = dx;
-    if (!swipe.dragging) {
-      if (Math.abs(dx) < SWIPE_SLOP || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-      swipe.dragging = true;
-      // Only once the drag is clearly a swipe, so a tap on nested content keeps its own target. A
-      // pen without implicit capture still delivers its release when it leaves the stage.
-      capturePointer(event.currentTarget as Element, event.pointerId);
-    }
-    if (prefersReducedMotion(this)) return;
-    const slide = this.slideElement();
-    if (!slide) return;
-    for (const animation of slide.getAnimations()) animation.cancel();
-    const offset = this.hasNeighbor(this.swipeIsForward(dx)) ? dx : dx * SWIPE_EDGE_RESISTANCE;
-    slide.style.transform = `translateX(${offset}px)`;
-    slide.toggleAttribute('data-dragging', true);
-  };
-
-  private onSwipeEnd = (event: PointerEvent): void => {
-    const swipe = this.swipe;
-    if (!swipe || swipe.id !== event.pointerId) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    const forward = this.swipeIsForward(dx);
-    const navigates =
-      Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) >= Math.abs(dy) * 1.2 && this.hasNeighbor(forward);
-    if (!navigates) {
-      this.releaseDrag(true);
-      return;
-    }
-    // The incoming slide continues from where the dragged one was let go.
-    this.swipeRelease = swipe.dragging && !prefersReducedMotion(this) ? dx : 0;
-    this.releaseDrag(false);
-    if (forward) this.next();
-    else this.previous();
-    if (this.pendingIndexChange === undefined) this.swipeRelease = 0;
-  };
-
-  private onSwipeCancel = (event: PointerEvent): void => {
-    if (this.swipe?.id === event.pointerId) this.releaseDrag(true);
-  };
-
-  /** The stage losing its own capture ends the drag; a descendant handing its implicit touch
-   *  capture over to the stage does not. */
-  private onSwipeLostCapture = (event: PointerEvent): void => {
-    if (event.target === event.currentTarget) this.onSwipeCancel(event);
-  };
-
-  /** Ends the current gesture; `settle` animates a dragged slide back into place. */
-  private releaseDrag(settle: boolean): void {
-    const swipe = this.swipe;
-    this.swipe = undefined;
-    const stage = swipe && this.hasUpdated ? this.renderRoot.querySelector('[part~="stage"]') : null;
-    if (stage && swipe) releasePointer(stage, swipe.id);
-    const slide = this.slideElement();
-    if (!slide || !slide.hasAttribute('data-dragging')) return;
-    const from = slide.style.transform;
-    slide.style.removeProperty('transform');
-    slide.removeAttribute('data-dragging');
-    if (!settle || !swipe?.dragging || !from) return;
-    const animation = animateRegistered(this, slide, 'lightbox.slide.return', this.effectiveDirection, {
-      keyframes: [{ transform: from }, { transform: 'translateX(0)' }],
-      durationProperties: ['--lr-lightbox-panel-duration', '--lr-duration-base'],
-      easingProperties: ['--lr-easing-standard'],
-    });
-    if (animation) void animation.finished.catch(() => undefined);
-  }
-
-  /** Whether a horizontal movement of `dx` pixels points toward the next item. */
-  private swipeIsForward(dx: number): boolean {
-    return this.effectiveDirection === 'rtl' ? dx > 0 : dx < 0;
-  }
-
   private hasNeighbor(forward: boolean): boolean {
     const count = this.imageCount();
     if (count < 2) return false;
@@ -816,12 +639,6 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     return forward ? current < count - 1 : current > 0;
   }
 
-  private slideElement(): HTMLElement | null {
-    return this.hasUpdated ? this.renderRoot.querySelector<HTMLElement>('[part="slide"]') : null;
-  }
-
-  /** Pixel offset of a slide released mid-drag, consumed by the next slide animation. */
-  private swipeRelease = 0;
   @state() private liveText = '';
 
   @query(tag('pan-zoom')) private frameEl?: LyraPanZoom;
@@ -913,16 +730,13 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.syncOpenAttribute();
       return;
     }
-    this.cancelTransitionAnimations();
+    this.motion.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     this.applyOpenState(true);
     const generation = ++this.transitionGeneration;
     await this.updateComplete;
-    // `updated()` started the enter animation for this render; `lr-after-show` waits for it, as on
-    // the other overlays. A close or reopen in the meantime cancels it and bumps the generation,
-    // so an interrupted open never reports that it finished.
     if (generation !== this.transitionGeneration || !this._open) return;
-    await this.settleAnimations();
+    await this.motion.settleAnimations();
     if (generation === this.transitionGeneration && this._open) this.emit('lr-after-show', null);
   }
 
@@ -933,9 +747,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   /**
    * Close the lightbox and return focus to whatever had it before the lightbox opened. `reason`
-   * is forwarded as the `lr-close-request` and `lr-close` detail -- built-in triggers pass `'escape'`/
-   * `'backdrop'`/`'close-button'`; a consumer's own close affordance (e.g. an `actions`-slotted
-   * button) should call this directly with its own reason string.
+   * is forwarded as the `lr-close-request` and `lr-close` detail.
    */
   async close(reason: LyraLightboxCloseReason = 'api'): Promise<void> {
     return this.closeFrom(reason, this);
@@ -959,7 +771,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       return;
     }
     this.openRequest.finish();
-    this.cancelTransitionAnimations();
+    this.motion.cancelTransitionAnimations();
     if (this.isConnected) this.setAttribute('data-closing', '');
     this.pauseVideos();
     this.applyOpenState(false);
@@ -970,10 +782,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       if (this._open) this.removeAttribute('data-closing');
       return;
     }
-    // `data-closing` keeps the fading surface painted while the exit animation runs; `lr-after-hide`
-    // (and this promise) wait for it to finish, as on the other overlays. A reopen in the meantime
-    // cancels the exit and bumps the generation, so the interrupted close reports nothing more.
-    await this.playExit();
+    if (this.isConnected && !this.nativeModal.requested) {
+      await this.motion.playExit(this.renderedRecord?.element ?? this.currentItem);
+    }
     if (generation !== this.transitionGeneration || this._open) return;
     this.finishClosePresentation();
     this.removeAttribute('data-closing');
@@ -981,81 +792,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.emit('lr-after-hide', null);
   }
 
-  private cancelTransitionAnimations(): void {
-    for (const animation of this.transitionAnimations) animation.cancel();
-    this.transitionAnimations = [];
-  }
-
-  private async settleAnimations(): Promise<void> {
-    const running = this.transitionAnimations;
-    await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)));
-    if (this.transitionAnimations === running) this.transitionAnimations = [];
-  }
-
-  private surfaceSpec(showing: boolean, panel: boolean): RegisteredAnimationSpec {
-    const offset = 'translateY(calc(-1 * var(--lr-size-0-5rem)))';
-    const keyframes: Keyframe[] = panel
-      ? showing
-        ? [{ opacity: 0, transform: offset }, { opacity: 1, transform: 'translateY(0)' }]
-        : [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: offset }]
-      : showing
-        ? [{ opacity: 0 }, { opacity: 1 }]
-        : [{ opacity: 1 }, { opacity: 0 }];
-    return {
-      keyframes,
-      durationProperties: [showing ? SHOW_DURATION_PROPERTY : HIDE_DURATION_PROPERTY, '--lr-lightbox-panel-duration', '--lr-duration-base'],
-      easingProperties: ['--lr-easing-standard'],
-    };
-  }
-
-  private startSurfaceAnimations(showing: boolean): Animation[] {
-    const panel = this.renderRoot.querySelector<HTMLElement>('[part~="panel"]');
-    const backdrop = this.renderRoot.querySelector<HTMLElement>('[part="backdrop"]');
-    const direction = this.effectiveDirection;
-    return [
-      panel && animateRegistered(this, panel, showing ? 'lightbox.show' : 'lightbox.hide', direction, this.surfaceSpec(showing, true)),
-      backdrop && animateRegistered(this, backdrop, showing ? 'lightbox.overlay.show' : 'lightbox.overlay.hide', direction, this.surfaceSpec(showing, false)),
-    ].filter((animation): animation is Animation => animation !== undefined && animation !== null);
-  }
-
-  private async playExit(): Promise<void> {
-    if (!this.isConnected || this.nativeModal.requested) return;
-    this.cancelTransitionAnimations();
-    this.transitionAnimations = this.startSurfaceAnimations(false);
-    this.markMorphing(this.renderedRecord?.element ?? this.currentItem, this.transitionAnimations);
-    await this.settleAnimations();
-  }
-
-  private animateSlide(forward: boolean): void {
-    const slide = this.renderRoot.querySelector<HTMLElement>('[part="slide"]');
-    if (!slide) return;
-    const gap = 'var(--slide-gap, var(--lr-lightbox-slide-gap, var(--lr-space-l)))';
-    const from = (sign: number): string => `translateX(calc(${sign} * (100% + ${gap})))`;
-    const spec = (sign: number): RegisteredAnimationSpec => ({
-      keyframes: [{ opacity: 0, transform: from(sign) }, { opacity: 1, transform: 'translateX(0)' }],
-      rtlKeyframes: [{ opacity: 0, transform: from(-sign) }, { opacity: 1, transform: 'translateX(0)' }],
-      durationProperties: ['--lr-lightbox-panel-duration', '--lr-duration-base'],
-      easingProperties: ['--lr-easing-standard'],
-    });
-    const sign = forward ? 1 : -1;
-    const release = this.swipeRelease;
-    this.swipeRelease = 0;
-    let motion = spec(sign);
-    if (release) {
-      // A released drag: start the incoming slide beside the point where the dragged one was let
-      // go. Pointer offsets are physical, so both directions use the same keyframes.
-      const physical = this.effectiveDirection === 'rtl' ? -sign : sign;
-      const keyframes: Keyframe[] = [
-        { opacity: 0, transform: `translateX(calc(${physical} * (100% + ${gap}) + ${release}px))` },
-        { opacity: 1, transform: 'translateX(0)' },
-      ];
-      motion = { ...motion, keyframes, rtlKeyframes: keyframes };
-    }
-    const animation = animateRegistered(this, slide, forward ? 'lightbox.slide.next' : 'lightbox.slide.previous', this.effectiveDirection, motion);
-    if (animation) void animation.finished.catch(() => undefined);
-  }
-
-  private customSlide?: { readonly record: LightboxItemRecord; readonly element: HTMLElement };
+  private customSlide?: CustomSlideHandle;
 
   /** Keeps the copied `<template>` content in step with the shown custom item: created when that
    *  slide is shown, kept through the close motion, removed on any other slide or once closed. */
@@ -1063,41 +800,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const showing = this.isConnected && (this.open || this.hasAttribute('data-closing'));
     const record = showing && this.itemMode ? this.itemRecords[this.currentIndex()] : undefined;
     const wanted = record?.type === 'custom' && record.template ? record : undefined;
-    if (this.customSlide && this.customSlide.record.template === wanted?.template && this.customSlide.record.element === wanted?.element) return;
-    this.removeCustomSlide();
-    if (!wanted?.template) return;
-    const doc = this.ownerDocument;
-    const element = doc.createElement('div');
-    element.slot = CUSTOM_SLIDE_SLOT;
-    element.setAttribute(CUSTOM_SLIDE_ATTRIBUTE, '');
-    if (wanted.width && wanted.height) {
-      element.setAttribute('data-ratio', '');
-      element.style.setProperty('--_lr-lightbox-slide-ratio', String(wanted.width / wanted.height));
-    }
-    element.append(doc.importNode(wanted.template.content, true));
-    this.customSlide = { record: wanted, element };
-    this.append(element);
+    this.customSlide = syncCustomSlideElement(this, this.customSlide, wanted);
   }
 
   private removeCustomSlide(): void {
-    const current = this.customSlide;
+    this.customSlide?.element.remove();
     this.customSlide = undefined;
-    current?.element.remove();
-  }
-
-  /** Publishes the item's `morphing` state while the open or close motion runs, then clears it. */
-  private markMorphing(item: LyraLightboxItem | undefined, animations: readonly Animation[]): void {
-    const generation = ++this.morphGeneration;
-    if (this.morphingItem) setItemViewerState(this.morphingItem, 'morphing', false);
-    this.morphingItem = undefined;
-    if (!item || animations.length === 0) return;
-    this.morphingItem = item;
-    setItemViewerState(item, 'morphing', true);
-    void Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(() => {
-      if (generation !== this.morphGeneration) return;
-      setItemViewerState(item, 'morphing', false);
-      this.morphingItem = undefined;
-    });
   }
 
   private applyOpenState(next: boolean): void {
@@ -1149,7 +857,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.toggleAttribute('data-items', this.itemMode);
     if (changed.has('index') || changed.has('open')) this.pauseVideos();
     // A programmatic change or a close mid-drag drops the gesture; the slide snaps into place.
-    if ((changed.has('index') || changed.has('open') || changed.has('zoomLevel')) && this.swipe) this.releaseDrag(false);
+    if ((changed.has('index') || changed.has('open') || changed.has('zoomLevel')) && this.motion.isSwiping) {
+      this.motion.releaseDrag(false);
+    }
     // Clamping the frame to one zoom level emits no zoom change, so turning zoom off or closing resets it here.
     const zoomTurnedOff = (changed.has('withoutZoom') && this.withoutZoom) || !this.open;
     if ((changed.has('index') || changed.has('imageSource') || changed.has('itemsVersion') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
@@ -1290,13 +1000,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (this.open && this.firstUpdateDone && changed.has('index') && this.renderedIndex !== current) {
       // Logical direction: animateSlide mirrors it under RTL itself.
       const direction = this.slideDirection?.intent === this.navigationIntent ? this.slideDirection.forward : undefined;
-      this.animateSlide(direction ?? current > this.renderedIndex);
+      this.motion.animateSlide(direction ?? current > this.renderedIndex);
     }
     this.slideDirection = undefined;
     if (changed.has('open') && this.open && this.firstUpdateDone) {
-      this.cancelTransitionAnimations();
-      this.transitionAnimations = this.startSurfaceAnimations(true);
-      this.markMorphing(record?.element, this.transitionAnimations);
+      this.motion.startEnter(record?.element);
     }
     this.syncActiveItem();
     setCustomState(this.lightboxInternals, 'open', this.open);
@@ -1315,7 +1023,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.renderedIndex = current;
     this.renderedRecord = record;
     this.firstUpdateDone = true;
-    this.swipeRelease = 0;
+    this.motion.clearReleaseOffset();
     this.syncCustomSlide();
   }
 
@@ -1374,12 +1082,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.removeEventListener('click', this.onHostClick);
     this.itemObserver?.disconnect();
     this.itemObserver = undefined;
-    this.releaseDrag(false);
+    this.motion.releaseDrag(false);
     this.removeCustomSlide();
     // A close whose exit animation is still running ends here: the detached host reports no
     // `lr-after-hide` for a transition it is no longer part of.
     if (!this.open) this.transitionGeneration++;
-    this.cancelTransitionAnimations();
+    this.motion.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     super.disconnectedCallback();
     this.modalSurface.disconnect();
@@ -1590,11 +1298,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
           <div
             part="stage scroll-container"
             aria-busy=${sourceState === 'loading' ? 'true' : 'false'}
-            @pointerdown=${this.onSwipeStart}
-            @pointermove=${this.onSwipeMove}
-            @pointerup=${this.onSwipeEnd}
-            @pointercancel=${this.onSwipeCancel}
-            @lostpointercapture=${this.onSwipeLostCapture}
+            @pointerdown=${this.motion.onSwipeStart}
+            @pointermove=${this.motion.onSwipeMove}
+            @pointerup=${this.motion.onSwipeEnd}
+            @pointercancel=${this.motion.onSwipeCancel}
+            @lostpointercapture=${this.motion.onSwipeLostCapture}
           >
             ${sourceState === 'loading' ? html`<p part="source-loading">${this.localize('loading')}</p>` : nothing}
             ${sourceState === 'error' ? html`<div part="source-error">${this.localize('imageViewerFailedToLoad')}<button part="source-retry" type="button" @click=${() => this.sourceController.retry(this.currentIndex())}>${this.localize('retry')}</button></div>` : nothing}

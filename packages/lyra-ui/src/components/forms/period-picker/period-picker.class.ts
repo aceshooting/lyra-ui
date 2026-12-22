@@ -148,6 +148,7 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * @csspart label - The period text inside the trigger.
  * @csspart caret - The disclosure chevron inside the trigger.
  * @cssprop [--lr-period-picker-popup-max-inline-size=var(--lr-size-36rem)] - Maximum dialog width within the available viewport.
+ * @cssprop [--lr-period-picker-panel-min-inline-size=var(--lr-size-20rem)] - Preferred minimum inline size of the calendar panel before stacking below the granularity list.
  * @csspart popup - The positioned dialog.
  * @csspart granularities - The granularity list on the dialog's start side.
  * @csspart granularity - One granularity button.
@@ -165,6 +166,7 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  *   granularity.
  * @cssprop [--lr-period-picker-trigger-min-inline-size=var(--lr-size-8rem)] - Minimum inline size of
  *   the trigger in a roomy allocation; narrow containers shrink it.
+ * @cssprop [--lr-period-picker-trigger-gap=var(--lr-space-xs)] - Gap between the period label and caret inside the trigger.
  * @cssprop [--lr-period-picker-trigger-font-size=inherit] - Font size of the trigger.
  * @cssprop [--lr-period-picker-trigger-font-weight=var(--lr-font-weight-semibold)] - Font weight of
  *   the trigger.

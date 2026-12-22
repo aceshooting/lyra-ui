@@ -23,9 +23,82 @@ import {
   safeText,
   normalizePinSide,
   normalizedGroupBy,
+  type DataDisplayRow,
   type DisplayItem,
 } from './data-grid-support.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
+
+const OCCURRENCE_KEY_PREFIX = 'row-occurrence-';
+
+function formatOccurrenceKey(id: number): string {
+  return `${OCCURRENCE_KEY_PREFIX}${id}`;
+}
+
+function parseOccurrenceKey(key: DataGridKey): number | undefined {
+  if (typeof key !== 'string' || !key.startsWith(OCCURRENCE_KEY_PREFIX)) return undefined;
+  const raw = key.slice(OCCURRENCE_KEY_PREFIX.length);
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 && String(id) === raw ? id : undefined;
+}
+
+/** Lazily formats occurrence-based row keys on read so unkeyed 10k-row grids avoid eager string allocations. */
+class OccurrenceDisplayRow<Row> implements DataDisplayRow<Row> {
+  kind = 'row' as const;
+  #cachedKey?: string;
+  constructor(
+    public row: Row,
+    private readonly occurrence: number,
+    public depth: number,
+  ) {}
+  get key(): DataGridKey {
+    return (this.#cachedKey ??= formatOccurrenceKey(this.occurrence));
+  }
+}
+
+/** O(1) ReadonlyMap view over integer occurrence IDs without allocating string keys upfront. */
+class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
+  constructor(private readonly byId: ReadonlyMap<number, Row>) {}
+
+  get size(): number {
+    return this.byId.size;
+  }
+
+  get(key: DataGridKey): Row | undefined {
+    const id = parseOccurrenceKey(key);
+    return id === undefined ? undefined : this.byId.get(id);
+  }
+
+  has(key: DataGridKey): boolean {
+    const id = parseOccurrenceKey(key);
+    return id !== undefined && this.byId.has(id);
+  }
+
+  forEach(callbackfn: (value: Row, key: DataGridKey, map: ReadonlyMap<DataGridKey, Row>) => void, thisArg?: unknown): void {
+    for (const [id, row] of this.byId) {
+      callbackfn.call(thisArg, row, formatOccurrenceKey(id), this);
+    }
+  }
+
+  *entries(): MapIterator<[DataGridKey, Row]> {
+    for (const [id, row] of this.byId) {
+      yield [formatOccurrenceKey(id), row];
+    }
+  }
+
+  *keys(): MapIterator<DataGridKey> {
+    for (const id of this.byId.keys()) {
+      yield formatOccurrenceKey(id);
+    }
+  }
+
+  values(): MapIterator<Row> {
+    return this.byId.values();
+  }
+
+  [Symbol.iterator](): MapIterator<[DataGridKey, Row]> {
+    return this.entries();
+  }
+}
 
 interface SourceProjection<Row> {
   readonly rows: readonly Row[];
@@ -63,8 +136,12 @@ export interface GridHost<Row> extends LyraElement<LyraDataGridEventMap<Row>> {
   readonly total: number;
   readonly unknownTotal: boolean;
   readonly pageCount: number;
-  readonly pageSize: number;
+  pageSize: number;
+  readonly pageSizeOptions: readonly number[];
   readonly paginate: boolean;
+  readonly paginationWithSummary: boolean;
+  readonly paginationFormat: string;
+  readonly hasNext: boolean;
   readonly autoCorrect: string;
   readonly pinnable: boolean;
   readonly reorderable: boolean;
@@ -111,8 +188,8 @@ export interface GridServices<Row> {
 }
 
 export interface GridColumnState {
-  readonly visibility: Map<string, boolean>;
-  readonly pinning: Map<string, DataGridPinSide>;
+  visibility: Map<string, boolean>;
+  pinning: Map<string, DataGridPinSide>;
   widths: Map<string, number>;
   filterId: string | null;
   menuId: string | null;
@@ -147,8 +224,17 @@ export class DataGridProjection<Row> {
     private readonly settings: GridColumnState,
   ) {}
 
-  readonly #rowOccurrenceIds = new WeakMap<object, string>();
+  readonly #rowOccurrenceIds = new WeakMap<object, number>();
   #nextRowOccurrenceId = 1;
+
+  #rowOccurrenceId(row: object): number {
+    const current = this.#rowOccurrenceIds.get(row);
+    if (current !== undefined) return current;
+    const identity = this.#nextRowOccurrenceId;
+    this.#nextRowOccurrenceId += 1;
+    this.#rowOccurrenceIds.set(row, identity);
+    return identity;
+  }
 
   dataAdmissionTruncated = false;
 
@@ -212,7 +298,9 @@ export class DataGridProjection<Row> {
   #computeSourceProjection(): SourceProjection<Row> {
     const result: Row[] = [];
     const visited = new Set<unknown>();
-    const byKey = new Map<DataGridKey, Row>();
+    const hasRowKey = Boolean(this.host.rowKey);
+    const byKey = hasRowKey ? new Map<DataGridKey, Row>() : undefined;
+    const byOccurrence = hasRowKey ? undefined : new Map<number, Row>();
     // Only descendants use the stack. This keeps depth-first pre-order without per-row traversal
     // records for flat data.
     const roots = this.host.data;
@@ -231,9 +319,15 @@ export class DataGridProjection<Row> {
       if ((typeof row !== 'object' || row === null) && typeof row !== 'function') continue;
       if (visited.has(row)) continue;
       visited.add(row);
-      const rowKey = this.rowIdentity(row);
-      if (rowKey === undefined || byKey.has(rowKey)) continue;
-      byKey.set(rowKey, row);
+      if (byKey) {
+        const rowKey = this.rowIdentity(row);
+        if (rowKey === undefined || byKey.has(rowKey)) continue;
+        byKey.set(rowKey, row);
+      } else {
+        const occurrence = this.#rowOccurrenceId(row as object);
+        if (byOccurrence!.has(occurrence)) continue;
+        byOccurrence!.set(occurrence, row);
+      }
       result.push(row);
       if (!childCache) continue;
       const children = this.childrenFor(row, childCache);
@@ -247,7 +341,11 @@ export class DataGridProjection<Row> {
       }
     }
     if (stack.length > 0 || rootIndex < roots.length) truncated = true;
-    return { rows: Object.freeze(result), byKey, truncated };
+    return {
+      rows: Object.freeze(result),
+      byKey: byKey ?? new OccurrenceKeyMap(byOccurrence!),
+      truncated,
+    };
   }
 
   get allSourceRows(): readonly Row[] {
@@ -444,13 +542,7 @@ export class DataGridProjection<Row> {
             : pathValue(row, this.host.rowKey);
         return isKey(candidate) ? candidate : undefined;
       }
-      const object = row as object;
-      const current = this.#rowOccurrenceIds.get(object);
-      if (current) return current;
-      const identity = `row-occurrence-${this.#nextRowOccurrenceId}`;
-      this.#nextRowOccurrenceId += 1;
-      this.#rowOccurrenceIds.set(object, identity);
-      return identity;
+      return formatOccurrenceKey(this.#rowOccurrenceId(row as object));
     } catch {
       return undefined;
     }
@@ -632,6 +724,7 @@ export class DataGridProjection<Row> {
       return result;
     }
     const { byKey } = this.sourceProjection();
+    const hasRowKey = Boolean(this.host.rowKey);
     const visited = new Set<unknown>();
     // Page rows are read in order; only expanded descendants use the stack (same pre-order).
     const roots = this.pageRows;
@@ -645,9 +738,11 @@ export class DataGridProjection<Row> {
       const depth = nested?.depth ?? 0;
       if (visited.has(row)) continue;
       visited.add(row);
-      const key = this.keyForRow(row);
-      result.push({ kind: 'row', row, key, depth });
-      if (!expandedKeys.length || depth >= DATA_GRID_TREE_DEPTH_LIMIT || !arrayHasKey(expandedKeys, key)) continue;
+      const item: DataDisplayRow<Row> = hasRowKey
+        ? { kind: 'row', row, key: this.keyForRow(row), depth }
+        : new OccurrenceDisplayRow(row, this.#rowOccurrenceId(row as object), depth);
+      result.push(item);
+      if (!expandedKeys.length || depth >= DATA_GRID_TREE_DEPTH_LIMIT || !arrayHasKey(expandedKeys, item.key)) continue;
       const children = this.#processedChildrenFor(row, byKey);
       for (let index = children.length - 1; index >= 0; index -= 1) {
         stack.push({ row: children[index]!, depth: depth + 1 });
@@ -689,8 +784,13 @@ export class DataGridProjection<Row> {
     depth: number,
     items: DisplayItem<Row>[]
   ): void {
+    const hasRowKey = Boolean(this.host.rowKey);
     for (const row of rows) {
-      items.push({ kind: 'row', row, key: this.keyForRow(row), depth });
+      items.push(
+        hasRowKey
+          ? { kind: 'row', row, key: this.keyForRow(row), depth }
+          : new OccurrenceDisplayRow(row, this.#rowOccurrenceId(row as object), depth),
+      );
     }
   }
 

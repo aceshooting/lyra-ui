@@ -1,16 +1,7 @@
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import {
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-  getOwnDataDescriptor,
-  readOwnArrayLength,
-  readOwnDataValue,
-} from '../../../internal/data-descriptors.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
-import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -20,18 +11,76 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraCombobox } from '../../forms/combobox/combobox.class.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraDateInput } from '../../forms/date-picker/date-input.class.js';
 import { styles } from './condition-builder.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
+import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import {
+  DEFAULT_MAX_DEPTH,
+  EMPTY_FIELDS,
+  EMPTY_VALUE,
+  MAX_ALLOWED_DEPTH,
+  MAX_CONDITIONS,
+  MAX_GROUPS,
+  appendConditionToTree,
+  appendGroupToTree,
+  countTreeConditions,
+  countTreeGroups,
+  defaultOperatorsForType,
+  findConditionParentGroupId,
+  findGroupDepth,
+  findGroupParentGroupId,
+  groupTreeExceedsDepth,
+  hasConditionById,
+  hasGroupById,
+  isMultiOperator,
+  isUnaryOperator,
+  normalizeConditionBuilderValue,
+  normalizeFields,
+  removeConditionFromTree,
+  removeGroupFromTree,
+  updateConditionInTree,
+  updateTreeCombinator,
+  walkTreeConditions,
+  type ConditionBuilderCombinator,
+  type ConditionBuilderCondition,
+  type ConditionBuilderField,
+  type ConditionBuilderFieldType,
+  type ConditionBuilderGroup,
+  type ConditionBuilderOperator,
+  type ConditionBuilderValidationIssue,
+  type ConditionBuilderValidationIssueCode,
+  type ConditionBuilderValue,
+} from './condition-builder-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextMeterUsedOfTotal, LYRA_DEFAULT_queryBuilderAddCondition, LYRA_DEFAULT_queryBuilderBooleanFalse, LYRA_DEFAULT_queryBuilderBooleanTrue, LYRA_DEFAULT_queryBuilderCombinatorAnd, LYRA_DEFAULT_queryBuilderCombinatorLabel, LYRA_DEFAULT_queryBuilderCombinatorOr, LYRA_DEFAULT_queryBuilderConditionAdded, LYRA_DEFAULT_queryBuilderConditionInvalid, LYRA_DEFAULT_queryBuilderConditionRemoved, LYRA_DEFAULT_queryBuilderEmpty, LYRA_DEFAULT_queryBuilderFieldLabel, LYRA_DEFAULT_queryBuilderFieldPlaceholder, LYRA_DEFAULT_queryBuilderLabel, LYRA_DEFAULT_queryBuilderNoFields, LYRA_DEFAULT_queryBuilderOperatorAfter, LYRA_DEFAULT_queryBuilderOperatorBefore, LYRA_DEFAULT_queryBuilderOperatorContains, LYRA_DEFAULT_queryBuilderOperatorEndsWith, LYRA_DEFAULT_queryBuilderOperatorEquals, LYRA_DEFAULT_queryBuilderOperatorGreaterThan, LYRA_DEFAULT_queryBuilderOperatorGreaterThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorIn, LYRA_DEFAULT_queryBuilderOperatorIsEmpty, LYRA_DEFAULT_queryBuilderOperatorIsNotEmpty, LYRA_DEFAULT_queryBuilderOperatorLabel, LYRA_DEFAULT_queryBuilderOperatorLessThan, LYRA_DEFAULT_queryBuilderOperatorLessThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorNotEquals, LYRA_DEFAULT_queryBuilderOperatorNotIn, LYRA_DEFAULT_queryBuilderOperatorOnOrAfter, LYRA_DEFAULT_queryBuilderOperatorOnOrBefore, LYRA_DEFAULT_queryBuilderOperatorPlaceholder, LYRA_DEFAULT_queryBuilderOperatorStartsWith, LYRA_DEFAULT_queryBuilderRemoveCondition, LYRA_DEFAULT_queryBuilderRowControlName, LYRA_DEFAULT_queryBuilderValueLabel, LYRA_DEFAULT_queryBuilderValuePlaceholder } from '../../../internal/default-strings/data.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export type {
+  ConditionBuilderCombinator,
+  ConditionBuilderCondition,
+  ConditionBuilderField,
+  ConditionBuilderFieldOption,
+  ConditionBuilderFieldType,
+  ConditionBuilderGroup,
+  ConditionBuilderOperator,
+  ConditionBuilderValidationIssue,
+  ConditionBuilderValidationIssueCode,
+  ConditionBuilderValue,
+} from './condition-builder-model.js';
+const GROUP_FALLBACK_STRINGS: Readonly<Record<string, string>> = Object.freeze({
+  queryBuilderAddGroup: 'Add group',
+  queryBuilderRemoveGroup: 'Remove group',
+  queryBuilderGroupLabel: 'Condition group',
+  queryBuilderGroupAdded: 'Group added',
+  queryBuilderGroupRemoved: 'Group removed',
+});
 
 /** `<lr-select>`'s `value` widened to `string | string[]` when it gained `multiple`. Every select
  *  this component renders is single-select, so narrow at the boundary rather than threading a
@@ -40,105 +89,9 @@ function selectValue(el: LyraSelect): string {
   return Array.isArray(el.value) ? (el.value[0] ?? '') : el.value;
 }
 
-/** The kind of value a `ConditionBuilderField` holds — drives which existing sibling control
- *  (`lr-input`/`lr-number-input`/`lr-select`/`lr-date-input`/`lr-combobox`) renders for a
- *  condition row's value cell, and which `ConditionBuilderOperator`s are offered by default. */
-export type ConditionBuilderFieldType = 'string' | 'number' | 'boolean' | 'date' | 'enum';
-
-/** A comparison a condition row can apply. `gt`/`gte`/`lt`/`lte` are shared by `number` and
- *  `date` fields (labelled "Greater than"/"After" etc. depending on the field's own `type`, see
- *  `operatorLabel()`) rather than duplicated as separate date-only tokens, so a host swapping a
- *  field's `type` between the two doesn't need to remap any already-selected operator. `in`/
- *  `notIn` only apply to `enum` fields (rendered as a multi-select `lr-combobox`); `isEmpty`/
- *  `isNotEmpty` are unary and render no value control at all. */
-export type ConditionBuilderOperator =
-  | 'eq'
-  | 'neq'
-  | 'gt'
-  | 'gte'
-  | 'lt'
-  | 'lte'
-  | 'contains'
-  | 'startsWith'
-  | 'endsWith'
-  | 'in'
-  | 'notIn'
-  | 'isEmpty'
-  | 'isNotEmpty';
-
-/** One selectable value for an `enum`-typed `ConditionBuilderField`. */
-export interface ConditionBuilderFieldOption {
-  readonly value: string;
-  readonly label?: string;
-}
-
-/** One field a host makes available for building conditions against. */
-export interface ConditionBuilderField {
-  /** Machine key, matched against a `ConditionBuilderCondition`'s own `field`. */
-  readonly name: string;
-  /** Visible label; falls back to `name` when omitted. */
-  readonly label?: string;
-  readonly type: ConditionBuilderFieldType;
-  /** Required (and only meaningful) for `type: 'enum'` — the choices offered for `eq`/`neq`
-   *  (single `lr-select`) and `in`/`notIn` (multi `lr-combobox`). */
-  readonly options?: readonly ConditionBuilderFieldOption[];
-  /** Overrides the default operator set for this field's `type` (see `defaultOperatorsForType()`).
-   *  Lets a host narrow (or reorder) the operators offered for a specific field, e.g. a
-   *  free-text field that should only ever offer `contains`. */
-  readonly operators?: readonly ConditionBuilderOperator[];
-  /** Forwarded to the rendered `lr-input` for a `string`-typed field's value cell. */
-  readonly placeholder?: string;
-  /** Inclusive lower constraint. A finite number is forwarded by `type: 'number'`; a bounded date
-   * string is forwarded by `type: 'date'`. Other field types ignore it. */
-  readonly min?: number | string;
-  /** Inclusive upper constraint, with the same number/date type-dependent forwarding as `min`. */
-  readonly max?: number | string;
-  /** Positive finite step forwarded to the numeric `lr-number-input`; ignored by every other field type. */
-  readonly step?: number;
-}
-
-/** A single field/operator/value row. `field`/`operator` are `''` until the user has picked
- *  one — an incomplete row is a normal, valid intermediate state, not an error. `value` is
- *  `undefined` for a unary operator (`isEmpty`/`isNotEmpty`), a `string[]` for `in`/`notIn`,
- *  and a `string | number | boolean` otherwise, matching the selected field's `type`. Those are
- *  the valid authored shapes; incompatible controlled payloads are retained and reported through
- *  `validationIssues` rather than silently rewritten. */
-export interface ConditionBuilderCondition {
-  readonly id: string;
-  readonly field: string;
-  readonly operator: ConditionBuilderOperator | '';
-  readonly value?: string | number | boolean | readonly string[];
-}
-
-export type ConditionBuilderCombinator = 'and' | 'or';
-
-/** The whole builder's plain-data state: a flat list of conditions combined with one top-level
- *  `combinator`. It can be persisted and restored without the component repairing operator/value
- *  disagreements; call `checkValidity()` before sending a restored model to a backend. This
- *  library's `lr-filter-bar` follows the same controlled-plain-object-`value` shape. */
-export interface ConditionBuilderValue {
-  readonly combinator: ConditionBuilderCombinator;
-  readonly conditions: readonly ConditionBuilderCondition[];
-}
-
-/** Why one controlled condition is inconsistent with the current field metadata. Controlled
- * values remain unchanged; these codes let a host decide whether and how to repair persisted data. */
-export type ConditionBuilderValidationIssueCode =
-  | 'field-unavailable'
-  | 'operator-not-allowed'
-  | 'operator-arity'
-  | 'value-type';
-
-/** One live validation result for a retained condition. At most one issue is reported per row,
- * ordered by field, operator, arity, then value type so repairing it reveals the next boundary. */
-export interface ConditionBuilderValidationIssue {
-  readonly conditionId: string;
-  readonly code: ConditionBuilderValidationIssueCode;
-}
-
 export interface LyraConditionBuilderEventMap {
   /** Fired whenever `value` changes as a result of user interaction (picking a field/operator,
-   *  editing a value, changing the combinator, or adding/removing a row) — never for a
+   *  editing a value, changing the combinator, or adding/removing a row or group) — never for a
    *  programmatic `value`/`fields` assignment. `detail.value` is the full current value. */
   'lr-input': CustomEvent<LyraEventDetailSnapshot<{ readonly value: ConditionBuilderValue }>>;
   /** Fired after a new condition row seeded with the first available field is appended, whether
@@ -146,184 +99,6 @@ export interface LyraConditionBuilderEventMap {
   'lr-add-condition': CustomEvent<LyraEventDetailSnapshot<{ readonly condition: ConditionBuilderCondition }>>;
   /** Fired after a condition row is removed. */
   'lr-remove-condition': CustomEvent<{ readonly conditionId: string }>;
-}
-
-
-const MAX_FIELDS = 200;
-const MAX_CONDITIONS = 200;
-const MAX_OPTIONS = 500;
-const MAX_TEXT = 256;
-
-const EMPTY_FIELDS: readonly ConditionBuilderField[] = Object.freeze([]);
-const EMPTY_OPTIONS: readonly ConditionBuilderFieldOption[] = Object.freeze([]);
-const EMPTY_VALUE: ConditionBuilderValue = Object.freeze({ combinator: 'and', conditions: Object.freeze([]) });
-
-const STRING_OPERATORS: readonly ConditionBuilderOperator[] = ['eq', 'neq', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'isNotEmpty'];
-const NUMBER_OPERATORS: readonly ConditionBuilderOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'isEmpty', 'isNotEmpty'];
-const BOOLEAN_OPERATORS: readonly ConditionBuilderOperator[] = ['eq', 'neq'];
-const DATE_OPERATORS: readonly ConditionBuilderOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'isEmpty', 'isNotEmpty'];
-const ENUM_OPERATORS: readonly ConditionBuilderOperator[] = ['eq', 'neq', 'in', 'notIn', 'isEmpty', 'isNotEmpty'];
-
-/** The built-in operator vocabulary for a field's `type`, before a per-field `operators`
- *  override is applied — see `ConditionBuilderField.operators`. */
-function defaultOperatorsForType(type: ConditionBuilderFieldType): readonly ConditionBuilderOperator[] {
-  switch (type) {
-    case 'string':
-      return STRING_OPERATORS;
-    case 'number':
-      return NUMBER_OPERATORS;
-    case 'boolean':
-      return BOOLEAN_OPERATORS;
-    case 'date':
-      return DATE_OPERATORS;
-    case 'enum':
-      return ENUM_OPERATORS;
-  }
-}
-
-function isUnaryOperator(op: ConditionBuilderOperator | ''): boolean {
-  return op === 'isEmpty' || op === 'isNotEmpty';
-}
-
-function isMultiOperator(op: ConditionBuilderOperator | ''): boolean {
-  return op === 'in' || op === 'notIn';
-}
-
-const FIELD_TYPES = new Set<ConditionBuilderFieldType>(['string', 'number', 'boolean', 'date', 'enum']);
-const OPERATORS = new Set<ConditionBuilderOperator>([
-  'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'startsWith', 'endsWith', 'in', 'notIn',
-  'isEmpty', 'isNotEmpty',
-]);
-
-function boundedString(value: unknown): string {
-  return boundedRecordString(value, MAX_TEXT);
-}
-
-function optionalFiniteNumber(value: unknown, positive = false): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-  const normalized = finiteNumber(value, 0);
-  return !positive || normalized > 0 ? normalized : undefined;
-}
-
-function normalizeOptions(value: unknown): readonly ConditionBuilderFieldOption[] {
-  if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
-  return normalizeLabeledOptions(value, MAX_OPTIONS, MAX_TEXT);
-}
-
-function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[] | undefined {
-  if (!isRuntimeArray(value)) return undefined;
-  const length = readOwnArrayLength(value);
-  if (length === undefined) return undefined;
-  const seen = new Set<ConditionBuilderOperator>();
-  const result: ConditionBuilderOperator[] = [];
-  const limit = Math.min(length, MAX_OPTIONS);
-  for (let index = 0; index < limit; index += 1) {
-    const descriptor = getOwnDataDescriptor(value, String(index));
-    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-    const entry = descriptor.value;
-    if (typeof entry !== 'string' || !OPERATORS.has(entry as ConditionBuilderOperator)) continue;
-    const operator = entry as ConditionBuilderOperator;
-    if (seen.has(operator)) continue;
-    seen.add(operator);
-    result.push(operator);
-  }
-  return result.length > 0 ? Object.freeze(result) : undefined;
-}
-
-function normalizeFields(value: unknown): readonly ConditionBuilderField[] {
-  if (!isRuntimeArray(value)) return EMPTY_FIELDS;
-  const length = readOwnArrayLength(value);
-  if (length === undefined) return EMPTY_FIELDS;
-  const names = new Set<string>();
-  const result: ConditionBuilderField[] = [];
-  const limit = Math.min(length, MAX_FIELDS);
-  for (let index = 0; index < limit; index += 1) {
-    const descriptor = getOwnDataDescriptor(value, String(index));
-    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-    const candidate = descriptor.value;
-    if (!isSafeNonArrayObject(candidate)) continue;
-    const name = boundedString(readOwnDataValue(candidate, 'name'));
-    const type = readOwnDataValue(candidate, 'type');
-    if (name.trim().length === 0 || names.has(name) || !FIELD_TYPES.has(type as ConditionBuilderFieldType)) continue;
-    names.add(name);
-    const label = boundedString(readOwnDataValue(candidate, 'label'));
-    const placeholder = boundedString(readOwnDataValue(candidate, 'placeholder'));
-    const options = normalizeOptions(readOwnDataValue(candidate, 'options'));
-    const operators = normalizeOperators(readOwnDataValue(candidate, 'operators'));
-    const min = type === 'number'
-      ? optionalFiniteNumber(readOwnDataValue(candidate, 'min'))
-      : type === 'date'
-        ? boundedString(readOwnDataValue(candidate, 'min')) || undefined
-        : undefined;
-    const max = type === 'number'
-      ? optionalFiniteNumber(readOwnDataValue(candidate, 'max'))
-      : type === 'date'
-        ? boundedString(readOwnDataValue(candidate, 'max')) || undefined
-        : undefined;
-    const step = type === 'number' ? optionalFiniteNumber(readOwnDataValue(candidate, 'step'), true) : undefined;
-    result.push(Object.freeze({
-      name,
-      type: type as ConditionBuilderFieldType,
-      ...(label ? { label } : {}),
-      ...(placeholder ? { placeholder } : {}),
-      ...(options.length > 0 ? { options } : {}),
-      ...(operators ? { operators } : {}),
-      ...(min !== undefined ? { min } : {}),
-      ...(max !== undefined ? { max } : {}),
-      ...(step !== undefined ? { step } : {}),
-    }));
-  }
-  return Object.freeze(result);
-}
-
-function normalizeConditionValue(value: unknown): ConditionBuilderCondition['value'] {
-  if (typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value;
-  if (!isRuntimeArray(value)) return undefined;
-  const length = readOwnArrayLength(value);
-  if (length === undefined) return Object.freeze([]);
-  const result: string[] = [];
-  const limit = Math.min(length, MAX_OPTIONS);
-  for (let index = 0; index < limit; index += 1) {
-    const descriptor = getOwnDataDescriptor(value, String(index));
-    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-    if (typeof descriptor.value === 'string') result.push(boundedString(descriptor.value));
-  }
-  return Object.freeze(result);
-}
-
-function normalizeConditionBuilderValue(value: unknown, limit: number, fixed: ConditionBuilderCombinator | undefined): ConditionBuilderValue {
-  const record = isSafeNonArrayObject(value) ? value : EMPTY_VALUE;
-  const combinator = fixed ?? (readOwnDataValue(record, 'combinator') === 'or' ? 'or' : 'and');
-  const source = readOwnDataValue(record, 'conditions');
-  const conditions: ConditionBuilderCondition[] = [];
-  const ids = new Set<string>();
-  if (isRuntimeArray(source)) {
-    const sourceLength = readOwnArrayLength(source) ?? 0;
-    const maxEntries = Math.min(sourceLength, limit);
-    for (let index = 0; index < maxEntries; index += 1) {
-      const descriptor = getOwnDataDescriptor(source, String(index));
-      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      const candidate = descriptor.value;
-      if (!isSafeNonArrayObject(candidate)) continue;
-      const id = boundedString(readOwnDataValue(candidate, 'id'));
-      if (id.trim().length === 0 || ids.has(id)) continue;
-      ids.add(id);
-      const field = boundedString(readOwnDataValue(candidate, 'field'));
-      const rawOperator = readOwnDataValue(candidate, 'operator');
-      const operator = rawOperator === '' || OPERATORS.has(rawOperator as ConditionBuilderOperator)
-        ? rawOperator as ConditionBuilderOperator | ''
-        : '';
-      const normalizedValue = normalizeConditionValue(readOwnDataValue(candidate, 'value'));
-      conditions.push(Object.freeze({
-        id,
-        field,
-        operator,
-        ...(normalizedValue !== undefined ? { value: normalizedValue } : {}),
-      }));
-    }
-  }
-  return Object.freeze({ combinator, conditions: Object.freeze(conditions) });
 }
 
 /**
@@ -393,6 +168,12 @@ function normalizeConditionBuilderValue(value: unknown, limit: number, fixed: Co
  *   `--lr-icon-button-size` itself, which every `LyraElement` re-declares on its own `:host` and
  *   so never reaches this composed child.
  * @csspart add-button - The "Add condition" `lr-button`.
+ * @csspart actions - Wrapper around the add-condition and add-group buttons.
+ * @csspart groups - Wrapper around nested condition groups at a given level.
+ * @csspart group - One nested condition group (`role="group"`).
+ * @csspart group-header - Header row of a nested group containing its combinator and remove control.
+ * @csspart add-group-button - The "Add group" `lr-button`, rendered while below `maxDepth`.
+ * @csspart remove-group-button - A nested group's remove `lr-icon-button`.
  * @csspart limit - The localized row-count note shown while `maxConditions` is reached.
  * @csspart empty - The message shown when there are no fields, or no conditions yet.
  * @status stable
@@ -454,6 +235,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   static override properties = {
     fixedCombinator: { attribute: 'fixed-combinator', noAccessor: true },
     maxConditions: { attribute: 'max-conditions', converter: blankNumberConverter(undefined), noAccessor: true },
+    maxDepth: { attribute: 'max-depth', converter: blankNumberConverter(DEFAULT_MAX_DEPTH), noAccessor: true },
     fields: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
@@ -461,9 +243,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   private readonly fieldsSnapshot = new SnapshotProperty(EMPTY_FIELDS, normalizeFields);
   private readonly valueSnapshot = new SnapshotProperty(EMPTY_VALUE, input =>
-    normalizeConditionBuilderValue(input, this.conditionLimit, this.fixedCombinator));
+    normalizeConditionBuilderValue(input, this.conditionLimit, this.fixedCombinator, this._maxDepth));
   private _fixedCombinator?: ConditionBuilderCombinator;
   private _maxConditions?: number;
+  private _maxDepth: number = DEFAULT_MAX_DEPTH;
 
   /** Fixes the query combinator to `and` or `or` and hides the combinator control. A change forgets
    *  the remembered `value` source, so reassigning the same record is normalized again. */
@@ -472,15 +255,17 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const previous = this._fixedCombinator;
     const next = value === 'and' || value === 'or' ? value : undefined;
     this._fixedCombinator = next;
-    if (next !== previous) this.valueSnapshot.forgetSource();
-    if (this._fixedCombinator && this._value.combinator !== this._fixedCombinator) {
-      this.value = { ...this._value, combinator: this._fixedCombinator };
+    if (next !== previous) {
+      this.valueSnapshot.forgetSource();
+      if (this._fixedCombinator) {
+        this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this._fixedCombinator, this._maxDepth);
+      }
     }
     this.requestUpdate('fixedCombinator', previous);
   }
 
-  /** Maximum admitted conditions, from zero to the 200-row safety ceiling. A change forgets the
-   *  remembered `value` source, so reassigning the same record is normalized again. */
+  /** Maximum admitted conditions across the whole builder, from zero to the 200-row safety ceiling.
+   *  A change forgets the remembered `value` source, so reassigning the same record is normalized again. */
   get maxConditions(): number | undefined { return this._maxConditions; }
   set maxConditions(value: number | undefined) {
     const previous = this._maxConditions;
@@ -488,26 +273,43 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       ? finiteCount(value, MAX_CONDITIONS, MAX_CONDITIONS) : undefined;
     this._maxConditions = next;
     if (next !== previous) this.valueSnapshot.forgetSource();
-    if (this._value.conditions.length > this.conditionLimit) {
-      this.value = { ...this._value, conditions: this._value.conditions.slice(0, this.conditionLimit) };
+    if (countTreeConditions(this._value) > this.conditionLimit) {
+      this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this.fixedCombinator, this._maxDepth);
     }
     this.requestUpdate('maxConditions', previous);
+  }
+
+  /** Maximum nested group depth, bounded from `0` (flat conditions only) to `6`. Defaults to `3`.
+   *  A change forgets the remembered `value` source and drops groups deeper than the new bound. */
+  get maxDepth(): number { return this._maxDepth; }
+  set maxDepth(value: number) {
+    const previous = this._maxDepth;
+    const next = finiteInteger(value, DEFAULT_MAX_DEPTH, 0, MAX_ALLOWED_DEPTH);
+    this._maxDepth = next;
+    if (next !== previous) {
+      this.valueSnapshot.forgetSource();
+      if (groupTreeExceedsDepth(this._value, next)) {
+        this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this.fixedCombinator, next);
+      }
+    }
+    this.requestUpdate('maxDepth', previous);
   }
 
   private get conditionLimit(): number { return this._maxConditions ?? MAX_CONDITIONS; }
 
   private limitText(): string {
     return this.localize('contextMeterUsedOfTotal', undefined, {
-      used: this.formatLocaleNumber(this._value.conditions.length), total: this.formatLocaleNumber(this.conditionLimit),
+      used: this.formatLocaleNumber(countTreeConditions(this._value)), total: this.formatLocaleNumber(this.conditionLimit),
     });
   }
   private _disabled = false;
-  private pendingFocusAdd?: () => boolean;
+  private pendingFocusAdd?: { readonly retains: () => boolean; readonly groupId: string | null };
   /** A focused builder control that the current update may disable or remove. */
   private focusHandoff?: {
     readonly part: string | null;
     readonly control: Element;
     readonly rowId: string | null;
+    readonly groupId: string | null;
     readonly retains: () => boolean;
   };
 
@@ -616,10 +418,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       return memo.issues;
     }
     const issues: ConditionBuilderValidationIssue[] = [];
-    for (const condition of this._value.conditions) {
+    walkTreeConditions(this._value, (condition) => {
       const code = this.validationIssueFor(condition);
       if (code) issues.push(Object.freeze({ conditionId: condition.id, code }));
-    }
+    });
     const frozen = Object.freeze(issues);
     this.validationIssuesMemo = { fields: this._fields, value: this._value, issues: frozen };
     return frozen;
@@ -696,88 +498,155 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     return '';
   }
 
+  private groupMessage(
+    key: keyof typeof GROUP_FALLBACK_STRINGS,
+    values?: Record<string, string | number>,
+  ): string {
+    return resolveLyraStringWithLocale(
+      () => this.effectiveMessageLocale,
+      key,
+      this.strings,
+      undefined,
+      values,
+      GROUP_FALLBACK_STRINGS,
+    );
+  }
+
   private commit(next: ConditionBuilderValue): void {
     this.value = next;
     this.emit('lr-input', Object.freeze({ value: this._value }));
   }
 
-  /** Appends a new condition seeded with the first available field. The operator remains empty
-   *  until the user chooses the intended comparison. Does nothing while disabled, when no field
-   *  exists, or once `maxConditions` (at most 200) rows exist. */
-  addCondition(): void {
+  /** Appends a new condition seeded with the first available field to the root or the specified
+   *  nested group. The operator remains empty until the user chooses the intended comparison. Does
+   *  nothing while disabled, when no field exists, when `groupId` is unknown, or once
+   *  `maxConditions` (at most 200) total rows exist. */
+  addCondition(groupId?: string): void {
     const firstField = this._fields[0];
-    if (this.disabled || !firstField || this._value.conditions.length >= this.conditionLimit) return;
+    if (this.disabled || !firstField || countTreeConditions(this._value) >= this.conditionLimit) return;
+    if (groupId !== undefined && !hasGroupById(this._value, groupId)) return;
     const condition: ConditionBuilderCondition = Object.freeze({
       id: nextId('query-condition'),
       field: firstField.name,
       operator: '',
     });
-    this.commit({ ...this._value, conditions: [...this._value.conditions, condition] });
+    this.commit(appendConditionToTree(this._value, condition, groupId));
+    if (!this.isConnected || !hasConditionById(this._value, condition.id)) return;
     this.emit('lr-add-condition', Object.freeze({ condition }));
     this.announcements.announcePolite(this.localize('queryBuilderConditionAdded', undefined, {
-      index: this.formatLocaleNumber(this._value.conditions.length),
+      index: this.formatLocaleNumber(countTreeConditions(this._value)),
     }));
   }
 
-  private conditionElement(id: string): HTMLElement | null {
+  /** Appends a bounded nested condition group seeded with one initial condition at the root or
+   *  inside `parentGroupId`. Does nothing while disabled, when no fields exist, when `maxDepth`
+   *  would be exceeded, or once the condition/group limit is reached. */
+  addGroup(parentGroupId?: string): void {
+    const firstField = this._fields[0];
+    if (this.disabled || !firstField || this._maxDepth <= 0) return;
+    if (countTreeConditions(this._value) >= this.conditionLimit || countTreeGroups(this._value) >= MAX_GROUPS) return;
+    const parentDepth = parentGroupId === undefined ? 0 : findGroupDepth(this._value, parentGroupId);
+    if (parentDepth < 0 || parentDepth >= this._maxDepth) return;
+    const condition: ConditionBuilderCondition = Object.freeze({
+      id: nextId('query-condition'),
+      field: firstField.name,
+      operator: '',
+    });
+    const group: ConditionBuilderGroup = Object.freeze({
+      id: nextId('query-group'),
+      combinator: this.fixedCombinator ?? 'and',
+      conditions: Object.freeze([condition]),
+    });
+    this.commit(appendGroupToTree(this._value, group, parentGroupId));
+    if (!this.isConnected || !hasGroupById(this._value, group.id)) return;
+    this.announcements.announcePolite(this.groupMessage('queryBuilderGroupAdded'));
+  }
+
+  /** Removes the nested condition group with the given `groupId`, if present. */
+  removeGroup(groupId: string): void {
+    if (this.disabled || !hasGroupById(this._value, groupId)) return;
+    const groupEl = this.groupElement(groupId);
+    const active = shadowFocusTarget(this);
+    const hadGroupFocus = Boolean(groupEl && active && groupEl.contains(active));
+    const continuity = hadGroupFocus ? captureFocusContinuity(this) : undefined;
+    const parentGroupId = findGroupParentGroupId(this._value, groupId) ?? null;
+    this.commit(removeGroupFromTree(this._value, groupId));
+    if (!this.isConnected || hasGroupById(this._value, groupId)) return;
+    if (continuity) this.pendingFocusAdd = { retains: continuity, groupId: parentGroupId };
+    this.announcements.announcePolite(this.groupMessage('queryBuilderGroupRemoved'));
+  }
+
+  private queryByDataId(part: 'condition' | 'group', id: string): HTMLElement | null {
     const root = this.shadowRoot;
     if (!root) return null;
+    const attr = part === 'group' ? 'data-group-id' : 'data-id';
     const ownerCss = this.ownerDocument.defaultView?.CSS;
     if (typeof ownerCss?.escape === 'function') {
       try {
         const candidate = root.querySelector<HTMLElement>(
-          `[part="condition"][data-id="${ownerCss.escape(id)}"]`,
+          `[part="${part}"][${attr}="${ownerCss.escape(id)}"]`,
         );
-        if (candidate?.getAttribute('data-id') === id) return candidate;
+        if (candidate?.getAttribute(attr) === id) return candidate;
       } catch {
         // A partial DOM can expose CSS.escape while rejecting selector construction.
       }
     }
     return (
-      Array.from(root.querySelectorAll<HTMLElement>('[part="condition"][data-id]')).find(
-        (candidate) => candidate.getAttribute('data-id') === id,
+      Array.from(root.querySelectorAll<HTMLElement>(`[part="${part}"][${attr}]`)).find(
+        (candidate) => candidate.getAttribute(attr) === id,
       ) ?? null
     );
   }
 
-  /** Removes the condition row with the given `id`, if present. */
+  private conditionElement(id: string): HTMLElement | null {
+    return this.queryByDataId('condition', id);
+  }
+
+  private groupElement(id: string): HTMLElement | null {
+    return this.queryByDataId('group', id);
+  }
+
+  /** Removes the condition row with the given `id`, if present at root or in any nested group. */
   removeCondition(id: string): void {
     if (this.disabled) return;
-    if (!this._value.conditions.some((c) => c.id === id)) return;
+    const parentGroupId = findConditionParentGroupId(this._value, id);
+    if (parentGroupId === undefined) return;
     const row = this.conditionElement(id);
     const active = shadowFocusTarget(this);
-    if (row && active && row.contains(active)) this.pendingFocusAdd = captureFocusContinuity(this);
-    const conditions = this._value.conditions.filter((c) => c.id !== id);
-    this.commit({ ...this._value, conditions });
+    const hadRowFocus = Boolean(row && active && row.contains(active));
+    const continuity = hadRowFocus ? captureFocusContinuity(this) : undefined;
+    this.commit(removeConditionFromTree(this._value, id));
+    if (!this.isConnected || hasConditionById(this._value, id)) return;
+    if (continuity) this.pendingFocusAdd = { retains: continuity, groupId: parentGroupId };
     this.emit('lr-remove-condition', Object.freeze({ conditionId: id }));
     this.announcements.announcePolite(this.localize('queryBuilderConditionRemoved', undefined, {
-      count: this.formatLocaleNumber(this._value.conditions.length),
+      count: this.formatLocaleNumber(countTreeConditions(this._value)),
     }));
   }
 
-  private setCombinator(combinator: ConditionBuilderCombinator): void {
-    if (this.disabled || this.fixedCombinator || combinator === this._value.combinator) return;
-    this.commit({ ...this._value, combinator });
+  private setCombinator(combinator: ConditionBuilderCombinator, groupId?: string): void {
+    if (this.disabled || this.fixedCombinator) return;
+    if (groupId === undefined) {
+      if (combinator === this._value.combinator) return;
+      this.commit({ ...this._value, combinator });
+      return;
+    }
+    this.commit(updateTreeCombinator(this._value, combinator, groupId));
   }
 
   private setConditionField(id: string, field: string): void {
     if (this.disabled) return;
-    const conditions = this._value.conditions.map((c) => (c.id === id ? { id: c.id, field, operator: '' as const, value: undefined } : c));
-    this.commit({ ...this._value, conditions });
+    this.commit(updateConditionInTree(this._value, id, (c) => ({ id: c.id, field, operator: '' as const, value: undefined })));
   }
 
   private setConditionOperator(id: string, operator: ConditionBuilderOperator | ''): void {
     if (this.disabled) return;
-    const conditions = this._value.conditions.map((c) =>
-      c.id === id ? { ...c, operator, value: this.defaultValueFor(c.field, operator) } : c,
-    );
-    this.commit({ ...this._value, conditions });
+    this.commit(updateConditionInTree(this._value, id, (c) => ({ ...c, operator, value: this.defaultValueFor(c.field, operator) })));
   }
 
   private setConditionValue(id: string, value: ConditionBuilderCondition['value']): void {
     if (this.disabled) return;
-    const conditions = this._value.conditions.map((c) => (c.id === id ? { ...c, value } : c));
-    this.commit({ ...this._value, conditions });
+    this.commit(updateConditionInTree(this._value, id, (c) => ({ ...c, value })));
   }
 
   private consumeChildEvent(event: Event, action: () => void): void {
@@ -799,6 +668,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           part: active.getAttribute('part'),
           control: active,
           rowId: active.closest('[part="condition"]')?.getAttribute('data-id') ?? null,
+          groupId: active.closest('[part="group"]')?.getAttribute('data-group-id') ?? null,
           retains: captureFocusContinuity(this),
         }
       : undefined;
@@ -806,16 +676,26 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const atLimit = this.maxConditions !== undefined && this._value.conditions.length >= this.conditionLimit;
+    const totalConditions = countTreeConditions(this._value);
+    const atLimit = this.maxConditions !== undefined && totalConditions >= this.conditionLimit;
     this.announcements.transition('condition-limit', atLimit ? 'limited' : 'ready', atLimit ? this.limitText() : '', 'polite', true);
     ensureLazyChildren(this, 'condition-builder');
-    const retainsFocus = this.pendingFocusAdd;
+    const pendingFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
-    if (retainsFocus?.()) {
+    if (!this.disabled && pendingFocus?.retains()) {
       this.focusHandoff = undefined;
+      const scope = pendingFocus.groupId ? this.groupElement(pendingFocus.groupId) : null;
+      const scopeAdd = scope
+        ? Array.from(scope.querySelectorAll<HTMLElement>('[part="add-button"]:not([disabled])')).find(
+            (button) => button.closest('[part="group"]') === scope,
+          )
+        : Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="add-button"]:not([disabled])')).find(
+            (button) => !button.closest('[part="group"]'),
+          );
       (
+        scopeAdd ??
         this.renderRoot.querySelector<HTMLElement>('[part="add-button"]:not([disabled])') ??
-        this.renderRoot.querySelector<HTMLElement>('[part="field-select"]')
+        this.renderRoot.querySelector<HTMLElement>('[part="field-select"]:not([disabled])')
       )?.focus();
     }
     this.handOffUnavailableFocus();
@@ -826,16 +706,18 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const handoff = this.focusHandoff;
     this.focusHandoff = undefined;
     if (!handoff || this.disabled || !handoff.retains()) return;
-    const { control, part, rowId } = handoff;
+    const { control, part, rowId, groupId } = handoff;
     if (control.isConnected && !(control as Element & { disabled?: boolean }).disabled && !control.hasAttribute('disabled')) return;
     const row = rowId ? this.conditionElement(rowId) : null;
     const rowTarget = row
       ? (row.querySelector<HTMLElement>('[part="operator-select"]:not([disabled])') ??
          row.querySelector<HTMLElement>('[part="field-select"]:not([disabled])'))
       : null;
-    const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field-select"]:not([disabled])');
+    const groupEl = groupId ? this.groupElement(groupId) : null;
+    const fields = (groupEl ?? this.renderRoot).querySelectorAll<HTMLElement>('[part="field-select"]:not([disabled])');
+    const allFields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field-select"]:not([disabled])');
     const target = rowTarget ??
-      (part === 'combinator' ? fields[0] : fields[fields.length - 1]) ??
+      (part === 'combinator' ? (fields[0] ?? allFields[0]) : (fields[fields.length - 1] ?? allFields[allFields.length - 1])) ??
       this.renderRoot.querySelector<HTMLElement>('[part="add-button"]:not([disabled])');
     target?.focus();
   }
@@ -844,7 +726,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
-  private renderCombinator(combinator: ConditionBuilderCombinator): TemplateResult {
+  private renderCombinator(combinator: ConditionBuilderCombinator, groupId?: string): TemplateResult {
     return html`
       <lr-select
         .strings=${this.strings}
@@ -855,7 +737,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         ?disabled=${this.disabled}
         @change=${(event: Event) =>
           this.consumeChildEvent(event, () =>
-            this.setCombinator(selectValue(event.target as LyraSelect) as ConditionBuilderCombinator),
+            this.setCombinator(selectValue(event.target as LyraSelect) as ConditionBuilderCombinator, groupId),
           )}
       >
         <lr-option value="and">${this.localize('queryBuilderCombinatorAnd')}</lr-option>
@@ -1094,11 +976,94 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this.announcements.adopted();
   }
 
+  private renderGroup(
+    group: ConditionBuilderGroup,
+    depth: number,
+    issueById: ReadonlyMap<string, ConditionBuilderValidationIssueCode>,
+    indexById: ReadonlyMap<string, number>,
+    totalConditions: number,
+    totalGroups: number,
+  ): TemplateResult {
+    const atConditionLimit = totalConditions >= this.conditionLimit;
+    const nestedGroups = group.groups ?? [];
+    return html`
+      <div
+        part="group"
+        role="group"
+        aria-label=${this.groupMessage('queryBuilderGroupLabel')}
+        data-group-id=${group.id}
+        data-depth=${depth}
+      >
+        <div part="group-header">
+          ${!this.fixedCombinator ? this.renderCombinator(group.combinator, group.id) : nothing}
+          <lr-icon-button
+            part="remove-group-button"
+            icon="trash"
+            aria-label=${this.groupMessage('queryBuilderRemoveGroup')}
+            ?disabled=${this.disabled}
+            @click=${(event: Event) => this.consumeChildEvent(event, () => this.removeGroup(group.id))}
+          ></lr-icon-button>
+        </div>
+        ${group.conditions.length === 0 && nestedGroups.length === 0
+          ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`
+          : nothing}
+        ${group.conditions.length > 0
+          ? html`
+              <div part="conditions" role="list">
+                ${repeat(group.conditions, (condition) => condition.id, (condition) =>
+                  this.renderCondition(condition, indexById.get(condition.id) ?? 0, issueById.get(condition.id)))}
+              </div>
+            `
+          : nothing}
+        ${nestedGroups.length > 0
+          ? html`
+              <div part="groups">
+                ${repeat(nestedGroups, (child) => child.id, (child) =>
+                  this.renderGroup(child, depth + 1, issueById, indexById, totalConditions, totalGroups))}
+              </div>
+            `
+          : nothing}
+        <div part="actions">
+          <lr-button
+            part="add-button"
+            appearance="outlined"
+            size="s"
+            ?disabled=${this.disabled || atConditionLimit}
+            @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition(group.id))}
+          >
+            ${this.localize('queryBuilderAddCondition')}
+          </lr-button>
+          ${depth < this._maxDepth
+            ? html`
+                <lr-button
+                  part="add-group-button"
+                  appearance="outlined"
+                  size="s"
+                  ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
+                  @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup(group.id))}
+                >
+                  ${this.groupMessage('queryBuilderAddGroup')}
+                </lr-button>
+              `
+            : nothing}
+        </div>
+      </div>
+    `;
+  }
+
   override render(): TemplateResult {
     const hasFields = this._fields.length > 0;
     const value = this._value;
     const validationIssues = this.validationIssues;
     const issueById = new Map(validationIssues.map((issue) => [issue.conditionId, issue.code]));
+    const indexById = new Map<string, number>();
+    const totalConditions = walkTreeConditions(value, (condition, index) => {
+      indexById.set(condition.id, index);
+    });
+    const totalGroups = countTreeGroups(value);
+    const rootGroups = value.groups ?? [];
+    const rootBranchCount = value.conditions.length + rootGroups.length;
+    const atConditionLimit = totalConditions >= this.conditionLimit;
     return html`
       <div
         part="base"
@@ -1109,25 +1074,51 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         ${!hasFields
           ? html`<p part="empty">${this.localize('queryBuilderNoFields')}</p>`
           : html`
-              ${!this.fixedCombinator && value.conditions.length > 1 ? this.renderCombinator(value.combinator) : nothing}
-              ${value.conditions.length === 0
+              ${!this.fixedCombinator && rootBranchCount > 1 ? this.renderCombinator(value.combinator) : nothing}
+              ${rootBranchCount === 0
                 ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`
-                : html`
+                : nothing}
+              ${value.conditions.length > 0
+                ? html`
                     <div part="conditions" role="list">
-                      ${repeat(value.conditions, (condition) => condition.id, (condition, index) =>
-                        this.renderCondition(condition, index, issueById.get(condition.id)))}
+                      ${repeat(value.conditions, (condition) => condition.id, (condition) =>
+                        this.renderCondition(condition, indexById.get(condition.id) ?? 0, issueById.get(condition.id)))}
                     </div>
-                  `}
-              <lr-button
-                part="add-button"
-                appearance="outlined"
-                size="s"
-                ?disabled=${this.disabled || value.conditions.length >= this.conditionLimit}
-                @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition())}
-              >
-                ${this.localize('queryBuilderAddCondition')}
-              </lr-button>
-              ${this.maxConditions !== undefined && value.conditions.length >= this.conditionLimit
+                  `
+                : nothing}
+              ${rootGroups.length > 0
+                ? html`
+                    <div part="groups">
+                      ${repeat(rootGroups, (group) => group.id, (group) =>
+                        this.renderGroup(group, 1, issueById, indexById, totalConditions, totalGroups))}
+                    </div>
+                  `
+                : nothing}
+              <div part="actions">
+                <lr-button
+                  part="add-button"
+                  appearance="outlined"
+                  size="s"
+                  ?disabled=${this.disabled || atConditionLimit}
+                  @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition())}
+                >
+                  ${this.localize('queryBuilderAddCondition')}
+                </lr-button>
+                ${this._maxDepth > 0
+                  ? html`
+                      <lr-button
+                        part="add-group-button"
+                        appearance="outlined"
+                        size="s"
+                        ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
+                        @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup())}
+                      >
+                        ${this.groupMessage('queryBuilderAddGroup')}
+                      </lr-button>
+                    `
+                  : nothing}
+              </div>
+              ${this.maxConditions !== undefined && atConditionLimit
                 ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing}
             `}
       </div>

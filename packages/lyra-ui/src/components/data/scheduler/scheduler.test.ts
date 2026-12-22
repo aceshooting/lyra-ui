@@ -1,4 +1,4 @@
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -425,6 +425,44 @@ it('keeps the keyboard focus ring on a nav button hovered under forced colors', 
     const ring = [getComputedStyle(nav).outlineStyle, getComputedStyle(nav).outlineWidth];
     await hoverUntilMatched(nav, 'the pointer reaches the nav button');
     expect([getComputedStyle(nav).outlineStyle, getComputedStyle(nav).outlineWidth]).to.deep.equal(ring);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});
+
+it('restores first-day-of-week to "auto" when removed', async () => {
+  const el = await mount();
+  expect(el.firstDayOfWeek).to.equal('mon');
+  el.removeAttribute('first-day-of-week');
+  await el.updateComplete;
+  expect(el.firstDayOfWeek).to.equal('auto');
+});
+
+it('preserves Highlight background on hovered and pressed selected slots under forced colors', async () => {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await mount(EVENTS, { editable: true });
+    el.dataset['lrMotion'] = 'reduce';
+    const slot = root(el).querySelector<HTMLElement>('[part~="slot"][tabindex="0"]')!;
+    await focusByKeyboard(slot);
+    await sendKeys({ press: 'Shift+ArrowDown' });
+    await el.updateComplete;
+    const selected = root(el).querySelector<HTMLElement>('[part~="slot-selected"]')!;
+    const probe = document.createElement('div');
+    probe.style.forcedColorAdjust = 'none';
+    probe.style.backgroundColor = 'Highlight';
+    document.body.append(probe);
+    const highlightBg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    expect(getComputedStyle(selected).backgroundColor).to.equal(highlightBg);
+    await hoverUntilMatched(selected, 'pointer hovers selected slot');
+    expect(getComputedStyle(selected).backgroundColor).to.equal(highlightBg);
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => selected.matches(':active'), 'selected slot enters active state');
+    expect(getComputedStyle(selected).backgroundColor).to.equal(highlightBg);
+    await sendMouse({ type: 'up' });
   } finally {
     await resetMouse();
     await setForcedColors('none');

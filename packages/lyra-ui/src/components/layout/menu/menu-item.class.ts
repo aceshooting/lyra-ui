@@ -242,9 +242,12 @@ export interface LyraMenuItemEventMap {
  *   `--lr-menu-item-checked-font-weight` still wins.
  * @cssprop [--lr-menu-item-letter-spacing=normal] - Letter spacing of the visual row.
  * @cssprop [--lr-menu-item-details-font-size=var(--lr-font-size-sm)] - Font size of `[part="details"]`.
+ * @cssprop [--lr-menu-item-details-font-family=inherit] - Font family of `[part="details"]`.
+ * @cssprop [--lr-menu-item-details-font-weight=inherit] - Font weight of `[part="details"]`.
+ * @cssprop [--lr-menu-item-details-line-height=inherit] - Line height of `[part="details"]`.
+ * @cssprop [--lr-menu-item-details-white-space=nowrap] - White-space wrapping of `[part="details"]` and its slotted content.
  * @cssprop [--lr-menu-item-details-color=var(--lr-color-text-quiet)] - Text color of `[part="details"]`.
- * @cssprop [--lr-menu-item-icon-size=inherit] - Font size of `[part="icon"]`, which sizes a slotted
- * `lr-icon` or any `1em` glyph. Unset the icon follows the row's font size.
+ * @cssprop [--lr-menu-item-icon-size=inherit] - Size of `[part="icon"]` (font size plus fixed inline/block box dimensions when set), sizing a slotted `lr-icon` or any `1em` glyph and aligning leading icons to a consistent width. Unset, `font-size` inherits and dimensions remain `auto`.
  * @method click - Activates the visual row, including checkbox and submenu behavior; no-op while
  * disabled or loading.
  * @method select - Activates a selectable item; no-op while disabled/loading and opens submenu parents.

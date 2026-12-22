@@ -3,7 +3,10 @@ import { finiteInterpolate } from '../../../internal/numbers.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
-import { histogramBucketIndex, histogramBucketsInDomain, histogramDomain, histogramNumberFormat, normalizeHistogramBinCount, type HistogramBucket } from './histogram-bin.js';
+import {
+  histogramBucketIndex, histogramBucketsInDomain, histogramDomain, histogramNumberFormat,
+  normalizeHistogramBinCount, type HistogramBucket, type LyraHistogramBinClosure,
+} from './histogram-bin.js';
 
 /** One numeric observation and its category for a stacked histogram. */
 export interface LyraHistogramSample {
@@ -16,7 +19,21 @@ interface HistogramBucketSource {
   readonly distribution?: LyraHistogramDistribution | null;
   readonly bins: number;
   readonly binEdges?: readonly number[] | null;
+  readonly binClosure?: LyraHistogramBinClosure;
+  readonly withTailBins?: boolean;
   readonly values: readonly number[];
+}
+
+function safeIsArray(value: unknown): value is readonly unknown[] {
+  try {
+    return Array.isArray(value);
+  } catch {
+    return false;
+  }
+}
+
+function effectiveClosure(el: HistogramBucketSource): LyraHistogramBinClosure {
+  return el.binClosure === 'right' ? 'right' : 'left';
 }
 
 function own(value: unknown, key: PropertyKey): unknown {
@@ -81,25 +98,93 @@ export function snapshotHistogramDistribution(value: unknown): LyraHistogramDist
     domain, edges: Object.freeze(edges), binCounts: Object.freeze(binCounts), belowCount, aboveCount });
 }
 
-/** @internal Preserve locale range labels for explicit, potentially unequal-width bins. */
-export function distributionBuckets(distribution: LyraHistogramDistribution, locale?: string): HistogramBucket[] {
-  return edgeBuckets(distribution.edges, distribution.binCounts, locale);
+/** @internal Preserve locale range labels for explicit, potentially unequal-width bins, with optional tail bars. */
+export function distributionBuckets(
+  distribution: LyraHistogramDistribution, locale?: string, withTailBins = false,
+): HistogramBucket[] {
+  const { edges, counts, upperInclusive } = resolveDistributionBins(distribution, withTailBins);
+  return edgeBuckets(edges, counts, locale, undefined, upperInclusive, true);
+}
+
+/** @internal Extended edges, counts, and upper-inclusivity flags for a prepared distribution. */
+export function resolveDistributionBins(
+  distribution: LyraHistogramDistribution,
+  withTailBins: boolean,
+): {
+  readonly edges: readonly number[];
+  readonly counts: readonly number[];
+  readonly upperInclusive: readonly boolean[];
+} {
+  const hasBelow = withTailBins && distribution.edges.length >= 2 && distribution.belowCount > 0;
+  const hasAbove = withTailBins && distribution.edges.length >= 2 && distribution.aboveCount > 0;
+  if (!hasBelow && !hasAbove) {
+    const count = distribution.binCounts.length;
+    return {
+      edges: distribution.edges,
+      counts: distribution.binCounts,
+      upperInclusive: distribution.binCounts.map((_, index) => index === count - 1),
+    };
+  }
+  const edges = [
+    ...(hasBelow ? [-Infinity] : []),
+    ...distribution.edges,
+    ...(hasAbove ? [Infinity] : []),
+  ];
+  const counts = [
+    ...(hasBelow ? [distribution.belowCount] : []),
+    ...distribution.binCounts,
+    ...(hasAbove ? [distribution.aboveCount] : []),
+  ];
+  const interiorCount = distribution.binCounts.length;
+  const upperInclusive = [
+    ...(hasBelow ? [false] : []),
+    ...distribution.binCounts.map((_, index) => index === interiorCount - 1),
+    ...(hasAbove ? [false] : []),
+  ];
+  return { edges, counts, upperInclusive };
 }
 
 function edgeBuckets(
-  edges: readonly number[], counts: readonly number[], locale?: string, fixedFormatter?: Intl.NumberFormat,
+  edges: readonly number[],
+  counts: readonly number[],
+  locale?: string,
+  fixedFormatter?: Intl.NumberFormat,
+  upperInclusive?: readonly boolean[],
+  lowerOpenExclusive = false,
 ): HistogramBucket[] {
+  const resolvedLocale = resolveActiveOrExplicitLocale(locale);
+  let fallbackWidth = Infinity;
+  for (let i = 1; i < edges.length; i++) {
+    const span = edges[i]! - edges[i - 1]!;
+    if (Number.isFinite(span) && span > 0 && span < fallbackWidth) fallbackWidth = span;
+  }
   return Object.freeze(counts.map((count, index) => {
     const lo = edges[index]!, hi = edges[index + 1]!;
-    const width = hi - lo;
-    const formatter = fixedFormatter ?? histogramNumberFormat(resolveActiveOrExplicitLocale(locale), width);
-    const range = (formatter as Intl.NumberFormat & { formatRange?: (start: number, end: number) => string }).formatRange;
-    const label = range ? range.call(formatter, lo, hi) : `${formatter.format(lo)}–${formatter.format(hi)}`;
+    let label: string;
+    if (lo === -Infinity) {
+      const formatter = fixedFormatter ?? histogramNumberFormat(resolvedLocale, Number.isFinite(fallbackWidth) ? fallbackWidth : Math.abs(hi), Number.isFinite(fallbackWidth) ? undefined : hi);
+      label = `${upperInclusive?.[index] ? '≤' : '<'} ${formatter.format(hi)}`;
+    } else if (hi === Infinity) {
+      const formatter = fixedFormatter ?? histogramNumberFormat(resolvedLocale, Number.isFinite(fallbackWidth) ? fallbackWidth : Math.abs(lo), Number.isFinite(fallbackWidth) ? undefined : lo);
+      label = `${lowerOpenExclusive ? '>' : '≥'} ${formatter.format(lo)}`;
+    } else {
+      const width = hi - lo;
+      const formatter = fixedFormatter ?? histogramNumberFormat(resolvedLocale, width);
+      const range = (formatter as Intl.NumberFormat & { formatRange?: (start: number, end: number) => string }).formatRange;
+      label = range ? range.call(formatter, lo, hi) : `${formatter.format(lo)}–${formatter.format(hi)}`;
+    }
     return Object.freeze({ label: `\u2066${label}\u2069`, count });
   })) as HistogramBucket[];
 }
 
-const distributionCache = new WeakMap<HistogramBucketSource, { source: LyraHistogramDistribution; locale: string; buckets: HistogramBucket[]; edges: readonly number[] }>();
+const distributionCache = new WeakMap<HistogramBucketSource, {
+  source: LyraHistogramDistribution;
+  locale: string;
+  withTailBins: boolean;
+  buckets: HistogramBucket[];
+  edges: readonly number[];
+  upperInclusive: readonly boolean[];
+}>();
 const distributionGenerations = new WeakMap<HistogramBucketSource, object>();
 /** @internal Rebind an explicitly refreshed mutable distribution. */
 export function invalidateHistogramBuckets(el: HistogramBucketSource): void {
@@ -107,12 +192,38 @@ export function invalidateHistogramBuckets(el: HistogramBucketSource): void {
   distributionCache.delete(el);
 }
 
-/** Finite observations on an interior boundary belong to the bin on its right.
- * The last boundary belongs to the last bin. Outliers have no bucket. */
-export function explicitHistogramBucketIndex(value: number, edges: readonly number[]): number {
+/** Validates explicit bin edges: 2–1,001 strictly increasing boundaries, allowing `-Infinity` as
+ *  the first edge and `+Infinity` as the last edge while requiring at least one finite boundary. */
+function validExplicitBinEdges(edges: unknown): edges is readonly number[] {
+  if (!safeIsArray(edges) || edges.length < 2 || edges.length > 1001) return false;
+  let hasFinite = false;
+  for (let i = 0; i < edges.length; i++) {
+    const edge = edges[i];
+    if (typeof edge !== 'number' || Number.isNaN(edge)) return false;
+    const allowedInfinite = (i === 0 && edge === -Infinity) || (i === edges.length - 1 && edge === Infinity);
+    if (!Number.isFinite(edge) && !allowedInfinite) return false;
+    if (Number.isFinite(edge)) hasFinite = true;
+    if (i > 0 && edge <= (edges[i - 1] as number)) return false;
+  }
+  return hasFinite;
+}
+
+/** Places a finite observation into explicit bin edges under `'left'` (`[lo, hi)`) or `'right'`
+ *  (`(lo, hi]`) closure. Outliers outside finite outer edges return `-1`. */
+function explicitHistogramBucketIndex(
+  value: number, edges: readonly number[], closure: LyraHistogramBinClosure = 'left',
+): number {
   if (!Number.isFinite(value) || value < edges[0]! || value > edges[edges.length - 1]!) return -1;
   let low = 0;
   let high = edges.length - 1;
+  if (closure === 'right') {
+    while (low + 1 < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (value <= edges[middle]!) high = middle;
+      else low = middle;
+    }
+    return low;
+  }
   while (low + 1 < high) {
     const middle = Math.floor((low + high) / 2);
     if (value < edges[middle]!) high = middle;
@@ -121,23 +232,83 @@ export function explicitHistogramBucketIndex(value: number, edges: readonly numb
   return low;
 }
 
-function fixedBuckets(values: readonly number[], edges: readonly number[], locale: string): HistogramBucket[] {
-  if (!Array.isArray(edges) || edges.length < 2 || edges.length > 1001) return [];
-  for (let i = 0; i < edges.length; i++) {
-    if (!Number.isFinite(edges[i]) || (i > 0 && edges[i]! <= edges[i - 1]!)) return [];
+interface ResolvedFixedBuckets {
+  readonly buckets: HistogramBucket[];
+  readonly resolvedEdges: readonly number[];
+  readonly upperInclusive: readonly boolean[];
+  readonly hasUnderflowTail: boolean;
+  readonly hasOverflowTail: boolean;
+}
+
+function fixedBuckets(
+  values: readonly number[],
+  edges: readonly number[],
+  locale: string,
+  closure: LyraHistogramBinClosure,
+  withTailBins: boolean,
+): ResolvedFixedBuckets {
+  if (!validExplicitBinEdges(edges)) {
+    return { buckets: [], resolvedEdges: [], upperInclusive: [], hasUnderflowTail: false, hasOverflowTail: false };
   }
-  const counts = Array<number>(edges.length - 1).fill(0);
+  const interiorCount = edges.length - 1;
+  const counts = Array<number>(interiorCount).fill(0);
+  let belowCount = 0;
+  let aboveCount = 0;
+  const firstEdge = edges[0]!;
+  const lastEdge = edges[edges.length - 1]!;
   for (const value of values) {
-    const index = explicitHistogramBucketIndex(value, edges);
-    if (index >= 0) counts[index]!++;
+    if (!Number.isFinite(value)) continue;
+    if (value < firstEdge) {
+      belowCount++;
+    } else if (value > lastEdge) {
+      aboveCount++;
+    } else {
+      const index = explicitHistogramBucketIndex(value, edges, closure);
+      if (index >= 0) counts[index]!++;
+    }
   }
+  const hasUnderflowTail = withTailBins && firstEdge !== -Infinity && belowCount > 0;
+  const hasOverflowTail = withTailBins && lastEdge !== Infinity && aboveCount > 0;
+  const resolvedEdges = [
+    ...(hasUnderflowTail ? [-Infinity] : []),
+    ...edges,
+    ...(hasOverflowTail ? [Infinity] : []),
+  ];
+  const resolvedCounts = [
+    ...(hasUnderflowTail ? [belowCount] : []),
+    ...counts,
+    ...(hasOverflowTail ? [aboveCount] : []),
+  ];
+  const interiorUpperInclusive = counts.map((_, index) => {
+    const hi = edges[index + 1]!;
+    if (hi === Infinity) return false;
+    return closure === 'right' || index === interiorCount - 1;
+  });
+  const upperInclusive = [
+    ...(hasUnderflowTail ? [false] : []),
+    ...interiorUpperInclusive,
+    ...(hasOverflowTail ? [false] : []),
+  ];
   // Explicit thresholds can have fractional digits even when the interval spans whole decades.
   const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), { maximumSignificantDigits: 17 });
-  return edgeBuckets(edges, counts, locale, formatter);
+  const lowerOpenExclusive = hasOverflowTail || closure === 'right';
+  return {
+    buckets: edgeBuckets(resolvedEdges, resolvedCounts, locale, formatter, upperInclusive, lowerOpenExclusive),
+    resolvedEdges,
+    upperInclusive,
+    hasUnderflowTail,
+    hasOverflowTail,
+  };
 }
 
 interface RawHistogramCache {
   edges: readonly number[] | null;
+  resolvedEdges?: readonly number[];
+  upperInclusive?: readonly boolean[];
+  hasUnderflowTail: boolean;
+  hasOverflowTail: boolean;
+  closure: LyraHistogramBinClosure;
+  withTailBins: boolean;
   values: readonly number[];
   bins: number;
   locale: string;
@@ -161,9 +332,9 @@ export function extendHistogramBuckets(
   const deltas = new Int32Array(cache.buckets.length);
   for (let index = 0; index < removed; index++) {
     const value = previous[index]!;
-    if (Number.isFinite(value)) deltas[histogramBucketIndex(value, lo, hi, cache.bins)]!--;
+    if (Number.isFinite(value)) deltas[histogramBucketIndex(value, lo, hi, cache.bins, cache.closure)]!--;
   }
-  for (const value of added) deltas[histogramBucketIndex(value, lo, hi, cache.bins)]!++;
+  for (const value of added) deltas[histogramBucketIndex(value, lo, hi, cache.bins, cache.closure)]!++;
   const buckets = cache.buckets.map((bucket, i) => deltas[i] ? { label: bucket.label, count: bucket.count + deltas[i]! } : bucket);
   bucketCache.set(el, { ...cache, values: el.values, buckets });
 }
@@ -171,7 +342,7 @@ export function extendHistogramBuckets(
 const sampledValues = new WeakMap<readonly LyraHistogramSample[], readonly number[]>();
 
 function rawValues(el: HistogramBucketSource): readonly number[] {
-  if (!Array.isArray(el.samples)) return el.values;
+  if (!safeIsArray(el.samples)) return safeIsArray(el.values) ? el.values : [];
   let values = sampledValues.get(el.samples);
   if (!values) {
     values = el.samples.filter(sample => typeof sample?.category === 'string').map(sample => sample.value);
@@ -189,29 +360,62 @@ export function histogramBinRange(el: HistogramBucketSource, index: number): rea
     return edges ? [edges[index]!, edges[index + 1]!] : undefined;
   }
   const cache = bucketCache.get(el)!;
-  if (cache.edges) return [cache.edges[index]!, cache.edges[index + 1]!];
+  if (cache.resolvedEdges?.length) return [cache.resolvedEdges[index]!, cache.resolvedEdges[index + 1]!];
   const [lo, hi] = cache.domain;
   return [finiteInterpolate(lo, hi, index / buckets.length), finiteInterpolate(lo, hi, (index + 1) / buckets.length)];
 }
 
+/** Whether bin `index` includes its upper boundary. */
+export function histogramBinUpperInclusive(el: HistogramBucketSource, index: number): boolean {
+  const buckets = binnedBuckets(el);
+  if (!Number.isInteger(index) || index < 0 || index >= buckets.length) return false;
+  if (el.distribution != null) {
+    return distributionCache.get(el)?.upperInclusive[index] ?? index === buckets.length - 1;
+  }
+  const cache = bucketCache.get(el)!;
+  if (cache.upperInclusive) return cache.upperInclusive[index] ?? false;
+  return cache.closure === 'right' || index === buckets.length - 1;
+}
+
+/** Places a sample value into the current rendered bin index, accounting for `binClosure` and tail bins. */
+export function histogramSampleBucketIndex(el: HistogramBucketSource, value: number): number {
+  const buckets = binnedBuckets(el);
+  if (!buckets.length || !Number.isFinite(value)) return -1;
+  const cache = bucketCache.get(el);
+  if (!cache) return -1;
+  if (cache.edges == null) {
+    const [lo, hi] = cache.domain;
+    return histogramBucketIndex(value, lo, hi, buckets.length, cache.closure);
+  }
+  if (value < cache.edges[0]!) return cache.hasUnderflowTail ? 0 : -1;
+  if (value > cache.edges[cache.edges.length - 1]!) return cache.hasOverflowTail ? buckets.length - 1 : -1;
+  const interior = explicitHistogramBucketIndex(value, cache.edges, cache.closure);
+  return interior < 0 ? -1 : interior + (cache.hasUnderflowTail ? 1 : 0);
+}
+
 export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
   const locale = (el as unknown as { effectiveLocale: string }).effectiveLocale;
+  const withTailBins = Boolean(el.withTailBins);
+  const closure = effectiveClosure(el);
   const distribution = el.distribution;
   if (distribution != null) {
     const generation = distributionGenerations.get(el);
     const cached = distributionCache.get(el);
-    if (cached?.source === distribution && cached.locale === locale) return cached.buckets;
+    if (cached?.source === distribution && cached.locale === locale && cached.withTailBins === withTailBins) return cached.buckets;
     let buckets: HistogramBucket[];
     let edges: readonly number[] = [];
+    let upperInclusive: readonly boolean[] = [];
     try {
       const snapshot = snapshotHistogramDistribution(distribution);
-      buckets = distributionBuckets(snapshot, locale);
-      edges = snapshot.edges;
+      const resolved = resolveDistributionBins(snapshot, withTailBins);
+      buckets = distributionBuckets(snapshot, locale, withTailBins);
+      edges = resolved.edges;
+      upperInclusive = resolved.upperInclusive;
     }
     catch { buckets = []; }
     // Descriptor traps can replace or explicitly refresh the source during capture.
     if (el.distribution === distribution && distributionGenerations.get(el) === generation) {
-      distributionCache.set(el, { source: distribution, locale, buckets, edges });
+      distributionCache.set(el, { source: distribution, locale, withTailBins, buckets, edges, upperInclusive });
     }
     return buckets;
   }
@@ -224,18 +428,31 @@ export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
     cached.values === values &&
     cached.edges === edges &&
     cached.bins === bins &&
-    cached.locale === locale
+    cached.locale === locale &&
+    cached.closure === closure &&
+    cached.withTailBins === withTailBins
   ) {
     return cached.buckets;
   }
   if (edges !== null) {
-    const buckets = fixedBuckets(values, edges, locale);
-    bucketCache.set(el, { values, bins, edges, locale, domain: [edges[0]!, edges[edges.length - 1]!], buckets });
-    return buckets;
+    const resolved = fixedBuckets(values, edges, locale, closure, withTailBins);
+    bucketCache.set(el, {
+      values, bins, edges, locale, closure, withTailBins,
+      resolvedEdges: resolved.resolvedEdges,
+      upperInclusive: resolved.upperInclusive,
+      hasUnderflowTail: resolved.hasUnderflowTail,
+      hasOverflowTail: resolved.hasOverflowTail,
+      domain: [edges[0]!, edges[edges.length - 1]!],
+      buckets: resolved.buckets,
+    });
+    return resolved.buckets;
   }
   const finite = values.filter(Number.isFinite);
   const domain = histogramDomain(finite);
-  const buckets = histogramBucketsInDomain(finite, bins, domain, locale);
-  bucketCache.set(el, { values, bins, edges, locale, domain, buckets });
+  const buckets = histogramBucketsInDomain(finite, bins, domain, locale, closure);
+  bucketCache.set(el, {
+    values, bins, edges, locale, closure, withTailBins,
+    hasUnderflowTail: false, hasOverflowTail: false, domain, buckets,
+  });
   return buckets;
 }

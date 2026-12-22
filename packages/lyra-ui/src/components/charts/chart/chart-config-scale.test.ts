@@ -736,3 +736,73 @@ it('configures the zoom plugin only when `zoomable` is true', async () => {
   expect(config.options.plugins.zoom.zoom.wheel.enabled).to.equal(true);
   expect(config.options.plugins.zoom.zoom.drag.enabled).to.equal(true);
 });
+
+it('forwards borderRadius and maxBarThickness on bar series and formats y2 via y2ValueFormatter and axis arg', async () => {
+  const el = (await fixture(html`
+    <lr-chart
+      type="bar"
+      with-data-table
+      style="--lr-chart-legend-margin-block-start: 14px;"
+      .labels=${['Q1', 'Q2']}
+      .datasets=${[
+        { label: 'Units', data: [10, 20], borderRadius: { topLeft: 4, topRight: 4 }, maxBarThickness: 28 },
+        { label: 'Rate', type: 'line', axis: 'y2', data: [0.5, 0.75] },
+      ]}
+    ></lr-chart>
+  `)) as LyraChart;
+  const seenAxes: Array<string | undefined> = [];
+  el.valueFormatter = (value, _ctx, axis) => {
+    seenAxes.push(axis);
+    return `${value}u`;
+  };
+  el.y2ValueFormatter = (value) => `${Math.round(value * 100)}%`;
+  await el.updateComplete;
+  await waitUntil(() => (el as any).chart != null);
+
+  const config = (el as any).buildConfig();
+  expect(config.data.datasets[0].borderRadius).to.deep.equal({ topLeft: 4, topRight: 4 });
+  expect(config.data.datasets[0].maxBarThickness).to.equal(28);
+  expect(config.options.scales.y.ticks.callback(10)).to.equal('10u');
+  expect(config.options.scales.y2.ticks.callback(0.5)).to.equal('50%');
+  expect(seenAxes).to.include('y');
+
+  const cells = [...el.shadowRoot!.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
+  expect(cells).to.deep.equal(['10u', '50%', '20u', '75%']);
+  const legend = el.shadowRoot!.querySelector<HTMLElement>('[part="legend"]')!;
+  expect(getComputedStyle(legend).marginTop).to.equal('14px');
+
+  // Clearing y2ValueFormatter routes y2 through valueFormatter with axis === 'y2'.
+  el.y2ValueFormatter = undefined;
+  await el.updateComplete;
+  const fallbackConfig = (el as any).buildConfig();
+  seenAxes.length = 0;
+  expect(fallbackConfig.options.scales.y2.ticks.callback(0.5)).to.equal('0.5u');
+  expect(seenAxes).to.include('y2');
+});
+
+it('suppresses default hover outlines on non-interactive chart canvases', async () => {
+  const el = (await fixture(html`
+    <lr-chart
+      without-tooltip
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Static', data: [3, 6] }]}
+    ></lr-chart>
+  `)) as LyraChart;
+  await waitUntil(() => (el as any).chart != null, 'chart.js never initialized');
+  const canvas = el.shadowRoot!.querySelector<HTMLElement>('[part="canvas"]')!;
+  expect(canvas.hasAttribute('data-non-interactive')).to.equal(true);
+  try {
+    await hoverUntilMatched(canvas, 'canvas never hovered');
+    expect(getComputedStyle(canvas).outlineStyle).to.equal('none');
+  } finally {
+    await resetMouse();
+  }
+
+  // Re-enabling tooltip makes the canvas interactive unless events: [] disables pointer events.
+  el.withoutTooltip = false;
+  await el.updateComplete;
+  expect(canvas.hasAttribute('data-non-interactive')).to.equal(false);
+  el.config = { options: { events: [] } };
+  await el.updateComplete;
+  expect(canvas.hasAttribute('data-non-interactive')).to.equal(true);
+});

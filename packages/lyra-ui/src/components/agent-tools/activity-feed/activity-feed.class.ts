@@ -8,7 +8,7 @@ import { property, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraFrame, LyraVariant, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraVariant, type LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
@@ -268,19 +268,44 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  `activityFeedLabel` fallback, while this remains the visible header text. */
   @property() label?: string;
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and
    * entry-row padding and gap for dense transcript contexts; `m` (the default) and larger keep the
    * regular density. This changes density only; the outer border and surface remain, so use
    * `frame="plain"` to remove card chrome.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
    *  and corner radius so a feed nested inside existing message chrome does not double it. Plain
-   *  preserves the header/body divider and whichever regular or dense padding applies. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  preserves the header/body divider and whichever regular or dense padding applies.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
 
   /** Trailing `<time datetime>` per entry, default `hour:minute` in `effectiveLocale`. */
   @property({ type: Boolean, attribute: 'with-timestamps' }) withTimestamps = false;
@@ -322,6 +347,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   });
   private readonly virtualRelease = new OwnedFrame(this);
   private anchoringVirtualTail = false;
+  private followUpdatedFromScroll = false;
   private ownerRealmGeneration = 0;
   private virtualAnchorRequest = 0;
   private externalLabelledByLease?: ResolvedAriaRelationshipLease;
@@ -388,11 +414,13 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     this.tail.cancel();
     this.virtualRelease.cancel();
     this.anchoringVirtualTail = false;
+    this.followUpdatedFromScroll = false;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live') {
+    const explicitUnfollow = changed.has('follow') && !this.follow && !this.followUpdatedFromScroll;
+    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live' && !explicitUnfollow) {
       // Resetting to "anchored" on expand/live-transition, in willUpdate (not updated) so this
       // stays part of the SAME update pass rather than scheduling a second one -- identical
       // willUpdate/updated split rationale to lr-generation-metrics's elapsedMs computation.
@@ -446,7 +474,9 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       }
     }
 
-    const justAnchored = (changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live';
+    const explicitUnfollow = changed.has('follow') && !this.follow && !this.followUpdatedFromScroll;
+    this.followUpdatedFromScroll = false;
+    const justAnchored = (changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live' && !explicitUnfollow;
     const followingChangedRenderPath =
       changed.has('virtualizeAt') && this.expanded && this.mode === 'live' && this.follow;
     if (
@@ -674,6 +704,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   private setFollowFromUser(following: boolean): void {
     if (following === this.follow) return;
+    this.followUpdatedFromScroll = true;
     this.follow = following;
     this.emit('lr-follow-change', { following });
   }
@@ -728,6 +759,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   constructor() {
     super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
     // The plain list keeps its own `role="list"` and name; it only gains a tab stop while it
     // overflows. The virtual list is its own scroller and keyboard target.
     trackScrollRegions(this, () => {

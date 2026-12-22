@@ -1280,3 +1280,45 @@ describe('lr-reorder-request and its retired lr-reorder alias', () => {
     expect(itemsOf(el).some((item) => item.pending)).to.equal(false);
   });
 });
+
+describe('<lr-reorder-list> auto-hide-controls', () => {
+  const itemsOf = (el: LyraReorderList) =>
+    [...el.querySelectorAll('lr-reorder-item')] as LyraReorderItem[];
+  const controlCount = (item: LyraReorderItem) =>
+    item.shadowRoot!.querySelectorAll('[part="move-up-button"], [part="move-down-button"]').length;
+
+  it('hides move buttons only when auto-hide-controls is set and a row has no available move target', async () => {
+    const el = await fixture<LyraReorderList>(html`
+      <lr-reorder-list>
+        <lr-reorder-item value="only">Only row</lr-reorder-item>
+      </lr-reorder-list>
+    `);
+    const only = itemsOf(el)[0]!;
+    await only.updateComplete;
+    // Unset regression: move controls remain rendered (disabled) on a single item.
+    expect(controlCount(only)).to.equal(2);
+
+    el.autoHideControls = true;
+    await el.updateComplete;
+    await only.updateComplete;
+    expect(el.hasAttribute('auto-hide-controls')).to.equal(true);
+    expect(controlCount(only)).to.equal(0);
+
+    // Adding a second movable item restores controls on both rows.
+    const second = document.createElement('lr-reorder-item') as LyraReorderItem;
+    second.value = 'two';
+    second.textContent = 'Second row';
+    el.append(second);
+    await waitUntil(() => controlCount(only) === 2 && controlCount(second) === 2);
+
+    // Locking the second item leaves the first row with no target again.
+    second.locked = true;
+    await waitUntil(() => controlCount(only) === 0 && controlCount(second) === 0);
+
+    // A controlled list with a neighbouring window keeps controls visible on the movable row.
+    second.remove();
+    el.controlled = true;
+    el.hasNext = true;
+    await waitUntil(() => controlCount(only) === 2);
+  });
+});

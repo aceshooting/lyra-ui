@@ -265,6 +265,108 @@ export const styles = css`
     position: absolute;
     inset-inline: 0;
   }
+  [part='gutter'][data-has-diagnostics] {
+    padding-inline-start: calc(var(--lr-space-xs) + var(--lr-size-0-75rem));
+  }
+  [part~='diagnostic-marker'] {
+    position: absolute;
+    inset-inline-start: calc(-1 * var(--lr-size-0-75rem));
+    inset-block-start: 50%;
+    inline-size: var(--lr-size-0-5rem);
+    block-size: var(--lr-size-0-5rem);
+    box-sizing: border-box;
+    transform: translateY(-50%);
+    pointer-events: auto;
+  }
+  [part~='diagnostic-marker-error'] {
+    border-radius: 50%;
+    background: var(--lr-color-danger);
+  }
+  [part~='diagnostic-marker-warning'] {
+    border-radius: var(--lr-radius-xs);
+    background: var(--lr-color-warning);
+    transform: translateY(-50%) rotate(45deg) scale(0.85);
+  }
+  [part~='diagnostic-marker-info'] {
+    border-radius: 50%;
+    border: var(--lr-border-width-medium) solid var(--lr-color-brand);
+    background: transparent;
+  }
+  [part='diagnostics'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-2xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font-size: var(--lr-font-size-sm);
+  }
+  [part~='diagnostic'] {
+    display: flex;
+    align-items: baseline;
+    gap: var(--lr-space-xs);
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
+    border-radius: var(--lr-radius-xs);
+    border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-border);
+    background: var(--lr-color-surface-raised);
+    color: var(--lr-color-text);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  [part~='diagnostic-error'] {
+    border-inline-start-color: var(--lr-color-danger);
+    color: var(--lr-color-danger);
+  }
+  [part~='diagnostic-warning'] {
+    border-inline-start-color: var(--lr-color-warning);
+  }
+  [part~='diagnostic-info'] {
+    border-inline-start-color: var(--lr-color-brand);
+  }
+  .diagnostic-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-self: center;
+  }
+  [part='diagnostic-line'] {
+    flex: 0 0 auto;
+    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--lr-font-weight-semibold);
+  }
+  [part='diagnostic-message'] {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    color: var(--lr-color-text);
+  }
+  @media (forced-colors: active) {
+    [part~='diagnostic-marker-error'] {
+      background: Highlight;
+      border: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part~='diagnostic-marker-warning'] {
+      background: CanvasText;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part~='diagnostic-marker-info'] {
+      border-color: CanvasText;
+    }
+    [part~='diagnostic'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+      border-inline-start-width: var(--lr-border-width-medium);
+    }
+    [part~='diagnostic-error'] {
+      border-inline-start-color: Highlight;
+    }
+    [part~='diagnostic-warning'] {
+      border-inline-start-style: dashed;
+    }
+    [part~='diagnostic-info'] {
+      border-inline-start-style: dotted;
+    }
+  }
   /* --lr-code-editor-tab-size is the single channel for tab width: the class writes that token
      on the shared content wrapper only when tabSize was explicitly assigned, so both native text
      and measurement inherit the same width. An untouched tabSize leaves

@@ -10,10 +10,20 @@ import type { FlatToolParamSchema, ToolParamFormProperty } from './tool-param-ty
 
 export { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_FIELDS, snapshotFormValue };
 
+/** Maximum nesting depth for recursive object/array schemas and local `$ref` chains. */
+export const MAX_SCHEMA_DEPTH = 6;
+/** Maximum cumulative property definitions admitted across one recursive schema. */
+export const MAX_SCHEMA_TOTAL_FIELDS = 200;
+
 export interface SchemaSnapshot {
   readonly schema: FlatToolParamSchema;
   readonly shapeError: 'object' | 'properties' | '';
   readonly exceededLimits: boolean;
+}
+
+interface SchemaWalkBudget {
+  remainingFields: number;
+  exceededLimits: boolean;
 }
 
 function snapshotSchemaStringArray(value: unknown): {
@@ -159,8 +169,6 @@ function snapshotBoundedChoiceArray(value: unknown, depth: number): BoundedSchem
 
   const exceededLimit = sourceLength > MAX_ENUM_OPTIONS;
   const boundedLength = Math.min(sourceLength, MAX_ENUM_OPTIONS);
-  // Collect the admitted positions first, then snapshot them in one pass so every choice of a
-  // property shares a single node/work budget instead of receiving a fresh one per item.
   const collected = new Array<unknown>(boundedLength);
   for (let index = 0; index < boundedLength; index += 1) {
     let descriptor: PropertyDescriptor | undefined;
@@ -187,31 +195,9 @@ function snapshotBoundedChoiceArray(value: unknown, depth: number): BoundedSchem
   };
 }
 
-function snapshotSchemaItems(value: unknown): BoundedSchemaValueSnapshot {
-  if (value === null || typeof value !== 'object') {
-    const fallback = snapshotStructuredData(value, { profile: 'form', structure: { depth: 1 } });
-    if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
-    return { value: fallback.value, malformed: false, exceededLimit: false };
-  }
-  let plain = false;
-  try {
-    plain = isPlainRecord(value);
-  } catch {
-    return { malformed: true, exceededLimit: false };
-  }
-  if (!plain) {
-    const fallback = snapshotStructuredData(value, { profile: 'form', structure: { depth: 1 } });
-    if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
-    return { value: fallback.value, malformed: false, exceededLimit: false };
-  }
-
-  let descriptors: PropertyDescriptorMap;
-  try {
-    descriptors = Object.getOwnPropertyDescriptors(value);
-  } catch {
-    return { malformed: true, exceededLimit: false };
-  }
-
+function snapshotChoiceSchemaItems(
+  descriptors: PropertyDescriptorMap,
+): BoundedSchemaValueSnapshot {
   const rest: Record<PropertyKey, unknown> = {};
   let enumDescriptor: PropertyDescriptor | undefined;
   let anyOfDescriptor: PropertyDescriptor | undefined;
@@ -282,7 +268,122 @@ function snapshotSchemaItems(value: unknown): BoundedSchemaValueSnapshot {
   };
 }
 
-function snapshotSchemaProperty(value: object): {
+function snapshotSchemaItems(
+  value: unknown,
+  depth: number,
+  budget: SchemaWalkBudget,
+): BoundedSchemaValueSnapshot {
+  if (value === null || typeof value !== 'object') {
+    const fallback = snapshotStructuredData(value, { profile: 'form', structure: { depth: 1 } });
+    if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
+    return { value: fallback.value, malformed: false, exceededLimit: false };
+  }
+  let plain = false;
+  try {
+    plain = isPlainRecord(value);
+  } catch {
+    return { malformed: true, exceededLimit: false };
+  }
+  if (!plain) {
+    const fallback = snapshotStructuredData(value, { profile: 'form', structure: { depth: 1 } });
+    if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
+    return { value: fallback.value, malformed: false, exceededLimit: false };
+  }
+
+  let descriptors: PropertyDescriptorMap;
+  try {
+    descriptors = Object.getOwnPropertyDescriptors(value);
+  } catch {
+    return { malformed: true, exceededLimit: false };
+  }
+
+  const hasChoiceKey = Boolean(
+    descriptors['enum']?.enumerable || descriptors['anyOf']?.enumerable,
+  );
+  if (hasChoiceKey) {
+    return snapshotChoiceSchemaItems(descriptors);
+  }
+  if (depth >= MAX_SCHEMA_DEPTH) {
+    budget.exceededLimits = true;
+    return { value: Object.freeze({}), malformed: false, exceededLimit: true };
+  }
+  const nested = snapshotSchemaProperty(value, depth + 1, budget);
+  return {
+    value: nested.value,
+    malformed: nested.malformed,
+    exceededLimit: nested.exceededLimit,
+  };
+}
+
+function snapshotPropertyMap(
+  value: unknown,
+  depth: number,
+  budget: SchemaWalkBudget,
+): {
+  readonly map: Readonly<Record<string, ToolParamFormProperty>>;
+  readonly malformed: boolean;
+  readonly exceededLimit: boolean;
+} {
+  if (value === null || typeof value !== 'object' || !isPlainRecord(value)) {
+    return { map: Object.freeze(Object.create(null)), malformed: true, exceededLimit: false };
+  }
+  let descriptors: PropertyDescriptorMap;
+  try {
+    descriptors = Object.getOwnPropertyDescriptors(value);
+  } catch {
+    return { map: Object.freeze(Object.create(null)), malformed: true, exceededLimit: false };
+  }
+  const output: Record<string, ToolParamFormProperty> = Object.create(null);
+  let malformed = false;
+  let exceededLimit = false;
+  let localCount = 0;
+
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const descriptor = descriptors[key as keyof PropertyDescriptorMap];
+    if (typeof key !== 'string' || !descriptor?.enumerable) continue;
+    localCount += 1;
+    if (localCount > MAX_SCHEMA_FIELDS || budget.remainingFields <= 0) {
+      exceededLimit = true;
+      budget.exceededLimits = true;
+      break;
+    }
+    budget.remainingFields -= 1;
+    if (
+      !('value' in descriptor)
+      || descriptor.value === null
+      || typeof descriptor.value !== 'object'
+      || !isPlainRecord(descriptor.value)
+    ) {
+      malformed = true;
+      continue;
+    }
+    if (depth > MAX_SCHEMA_DEPTH) {
+      exceededLimit = true;
+      budget.exceededLimits = true;
+      continue;
+    }
+    const propertySnapshot = snapshotSchemaProperty(descriptor.value, depth, budget);
+    if (propertySnapshot.malformed || !propertySnapshot.value) {
+      malformed = true;
+      if (propertySnapshot.exceededLimit) exceededLimit = true;
+      continue;
+    }
+    if (propertySnapshot.exceededLimit) exceededLimit = true;
+    output[key] = propertySnapshot.value;
+  }
+
+  return {
+    map: Object.freeze(output),
+    malformed,
+    exceededLimit,
+  };
+}
+
+function snapshotSchemaProperty(
+  value: object,
+  depth: number,
+  budget: SchemaWalkBudget,
+): {
   readonly value?: ToolParamFormProperty;
   readonly malformed: boolean;
   readonly exceededLimit: boolean;
@@ -299,6 +400,9 @@ function snapshotSchemaProperty(value: object): {
   let oneOfDescriptor: PropertyDescriptor | undefined;
   let enumNamesDescriptor: PropertyDescriptor | undefined;
   let itemsDescriptor: PropertyDescriptor | undefined;
+  let propertiesDescriptor: PropertyDescriptor | undefined;
+  let requiredDescriptor: PropertyDescriptor | undefined;
+
   for (const key of Reflect.ownKeys(descriptors)) {
     const descriptor = descriptors[key as keyof PropertyDescriptorMap];
     if (!descriptor?.enumerable) continue;
@@ -316,6 +420,14 @@ function snapshotSchemaProperty(value: object): {
     }
     if (key === 'items') {
       itemsDescriptor = descriptor;
+      continue;
+    }
+    if (key === 'properties') {
+      propertiesDescriptor = descriptor;
+      continue;
+    }
+    if (key === 'required') {
+      requiredDescriptor = descriptor;
       continue;
     }
     if (!Object.hasOwn(descriptor, 'value')) return { malformed: true, exceededLimit: false };
@@ -386,7 +498,7 @@ function snapshotSchemaProperty(value: object): {
     if (!Object.hasOwn(itemsDescriptor, 'value')) return { malformed: true, exceededLimit };
     let itemsValue: unknown;
     if (itemsDescriptor.value !== undefined) {
-      const itemsSnapshot = snapshotSchemaItems(itemsDescriptor.value);
+      const itemsSnapshot = snapshotSchemaItems(itemsDescriptor.value, depth, budget);
       if (itemsSnapshot.exceededLimit) exceededLimit = true;
       if (itemsSnapshot.malformed) return { malformed: true, exceededLimit };
       itemsValue = itemsSnapshot.value;
@@ -397,6 +509,47 @@ function snapshotSchemaProperty(value: object): {
       configurable: false,
       writable: false,
     });
+  }
+
+  if (propertiesDescriptor) {
+    if (!Object.hasOwn(propertiesDescriptor, 'value')) return { malformed: true, exceededLimit };
+    if (propertiesDescriptor.value !== undefined) {
+      if (depth >= MAX_SCHEMA_DEPTH) {
+        exceededLimit = true;
+        budget.exceededLimits = true;
+        Object.defineProperty(output, 'properties', {
+          value: Object.freeze(Object.create(null)),
+          enumerable: true,
+          configurable: false,
+          writable: false,
+        });
+      } else {
+        const nestedProps = snapshotPropertyMap(propertiesDescriptor.value, depth + 1, budget);
+        if (nestedProps.exceededLimit) exceededLimit = true;
+        if (nestedProps.malformed) return { malformed: true, exceededLimit };
+        Object.defineProperty(output, 'properties', {
+          value: nestedProps.map,
+          enumerable: true,
+          configurable: false,
+          writable: false,
+        });
+      }
+    }
+  }
+
+  if (requiredDescriptor) {
+    if (!Object.hasOwn(requiredDescriptor, 'value')) return { malformed: true, exceededLimit };
+    if (requiredDescriptor.value !== undefined) {
+      const reqSnapshot = snapshotSchemaStringArray(requiredDescriptor.value);
+      if (reqSnapshot.exceededLimit) exceededLimit = true;
+      if (reqSnapshot.malformed) return { malformed: true, exceededLimit };
+      Object.defineProperty(output, 'required', {
+        value: reqSnapshot.value,
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+    }
   }
 
   return {
@@ -432,49 +585,22 @@ export function snapshotSchema(value: unknown): SchemaSnapshot {
     ? propertiesDescriptor.value
     : undefined;
   if (
-    propertiesValue === null ||
-    typeof propertiesValue !== 'object' ||
-    !isPlainRecord(propertiesValue)
+    propertiesValue === null
+    || typeof propertiesValue !== 'object'
+    || !isPlainRecord(propertiesValue)
   ) {
     return { schema: EMPTY_SCHEMA, shapeError: 'properties', exceededLimits: false };
   }
 
-  const properties: Record<string, ToolParamFormProperty> = Object.create(null);
+  const budget: SchemaWalkBudget = {
+    remainingFields: MAX_SCHEMA_TOTAL_FIELDS,
+    exceededLimits: false,
+  };
   let shapeError: SchemaSnapshot['shapeError'] = '';
-  let exceededLimits = false;
-  let seenFields = 0;
-  let propertyDescriptors: PropertyDescriptorMap;
-  try {
-    propertyDescriptors = Object.getOwnPropertyDescriptors(propertiesValue);
-  } catch {
-    return { schema: EMPTY_SCHEMA, shapeError: 'properties', exceededLimits: false };
-  }
-  for (const key of Reflect.ownKeys(propertyDescriptors)) {
-    const descriptor = propertyDescriptors[key as keyof PropertyDescriptorMap];
-    if (typeof key !== 'string' || !descriptor?.enumerable) continue;
-    seenFields += 1;
-    if (seenFields > MAX_SCHEMA_FIELDS) {
-      exceededLimits = true;
-      break;
-    }
-    if (
-      !('value' in descriptor) ||
-      descriptor.value === null ||
-      typeof descriptor.value !== 'object' ||
-      !isPlainRecord(descriptor.value)
-    ) {
-      shapeError = 'properties';
-      continue;
-    }
-    const propertySnapshot = snapshotSchemaProperty(descriptor.value);
-    if (propertySnapshot.malformed || !propertySnapshot.value) {
-      shapeError = 'properties';
-      if (propertySnapshot.exceededLimit) exceededLimits = true;
-      continue;
-    }
-    if (propertySnapshot.exceededLimit) exceededLimits = true;
-    properties[key] = propertySnapshot.value;
-  }
+
+  const rootProps = snapshotPropertyMap(propertiesValue, 1, budget);
+  if (rootProps.malformed) shapeError = 'properties';
+  let exceededLimits = rootProps.exceededLimit || budget.exceededLimits;
 
   const requiredDescriptor = rootDescriptors['required'];
   let required: readonly string[] | undefined;
@@ -491,14 +617,32 @@ export function snapshotSchema(value: unknown): SchemaSnapshot {
     shapeError = 'properties';
   }
 
+  let defs: Readonly<Record<string, ToolParamFormProperty>> | undefined;
+  let definitions: Readonly<Record<string, ToolParamFormProperty>> | undefined;
+  for (const defsKey of ['$defs', 'definitions'] as const) {
+    const desc = rootDescriptors[defsKey];
+    if (!desc) continue;
+    if (!('value' in desc)) {
+      if (desc.enumerable) shapeError = 'properties';
+      continue;
+    }
+    if (desc.value === undefined) continue;
+    const defsSnapshot = snapshotPropertyMap(desc.value, 1, budget);
+    if (defsSnapshot.malformed) shapeError = 'properties';
+    if (defsSnapshot.exceededLimit || budget.exceededLimits) exceededLimits = true;
+    if (defsKey === '$defs') defs = defsSnapshot.map;
+    else definitions = defsSnapshot.map;
+  }
+
   return {
     schema: Object.freeze({
       type: 'object',
-      properties: Object.freeze(properties),
+      properties: rootProps.map,
       ...(required === undefined ? {} : { required }),
+      ...(defs === undefined ? {} : { $defs: defs }),
+      ...(definitions === undefined ? {} : { definitions }),
     }),
     shapeError,
     exceededLimits,
   };
 }
-

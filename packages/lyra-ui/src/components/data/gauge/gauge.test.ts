@@ -1172,3 +1172,27 @@ describe('hidden SVG part getBBox resilience', () => {
     }
   }
 });
+
+describe('reflected variant and shape normalization', () => {
+  it('restores default variant and shape when attributes are removed and repairs bogus tokens', async () => {
+    const el = await fixture<LyraGauge>(
+      html`<lr-gauge variant="danger" shape="linear" style="--lr-gauge-brand-fill: rgb(1, 2, 3)" value="50"></lr-gauge>`,
+    );
+    el.removeAttribute('variant');
+    el.removeAttribute('shape');
+    await el.updateComplete;
+    expect(el.variant).to.equal('brand');
+    expect(el.shape).to.equal('radial');
+    expect(el.getAttribute('data-effective-variant')).to.equal('brand');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="fill"]')!).stroke).to.equal('rgb(1, 2, 3)');
+
+    el.setAttribute('variant', 'bogus');
+    el.setAttribute('shape', 'bogus');
+    await el.updateComplete;
+    expect(el.variant).to.equal('brand');
+    expect(el.getAttribute('variant')).to.equal('brand');
+    expect(el.getAttribute('data-effective-variant')).to.equal('brand');
+    expect(el.shape).to.equal('radial');
+    expect(el.getAttribute('shape')).to.equal('radial');
+  });
+});

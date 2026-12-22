@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Ứng dụng tương tác',
   mcpAppUnavailable: 'Không thể tải ứng dụng tương tác này.',
   mcpAppLoading: 'Đang tải ứng dụng tương tác…',
-  taskListLabel: 'Tác vụ',
   taskListCompletedOfTotal: 'Đã hoàn thành {completed} trên {total}',
   taskListStepStartedAnnounce: 'Đã bắt đầu bước: {label}',
   taskListStepCompletedAnnounce: 'Đã hoàn thành bước: {label}',

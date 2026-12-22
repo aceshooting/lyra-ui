@@ -14,6 +14,7 @@ export function docxRendererCapabilities(): AnchorTargetCapabilities {
 }
 
 export function renderDocxFile(file: LyraDocumentFile): TemplateResult {
+  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
   return html`<lr-docx-viewer
     src=${file.src}
     .data=${file.data ?? null}

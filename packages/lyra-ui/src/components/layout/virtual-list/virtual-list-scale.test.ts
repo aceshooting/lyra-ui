@@ -1,11 +1,11 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 expectDevWarning('virtual-list-scroll-scaling');
-async function settle(el: LyraVirtualList) {
+async function settle<T>(el: LyraVirtualList<T>) {
   for (let i = 0; i < 4; i++) { await el.updateComplete; await nextFrame(); }
 }
 it('extends identities for a five thousand row prefix append', async () => {
@@ -126,4 +126,107 @@ it('refreshes mutable identity items on a new array assignment without changing 
   items.splice(0, 1); el.items = [...items]; await settle(el);
   expect(el.items.length).equal(5000);
   expect(el.shadowRoot!.querySelector('[data-row-index="0"]')!.textContent).contain('1');
+});
+
+it('skips Lit re-renders on pure scroll frames that stay inside the already-rendered window', async () => {
+  let renderItemCalls = 0;
+  const items = Array.from({ length: 500 }, (_, index) => `Row ${index}`);
+  const el = await fixture<LyraVirtualList<string>>(html`
+    <lr-virtual-list
+      row-height="48"
+      overscan="6"
+      style="--lr-virtual-list-height: 240px"
+      .items=${items}
+      .renderItem=${(item: string) => {
+        renderItemCalls += 1;
+        return html`<div>${item}</div>`;
+      }}
+    ></lr-virtual-list>
+  `);
+  await settle(el);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  // Position past the exact row-multiple boundary (240 = 5 * 48) so the next 20 1px frames
+  // stay strictly inside the same rendered window (rows 0..11).
+  base.scrollTop = 1;
+  base.dispatchEvent(new Event('scroll'));
+  await settle(el);
+
+  let scrollEvents = 0;
+  el.addEventListener('lr-virtual-scroll', () => { scrollEvents += 1; });
+
+  const callsBeforeScroll = renderItemCalls;
+  for (let top = 2; top <= 21; top += 1) {
+    base.scrollTop = top;
+    base.dispatchEvent(new Event('scroll'));
+    await nextFrame();
+    await el.updateComplete;
+  }
+  expect(scrollEvents).to.equal(20);
+  expect(renderItemCalls - callsBeforeScroll, 'zero extra renderItem calls inside unchanged window').to.equal(0);
+
+  // Crossing a row boundary expands the rendered window and triggers a render.
+  base.scrollTop = 96;
+  base.dispatchEvent(new Event('scroll'));
+  await settle(el);
+  expect(renderItemCalls).to.be.greaterThan(callsBeforeScroll);
+});
+
+it('handles 10k uniform-unkeyed fixed-height items in O(1) without per-row Fenwick or identity allocations', async () => {
+  const items = Array.from({ length: 10_000 }, (_, index) => `Item ${index}`);
+  const el = await fixture<LyraVirtualList<string>>(html`
+    <lr-virtual-list
+      row-height="36"
+      style="--lr-virtual-list-height: 240px"
+      .items=${items}
+      .renderItem=${(item: string, index: number) => html`<button id=${`btn-${index}`} type="button">${item}</button>`}
+    ></lr-virtual-list>
+  `);
+  await settle(el);
+
+  const internals = el as unknown as {
+    offsetIndex: { length: number };
+    rowIdentities: string[];
+  };
+  expect(internals.offsetIndex.length).to.equal(0);
+  expect(internals.rowIdentities.length).to.equal(0);
+
+  expect(el.offsetForIndex(0)).to.equal(0);
+  expect(el.offsetForIndex(5000)).to.equal(180_000);
+  expect(el.offsetForIndex(10_000)).to.equal(360_000);
+  expect(el.indexAtOffset(0)).to.equal(0);
+  expect(el.indexAtOffset(35.9)).to.equal(0);
+  expect(el.indexAtOffset(36)).to.equal(1);
+  expect(el.indexAtOffset(180_000)).to.equal(5000);
+  expect(el.indexAtOffset(999_999)).to.equal(9999);
+
+  // Typed activeItemId resolution in O(1): integer numbers match; strings and -0 do not.
+  el.activeItemId = '42';
+  await settle(el);
+  expect(el.shadowRoot!.querySelector('[part="row"][aria-current="true"]') === null).to.equal(true);
+  el.activeItemId = -0;
+  await settle(el);
+  expect(el.shadowRoot!.querySelector('[part="row"][aria-current="true"]') === null).to.equal(true);
+  el.activeItemId = 42;
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('[part="row"][aria-current="true"]')?.getAttribute('data-row-index') === '42',
+    'activeItemId=42 scrolls row 42 into view and marks aria-current',
+  );
+
+  // Focus retention across distant scroll in uniform-unkeyed mode.
+  el.scrollToIndex(0, { align: 'start', behavior: 'instant' });
+  await settle(el);
+  const firstBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('#btn-0')!;
+  await focusByKeyboard(firstBtn);
+  el.scrollToIndex(500, { align: 'start', behavior: 'instant' });
+  await settle(el);
+  expect(el.shadowRoot!.activeElement?.id).to.equal('btn-0');
+
+  // Switching dynamically into keyFunction or groups rebuilds indexed structures, and switching back drops them again.
+  el.groups = [{ key: 'g0', label: 'Group 0', startIndex: 0 }];
+  await settle(el);
+  expect(internals.offsetIndex.length).to.equal(10_000);
+  el.groups = [];
+  await settle(el);
+  expect(internals.offsetIndex.length).to.equal(0);
+  expect(internals.rowIdentities.length).to.equal(0);
 });

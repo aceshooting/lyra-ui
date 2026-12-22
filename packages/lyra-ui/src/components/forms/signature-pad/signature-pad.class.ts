@@ -1,4 +1,11 @@
-import type { LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -7,7 +14,6 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import type { LyraAppearance } from '../../../internal/variants.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
@@ -186,29 +192,59 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
 
   /** Visible label, before the `label` slot. */
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
+   * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
+   * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   /** Hint text, before the `hint` slot. */
   @property() hint = '';
   /** Error text, before the `error` slot. */
   @property({ attribute: 'error-text' }) errorText = '';
+  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment of the drawing surface, from the library's shared vocabulary and with the same
    *  meanings as `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair
-   *  behind `--lr-signature-pad-fill`/`--lr-signature-pad-border-color`. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+   *  behind `--lr-signature-pad-fill`/`--lr-signature-pad-border-color`.
+   * @default 'outlined' */
+  @property({ reflect: true, converter: appearanceConverter('outlined') })
+  get appearance(): LyraAppearance { return this._appearance; }
+  set appearance(next: LyraAppearance) {
+    const normalized = appearanceConverter('outlined').normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
 
   @state() private penDown = false;
   @state() private cursor: Point = at(0.5, 0.5);

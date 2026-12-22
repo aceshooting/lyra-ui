@@ -364,7 +364,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     const literal = suggestion.icon;
     if (!this.slots.has(slotName) && !iconName && !literal) return nothing;
     const fallback = iconName
-      ? html`<lr-icon name=${iconName} library=${ifDefined(suggestion.iconLibrary)}></lr-icon>`
+      ? html`<lr-icon .strings=${this.strings} name=${iconName} library=${ifDefined(suggestion.iconLibrary)}></lr-icon>`
       : literal ?? nothing;
     return html`<span part="chip-icon" aria-hidden="true"><slot name=${slotName}>${fallback}</slot></span>`;
   }
@@ -384,7 +384,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
       <div part="base" role="group" aria-label=${ariaLabel} @keydown=${this.onKeyDown}>
         ${this.wrap
           ? html`<div part="row" class="row">${chips}</div>`
-          : html`<lr-scroller orientation="horizontal" without-scrollbar @lr-scroll=${this.stopEvent}><div part="row" class="row">${chips}</div></lr-scroller>`}
+          : html`<lr-scroller .strings=${this.strings} orientation="horizontal" without-scrollbar @lr-scroll=${this.stopEvent}><div part="row" class="row">${chips}</div></lr-scroller>`}
       </div>
     `;
   }

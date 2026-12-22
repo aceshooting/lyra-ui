@@ -6,14 +6,14 @@ import {
   LyraElement,
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { installFormControlInternalsCapture } from '../../../internal/form-control-labels.js';
+import { installFormControlInternalsCapture } from '../../../internal/form-control-label-core.js';
 import { tag } from '../../../internal/prefix.js';
 import { chevronIcon, spinnerIcon } from '../../../internal/icons.js';
 import {
   hasIconOnlyDefaultContent,
   IconOnlyLabelObserver,
 } from '../../../internal/icon-only-content.js';
-import { safeActionLinkHref, safeDownloadHref } from '../../../internal/safe-url.js';
+import { safeActionLinkHref, safeDocumentNavigationUrl, safeDownloadHref } from '../../../internal/safe-url.js';
 import {
   syncAriaControlsElements,
 } from '../../../internal/aria-reflection.js';
@@ -21,10 +21,11 @@ import { acquireNativeControlDescription, type NativeControlDescriptionLease } f
 import { sizes } from '../../../internal/sizes.styles.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { effectiveSemanticVariant } from '../../../internal/semantic-variant.js';
-import type {
-  LyraAppearance,
-  LyraSize,
-  LyraVariant,
+import {
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraSize,
+  type LyraVariant,
 } from '../../../internal/variants.js';
 import { styles } from './button.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -51,7 +52,7 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-installFormControlInternalsCapture();
+let internalsCaptureInstalled = false;
 
 type ButtonAdornmentKind = 'graphic' | 'content';
 
@@ -74,6 +75,10 @@ export type ButtonFormEnctype =
 export type ButtonFormMethod = 'get' | 'post' | 'dialog';
 
 const BUTTON_TYPE = literalSetConverter<ButtonType>(['button', 'submit', 'reset'], 'button');
+const BUTTON_APPEARANCE = literalSetConverter<ButtonAppearance>(
+  ['accent', 'filled', 'outlined', 'filled-outlined', 'plain', 'quiet', 'link'],
+  'accent',
+);
 export interface LyraButtonEventMap {
   focus: FocusEvent;
   blur: FocusEvent;
@@ -204,6 +209,11 @@ export interface LyraButtonEventMap {
  * Background while a non-disabled button is pressed — the same mix at the stronger
  * `--lr-color-mix-active` share, so the pressed state reads as more than the hover.
  * `appearance="link"` moves its text colour by these two shares instead of taking a background.
+ * @cssprop --lr-button-pressed-bg - Alias fallback for `--lr-button-active-bg` while a non-disabled
+ *   button is pressed. **Undeclared by default**; `--lr-button-active-bg` wins when both are set.
+ * @cssprop [--lr-button-plain-bg=transparent] - Resting background of `appearance="plain"`.
+ * @cssprop [--lr-button-link-underline-offset=var(--lr-size-0-15rem)] - `text-underline-offset` of
+ *   `appearance="link"`.
  * @cssprop --lr-button-hover-color - Text color of a non-disabled button while hovered or pressed.
  * **Undeclared by default**. Quiet and chromatic plain text move toward body text during hover
  * and press to retain contrast against the moving fill; other appearances keep their resting
@@ -384,7 +394,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private _value = '';
   private _required = false;
   private _variant: LyraVariant = 'neutral';
+  private _appearance: ButtonAppearance = 'accent';
+  private _size: LyraSize = 'm';
   private _type: ButtonType = 'button';
+  private lastButtonStateKey?: string;
+  private lastValidityKey?: string;
   private loadingFocus?: 'authored' | 'temporary';
   private implicitForm: HTMLFormElement | null = null;
   private externalDescriptionLease?: NativeControlDescriptionLease;
@@ -444,6 +458,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   constructor() {
     super();
+    if (!internalsCaptureInstalled) {
+      internalsCaptureInstalled = true;
+      installFormControlInternalsCapture();
+    }
     this.validityController = new FormControlController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
       // A failed form submission or `form.reportValidity()` is the user's attempt too.
@@ -521,15 +539,37 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  than a button-shaped control. `'quiet'` is a bordered, transparent-until-hover tier for a
    *  toolbar-style icon+label action — its border/text read fixed `--lr-color-border`/`--lr-color-text-quiet`
    *  tokens regardless of `variant`, unlike `'outlined'`'s variant-tinted text, so it stays
-   *  visually muted at rest. */
-  @property({ reflect: true }) appearance: ButtonAppearance = 'accent';
+   *  visually muted at rest. Unsupported values, and a removed attribute, read as `'accent'`.
+   * @default 'accent' */
+  @property({ reflect: true, converter: BUTTON_APPEARANCE })
+  get appearance(): ButtonAppearance {
+    return this._appearance;
+  }
+  set appearance(next: ButtonAppearance) {
+    const normalized = BUTTON_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
   /** Visual size on the library's one control ladder. Accepts both the canonical `'2xs'`–`'xl'`
    *  steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'` spellings of `s`/`m`/`l`, so
    *  a migration is a tag rename with no attribute rewrite; the two spellings render identically.
    *  `'2xs'` is the tightest tier — a sub-`xs` size for dense, toolbar-embedded controls (e.g.
    *  beside a native `<input type="search">` in a compact dialog header). `'m'` (the default) is
-   *  the standard size. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  the standard size. Unsupported values, and a removed attribute, read as `'m'`.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
   /** Fully rounded ends, for a pill-shaped control. Changes the private radius default to
    *  `--lr-radius-pill` rather than declaring a radius on `[part~="base"]`, so an inherited or
    *  direct `--lr-button-radius` stays authoritative. `appearance="link"` still renders with zero
@@ -603,7 +643,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.updateValidity();
   }
   /** Overrides the form owner's `action` for the submission this button triggers. Unset by
-   *  default, leaving the form's own `action` in place. */
+   *  default, leaving the form's own `action` in place. Empty string `""`, relative URLs, `http:`
+   *  and `https:` are allowed; executable or unsupported schemes (such as `javascript:`, `data:`
+   *  or `vbscript:`) fail closed and suppress the submission. */
   @property({ attribute: 'formaction' }) formAction?: string;
   /** Overrides the form owner's `enctype` for the submission this button triggers. */
   @property({ attribute: 'formenctype' }) formEnctype?: ButtonFormEnctype;
@@ -784,6 +826,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   setCustomValidity(message: string): void {
     const next = message ?? '';
     this.customValidityMessage = next;
+    this.lastValidityKey = undefined;
     this.validityController.setCustomValidity(
       this.isValidationBarred ? '' : next
     );
@@ -793,6 +836,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** Clears consumer custom validity and republishes the current intrinsic constraint. */
   resetValidity(): void {
     this.customValidityMessage = '';
+    this.lastValidityKey = undefined;
     this.validityController.setCustomValidity('');
     this.updateValidity();
     this.syncButtonStates();
@@ -929,6 +973,17 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    * validation-blocked submission can't leave it behind.
    */
   private submitAsNamedSubmitter(form: HTMLFormElement): void {
+    let resolvedFormAction: string | undefined;
+    if (this.formAction !== undefined) {
+      if (this.formAction === '') {
+        resolvedFormAction = '';
+      } else {
+        const view = this.ownerDocument.defaultView;
+        const safe = safeDocumentNavigationUrl(this.formAction, view?.URL ?? URL);
+        if (safe === null) return;
+        resolvedFormAction = safe;
+      }
+    }
     const submitter = this.ownerDocument.createElement('button');
     submitter.type = 'submit';
     submitter.hidden = true;
@@ -939,9 +994,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     }
     // Presence, not truthiness, is the platform contract. Empty override attributes are meaningful:
     // for example, `formaction=""` resolves against the current document rather than inheriting the
-    // form owner's action. Copy raw attributes so native normalization happens on the real submitter.
-    if (this.formAction !== undefined)
-      submitter.setAttribute('formaction', this.formAction);
+    // form owner's action. Non-empty values are validated above so executable schemes fail closed.
+    if (resolvedFormAction !== undefined)
+      submitter.setAttribute('formaction', resolvedFormAction);
     if (this.formEnctype !== undefined)
       submitter.setAttribute('formenctype', this.formEnctype);
     if (this.formMethod !== undefined)
@@ -1111,14 +1166,25 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   private updateValidity(): void {
     if (!this.validityController) return;
-    if (this.isValidationBarred) {
+    const barred = this.isValidationBarred;
+    const missing = !barred && this.required && !this.value;
+    const custom = barred ? '' : this.customValidityMessage;
+    const anchored = Boolean(this.baseEl);
+    if (!missing && !custom) {
+      const key = `${barred ? 1 : 0}:${anchored ? 1 : 0}:valid`;
+      if (key === this.lastValidityKey) return;
+      this.lastValidityKey = key;
+    } else {
+      this.lastValidityKey = undefined;
+    }
+    if (barred) {
       // Retain consumer state in `customValidityMessage` while clearing both controller layers;
       // otherwise its hostUpdated anchor refresh would reapply a barred custom error.
       this.validityController.setCustomValidity('');
       this.validityController.setValidity({});
       return;
     }
-    if (this.required && !this.value) {
+    if (missing) {
       this.validityController.setValidity(
         { valueMissing: true },
         () => this.localize('fieldRequired')
@@ -1144,14 +1210,23 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   private syncButtonStates(): void {
     if (!this.internals) return;
-    setCustomState(this.internals, 'disabled', this.actionBarred);
+    const disabled = this.actionBarred;
+    const link = Boolean(this.resolvedHref);
+    const barred = this.isValidationBarred;
+    const valid = this.internals.validity?.valid !== false;
+    const key =
+      `${disabled ? 1 : 0}:${this.isIconButton ? 1 : 0}:${link ? 1 : 0}:${this.loading ? 1 : 0}:` +
+      `${this.required ? 1 : 0}:${this.validityInteracted ? 1 : 0}:${barred ? 1 : 0}:${valid ? 1 : 0}`;
+    if (key === this.lastButtonStateKey) return;
+    this.lastButtonStateKey = key;
+    setCustomState(this.internals, 'disabled', disabled);
     setCustomState(this.internals, 'icon-button', this.isIconButton);
-    setCustomState(this.internals, 'link', Boolean(this.resolvedHref));
+    setCustomState(this.internals, 'link', link);
     setCustomState(this.internals, 'loading', this.loading);
     syncValidityStates(this.internals, {
       required: this.required,
       hasInteracted: this.validityInteracted,
-      barred: this.isValidationBarred,
+      barred,
     });
   }
 

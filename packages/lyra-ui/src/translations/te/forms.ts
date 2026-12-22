@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'క్యాలెండర్‌ను తెరవండి',
-  item: 'అంశం',
   comboboxLoadError: 'ఎంపికలను లోడ్ చేయలేకపోయాం.',
   comboboxRichContentUnavailable: 'ఫార్మాట్ చేసిన ఎంపిక కంటెంట్ అందుబాటులో లేదు. సాధారణ లేబుల్‌లు చూపబడుతున్నాయి.',
   comboboxSelectedOverflow: '+{n} మరిన్ని',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'వచనం',
   comboboxOverflow: 'మరిన్ని {n} — మీ శోధనను మరింత నిర్దిష్టం చేయండి',
   comboboxRequired: 'ఒక ఎంపికను ఎంచుకోండి.',
-  comboboxCreate: '{value}ను సృష్టించండి',
   comboboxLabel: 'కాంబోబాక్స్',
   previousMonth: 'మునుపటి నెల',
   nextMonth: 'తదుపరి నెల',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'కనిష్ఠ విలువ: {min}.',
   inputMaximum: 'గరిష్ఠ విలువ: {max}.',
   inputStepMismatch: 'విలువ మారే దశ పరిమాణం: {step}.',
-  inputPatternMismatch: 'సూచించిన ఫార్మాట్‌ను ఉపయోగించండి.',
   inputPatternHint: 'సూచించిన ఫార్మాట్‌ను ఉపయోగించండి: {title}',
   showPassword: 'పాస్‌వర్డ్‌ను చూపించండి',
   hidePassword: 'పాస్‌వర్డ్‌ను దాచండి',

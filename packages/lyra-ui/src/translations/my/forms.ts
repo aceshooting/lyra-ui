@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'ပြက္ခဒိန် ဖွင့်ရန်',
-  item: 'အရာ',
   comboboxLoadError: 'ရွေးချယ်စရာများကို မတင်နိုင်ပါ။',
   comboboxRichContentUnavailable: 'ဖော်မတ်ထားသော ရွေးချယ်စရာ အကြောင်းအရာ မရနိုင်ပါ။ ရိုးရိုးတံဆိပ်များကို ပြသနေသည်။',
   comboboxSelectedOverflow: 'နောက်ထပ် {n} ခု',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'စာသား',
   comboboxOverflow: 'နောက်ထပ် {n} ခု — ရှာဖွေမှုကို ပိုမိုတိကျအောင် ပြင်ပါ',
   comboboxRequired: 'ရွေးချယ်စရာတစ်ခုကို ရွေးပါ။',
-  comboboxCreate: '{value} ဖန်တီးရန်',
   comboboxLabel: 'ပေါင်းစပ်ရွေးချယ်မှု',
   previousMonth: 'ယခင်လ',
   nextMonth: 'နောက်လ',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'အနည်းဆုံး တန်ဖိုး: {min}။',
   inputMaximum: 'အများဆုံး တန်ဖိုး: {max}။',
   inputStepMismatch: 'တန်ဖိုး အတိုးအလျှော့ပမာဏ: {step}။',
-  inputPatternMismatch: 'သတ်မှတ်ထားသော ပုံစံကို အသုံးပြုပါ။',
   inputPatternHint: 'သတ်မှတ်ထားသော ပုံစံကို အသုံးပြုပါ: {title}',
   showPassword: 'စကားဝှက် ပြရန်',
   hidePassword: 'စကားဝှက် ဖျောက်ရန်',

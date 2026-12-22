@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
+import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -367,13 +368,13 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private renderSchema(value: unknown) {
     if (value === undefined) return nothing;
     if (typeof value === 'boolean') return html`<code>${String(value)}</code>`;
-    return html`<lr-json-schema-viewer .schema=${value as Fields}></lr-json-schema-viewer>`;
+    return html`<lr-json-schema-viewer .schema=${value as Fields} .strings=${this.strings}></lr-json-schema-viewer>`;
   }
 
   private renderContent(content: ResolvedContent) {
     return html`${content.description ? html`<p>${content.description}</p>` : nothing}${content.ref ? html`<p><code>${content.ref}</code></p>` : nothing}
       ${content.media.map(media => html`
-        <div><code>${media.type}</code>${this.renderSchema(media.schema)}${media.examples.map(example => html`<p><code>${example.name}</code></p><lr-code-block-core language="json" .code=${example.code}></lr-code-block-core>`)}</div>`)}`;
+        <div><code>${media.type}</code>${this.renderSchema(media.schema)}${media.examples.map(example => html`<p><code>${example.name}</code></p><lr-code-block-core language="json" .code=${example.code} .strings=${this.strings}></lr-code-block-core>`)}</div>`)}`;
   }
 
   private async submitOperation(event: SubmitEvent, method: string, path: string, operation: Fields, parameters: readonly Fields[]): Promise<void> {
@@ -439,7 +440,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       }}>${this.localize('cancel')}</button>` : nothing}
       ${this.outcome?.pending ? this.localize('loading') : this.outcome?.failed ? this.localize('statusError') : nothing}
       ${this.outcome?.status !== undefined ? html`<code>HTTP ${this.formatHttpStatus(this.outcome.status)}</code>
-        <lr-code-block-core .code=${this.outcome.text}></lr-code-block-core>` : nothing}
+        <lr-code-block-core .code=${this.outcome.text} .strings=${this.strings}></lr-code-block-core>` : nothing}
     </form>`;
   }
 
@@ -453,7 +454,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const href = readable(url.href);
     if (!this.clients) {
       const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + target + ' HTTP/1.1' }];
-      return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source}></lr-code-block-core>`);
+      return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source} .strings=${this.strings}></lr-code-block-core>`);
     }
     const clients: readonly unknown[] = this.clients.slice(0, 8);
     return clients.map(lang => {
@@ -464,7 +465,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       if (!source && name === 'javascript') source = 'await fetch(' + JSON.stringify(href) + ', { method: ' + JSON.stringify(method) + ' });';
       // curl expands braces itself unless told not to.
       if (!source && name === 'curl') source = `curl --request ${method}${href.includes('{') ? ' --globoff' : ''} --url '${href.replaceAll("'", '%27')}'`;
-      return source ? html`<lr-code-block-core .language=${lang} .code=${source}></lr-code-block-core>` : nothing;
+      return source ? html`<lr-code-block-core .language=${lang} .code=${source} .strings=${this.strings}></lr-code-block-core>` : nothing;
     });
   }
 
@@ -562,7 +563,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       groups.get(item.group)!.push(item);
     }
     return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
-      <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${this.filter}
+      <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
         @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
       ${groups.size ? [...groups].map(([group, items]) => html`<h2>${group || this.localize('otherCategory')}</h2>
         ${items.map(item => {

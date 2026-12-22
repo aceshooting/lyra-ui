@@ -4,8 +4,9 @@ Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omi
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
-Composable flat condition builder for tabular or dashboard data: condition rows combined with an
-AND/OR combinator, distinct by name and model from `lr-graph-query-builder`.
+Composable condition builder for tabular or dashboard data: condition rows and optional bounded
+nested groups combined with AND/OR combinators, distinct by name and model from
+`lr-graph-query-builder`. Flat values omit `groups` and remain compatible with `{ combinator, conditions }`.
 
 `components/data/condition-builder/condition-builder-register.js` registers the controls used by
 ordinary string, number, boolean and single-value enum rows. Import `lr-date-input.js` for date
@@ -29,9 +30,11 @@ aliases to `lr-condition-builder` / `LyraConditionBuilder` / `ConditionBuilder*`
 granular import path, class/type imports, selectors, and framework bindings together.
 
 **Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, `disabled`,
-`fixedCombinator` and `maxConditions` (both described above).
-Structured inputs are bounded (200 fields and conditions, 500 options per field, 256 characters
-per string), malformed records and blank field names/option values/condition ids are skipped,
+`fixedCombinator`, `maxConditions`, and `maxDepth: number = 3` (attribute `max-depth`, bounded
+from `0` to `6`; `0` disables nested groups and omits nested `groups` during normalization).
+Structured inputs are bounded (200 fields, 200 total conditions across root and groups, 50 nested
+groups, 500 options per field, 256 characters per string), malformed records and blank field
+names/option values/condition ids/group ids are skipped,
 duplicates use the first valid record, and unknown closed-vocabulary values normalize to their
 documented fallback. A retained, known operator and its value payload are not rewritten merely
 because they disagree with the current field metadata. That preservation also applies when fields
@@ -64,21 +67,26 @@ backend, particularly because JSON serializes non-finite numbers as `null`.
 forwarded to the composed `lr-number-input`/`lr-date-input`. They are omitted for other field types, and
 leaving all three unset preserves the previous unconstrained controls.
 
-**Methods:** `addCondition()` appends a condition using the first available field and emits a frozen
-`lr-add-condition`; it is a no-op while disabled, when there are no fields, or once `maxConditions`
-(at most 200) rows exist. `checkValidity()` and
-`reportValidity()` validate without changing `value`.
-`removeCondition(id)` removes the matching condition and emits `lr-remove-condition`
-(`detail: { conditionId }`); it is a
-no-op while disabled or when the id is absent.
+**Methods:** `addCondition(groupId?)` appends a condition using the first available field at the
+root (or inside the specified nested group) and emits a frozen `lr-add-condition` unless a
+controlled `lr-input` listener reverts the addition; it is a no-op while disabled, when there are
+no fields, or once `maxConditions` (at most 200) total rows exist. `addGroup(parentGroupId?)`
+appends a bounded nested `ConditionBuilderGroup` seeded with one initial condition at the root or
+inside `parentGroupId` while below `maxDepth` and the group/condition limits, emitting `lr-input`.
+`removeGroup(groupId)` removes the matching nested group and restores focus continuity.
+`checkValidity()` and `reportValidity()` validate every root and nested condition without changing
+`value`. `removeCondition(id)` removes the matching condition anywhere in the tree and emits
+`lr-remove-condition` (`detail: { conditionId }`) unless a controlled `lr-input` listener reverts
+the removal; it is a no-op while disabled or when the id is absent.
 
 Use `lr-input` for edits shared by both builders. The condition builder emits it for each edit.
 The form-associated graph query builder also emits `lr-change` for a committed query.
 
 **Events:** `lr-input`, `lr-add-condition`, `lr-remove-condition`; all details and nested model
 snapshots are readonly and frozen. **CSS parts:** `base`, `conditions`,
-`condition`, `field-select`, `operator-select`, `value`, `combinator`, `add-button`,
-`remove-button`, `limit`, `empty`.
+`condition`, `field-select`, `operator-select`, `value`, `combinator`, `actions`, `add-button`,
+`add-group-button`, `groups`, `group`, `group-header`, `remove-group-button`, `remove-button`,
+`limit`, `empty`.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove

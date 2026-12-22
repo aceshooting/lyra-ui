@@ -588,6 +588,17 @@ export class LyraCellEditRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGl
 }
 
 /**
+ * Class of every `lr-cell-input` event; `event instanceof LyraCellInputEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraCellInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-cell-input']>> {
+  static override get eventName(): 'lr-cell-input' { return 'lr-cell-input'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-cell-input']>, options?: LyraEventOptions) {
+    super('lr-cell-input', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-cell-move` event; `event instanceof LyraCellMoveEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -1674,6 +1685,18 @@ export class LyraFeedbackSubmitRequestEvent extends LyraEvent<LyraEventDetailOf<
   static override get eventName(): 'lr-feedback-submit-request' { return 'lr-feedback-submit-request'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-feedback-submit-request']>, options?: LyraEventOptions) {
     super('lr-feedback-submit-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-feedback-withdraw-request` event; `event instanceof
+ * LyraFeedbackWithdrawRequestEvent` is true for the events components dispatch and narrows
+ * `detail`.
+ */
+export class LyraFeedbackWithdrawRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-feedback-withdraw-request']>> {
+  static override get eventName(): 'lr-feedback-withdraw-request' { return 'lr-feedback-withdraw-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-feedback-withdraw-request']>, options?: LyraEventOptions) {
+    super('lr-feedback-withdraw-request', detail, options);
   }
 }
 

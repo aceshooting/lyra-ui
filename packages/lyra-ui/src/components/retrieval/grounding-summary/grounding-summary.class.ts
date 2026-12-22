@@ -14,7 +14,6 @@ import {
   ownDataDescriptorValue,
   hasUnsafeOwnDescriptor,
   readOwnDataValue,
-  projectFrozenRows,
   projectStringList as projectDescriptorStringList,
   MISSING_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
@@ -32,7 +31,12 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
-import { projectGroundedClaim } from '../grounded-claim-projection.js';
+import {
+  projectGroundedCitation,
+  projectGroundedClaim,
+  projectGroundedRows,
+  type ProjectedGroundedCitation,
+} from '../grounded-claim-projection.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import type {
@@ -82,11 +86,6 @@ interface GroundingFocusRepair {
   readonly citationIndex: number;
 }
 
-interface CanonicalRange {
-  readonly start: number;
-  readonly end: number;
-}
-
 interface CanonicalClaim {
   /** The admitted source remains opaque and is used only for the outer public event. */
   readonly source: GroundedClaim;
@@ -95,16 +94,7 @@ interface CanonicalClaim {
   readonly id: string;
 }
 
-interface CanonicalCitation {
-  /** The admitted source remains opaque and is used only for the outer public event. */
-  readonly source: Citation;
-  /** Safe, frozen input passed to the composed claim-evidence child. */
-  readonly input: Citation;
-  readonly id: string;
-  readonly sourceId?: string;
-  readonly label?: string;
-  readonly span?: CanonicalRange;
-}
+type CanonicalCitation = ProjectedGroundedCitation;
 
 interface CanonicalAssessment {
   readonly supportedClaims: number;
@@ -134,23 +124,6 @@ function projectStringList(value: unknown): readonly string[] | undefined {
   return projectDescriptorStringList(value, MAX_PROJECTED_GROUNDING_ROWS);
 }
 
-function projectRange(value: unknown): CanonicalRange | undefined {
-  try {
-    if (value === null || typeof value !== 'object' || Array.isArray(value))
-      return undefined;
-    const startDescriptor = getOwnDataDescriptor(value, 'start');
-    const endDescriptor = getOwnDataDescriptor(value, 'end');
-    if (hasUnsafeOwnDescriptor([startDescriptor, endDescriptor])) return undefined;
-    const start = ownDataDescriptorValue(startDescriptor);
-    const end = ownDataDescriptorValue(endDescriptor);
-    if (typeof start !== 'number' || typeof end !== 'number' ||
-        !Number.isFinite(start) || !Number.isFinite(end)) return undefined;
-    return Object.freeze({ start, end });
-  } catch {
-    return undefined;
-  }
-}
-
 function projectClaim(value: unknown): CanonicalClaim | undefined {
   const projected = projectGroundedClaim(value);
   if (!projected) return undefined;
@@ -159,64 +132,8 @@ function projectClaim(value: unknown): CanonicalClaim | undefined {
   return Object.freeze({ source, input, id: projected.id });
 }
 
-function projectCitation(value: unknown): CanonicalCitation | undefined {
-  try {
-    if (value === null || typeof value !== 'object' || Array.isArray(value))
-      return undefined;
-    const idDescriptor = getOwnDataDescriptor(value, 'id');
-    const chunkIdDescriptor = getOwnDataDescriptor(value, 'chunkId');
-    const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
-    const spanDescriptor = getOwnDataDescriptor(value, 'span');
-    const labelDescriptor = getOwnDataDescriptor(value, 'label');
-    const quoteDescriptor = getOwnDataDescriptor(value, 'quote');
-    if (
-      hasUnsafeOwnDescriptor([
-        idDescriptor,
-        chunkIdDescriptor,
-        sourceIdDescriptor,
-        spanDescriptor,
-        labelDescriptor,
-        quoteDescriptor,
-      ])
-    )
-      return undefined;
-
-    const id = ownDataDescriptorValue(idDescriptor);
-    if (typeof id !== 'string' || id.trim().length === 0) return undefined;
-    const chunkId = ownDataDescriptorValue(chunkIdDescriptor);
-    const sourceId = ownDataDescriptorValue(sourceIdDescriptor);
-    const spanValue = ownDataDescriptorValue(spanDescriptor);
-    const label = ownDataDescriptorValue(labelDescriptor);
-    const quote = ownDataDescriptorValue(quoteDescriptor);
-    const span = projectRange(spanValue);
-    const input = Object.freeze({
-      id,
-      ...(typeof chunkId === 'string' ? { chunkId } : {}),
-      ...(typeof sourceId === 'string' ? { sourceId } : {}),
-      ...(span === undefined ? {} : { span }),
-      ...(typeof label === 'string' ? { label } : {}),
-      ...(typeof quote === 'string' ? { quote } : {}),
-    });
-    return Object.freeze({
-      source: value as Citation,
-      input,
-      id,
-      ...(typeof sourceId === 'string' ? { sourceId } : {}),
-      ...(typeof label === 'string' ? { label } : {}),
-      ...(span === undefined ? {} : { span }),
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function projectRows<T extends { readonly id: string }>(
-  value: unknown,
-  project: (entry: unknown) => T | undefined,
-  empty: readonly T[]
-): readonly T[] {
-  return projectFrozenRows(value, project, MAX_PROJECTED_GROUNDING_ROWS, empty, (row) => row.id);
-}
+const projectCitation = projectGroundedCitation;
+const projectRows = projectGroundedRows;
 
 function projectAssessment(value: unknown): CanonicalAssessment | undefined {
   try {

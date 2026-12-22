@@ -2,7 +2,7 @@ import { snapshotStructuredData, admitSnapshotArray, projectSnapshotArray, type 
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type { LyraVariant } from '../../../internal/variants.js';
-import type { LyraChartAnnotation, LyraChartBandPoint, LyraChartConfiguration, LyraChartDataConfiguration, LyraChartDatasetConfiguration, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
+import type { LyraChartAnnotation, LyraChartBandPoint, LyraChartBorderRadius, LyraChartConfiguration, LyraChartDataConfiguration, LyraChartDatasetConfiguration, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
 
 export const MAX_CHART_INPUT_ENTRIES = 10_000;
@@ -316,6 +316,8 @@ const CHART_SERIES_PROPERTIES = [
   'color',
   'fill',
   'width',
+  'borderRadius',
+  'maxBarThickness',
   'dash',
   'bandOpacity',
   'noTooltip',
@@ -366,6 +368,8 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
     color?: string | readonly string[];
     fill?: boolean;
     width?: number;
+    borderRadius?: LyraChartBorderRadius;
+    maxBarThickness?: number;
     dash?: boolean | readonly number[];
     bandOpacity?: number;
     noTooltip?: boolean;
@@ -412,6 +416,11 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
   if (typeof fill === 'boolean') output.fill = fill;
   if (typeof width === 'number' && Number.isFinite(width))
     output.width = width;
+  const borderRadius = projectChartBorderRadius(valueAt('borderRadius'));
+  if (borderRadius !== undefined) output.borderRadius = borderRadius;
+  const maxBarThickness = valueAt('maxBarThickness');
+  if (typeof maxBarThickness === 'number' && Number.isFinite(maxBarThickness) && maxBarThickness > 0)
+    output.maxBarThickness = maxBarThickness;
   if (typeof dash === 'boolean') output.dash = dash;
   else {
     const pattern = projectChartDash(dash);
@@ -472,6 +481,23 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
 
 /** Longest custom `dash` pattern admitted; a longer one falls back to the default dash. */
 const MAX_CHART_DASH_ENTRIES = 16;
+
+function projectChartBorderRadius(value: unknown): LyraChartBorderRadius | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : undefined;
+  if (!isChartRecord(value)) return undefined;
+  const corners: { topLeft?: number; topRight?: number; bottomLeft?: number; bottomRight?: number } = {};
+  let hasAny = false;
+  for (const key of ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const) {
+    const field = chartRecordValue(value, key);
+    if (field === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+    if (field === MISSING_OWN_DATA_DESCRIPTOR || field.value === undefined) continue;
+    if (typeof field.value === 'number' && Number.isFinite(field.value) && field.value >= 0) {
+      corners[key] = field.value;
+      hasAny = true;
+    }
+  }
+  return hasAny ? Object.freeze(corners) : undefined;
+}
 
 /** Copies a custom `dash` pattern, or returns `true` (the default dash) for an invalid one. */
 function projectChartDash(value: unknown): readonly number[] | true | undefined {

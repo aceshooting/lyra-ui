@@ -1,0 +1,199 @@
+import type { PropertyValues } from 'lit';
+import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { devWarnOnce } from '../../../internal/dev-warning.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { canonicalIdentityList } from '../retrieval-identity.js';
+import type { GraphActions } from './graph-actions.js';
+import type { GraphCanvasSurface } from './graph-canvas-surface.js';
+import type { GraphHost, GraphMessages } from './graph-host.js';
+import type { GraphScene } from './graph-scene.js';
+import type { GraphSourceNavigator } from './graph-source-navigator.js';
+import type { GraphSvgSurface } from './graph-svg-surface.js';
+import type { GraphViewport } from './graph-viewport.js';
+
+function sameIds(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  return a.every((id, index) => id === b[index]);
+}
+
+export interface Graph2dReconcilerHooks {
+  readonly setActiveGraphItem: (index: number) => void;
+  readonly setGraphLiveText: (text: string) => void;
+  readonly lastAppliedFocusNodeId: () => string | null;
+  readonly setLastAppliedFocusNodeId: (id: string | null) => void;
+  readonly focusNode: (id: string) => void;
+}
+
+/** Handles 2D graph `willUpdate`/`updated` structural diffing, hover eviction, roving cursor repair, and force retuning. */
+export class Graph2dReconciler {
+  #svgCursorElement?: HTMLElement | SVGElement;
+  #pendingGraphItemFocus: number | 'base' | undefined;
+  #repairGraphItemFocus?: number;
+
+  constructor(
+    private readonly host: GraphHost,
+    private readonly viewport: GraphViewport,
+    private readonly scene: GraphScene,
+    private readonly actions: GraphActions,
+    private readonly catalog: GraphSourceNavigator,
+    private readonly canvasSurface: GraphCanvasSurface,
+    private readonly svgSurface: GraphSvgSurface,
+    private readonly messages: GraphMessages,
+    private readonly hooks: Graph2dReconcilerHooks,
+  ) {}
+
+  clearPendingFocus(): void {
+    this.#pendingGraphItemFocus = undefined;
+  }
+
+  reconcileWillUpdate(changed: PropertyValues, sourceSceneChanged: boolean, wasMounting: boolean): void {
+    const hiddenTypesChanged = changed.has('hiddenTypes') && !sameIds(
+      canonicalIdentityList((changed.get('hiddenTypes') as string[] | undefined) ?? []),
+      canonicalIdentityList(this.host.hiddenTypes),
+    );
+    const structureChanged = this.viewport.d3 && (
+      sourceSceneChanged
+      || changed.has('sourceModelVersion')
+      || (!this.catalog.sourceMode && (changed.has('nodes') || changed.has('edges')))
+      || hiddenTypesChanged
+      || changed.has('layout')
+      || (this.host.layout === 'layered' && changed.has('edgeDistance'))
+    );
+    const graphItemsChanged = Boolean(
+      structureChanged || changed.has('simNodes') || changed.has('communities'),
+    );
+    const activePart = shadowFocusTarget(this.host)?.getAttribute('part') ?? '';
+    const focusedGraphItem = ['node', 'link', 'hull', 'cursor-item'].includes(activePart);
+    const hadGraphItemFocus = graphItemsChanged && focusedGraphItem;
+    if (
+      !graphItemsChanged && focusedGraphItem && !wasMounting
+      && (changed.has('nodeTypes') || changed.has('renderer') || changed.has('withEdgeLabels') || changed.has('nodeLabels'))
+    ) {
+      this.#repairGraphItemFocus = this.scene.normalizedGraphItem();
+    }
+    const previousIndex = this.scene.normalizedGraphItem();
+    const previousIdentity = graphItemsChanged ? this.scene.graphItemIdentity(previousIndex) : undefined;
+
+    if (structureChanged && this.host.isConnected) {
+      this.scene.rebuildSimulation();
+      if (this.host.renderer === 'svg' && this.scene.simNodes.length + this.scene.simLinks.length > 1_000) {
+        devWarnOnce(
+          'lr-graph-svg-scale',
+          '<lr-graph>: renderer="svg" draws every node and link as DOM; use renderer="canvas" above about 1,000 of them.',
+        );
+      }
+      const hovered = this.actions.svgHoverNodeId;
+      if (hovered != null && !this.scene.simNodeById.has(hovered)) {
+        this.actions.svgHoverNodeId = undefined;
+        this.messages.emit('lr-node-leave', { nodeId: hovered });
+      }
+      const hover = this.actions.canvasHover;
+      if (
+        hover?.kind === 'node'
+          ? !this.scene.simNodeById.has(hover.id)
+          : hover?.kind === 'link' && !this.scene.simLinks.some((link) => this.scene.linkKey(link) === hover.id)
+      ) {
+        this.canvasSurface.updateCanvasHover(undefined);
+      }
+      this.scene.navigableLinksCache = undefined;
+    }
+
+    if (graphItemsChanged) {
+      this.scene.visibleCommunitiesCache = undefined;
+      const retainedIndex = previousIdentity ? this.scene.graphItemIndex(previousIdentity) : -1;
+      const nextIndex = retainedIndex >= 0 ? retainedIndex : this.scene.normalizedGraphItem(previousIndex);
+      this.hooks.setActiveGraphItem(nextIndex >= 0 ? nextIndex : 0);
+      if (hadGraphItemFocus) {
+        this.#pendingGraphItemFocus = nextIndex >= 0 ? nextIndex : 'base';
+        if (nextIndex >= 0) this.hooks.setGraphLiveText(this.scene.graphItemAnnouncement(nextIndex));
+      }
+    }
+
+    const selectedNodeIdsChanged = changed.has('selectedNodeIds') && !sameIds(
+      canonicalIdentityList((changed.get('selectedNodeIds') as string[] | undefined) ?? []),
+      canonicalIdentityList(this.host.selectedNodeIds),
+    );
+    const selectedLinkIdsChanged = changed.has('selectedEdgeIds') && !sameIds(
+      canonicalIdentityList((changed.get('selectedEdgeIds') as string[] | undefined) ?? []),
+      canonicalIdentityList(this.host.selectedEdgeIds),
+    );
+    if ((selectedNodeIdsChanged || selectedLinkIdsChanged) && !wasMounting) {
+      this.hooks.setGraphLiveText(this.messages.localize('graphSelectionCount', undefined, {
+        count: getNumberFormat(this.messages.locale()).format(
+          canonicalIdentityList(this.host.selectedNodeIds).length
+          + canonicalIdentityList(this.host.selectedEdgeIds).length,
+        ),
+      }));
+    }
+  }
+
+  reconcileUpdated(changed: PropertyValues, cursorOnly: boolean, paintUpdate: boolean): void {
+    if (!this.viewport.d3) return;
+    if (!changed.has('nodes') && !changed.has('edges') && !changed.has('hiddenTypes')) {
+      if (changed.has('width') || changed.has('height') || changed.has('containerSize') || changed.has('fitTo')) {
+        this.scene.simulation?.force(
+          'center',
+          this.viewport.d3.forceCenter(this.viewport.safeWidth / 2, this.viewport.safeHeight / 2),
+        );
+        this.scene.simulation?.alpha(0.1).restart();
+      }
+      if (changed.has('chargeStrength') || changed.has('edgeDistance')) {
+        if (changed.has('chargeStrength')) this.scene.chargeForce?.strength(this.scene.safeChargeStrength);
+        if (changed.has('edgeDistance')) this.scene.linkForce?.distance(this.scene.safeLinkDistance);
+        this.scene.simulation?.alpha(0.3).restart();
+      }
+    }
+    this.svgSurface.applyInteractions(changed);
+    if (this.host.renderer === 'svg') {
+      if (!cursorOnly) {
+        this.actions.svgCursorItems = [
+          ...this.host.renderRoot.querySelectorAll<SVGElement>('[part="node"]'),
+          ...this.host.renderRoot.querySelectorAll<SVGElement>('[part="link"][tabindex]'),
+          ...this.host.renderRoot.querySelectorAll<SVGElement>('[part="hull"]'),
+        ];
+      }
+      const next = this.actions.svgCursorItems[this.scene.normalizedGraphItem()];
+      if (this.#svgCursorElement !== next) this.#svgCursorElement?.setAttribute('tabindex', '-1');
+      next?.setAttribute('tabindex', '0');
+      this.#svgCursorElement = next;
+    }
+    if (this.host.renderer === 'canvas' && cursorOnly) this.canvasSurface.scheduleCanvasDraw();
+    else this.canvasSurface.applyCanvasInteractions(changed, paintUpdate);
+    this.viewport.resumeMeasuredCamera();
+    if (this.host.focusNodeId == null) {
+      this.hooks.setLastAppliedFocusNodeId(null);
+    } else if (
+      !this.catalog.sourceMode
+      && this.host.focusNodeId !== this.hooks.lastAppliedFocusNodeId()
+      && this.scene.simNodeById.has(this.host.focusNodeId)
+    ) {
+      this.hooks.setLastAppliedFocusNodeId(this.host.focusNodeId);
+      this.hooks.focusNode(this.host.focusNodeId);
+    }
+    if (!this.viewport.visible) this.scene.simulation?.stop();
+    this.svgSurface.updateFocusHalo();
+    const pendingFocus = this.#pendingGraphItemFocus;
+    if (pendingFocus !== undefined) {
+      this.#pendingGraphItemFocus = undefined;
+      if (pendingFocus === 'base') {
+        (
+          this.host.renderRoot.querySelector('[part="canvas"], [part="svg"], [part="base"][tabindex]') as
+            | HTMLElement
+            | SVGElement
+            | null
+        )?.focus();
+      } else {
+        this.actions.focusGraphItemElement(pendingFocus);
+      }
+    }
+    const repair = this.#repairGraphItemFocus;
+    this.#repairGraphItemFocus = undefined;
+    if (repair !== undefined && repair >= 0 && !activeElementIn(this.host.shadowRoot)) {
+      if (!this.actions.focusIsElsewhere()) this.actions.focusGraphItemElement(repair);
+    }
+  }
+}

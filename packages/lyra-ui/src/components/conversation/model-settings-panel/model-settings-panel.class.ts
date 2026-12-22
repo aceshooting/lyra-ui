@@ -1,6 +1,6 @@
 export type {} from '../model-select/model-select.class.js';
 export type {} from '../../forms/slider/slider.class.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -18,8 +18,8 @@ import type { LyraCatalog, LyraModelCatalogEntry } from '../model-select/model-s
 import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_model, LYRA_DEFAULT_selectModel, LYRA_DEFAULT_temperature } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_selectModel, LYRA_DEFAULT_temperature } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_model, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -125,8 +125,26 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
 
   /** Locks the model and temperature controls while leaving their values readable. */
   @property({ type: Boolean, reflect: true }) readonly = false;
-  /** Shared size of the model picker and temperature slider. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _size: LyraSize = 'm';
+
+  /** Shared size of the model picker and temperature slider.
+   *  @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+  }
 
   /** Informational provider badge, passed straight through to the internal `lr-model-select`. */
   @property() provider = '';

@@ -1,6 +1,7 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-dialog.js';
 import '../../lr-input.js';
 import '../../lr-drawer.js';
@@ -1436,4 +1437,63 @@ it('suppresses the browser focus outline when initial fallback focus lands on th
   await waitUntil(() => el.shadowRoot!.activeElement === panel);
   expect(getComputedStyle(panel).outlineStyle).to.equal('none');
   await el.hide();
+});
+
+it('clips the outer panel, exposes dialog chrome tokens, normalizes heading-level/size, and respects --lr-overlay-stack-base', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="--lr-overlay-stack-base: 5000">
+      <lr-dialog
+        open
+        label="Details"
+        heading-level="2"
+        size="l"
+        style="--lr-duration-base: 0ms; --lr-dialog-color: rgb(11, 22, 33); --lr-dialog-header-bg: rgb(44, 55, 66); --lr-dialog-header-wrap: wrap"
+      >
+        <p>Body</p>
+      </lr-dialog>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraDialog>('lr-dialog')!;
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+
+  expect(getComputedStyle(panel).overflow).to.equal('hidden');
+  expect(getComputedStyle(body).minBlockSize).to.equal('0px');
+  expect(getComputedStyle(panel).color).to.equal('rgb(11, 22, 33)');
+  expect(getComputedStyle(header).backgroundColor).to.equal('rgb(44, 55, 66)');
+  expect(getComputedStyle(header).flexWrap).to.equal('wrap');
+  expect(Number(el.style.getPropertyValue('--lr-overlay-stack-index'))).to.be.at.least(5000);
+
+  el.removeAttribute('heading-level');
+  el.removeAttribute('size');
+  await el.updateComplete;
+  expect([el.headingLevel, el.size]).to.deep.equal(['3', 'm']);
+  el.setAttribute('heading-level', '9');
+  el.setAttribute('size', 'invalid');
+  await el.updateComplete;
+  expect([el.headingLevel, el.size]).to.deep.equal(['3', 'm']);
+  await el.hide();
+});
+
+it('paints an explicit forced-colors panel border and foreground on lr-dialog and lr-drawer', async function () {
+  try {
+    await setForcedColors('active');
+    await nextFrame();
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const dialog = await fixture<LyraDialog>(html`<lr-dialog open label="Notice" style="--lr-duration-base: 0ms"><p>Body</p></lr-dialog>`);
+    const dialogPanel = dialog.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+    expect(getComputedStyle(dialogPanel).borderTopStyle).to.equal('solid');
+    expect(parseFloat(getComputedStyle(dialogPanel).borderTopWidth)).to.be.greaterThan(0);
+    await dialog.hide();
+
+    const drawer = await fixture<HTMLElement & { hide(): Promise<void> }>(html`<lr-drawer open label="Filters" style="--lr-duration-base: 0ms"><p>Body</p></lr-drawer>`);
+    const drawerPanel = drawer.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+    expect(getComputedStyle(drawerPanel).borderTopStyle).to.equal('solid');
+    expect(parseFloat(getComputedStyle(drawerPanel).borderTopWidth)).to.be.greaterThan(0);
+    await drawer.hide();
+  } finally {
+    await setForcedColors('none');
+  }
 });

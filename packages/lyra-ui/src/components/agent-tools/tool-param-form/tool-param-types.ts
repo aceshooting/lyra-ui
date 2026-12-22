@@ -6,33 +6,43 @@ export interface ToolParamEnumItems {
   readonly anyOf?: readonly ToolParamEnumOption[];
 }
 
-/** Primitive properties and bounded string-enum arrays supported by this flat-schema renderer. */
-export type ToolParamFormPropertyType = 'string' | 'number' | 'integer' | 'boolean' | 'array';
+/** Supported JSON Schema property types rendered by `<lr-tool-param-form>`. */
+export type ToolParamFormPropertyType = 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object';
 export type ToolParamFormPrimitive = string | number | boolean;
 
 /**
- * One `schema.properties` entry. Deliberately shallow — see the class doc for
- * the full scope limitation this type encodes.
+ * One `schema.properties` entry. Supports primitives, bounded string-enum choices, string
+ * `pattern` validation, bounded nested `object` fieldsets (with declared `properties`), repeatable
+ * `array` items, and local `#/$defs/...` / `#/definitions/...` `$ref` pointers.
  */
 export interface ToolParamFormProperty {
-  readonly type: ToolParamFormPropertyType;
+  readonly type?: ToolParamFormPropertyType;
+  /** Local JSON Pointer into the root schema's `$defs` or `definitions`. */
+  readonly $ref?: string;
   /** A closed set of string choices, rendered as a `<lr-select>`. Only meaningful when `type` is `'string'`. */
   readonly enum?: readonly string[];
   /** Display labels corresponding to `enum` values. */
   readonly enumNames?: readonly string[];
   /** Titled single-select choices. Only string constants are supported. */
   readonly oneOf?: readonly ToolParamEnumOption[];
-  /** String-enum array items, using `enum` or titled `anyOf` choices. */
-  readonly items?: ToolParamEnumItems;
+  /** Array items schema: either string-enum choices (`enum`/`anyOf`) rendered as a multi-select,
+   *  or a repeatable item property schema rendered with add/remove rows. */
+  readonly items?: ToolParamEnumItems | ToolParamFormProperty;
+  /** Child property map for a nested `type: 'object'` fieldset. */
+  readonly properties?: Readonly<Record<string, ToolParamFormProperty>>;
+  /** Required child keys for a nested `type: 'object'` fieldset. */
+  readonly required?: readonly string[];
   /** Minimum and maximum Unicode code-point length of a string. */
   readonly minLength?: number;
   readonly maxLength?: number;
+  /** ECMA-262 regular expression pattern validated against string values. */
+  readonly pattern?: string;
   /** Supported string format validation. */
   readonly format?: ToolParamStringFormat;
   /** Inclusive finite numeric bounds. */
   readonly minimum?: number;
   readonly maximum?: number;
-  /** Minimum and maximum number of selected string-enum items. */
+  /** Minimum and maximum item count on array fields. */
   readonly minItems?: number;
   readonly maxItems?: number;
   /** Helper text rendered under the field. */
@@ -57,9 +67,9 @@ export interface ToolParamFormProperty {
 }
 
 /**
- * The (intentionally flat) JSON Schema subset this component can render:
- * a plain object whose properties are strings, numbers/integers, booleans,
- * string enums, or arrays of string-enum choices. See the class doc for what's out of scope.
+ * The JSON Schema subset `<lr-tool-param-form>` renders: an object whose properties use primitives,
+ * string enums, string patterns, bounded nested `object` fieldsets, repeatable `array` items, and
+ * local `$ref` definitions under `$defs` or `definitions`.
  */
 export interface FlatToolParamSchema {
   readonly type: 'object';
@@ -67,6 +77,8 @@ export interface FlatToolParamSchema {
   readonly $schema?: string;
   readonly properties: Readonly<Record<string, ToolParamFormProperty>>;
   readonly required?: readonly string[];
+  readonly $defs?: Readonly<Record<string, ToolParamFormProperty>>;
+  readonly definitions?: Readonly<Record<string, ToolParamFormProperty>>;
 }
 
 export type ToolParamFormValue = Readonly<Record<string, unknown>>;

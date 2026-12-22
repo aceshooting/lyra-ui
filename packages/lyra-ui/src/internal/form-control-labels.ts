@@ -34,7 +34,6 @@ import {
 
 export {
   captureFormInternals,
-  installFormControlInternalsCapture,
   isCurrentlyAssociatedLabel,
   loadExternalLabelAssociation,
   observeExternalLabelAssociations,

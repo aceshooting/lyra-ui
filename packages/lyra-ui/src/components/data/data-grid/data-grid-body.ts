@@ -1,11 +1,13 @@
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
+import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { chevronIcon } from '../../../internal/icons.js';
+import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
+import { pageSizeChoices } from '../../../internal/page-size.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
 import { aggregateValues, columnValue } from './data-grid-processing.js';
 import type { DataGridColumn } from './data-grid-types.js';
@@ -16,11 +18,12 @@ import {
   safeText,
   normalizePinSide,
   normalizedGroupBy,
+  valueControl,
   type DataDisplayRow,
   type DataDisplayGroup,
 } from './data-grid-support.js';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
-import type { GridHost, DataGridProjection, GridServices, GridFocus } from './data-grid-projection.js';
+import { pageDetail, type GridHost, type DataGridProjection, type GridServices, type GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
 import type { DataGridSelection } from './data-grid-selection.js';
@@ -108,6 +111,7 @@ export class DataGridBody<Row> {
         data-virtual-item-key=${displayItemKey(item)}
       >
         ${this.model.selectionEnabled
+          // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
           ? html`
               <div role="gridcell" aria-colindex="1" part="cell">
                 <input
@@ -222,6 +226,7 @@ export class DataGridBody<Row> {
             this.cells.onGridKeyDown(event, rowPosition, 0)}
         >
           ${this.host.selectionMode === 'multiple'
+            // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
             ? html`
                 <input
                   type="checkbox"
@@ -430,6 +435,103 @@ export class DataGridBody<Row> {
             `
           )}
         </div>
+      </div>
+    `;
+  }
+
+  applyPageChange(value: number | Event): void {
+    const requested =
+      typeof value === 'number'
+        ? value
+        : Number(valueControl(value?.currentTarget)?.value ?? this.model.safePage);
+    const last = this.model.indeterminatePage
+      ? Number.MAX_SAFE_INTEGER
+      : Math.max(0, this.host.pageCount - 1);
+    const next = finiteInteger(requested, this.model.safePage, 0, last);
+    this.host.page = next;
+    this.services.emit('lr-page-change', pageDetail(next, this.model.safePageSize));
+  }
+
+  onPageSizeChange = (event: Event): void => {
+    const control = valueControl(event.currentTarget);
+    if (!control) return;
+    const { page, pageSize, paginate } = this.host;
+    const requestedSize = finiteCount(Number(control.value));
+    const detail = pageDetail(0, requestedSize);
+    if (
+      this.services.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
+      !this.host.isConnected ||
+      this.host.page !== page ||
+      this.host.pageSize !== pageSize ||
+      this.host.paginate !== paginate
+    ) {
+      control.value = String(this.model.safePageSize);
+      return;
+    }
+    this.host.pageSize = requestedSize;
+    this.host.page = 0;
+    this.services.emit('lr-page-change', pageDetail(0, this.model.safePageSize));
+  };
+
+  #onPagerRequest = (event: CustomEvent<{ page: number }>): void => {
+    event.stopPropagation();
+    const { page, pageSize, paginate, hasNext, pageCount } = this.host;
+    const { indeterminatePage } = this.model;
+    const detail = pageDetail(event.detail.page - 1, this.model.safePageSize);
+    if (
+      this.services.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
+      !this.host.isConnected ||
+      this.host.page !== page ||
+      this.host.pageSize !== pageSize ||
+      this.host.pageCount !== pageCount ||
+      this.host.paginate !== paginate ||
+      this.host.hasNext !== hasNext ||
+      this.model.indeterminatePage !== indeterminatePage
+    ) {
+      event.preventDefault();
+    }
+  };
+
+  #onPagerChange = (event: CustomEvent<{ page: number }>): void => {
+    event.stopPropagation();
+    this.applyPageChange(event.detail.page - 1);
+  };
+
+  #onPagerActivate = (event: CustomEvent<{ value: number }>): void => {
+    event.stopPropagation();
+    this.services.emit('lr-activate', Object.freeze({ value: event.detail.value - 1 }));
+  };
+
+  renderPager(): TemplateResult | typeof nothing {
+    if (!this.host.paginate) return nothing;
+    const format = getNumberFormat(this.services.effectiveLocale, {
+      maximumFractionDigits: 0,
+    });
+    const pageSizes = pageSizeChoices(this.host.pageSizeOptions, this.model.safePageSize);
+    // Setting select.value before options render would lose the selection.
+    return html`
+      <div part="pager">
+        <span class="page-size-wrapper">
+          <select
+            part="page-size"
+            aria-label=${this.services.localize('dataGridRowsPerPage')}
+            @input=${stopChildEvent}
+            @change=${this.onPageSizeChange}
+          >
+            ${pageSizes.map(
+              (value) =>
+                html`<option value=${value} .selected=${booleanProperty(value === this.model.safePageSize)}>${format.format(value)}</option>`,
+            )}
+          </select>
+          <span class="page-size-chevron" aria-hidden="true">${chevronIcon()}</span>
+        </span>
+        <lr-pagination
+          exportparts="button:pager-button, first-button, previous-button, next-button, last-button, first-icon, previous-icon, next-icon, last-icon, page, page-current, ellipsis, page-input, summary:page-summary"
+          with-edges .withSummary=${this.host.paginationWithSummary} .format=${this.host.paginationFormat} .page=${this.model.safePage + 1} .pageSize=${this.model.safePageSize}
+          .total=${this.model.indeterminatePage ? -1 : this.model.pageItemCount} .hasNext=${this.host.hasNext}
+          .strings=${this.host.strings} @lr-before-page-change=${this.#onPagerRequest}
+          @lr-page-change=${this.#onPagerChange} @lr-activate=${this.#onPagerActivate}
+        ></lr-pagination>
       </div>
     `;
   }

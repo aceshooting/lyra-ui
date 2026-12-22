@@ -8,7 +8,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
   writeOptionalSize,
@@ -16,6 +16,8 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { styles } from './empty.styles.js';
+
+const EMPTY_HEADING_LEVEL = headingLevelConverter('3');
 
 /**
  * `<lr-empty>` — a generic empty/no-data state. First-party invention (no
@@ -81,6 +83,8 @@ import { styles } from './empty.styles.js';
  * @cssprop [--lr-empty-heading-color=var(--lr-color-text)] - Heading colour at every density.
  * @cssprop [--lr-empty-description-color=var(--lr-color-text-quiet)] - Description colour at every
  * density.
+ * @cssprop [--lr-empty-description-font-size=var(--lr-font-size-md-sm)] - Description font size.
+ * @cssprop [--lr-empty-description-max-inline-size=100%] - Maximum inline size of the description.
  * @status stable
  * @since 4.0.0
  */
@@ -90,10 +94,21 @@ export class LyraEmpty extends LyraElement {
   /** Short heading, e.g. "No results". */
   @property() heading = '';
 
+  private _headingLevel: LyraHeadingLevel = '3';
+
   /** Semantic level of the visible property/slotted heading. Use `none` for visual-only text;
    *  invalid untyped values use level 3. */
-  @property({ attribute: 'heading-level', reflect: true })
-  headingLevel: LyraHeadingLevel = '3';
+  @property({ attribute: 'heading-level', reflect: true, converter: EMPTY_HEADING_LEVEL })
+  get headingLevel(): LyraHeadingLevel {
+    return this._headingLevel;
+  }
+  set headingLevel(next: LyraHeadingLevel) {
+    const normalized = EMPTY_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
+    const old = this._headingLevel;
+    if (old === normalized) return;
+    this._headingLevel = normalized;
+    this.requestUpdate('headingLevel', old);
+  }
 
   /** Supporting copy, e.g. "Try a different search." */
   @property() description = '';

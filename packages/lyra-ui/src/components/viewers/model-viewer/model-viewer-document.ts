@@ -7,6 +7,6 @@ export const modelDocumentRenderer: LyraAdaptedDocumentRendererDefinition = {
     kind: 'model',
     adapt: (file, supplied) => supplied?.kind === 'model' ? supplied : { kind: 'model', file },
     capabilities: () => ({ anchors: [], search: false, textSelect: false }),
-    render: payload => html`<lr-model-viewer src=${payload.file.src} name=${payload.file.name} mime-type=${payload.file.mimeType} alt=${payload.file.alt ?? ''} format=${payload.format ?? 'auto'} .camera=${payload.camera}></lr-model-viewer>`,
+    render: payload => html`<lr-model-viewer src=${payload.file.src} name=${payload.file.name} mime-type=${payload.file.mimeType} alt=${payload.file.alt ?? ''} format=${payload.format ?? 'auto'} .camera=${payload.camera} .suppressDownload=${true}></lr-model-viewer>`,
   }),
 };

@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
@@ -182,4 +183,5 @@ export const styles = css`
       outline: var(--lr-border-width-medium) solid Highlight;
     }
   }
+  ${forcedColorsInteractiveOutline("[part='cursor'], [part='fit-button'], [part='row-button'], [part='page-button']:not(:disabled)")}
 `;

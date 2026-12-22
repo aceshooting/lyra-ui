@@ -472,3 +472,19 @@ it('revalidates as soon as readonly changes, before the next render', async () =
   expect(group.getAttribute('aria-invalid')).to.equal('true');
   expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent!.trim()).to.not.equal('');
 });
+
+it('lets a slotted error message replace the surfaced validation message instead of concatenating', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="Meeting" required>
+      <span slot="error">Choose another time</span>
+    </lr-date-time-input>`);
+  el.reportValidity();
+  await el.updateComplete;
+  const errorEl = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+  const ownText = Array.from(errorEl.childNodes)
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent ?? '')
+    .join('')
+    .trim();
+  expect(ownText).to.equal('');
+});

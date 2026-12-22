@@ -239,7 +239,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'कवनो कागज कतार में नइखे',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label} खातिर {total} में से {count} गो कार्रवाई देखावल जात बा।',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'दोसर खोज शब्द चाहे फिल्टर आजमाईं।',
   groundingSummaryEvidenceSpan: 'अक्षर {start}–{end}',
   knowledgeBaseDocumentCount: '{count} सूचीबद्ध',

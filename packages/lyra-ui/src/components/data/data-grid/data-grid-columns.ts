@@ -5,6 +5,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ColumnResizePointerSession, columnResizeKeyboardWidth, columnResizePointerWidth } from '../../../internal/column-resize.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import { columnId } from './data-grid-processing.js';
 import type { DataGridColumn, DataGridSortingState } from './data-grid-types.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import {
@@ -174,6 +175,14 @@ export class DataGridColumns<Row> {
 
   /** CSS resolves fractional, flexible and content-constrained tracks; offsets use that same layout. */
   syncWidths(): void {
+    const columns = this.model.visibleColumns;
+    if (
+      columns.length <= 50 &&
+      !columns.some(({ id }) => normalizePinSide(this.host.getColumnPin(id)) !== false)
+    ) {
+      this.#resolvedInputs = undefined;
+      return;
+    }
     const inputs = this.#geometryInputs();
     if (this.#sameGeometry(this.#resolvedInputs, inputs)) return;
     // Allocation can change after rendering; restore natural tracks before measuring again.
@@ -190,14 +199,14 @@ export class DataGridColumns<Row> {
       tracks = owner.getComputedStyle(row).gridTemplateColumns.split(/\s+/u).map(value => Number.parseFloat(value));
     } catch { return; }
     const widths = this.model.selectionEnabled ? tracks.slice(1) : tracks;
-    if (widths.length !== this.model.visibleColumns.length || widths.some(width => !Number.isFinite(width) || width < 0)) return;
+    if (widths.length !== columns.length || widths.some(width => !Number.isFinite(width) || width < 0)) return;
     this.#resolvedInputs = inputs;
     const unchanged = this.#resolvedWidths?.length === widths.length &&
       this.#resolvedWidths.every((width, index) => Math.abs(width - widths[index]!) < 0.01);
     if (!unchanged) this.#resolvedWidths = widths;
     // Recompute offsets on width changes. Windowed grids over 50 columns also switch to resolved
     // tracks once the measurements match current inputs.
-    if (!unchanged || this.model.visibleColumns.length > 50) this.viewport.queueRemeasure();
+    if (!unchanged || columns.length > 50) this.viewport.queueRemeasure();
   }
 
   get #columnLayout() {
@@ -698,5 +707,126 @@ export class DataGridColumns<Row> {
       this.dragSession = undefined;
       this.settings.dragGhost = '';
     }
+  }
+
+  /** Sizes one column to its rendered header and cell contents. */
+  autoSizeColumn(columnIdValue: string): void {
+    const cells = this.renderedColumnElements(columnIdValue);
+    if (cells.length === 0) return;
+    let width = 0;
+    for (const cell of cells) width = Math.max(width, cell.scrollWidth);
+    const entry = this.model.columnIndex.get(columnIdValue);
+    if (!entry) return;
+    const { minimum, maximum } = this.boundsFor(entry.column);
+    this.setColumnWidth(
+      columnIdValue,
+      finiteRange(width, minimum, minimum, maximum),
+      false,
+    );
+  }
+
+  /** Sizes every visible column to its rendered contents. */
+  autoSizeColumns(): void {
+    const widths = new Map<string, number>();
+    for (const cell of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]')) {
+      const id = cell.getAttribute('data-column-id');
+      if (id === null) continue;
+      const previous = widths.get(id);
+      widths.set(id, previous === undefined ? cell.scrollWidth : Math.max(previous, cell.scrollWidth));
+    }
+    if (widths.size === 0) return;
+    let next: Map<string, number> | undefined;
+    for (const { column, id } of this.model.visibleColumns) {
+      const width = widths.get(id);
+      if (width === undefined) continue;
+      const { minimum, maximum } = this.boundsFor(column);
+      next ??= new Map(this.settings.widths);
+      next.set(id, finiteRange(width, minimum, minimum, maximum));
+    }
+    if (next) this.settings.widths = next;
+  }
+
+  /** Reserves visible fixed columns and selection controls, then divides the remaining width
+   *  proportionally across flexible columns, preserving each column's min/max bounds. */
+  sizeColumnsToFit(): void {
+    const body = this.scroll.body;
+    if (!body || this.model.visibleColumns.length === 0) return;
+    const selectionWidth = this.model.selectionEnabled
+      ? resolveCssTokenLength(this.viewport.computedToken('--lr-icon-button-size'), {
+          host: this.host,
+        }) ?? 0
+      : 0;
+    const visible = this.model.visibleColumns;
+    const flexible = visible.filter(
+      ({ column }) => finiteRange(column.flex ?? 1, 1, 0) > 0,
+    );
+    if (flexible.length === 0) return;
+    const measuredWidths = new Map(
+      [...this.host.renderRoot.querySelectorAll<HTMLElement>('[role="columnheader"][data-column-id]')]
+        .map((header) => [
+          header.dataset['columnId'],
+          resolveCssTokenLength(
+            this.host.ownerDocument.defaultView?.getComputedStyle(header).width ?? '',
+            { host: this.host },
+          ) ?? 0,
+        ] as const),
+    );
+    const fixedWidth = visible.reduce((total, { column, id }) => {
+      if (finiteRange(column.flex ?? 1, 1, 0) > 0) return total;
+      const bounds = this.boundsFor(column);
+      const explicit = this.settings.widths.get(id) ?? column.width;
+      const fallback = explicit !== undefined && explicit > 0
+        ? this.estimatedColumnWidth(column, id)
+        : Number.isFinite(column.maxWidth) && column.maxWidth! > 0
+          ? bounds.maximum
+          : bounds.minimum || this.estimatedColumnWidth(column, id);
+      return total + finiteRange(measuredWidths.get(id) || fallback, fallback, 0);
+    }, 0);
+    const available = Math.max(0, body.clientWidth - selectionWidth - fixedWidth);
+    const flexValues = flexible.map(({ column }) =>
+      finiteRange(column.flex ?? 1, 1, 0),
+    );
+    const flexScale = flexValues.reduce(
+      (largest, value) => Math.max(largest, value),
+      0,
+    );
+    // Positive flex values guarantee a nonzero scale and total. scaledFlex follows flexible in order.
+    const scaledFlex = flexValues.map((value) => value / flexScale);
+    const totalFlex = scaledFlex.reduce((sum, value) => sum + value, 0);
+    const next = new Map(this.settings.widths);
+    for (const [index, { column, id }] of flexible.entries()) {
+      const share = available * (scaledFlex[index]! / totalFlex);
+      const { minimum, maximum } = this.boundsFor(column);
+      next.set(id, finiteRange(share, minimum, minimum, maximum));
+    }
+    this.settings.widths = next;
+  }
+
+  /** Reconciles column order, widths, visibility, and pinning with the current definitions. */
+  handleColumnsChange(): void {
+    const valid = new Set(
+      this.host.columns.map((column, index) => columnId(column, index)),
+    );
+    const natural = [...valid];
+    const order = this.host.columnOrder.filter((id) => valid.has(id));
+    const orderedIds = new Set(order);
+    for (const id of natural) if (!orderedIds.has(id)) order.push(id);
+    if (
+      this.host.columnOrder.length > 0 &&
+      order.join('\u0000') !== this.host.columnOrder.join('\u0000')
+    ) {
+      this.host.columnOrder = order;
+    }
+    const widths = [...this.settings.widths].filter(([id]) => valid.has(id));
+    const visibility = [...this.settings.visibility].filter(([id]) =>
+      valid.has(id),
+    );
+    const pinning = [...this.settings.pinning].filter(([id]) => valid.has(id));
+    if (widths.length !== this.settings.widths.size)
+      this.settings.widths = new Map(widths);
+    if (visibility.length !== this.settings.visibility.size)
+      this.settings.visibility = new Map(visibility);
+    if (pinning.length !== this.settings.pinning.size)
+      this.settings.pinning = new Map(pinning);
   }
 }

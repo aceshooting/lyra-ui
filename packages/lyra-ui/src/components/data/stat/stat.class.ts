@@ -42,10 +42,12 @@ import { LYRA_DEFAULT_statRowsInputLimit, LYRA_DEFAULT_statTrendAnnouncement, LY
 
 export type StatGoodDirection = 'up' | 'down';
 export type StatOrientation = LyraOrientation;
+export type StatFillAnchor = 'caption' | 'value';
 const GOOD_DIRECTION = literalSetConverter<StatGoodDirection>(['up', 'down'], 'up');
 const VARIANT = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, 'neutral');
 const FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 const ORIENTATION = literalSetConverter<StatOrientation>(['vertical', 'horizontal'], 'vertical');
+const FILL_ANCHOR = literalSetConverter<StatFillAnchor>(['caption', 'value'], 'caption');
 const EMPTY_ROWS: readonly StatRow[] = Object.freeze([]);
 const BLANK_ROW: StatRow = Object.freeze({ label: '', value: '' });
 
@@ -106,9 +108,9 @@ export interface StatRow {
  *   own line, same as the headline `value`,
  *   and is accessibly labelled by its `row-label` (via `aria-labelledby`) the same way the
  *   headline `value` is.
- * @cssprop [--lr-stat-bg=var(--lr-color-surface)] - Resting background of the card. The pressed
- *   fill of a linked card mixes from this value too, so one override retints both. `frame="plain"`
- *   still paints transparent.
+ * @cssprop [--lr-stat-bg=var(--lr-color-surface)] - Resting background of the card (accepts solid
+ *   colors and CSS gradients). The pressed state of a linked card layers a translucent overlay tint
+ *   over this background so gradients remain intact. `frame="plain"` still paints transparent.
  * @cssprop [--lr-stat-radius=var(--lr-radius)] - Corner radius of the card.
  * @cssprop [--lr-stat-padding=var(--lr-space-m)] - Padding of the card, read by both `[part="base"]`
  *   and the linked-card content wrapper so a linked and unlinked stat never drift. The compact
@@ -118,6 +120,8 @@ export interface StatRow {
  * @cssprop [--lr-stat-gap=var(--lr-space-xs)] - Gap between the card's stacked parts, read by both
  *   `[part="base"]` and the linked-card content wrapper. The compact density reads the same
  *   property with its own current default (`var(--lr-size-0-125rem)`) as its fallback.
+ * @cssprop [--lr-stat-column-gap=var(--lr-space-s)] - Inline column gap between items in
+ *   `orientation="horizontal"`, read by both `[part="base"]` and `.linked-content`.
  * @cssprop [--lr-stat-shadow=none] - Resting card shadow. Plain frames omit shadow.
  * @cssprop [--lr-stat-skeleton-width=5ch] - Inline size of the `loading` value placeholder, in the value's own font.
  * @cssprop [--lr-stat-value-row-gap=var(--lr-space-xs)] - Space between items in the value row.
@@ -367,10 +371,22 @@ export class LyraStat extends LyraElement {
     if (this._orientation !== previous) this.requestUpdate('orientation', previous);
   }
   /** Fills the parent's block size: the host and `[part='base']` take `block-size: 100%` and, in
-   *  the vertical orientation, the caption (with the breakdown rows after it) is pushed to the
-   *  block end, so tiles in a grid row share one height and one caption baseline. Also stretches a
-   *  `frame='plain'` stat. */
+   *  the vertical orientation, pushes the chosen `fillAnchor` region (by default the caption, or
+   *  the value row and caption together when `fill-anchor="value"`) to the block end, so tiles in
+   *  a grid row share one height and alignment. Also stretches a `frame='plain'` stat. */
   @property({ type: Boolean, reflect: true }) fill = false;
+  private _fillAnchor: StatFillAnchor = 'caption';
+  /** Which part drops to the block end under vertical `fill`: `'caption'` (default) pushes only
+   *  the caption and trailing breakdown rows; `'value'` anchors the value row, trend, sub, spark,
+   *  caption and rows together at the block end while keeping the label at the block start.
+   *  Unsupported values, `null` and attribute removal normalize to `'caption'`. */
+  @property({ attribute: 'fill-anchor', reflect: true, converter: FILL_ANCHOR })
+  get fillAnchor(): StatFillAnchor { return this._fillAnchor; }
+  set fillAnchor(value: StatFillAnchor) {
+    const previous = this._fillAnchor;
+    this._fillAnchor = FILL_ANCHOR.normalizeReflected(this, 'fill-anchor', value);
+    if (this._fillAnchor !== previous) this.requestUpdate('fillAnchor', previous);
+  }
   /** Keeps the headline `value` on one line, ending it with an ellipsis when it does not fit. The
    *  full text stays in the accessibility tree, and `exact-value` still describes it. Off by
    *  default, so a long value wraps. Reflects as the `truncate` attribute. */

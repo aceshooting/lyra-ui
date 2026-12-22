@@ -96,6 +96,10 @@ observation; otherwise the item refreshes its cached accessible name when slotte
 - `disabled: boolean = false` (reflected) — disables every item's move buttons and the Ctrl/Cmd+
   Arrow shortcut, without mutating any item's own `disabled` attribute. Disabling the list while a
   move is held reverts that move, with the `reorderMoveCancelled` announcement.
+- `autoHideControls: boolean = false` (attribute `auto-hide-controls`, reflected) — hides per-row
+  move-up/move-down buttons whenever a row has no available move target (for example a single-item
+  list, or a list with only one unlocked row and no neighboring controlled window). When a second
+  movable row is added or a controlled window boundary opens, controls reappear automatically.
 - `controlled: boolean = false` (reflected) — opts into the controlled mode described above:
   an accepted move waits for a matching host re-render (reconciled by `value`) instead of moving
   the DOM itself. Every move action stays disabled for the whole wait, every item exposes

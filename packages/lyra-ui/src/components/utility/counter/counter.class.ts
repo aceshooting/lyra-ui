@@ -1,9 +1,9 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -33,10 +33,14 @@ export interface LyraCounterEventMap {
 
 const DEFAULT_UNITS: readonly LyraCounterUnit[] = ['days', 'hours', 'minutes', 'seconds'];
 const FORMATS: readonly LyraCounterFormat[] = ['long', 'short', 'narrow'];
+const COUNTER_DIRECTION = literalSetConverter<LyraCounterDirection>(['down', 'up'], 'down');
 const optionalNumber = blankNumberConverter(undefined);
 /** Integers that reach every integer plural category a unit label can take (Welsh few/many,
  *  Arabic many/other, ...), so the widest label is measured before a value ever shows it. */
 const LABEL_SAMPLES: readonly number[] = [0, 1, 2, 3, 5, 6, 11, 100];
+/** Bounded cache for widest unit labels shared across counter instances. */
+const MAX_WIDEST_UNIT_LABELS = 256;
+const widestUnitLabelCache = new Map<string, string>();
 /** The largest magnitude a `Date` can hold; beyond it every calendar computation is NaN. */
 const MAX_DATE_MS = 8.64e15;
 
@@ -49,7 +53,7 @@ export type LyraCounterDateSource = Date | string | number;
 function toMilliseconds(source: unknown): number {
   if (typeof source === 'number') return new Date(source).getTime();
   if (typeof source === 'string') return source.trim() === '' ? Number.NaN : new Date(source).getTime();
-  return isDateObject(source) ? Date.prototype.getTime.call(source) : Number.NaN;
+  return readDateEpochMs(source) ?? Number.NaN;
 }
 
 /**
@@ -100,8 +104,20 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   // numeric-guard-exempt: tick() reads a non-finite or out-of-range target as invalid and schedules no timer.
   @property({ converter: optionalNumber }) duration?: number;
 
+  private _direction: LyraCounterDirection = 'down';
+
   /** Counts `down` to the date (the default) or `up` from it. */
-  @property({ reflect: true }) direction: LyraCounterDirection = 'down';
+  @property({ reflect: true, converter: COUNTER_DIRECTION })
+  get direction(): LyraCounterDirection {
+    return this._direction;
+  }
+  set direction(next: LyraCounterDirection) {
+    const normalized = COUNTER_DIRECTION.normalizeReflected(this, 'direction', next);
+    const old = this._direction;
+    if (old === normalized) return;
+    this._direction = normalized;
+    this.requestUpdate('direction', old);
+  }
 
   /** An accessible name for the timer. A host `aria-label` takes precedence; a blank label is ignored. */
   @property() label = '';
@@ -255,16 +271,33 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     return digits.format(value);
   }
 
-  /** The widest label each unit can show, measured once per locale, unit range and label style
-   *  rather than on every tick. */
+  /** The widest label each unit can show, shared across instances via a bounded module cache
+   *  keyed by locale, unit and label style so multiple counters reuse measured widths without
+   *  repeating ICU unit formatting. */
   private widest(locale: string, units: readonly LyraCounterUnit[], display: LyraCounterFormat): readonly string[] {
     const key = `${locale}\u0000${units.join()}\u0000${display}`;
     if (this.widestLabels?.key === key) return this.widestLabels.labels;
-    const labels = units.map(unit =>
-      LABEL_SAMPLES
-        .map(sample => this.unitLabel(locale, sample, unit, display))
-        .reduce((longest, label) => (label.length > longest.length ? label : longest), ''),
-    );
+    const labels = units.map(unit => {
+      const unitKey = `${locale}\u0000${unit}\u0000${display}`;
+      const cached = widestUnitLabelCache.get(unitKey);
+      if (cached !== undefined) return cached;
+      const formatter = getNumberFormat(locale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: display });
+      let longest = '';
+      for (const sample of LABEL_SAMPLES) {
+        const label = formatter
+          .formatToParts(sample)
+          .filter(part => part.type === 'unit')
+          .map(part => part.value)
+          .join('');
+        if (label.length > longest.length) longest = label;
+      }
+      if (widestUnitLabelCache.size >= MAX_WIDEST_UNIT_LABELS) {
+        const oldest = widestUnitLabelCache.keys().next().value;
+        if (oldest !== undefined) widestUnitLabelCache.delete(oldest);
+      }
+      widestUnitLabelCache.set(unitKey, longest);
+      return longest;
+    });
     this.widestLabels = { key, labels };
     return labels;
   }

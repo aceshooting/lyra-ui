@@ -1,7 +1,7 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -14,6 +14,8 @@ import { LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.g
 
 export type LyraSkeletonShape = 'text' | 'circle' | 'rect';
 export type LyraSkeletonEffect = 'pulse' | 'sheen' | 'none';
+
+const SKELETON_SHAPE = literalSetConverter<LyraSkeletonShape>(['text', 'circle', 'rect'], 'text');
 
 /**
  * `<lr-skeleton>` — a loading placeholder mirroring the public Web Awesome/Shoelace skeleton
@@ -49,8 +51,20 @@ export class LyraSkeleton extends LyraElement {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _shape: LyraSkeletonShape = 'text';
+
   /** Placeholder geometry. This is named `shape` so it cannot be confused with semantic tone. */
-  @property({ reflect: true, useDefault: true }) shape: LyraSkeletonShape = 'text';
+  @property({ reflect: true, useDefault: true, converter: SKELETON_SHAPE })
+  get shape(): LyraSkeletonShape {
+    return this._shape;
+  }
+  set shape(next: LyraSkeletonShape) {
+    const normalized = SKELETON_SHAPE.normalizeReflected(this, 'shape', next);
+    const old = this._shape;
+    if (old === normalized) return;
+    this._shape = normalized;
+    this.requestUpdate('shape', old);
+  }
   /** Loading animation: `pulse`, `sheen` or `none` (default). */
   @property({ converter: declaredDefaultConverter('none') }) effect: LyraSkeletonEffect = 'none';
   /** Placeholder width as a CSS length. Unset uses the shape's default size. */

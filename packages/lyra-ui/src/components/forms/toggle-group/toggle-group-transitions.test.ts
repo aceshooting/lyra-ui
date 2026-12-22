@@ -116,4 +116,14 @@ describe('lr-toggle-group transitions', () => {
     await waitUntil(() => document.activeElement === second, 'focus moves to the next toggle');
     expect(stops(group)).to.deep.equal(['0', '-1']);
   });
+
+  it('bounds sparse hostile value arrays without hanging or throwing', async () => {
+    const group = await mount();
+    const sparse: string[] = [];
+    sparse[1e7] = 'a';
+    group.value = sparse;
+    await group.updateComplete;
+    expect(Array.isArray(group.value)).to.equal(true);
+    expect(group.value.length).to.equal(0);
+  });
 });

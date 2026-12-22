@@ -1,6 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { aTimeout, fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-page-rail.js';
 import type { LyraPageRail, PageThumbnailSource } from '../../lr-page-rail.js';
 import type { LyraHighlight, LyraHighlightTone } from '../../../internal/document-anchors.js';
@@ -511,5 +512,41 @@ describe('lr-page-rail empty landmark', () => {
     el.pageCount = 2;
     await el.updateComplete;
     expect(viewerHostRole(el)).to.equal('navigation');
+  });
+
+  it('keeps current page highlight and child labels legible on hover and press under forced-colors: active', async () => {
+    await setForcedColors('active');
+    try {
+      const highlights: LyraHighlight[] = Array.from({ length: 6 }, (_, i) => ({
+        id: `h-${i}`,
+        anchor: { kind: 'page', page: 1 },
+      }));
+      const el = await fixture<LyraPageRail>(html`
+        <lr-page-rail page-count="3" page="1" .highlights=${highlights}></lr-page-rail>
+      `);
+      const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+      await waitUntil(() => list.shadowRoot?.querySelector('[part~="page-current"]') !== null);
+      const current = list.shadowRoot!.querySelector<HTMLElement>('[part~="page-current"]')!;
+      const pageNumber = list.shadowRoot!.querySelector<HTMLElement>('[part~="page-number-current"]')!;
+      const overflow = list.shadowRoot!.querySelector<HTMLElement>('[part~="heat-dot-overflow-current"]')!;
+      const restBg = getComputedStyle(current).backgroundColor;
+      const restFg = getComputedStyle(current).color;
+      expect(restBg).to.not.equal(restFg);
+      expect(getComputedStyle(pageNumber).color).to.equal(restFg);
+      expect(getComputedStyle(overflow).color).to.equal(restFg);
+
+      const rect = current.getBoundingClientRect();
+      const cx = Math.round(rect.left + rect.width / 2);
+      const cy = Math.round(rect.top + rect.height / 2);
+      await sendMouse({ type: 'move', position: [cx, cy] });
+      expect(getComputedStyle(current).backgroundColor).to.equal(restBg);
+      expect(getComputedStyle(current).color).to.equal(restFg);
+      await sendMouse({ type: 'down' });
+      expect(getComputedStyle(current).backgroundColor).to.equal(restBg);
+      expect(getComputedStyle(current).color).to.equal(restFg);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

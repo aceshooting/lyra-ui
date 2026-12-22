@@ -58,7 +58,9 @@ same-document SVG fragment references may remain.
 Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the message.
 
-**Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+`'event'` retains neutralized HTTP(S) links in HTML bodies that emit cancelable `lr-link-activate`,
+and `'native'` opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS
 `max-height` values, declaration breaks, and `url()` are ignored. `foldQuotes: boolean = false`
 (attribute `fold-quotes`) — collapses trailing quoted-reply text/HTML behind a
@@ -78,6 +80,8 @@ reports `found: false`; text-quote anchors use the rendered message body.
 
 **Events:**
 
+- `lr-link-activate` — cancelable, `detail: { href: string }`, emitted when an external HTTP(S)
+  hyperlink in a sanitized HTML body is activated while `links` is `'event'` or `'native'`.
 - `lr-load` bubbles across shadow roots after a successfully parsed document renders. Its detail is `null`.
 - `lr-render-error` with `detail.error` when fetching or parsing fails.
 - `lr-attachment-open` — recursively frozen `detail: { attachment: { filename, mimeType,

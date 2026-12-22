@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Kalendarni ochish',
-  item: 'element',
   comboboxLoadError: 'Variantlarni yuklab boʻlmadi.',
   comboboxRichContentUnavailable: 'Formatlangan variant mazmuni mavjud emas. Oddiy yorliqlar ko‘rsatilmoqda.',
   comboboxSelectedOverflow: '+{n} ta koʻproq',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Matn',
   comboboxOverflow: '+{n} ta koʻproq — qidiruvni aniqlashtiring',
   comboboxRequired: 'Variantni tanlang.',
-  comboboxCreate: '{value}ni yaratish',
   comboboxLabel: 'Tanlov maydoni',
   previousMonth: 'Oldingi oy',
   nextMonth: 'Keyingi oy',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Eng kichik qiymat: {min}.',
   inputMaximum: 'Eng katta qiymat: {max}.',
   inputStepMismatch: 'Qadam oʻlchami: {step}.',
-  inputPatternMismatch: 'Talab qilingan formatdan foydalaning.',
   inputPatternHint: 'Talab qilingan formatdan foydalaning: {title}',
   showPassword: 'Parolni koʻrsatish',
   hidePassword: 'Parolni yashirish',

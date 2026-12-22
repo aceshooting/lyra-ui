@@ -134,4 +134,50 @@ describe('OpenAPI request execution', () => {
     await host.updateComplete;
     expect(root.querySelector('form')!.textContent).not.to.include('HTTP 200');
   });
+
+  it('forwards strings overrides to composed schema and code-block children and keeps the search input live', async () => {
+    const schemaSpec = {
+      openapi: '3.1.0',
+      paths: {
+        '/books': {
+          get: {
+            tags: ['Library'],
+            summary: 'List books',
+            responses: {
+              '200': {
+                description: 'Titles',
+                content: {
+                  'application/json': {
+                    schema: { type: 'object', required: ['title'], properties: { title: { type: 'string' } } },
+                    example: { title: 'Dune' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const host = await fixture<LyraOpenapiViewer>(html`
+      <lr-openapi-viewer
+        .spec=${schemaSpec}
+        .strings=${{ copy: 'Copier', schemaViewerRequired: 'Obligatoire' }}
+      ></lr-openapi-viewer>
+    `);
+    const root = host.shadowRoot!;
+    root.querySelector('button')!.click();
+    await host.updateComplete;
+    const schemaViewer = root.querySelector('lr-json-schema-viewer') as HTMLElement & { updateComplete: Promise<boolean> };
+    const codeBlock = root.querySelector('lr-code-block-core') as HTMLElement & { updateComplete: Promise<boolean> };
+    await schemaViewer.updateComplete;
+    await codeBlock.updateComplete;
+    expect(schemaViewer.shadowRoot!.textContent).to.include('Obligatoire');
+    expect(codeBlock.shadowRoot!.textContent).to.include('Copier');
+
+    const search = root.querySelector<HTMLInputElement>('input')!;
+    search.value = 'stale-dom-edit';
+    host.requestUpdate();
+    await host.updateComplete;
+    expect(search.value).to.equal('');
+  });
 });

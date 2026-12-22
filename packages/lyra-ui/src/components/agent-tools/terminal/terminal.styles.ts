@@ -146,6 +146,25 @@ export const styles = css`
     lr-virtual-list::part(line-active-match) {
       border-inline-start-style: solid;
     }
+    lr-virtual-list::part(line-highlight-accent),
+    lr-virtual-list::part(line-highlight-success),
+    lr-virtual-list::part(line-highlight-warning),
+    lr-virtual-list::part(line-highlight-danger),
+    lr-virtual-list::part(line-highlight-neutral) {
+      border-inline-end: var(--lr-size-2px) solid Highlight;
+    }
+    lr-virtual-list::part(line-highlight-neutral) {
+      border-inline-end-style: dashed;
+      border-inline-end-color: CanvasText;
+    }
+    lr-virtual-list::part(line-interactive):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    lr-virtual-list::part(line-interactive):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
   /* The log's half of the density escape above: the same one-hop ::part() selector as the base
      rule, plus the host attribute selector, so it outranks it on specificity and source order. */

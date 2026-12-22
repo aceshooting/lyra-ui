@@ -5,6 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
+import { resolveLocalizedSlots } from '../../../internal/localization-runtime.js';
 import { chartPaletteColor, formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -174,19 +175,37 @@ export class LyraRadialBar extends LyraElement {
     });
   }
 
-  private segmentText(segment: ResolvedSegment, locale: string): string {
+  private renderSegmentText(segment: ResolvedSegment, locale: string): TemplateResult {
     if (segment.value === null) {
-      return this.localize('chartValueLabel', undefined, { label: segment.label, value: this.localize('noData') });
+      const noData = this.localize('noData');
+      const parts = resolveLocalizedSlots(this.localize('chartValueLabel'), ['label'], (markers) =>
+        this.localize('chartValueLabel', undefined, { label: markers['label']!, value: noData }),
+      );
+      return html`${parts.map((part) => (typeof part === 'string' ? part : bdi(segment.label)))}`;
     }
     const format = (value: number): string => formatCallerChartValue(this.valueFormatter, value, locale);
+    const formattedValue = format(segment.value);
     if (segment.max === null) {
-      return this.localize('chartValueLabel', undefined, { label: segment.label, value: format(segment.value) });
+      const parts = resolveLocalizedSlots(this.localize('chartValueLabel'), ['label', 'value'], (markers) =>
+        this.localize('chartValueLabel', undefined, { label: markers['label']!, value: markers['value']! }),
+      );
+      return html`${parts.map((part) =>
+        typeof part === 'string' ? part : bdi(part.slot === 'label' ? segment.label : formattedValue),
+      )}`;
     }
-    return this.localize('radialBarSegment', undefined, {
-      label: segment.label,
-      value: format(segment.value),
-      max: format(segment.max),
-    });
+    const formattedMax = format(segment.max);
+    const parts = resolveLocalizedSlots(this.localize('radialBarSegment'), ['label', 'value', 'max'], (markers) =>
+      this.localize('radialBarSegment', undefined, {
+        label: markers['label']!,
+        value: markers['value']!,
+        max: markers['max']!,
+      }),
+    );
+    return html`${parts.map((part) => {
+      if (typeof part === 'string') return part;
+      if (part.slot === 'label') return bdi(segment.label);
+      return bdi(part.slot === 'value' ? formattedValue : formattedMax);
+    })}`;
   }
 
   private renderRings(segments: readonly ResolvedSegment[]): TemplateResult {
@@ -229,7 +248,7 @@ export class LyraRadialBar extends LyraElement {
               aria-hidden="true"
               style=${styleMap({ '--_lr-radial-bar-color': segment.color })}
             ></span>
-            <span part="legend-label">${bdi(this.segmentText(segment, locale))}</span>
+            <span part="legend-label">${this.renderSegmentText(segment, locale)}</span>
           </li>`,
         )}
       </ul>

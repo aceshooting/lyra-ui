@@ -37,6 +37,16 @@ export interface LyraChartBandPoint {
   readonly upper: number | null;
 }
 
+/** Per-corner or uniform bar border radius in pixels. */
+export type LyraChartBorderRadius =
+  | number
+  | {
+      readonly topLeft?: number;
+      readonly topRight?: number;
+      readonly bottomLeft?: number;
+      readonly bottomRight?: number;
+    };
+
 export interface LyraChartSeries {
   readonly label: string;
   readonly data?: readonly (number | null)[];
@@ -55,6 +65,10 @@ export interface LyraChartSeries {
   readonly color?: string | readonly string[];
   readonly fill?: boolean;
   readonly width?: number;
+  /** Uniform or per-corner corner radius in CSS pixels for bar series. */
+  readonly borderRadius?: LyraChartBorderRadius;
+  /** Maximum bar thickness in CSS pixels for bar series. */
+  readonly maxBarThickness?: number;
   /**
    * Dashes a line-type series' stroke. `true` draws the default `[4, 4]` dash; an array is a
    * custom canvas `setLineDash()` pattern in CSS pixels (`[8, 3, 2, 3]` for dash-dot), copied on
@@ -152,6 +166,7 @@ export interface LyraChartDatasetConfiguration {
   borderColor?: unknown;
   borderRadius?: unknown;
   borderWidth?: unknown;
+  maxBarThickness?: number | undefined;
   borderDash?: unknown;
   color?: unknown;
   pointStyle?: unknown;

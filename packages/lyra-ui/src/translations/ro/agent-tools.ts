@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Aplicație interactivă',
   mcpAppUnavailable: 'Această aplicație interactivă nu a putut fi încărcată.',
   mcpAppLoading: 'Se încarcă aplicația interactivă…',
-  taskListLabel: 'Sarcini',
   taskListCompletedOfTotal: '{completed} din {total} finalizate',
   taskListStepStartedAnnounce: 'Pas început: {label}',
   taskListStepCompletedAnnounce: 'Pas finalizat: {label}',

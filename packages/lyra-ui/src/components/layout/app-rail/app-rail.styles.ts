@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { forcedColorsDivider, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsDivider, forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
@@ -208,6 +208,7 @@ export const styles = css`
     );
     z-index: var(--lr-layer-dropdown);
     background: var(--lr-app-rail-peek-bg, var(--lr-color-surface-overlay));
+    border-radius: var(--lr-app-rail-peek-radius, 0);
     box-shadow: var(--lr-app-rail-peek-shadow, var(--lr-shadow-l));
   }
   :host([auto-hide][peeking][frame="card"]) [part="base"] {
@@ -215,6 +216,7 @@ export const styles = css`
       var(--_lr-app-rail-frame-gap) + var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) -
         var(--_lr-app-rail-peek-full)
     );
+    border-radius: var(--lr-app-rail-peek-radius, var(--lr-app-rail-frame-radius, var(--lr-radius)));
   }
   /* placement="end" peeks toward the content at its inline start instead. */
   :host([auto-hide][placement="end"]:not([mode="mobile"])) [part="base"] {
@@ -395,7 +397,8 @@ export const styles = css`
       var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
     );
   }
-  [part="header"][hidden] {
+  [part="header"][hidden],
+  :host([without-header]) [part="header"] {
     display: none;
   }
   /* Row layout only while the opt-in collapse control is actually rendered, so a rail without it
@@ -623,6 +626,7 @@ export const styles = css`
   /* Forced colors repaint every author fill with the page background and drop shadows, so the
      pinned state, the engaged resize handle and the open drawer's free edge get system colours. */
   ${forcedColorsPart('[part="pin-button"][aria-pressed="true"]')}
+  ${forcedColorsInteractiveOutline('[part="toggle"], [part="collapse-toggle"], [part="pin-button"]:not([aria-pressed="true"])')}
   ${forcedColorsDivider('', '[part="resizer"]:is(:hover, :active, :focus-visible) [part="resizer-track"]')}
   @media (forced-colors: active) {
     :host([mode="mobile"][open]) [part="panel"] {

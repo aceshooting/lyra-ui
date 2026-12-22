@@ -12,7 +12,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_connectorManagerConnect, LYRA_DEFAULT_connectorManagerConnectFor, LYRA_DEFAULT_connectorManagerDisconnect, LYRA_DEFAULT_connectorManagerDisconnectFor, LYRA_DEFAULT_connectorManagerEmpty, LYRA_DEFAULT_connectorManagerKindConnector, LYRA_DEFAULT_connectorManagerKindMcp, LYRA_DEFAULT_connectorManagerLabel, LYRA_DEFAULT_connectorManagerLimit, LYRA_DEFAULT_connectorManagerRetryFor, LYRA_DEFAULT_connectorManagerStatusConnected, LYRA_DEFAULT_connectorManagerStatusConnecting, LYRA_DEFAULT_connectorManagerStatusDisconnected } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -171,11 +171,29 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
   /** Disables every available connector action. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  private _frame: LyraFrame = 'card';
+
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded panel; `'plain'` removes the border, fill, padding and
    *  corner radius, so a panel nested in a container that already draws a border (a transcript
-   *  bubble, a card) does not double it. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  bubble, a card) does not double it.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+  }
 
   private dispatchingAction = false;
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });

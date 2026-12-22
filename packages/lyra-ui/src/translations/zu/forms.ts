@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Vula ikhalenda',
-  item: 'into',
   comboboxLoadError: 'Izinketho azilayisekanga.',
   comboboxRichContentUnavailable: 'Okuqukethwe kwezinketho okufomethiwe akutholakali. Kuboniswa amalebula alula.',
   comboboxSelectedOverflow: '+{n} ngaphezulu',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Umbhalo',
   comboboxOverflow: '+{n} ngaphezulu — nciphisa usesho lwakho',
   comboboxRequired: 'Khetha inketho.',
-  comboboxCreate: 'Dala {value}',
   comboboxLabel: 'Ibhokisi lokukhetha',
   previousMonth: 'Inyanga edlule',
   nextMonth: 'Inyanga ezayo',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Inani elincane kakhulu: {min}.',
   inputMaximum: 'Inani elikhulu kakhulu: {max}.',
   inputStepMismatch: 'Usayizi wesinyathelo: {step}.',
-  inputPatternMismatch: 'Sebenzisa ifomethi eceliwe.',
   inputPatternHint: 'Sebenzisa ifomethi eceliwe: {title}',
   showPassword: 'Bonisa iphasiwedi',
   hidePassword: 'Fihla iphasiwedi',

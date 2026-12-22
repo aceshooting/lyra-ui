@@ -2,7 +2,6 @@ import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import {
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
-  type ZipEntryInspector,
 } from '../../../internal/zip-resource-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
@@ -14,29 +13,6 @@ const DEFAULT_MAX_XLSX_CELLS = 1_000_000;
 const MIN_BINARY_CELL_BYTES = 7;
 /** Parts that make SheetJS read the archive as OpenDocument, Numbers or a nested workbook. */
 const FOREIGN_PACKAGE_PART = /^(?:meta-inf\/manifest\.xml|objectdata\.xml|index\/document\.iwa|(?:.*\/)?index\.zip)$/;
-
-/**
- * SheetJS decodes a part that opens with a UTF-16 byte-order mark, whose two-byte code units the
- * byte-oriented XML count cannot see, so such a part is refused before it reaches the parser.
- */
-function refusingUtf16(inner: ZipEntryInspector): ZipEntryInspector {
-  let first: number | undefined;
-  let checked = false;
-  return {
-    write(chunk) {
-      for (let index = 0; !checked && index < chunk.length; index++) {
-        const byte = chunk[index]!;
-        if (first === undefined) { first = byte; continue; }
-        checked = true;
-        if ((first === 0xff && byte === 0xfe) || (first === 0xfe && byte === 0xff)) {
-          throw new LyraResourceLimitError('The spreadsheet archive contains a UTF-16 part.');
-        }
-      }
-      inner.write(chunk);
-    },
-    close: () => inner.close(),
-  };
-}
 
 export interface XlsxResourceGuardOptions {
   signal?: AbortSignal;
@@ -76,9 +52,7 @@ export function assertXlsxArchiveWithinLimits(
       if (FOREIGN_PACKAGE_PART.test(name)) {
         throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
       }
-      let inspector = inspectXml(entry)!;
-      // Match SheetJS's case-sensitive `.bin` check so uppercase `.BIN` parts cannot bypass UTF-16 refusal.
-      if (!entry.name.endsWith('.bin')) inspector = refusingUtf16(inspector);
+      const inspector = inspectXml(entry)!;
       if (!name.endsWith('.bin')) return inspector;
       return {
         write(chunk) {

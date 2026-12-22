@@ -28,14 +28,22 @@ export class ChartText {
     return point ? this.model.view.localize('chartPointCoordinates', undefined, { x: format(point.x, 'x'), y: range }) : range;
   }
 
+  #resolveValueFormatter(
+    axis: LyraChartFormatterAxis | undefined,
+    formatters: Pick<ChartHost, 'valueFormatter' | 'y2ValueFormatter'> = this.host,
+  ) {
+    return axis === 'y2' && formatters.y2ValueFormatter ? formatters.y2ValueFormatter : formatters.valueFormatter;
+  }
+
   /** Point labels use the tooltip context of the legacy value formatter. */
   formatDataLabel(
     value: number,
     metadata: LyraChartFormatterMetadata = {},
   ): string {
-    if (this.host.formatter || this.host.valueFormatter) {
+    const valueFormatter = this.#resolveValueFormatter(metadata.axis);
+    if (this.host.formatter || valueFormatter) {
       const formatted = callerFormatterText(this.host.formatter, { value, surface: 'visual', ...metadata }) ??
-        callerFormatterText(this.host.valueFormatter, value, 'tooltip');
+        callerFormatterText(valueFormatter, value, 'tooltip', metadata.axis);
       if (formatted != null) return String(formatted);
     }
     return formatChartValue(value, this.model.view.locale());
@@ -112,7 +120,7 @@ export class ChartText {
     // Preserve numbers. If coercion fails, try the next formatter.
     return (
       callerFormatterCell(this.host.formatter, { value: numeric, surface: context, ...metadata }) ??
-      callerFormatterCell(this.host.valueFormatter, numeric, context) ??
+      callerFormatterCell(this.#resolveValueFormatter(metadata.axis), numeric, context, metadata.axis) ??
       value
     );
   }
@@ -295,7 +303,7 @@ export class ChartText {
   ): string {
     return (
       callerFormatterText(this.host.formatter, { value, surface: 'table', ...metadata }) ??
-      callerFormatterText(this.host.valueFormatter, value, 'table') ??
+      callerFormatterText(this.#resolveValueFormatter(metadata.axis), value, 'table', metadata.axis) ??
       this.formatSummaryValue(value)
     );
   }
@@ -304,10 +312,10 @@ export class ChartText {
   formatExportValue(
     value: number,
     metadata: LyraChartFormatterMetadata = {},
-    formatters: Pick<ChartHost, 'formatter' | 'valueFormatter'> = this.host,
+    formatters: Pick<ChartHost, 'formatter' | 'valueFormatter' | 'y2ValueFormatter'> = this.host,
   ): string | number | undefined {
     return callerFormatterCell(formatters.formatter, { value, surface: 'export', ...metadata }) ??
-      callerFormatterCell(formatters.valueFormatter, value, 'table');
+      callerFormatterCell(this.#resolveValueFormatter(metadata.axis, formatters), value, 'table', metadata.axis);
   }
 
   /** The `'spoken'` surface, for the live announcement a keyboard user hears. Falls back to the
@@ -319,7 +327,7 @@ export class ChartText {
   ): string {
     return (
       callerFormatterText(this.host.formatter, { value, surface: 'spoken', ...metadata }) ??
-      callerFormatterText(this.host.valueFormatter, value, 'table') ??
+      callerFormatterText(this.#resolveValueFormatter(metadata.axis), value, 'table', metadata.axis) ??
       this.formatSummaryValue(value)
     );
   }

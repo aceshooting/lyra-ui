@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Интерактивті қолданба',
   mcpAppUnavailable: 'Бұл интерактивті қолданбаны жүктеу мүмкін болмады.',
   mcpAppLoading: 'Интерактивті қолданба жүктелуде…',
-  taskListLabel: 'Тапсырмалар',
   taskListCompletedOfTotal: '{completed} / {total} орындалды',
   taskListStepStartedAnnounce: 'Қадам басталды: {label}',
   taskListStepCompletedAnnounce: 'Қадам аяқталды: {label}',

@@ -155,12 +155,15 @@ export interface LyraDetailsEventMap {
  * @cssprop [--lr-details-summary-padding-inline=var(--lr-details-spacing)] - Summary inline padding
  *   (start/end), independently tunable from the panel content's own padding. Same fallback chain as
  *   `--lr-details-summary-padding-block`.
+ * @cssprop [--lr-details-content-padding-block-start=0] - Panel content's leading block padding.
  * @cssprop [--lr-details-content-padding-block-end=var(--lr-details-spacing)] - Panel content's
  *   trailing block padding, independently tunable from the summary's own padding. Same fallback
  *   chain as `--lr-details-summary-padding-block`.
  * @cssprop [--lr-details-content-padding-inline=var(--lr-details-spacing)] - Panel content's inline
  *   padding, independently tunable from the summary's own padding. Same fallback chain as
  *   `--lr-details-summary-padding-block`.
+ * @cssprop [--lr-details-header-bg=transparent] - Background of `[part="header"]`.
+ * @cssprop [--lr-details-header-border=none] - Border shorthand of `[part="header"]`.
  * @cssprop [--lr-details-gap=var(--lr-space-s)] - Gap between summary content and its icon.
  * @cssprop [--lr-details-icon-color=inherit] - Color of the expand/collapse icon in every state;
  *   unset, it follows the summary text, including its hover colour.
@@ -177,6 +180,8 @@ export interface LyraDetailsEventMap {
  *   border color.
  * @cssprop [--lr-details-summary-radius=var(--lr-details-radius,var(--lr-radius-container))] -
  *   Corner radius of the summary row's hover, pressed, and focus treatments.
+ * @cssprop [--lr-details-summary-bg=transparent] - Resting background of `[part="summary"]`.
+ * @cssprop [--lr-details-summary-font-family=inherit] - Font family of `[part="summary"]`.
  * @cssprop [--lr-details-summary-font-weight=var(--lr-font-weight-semibold)] - Summary font weight.
  * @cssprop [--lr-details-summary-color=var(--lr-color-text)] - Summary text colour.
  * @cssprop [--lr-details-summary-font-size=inherit] - Summary text size; unset it follows

@@ -242,7 +242,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'אין מסמכים בתור',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'מוצגות {count} מתוך {total} פעולות עבור {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'נסה מונח חיפוש או מסננים אחרים.',
   groundingSummaryEvidenceSpan: 'תווים {start}–{end}',
   knowledgeBaseDocumentCount: '{count} באינדקס',

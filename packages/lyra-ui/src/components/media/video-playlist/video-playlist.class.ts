@@ -19,6 +19,7 @@ import { tag } from '../../../internal/prefix.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import type { LyraVideo, LyraVideoControls } from '../../lr-video.js';
 import { styles } from './video-playlist.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -132,13 +133,8 @@ interface OwnedVideoState {
   hidden: boolean;
 }
 
-function safeControls(value: unknown): LyraVideoControls {
-  return value === 'none' || value === 'standard' ? value : 'full';
-}
-
-function safeRepeat(value: unknown): LyraVideoPlaylistRepeat {
-  return value === 'one' || value === 'all' ? value : 'none';
-}
+const PLAYLIST_CONTROLS = literalSetConverter<LyraVideoControls>(['none', 'standard', 'full'], 'full');
+const PLAYLIST_REPEAT = literalSetConverter<LyraVideoPlaylistRepeat>(['none', 'one', 'all'], 'none');
 
 function sameVideos(left: readonly LyraVideo[], right: readonly LyraVideo[]): boolean {
   return left.length === right.length && left.every((video, index) => video === right[index]);
@@ -228,8 +224,15 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _controls: LyraVideoControls = 'full';
   /** Controls preset forwarded to every direct child video. */
-  @property({ reflect: true }) controls: LyraVideoControls = 'full';
+  @property({ reflect: true, converter: PLAYLIST_CONTROLS })
+  get controls(): LyraVideoControls { return this._controls; }
+  set controls(value: LyraVideoControls) {
+    const old = this._controls;
+    this._controls = PLAYLIST_CONTROLS.normalizeReflected(this, 'controls', value);
+    this.requestUpdate('controls', old);
+  }
 
   /** Icon library forwarded to every direct child video. */
   @property({ attribute: 'icon-library' }) iconLibrary = 'system';
@@ -238,8 +241,15 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
    *  Errors never change selection either way. */
   @property({ type: Boolean, attribute: 'without-auto-advance' }) withoutAutoAdvance = false;
 
+  private _repeat: LyraVideoPlaylistRepeat = 'none';
   /** Automatic completion behavior: stop, repeat one, or wrap the full playlist. Lyra extension. */
-  @property() repeat: LyraVideoPlaylistRepeat = 'none';
+  @property({ converter: PLAYLIST_REPEAT })
+  get repeat(): LyraVideoPlaylistRepeat { return this._repeat; }
+  set repeat(value: LyraVideoPlaylistRepeat) {
+    const old = this._repeat;
+    this._repeat = PLAYLIST_REPEAT.normalize(value);
+    this.requestUpdate('repeat', old);
+  }
 
   private readonly itemsStore = new SnapshotProperty<readonly LyraVideoPlaylistItem[]>(EMPTY_SEED, snapshotSeedItems);
   /**
@@ -332,8 +342,6 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     // A host aria-label names the whole playlist (stage plus list), so the host owns a real role;
     // an author `role` attribute still overrides ElementInternals semantics.
     this.semanticInternals.role = normalizeLabel(hostAriaLabel(this)) === undefined ? null : 'region';
-    if (changed.has('controls')) this.controls = safeControls(this.controls);
-    if (changed.has('repeat')) this.repeat = safeRepeat(this.repeat);
     if (changed.has('controls') || changed.has('iconLibrary')) {
       this.scheduleAfterUpdate(() => this.reconcileChildren(), 'video-playlist-reconcile');
     }

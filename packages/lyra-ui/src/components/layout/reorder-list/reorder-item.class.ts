@@ -29,7 +29,8 @@ function isReorderOwnerState(value: unknown): value is ReorderOwnerState {
     typeof candidate.busy === 'boolean' &&
     typeof candidate.validIdentity === 'boolean' &&
     typeof candidate.upBlocked === 'boolean' &&
-    typeof candidate.downBlocked === 'boolean'
+    typeof candidate.downBlocked === 'boolean' &&
+    typeof candidate.controlsHidden === 'boolean'
   );
 }
 
@@ -103,6 +104,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     validIdentity: false,
     upBlocked: false,
     downBlocked: false,
+    controlsHidden: false,
   };
   private readonly contentObserver = new OwnedMutationObserver(this, () => {
     this.contentLabel = undefined;
@@ -178,6 +180,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
           validIdentity: false,
           upBlocked: false,
           downBlocked: false,
+          controlsHidden: false,
         }, true);
       }
       return;
@@ -201,10 +204,13 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
       previous.busy === state.busy &&
       previous.validIdentity === state.validIdentity &&
       previous.upBlocked === state.upBlocked &&
-      previous.downBlocked === state.downBlocked
+      previous.downBlocked === state.downBlocked &&
+      previous.controlsHidden === state.controlsHidden
     )
       return;
+    const controlsHiddenChanged = previous.controlsHidden !== state.controlsHidden;
     this.ownerState = state;
+    if (controlsHiddenChanged) this.refreshContentObserver();
     setCustomState(this.reorderInternals, 'at-start', state.atStart);
     setCustomState(this.reorderInternals, 'at-end', state.atEnd);
     setCustomState(this.reorderInternals, 'list-disabled', state.listDisabled);
@@ -300,8 +306,8 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   private refreshContentObserver(): void {
     this.contentLabel = undefined;
     this.contentObserver.clear();
-    // A locked row renders no move controls, so nothing reads the content label until it unlocks.
-    if (this.authoredItemLabel !== null || this.locked || !this.isConnected) return;
+    // A locked or auto-hidden row renders no move controls, so nothing reads the content label until it reveals them.
+    if (this.authoredItemLabel !== null || this.locked || this.ownerState.controlsHidden || !this.isConnected) return;
     this.contentObserver.observe(this, {
       attributes: true,
       childList: true,
@@ -322,7 +328,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
 
   private onContentSlotChange = (): void => {
     this.refreshContentObserver();
-    if (!this.locked) this.requestUpdate();
+    if (!this.locked && !this.ownerState.controlsHidden) this.requestUpdate();
   };
 
   override connectedCallback(): void {
@@ -363,7 +369,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   };
 
   override render(): TemplateResult {
-    if (this.locked) {
+    if (this.locked || this.ownerState.controlsHidden) {
       return html`<div part="base">
         <span part="content"><slot @slotchange=${this.onContentSlotChange}></slot></span>
       </div>`;

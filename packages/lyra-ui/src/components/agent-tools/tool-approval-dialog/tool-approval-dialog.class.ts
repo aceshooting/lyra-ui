@@ -11,6 +11,7 @@ import { ModalSurfaceController } from '../../../internal/modal-surface-controll
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraButton } from '../../forms/button/button.class.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -660,7 +661,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
                   aria-invalid=${hasError ? 'true' : 'false'}
                   aria-describedby=${hasError ? this.errorId : nothing}
                   ?readonly=${this.disabled || this.pendingAction != null}
-                  .value=${this.draftText}
+                  .value=${live(this.draftText)}
                   @input=${this.onDraftInput}
                   @focus=${this.onEditorFocus}
                   @blur=${this.onEditorBlur}

@@ -302,6 +302,11 @@ These named interfaces and helper signatures are available to typed integrations
     comment: string;
     readonly submissionId: string;
   }`
+  Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
+  `MessageFeedbackWithdrawDetail {
+    readonly rating: MessageFeedbackRating;
+    readonly submissionId: string;
+  }`
 
 - **`components-conversation-model-select-model-select-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/conversation/model-select/model-select.class.js`.

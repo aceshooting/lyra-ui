@@ -68,6 +68,8 @@ readback. Explicit empty strings remain empty; later supplied text renders norma
 - `withClear = false` (`with-clear`) adds a localized clear action; `clearable = false`
   (reflected), the spelling `lr-input`/`lr-select`/`lr-combobox` use, is equivalent. `withNow = false`
   (`with-now`) adds a localized Now footer unless the `footer` slot replaces it.
+- `withoutPicker = false` (`without-picker`, reflected) omits `[part="expand-button"]` and prevents
+  opening the column picker popup (and closes it if open).
 - `autocomplete = ''` is forwarded to a visually hidden, nameless native time input used only as
   the browser autofill seam; the FACE host remains the sole submitted control.
 
@@ -82,9 +84,9 @@ renders. A format change never reclaims focus from another control. `show()` and
 picker, while its form methods are described above. A press outside closes the picker through the
 overlay stack: a press inside a higher stacked surface (a dialog, a popover or another field's
 popup) leaves it open, and one outside press closes only the topmost picker. A `step` too large to
-express in milliseconds offers only the step base in the picker. Disconnecting force-closes without a veto and
+express in milliseconds offers only the step base in the picker. Disconnecting force-closes without a veto, clears any pending mid-keystroke digit buffer, and
 reconnects with `open`, its attribute, ARIA, popup visibility, and `:state(open)` all closed. A
-visible incomplete draft retains its segments, digit buffer, empty submitted value, and `badInput`
+visible incomplete draft retains its segments, empty submitted value, and `badInput`
 state across detach/adoption/reconnect.
 
 **Keyboard:** only one segment is in the tab order. Digits fill the active segment and advance when
@@ -149,7 +151,10 @@ here exactly as they do on `lr-input`. With no label text the part is hidden and
 painted.
 
 **Themeable custom properties:** `--lr-time-input-gap` (outer segment/adornment/action gap,
-default `--lr-form-control-gap`) and `--lr-time-input-radius` (outer row radius, default
+default `--lr-form-control-gap`), `--lr-time-input-padding-inline-start` /
+`--lr-time-input-padding-inline-end` (outer row inline padding, default
+`--lr-form-control-padding-inline`), `--lr-time-input-popup-padding` (popup inner padding, default
+`--lr-space-s`), and `--lr-time-input-radius` (outer row radius, default
 `--lr-form-control-radius`, or `--lr-radius-pill` with `pill`) remain undeclared on the host, so an
 ancestor theme wrapper or direct-host value overrides those fallbacks. Also available are
 `--lr-time-input-border-color`, `--lr-time-input-fill`, and `--lr-time-input-color` for the

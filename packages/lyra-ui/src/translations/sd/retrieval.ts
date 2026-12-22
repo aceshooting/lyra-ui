@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'قطار ۾ ڪو دستاويز ناهي',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{label} لاءِ {total} عملن مان {count} ڏيکاريا پيا وڃن.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'ٻيو ڳولا لفظ يا فلٽر آزمائي ڏسو.',
   groundingSummaryEvidenceSpan: 'اکر {start}–{end}',
   knowledgeBaseDocumentCount: '{count} انڊيڪس ٿيل',

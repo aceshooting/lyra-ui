@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Fungola kalandriye',
-  item: 'eloko',
   comboboxLoadError: 'Tokoki te kocharger ba option.',
   comboboxRichContentUnavailable: 'Makambo ya maponi oyo ebongisami ezali te. Tozali kolakisa bilembo ya pɛtɛɛ.',
   comboboxSelectedOverflow: '+{n} mosusu',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Mokanda',
   comboboxOverflow: '+{n} mosusu — salá recherche na bosikisiki',
   comboboxRequired: 'Pona option moko.',
-  comboboxCreate: 'Sala {value}',
   comboboxLabel: 'Pona ya ndenge mibale',
   previousMonth: 'Sanza eleki',
   nextMonth: 'Sanza ekoya',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Valeur ya moke koleka: {min}.',
   inputMaximum: 'Valeur ya monene koleka: {max}.',
   inputStepMismatch: 'Bonene ya litambe: {step}.',
-  inputPatternMismatch: 'Salelá motindo oyo basɛngi.',
   inputPatternHint: 'Salelá motindo oyo basɛngi: {title}',
   showPassword: 'Lakisa mot de passe',
   hidePassword: 'Bomba mot de passe',

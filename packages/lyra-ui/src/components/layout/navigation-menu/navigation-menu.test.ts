@@ -452,3 +452,56 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['showDelay', 'hideDelay', 'skipDelay', 'distance'].map((key) => props[key])).to.deep.equal([200, 150, 300, 6]);
 });
+
+it('exposes toggle, collapsed-list, and current-indicator tokens plus forced-colors hover outlines', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+  const menu = await menuFixture(html`
+    <lr-navigation-menu
+      mobile-breakpoint="100rem"
+      expanded
+      style="
+        inline-size: 320px;
+        --lr-navigation-menu-toggle-bg: rgb(10, 20, 30);
+        --lr-navigation-menu-toggle-color: rgb(240, 240, 240);
+        --lr-navigation-menu-toggle-border: 1px solid rgb(50, 60, 70);
+        --lr-navigation-menu-toggle-radius: 9px;
+        --lr-navigation-menu-collapsed-gap: 12px;
+        --lr-navigation-menu-collapsed-padding: 8px;
+        --lr-navigation-menu-collapsed-bg: rgb(20, 30, 40);
+        --lr-navigation-menu-collapsed-border: 1px solid rgb(80, 90, 100);
+        --lr-navigation-menu-item-current-indicator-color: rgb(1, 2, 3);
+        --lr-navigation-menu-item-current-indicator-size: 4px;
+      "
+    >
+      <lr-navigation-menu-item id="docs" href="#docs" current>Docs</lr-navigation-menu-item>
+      <lr-navigation-menu-item id="blog" href="#blog">Blog</lr-navigation-menu-item>
+    </lr-navigation-menu>
+  `);
+  await waitUntil(() => menu.collapsed);
+  await settle(menu);
+  const toggle = menu.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+  const listEl = menu.shadowRoot!.querySelector<HTMLElement>('[part~="list"]')!;
+  const docsBase = base(item(menu, 'docs'));
+  expect(getComputedStyle(toggle).backgroundColor).to.equal('rgb(10, 20, 30)');
+  expect(getComputedStyle(toggle).color).to.equal('rgb(240, 240, 240)');
+  expect(getComputedStyle(toggle).borderTopColor).to.equal('rgb(50, 60, 70)');
+  expect(getComputedStyle(toggle).borderTopLeftRadius).to.equal('9px');
+  expect(getComputedStyle(listEl).rowGap).to.equal('12px');
+  expect(getComputedStyle(listEl).paddingTop).to.equal('8px');
+  expect(getComputedStyle(listEl).backgroundColor).to.equal('rgb(20, 30, 40)');
+  expect(getComputedStyle(listEl).borderTopColor).to.equal('rgb(80, 90, 100)');
+  expect(getComputedStyle(docsBase, '::after').backgroundColor).to.equal('rgb(1, 2, 3)');
+  expect(getComputedStyle(docsBase, '::after').inlineSize).to.equal('4px');
+
+  await setForcedColors('active');
+  try {
+    await hoverUntilMatched(toggle, 'navigation menu toggle hover');
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    await hoverUntilMatched(docsBase, 'navigation menu item hover');
+    expect(getComputedStyle(docsBase).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

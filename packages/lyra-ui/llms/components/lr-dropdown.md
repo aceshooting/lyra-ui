@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 14 parts, 16 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 28 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -159,11 +159,16 @@ default; style it only to debug the travel region.
 `var(--lr-transition-fast)`), mapped `--max-width` and `--arrow-size`, plus retained
 `--lr-overlay-max-inline-size` and `--lr-overlay-arrow-size` fallbacks, and the inherited
 `--lr-overlay-inline-size` / `--lr-overlay-min-inline-size` popup width hooks (a `top-layer` popup
-honours them too). The popup keeps a fixed compact `var(--lr-space-xs)` padding around the menu,
-so `--lr-overlay-content-padding` does not reach it; tune menu spacing with `--lr-menu-padding`
+honours them too). The popup uses `--lr-dropdown-padding` (default `var(--lr-space-xs)`) around the menu, so
+`--lr-overlay-content-padding` does not reach it; tune menu list spacing with `--lr-menu-padding`
 (default `var(--lr-space-xs)`), the contained `lr-menu`'s list padding. The popup surface is
 `lr-popover`'s, so the whole overlay-surface family reaches it unchanged: `--lr-overlay-surface`,
-`--lr-overlay-border`, `--lr-overlay-radius`, `--lr-overlay-shadow-anchored`, and the cascading
+`--lr-overlay-color` (default `inherit`), `--lr-overlay-border`, `--lr-overlay-radius`,
+`--lr-overlay-shadow-anchored`, the `closable` close button's shared icon-button tokens
+(`--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
+`--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`,
+`--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, and
+`--lr-icon-button-radius`), and the cascading
 `--lr-positioning-strategy` override documented on `<lr-popover>`
 (`llms/components/lr-popover.md`).
 

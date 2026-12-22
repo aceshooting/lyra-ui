@@ -46,6 +46,7 @@ export const styles = css`
     font-family: var(--lr-sequence-playback-value-font-family, inherit);
     font-size: var(--lr-sequence-playback-value-font-size, var(--lr-font-size-sm));
     font-weight: var(--lr-sequence-playback-value-font-weight, inherit);
+    font-variant-numeric: tabular-nums;
     text-align: var(--lr-sequence-playback-value-text-align, inherit);
     color: var(--lr-color-text);
   }
@@ -120,8 +121,11 @@ export const styles = css`
     transform: rotate(90deg);
   }
   @media (forced-colors: active) {
-    [part="rate"]:hover:not(:focus-visible) {
+    [part="rate"]:where(:not(:focus-visible)):hover {
       outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part="rate"]:where(:not(:focus-visible)):active {
+      outline: var(--lr-border-width-medium) double Highlight;
     }
   }
   [part="transport"] {

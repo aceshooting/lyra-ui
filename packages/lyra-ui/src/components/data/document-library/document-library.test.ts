@@ -1,8 +1,10 @@
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-document-library.js';
-import type { LyraDocumentLibrary, LibraryDocument } from '../../lr-document-library.js';
+import type { LyraDocumentLibrary, LibraryDocument, DocumentLibraryCursorSource } from '../../lr-document-library.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { docs, findCheckbox } from '../../../../test/document-library-fixtures.js';
 
@@ -785,4 +787,96 @@ it('reports malformed tag arrays and tolerates an unreadable inventory length', 
   library.documents = unreadable([{ id: 'bad', name: 'Unknown inventory' }]);
   expect(library.documents.length).to.equal(0);
   expect(library.documentsTruncated).to.equal(0);
+});
+
+describe('sort-key and sort-dir normalization', () => {
+  it('restores default ascending name sorting when sort-key or sort-dir attributes are removed or invalid', async () => {
+    const el = await fixture<LyraDocumentLibrary>(html`
+      <lr-document-library sort-key="owner" sort-dir="desc" .documents=${docs}></lr-document-library>
+    `);
+    const names = () =>
+      [...el.shadowRoot!.querySelector('lr-table')!.shadowRoot!.querySelectorAll('[part="document-name"]')]
+        .map((button) => button.textContent!.trim());
+
+    el.removeAttribute('sort-dir');
+    el.removeAttribute('sort-key');
+    await el.updateComplete;
+    expect([el.sortKey, el.sortDir]).to.deep.equal(['name', 'asc']);
+    expect(names()).to.deep.equal(['Alpha Overview.docx', 'Mid Spec.md', 'Zeta Runbook.pdf']);
+
+    el.setAttribute('sort-key', 'bogus');
+    el.setAttribute('sort-dir', 'sideways');
+    await el.updateComplete;
+    expect([el.sortKey, el.sortDir]).to.deep.equal(['name', 'asc']);
+
+    (el as unknown as { sortKey: string }).sortKey = 'invalid';
+    (el as unknown as { sortDir: string }).sortDir = 'invalid';
+    await el.updateComplete;
+    expect([el.sortKey, el.sortDir]).to.deep.equal(['name', 'asc']);
+  });
+
+  it('keeps cursorSource queries valid when sort-key or sort-dir attributes are removed or invalidated', async () => {
+    const queries: Array<{ sortKey: string; sortDir: string }> = [];
+    const source: DocumentLibraryCursorSource = {
+      revision: 'r1',
+      scope: 'docs',
+      async query(request) {
+        queries.push({ sortKey: request.query.sortKey, sortDir: request.query.sortDir });
+        return {
+          rows: [{ key: 'd1', order: 0, value: { id: 'd1', name: 'Alpha' } }],
+          nextCursor: 'c2',
+          atEnd: false,
+        };
+      },
+    };
+    const el = await fixture<LyraDocumentLibrary>(html`
+      <lr-document-library sort-key="owner" sort-dir="desc" .cursorSource=${source}></lr-document-library>
+    `);
+    await waitUntil(() => el.cursorNavigation.status === 'ready');
+
+    el.removeAttribute('sort-key');
+    el.removeAttribute('sort-dir');
+    await el.updateComplete;
+    await waitUntil(() => el.cursorNavigation.status === 'ready');
+    expect([el.sortKey, el.sortDir]).to.deep.equal(['name', 'asc']);
+    expect(queries.at(-1)).to.deep.equal({ sortKey: 'name', sortDir: 'asc' });
+  });
+
+  it('paints Highlight hover and active states on enabled cursor buttons under forced colors', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const source: DocumentLibraryCursorSource = {
+        revision: 'r1',
+        scope: 'fc',
+        async query() {
+          return {
+            rows: [{ key: 'd1', order: 0, value: { id: 'd1', name: 'Alpha' } }],
+            nextCursor: 'c2',
+            atEnd: false,
+          };
+        },
+      };
+      const el = await fixture<LyraDocumentLibrary>(html`
+        <lr-document-library .cursorSource=${source}></lr-document-library>
+      `);
+      await waitUntil(() => el.cursorNavigation.status === 'ready');
+      const nextBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="cursor-next"]')!;
+      const probe = document.createElement('div');
+      probe.style.background = 'Highlight';
+      document.body.append(probe);
+      const highlight = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+
+      await hoverUntilMatched(nextBtn, 'cursor-next did not enter :hover');
+      await waitUntil(() => getComputedStyle(nextBtn).backgroundColor === highlight);
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => nextBtn.matches(':active'));
+      expect(getComputedStyle(nextBtn).backgroundColor).to.equal(highlight);
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

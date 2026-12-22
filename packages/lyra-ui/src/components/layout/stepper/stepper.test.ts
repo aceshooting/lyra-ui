@@ -361,3 +361,54 @@ it('paints the idle index, error index and completed check from public tokens', 
   const indices = [...root.querySelectorAll('[part="step-index"]')].map((index) => getComputedStyle(index).backgroundColor);
   expect(indices).to.deep.equal(['rgb(4, 5, 6)', 'rgb(7, 8, 9)']);
 });
+
+it('emits lr-step-change when goTo targets a step appended in the same turn as another reactive update', async () => {
+  await import('../../lr-step.js');
+  const el = await fixture<LyraStepper>(html`<lr-stepper linear><lr-step name="s1">One</lr-step></lr-stepper>`);
+  await el.updateComplete;
+  const changes: string[] = [];
+  el.addEventListener('lr-step-change', (e) => changes.push(e.detail.name));
+
+  const step2 = document.createElement('lr-step');
+  step2.setAttribute('name', 's2');
+  step2.textContent = 'Two';
+  el.linear = false;
+  el.append(step2);
+  el.goTo('s2');
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.active).to.equal('s2');
+  expect(changes).to.deep.equal(['s2']);
+});
+
+it('uses HighlightText for horizontal inset focus rings on the current step and GrayText for disabled steps under forced colors', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { focusByKeyboard } = await import('../../../../test/wtr-focus.js');
+  const el = await fixture<LyraStepper>(html`<lr-stepper
+    data-lr-theme-scope
+    style="--lr-transition-fast: 0ms"
+    .steps=${[
+      { stepId: 'one', label: 'One', state: 'current' as const },
+      { stepId: 'two', label: 'Two', state: 'pending' as const, disabled: true },
+    ]}
+  ></lr-stepper>`);
+  await el.updateComplete;
+  const buttons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="step"]');
+  const current = buttons[0]!;
+  const disabled = buttons[1]!;
+  await setForcedColors('active');
+  try {
+    await focusByKeyboard(current);
+    const probe = document.createElement('span');
+    probe.style.outline = '1px solid HighlightText';
+    probe.style.color = 'GrayText';
+    el.parentElement!.append(probe);
+    const expected = getComputedStyle(probe);
+    expect(getComputedStyle(current).outlineColor).to.equal(expected.outlineColor);
+    expect(getComputedStyle(disabled).color).to.equal(expected.color);
+    expect(getComputedStyle(disabled).opacity).to.equal('1');
+    probe.remove();
+  } finally {
+    await setForcedColors('none');
+  }
+});

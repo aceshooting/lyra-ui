@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -108,5 +109,22 @@ export const styles = css`
     margin: var(--lr-space-s) 0 0;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
+  }
+  ${forcedColorsPart("[part='reveal-button'][data-revealed]")}
+  ${forcedColorsInteractiveOutline("[part='reveal-button']:not([data-revealed]), [part='copy-button']")}
+  @media (forced-colors: active) {
+    [part='reveal-button'][data-revealed]:hover,
+    [part='reveal-button'][data-revealed]:active {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    [part='reveal-button'][data-revealed]:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='reveal-button'][data-revealed]:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
 `;

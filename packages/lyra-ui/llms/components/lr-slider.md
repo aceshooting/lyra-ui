@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 31 parts, 44 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `marks`: `--lr-slider-mark-bg`; `value`: `--lr-slider-value-color`, `--lr-slider-value-font-family`
+- **Themeable via** 31 parts, 45 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `marks`: `--lr-slider-mark-bg`; `value`: `--lr-slider-value-color`, `--lr-slider-value-font-family`, `--lr-slider-value-white-space`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -268,8 +268,9 @@ than overriding this runtime value. `--lr-slider-track-bg` (default `var(--lr-co
 hover ring), plus `--lr-slider-thumb-border-width` (default `var(--lr-border-width-medium)`) and
 `--lr-slider-thumb-shadow` (default `var(--lr-shadow-s)`; the hover and active rings are appended to
 it, so flatten it with `0 0 transparent`, not `none`). The `value` readout takes
-`--lr-slider-value-color` (default `var(--lr-color-text-quiet)`) and `--lr-slider-value-font-family`
-(default `inherit`). Everything else is shared tokens —
+`--lr-slider-value-color` (default `var(--lr-color-text-quiet)`), `--lr-slider-value-font-family`
+(default `inherit`), and `--lr-slider-value-white-space` (default `normal`; set `nowrap` to keep
+formatted readouts on a single line). Everything else is shared tokens —
 `--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow-s`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 

@@ -6,7 +6,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { terminalTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import {
@@ -47,7 +47,7 @@ export type {
   TextSelectDetail,
 } from '../../../internal/document-anchors.js';
 import { styles } from './terminal.styles.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import type { LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { advanceViewerSearchIndex, sameViewerSearchDetail, viewerSearchDetail } from '../../../internal/viewer-search.js';
@@ -332,7 +332,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     'lr-text-select',
   ]);
 
-  static override styles = [LyraElement.styles, specialistTokens, agentActionButtonStyles, styles, srOnly];
+  static override styles = [LyraElement.styles, terminalTokens, agentActionButtonStyles, styles, srOnly];
 
   /** Text that replaces the buffer whenever it changes; use `write()` to append instead. */
   @property() content = '';
@@ -380,21 +380,52 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     return this.highlights;
   }
 
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the toolbar's
    * padding/gap and each rendered line's inline padding for a terminal embedded in an already-padded
    * transcript row -- same convention as `lr-task-list`'s and `lr-thinking-panel`'s `size`. `m` (the
    * default) and larger keep the full padding. Purely a density knob: the card border and background
    * stay, so use `frame="plain"` to drop the chrome.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps `[part="base"]`'s border, corner radius, and raised surface; `'plain'` removes all
    *  three so a terminal nested inside a container that already draws a border (an agent-run
    *  panel, a message bubble) doesn't double it. Plain keeps the toolbar/log divider and whichever
-   *  regular or dense padding applies -- it controls outer chrome only. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  regular or dense padding applies -- it controls outer chrome only.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
+  }
 
   /** Feature-detectable capability mirror -- the same pattern `DocumentAnchorTarget`-adopting
    *  viewers use for their own `anchorKinds` field. This component isn't document-viewer-registry-

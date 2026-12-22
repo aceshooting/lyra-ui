@@ -9,7 +9,13 @@ export interface LyraLiteChartTimeComparison {
    * the accessible data list, but it draws no stroke or points and has no legend entry, readout row
    * or keyboard stop.
    */
-  readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
+  readonly series?: Readonly<Record<string, {
+    readonly dash?: boolean | readonly number[];
+    readonly tolerance?: number;
+    readonly boundOnly?: boolean;
+    readonly legend?: boolean;
+    readonly legendGroup?: string;
+  }>>;
   /** Fill between the two curves wherever their continuous segments overlap. */
   readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
   /** A plain-text readout for pointer position and keyboard-focused observations. */

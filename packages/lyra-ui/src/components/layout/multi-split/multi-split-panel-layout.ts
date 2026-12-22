@@ -1,4 +1,6 @@
 // Identity-based panel layouts use the same ordering for live membership changes and storage.
+import { resolveCssLength } from '../../../internal/css-length.js';
+import { readPersistedState } from '../../../internal/persisted-state.js';
 
 interface PersistedPanelSize {
   readonly panelId: string;
@@ -17,7 +19,7 @@ interface PersistedPanelLayout {
   readonly panels: readonly PersistedPanelSize[];
 }
 
-export function isPersistedPanelLayout(value: unknown): value is PersistedPanelLayout {
+function isPersistedPanelLayout(value: unknown): value is PersistedPanelLayout {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<PersistedPanelLayout>;
   if ((candidate.version !== 1 && candidate.version !== 2) || !Array.isArray(candidate.panels)) return false;
@@ -202,4 +204,115 @@ function distributeShare(
   for (const index of indexes) {
     sizes[index] = sizes[index]! + (total > 0 ? (remaining * sizes[index]!) / total : remaining / indexes.length);
   }
+}
+
+/** Known folded ids in DOM order. Leaves the last panel open if all are requested. */
+export function targetCollapsedPanelIds(
+  ids: readonly string[] | null,
+  requested: readonly string[],
+): string[] {
+  if (requested.length === 0 || !ids || ids.length < 2) return [];
+  const names = new Set(requested);
+  const target = ids.filter((id) => names.has(id));
+  if (target.length === ids.length) target.pop();
+  return target;
+}
+
+/** Resolves `defaultSizes` (pure percentages or CSS lengths) against the container extent. */
+export function resolveDefaultPanelSizes(
+  host: HTMLElement,
+  defaultSizes: readonly (number | string)[],
+  getContainerSize: () => number,
+  isValid: (sizes: readonly number[]) => boolean,
+): number[] | null {
+  if (defaultSizes.length === 0) return null;
+  const hasLengthString = defaultSizes.some((entry) => typeof entry === 'string');
+  if (!hasLengthString) {
+    const numbers = defaultSizes as number[];
+    return isValid(numbers) ? [...numbers] : null;
+  }
+  const containerSize = getContainerSize();
+  if (!(containerSize > 0)) return null;
+  const resolvedPx: number[] = [];
+  for (const entry of defaultSizes) {
+    if (typeof entry === 'number') {
+      if (!Number.isFinite(entry)) return null;
+      resolvedPx.push((entry / 100) * containerSize);
+      continue;
+    }
+    if (typeof entry !== 'string') return null;
+    const px = resolveCssLength(entry, {
+      host,
+      percentBase: containerSize,
+      viewportBasis: host.ownerDocument.defaultView ?? undefined,
+    });
+    if (px == null || !(px >= 0)) return null;
+    resolvedPx.push(px);
+  }
+  const sum = resolvedPx.reduce((total, size) => total + size, 0);
+  if (!(sum > 0)) return null;
+  const normalized = resolvedPx.map((size) => (size / sum) * 100);
+  return isValid(normalized) ? normalized : null;
+}
+
+export interface LoadedPersistedPanelLayout {
+  readonly sizes: number[];
+  readonly collapsed: string[];
+  readonly expandedSizes: ReadonlyMap<string, number | undefined>;
+}
+
+/** Reads and reconciles persisted panel shares & folded states against current panel identities. */
+export function loadPersistedPanelLayout(
+  host: HTMLElement,
+  storageFullKey: string | undefined,
+  panelIds: readonly string[] | null,
+  isValid: (sizes: readonly number[], collapsed: ReadonlySet<number>) => boolean,
+): LoadedPersistedPanelLayout | null {
+  if (!panelIds) return null;
+  const parsed = readPersistedState(storageFullKey, isPersistedPanelLayout, host);
+  if (!parsed || parsed.panels.length === 0) return null;
+  const persistedIds: string[] = [];
+  const persistedSizes: number[] = [];
+  const persistedCollapsed = new Map<string, number | undefined>();
+  const seen = new Set<string>();
+  for (const panel of parsed.panels) {
+    if (seen.has(panel.panelId)) return null;
+    seen.add(panel.panelId);
+    persistedIds.push(panel.panelId);
+    persistedSizes.push(panel.size);
+    if (parsed.version === 2 && panel.collapsed === true) {
+      persistedCollapsed.set(panel.panelId, panel.expandedSize);
+    }
+  }
+  if (Math.abs(persistedSizes.reduce((sum, size) => sum + size, 0) - 100) >= 0.01) return null;
+  const normalized = reconcileIdentitySizes(persistedIds, persistedSizes, panelIds);
+  if (!normalized) return null;
+  const restoredCollapsed = panelIds.filter((panelId) => persistedCollapsed.has(panelId));
+  if (!isValid(normalized, collapsedPanelIndexes(panelIds, restoredCollapsed))) return null;
+  return { sizes: normalized, collapsed: restoredCollapsed, expandedSizes: persistedCollapsed };
+}
+
+/** Rebalances `sizes` proportionally when `panelCount` grows or shrinks. */
+export function rebalancePanelSizes(
+  sizes: readonly number[],
+  panelCount: number,
+): number[] {
+  if (panelCount <= 0) return [];
+  if (sizes.length === 0) {
+    const equal = 100 / panelCount;
+    return Array.from({ length: panelCount }, () => equal);
+  }
+  const diff = panelCount - sizes.length;
+  if (diff > 0) {
+    const newShare = 100 / panelCount;
+    const scale = (100 - newShare * diff) / 100;
+    return [
+      ...sizes.map((s) => s * scale),
+      ...Array.from({ length: diff }, () => newShare),
+    ];
+  }
+  const kept = sizes.slice(0, panelCount);
+  const removedTotal = sizes.slice(panelCount).reduce((sum, s) => sum + s, 0);
+  const keptTotal = kept.reduce((sum, s) => sum + s, 0) || 1;
+  return kept.map((s) => s + (s / keptTotal) * removedTotal);
 }

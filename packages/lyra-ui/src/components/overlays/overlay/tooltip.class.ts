@@ -10,20 +10,13 @@ import {
 import { property, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import {
-  hostAriaLabel,
-  isAccessibilitySubtreeExcluded,
-  isAccessibilityVisibilityHidden,
-  nextId,
-} from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
 import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
-import { isActionableElement } from '../../../internal/focus-navigation.js';
-import { imageMapImageFor } from '../../../internal/dom-guards.js';
 import {
   deferredPlaceReady as place,
   syncTopLayerRelease,
@@ -36,8 +29,7 @@ import {
   type VirtualAnchor,
 } from '../../../internal/positioner-geometry.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
-import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
@@ -48,21 +40,17 @@ import {
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy } from '../../../internal/positioner.js';
-import { PositioningStrategyState, positioningStrategyConverter, resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
+import {
+  PositioningStrategyState,
+  positioningStrategyConverter,
+  resolveEffectivePositioningStrategy,
+} from '../../../internal/positioning-strategy.js';
 import {
   activateNonmodalOverlay,
   composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
-import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
-import {
-  accessibleTextRecordsMatter,
-  bindAccessibleTextObserver,
-  labelReferenceRecordsMatter,
-  composedAccessibilityTextResult,
-  type AccessibilityElementState,
-} from '../../../internal/accessibility-visibility.js';
 import { applyOverlayArrow, type LyraArrowPlacement } from './overlay-arrow.js';
 import {
   isHovered,
@@ -75,6 +63,9 @@ import {
   resolveOverlayInteractionTrigger,
   type OverlayVirtualRect,
 } from '../../../internal/overlay-shared.js';
+import { OverlayTriggerObserver } from './overlay-trigger-a11y.js';
+import { syncTooltipOverflowState } from './overlay-positioning.js';
+import { TooltipContentController, type TooltipContentSnapshot } from './tooltip-content-controller.js';
 import { tooltipStyles } from './overlay.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -85,13 +76,8 @@ import { LYRA_DEFAULT_popover } from '../../../internal/default-strings/shared.g
 const DEFAULT_SHOW_DELAY = 150;
 /** Default delay (ms) before an interaction closes it again — none, so leaving is immediate. */
 const DEFAULT_HIDE_DELAY = 0;
-/** Default anchor-offset distance (px), passed to Floating UI's `offset()` middleware -- same
- *  semantics as `<lr-popover>.distance` (both wrap the same `place()`/`offset()` middleware). */
+/** Default anchor-offset distance (px), passed to Floating UI's `offset()` middleware. */
 const DEFAULT_DISTANCE = 8;
-/** `attachShadow()` itself is not observable. A short grace window catches custom elements that
- * attach an open root during upgrade/initialization without polling forever when a legitimate
- * custom element intentionally remains in the light DOM. */
-const MAX_SHADOW_CONTENT_SCAN_FRAMES = 4;
 
 /** A partial DOM can report a structural lookalike from `activeElement`. The composed-parent walk
  * behind `composedContains()` requires a native Element, so contain failed brand checks here. */
@@ -119,30 +105,6 @@ const TOOLTIP_LABEL_MODE = literalSetConverter<LyraTooltipLabelMode>(
 );
 
 export type { LyraArrowPlacement, OverlayVirtualRect, PlaceStrategy };
-
-const BLANK_TEXT = /^[ \t\n\f\r]*$/;
-
-/** Template whitespace between slotted elements: a text node holding only ASCII whitespace. */
-function isBlankText(node: Node): boolean {
-  return node.nodeType === Node.TEXT_NODE && BLANK_TEXT.test((node as Text).data);
-}
-
-type TooltipContentSnapshot = {
-  actionable: boolean;
-  /** The slot has assigned nodes other than whitespace-only text. */
-  assigned: boolean;
-  /** The slot has assigned nodes, all of them whitespace-only text. */
-  blank: boolean;
-  awaitingShadowRoot: boolean;
-  labelReferenceRoots: Set<Document | ShadowRoot>;
-  labelReferenceIds: Set<string>;
-  referencedElements: Set<Element>;
-  text: string;
-  externalRoots: Set<Node>;
-  shadowRoots: Set<ShadowRoot>;
-  forwardingSlots: Set<HTMLSlotElement>;
-  composedAncestors: Set<Element>;
-};
 
 export interface LyraTooltipEventMap {
   'lr-show': CustomEvent<null>;
@@ -221,9 +183,7 @@ export interface LyraTooltipEventMap {
  *
  * @customElement lr-tooltip
  * @slot trigger - The highest-priority interaction/ARIA owner; a Lyra-original addition, mirroring
- *   `<lr-popover>`'s own `@slot trigger` -- `wa-tooltip` has no trigger slot of its own (its real
- *   anchor mechanism is the `for` attribute plus the unrelated `trigger` activation-mode
- *   attribute, both implemented below).
+ *   `<lr-popover>`'s own `@slot trigger`.
  * @slot - Web Awesome shape: tooltip content, its only slot; Shoelace shape: the trigger when no
  *   named trigger is present.
  * @slot content - Shoelace shape: tooltip content when the default slot owns the trigger.
@@ -253,24 +213,22 @@ export interface LyraTooltipEventMap {
  * @cssprop --lr-tooltip-max-inline-size - Retained Lyra fallback for `--max-width`.
  * @cssprop --lr-tooltip-bg - Tooltip background color (default `--lr-color-neutral`).
  * @cssprop --lr-tooltip-color - Tooltip text color (default `--lr-color-on-neutral`).
+ * @cssprop [--lr-tooltip-line-height=var(--lr-line-height-compact)] - Line height of tooltip text.
  * @cssprop [--arrow-size=var(--lr-tooltip-arrow-size,var(--lr-size-0-375rem))] - Half-width of the
  * arrow square.
  * @cssprop --lr-tooltip-arrow-size - Retained Lyra fallback for `--arrow-size`.
  * @cssprop [--show-delay=150ms] - Interaction show delay when `show-delay` is not explicit.
  * @cssprop [--hide-delay=0ms] - Interaction hide delay when `hide-delay` is not explicit.
  * @cssprop --lr-overlay-surface - Shared floating-surface fill. Advertised here because this tag's
- *   rules live in the stylesheet module `lr-popover` also composes; a tooltip bubble is a
- *   high-contrast label, not a panel, so it paints from `--lr-tooltip-bg` and is
- *   deliberately outside the overlay-surface family.
- * @cssprop --lr-overlay-border - Shared floating-surface edge colour. Same deliberate exclusion as
- *   `--lr-overlay-surface` above: the bubble draws no border.
+ *   rules live in the stylesheet module `lr-popover` also composes; a tooltip bubble paints from
+ *   `--lr-tooltip-bg` and is outside the overlay-surface family.
+ * @cssprop --lr-overlay-border - Shared floating-surface edge colour. Excluded alongside
+ *   `--lr-overlay-surface`: the bubble draws no border outside forced colours.
  * @cssprop [--lr-overlay-radius=var(--lr-radius-xs)] - Tooltip corner radius.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Tooltip shadow.
  * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for
  *   {@link positioningStrategy}/`hoist`, read from computed style when the bubble is
- *   (re)positioned. Set it once on `:root`, a theme, or one clipping ancestor to change every
- *   unset tooltip beneath it instead of authoring `positioning-strategy`/`hoist` on each instance;
- *   an explicit value on the instance always wins over it.
+ *   (re)positioned.
  * @status stable
  * @since 4.0.0
  */
@@ -285,17 +243,14 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   static override styles = [LyraElement.styles, tooltipStyles];
   private _open = false;
-  /** Whether the tooltip is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle;
-   *  assigning `false` also cancels a delayed open that has not fired yet.
-   *  @default false */
+  /** Whether the tooltip is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
+   * @default false */
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
     return this._open;
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
-    // An explicit close always cancels a pending delayed open, even when the tooltip is already
-    // closed -- otherwise the timer fires afterwards and reopens it behind the caller's back.
     if (!normalized) this.cancelPendingTransition();
     if (normalized === this._open) return;
     if (!this.hasUpdated) {
@@ -305,19 +260,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (normalized) void this.show();
     else void this.hide();
   }
-  /**
-   * Space-separated interaction list: any of `hover`, `focus`, `click`, `manual`. `manual` (or an
-   * empty list) leaves the tooltip entirely under programmatic control. `focus` means keyboard
-   * focus: the focused element must match `:focus-visible` and the last input must not have been
-   * a pointer press. Pointer, touch and scripted focus that follows them do not open it, but any
-   * focus inside the trigger still wires its description; use `show()` for scripted reveals. This
-   * narrows `wa-tooltip`/`sl-tooltip` focus activation deliberately, following the WAI-ARIA
-   * tooltip pattern.
-   */
+  /** Space-separated interaction list (`hover`, `focus`, `click`, `manual`). */
   @property({ converter: declaredDefaultConverter('hover focus') }) trigger = 'hover focus';
   private _labelMode: LyraTooltipLabelMode = 'description';
-  /** Relationship between the trigger and tooltip text. The default describes an open or focused
-   * trigger. `label` names the trigger even while closed, and `none` leaves its ARIA untouched.
+  /** Relationship between the trigger and tooltip text (`description`, `label`, or `none`).
    * @default 'description' */
   @property({ attribute: 'label-mode', converter: TOOLTIP_LABEL_MODE })
   get labelMode(): LyraTooltipLabelMode {
@@ -326,30 +272,21 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set labelMode(next: LyraTooltipLabelMode) {
     this._labelMode = TOOLTIP_LABEL_MODE.normalize(next);
   }
-  /** Equivalent to including `manual` in `trigger`; kept because it reads better as a boolean
-   *  attribute on a tooltip that is only ever driven from script. */
+  /** Equivalent to including `manual` in `trigger`. */
   @property({ type: Boolean }) manual = false;
-  /** Delay (ms) before an interaction opens the tooltip. NaN/negative/oversized all normalize
-   *  through `finiteDuration`. */
+  /** Delay (ms) before an interaction opens the tooltip. */
   @property({ converter: blankNumberConverter(150), attribute: 'show-delay' }) showDelay = 150;
-  /** Delay (ms) before an interaction closes the tooltip again. `0` by default, so leaving the
-   *  trigger closes it at once. */
+  /** Delay (ms) before an interaction closes the tooltip again. */
   @property({ converter: blankNumberConverter(0), attribute: 'hide-delay' }) hideDelay = 0;
-  /** Preferred side and alignment of the tooltip relative to its anchor; flips when space is short and mirrors under RTL. Defaults to `top`. */
+  /** Preferred side and alignment of the tooltip relative to its anchor. Defaults to `top`. */
   @property({ reflect: true, converter: declaredDefaultConverter('top') })
   placement: Placement = 'top';
-  /** Anchor-offset distance (px) passed to Floating UI's `offset()` middleware -- identical
-   *  semantics to `<lr-popover>.distance` (can legitimately be negative for overlap). */
+  /** Anchor-offset distance (px) passed to Floating UI's `offset()` middleware. */
   @property({ converter: blankNumberConverter(8) }) distance = 8;
   /** Offset along the anchor's edge, in pixels — Floating UI's cross-axis offset. */
   @property({ converter: blankNumberConverter(0) }) skidding = 0;
   private _for = '';
-  /**
-   * Id of an element elsewhere in this tooltip's own root. It participates in positioning behind
-   * a direct `.anchor`; when it resolves to a live HTML element and no trigger is slotted, that
-   * element also owns the configured interactions and label-mode relationship. A slotted trigger wins
-   * interaction ownership, while `showAt()` wins positioning and suppresses every DOM owner.
-   */
+  /** Id of an element elsewhere in this tooltip's own root used as anchor and fallback trigger. */
   @property({ reflect: true, converter: omittedEmptyStringConverter })
   get for(): string {
     return this._for;
@@ -357,26 +294,13 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set for(next: string | null) {
     this._for = next ?? '';
   }
-  /** Positioning-only element anchor. Takes precedence over `for` and the interaction owner, but
-   *  never receives interaction listeners or generated ARIA. */
+  /** Positioning-only element anchor. */
   @property({ attribute: false }) anchor: Element | null = null;
   /** Prevents interaction/programmatic opening and closes an open tooltip. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   private readonly strategy = new PositioningStrategyState(this);
-  /**
-   * CSS positioning scheme the popup is laid out with -- the same property, spelled the same way,
-   * as on `<lr-popover>`, `<lr-dropdown>` and `<lr-select>`. `absolute` (this component's mirrored
-   * default) positions against the nearest containing block and scrolls with it; `fixed` positions
-   * against the viewport and escapes most clipping ancestors, and escapes transformed, filtered or
-   * contained ancestors by promoting the popup into the browser top layer where the native Popover
-   * API exists (otherwise, as before, such an ancestor contains and clips it). An unsupported
-   * value resolves back
-   * to the default. Changes apply live while open.
-   * This property reports only the instance's own authored value (or the mirrored default); the
-   * popup is actually placed with the `--lr-positioning-strategy` cascading custom property
-   * honored ahead of that default when the instance itself sets nothing -- see that `@cssprop`.
-   * @default 'absolute'
-   */
+  /** CSS positioning scheme the popup is laid out with (`absolute` or `fixed`).
+   * @default 'absolute' */
   @property({
     attribute: 'positioning-strategy',
     reflect: true,
@@ -388,14 +312,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set positioningStrategy(next: PlaceStrategy) {
     this.strategy.set(next);
   }
-  /**
-   * Retained boolean alias of {@link positioningStrategy}: `hoist` is exactly
-   * `positioningStrategy === 'fixed'`, and writing either spelling updates the other so the two
-   * attributes can never disagree in the DOM. It is this component's established name (and
-   * Shoelace's own spelling on `sl-tooltip`), so it keeps working indefinitely; prefer
-   * `positioning-strategy` in new code, which reads the same on every anchored surface.
-   * @default false
-   */
+  /** Retained boolean alias of {@link positioningStrategy} (`hoist` === `positioningStrategy === 'fixed'`).
+   * @default false */
   @property({ type: Boolean, reflect: true })
   get hoist(): boolean {
     return this.strategy.hoist;
@@ -403,23 +321,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set hoist(next: boolean) {
     this.strategy.setHoist(next);
   }
-  /**
-   * Shows the open bubble in the browser top layer wherever the native Popover API exists, so it
-   * paints above every page layer whatever the stacking contexts around it. Use it inside a fixed
-   * or sticky header, toolbar or rail with its own `z-index` that a sibling surface stacked higher
-   * would otherwise cover: such an ancestor is only a stacking context, not a containing block, so
-   * the automatic top-layer escape never applies, and no `z-index` on the bubble can lift it out
-   * of that ancestor's context. While set, the bubble is placed with the `fixed` strategy whatever
-   * `positioning-strategy` resolves to; no DOM node moves, so anchoring, RTL placement, focus,
-   * Escape and the show/hide transition are unchanged. It stays promoted through its hide
-   * transition and leaves the top layer once it settles closed. Stacking contexts are deliberately
-   * not detected automatically. Without native Popover API support the bubble keeps its ordinary
-   * `z-index` stacking. Same contract as `<lr-popover>`'s `top-layer`. Changes apply live while
-   * open.
-   * @default false
-   */
+  /** Shows the open bubble in the browser top layer wherever the native Popover API exists.
+   * @default false */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
-  /** Whether the last placement forced the top layer, so turning `topLayer` off demotes. */
   private placedTopLayer?: boolean;
   /** Suppresses the arrow that otherwise points at the anchor. */
   @property({ type: Boolean, attribute: 'without-arrow', reflect: true }) withoutArrow = false;
@@ -428,47 +332,25 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   arrowPlacement: LyraArrowPlacement = 'anchor';
   /** Keeps the arrow this far from the popup's corners, in pixels. */
   @property({ converter: blankNumberConverter(0), attribute: 'arrow-padding' }) arrowPadding = 0;
-  /** Lays the trigger out at full width, as on `lr-popover`: the host becomes a block box and the
-   *  `trigger` part and the slotted trigger element stretch to the host's inline size, so a block
-   *  trigger such as a card in a grid cell fills its column. Off by default, which keeps the
-   *  `inline-block` trigger. Positioning is unaffected. */
+  /** Lays the trigger out at full width: the host, `trigger` part, and slotted trigger stretch to `inline-size: 100%`. */
   @property({ type: Boolean, attribute: 'full-width-trigger', reflect: true }) fullWidthTrigger = false;
-  /** Plain-text tooltip content, painted when the active content slot carries nothing of its own.
-   *  Whitespace-only text there (template indentation around a `slot="trigger"` element) counts as
-   *  nothing, so this text still paints and describes the trigger. */
+  /** Lays the trigger out at full height: the host, `trigger` part, and slotted trigger stretch to `block-size: 100%`, for stretch-aligned grid tiles or full-height cells. */
+  @property({ type: Boolean, attribute: 'full-height-trigger', reflect: true }) fullHeightTrigger = false;
+  /** Plain-text tooltip content, painted when the active content slot carries nothing of its own. */
   @property() content = '';
-  /** Accessible name for the tooltip and its trigger description; a host `aria-label` wins, and empty falls back to the tooltip content. */
+  /** Accessible name for the tooltip and its trigger description; a host `aria-label` wins. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
-  /**
-   * Persistent focus-return target for the closes that return focus -- Escape while focus is inside
-   * actionable tooltip content, a forced close that strands focus inside it, and any close of a
-   * `showAt()` tooltip -- for a tooltip whose trigger will not be the right place to land. It
-   * replaces the slotted/`for` trigger as the target and also applies to `showAt()`; it writes no
-   * ARIA on the element. A per-call `show()`/`showAt()` `options.returnFocusTo` wins over it for
-   * that opening. A target that is disconnected, disabled, inert or otherwise unfocusable at close
-   * falls back to the default target. Persists across close and reconnect.
-   * Pass a callback to look up a replacement during focus return. A missing result uses the default.
-   * @default null
-   */
+  /** Persistent focus-return target for focus-returning closes.
+   * @default null */
   @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;
   private readonly tooltipInternals = attachInternalsSafely(this);
   private triggerElement?: HTMLElement;
   private slottedTriggerElement?: HTMLElement;
-  /** True when the default slot is tooltip content (WA mode). False only when an explicit
-   * Shoelace content source makes the default slot unambiguously the trigger. */
   private namedTriggerMode = true;
   @state() private interactiveContent = false;
-  /** True while the active content slot holds assigned nodes that are all whitespace-only text:
-   * they suppress the slot's fallback, so `content` paints beside the slot instead. */
   @state() private blankContentAssignment = false;
   @state() private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
   @state() private anchorPositioned = false;
-  /** Removes the settled-closed popup from layout (`[hidden]` -> `display:none`) so its stale
-   *  placed coordinates and full content box stop contributing to whatever ancestor establishes
-   *  its CSS containing block. Starts `true`, clears as soon as `open` becomes true -- before
-   *  positioning runs, so the popup is still a real, measurable box -- and is set back only once
-   *  the close transition has settled (`lr-after-hide`), preserving the existing visibility/
-   *  opacity fade in the meantime. Mirrors `LyraSelect`'s `listboxHidden`. */
   @state() private popupHidden = true;
   private positionedAnchor?: Element | VirtualAnchor;
   private positioningDirection?: 'ltr' | 'rtl';
@@ -476,53 +358,57 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private readonly anchorIdentity = new OverlayAnchorIdentity();
   private triggerAria?: AriaOwnershipLease;
   private accessibleTriggerAria?: AriaOwnershipLease;
-  private triggerTargetObserver?: MutationObserver;
-  private triggerTargetUpgrades?: CustomElementUpgradeObserver;
-  /** The virtual anchor set by `showAt()`, taking priority over `for`/`trigger` for positioning
-   *  while set. Cleared whenever the tooltip closes, so a later `open = true` with no fresh
-   *  `showAt()` call reverts to plain trigger-based behavior. */
+  private readonly triggerObserver = new OverlayTriggerObserver(this, 'tooltip', () => {
+    this.syncTriggerA11y();
+  });
   private virtualAnchor?: VirtualAnchor;
-  /** The per-call `options.returnFocusTo` from the `show()` or `showAt()` call that opened (or
-   *  last re-targeted) the tooltip, if any. Wins over the `returnFocusTo` property and is cleared
-   *  whenever the tooltip closes -- see `restoreFocusTarget()`. */
   private callReturnFocusTo?: FocusReturnTarget;
   private cleanup?: DeferredOperationHandle;
-  /** True only while the deferred runtime intentionally conceals an otherwise-open popup. */
   private placementPending = false;
   private readonly delayTimer = new OverlayDelayTimer();
   private restoreFocusOnClose = false;
-  /** Focus restoration after Escape is synchronous. Suppress only that focus event so returning
-   * to the trigger does not immediately reopen the tooltip; a later genuine focus still opens. */
   private suppressTriggerFocusOpen = false;
-  /** True while the current open state was driven by the pointer (a `mouseenter` on the trigger)
-   *  rather than by focus, click, or `manual`. Only a pointer-held tooltip has to be re-derived
-   *  when the trigger element is swapped out from under it -- see `adoptTrigger`. */
   private openedByPointer = false;
-  /** Set by a touch `pointerdown` on the trigger and consumed by the `click` that ends the same
-   *  tap. A tap also fires compatibility mouse events, so a hover tooltip can already have opened
-   *  before that click arrives; remembering whether it was open when the finger came down keeps
-   *  one tap one opening instead of letting the click toggle it straight back closed. */
   private touchActivation?: { wasOpen: boolean };
-  /** Registered with the shared overlay manager while a virtual-anchor or actionable tooltip is
-   *  open, so Escape ownership and focus return remain topmost-stack-aware. */
   private overlayHandle?: OverlayHandle;
   private readonly tooltipId = nextId('tooltip');
   private readonly descriptionId = nextId('tooltip-description');
-  private descriptionProxy?: HTMLSpanElement;
   private focusDescribesTrigger = false;
-  private contentObserver?: MutationObserver;
-  private contentSnapshot?: TooltipContentSnapshot;
   private triggerSyncGeneration = 0;
-  private stopLabelReferenceIdentityObservation?: () => void;
-  private readonly contentSlotListeners = new Set<HTMLSlotElement>();
-  /** While an open tooltip contains a rootless custom element, rescan for a bounded initialization
-   * grace period. Later observable content mutations start a fresh grace period. */
-  private shadowContentScanFrame?: number;
-  private shadowContentScanView?: Window;
-  private shadowContentScanAttempts = 0;
-  /** Set while `willUpdate()` rebinds a changed `for` owner: the update's own repositioning pass
-   *  places the popup once, so the rebind does not place it a first time against the old render. */
   private positionAfterUpdate = false;
+
+  private readonly contentController = new TooltipContentController(this, {
+    open: () => this.open,
+    labelMode: () => this.labelMode,
+    content: () => this.content,
+    focusDescribesTrigger: () => this.focusDescribesTrigger,
+    placementPending: () => this.placementPending,
+    activeContentSlot: () => this.activeContentSlot,
+    descriptionId: this.descriptionId,
+    renderRoot: () => this.renderRoot,
+    syncNamedTriggerMode: (schedule) => this.syncNamedTriggerMode(schedule),
+    inspectContent: () => this.inspectContent(),
+    requestUpdateInteractiveContent: (fromShadowContentScan) => this.updateInteractiveContent(fromShadowContentScan),
+    onSnapshot: (actionable, blank) => {
+      this.interactiveContent = actionable;
+      this.blankContentAssignment = blank;
+    },
+  });
+
+  /** @internal */
+  protected get shadowContentScanFrame(): number | undefined {
+    return this.contentController.activeShadowContentScanFrame;
+  }
+
+  /** @internal */
+  protected inspectContent(): TooltipContentSnapshot {
+    return this.contentController.inspectContent();
+  }
+
+  /** @internal */
+  protected updateInteractiveContent(fromShadowContentScan = false): void {
+    this.contentController.updateInteractiveContent(fromShadowContentScan);
+  }
 
   private get rendersArrow(): boolean {
     return !this.withoutArrow;
@@ -532,9 +418,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const selector = this.namedTriggerMode
       ? '[part~="body"] slot:not([name])'
       : '[part~="body"] slot[name="content"]';
-    // The SSR hydration client can run connectedCallback before Lit assigns `renderRoot`. Prefer
-    // an existing declarative shadow root in that window, and otherwise defer slot-derived work
-    // until the first render/slotchange rather than dereferencing an uninitialized root.
     const root = this.renderRoot ?? this.shadowRoot;
     return root?.querySelector<HTMLSlotElement>(selector) ?? null;
   }
@@ -546,8 +429,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       (this.content ?? '').length > 0 ||
       this.hasAttribute('content') ||
       children.some((child) => child.getAttribute('slot') === 'content');
-    // Once the default slot holds the Shoelace trigger, emptying `content` must not reclassify that
-    // visible trigger as hidden tooltip content: only a named trigger or an external owner does.
     const next = hasNamedTrigger || (!hasShoelaceContent && (this.namedTriggerMode || Boolean(this.for || this.anchor)));
     if (next === this.namedTriggerMode) return;
     const old = this.namedTriggerMode;
@@ -555,7 +436,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (schedule && this.hasUpdated) this.requestUpdate('namedTriggerMode', old);
   }
 
-  /** The resolved interaction keywords. An empty list behaves like `manual`. */
   private get triggerKeywords(): Set<string> {
     return new Set(String(this.trigger ?? '').trim().split(/\s+/).filter(Boolean));
   }
@@ -569,7 +449,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Resolving inherited CSS direction can flush layout. Read it when the popup needs placement.
     const direction = this.open ? this.effectiveDirection : this.positioningDirection;
     this.directionChanged = direction !== this.positioningDirection;
     this.positioningDirection = direction;
@@ -603,26 +482,15 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         this.positionAfterUpdate = false;
       }
     }
-    // `anchorPositioned` gates `?data-hidden`, keeping the popup invisible until Floating UI has
-    // actually placed it. It is a pure derivation of `open`, so it belongs here, before render.
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
-    // `popupHidden` gates the settled-closed `[hidden]` attribute -- same reasoning as
-    // `anchorPositioned` just above: derive it here, before render, rather than from `updated()`,
-    // so unhiding a newly-opened popup does not itself trip the change-in-update warning.
     if (changed.has('open') && this.open) this.popupHidden = false;
-    // A closed description-mode tooltip skips content inspection, so classify the content (dialog
-    // versus tooltip role, description text) before the open render rather than after it.
-    if (changed.has('open') && this.open && this.hasUpdated && this.isConnected) this.updateInteractiveContent();
-    // Entering or leaving `label` mode changes whether the content is observed at all.
-    if (changed.has('labelMode') && this.hasUpdated && this.isConnected) {
-      if (this.contentNeeded) this.updateInteractiveContent();
-      else this.observeStructureOnly();
+    if (changed.has('open') && this.open && this.hasUpdated && this.isConnected) {
+      this.updateInteractiveContent();
     }
-    // A new anchor is likewise knowable before render: `position()`/`reposition()` runs from
-    // `updated()` and clears this the moment it sees the anchor differs from the one it last placed
-    // against, which flips the state after the update completed and buys a second render. Deriving
-    // it here hides the popup in the *same* render that adopts the new anchor -- also the more
-    // correct paint, since the old coordinates are already stale by then.
+    if (changed.has('labelMode') && this.hasUpdated && this.isConnected) {
+      if (this.contentController.contentNeeded) this.updateInteractiveContent();
+      else this.contentController.observeStructureOnly();
+    }
     if (changed.has('anchor') || changed.has('for')) this.anchorPositioned = false;
   }
 
@@ -654,10 +522,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       if (this.open && this.isConnected) this.position();
       if (changed.has('open')) {
         if (this.open) {
-          // Opened before its first render (an `open` attribute, or `open` set while that render
-          // was still pending): the content slot exists only now, so classify the content once
-          // this update settles instead of changing reactive state from inside `updated()`. Later
-          // opens were classified in willUpdate(), so refreshing here changes nothing reactive.
           if (changed.get('open') === undefined) {
             void this.updateComplete.then(() => {
               if (this.open && this.isConnected) this.updateInteractiveContent();
@@ -667,7 +531,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           }
           if (this.isConnected && this.requiresOverlayManager) this.activateTooltipOverlay();
         } else {
-          // `anchorPositioned` is reset in willUpdate(); `positionedAnchor` is not reactive.
           this.positionedAnchor = undefined;
           const restoreFocus = this.restoreFocusOnClose;
           this.suppressTriggerFocusOpen = restoreFocus;
@@ -681,7 +544,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           this.virtualAnchor = undefined;
           this.callReturnFocusTo = undefined;
           this.syncInteractionTrigger();
-          if (this.contentSnapshot) this.bindContentObservation(this.contentSnapshot);
+          this.contentController.resyncObservation();
         }
       } else if (changed.has('interactiveContent') && this.open && this.isConnected) {
         this.activateTooltipOverlay();
@@ -689,38 +552,18 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.syncTriggerA11y();
     }
     if (changed.has('labelMode')) this.syncTriggerA11y();
-    if (changed.has('content') || changed.has('accessibleLabel')) this.updateDescriptionProxy();
+    if (changed.has('content') || changed.has('accessibleLabel')) {
+      this.contentController.updateDescriptionProxy();
+    }
   }
+
   override connectedCallback(): void {
     super.connectedCallback();
     const triggerSyncGeneration = ++this.triggerSyncGeneration;
     const triggerSyncDocument = this.ownerDocument;
     this.syncAnchorIdentityObservation();
-    this.ensureDescriptionProxy();
-    this.contentObserver?.disconnect();
-    const MutationObserverCtor = this.ownerDocument.defaultView?.MutationObserver;
-    this.contentObserver = MutationObserverCtor
-      ? new MutationObserverCtor((records, observer) => {
-          // A closed description-mode tooltip is not read by anything yet: it only tracks whether
-          // it has a named trigger, and inspects its content when it opens or its trigger takes focus.
-          if (!this.contentNeeded) {
-            this.syncNamedTriggerMode();
-            return;
-          }
-          if (!accessibleTextRecordsMatter(observer, records)) return;
-          this.syncNamedTriggerMode();
-          this.updateInteractiveContent();
-        })
-      : undefined;
-    // The light-DOM description proxy is consumed while the tooltip is open, while its trigger has
-    // focus, and always in `label` mode (it is then the trigger's accessible name). Connecting
-    // runs one bounded content pass (the shared text walk caps nodes and characters), but only
-    // those states keep content observers alive; a closed description-mode tooltip watches its
-    // direct structure and inspects again when its trigger takes focus or it opens.
-    this.updateInteractiveContent();
+    this.contentController.connect();
     this.syncInteractionTrigger();
-    // A cross-document move can connect before the adopted shadow slot has redistributed. Refresh
-    // from the live slot after this render instead of retaining a detached-realm trigger snapshot.
     void this.updateComplete.then(() => {
       if (
         triggerSyncGeneration !== this.triggerSyncGeneration ||
@@ -733,13 +576,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.slottedTriggerElement = slot?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
       this.syncInteractionTrigger();
     });
-    // A reconnect (e.g. a drag-and-drop reparent keeping this same element
-    // instance) fires disconnectedCallback then connectedCallback
-    // synchronously with no update in between, so updated() never reruns to
-    // notice `open` is still true -- restore the Floating UI positioner
-    // subscription it dropped. The trigger's own listeners are untouched by
-    // (dis)connect since they live on a light-DOM element the reconnect
-    // doesn't move independently of this host.
     if (this.hasUpdated && this.open) {
       this.popupHidden = false;
       this.position();
@@ -749,6 +585,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       }
     }
   }
+
   override disconnectedCallback(): void {
     this.triggerSyncGeneration++;
     this.anchorIdentity.stop();
@@ -756,19 +593,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.cleanup?.();
     this.cleanup = undefined;
     this.overlayHandle?.suspend();
-    if (this.triggerElement) {
-      this.unbindTrigger(this.triggerElement);
-    }
+    if (this.triggerElement) this.unbindTrigger(this.triggerElement);
     this.releaseTriggerA11y();
     this.focusDescribesTrigger = false;
     this.triggerElement = undefined;
-    this.contentObserver?.disconnect();
-    this.contentObserver = undefined;
-    this.stopLabelReferenceIdentityObservation?.();
-    this.stopLabelReferenceIdentityObservation = undefined;
-    this.clearContentSlotListeners();
-    this.cancelShadowContentScan();
-    // A pending after-event must not announce a transition the detached element left behind.
+    this.contentController.disconnect();
     this.disclosure.reset();
     this.popupHidden = true;
     super.disconnectedCallback();
@@ -778,23 +607,15 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     super.adoptedCallback();
     this.triggerSyncGeneration++;
     this.anchorIdentity.stop();
-    // Every asynchronous primitive is paired with the Window that created it. Adoption normally
-    // brackets this callback with disconnect/connect, but clearing the old realm here as well
-    // keeps an explicitly adopted, still-detached instance from retaining observers or timers.
     this.cancelPendingTransition();
-    this.cancelShadowContentScan();
-    this.contentObserver?.disconnect();
-    this.contentObserver = undefined;
-    this.stopLabelReferenceIdentityObservation?.();
-    this.stopLabelReferenceIdentityObservation = undefined;
-    this.clearContentSlotListeners();
+    this.contentController.adopt();
     this.releaseTriggerA11y();
   }
+
   private syncAnchorIdentityObservation(): void {
     this.anchorIdentity.stop();
     const directAnchor = this.open ? (this.anchor ?? undefined) : undefined;
     this.anchorIdentity.observe(this, directAnchor, this.for, () => this.anchor, (directAnchorRemoved) => {
-      // An active relationship tracks changes inside its trigger separately.
       if (this.resolveInteractionTrigger() !== this.triggerElement || this.open || this.focusDescribesTrigger) {
         this.syncInteractionTrigger();
       }
@@ -821,12 +642,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     );
     this.adoptTrigger(next);
   }
-  /** Registers a virtual-anchor or actionable tooltip with the shared overlay manager
-   *  (`internal/overlay-manager.ts`) so Escape is routed only to the topmost overlay in the stack,
-   *  instead of every open virtual-anchor popover/tooltip reacting to its own unscoped
-   *  `document`-level keydown listener. Non-modal and non-focus-trapping: a virtual anchor has no
-   *  DOM node to own focus, so background inerting and Tab trapping (both opt-in via `modal`/
-   *  `trapFocus`) would be meaningless here -- only Escape ownership is needed. */
+
   private activateTooltipOverlay(): void {
     if (!this.isConnected) return;
     const restoreFocusTarget = this.restoreFocusTarget();
@@ -840,18 +656,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       onEscape: () => void this.hide({ restoreFocus: this.shouldRestoreFocusAfterEscape() }),
       restoreFocusTo: restoreFocusTarget,
     });
-    // A hover tooltip must never steal focus, so initial focus is moved only when the content
-    // explicitly asks for it.
     this.overlayHandle.focusAutofocus();
   }
 
-  /**
-   * The focus-return target handed to the overlay manager. Precedence: the per-call
-   * `options.returnFocusTo` of `show()`/`showAt()`, then the `returnFocusTo` property, then the
-   * default -- the accessible trigger for DOM anchors, nothing for a virtual anchor. An explicit
-   * target is resolved at close: one that is disconnected, in another document, disabled, inert
-   * or otherwise not focusable falls back to that default.
-   */
   private restoreFocusTarget(): HTMLElement | null | (() => HTMLElement | null) {
     const virtual = this.virtualAnchor !== undefined;
     const fallback = (): HTMLElement | null => (virtual ? null : this.accessibleTrigger);
@@ -860,8 +667,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private shouldRestoreFocusAfterEscape(): boolean {
     if (this.virtualAnchor) return (this.callReturnFocusTo ?? this.returnFocusTo) != null;
-    // The document reports only the outermost shadow host when focus sits inside a shadow root,
-    // so read the innermost focused node before asking whether it lies within this tooltip.
     const active = deepActiveElementIn(this.ownerDocument);
     return safelyComposedContains(this, active);
   }
@@ -869,31 +674,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private get requiresOverlayManager(): boolean {
     return this.open;
   }
-  /**
-   * Opens the tooltip anchored to an arbitrary rectangle instead of any DOM anchor -- for
-   * anchoring to a graph node, a canvas pixel, a chart datum, or any other non-DOM location.
-   * `width`/`height` default to `0` (a point). Positions exactly as `place()` would against a real
-   * element (flip/shift/RTL all apply unchanged). Opens immediately, bypassing `show-delay` and
-   * `trigger` (both are interaction-debounce concerns for a DOM trigger, not relevant to a
-   * deliberate programmatic `showAt()` call).
-   *
-   * A virtual anchor has no DOM node, so `autoUpdate()` can't track it moving on its own -- call
-   * `showAt()` again with fresh coordinates to re-anchor an already-open tooltip (e.g. on a graph
-   * pan/zoom tick); the tooltip stays open across such a call, it does not toggle. Close it with
-   * `hide()` or `open = false`. Pass `rect.contextElement` (a real, still-connected element near
-   * the virtual point) when available so `autoUpdate()` has something to observe for
-   * ancestor-scroll/resize tracking; omitting it still works, it just means only explicit
-   * re-`showAt()` calls keep the tooltip anchored.
-   *
-   * While the virtual anchor is active, no slotted/`for` element owns interactions or generated
-   * ARIA. A virtual anchor also has no `.focus()`. Escape returns focus to
-   * `options.returnFocusTo` when
-   * supplied, else to the `returnFocusTo` property when set, or skips focus-return entirely otherwise -- refocusing the right place after a
-   * virtual anchor closes is the host's responsibility, since Lyra can't assume how e.g. a graph
-   * node's own keyboard model wants focus back.
-   * Non-finite coordinates or dimensions are ignored and leave the current open/anchor state
-   * unchanged.
-   */
+
+  /** Opens the tooltip anchored to an arbitrary rectangle instead of any DOM anchor. */
   showAt(
     rect: OverlayVirtualRect,
     options?: { returnFocusTo?: FocusReturnTarget | null | undefined },
@@ -917,13 +699,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.syncInteractionTrigger();
   }
 
-  /** Open immediately, bypassing `show-delay` and whatever `trigger` allows. Emits `lr-show`
-   *  first — vetoing it leaves the tooltip closed — then `lr-after-show`.
-   *
-   *  `options.returnFocusTo` names where a focus-returning close (see the `returnFocusTo`
-   *  property) sends focus for this opening only. It writes no ARIA on that element, wins over
-   *  the `returnFocusTo` property and is forgotten once the tooltip closes. Passed while already
-   *  open, it re-targets the pending close. Omitted or `null`, nothing changes. */
+  /** Open immediately, bypassing `show-delay` and whatever `trigger` allows. */
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
@@ -943,9 +719,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     return opening;
   }
 
-  /** Close immediately, bypassing `hide-delay`. Emits `lr-hide` first — vetoing it leaves the
-   *  tooltip open — then `lr-after-hide`. `restoreFocus` is used by the Escape path, which has to
-   *  put focus back on the trigger it took it from. */
+  /** Close immediately, bypassing `hide-delay`. */
   hide(options?: { restoreFocus?: boolean | undefined }): Promise<void> {
     this.cancelPendingTransition();
     return this.disclosure.hide(() => {
@@ -953,8 +727,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     });
   }
 
-  /** Structural teardown cannot be vetoed: no open tooltip may remain after its final live
-   * positioning anchor disappears. */
   private forceClose(): Promise<void> {
     this.cancelPendingTransition();
     return this.disclosure.forceClose();
@@ -964,39 +736,37 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const old = this._open;
     this._open = next;
     if (!next) {
-      this.cancelShadowContentScan();
+      this.contentController.cancelShadowContentScan();
       this.placementPending = false;
+      this.openedByPointer = false;
     }
-    // Reset here rather than in onLeave: every close path (hide(), Escape, forceClose(), a
-    // vetoed reopen) funnels through this one assignment, so the flag can never outlive the
-    // pointer interaction that set it.
-    if (!next) this.openedByPointer = false;
     this.requestUpdate('open', old);
   }
 
   private readonly disclosure = new AnchoredDisclosureController({
     host: this,
     isOpen: () => this._open,
-    setOpen: value => this.applyOpenState(value),
-    emit: name => name === 'lr-show' || name === 'lr-hide'
-      ? this.emit(name, null, { cancelable: true }).defaultPrevented
-      : this.emit(name).defaultPrevented,
+    setOpen: (value) => this.applyOpenState(value),
+    emit: (name) =>
+      name === 'lr-show' || name === 'lr-hide'
+        ? this.emit(name, null, { cancelable: true }).defaultPrevented
+        : this.emit(name).defaultPrevented,
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part~="popup"]'),
-    readyToShow: async isCurrent => {
+    readyToShow: async (isCurrent) => {
       const positioned = await waitForDeferredPlacement(() => this.cleanup);
       return isCurrent() && positioned && this.anchorPositioned && !this.placementPending;
     },
-    animate: (showing, popup) => animateRegistered(this, popup, `tooltip.${showing ? 'show' : 'hide'}`, this.effectiveDirection, {
-      keyframes: showing ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
-      durationProperties: ['--lr-transition-fast', '--lr-duration-fast'],
-      easingProperties: ['--lr-easing-standard'],
-    }),
-    afterHide: () => { this.popupHidden = true; },
+    animate: (showing, popup) =>
+      animateRegistered(this, popup, `tooltip.${showing ? 'show' : 'hide'}`, this.effectiveDirection, {
+        keyframes: showing ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
+        durationProperties: ['--lr-transition-fast', '--lr-duration-fast'],
+        easingProperties: ['--lr-easing-standard'],
+      }),
+    afterHide: () => {
+      this.popupHidden = true;
+    },
   });
 
-  /** Resolves what the popup is positioned against: an explicit virtual anchor first, then the
-   *  direct `anchor`, then the `for` idref, then the slotted trigger. Shared with `<lr-popover>`,
-   *  which resolves the identical chain. */
   private resolveAnchor(): Element | VirtualAnchor | null {
     return resolveOverlayAnchor(this, {
       virtualAnchor: this.virtualAnchor,
@@ -1005,6 +775,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       trigger: this.triggerElement,
     });
   }
+
   private position(): void {
     this.cleanup?.();
     this.cleanup = undefined;
@@ -1020,60 +791,54 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (anchor !== this.positionedAnchor) {
       this.anchorPositioned = false;
     }
-    if (this.open && anchor && popup) {
-      const arrowPadding = Math.max(0, finiteNumber(this.arrowPadding, 0));
-      this.placementPending = true;
-      this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
-      const operation = place(anchor, popup, {
-        placement: rtlAwarePlacement(this.placement, this),
-        ...topLayerPlacement(
-          this.topLayer,
-          resolveEffectivePositioningStrategy(this, this.strategy.authored, 'absolute'),
-        ),
-        offset: finiteNumber(this.distance, DEFAULT_DISTANCE),
-        skidding: finiteNumber(this.skidding, 0),
-        arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
-        arrowPadding,
-        onPlaced: ({ placement, arrow }) => {
-          const content = this.rendersArrow && this.interactiveContent
-            ? popup.querySelector<HTMLElement>('[part="body"]')
-            : null;
-          // A fractional line box can round to a one-pixel scroll range. Do not put that
-          // accidental scroll surface ahead of the popup's actionable content in Tab order.
-          content?.toggleAttribute(
-            'data-overflowing',
-            content.scrollHeight > content.clientHeight + 1 || content.scrollWidth > content.clientWidth + 1,
-          );
-          this.placementPending = false;
-          this.positionedAnchor = anchor;
-          this.anchorPositioned = true;
-          const side = applyOverlayArrow(arrowElement, {
-            placement,
-            coords: arrow,
-            enabled: this.rendersArrow,
-            arrowPlacement: this.arrowPlacement,
-            arrowPadding,
-            rtl: this.effectiveDirection === 'rtl',
-            sizeProperty: '--arrow-size',
-            fallbackSizeProperty: '--lr-tooltip-arrow-size',
-          });
-          if (side !== this.resolvedSide) this.resolvedSide = side;
-        },
-      });
-      this.cleanup = operation;
-      void operation.ready.then(positioned => {
-        if (!positioned && this.cleanup === operation && this.open) {
-          this.restoreFocusOnClose = safelyComposedContains(this, deepActiveElementIn(this.ownerDocument));
-          void this.forceClose();
-        }
-      });
-    }
+    const arrowPadding = Math.max(0, finiteNumber(this.arrowPadding, 0));
+    this.placementPending = true;
+    this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
+    const direction = this.effectiveDirection;
+    const operation = place(anchor, popup, {
+      placement: rtlAwarePlacement(this.placement, this, direction),
+      ...topLayerPlacement(
+        this.topLayer,
+        resolveEffectivePositioningStrategy(this, this.strategy.authored, 'absolute'),
+      ),
+      offset: finiteNumber(this.distance, DEFAULT_DISTANCE),
+      skidding: finiteNumber(this.skidding, 0),
+      arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
+      arrowPadding,
+      onPlaced: ({ placement, arrow }) => {
+        syncTooltipOverflowState(popup, this.rendersArrow);
+        this.placementPending = false;
+        this.positionedAnchor = anchor;
+        this.anchorPositioned = true;
+        const side = applyOverlayArrow(arrowElement, {
+          placement,
+          coords: arrow,
+          enabled: this.rendersArrow,
+          arrowPlacement: this.arrowPlacement,
+          arrowPadding,
+          rtl: this.effectiveDirection === 'rtl',
+          sizeProperty: '--arrow-size',
+          fallbackSizeProperty: '--lr-tooltip-arrow-size',
+        });
+        if (side !== this.resolvedSide) this.resolvedSide = side;
+      },
+    });
+    this.cleanup = operation;
+    void operation.ready.then((positioned) => {
+      if (!positioned && this.cleanup === operation && this.open) {
+        this.restoreFocusOnClose = safelyComposedContains(this, deepActiveElementIn(this.ownerDocument));
+        void this.forceClose();
+      }
+    });
   }
+
   private triggerExpanded(): boolean {
     const trigger = this.triggerElement;
     if (!trigger) return false;
-    return trigger.getAttribute('aria-expanded') === 'true' ||
-      resolveOverlayAccessibleTrigger(trigger).getAttribute('aria-expanded') === 'true';
+    return (
+      trigger.getAttribute('aria-expanded') === 'true' ||
+      resolveOverlayAccessibleTrigger(trigger).getAttribute('aria-expanded') === 'true'
+    );
   }
 
   private syncTriggerA11y(): void {
@@ -1082,17 +847,25 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       else this.cancelPendingTransition();
     }
     const trigger = this.triggerElement ?? null;
-    const proxy = this.descriptionProxy;
+    const proxy = this.contentController.proxy;
     const contribution = {
       labels: proxy && this.labelMode === 'label' ? [proxy] : [],
-      descriptions: proxy && this.labelMode === 'description' && (this.open || this.focusDescribesTrigger) ? [proxy] : [],
+      descriptions:
+        proxy && this.labelMode === 'description' && (this.open || this.focusDescribesTrigger) ? [proxy] : [],
     };
     if (this.triggerAria) this.triggerAria.update(trigger, contribution);
     else this.triggerAria = acquireAriaOwnership(trigger, contribution);
 
     const accessibleTrigger = this.accessibleTrigger;
-    const observe = this.open || this.delayTimer.pendingDirection === 'show' || contribution.labels.length || contribution.descriptions.length;
-    this.observeTriggerTarget(observe ? trigger : null, observe && trigger ? resolveOverlayAccessibleTrigger(trigger) : accessibleTrigger);
+    const observe =
+      this.open ||
+      this.delayTimer.pendingDirection === 'show' ||
+      contribution.labels.length > 0 ||
+      contribution.descriptions.length > 0;
+    this.triggerObserver.observe(
+      observe ? trigger : null,
+      observe && trigger ? resolveOverlayAccessibleTrigger(trigger) : accessibleTrigger,
+    );
     const distinctAccessibleTrigger = accessibleTrigger !== trigger ? accessibleTrigger : null;
     if (this.accessibleTriggerAria) {
       this.accessibleTriggerAria.update(distinctAccessibleTrigger, contribution);
@@ -1104,31 +877,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     }
   }
 
-  /** Track replacement focus controls only while a trigger relationship is active. */
-  private observeTriggerTarget(trigger: HTMLElement | null, control: HTMLElement | null): void {
-    this.triggerTargetObserver?.disconnect();
-    if (!trigger || !this.isConnected) {
-      this.triggerTargetUpgrades?.disconnect();
-      return;
-    }
-    this.triggerTargetUpgrades ??= new CustomElementUpgradeObserver(() => this.syncTriggerA11y());
-    this.triggerTargetUpgrades.observeElement(trigger);
-    const Observer = this.ownerDocument.defaultView?.MutationObserver;
-    if (!Observer) return;
-    this.triggerTargetObserver ??= new Observer(() => this.syncTriggerA11y());
-    const options: MutationObserverInit = {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['aria-disabled', 'aria-expanded', 'aria-hidden', 'class', 'disabled', 'hidden', 'href', 'inert', 'name', 'role', 'slot', 'style', 'tabindex', 'type'],
-    };
-    this.triggerTargetObserver.observe(trigger, options);
-    for (let node: Element | null = control; node; node = composedParentElement(node)) {
-      if (node.shadowRoot) this.triggerTargetObserver.observe(node.shadowRoot, options);
-      if (node === trigger) break;
-    }
-  }
-
   private get accessibleTrigger(): HTMLElement | null {
     if (!this.triggerElement) return null;
     return this.labelMode === 'label'
@@ -1137,16 +885,13 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   }
 
   private releaseTriggerA11y(): void {
-    this.triggerTargetObserver?.disconnect();
-    this.triggerTargetObserver = undefined;
-    this.triggerTargetUpgrades?.disconnect();
-    this.triggerTargetUpgrades = undefined;
+    this.triggerObserver.release();
     this.accessibleTriggerAria?.release();
     this.accessibleTriggerAria = undefined;
     this.triggerAria?.release();
     this.triggerAria = undefined;
   }
-  /** Runs `show()`/`hide()` after the matching delay, replacing whatever was pending. */
+
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
     if (this.disabled || (next && this.triggerExpanded())) return;
@@ -1164,6 +909,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     });
     if (next) this.syncTriggerA11y();
   }
+
   private interactionDelay(showing: boolean): number {
     const value = showing ? this.showDelay : this.hideDelay;
     const fallback = showing ? DEFAULT_SHOW_DELAY : DEFAULT_HIDE_DELAY;
@@ -1174,9 +920,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const token = parseCssTimeToken(raw);
     return token && !token.rest ? finiteDuration(token.ms, fallback) : fallback;
   }
+
   private cancelPendingTransition(): void {
     this.delayTimer.cancel();
   }
+
   private bindTrigger(trigger: HTMLElement): void {
     trigger.addEventListener('mouseenter', this.onEnter);
     trigger.addEventListener('mouseleave', this.onLeave);
@@ -1187,6 +935,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     trigger.addEventListener('pointercancel', this.onTriggerPointerCancel);
     trigger.addEventListener('contextmenu', this.onTriggerPointerCancel);
   }
+
   private unbindTrigger(trigger: HTMLElement): void {
     trigger.removeEventListener('mouseenter', this.onEnter);
     trigger.removeEventListener('mouseleave', this.onLeave);
@@ -1199,8 +948,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.touchActivation = undefined;
     this.focusDescribesTrigger = false;
   }
-  /** Whether `trigger` is currently held open by a real user interaction -- the pointer resting
-   *  over it, or focus sitting inside it. */
+
   private isTriggerHeld(trigger: HTMLElement): boolean {
     if (isHovered(trigger)) return true;
     const active = deepActiveElementIn(trigger.ownerDocument);
@@ -1213,14 +961,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       return;
     }
     const hadTrigger = this.triggerElement !== undefined;
-    // Swapping the slotted trigger (a conditional template, a repeat() re-key)
-    // must strip the outgoing element's listeners and stale aria-describedby
-    // before adopting the new one -- otherwise the old node keeps driving this
-    // tooltip's open state and keeps pointing assistive tech at it.
     this.cancelPendingTransition();
-    if (this.triggerElement) {
-      this.unbindTrigger(this.triggerElement);
-    }
+    if (this.triggerElement) this.unbindTrigger(this.triggerElement);
     this.triggerElement = next;
     if (!this.triggerElement) {
       this.syncTriggerA11y();
@@ -1229,34 +971,23 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     }
     this.bindTrigger(this.triggerElement);
     this.syncTriggerA11y();
-    // A list that re-renders (a chat transcript, a log view, anything virtualized) replaces the
-    // `for` target with a FRESH node rather than moving the old one. The outgoing element is
-    // detached before it can fire the `mouseleave` that normally closes a resting tooltip, and the
-    // incoming element is not necessarily under the pointer -- so a pointer-held tooltip used to
-    // survive the swap and hang over a trigger nobody was pointing at. Re-derive the
-    // open state from the NEW element instead of inheriting the outgoing one's: keep it open only
-    // while the incoming trigger is genuinely hovered or focused.
     if (hadTrigger && this._open && this.openedByPointer && !this.isTriggerHeld(this.triggerElement)) {
       void this.forceClose();
     }
-    // An initially-open tooltip reaches its first updated() before slotchange has supplied the
-    // trigger, so that update has no anchor to position against. Re-run positioning once the
-    // trigger exists, matching the initially-open popover path.
     if (this.open && !this.positionAfterUpdate) this.position();
     if (this.open && this.interactiveContent) this.activateTooltipOverlay();
   }
+
   private onTriggerSlotChange = (event: Event): void => {
     this.syncNamedTriggerMode();
     const slot = event.target as HTMLSlotElement;
     this.slottedTriggerElement = slot.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
     this.syncInteractionTrigger();
   };
+
   private onEnter = (event: Event): void => {
     if (this.disabled) return;
     if (event.type === 'focusin') {
-      // Any focus inside the trigger describes it; only keyboard focus opens it, and a
-      // non-keyboard focus neither starts a show nor cancels a pending hide. Marked first, so the
-      // one content pass below binds the observation that state needs.
       if (this.opensOn('focus')) this.focusDescribesTrigger = true;
       this.updateInteractiveContent();
       this.syncTriggerA11y();
@@ -1269,10 +1000,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     }
     this.requestTransition(true);
   };
+
   private onLeave = (event: Event): void => {
-    if (
-      event.type === 'focusout' ? !this.opensOn('focus') : !this.opensOn('hover')
-    ) return;
+    if (event.type === 'focusout' ? !this.opensOn('focus') : !this.opensOn('hover')) return;
     const next = (event as FocusEvent | MouseEvent).relatedTarget;
     if (
       next !== null &&
@@ -1284,43 +1014,54 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     }
     if (event.type === 'focusout') {
       this.focusDescribesTrigger = false;
-      if (this.contentSnapshot) this.bindContentObservation(this.contentSnapshot);
+      this.contentController.resyncObservation();
       this.syncTriggerA11y();
     }
     if (
       this.interactiveContent
         ? this.isPopupTarget(next) || this.retainsPopupInteraction(event)
         : event.type === 'mouseleave' && this.isPopupTarget(next)
-    ) return;
+    ) {
+      return;
+    }
     this.requestTransition(false);
   };
+
   private onTriggerPointerDown = (event: PointerEvent): void => {
     this.touchActivation = event.pointerType === 'touch' ? { wasOpen: this._open } : undefined;
   };
+
   private onTriggerPointerCancel = (): void => {
     this.touchActivation = undefined;
   };
+
   private onTriggerClick = (): void => {
     const touch = this.touchActivation;
     this.touchActivation = undefined;
     if (this.disabled) return;
     if (!this.opensOn('click')) return;
     this.syncTriggerA11y();
-    // A tap that began on a closed tooltip opens it, even when the tap's own compatibility hover
-    // already did: toggling here would close what that same tap just opened.
     if (touch && !touch.wasOpen) void this.show();
     else if (this._open) void this.hide();
     else void this.show();
   };
+
   private onPopupEnter = (event: Event): void => {
     if (this.isManual) return;
-    // Only the interactions that open this tooltip may hold or revive it: a pointer crossing a
-    // click-only tooltip while it fades out must not reopen it.
-    if (event.type === 'mouseenter' ? !this.opensOn('hover') : !this._open && !this.opensOn('focus') && !this.opensOn('hover')) return;
+    if (
+      event.type === 'mouseenter'
+        ? !this.opensOn('hover')
+        : !this._open && !this.opensOn('focus') && !this.opensOn('hover')
+    ) {
+      return;
+    }
     if (!this.interactiveContent) {
-      // Hoverable content (WCAG 1.4.13): a pointer reaching the bubble of a hover tooltip keeps
-      // it open by cancelling the hide that leaving the trigger scheduled.
-      if (event.type === 'mouseenter' && this.opensOn('hover') && this._open && this.delayTimer.pendingDirection === 'hide') {
+      if (
+        event.type === 'mouseenter' &&
+        this.opensOn('hover') &&
+        this._open &&
+        this.delayTimer.pendingDirection === 'hide'
+      ) {
         this.cancelPendingTransition();
       }
       return;
@@ -1328,23 +1069,38 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.cancelPendingTransition();
     void this.show();
   };
+
   private onPopupLeave = (event: Event): void => {
     if (this.isManual) return;
-    if (!this.interactiveContent && (event.type !== 'mouseleave' || !this.opensOn('hover') || !this._open)) return;
-    // A click-opened surface stays until a click or Escape closes it, wherever the pointer goes.
-    if (event.type === 'mouseleave' ? !this.opensOn('hover') : !this.opensOn('focus') && !this.opensOn('hover')) return;
+    if (!this.interactiveContent && (event.type !== 'mouseleave' || !this.opensOn('hover') || !this._open)) {
+      return;
+    }
+    if (
+      event.type === 'mouseleave'
+        ? !this.opensOn('hover')
+        : !this.opensOn('focus') && !this.opensOn('hover')
+    ) {
+      return;
+    }
     if (this.interactiveContent && this.retainsPopupInteraction(event)) return;
     const next = (event as FocusEvent | MouseEvent).relatedTarget;
-    if ((this.triggerElement && safelyComposedContains(this.triggerElement, next)) || this.isPopupTarget(next)) return;
+    if (
+      (this.triggerElement && safelyComposedContains(this.triggerElement, next)) ||
+      this.isPopupTarget(next)
+    ) {
+      return;
+    }
     this.requestTransition(false);
   };
+
   private retainsPopupInteraction(event: Event): boolean {
     if (event.type === 'mouseleave') return this.isPopupTarget(deepActiveElementIn(this.ownerDocument));
-    return this.opensOn('hover') && (
-      isHovered(this.triggerElement) ||
-      this.renderRoot.querySelector('[part~="popup"]:hover') !== null
+    return (
+      this.opensOn('hover') &&
+      (isHovered(this.triggerElement) || this.renderRoot.querySelector('[part~="popup"]:hover') !== null)
     );
   }
+
   private isPopupTarget(target: EventTarget | null): boolean {
     const slot = this.activeContentSlot;
     const popup = this.renderRoot.querySelector<HTMLElement>('[part~="popup"]');
@@ -1354,319 +1110,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     );
   }
 
-  private onContentSlotChange = (event: Event): void => {
-    if ((event.target as Element | null)?.localName !== 'slot') return;
-    // One inspection per slot change even while closed: assignment is a discrete event, unlike the
-    // continuous content observation a closed description-mode tooltip skips.
-    this.updateInteractiveContent();
-  };
-
-  private clearContentSlotListeners(): void {
-    for (const slot of this.contentSlotListeners) {
-      slot.removeEventListener('slotchange', this.onContentSlotChange);
-    }
-    this.contentSlotListeners.clear();
-  }
-
-  private syncContentSlotListeners(slots: ReadonlySet<HTMLSlotElement>): void {
-    const activeSlot = this.activeContentSlot;
-    for (const slot of this.contentSlotListeners) {
-      if (slots.has(slot) && slot !== activeSlot) continue;
-      slot.removeEventListener('slotchange', this.onContentSlotChange);
-      this.contentSlotListeners.delete(slot);
-    }
-    for (const slot of slots) {
-      if (slot === activeSlot || this.contentSlotListeners.has(slot)) continue;
-      slot.addEventListener('slotchange', this.onContentSlotChange);
-      this.contentSlotListeners.add(slot);
-    }
-  }
-
-  private inspectContent(): TooltipContentSnapshot {
-    const snapshot: TooltipContentSnapshot = {
-      actionable: false,
-      assigned: false,
-      blank: false,
-      awaitingShadowRoot: false,
-      labelReferenceRoots: new Set<Document | ShadowRoot>(),
-      labelReferenceIds: new Set<string>(),
-      referencedElements: new Set<Element>(),
-      text: '',
-      externalRoots: new Set<Node>(),
-      shadowRoots: new Set<ShadowRoot>(),
-      forwardingSlots: new Set<HTMLSlotElement>(),
-      composedAncestors: new Set<Element>(),
-    };
-    const activeSlot = this.activeContentSlot;
-    if (!activeSlot) return snapshot;
-    const renderRoot = this.renderRoot ?? this.shadowRoot;
-    const assignedNodes = activeSlot.assignedNodes();
-    snapshot.assigned = assignedNodes.some((node) => !isBlankText(node));
-    snapshot.blank = assignedNodes.length > 0 && !snapshot.assigned;
-    if (!snapshot.assigned) return snapshot;
-
-    // The popup hides itself with `visibility: hidden` while closed. Visibility inherits through
-    // slots, so reading consumer content in that state would otherwise classify every closed
-    // tooltip as empty/non-actionable. Temporarily replace only that internal visibility with the
-    // host's inherited value; consumer-authored hidden/visibility rules on the content or its
-    // outer composed ancestors still participate in each getComputedStyle() call below.
-    // The content slot is rendered inside the popup.
-    const popup = activeSlot.closest<HTMLElement>('[part~="popup"]')!;
-    const bypassClosedVisibility =
-      popup.hasAttribute('data-hidden') || this.placementPending;
-    const previousVisibility = popup.style.getPropertyValue('visibility');
-    const previousVisibilityPriority = popup.style.getPropertyPriority('visibility');
-    // A settled-closed (or never-opened) popup also carries `hidden` -> `display: none`, which
-    // -- unlike `visibility` -- generates no boxes for its whole subtree at all, so the
-    // `visibility` bypass above alone can no longer make slotted content measurable. Bypass it
-    // too, under the same condition: `popupHidden` is only ever true in the same closed/
-    // not-yet-positioned states `bypassClosedVisibility` already covers. WebKit's UA stylesheet
-    // marks its own `[hidden] { display: none }` rule `!important`, which no inline override (even
-    // `!important`, itself only ever an *author*-level declaration) can beat -- the `hidden`
-    // property itself must come off.
-    const previousHidden = popup.hidden;
-    if (bypassClosedVisibility) {
-      const hostVisibility = this.ownerDocument.defaultView?.getComputedStyle(this).visibility ?? 'visible';
-      popup.style.setProperty('visibility', hostVisibility);
-      popup.hidden = false;
-    }
-    try {
-      const visitedContentElements = new Set<Element>();
-      const elementStates = new Map<Element, Readonly<AccessibilityElementState>>();
-      const accessibilityText = composedAccessibilityTextResult(activeSlot, {
-        // Reuse the shared walk's node/depth budgets for actionability and observer enrollment too.
-        // Side effects only record nodes the bounded traversal actually reached; returning false
-        // preserves its normal accessible-text projection.
-        shouldPruneNode: (node) => {
-          if (node.getRootNode() !== renderRoot && !this.contains(node)) {
-            snapshot.externalRoots.add(node);
-          }
-          if (node.nodeType !== 1) return false;
-          const element = node as Element;
-          visitedContentElements.add(element);
-          if (element.localName === 'slot') snapshot.forwardingSlots.add(element as HTMLSlotElement);
-          if (element.shadowRoot) snapshot.shadowRoots.add(element.shadowRoot);
-          else if (element.localName.includes('-')) snapshot.awaitingShadowRoot = true;
-          return false;
-        },
-        // Reuse the walk's per-inspection visibility reads for both content and ancestors.
-        // A later inspection gets fresh state, including after the popup visibility is restored.
-        onElementState: (element, state) => elementStates.set(element, state),
-      });
-      for (const element of elementStates.keys()) {
-        if (!visitedContentElements.has(element) && element !== this) {
-          snapshot.composedAncestors.add(element);
-        }
-      }
-      for (const element of visitedContentElements) {
-        const imageMapElement = element.localName === 'map' || element.localName === 'area';
-        if (imageMapElement) {
-          // Image-map visibility belongs to an image that can live outside the tooltip. Keep it
-          // observed even while hidden, so revealing the image restores the projected label.
-          const image = imageMapImageFor(element);
-          if (image) {
-            snapshot.externalRoots.add(image);
-            // When the text walk exhausted its smaller shared lookup budget on `<map>` before
-            // reaching its `<area>` children, include those areas for actionability so interactive
-            // image-map links are not downgraded to a non-interactive tooltip.
-            if (element.localName === 'map' && accessibilityText.truncated && !isAccessibilitySubtreeExcluded(element)) {
-              for (const area of element.querySelectorAll('area')) {
-                visitedContentElements.add(area);
-              }
-            }
-          }
-        }
-        if (!isActionableElement(element)) continue;
-        // Image maps historically resolve actionability independently of the text walk's shared
-        // lookup budget. Keep that verdict when the text projection exhausts its smaller budget.
-        const state = imageMapElement ? undefined : elementStates.get(element);
-        // Text-omitted nodes can still be authored focus stops, such as a displayed stylesheet.
-        // Preserve their actionability even though the text walk never needed their visibility.
-        const excluded = state?.subtreeExcluded ?? isAccessibilitySubtreeExcluded(element);
-        if (excluded) continue;
-        const visibilityHidden = state?.visibilityHidden ?? isAccessibilityVisibilityHidden(element);
-        if (!visibilityHidden) snapshot.actionable = true;
-      }
-      snapshot.text = accessibilityText.text.replace(/\s+/g, ' ').trim();
-      for (const root of accessibilityText.labelReferenceRoots) {
-        snapshot.labelReferenceRoots.add(root);
-      }
-      for (const id of accessibilityText.labelReferenceIds) snapshot.labelReferenceIds.add(id);
-      for (const reference of accessibilityText.referencedElements) {
-        snapshot.referencedElements.add(reference);
-        snapshot.externalRoots.add(reference);
-      }
-    } finally {
-      if (bypassClosedVisibility) {
-        if (previousVisibility) {
-          popup.style.setProperty('visibility', previousVisibility, previousVisibilityPriority);
-        } else {
-          popup.style.removeProperty('visibility');
-        }
-        popup.hidden = previousHidden;
-      }
-    }
-    return snapshot;
-  }
-
-  private observeContentNode(observer: MutationObserver, node: Node): void {
-    if (node.nodeType === 3) {
-      observer.observe(node, { characterData: true });
-      return;
-    }
-    if (node.nodeType !== 1 && node.nodeType !== 11) return;
-    observer.observe(node, {
-      attributes: true,
-      attributeFilter: [
-        'aria-hidden',
-        'aria-label',
-        'aria-labelledby',
-        'alt',
-        'class',
-        'contenteditable',
-        'hidden',
-        'href',
-        'inert',
-        'name',
-        'open',
-        'role',
-        'slot',
-        'style',
-        'tabindex',
-        'usemap',
-      ],
-      childList: true,
-      characterData: true,
-      subtree: true,
-    });
-  }
-
-  /** True while something reads the content-derived name, description or role: the open popup, a
-   *  focused trigger, or `label` mode, where the content is the trigger's accessible name. */
-  private get contentNeeded(): boolean {
-    return this.open || this.labelMode === 'label' || (this.focusDescribesTrigger && this.labelMode === 'description');
-  }
-
-  /** The cheap closed-state observation: direct structure only, no content inspection. */
-  private observeStructureOnly(): void {
-    this.stopLabelReferenceIdentityObservation?.();
-    this.stopLabelReferenceIdentityObservation = undefined;
-    this.cancelShadowContentScan();
-    const observer = this.contentObserver;
-    if (!observer) return;
-    observer.disconnect();
-    observer.observe(this, { childList: true, attributes: true, attributeFilter: ['slot'], subtree: true });
-  }
-
-  private bindContentObservation(snapshot: TooltipContentSnapshot): void {
-    if (!this.contentNeeded) {
-      this.observeStructureOnly();
-      return;
-    }
-    this.stopLabelReferenceIdentityObservation?.();
-    this.stopLabelReferenceIdentityObservation = undefined;
-    if (this.isConnected && snapshot.labelReferenceRoots.size > 0) {
-      const Observer = this.ownerDocument.defaultView?.MutationObserver;
-      // Only a record touching a referenced id or element can change the name; anything else in
-      // the root is ignored without rerunning the content inspection.
-      const cleanups = [...snapshot.labelReferenceRoots].map((root) =>
-        subscribeInheritedAttributes(root, Observer, {
-          attributes: ['id'],
-          childList: true,
-          changed: (records) => {
-            if (labelReferenceRecordsMatter(records, snapshot.labelReferenceIds, snapshot.referencedElements, snapshot.labelReferenceRoots)) {
-              this.updateInteractiveContent();
-            }
-          },
-        }));
-      this.stopLabelReferenceIdentityObservation = () => {
-        for (const cleanup of cleanups) cleanup?.();
-      };
-    }
-    if (!this.contentObserver) return;
-    // `disconnect()` silently drops any record it already queued but has not yet delivered --
-    // normally harmless (the observed node's up-to-date state is what the *next* mutation would
-    // report anyway), but inspectContent()'s own settled-closed `hidden` bypass just above writes
-    // to the popup around every call, which can shift exactly when the browser queues/delivers an
-    // unrelated ancestor mutation closely enough that a genuine consumer mutation (e.g. reverting
-    // an ancestor's `display: none`) queues and then gets discarded right here before its callback
-    // ever runs -- reproducible on WebKit. Draining first and scheduling one more pass for any
-    // record that was about to be lost keeps that mutation from going unobserved.
-    const pendingRecords = this.contentObserver.takeRecords();
-    const pendingMatter = pendingRecords.length > 0 && accessibleTextRecordsMatter(this.contentObserver, pendingRecords);
-    const observer = this.contentObserver;
-    if (!snapshot.assigned && !snapshot.blank) {
-      observer.disconnect();
-      observer.observe(this, { childList: true, attributes: true, attributeFilter: ['slot'], subtree: true });
-      return;
-    }
-    bindAccessibleTextObserver(observer, this);
-    if (pendingMatter) queueMicrotask(() => {
-      if (this.isConnected && this.contentObserver === observer) this.updateInteractiveContent();
-    });
-    this.observeContentNode(observer, this);
-    for (const root of snapshot.externalRoots) this.observeContentNode(observer, root);
-    for (const root of snapshot.shadowRoots) this.observeContentNode(observer, root);
-  }
-
-  private updateInteractiveContent(fromShadowContentScan = false): void {
-    if (!fromShadowContentScan) this.shadowContentScanAttempts = 0;
-    const snapshot = this.inspectContent();
-    this.contentSnapshot = snapshot;
-    this.interactiveContent = snapshot.actionable;
-    this.blankContentAssignment = snapshot.blank;
-    this.syncContentSlotListeners(snapshot.forwardingSlots);
-    this.bindContentObservation(snapshot);
-    this.scheduleShadowContentScan(snapshot.awaitingShadowRoot);
-    this.updateDescriptionProxy();
-  }
-  private scheduleShadowContentScan(awaitingShadowRoot: boolean): void {
-    this.cancelShadowContentScan(false);
-    if (
-      !awaitingShadowRoot
-      || !this.open
-      || !this.isConnected
-      || this.shadowContentScanAttempts >= MAX_SHADOW_CONTENT_SCAN_FRAMES
-    ) return;
-    const view = this.ownerDocument.defaultView;
-    if (!view) return;
-    this.shadowContentScanView = view;
-    this.shadowContentScanFrame = view.requestAnimationFrame(() => {
-      this.shadowContentScanFrame = undefined;
-      this.shadowContentScanView = undefined;
-      this.shadowContentScanAttempts++;
-      this.updateInteractiveContent(true);
-    });
-  }
-  private cancelShadowContentScan(resetAttempts = true): void {
-    if (this.shadowContentScanFrame !== undefined) {
-      this.shadowContentScanView?.cancelAnimationFrame(this.shadowContentScanFrame);
-    }
-    this.shadowContentScanFrame = undefined;
-    this.shadowContentScanView = undefined;
-    if (resetAttempts) this.shadowContentScanAttempts = 0;
-  }
-  private ensureDescriptionProxy(): void {
-    if (!this.descriptionProxy) {
-      this.descriptionProxy = this.ownerDocument.createElement('span');
-      this.descriptionProxy.id = this.descriptionId;
-      this.descriptionProxy.slot = '__lr-tooltip-description';
-      this.descriptionProxy.hidden = true;
-      this.descriptionProxy.dataset['lyraTooltipDescription'] = '';
-    }
-    this.updateDescriptionProxy();
-  }
-  private updateDescriptionProxy(): void {
-    if (!this.descriptionProxy) return;
-    if (this.descriptionProxy.parentNode !== this) this.append(this.descriptionProxy);
-    const explicitLabel = hostAriaLabel(this);
-    const visibleContent = this.contentSnapshot?.text ?? '';
-    const hasAssignment = this.contentSnapshot?.assigned ?? false;
-    const description = explicitLabel !== null
-      ? explicitLabel.trim()
-      : (visibleContent || (hasAssignment ? '' : this.content ?? '')).trim();
-    if (this.descriptionProxy.textContent !== description) this.descriptionProxy.textContent = description;
-  }
   override render(): TemplateResult {
     const popupLabel = hostAriaLabel(this) ?? (this.interactiveContent ? this.localize('popover') : nothing);
     // Bound flush, so no indentation renders under an inherited `pre` or `pre-wrap`.
@@ -1684,8 +1127,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}
         ><span part="body" tabindex=${this.rendersArrow && !this.interactiveContent ? '-1' : nothing}
           >${this.namedTriggerMode
-            ? html`<slot @slotchange=${this.onContentSlotChange}>${this.content}</slot>`
-            : html`<slot name="content" @slotchange=${this.onContentSlotChange}>${this.content}</slot>`}${this.blankContentAssignment ? this.content : nothing}</span
+            ? html`<slot @slotchange=${this.contentController.onContentSlotChange}>${this.content}</slot>`
+            : html`<slot name="content" @slotchange=${this.contentController.onContentSlotChange}>${this.content}</slot>`}${this.blankContentAssignment ? this.content : nothing}</span
         >${this.rendersArrow
           ? html`<span part="arrow base__arrow tooltip__arrow arrow-${this.resolvedSide}"></span>`
           : nothing}</div>`;

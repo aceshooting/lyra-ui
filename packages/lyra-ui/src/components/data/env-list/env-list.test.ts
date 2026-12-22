@@ -1,5 +1,6 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-env-list.js';
 import type { LyraEnvList } from '../../lr-env-list.js';
@@ -898,5 +899,41 @@ describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', 
     expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
     el.entries = el.entries;
     expect(el.isUpdatePending).to.equal(false);
+  });
+
+  it('distinguishes hovered, active, and revealed buttons under forced colors', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await fixture<LyraEnvList>(html`
+        <lr-env-list
+          style="--lr-transition-interactive: none"
+          .entries=${[{ name: 'API_KEY', value: 'secret', secret: true }]}
+        ></lr-env-list>
+      `);
+      const reveal = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-button"]')!;
+      const copy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      const restBg = getComputedStyle(reveal).backgroundColor;
+
+      await hoverUntilMatched(copy, 'copy button did not enter :hover');
+      const hoverWidth = Number.parseFloat(getComputedStyle(copy).outlineWidth);
+      expect(getComputedStyle(copy).outlineStyle).to.equal('solid');
+      expect(hoverWidth).to.be.greaterThan(0);
+
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => copy.matches(':active'));
+      expect(Number.parseFloat(getComputedStyle(copy).outlineWidth)).to.be.greaterThan(hoverWidth);
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+
+      reveal.click();
+      await el.updateComplete;
+      expect(getComputedStyle(reveal).backgroundColor).to.not.equal(restBg);
+      await hoverUntilMatched(reveal, 'revealed button did not enter :hover');
+      expect(getComputedStyle(reveal).outlineStyle).to.equal('solid');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

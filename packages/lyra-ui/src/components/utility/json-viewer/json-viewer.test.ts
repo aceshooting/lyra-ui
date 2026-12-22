@@ -1506,3 +1506,16 @@ it("bounds nested arrays at the depth limit and resolves revealSourceKey() false
   // Key reveal is a source-mode operation; plain data has no provider to resolve a key.
   expect(await el.revealSourceKey("[0]")).to.equal(false);
 });
+
+it('mounts empty with minimal overhead and activates rows, copy, and max-height scrolling when assigned later', async () => {
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer></lr-json-viewer>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);
+
+  el.data = { alpha: 1, beta: [2, 3] };
+  el.copyable = true;
+  el.maxHeight = '80px';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.greaterThan(1);
+  expect(el.shadowRoot!.querySelector('[part="copy-button"]') !== null).to.equal(true);
+});

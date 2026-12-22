@@ -20,7 +20,15 @@ Asynchronous finalization or reversion preserves focus on an outside control. Se
 existing thumb/submit fallback when focus remains within the feedback or was lost as its pending
 controls became disabled.
 
-**Properties:** `rating: MessageFeedbackValue = null` (`'up' | 'down' | null`, reflected),
+**Properties:** `rating: MessageFeedbackValue = null` (`'up' | 'down' | null`, reflected;
+unrecognized values normalize to `null` and remove the reflected attribute),
+`reasonIds: readonly string[] = []` (attribute: false) — controlled selected reason identifiers
+restored from persisted feedback; reassigning replaces the active draft selection without emitting
+events, `comment: string = ''` — controlled feedback comment restored from persisted feedback;
+reassigning replaces the active draft comment without emitting events,
+`withdrawable: boolean = false` (reflected) — enables explicit feedback withdrawal via
+`lr-feedback-withdraw-request`, rendering `[part="withdraw-button"]` inside the detail panel and
+routing active-rating clears through withdrawal,
 `detail?: MessageFeedbackDetailConfiguration` (attribute: false) — one configuration with optional
 `reasons?: readonly { id, label }[]`, `commentable?: boolean`,
 `reasonSelection?: MessageFeedbackReasonSelection`, and `commentMaxLength?: number`; omit it for
@@ -94,14 +102,21 @@ event detail is frozen.
 success announcement/focus until `finalizePendingSubmit(detail.submissionId)`; call
 `revertPendingSubmit(detail.submissionId)` on failure. The no-argument form is only the documented
 legacy first-transaction path.
-When uncanceled it retains the synchronous close/announce/focus behavior. The optional comment
+When uncanceled it retains the synchronous close/announce/focus behavior. `lr-feedback-withdraw-request`
+— cancelable frozen `detail: { rating: 'up' | 'down'; submissionId: string }`, fired when
+`withdrawable` is enabled and the user activates `[part="withdraw-button"]` or clears the active
+rating. `preventDefault()` holds the control in `pending` until
+`finalizePendingSubmit(detail.submissionId)` (which clears `rating`, closes the panel, resets the
+draft, and emits `lr-feedback-change` `{ rating: null }`) or
+`revertPendingSubmit(detail.submissionId)`. The optional comment
 `<textarea>`'s native `focus` and `blur` are re-dispatched as bubbling, composed host events.
 `lr-toolbar-actions-change` is the no-detail coordination event emitted when the provider's logical
 toolbar actions change availability or order.
 **CSS parts:** `base` (the root), `thumbs` (wrapper around both thumb buttons), `up-button`,
 `down-button`, `panel` (the inline detail disclosure, only rendered when `reasons` is non-empty or
 `commentable` is set), `reasons` (the reason-chip group), `comment` (the comment `<textarea>`),
-`comment-error` (the localized oversized-comment error), and
+`comment-error` (the localized oversized-comment error), `withdraw-button` (the panel's withdrawal
+button, rendered when `withdrawable` is set and a rating is active), and
 `submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), matching the `lr-icon-button` actions beside them in
 `lr-message-actions`.

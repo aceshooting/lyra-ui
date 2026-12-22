@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Aip idirghníomhach',
   mcpAppUnavailable: 'Níorbh fhéidir an aip idirghníomhach seo a lódáil.',
   mcpAppLoading: 'An aip idirghníomhach á lódáil…',
-  taskListLabel: 'Tascanna',
   taskListCompletedOfTotal: '{completed} as {total} críochnaithe',
   taskListStepStartedAnnounce: 'Céim tosaithe: {label}',
   taskListStepCompletedAnnounce: 'Céim críochnaithe: {label}',

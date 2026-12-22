@@ -57,6 +57,29 @@ export const styles = css`
   }
   ${formControlChrome}
   ${formControlLabelPlacement}
+  :host([hint-display='hidden']) [part~='hint']:not([hidden]) {
+    ${visuallyHidden}
+  }
+  :host([input-dir='ltr']) [part='textarea'] {
+    direction: ltr;
+    text-align: start;
+  }
+  :host([input-dir='rtl']) [part='textarea'] {
+    direction: rtl;
+    text-align: start;
+  }
+  :host([input-dir='auto']) #textarea[part='textarea'][dir='auto']:dir(ltr) {
+    direction: ltr;
+    text-align: start;
+  }
+  :host([input-dir='auto']) #textarea[part='textarea'][dir='auto']:dir(rtl) {
+    direction: rtl;
+    text-align: start;
+  }
+  :host([input-dir='plaintext']) [part='textarea'] {
+    unicode-bidi: plaintext;
+    text-align: start;
+  }
 
   ${formControlRequiredMarker}
   /* A column flex box: the native resize grip writes inline width/height onto the <textarea>

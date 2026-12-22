@@ -747,3 +747,30 @@ it('stops the pending spinner animation under prefers-reduced-motion: reduce', a
     }
   });
 });
+
+it('restores tooltip and tooltip-placement defaults on removal/invalidation and forwards strings', async () => {
+  const el = await fixture<LyraCopyButton>(html`
+    <lr-copy-button value="hello" tooltip="copy" tooltip-placement="bottom"></lr-copy-button>
+  `);
+  const innerTooltip = el.shadowRoot!.querySelector<HTMLElement & { trigger: string; placement: string; strings?: Record<string, unknown> }>('lr-tooltip')!;
+  expect([el.tooltip, el.tooltipPlacement]).to.deep.equal(['copy', 'bottom']);
+
+  el.removeAttribute('tooltip');
+  el.removeAttribute('tooltip-placement');
+  await el.updateComplete;
+  expect([el.tooltip, innerTooltip.trigger, el.tooltipPlacement, innerTooltip.placement]).to.deep.equal([
+    'full',
+    'hover focus',
+    'top',
+    'top',
+  ]);
+
+  el.setAttribute('tooltip', 'invalid');
+  el.setAttribute('tooltip-placement', 'diagonal');
+  await el.updateComplete;
+  expect([el.tooltip, el.tooltipPlacement]).to.deep.equal(['full', 'top']);
+
+  el.strings = { copy: 'Duplicate', copied: 'Duplicated' };
+  await el.updateComplete;
+  expect(innerTooltip.strings?.['copy']).to.equal('Duplicate');
+});

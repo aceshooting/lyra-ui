@@ -15,19 +15,24 @@ import type {
   GroundedClaim,
   GroundedClaimStatus,
 } from '../../../ai/types.js';
-import {
-  getOwnDataDescriptor,
-  ownDataDescriptorValue,
-  hasUnsafeOwnDescriptor,
-  projectFrozenRows,
-} from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { projectGroundedClaim, type ProjectedGroundedClaim } from '../grounded-claim-projection.js';
+import {
+  projectGroundedCitation,
+  projectGroundedClaim,
+  projectGroundedRows,
+  type ProjectedGroundedCitation,
+  type ProjectedGroundedClaim,
+} from '../grounded-claim-projection.js';
 import { RovingListController } from '../../../internal/roving-list-controller.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import { styles } from './claim-evidence.styles.js';
 import {
@@ -64,78 +69,27 @@ const STATUS_VARIANT: Record<DisplayClaimStatus, BadgeVariant> = {
   unknown: 'neutral',
 };
 
-const MAX_PROJECTED_CLAIM_EVIDENCE_ROWS = 10_000;
-
 /** Caps how many claims mount as `[part="claim"]` rows. This is a rendering budget, distinct from
- *  and much smaller than `MAX_PROJECTED_CLAIM_EVIDENCE_ROWS` (a DoS-safety descriptor-read ceiling
- *  on the raw input, not a UI cap). */
+ *  and much smaller than the descriptor-read ceiling on the raw input. */
 const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = 500;
 
 /** The shared descriptor-safe claim projection; its `source` is retained only for the public
  *  selection-event identity. */
 type CanonicalClaim = ProjectedGroundedClaim;
+type CanonicalCitation = ProjectedGroundedCitation;
 
 type ResolvedCitation = { readonly citation: CanonicalCitation; readonly index: number };
 
 /** One shared options bag, so each confidence lookup reuses it instead of a fresh literal. */
 const PERCENT_FORMAT: Intl.NumberFormatOptions = Object.freeze({ style: 'percent' });
 
-interface CanonicalCitation {
-  /** The admitted input is retained only for its public selection-event identity. */
-  readonly source: Citation;
-  readonly id: string;
-  readonly sourceId?: string;
-  readonly label?: string;
-  readonly quote?: string;
-}
-
 const EMPTY_CANONICAL_CLAIMS: readonly CanonicalClaim[] = Object.freeze([]);
 const EMPTY_CANONICAL_CITATIONS: readonly CanonicalCitation[] = Object.freeze(
   []
 );
 
-function projectCitation(value: unknown): CanonicalCitation | undefined {
-  try {
-    if (value === null || typeof value !== 'object' || Array.isArray(value))
-      return undefined;
-    const idDescriptor = getOwnDataDescriptor(value, 'id');
-    const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
-    const labelDescriptor = getOwnDataDescriptor(value, 'label');
-    const quoteDescriptor = getOwnDataDescriptor(value, 'quote');
-    if (
-      hasUnsafeOwnDescriptor([
-        idDescriptor,
-        sourceIdDescriptor,
-        labelDescriptor,
-        quoteDescriptor,
-      ])
-    )
-      return undefined;
-
-    const id = ownDataDescriptorValue(idDescriptor);
-    if (typeof id !== 'string' || id.trim().length === 0) return undefined;
-    const sourceId = ownDataDescriptorValue(sourceIdDescriptor);
-    const label = ownDataDescriptorValue(labelDescriptor);
-    const quote = ownDataDescriptorValue(quoteDescriptor);
-    return Object.freeze({
-      source: value as Citation,
-      id,
-      ...(typeof sourceId === 'string' ? { sourceId } : {}),
-      ...(typeof label === 'string' ? { label } : {}),
-      ...(typeof quote === 'string' ? { quote } : {}),
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function projectRows<T extends { readonly id: string }>(
-  value: unknown,
-  project: (entry: unknown) => T | undefined,
-  empty: readonly T[]
-): readonly T[] {
-  return projectFrozenRows(value, project, MAX_PROJECTED_CLAIM_EVIDENCE_ROWS, empty, (row) => row.id);
-}
+const projectCitation = projectGroundedCitation;
+const projectRows = projectGroundedRows;
 
 function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
   switch (status) {
@@ -253,21 +207,41 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    *  default and an explicit empty string clears it. A non-empty host `aria-label` makes the host
    *  the sole overall owner; an explicitly empty host label stays empty on the region. */
   @property() label?: string;
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the claim-trigger
    * padding and column gap for dense evidence lists -- same convention as `lr-source-card`'s and
    * `lr-entity-card`'s `size`. `m` (the default) and larger keep the full claim-trigger padding.
    * Purely a density knob: each claim's border and background stay, so use `frame="plain"` to drop
    * the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each
    *  claim's bordered, filled box. `'plain'` removes the border, background, and corner radius from
    *  every `[part~="claim"]` row, so claims nested inside an already-bordered container (e.g. a
    *  wider audit panel) don't double the frame. `[part="claim-trigger"]` keeps its padding and gap,
-   *  so the dense `size` tiers still tighten it under `plain`. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  so the dense `size` tiers still tighten it under `plain`.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
 
   /** Whether focus was inside this component when the current update began. */
   private focusBeforeUpdate = false;

@@ -22,6 +22,7 @@ import {
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import {
+  appearanceConverter,
   writeOptionalSize,
   optionalSizeConverter,
   type LyraAppearance,
@@ -32,6 +33,7 @@ import { semanticVariantConverter, type SemanticVariant } from '../../../interna
 import { variants } from '../../../internal/variants.styles.js';
 import { getToastRegion } from '../toast/toast-region.js';
 import {
+  AutoDismissTimerController,
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_EVICT,
   TOAST_REGION_REJECT,
@@ -53,6 +55,7 @@ export type AlertCountdown = 'rtl' | 'ltr' | undefined;
 export type AlertVariant = SemanticVariant;
 
 const ALERT_VARIANT = semanticVariantConverter('primary');
+const ALERT_APPEARANCE = appearanceConverter('filled-outlined');
 // Same opt-in shape as `size` below -- an unsupported value is absent, not a fallback member.
 const ALERT_COUNTDOWN = optionalLiteralSetConverter<Exclude<AlertCountdown, undefined>>([
   'rtl',
@@ -77,12 +80,6 @@ interface AlertTransitionRequest {
   readonly target: boolean;
   resolve: () => void;
   settled: boolean;
-}
-
-interface AlertAutoHideTimer {
-  readonly owner: Window;
-  readonly deadline: number;
-  id?: number;
 }
 
 /**
@@ -230,8 +227,20 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   /** Enables the localized close action. */
   @property({ type: Boolean, reflect: true }) closable = false;
 
+  private _appearance: LyraAppearance = 'filled-outlined';
+
   /** Panel fill treatment. The untiered panel uses its variant's quiet fill and border. */
-  @property({ reflect: true, useDefault: true }) appearance: LyraAppearance = 'filled-outlined';
+  @property({ reflect: true, useDefault: true, converter: ALERT_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraAppearance) {
+    const normalized = ALERT_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
 
   private _size?: LyraSize;
 
@@ -298,9 +307,21 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private transitionPromise: Promise<void> = Promise.resolve();
   private openRequest?: AlertTransitionRequest;
   private transitionRequest?: AlertTransitionRequest;
-  private autoHideTimer?: AlertAutoHideTimer;
-  private autoHideRemaining?: number;
-  private visibilityDocument?: Document;
+  private readonly autoHide = new AutoDismissTimerController(this, {
+    canRun: () => this.open && !this.hovering && !this.focused && !(this.toastPromise && !this.toastRegionActive),
+    getDuration: () => this.safeDuration,
+    zeroTriggersTimeout: true,
+    onTimeout: () => {
+      this.requestOpenState(false, 'timeout');
+    },
+    onPause: () => {
+      this.countdownAnimation?.pause();
+    },
+    onResume: (remaining) => {
+      if (this.countdownAnimation) this.countdownAnimation.play();
+      else this.startCountdown(remaining);
+    },
+  });
   private countdownAnimation?: Animation;
   private hovering = false;
   private focused = false;
@@ -337,8 +358,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.visibilityDocument = this.ownerDocument;
-    this.visibilityDocument.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.autoHide.attachVisibility();
     this.toastConnectionGeneration += 1;
     if (!this.hasAttribute('role')) this.setAttribute('role', 'alert');
     if (this.toastPromise) {
@@ -382,8 +402,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
-    this.visibilityDocument = undefined;
+    this.autoHide.detachVisibility();
     const activeElement = deepActiveElement(this.ownerDocument);
     if (
       !this.pendingFocusRepair &&
@@ -725,15 +744,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     return this.duration === Infinity ? Infinity : finiteDuration(this.duration, 0, 0);
   }
 
-  private cancelAutoHideTimer(): void {
-    const timer = this.autoHideTimer;
-    if (timer?.id !== undefined) timer.owner.clearTimeout(timer.id);
-    this.autoHideTimer = undefined;
-  }
-
   private clearAutoHide(): void {
-    this.cancelAutoHideTimer();
-    this.autoHideRemaining = undefined;
+    this.autoHide.clear();
     this.countdownAnimation?.cancel();
     this.countdownAnimation = undefined;
   }
@@ -742,63 +754,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     this.clearAutoHide();
     if (this.toastPromise && !this.toastRegionActive) return;
     if (!this.open || this.hovering || this.focused) return;
-
-    const duration = this.safeDuration;
-    if (duration === Infinity) return;
-    this.autoHideRemaining = duration;
-    this.resumeAutoHide();
+    if (this.safeDuration === Infinity) return;
+    this.autoHide.start();
   }
-
-  private resumeAutoHide(): void {
-    const duration = this.autoHideRemaining;
-    const ownerDocument = this.ownerDocument;
-    const owner = ownerDocument.defaultView;
-    if (
-      duration === undefined ||
-      this.autoHideTimer ||
-      !owner ||
-      !this.isConnected ||
-      !this.open ||
-      this.hovering ||
-      this.focused ||
-      ownerDocument.hidden
-    ) return;
-
-    const timer: AlertAutoHideTimer = {
-      owner,
-      deadline: owner.performance.now() + duration,
-    };
-    this.autoHideTimer = timer;
-    const finish = (): void => {
-      if (this.autoHideTimer !== timer) return;
-      if (ownerDocument.hidden) {
-        this.onVisibilityChange();
-        return;
-      }
-      this.autoHideTimer = undefined;
-      this.autoHideRemaining = undefined;
-      this.requestOpenState(false, 'timeout');
-    };
-    if (duration === 0) {
-      owner.queueMicrotask(finish);
-    } else {
-      timer.id = owner.setTimeout(finish, duration);
-      if (this.countdownAnimation) this.countdownAnimation.play();
-      else this.startCountdown(duration);
-    }
-  }
-
-  private onVisibilityChange = (): void => {
-    if (!this.ownerDocument.hidden) {
-      this.resumeAutoHide();
-      return;
-    }
-    const timer = this.autoHideTimer;
-    if (!timer) return;
-    this.autoHideRemaining = Math.max(0, timer.deadline - timer.owner.performance.now());
-    this.cancelAutoHideTimer();
-    this.countdownAnimation?.pause();
-  };
 
   private startCountdown(duration: number): void {
     if (

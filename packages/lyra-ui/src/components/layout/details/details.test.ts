@@ -950,3 +950,31 @@ it('coalesces requests made from its own lifecycle listeners and respects a live
   await panel.show();
   expect(panel.open).to.equal(false);
 });
+
+it('exposes header, summary, and content-start tokens and wraps unbroken summary text with overflow-wrap: anywhere', async () => {
+  const panel = await fixture<LyraDetails>(html`
+    <lr-details
+      open
+      summary="AnExtremelyLongUnbrokenSummaryIdentifierThatMustWrapInsideNarrowDisclosures"
+      style="
+        inline-size: 160px;
+        --lr-details-header-bg: rgb(11, 22, 33);
+        --lr-details-header-border: 1px solid rgb(44, 55, 66);
+        --lr-details-summary-bg: rgb(77, 88, 99);
+        --lr-details-summary-font-family: monospace;
+        --lr-details-content-padding-block-start: 14px;
+      "
+    >Content</lr-details>
+  `);
+  await panel.updateComplete;
+  const header = panel.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+  const summary = summaryOf(panel);
+  const content = panel.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  expect(getComputedStyle(header).backgroundColor).to.equal('rgb(11, 22, 33)');
+  expect(getComputedStyle(header).borderTopColor).to.equal('rgb(44, 55, 66)');
+  expect(getComputedStyle(summary).backgroundColor).to.equal('rgb(77, 88, 99)');
+  expect(getComputedStyle(summary).fontFamily).to.include('monospace');
+  expect(getComputedStyle(summary).overflowWrap).to.equal('anywhere');
+  expect(getComputedStyle(content).paddingBlockStart).to.equal('14px');
+  expect(summary.scrollWidth).to.be.at.most(summary.clientWidth + 1);
+});

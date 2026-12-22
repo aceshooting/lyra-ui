@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 6 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-media-card-active-bg`; `media`: `--lr-media-card-max-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -118,6 +118,8 @@ the `max-height` attribute instead of this property directly).
 `--lr-media-card-bg` (default `var(--lr-color-surface)`) retints the RESTING `frame="card"`
 chrome — the companion to the pressed state's `--lr-media-card-active-bg` below, and the tier a
 card sits at all day; `frame="plain"` still drops the fill entirely.
+`--lr-media-card-cursor` (default `pointer`) overrides the cursor on enabled image and file card
+actions (`disabled` cards keep `not-allowed`).
 `--lr-media-card-active-border-color` (default
 `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
 and `--lr-media-card-active-bg` (default

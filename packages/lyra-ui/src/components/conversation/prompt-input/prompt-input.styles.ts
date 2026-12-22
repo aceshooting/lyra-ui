@@ -128,4 +128,24 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     overflow-wrap: anywhere;
   }
+
+  @media (forced-colors: active) {
+    [part='sources']:where([inert]),
+    [part='sources']:where([inert]) [part='sources-summary'] {
+      color: GrayText;
+      border-color: GrayText;
+    }
+
+    [part='sources']:where(:not([inert])) [part='sources-summary']:hover:not(:focus-visible) {
+      color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+
+    [part='sources']:where(:not([inert])) [part='sources-summary']:active:not(:focus-visible) {
+      color: Highlight;
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+  }
 `;

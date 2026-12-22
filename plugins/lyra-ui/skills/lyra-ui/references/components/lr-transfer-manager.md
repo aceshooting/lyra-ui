@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -74,6 +74,9 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, and `empty`.
+
+**CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
+stacking layer of the floating manager when `placement="floating"`.
 
 ```html
 <header>

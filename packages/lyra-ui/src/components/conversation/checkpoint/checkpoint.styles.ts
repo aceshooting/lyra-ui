@@ -161,4 +161,24 @@ export const styles = css`
     }
   }
   ${forcedColorsDivider("[part='line']")}
+  @media (forced-colors: active) {
+    [part='restore-button']:hover:not([aria-disabled='true']),
+    [part='confirm-button']:hover,
+    [part='cancel-button']:hover {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part='restore-button']:active:not([aria-disabled='true']),
+    [part='confirm-button']:active,
+    [part='cancel-button']:active {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='restore-button'][aria-disabled='true'] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
 `;

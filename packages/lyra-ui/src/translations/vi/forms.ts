@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Mở lịch',
-  item: 'mục',
   comboboxLoadError: 'Không thể tải danh sách lựa chọn.',
   comboboxRichContentUnavailable: 'Nội dung tùy chọn có định dạng không khả dụng. Đang hiển thị nhãn thuần.',
   comboboxSelectedOverflow: 'Còn {n} mục',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Văn bản',
   comboboxOverflow: 'Còn {n} mục — hãy thu hẹp tìm kiếm',
   comboboxRequired: 'Vui lòng chọn một tùy chọn.',
-  comboboxCreate: 'Tạo {value}',
   comboboxLabel: 'Hộp chọn',
   previousMonth: 'Tháng trước',
   nextMonth: 'Tháng sau',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Giá trị tối thiểu: {min}.',
   inputMaximum: 'Giá trị tối đa: {max}.',
   inputStepMismatch: 'Bước nhảy: {step}.',
-  inputPatternMismatch: 'Sử dụng định dạng được yêu cầu.',
   inputPatternHint: 'Sử dụng định dạng được yêu cầu: {title}',
   showPassword: 'Hiện mật khẩu',
   hidePassword: 'Ẩn mật khẩu',

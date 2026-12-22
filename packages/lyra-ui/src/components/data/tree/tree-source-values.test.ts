@@ -27,12 +27,22 @@ function row(element: LyraTree): HTMLElement | null {
 }
 
 describe('tree source display values', () => {
+  const revokedIcon = Proxy.revocable({}, {});
+  revokedIcon.revoke();
+  const throwingIcon = {
+    get _$litType$() {
+      throw new Error('hostile icon getter');
+    },
+  };
   const invalid: [string, LyraTreeNodeData][] = [
     ['a mismatched domain key', { id: 'different', label: 'Invalid' }],
     ['combined label and description overflow', { id: 'record', label: 'a'.repeat(32_768), description: 'b'.repeat(32_769) }],
     ['accessible name overflow in the aggregate', { id: 'record', label: 'a'.repeat(65_536), accessibleLabel: 'b' }],
     ['badge text overflow in the aggregate', { id: 'record', label: 'a'.repeat(65_536), badges: [{ text: 'b' }] }],
     ['badge accessible name overflow in the aggregate', { id: 'record', label: 'a'.repeat(65_535), badges: [{ text: 'b', label: 'c' }] }],
+    ['icon string overflow in the aggregate', { id: 'record', label: 'a', icon: 'x'.repeat(65_536) }],
+    ['a revoked proxy icon', { id: 'record', label: 'Invalid', icon: revokedIcon.proxy }],
+    ['an icon with a throwing _$litType$ getter', { id: 'record', label: 'Invalid', icon: throwingIcon }],
     ['too many badges', { id: 'record', label: 'Invalid', badges: Array.from({ length: 101 }, () => ({ text: 'b' })) }],
     ['a non-array badge collection', { id: 'record', label: 'Invalid', badges: {} as LyraTreeNodeData['badges'] }],
   ];

@@ -187,4 +187,22 @@ describe('<lr-radial-bar>', () => {
       expect(text(parts(el, 'legend-item')[1])).to.equal('Beta: 80 of 80');
     }
   });
+
+  it('isolates caller tokens inside RTL legend sentences instead of wrapping the whole sentence in bdi', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir="rtl">
+        <lr-radial-bar
+          with-legend
+          .strings=${{ radialBarSegment: '{label}: {value} من {max}' }}
+          .segments=${[{ label: 'Chrome', value: 275, max: 300 }]}
+        ></lr-radial-bar>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-radial-bar') as LyraRadialBar;
+    await el.updateComplete;
+    const label = part(el, 'legend-label')!;
+    const bdis = [...label.querySelectorAll('bdi')].map((node) => node.textContent);
+    expect(bdis).to.deep.equal(['Chrome', '275', '300']);
+    expect(text(label)).to.equal('Chrome: 275 من 300');
+  });
 });

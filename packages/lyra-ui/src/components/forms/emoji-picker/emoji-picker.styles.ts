@@ -395,7 +395,10 @@ export const styles = css`
        selected-and-active emoji shows. It must be the active descendant, since selection also has
        background and color to speak with; reversed, the roving marker vanished on the committed
        selection. */
-    [part='emoji'][aria-selected='true'] {
+    [part='emoji'][aria-selected='true'],
+    [part='emoji'][aria-selected='true']:hover:not(:disabled),
+    [part='emoji']:is([aria-selected='true'], [data-active]):hover:not(:disabled),
+    [part='emoji']:is([aria-selected='true'], [data-active]):active:not(:disabled) {
       color: HighlightText;
       background: Highlight;
     }

@@ -22,7 +22,7 @@ Inherits `lr-input`'s `label-placement` attribute and its label-column tokens
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
-Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
+Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`"). Attribute `hint-display` (`hintDisplay`, `'visible'` default, or `'hidden'`) hides the hint visually while preserving its `aria-describedby` association. Attribute `input-dir` (`inputDir`, `'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, default unset) overrides the inline text direction of the internal native `<input>`.
 
 A numeric field with the complete `lr-input` form, validation and native-editing contract, plus its
 own increment/decrement stepper pair. Its constructor and `connectedCallback()` both force
@@ -248,6 +248,7 @@ Further custom properties:
 - `--lr-form-control-label-gap` also spaces a label above the field.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-input-text-align` (default `inherit`): Text alignment of the native input text.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
 - `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
 - `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it.

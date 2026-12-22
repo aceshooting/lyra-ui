@@ -768,3 +768,37 @@ describe('<lr-context-menu> forced colors', () => {
     }
   });
 });
+
+describe('<lr-context-menu> tokens, converters, and forwarding', () => {
+  it('normalizes size, forwards strings and aria-label to lr-dropdown, and honours --lr-context-menu-color and -font-family', async () => {
+    const el = await fixture<LyraContextMenu>(html`
+      <lr-context-menu
+        size="s"
+        label="Row actions"
+        style="--lr-context-menu-color: rgb(15, 25, 35); --lr-context-menu-font-family: monospace; --show-duration: 0ms; --hide-duration: 0ms"
+      >
+        <div slot="trigger" tabindex="0">Target</div>
+        <lr-menu-item value="a">Alpha</lr-menu-item>
+      </lr-context-menu>
+    `);
+    el.strings = { menuLabel: 'Custom Menu' };
+    await el.updateComplete;
+    const dropdown = el.shadowRoot!.querySelector<HTMLElement & { strings?: Record<string, unknown> }>('lr-dropdown')!;
+    expect(dropdown.getAttribute('aria-label')).to.equal('Row actions');
+    expect(dropdown.strings?.['menuLabel']).to.equal('Custom Menu');
+
+    el.showAt({ x: 40, y: 40 });
+    await el.updateComplete;
+    const surface = popup(el);
+    expect(getComputedStyle(surface).color).to.equal('rgb(15, 25, 35)');
+    expect(getComputedStyle(surface).fontFamily).to.equal('monospace');
+    await el.hide({ focusTrigger: false });
+
+    el.removeAttribute('size');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    el.setAttribute('size', 'bogus');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+  });
+});

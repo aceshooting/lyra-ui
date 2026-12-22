@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: '달력 열기',
-  item: '항목',
   comboboxLoadError: '옵션을 로드할 수 없습니다.',
   comboboxRichContentUnavailable: '서식이 지정된 옵션 콘텐츠를 사용할 수 없습니다. 일반 레이블을 표시합니다.',
   comboboxSelectedOverflow: '+ {n} 더 보기',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: '텍스트',
   comboboxOverflow: '+ {n}개 더 보기 — 검색을 구체화하세요',
   comboboxRequired: '옵션을 선택하십시오.',
-  comboboxCreate: '{value} 생성',
   comboboxLabel: '콤보 상자',
   previousMonth: '지난 달',
   nextMonth: '다음 달',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: '최솟값: {min}.',
   inputMaximum: '최댓값: {max}.',
   inputStepMismatch: '값의 증감 간격: {step}.',
-  inputPatternMismatch: '지정된 형식을 사용하십시오.',
   inputPatternHint: '지정된 형식을 사용하십시오: {title}',
   showPassword: '비밀번호 표시',
   hidePassword: '비밀번호 숨기기',

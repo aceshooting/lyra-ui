@@ -28,11 +28,11 @@ export const styles = css`
      while lr-button/lr-icon-button ease. */
   button[part~='nav'], [part~='day'] { min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); border: var(--lr-border-width-thin) solid var(--lr-color-border); background: var(--lr-color-surface); color: var(--lr-color-text); cursor: pointer; font: inherit; ${interactiveTransition} }
   button[part~='nav'] { padding-inline: var(--lr-space-s); border-radius: var(--lr-radius); }
-  button[part~='nav']:disabled, [part~='day'][aria-disabled='true'] {
+  button[part~='nav']:disabled, [part='month-select']:disabled, [part~='day'][aria-disabled='true'] {
     cursor: default;
     pointer-events: none;
   }
-  button[part~='nav']:disabled { opacity: var(--lr-opacity-disabled); }
+  button[part~='nav']:disabled, [part='month-select']:disabled, [part~='day'][aria-disabled='true'] { opacity: var(--lr-opacity-disabled); }
   [part='nav-glyph'] { font-size: var(--lr-size-1em); }
   button[part~='nav']:hover { background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet)); }
   /* Pressed: the hovered fill carried further toward --lr-color-mix-partner, which follows the
@@ -143,11 +143,15 @@ export const styles = css`
     overflow-wrap: anywhere;
     ${interactiveTransition}
   }
-  [part='month-select']:hover {
+  [part='month-select']:hover:not(:disabled) {
     background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
   }
-  [part='month-select']:active {
+  [part='month-select']:active:not(:disabled) {
     background: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
+  }
+  [part='month-select']:disabled {
+    opacity: var(--lr-opacity-disabled);
+    cursor: not-allowed;
   }
   [part='month-select']:focus-visible { ${focusRingInwardOffset} }
   [part='month-content'] {
@@ -186,6 +190,12 @@ export const styles = css`
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
 
   @media (forced-colors: active) {
+    [part~='day'][aria-disabled='true'],
+    [part='month-select']:disabled,
+    button[part~='nav']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
     [part~='day'][data-selected='true']:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(var(--lr-border-width-medium) * -1);
@@ -193,9 +203,9 @@ export const styles = css`
     [part~='day'][data-today='true'] {
       border-style: double;
     }
-    [part~='day']:hover:not(:focus-visible),
-    button[part~='nav']:hover:not(:focus-visible),
-    [part='month-select']:hover:not(:focus-visible),
+    [part~='day']:not([aria-disabled='true']):hover:not(:focus-visible),
+    button[part~='nav']:not(:disabled):hover:not(:focus-visible),
+    [part='month-select']:not(:disabled):hover:not(:focus-visible),
     [part='week-number']:hover:not(:focus-visible),
     [part='event']:hover:not(:focus-visible),
     [part='agenda-event']:hover:not(:focus-visible) {

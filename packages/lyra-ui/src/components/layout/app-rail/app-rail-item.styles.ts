@@ -1,6 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, disclosureChevron, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
@@ -376,7 +376,7 @@ export const styles = css`
     ${interactiveTransition}
   }
   :host([highlight="row"]) [part="row"] > [part="base"]:is(:hover, :active, [aria-current="page"]),
-  :host([highlight="row"]:not([disabled])) [part="row"] > [part="toggle"]:is(:hover, :active) {
+  :host([highlight="row"]:where(:not([disabled]))) [part="row"] > [part="toggle"]:where(:hover, :active) {
     background: transparent;
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:hover {
@@ -424,10 +424,27 @@ export const styles = css`
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:hover, ' +
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
   )}
+  ${forcedColorsInteractiveOutline(
+    ':host(:not([highlight="row"])) [part="row"] > [part="base"]:not([aria-current="page"], [aria-disabled="true"]), ' +
+    ':host(:not([highlight="row"])) [part="row"] > [part="toggle"]:not(:disabled)',
+  )}
   @media (forced-colors: active) {
     :host([highlight="row"][current]) [part="row"] > :is([part="base"], [part="meta"], [part="toggle"]),
     :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
       color: HighlightText;
+    }
+    :host([highlight="row"]:not([current], [disabled])) [part="row"]:hover:not(:has(:focus-visible)) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host([highlight="row"]:not([current], [disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active):not(:has(:focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part="base"][aria-disabled="true"],
+    [part="toggle"]:disabled {
+      color: GrayText;
+      opacity: 1;
     }
   }
 `;

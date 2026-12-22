@@ -31,7 +31,7 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './copy-button.styles.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
@@ -54,6 +54,16 @@ export type LyraCopyButtonTooltip = 'full' | 'copy' | 'none';
 
 /** Side on which the copy button's tooltip appears. */
 export type LyraCopyButtonTooltipPlacement = 'top' | 'right' | 'bottom' | 'left';
+
+const COPY_BUTTON_TOOLTIP = literalSetConverter<LyraCopyButtonTooltip>(
+  ['full', 'copy', 'none'],
+  'full',
+);
+
+const COPY_BUTTON_TOOLTIP_PLACEMENT = literalSetConverter<LyraCopyButtonTooltipPlacement>(
+  ['top', 'right', 'bottom', 'left'],
+  'top',
+);
 
 type CopyStatus = 'rest' | 'pending' | 'success' | 'error';
 
@@ -185,14 +195,37 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    *  explicit empty string intentionally suppresses that fallback. */
   @property({ attribute: 'error-label' }) errorLabel?: string;
 
+  private _tooltip: LyraCopyButtonTooltip = 'full';
+
   /** Tooltip behavior: normal hover or keyboard-focus tooltip plus feedback, feedback only, or
    *  disabled. Keyboard focus means the focused control matches `:focus-visible` and no pointer
    *  press preceded it; focus of any kind still describes the button. */
-  @property({ reflect: true }) tooltip: LyraCopyButtonTooltip = 'full';
+  @property({ reflect: true, converter: COPY_BUTTON_TOOLTIP })
+  get tooltip(): LyraCopyButtonTooltip {
+    return this._tooltip;
+  }
+  set tooltip(next: LyraCopyButtonTooltip) {
+    const normalized = COPY_BUTTON_TOOLTIP.normalizeReflected(this, 'tooltip', next);
+    const old = this._tooltip;
+    if (old === normalized) return;
+    this._tooltip = normalized;
+    this.requestUpdate('tooltip', old);
+  }
+
+  private _tooltipPlacement: LyraCopyButtonTooltipPlacement = 'top';
 
   /** Side on which the tooltip appears. */
-  @property({ attribute: 'tooltip-placement', reflect: true })
-  tooltipPlacement: LyraCopyButtonTooltipPlacement = 'top';
+  @property({ attribute: 'tooltip-placement', reflect: true, converter: COPY_BUTTON_TOOLTIP_PLACEMENT })
+  get tooltipPlacement(): LyraCopyButtonTooltipPlacement {
+    return this._tooltipPlacement;
+  }
+  set tooltipPlacement(next: LyraCopyButtonTooltipPlacement) {
+    const normalized = COPY_BUTTON_TOOLTIP_PLACEMENT.normalizeReflected(this, 'tooltip-placement', next);
+    const old = this._tooltipPlacement;
+    if (old === normalized) return;
+    this._tooltipPlacement = normalized;
+    this.requestUpdate('tooltipPlacement', old);
+  }
 
   /** Use fixed positioning for the tooltip so it can escape clipped containers. */
   @property({ type: Boolean, reflect: true }) hoist = false;
@@ -692,6 +725,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     return html`
       <lr-tooltip
         part="copy-button"
+        .strings=${this.strings}
         .trigger=${this.tooltip === 'full' ? 'hover focus' : 'manual'}
         .placement=${this.tooltipPlacement}
         .hoist=${this.hoist}

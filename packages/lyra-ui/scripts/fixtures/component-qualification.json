@@ -245,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 614,
+              "line": 619,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -458,7 +458,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 614,
+              "line": 619,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -699,7 +699,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 523,
+              "line": 553,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -3971,7 +3971,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 565,
+              "line": 562,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4580,7 +4580,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 601,
+              "line": 413,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5838,6 +5838,12 @@
               "test": "renders a labeled list whose rows read \"label value\", largest first, and stays accessible",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/data/bar-list/bar-list.test.ts",
+              "test": "renders safe row anchors with guarded rel, strips opener, rejects unsafe protocols, and stays accessible",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -5939,7 +5945,7 @@
           "evidence": [
             {
               "file": "src/components/data/bar-list/bar-list.class.ts",
-              "line": 296,
+              "line": 318,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7680,7 +7686,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/budget-meter/budget-meter.class.ts",
-              "line": 123,
+              "line": 158,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -8302,6 +8308,12 @@
               "file": "src/components/data/calendar/calendar.test.ts",
               "test": "names populated day cells from their visible content (label in name)",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar.test.ts",
+              "test": "omits visible day numbers under without-day-number while preserving accessible full dates",
+              "target": "withoutNumbers",
               "state": "populated"
             }
           ],
@@ -11164,7 +11176,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 914,
+              "line": 941,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12830,7 +12842,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/chunk-inspector/chunk-inspector.class.ts",
-              "line": 616,
+              "line": 620,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13733,6 +13745,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/code-editor/code-editor-diagnostics.test.ts",
+              "test": "renders gutter severity markers and an accessible diagnostic list wired to aria-describedby",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
               "test": "highlights ${language} behind a transparent native textarea with identical text",
               "target": "el",
@@ -13856,7 +13874,7 @@
           "evidence": [
             {
               "file": "src/components/forms/code-editor/code-editor.class.ts",
-              "line": 8,
+              "line": 13,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13892,6 +13910,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/code-editor/code-editor-diagnostics.test.ts",
           "src/components/forms/code-editor/code-editor-gutter.test.ts",
           "src/components/forms/code-editor/code-editor-highlight-acquire.test.ts",
           "src/components/forms/code-editor/code-editor-highlight.test.ts",
@@ -14085,7 +14104,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1377,
+              "line": 1162,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14140,6 +14159,7 @@
           "src/components/forms/color-picker/color-picker-pointer-drag.test.ts",
           "src/components/forms/color-picker/color-picker-remediation.test.ts",
           "src/components/forms/color-picker/color-picker-swatch-disabled.test.ts",
+          "src/components/forms/color-picker/color-picker-swatches-and-a11y.test.ts",
           "src/components/forms/color-picker/color-picker.test.ts",
           "src/components/forms/color-picker/top-layer.test.ts"
         ],
@@ -14424,6 +14444,7 @@
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
+          "src/components/forms/combobox/combobox-consumer-gaps.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
           "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
@@ -15256,6 +15277,12 @@
             {
               "file": "src/components/data/condition-builder/condition-builder-contract.test.ts",
               "test": "preserves incompatible controlled operator/value shapes and reports field, operator, arity, and type issues",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/condition-builder/condition-builder.test.ts",
+              "test": "supports bounded nested condition groups while preserving flat value compatibility and accessibility",
               "target": "el",
               "state": "populated"
             }
@@ -16954,7 +16981,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 479,
+              "line": 498,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17166,7 +17193,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 299,
+              "line": 332,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17346,7 +17373,7 @@
           "evidence": [
             {
               "file": "src/components/utility/counter/counter.class.ts",
-              "line": 233,
+              "line": 249,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18134,7 +18161,7 @@
           "evidence": [
             {
               "file": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
-              "line": 758,
+              "line": 804,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19147,6 +19174,7 @@
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-hardening.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
+          "src/components/forms/date-picker/date-picker-presets-and-converters.test.ts",
           "src/components/forms/date-picker/date-picker-range-presets.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
           "src/components/forms/date-picker/date-picker-relative-presets.test.ts",
@@ -19433,6 +19461,7 @@
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-hardening.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
+          "src/components/forms/date-picker/date-picker-presets-and-converters.test.ts",
           "src/components/forms/date-picker/date-picker-range-presets.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
           "src/components/forms/date-picker/date-picker-relative-presets.test.ts",
@@ -20007,7 +20036,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 614,
+              "line": 619,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20295,7 +20324,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 705,
+              "line": 732,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21057,7 +21086,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 538,
+              "line": 588,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21658,7 +21687,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 465,
+              "line": 534,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23063,7 +23092,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1222,
+              "line": 940,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23530,7 +23559,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23583,6 +23612,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -23608,6 +23638,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -23633,7 +23664,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "keyboard",
           "rtl",
           "narrowAllocation",
           "visual",
@@ -23671,9 +23701,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/ebook-viewer/ebook-viewer.test.ts",
+              "test": "contains chapter bases, forms, SVG/area links, and routes external chapter links through cancelable lr-link-activate",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -23757,7 +23792,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 492,
+              "line": 595,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23781,7 +23816,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
@@ -24745,7 +24779,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/empty/empty.class.ts",
-              "line": 150,
+              "line": 165,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26823,7 +26857,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 832,
+              "line": 839,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27036,8 +27070,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 977,
+              "file": "src/components/layout/filter-bar/filter-bar-controls.ts",
+              "line": 292,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27826,7 +27860,7 @@
           "evidence": [
             {
               "file": "src/components/data/flow-minimap/flow-minimap.class.ts",
-              "line": 326,
+              "line": 337,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30858,7 +30892,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/grounding-summary/grounding-summary.class.ts",
-              "line": 662,
+              "line": 579,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33754,7 +33788,7 @@
           "evidence": [
             {
               "file": "src/components/media/image-viewer/image-viewer.class.ts",
-              "line": 558,
+              "line": 567,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34376,7 +34410,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34429,6 +34463,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -34454,6 +34489,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -34981,7 +35017,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 802,
+              "line": 804,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35970,8 +36006,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts",
-              "line": 847,
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-detail-controller.ts",
+              "line": 127,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36166,7 +36202,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 418,
+              "line": 450,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36382,8 +36418,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 924,
+              "file": "src/components/media/lightbox/lightbox-motion.ts",
+              "line": 236,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36585,8 +36621,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 924,
+              "file": "src/components/media/lightbox/lightbox-motion.ts",
+              "line": 236,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37909,7 +37945,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1089,
+              "line": 985,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37946,6 +37982,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/locale-picker/locale-picker-appearance.test.ts",
+          "src/components/forms/locale-picker/locale-picker-chrome-and-search.test.ts",
           "src/components/forms/locale-picker/locale-picker-closed-layout.test.ts",
           "src/components/forms/locale-picker/locale-picker-empty-catalog-boundaries.test.ts",
           "src/components/forms/locale-picker/locale-picker-hardening.test.ts",
@@ -39610,7 +39647,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 646,
+              "line": 655,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40401,7 +40438,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1034,
+              "line": 1026,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41837,7 +41874,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 839,
+              "line": 840,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43722,7 +43759,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43775,6 +43812,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -43800,6 +43838,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -43997,7 +44036,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1051,
+              "line": 1064,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44206,7 +44245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu-item/navigation-menu-item.class.ts",
-              "line": 597,
+              "line": 605,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45228,7 +45267,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45281,6 +45320,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -45306,6 +45346,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -45632,7 +45673,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
-              "line": 6,
+              "line": 7,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45878,6 +45919,7 @@
           "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
+          "src/components/forms/combobox/combobox-consumer-gaps.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
           "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
@@ -46076,7 +46118,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 403,
+              "line": 413,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46498,7 +46540,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 533,
+              "line": 535,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47350,8 +47392,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pdf-viewer/pdf-search.ts",
-              "line": 276,
+              "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
+              "line": 528,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48037,8 +48079,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
-              "test": "keeps the number left-to-right and the country selector at the inline start under RTL",
+              "file": "src/components/forms/phone-input/phone-input-contracts.test.ts",
+              "test": "isolates calling codes with LTR marks in RTL options and forwards strings to inner flags",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -48159,6 +48201,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/phone-input/phone-input-contracts.test.ts",
           "src/components/forms/phone-input/phone-input-country-events.test.ts",
           "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
           "src/components/forms/phone-input/phone-input-hardening.test.ts",
@@ -48731,7 +48774,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 588,
+              "line": 589,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49780,7 +49823,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1222,
+              "line": 940,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51517,7 +51560,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/push-to-talk/push-to-talk.class.ts",
-              "line": 408,
+              "line": 411,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52526,6 +52569,7 @@
         "tests": [
           "src/components/forms/radio/choice-form-layout.test.ts",
           "src/components/forms/radio/radio-button.test.ts",
+          "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
@@ -52722,6 +52766,7 @@
         "tests": [
           "src/components/forms/radio/choice-form-layout.test.ts",
           "src/components/forms/radio/radio-button.test.ts",
+          "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
@@ -52918,6 +52963,7 @@
         "tests": [
           "src/components/forms/radio/choice-form-layout.test.ts",
           "src/components/forms/radio/radio-button.test.ts",
+          "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
@@ -54008,7 +54054,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54061,6 +54107,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -54086,6 +54133,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -54464,7 +54512,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 359,
+              "line": 366,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54685,7 +54733,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 359,
+              "line": 366,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56508,6 +56556,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-extensions.test.ts",
+              "test": "supports opt-in table insertion, structural row/column/header/delete operations, Tab navigation, sanitization, and a11y",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-extensions.test.ts",
+              "test": "supports opt-in task-list editing, checkbox click toggle, Mod+Enter toggle, Enter split, sanitization, and a11y",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
               "test": "fails closed when the engine peers are missing",
               "target": "el",
@@ -56637,7 +56697,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
-              "line": 181,
+              "line": 212,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56676,6 +56736,7 @@
           "src/components/forms/rich-text-editor/rich-text-editor-boundaries.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor-editing.test.ts",
+          "src/components/forms/rich-text-editor/rich-text-editor-extensions.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor-mention.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
           "src/components/forms/rich-text-editor/rich-text-engine.test.ts",
@@ -56832,7 +56893,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1059,
+              "line": 1061,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56871,6 +56932,7 @@
           "src/components/forms/rubric-form/rubric-form-behavior.test.ts",
           "src/components/forms/rubric-form/rubric-form-boundaries.test.ts",
           "src/components/forms/rubric-form/rubric-form-canonical-schema-value.test.ts",
+          "src/components/forms/rubric-form/rubric-form-contracts.test.ts",
           "src/components/forms/rubric-form/rubric-form-hardening.test.ts",
           "src/components/forms/rubric-form/rubric-form-lazy-focus-lifecycle.test.ts",
           "src/components/forms/rubric-form/rubric-form-lazy-focus.test.ts",
@@ -58152,6 +58214,12 @@
               "test": "keeps interactive item icons decorative and unfocusable inside their radio",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/layout/segmented/segmented.test.ts",
+              "test": "supports axis-specific segment min sizes with min-size fallback, icon-only mode, and segment border token",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -58552,6 +58620,7 @@
           "src/components/forms/select/select-change-request.test.ts",
           "src/components/forms/select/select-closed-layout.test.ts",
           "src/components/forms/select/select-composition.test.ts",
+          "src/components/forms/select/select-contracts.test.ts",
           "src/components/forms/select/select-form-lifecycle.test.ts",
           "src/components/forms/select/select-hardening.test.ts",
           "src/components/forms/select/select-hostile-value.test.ts",
@@ -59549,7 +59618,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/skeleton/skeleton.class.ts",
-              "line": 109,
+              "line": 123,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59775,7 +59844,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 912,
+              "line": 982,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59813,6 +59882,7 @@
         "tests": [
           "src/components/forms/slider/choice-endpoints.test.ts",
           "src/components/forms/slider/slider-boundaries.test.ts",
+          "src/components/forms/slider/slider-contracts.test.ts",
           "src/components/forms/slider/slider-form-lifecycle.test.ts",
           "src/components/forms/slider/slider-hardening.test.ts",
           "src/components/forms/slider/slider-marks.test.ts",
@@ -64292,8 +64362,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 710,
+              "file": "src/components/layout/tab-group/tab-group-projection.ts",
+              "line": 272,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64579,8 +64649,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 710,
+              "file": "src/components/layout/tab-group/tab-group-projection.ts",
+              "line": 272,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64867,8 +64937,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 710,
+              "file": "src/components/layout/tab-group/tab-group-projection.ts",
+              "line": 272,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65352,6 +65422,7 @@
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
           "src/components/data/table/table-cell-tokens.test.ts",
+          "src/components/data/table/table-consumer-gaps.test.ts",
           "src/components/data/table/table-coverage.test.ts",
           "src/components/data/table/table-displaced-focus.test.ts",
           "src/components/data/table/table-dynamic-columns.test.ts",
@@ -65955,7 +66026,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 972,
+              "line": 1003,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66149,7 +66220,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/test-results/test-results.class.ts",
-              "line": 535,
+              "line": 559,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66210,7 +66281,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -66268,9 +66338,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/textarea/textarea-contracts.test.ts",
+              "test": "supports input-dir modes while preserving unset default direction behavior",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -66362,7 +66437,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 717,
+              "line": 854,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66386,7 +66461,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -66399,6 +66473,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/textarea/textarea-contracts.test.ts",
           "src/components/forms/textarea/textarea-count-debounce.test.ts",
           "src/components/forms/textarea/textarea-debounce.test.ts",
           "src/components/forms/textarea/textarea-hardening.test.ts",
@@ -66842,8 +66917,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 958,
+              "file": "src/components/conversation/thread-list/thread-list-interaction.ts",
+              "line": 143,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67248,7 +67323,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1152,
+              "line": 1213,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67301,6 +67376,7 @@
           "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-mapped-parity.test.ts",
+          "src/components/forms/input/input-mask-and-direction.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -67326,6 +67402,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-locked-actions.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-picker-grid.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
           "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-popup-dismissal-autofill.test.ts",
@@ -67488,7 +67565,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 777,
+              "line": 791,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67525,6 +67602,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/time-range/time-range-click-seek-track.test.ts",
+          "src/components/forms/time-range/time-range-contracts.test.ts",
           "src/components/forms/time-range/time-range-drag.test.ts",
           "src/components/forms/time-range/time-range-form-lifecycle.test.ts",
           "src/components/forms/time-range/time-range-hardening.test.ts",
@@ -67625,6 +67703,12 @@
               "file": "src/components/data/time-strip/time-strip.test.ts",
               "test": "places named point marks across an RTL track and includes them in the table even without segments",
               "target": "strip",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "visually hides the summary when summary-display=\"hidden\" while keeping it accessible and normalizing invalid values",
+              "target": "hidden",
               "state": "populated"
             }
           ],
@@ -67948,6 +68032,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/time-zone-picker/time-zone-picker-formats.test.ts",
           "src/components/forms/time-zone-picker/time-zone-picker-register.test.ts",
           "src/components/forms/time-zone-picker/time-zone-picker-scale.test.ts",
           "src/components/forms/time-zone-picker/time-zone-picker.test.ts"
@@ -68556,7 +68641,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 558,
+              "line": 600,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68749,7 +68834,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 558,
+              "line": 600,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69357,7 +69442,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 587,
+              "line": 585,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69461,8 +69546,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/token-input/token-input-hardening.test.ts",
-              "test": "clears committed draft text even when the draft returns to its last rendered value",
+              "file": "src/components/forms/token-input/token-input-contracts.test.ts",
+              "test": "clears inputValue before emitting lr-change on commit and preserves listener writes to inputValue",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -69553,7 +69638,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1385,
+              "line": 1360,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69589,6 +69674,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/token-input/token-input-contracts.test.ts",
           "src/components/forms/token-input/token-input-editable-tokens.test.ts",
           "src/components/forms/token-input/token-input-hardening.test.ts",
           "src/components/forms/token-input/token-input-listener-changes.test.ts",
@@ -70216,6 +70302,7 @@
         "evidenceGaps": [
           "scale",
           "rtl",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -70237,6 +70324,24 @@
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form-elicitation.test.ts",
               "test": "renders multiple choices and validates items and selection counts",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/tool-param-form/tool-param-form-recursive.test.ts",
+              "test": "renders nested object fieldsets, materializes defaults, validates required subfields, and resets cleanly",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/tool-param-form/tool-param-form-recursive.test.ts",
+              "test": "renders repeatable primitive and object arrays with add/remove, bounds, and focus continuity",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/tool-param-form/tool-param-form-recursive.test.ts",
+              "test": "resolves local #/$defs and #/definitions $ref pointers with RFC 6901 unescaping and sibling overrides",
               "target": "el",
               "state": "populated"
             },
@@ -70267,10 +70372,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -70341,7 +70446,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 787,
+              "line": 694,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70366,7 +70471,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "No component-owned motion declaration or programmatic animation was detected.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -70386,6 +70491,7 @@
           "src/components/agent-tools/tool-param-form/tool-param-form-form-participation.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-membership-cost.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-prototype-safety-enum.test.ts",
+          "src/components/agent-tools/tool-param-form/tool-param-form-recursive.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-remediation.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-schema-shapes.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-set-custom-validity.test.ts",
@@ -71340,7 +71446,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1222,
+              "line": 940,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72415,7 +72521,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 740,
+              "line": 779,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72677,7 +72783,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 740,
+              "line": 779,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73684,7 +73790,7 @@
           "evidence": [
             {
               "file": "src/components/media/video/video.class.ts",
-              "line": 41,
+              "line": 42,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73889,7 +73995,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 478,
+              "line": 486,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74519,7 +74625,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 594,
+              "line": 603,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75168,7 +75274,7 @@
           "evidence": [
             {
               "file": "src/components/data/word-cloud/word-cloud.class.ts",
-              "line": 432,
+              "line": 459,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75391,8 +75497,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/xml-viewer/xml-viewer.class.ts",
-              "line": 28,
+              "file": "src/components/viewers/xml-viewer/xml-document-parser.ts",
+              "line": 2,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75588,7 +75694,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 502,
+              "line": 511,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

@@ -374,4 +374,20 @@ describe('<lr-markdown-editor>', () => {
     await setReducedMotion('reduce');
     await waitUntil(() => getComputedStyle(base).transitionDuration === '0s', 'transition removed');
   });
+
+  it('reports specific localized messages for minlength and maxlength violations and normalizes reflected enums', async () => {
+    const el = await fixture<LyraMarkdownEditor>(html`
+      <lr-markdown-editor minlength="5" maxlength="8" value="abc" mode="bogus" resize="invalid" label-display="nope"></lr-markdown-editor>
+    `);
+    expect(el.mode).to.equal('write');
+    expect(el.resize).to.equal('vertical');
+    expect(el.labelDisplay).to.equal('visible');
+    expect(el.validity.tooShort).to.equal(true);
+    expect(el.validationMessage).to.equal('Minimum length: 5.');
+
+    el.value = '123456789';
+    await el.updateComplete;
+    expect(el.validity.tooLong).to.equal(true);
+    expect(el.validationMessage).to.equal('Maximum length: 8.');
+  });
 });

@@ -1,4 +1,5 @@
 import { activeFill, focusRing, focusRingShorthand, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { chartDataTableStyles, chartLegendButtonStyles, chartLegendPositionStyles, chartNoticeText } from './chart-surface.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
@@ -138,6 +139,10 @@ export const styles = css`
   [part='slice'] {
     cursor: pointer;
   }
+  :where([part='bar']) {
+    stroke: var(--lr-lite-chart-bar-stroke, none);
+    stroke-width: var(--lr-lite-chart-bar-stroke-width, 0);
+  }
   [data-mark-hit-target] {
     cursor: pointer;
     /* Invisible but hit-testable enlarged target; a stylesheet rule rather than a template style
@@ -264,6 +269,7 @@ export const styles = css`
     gap: var(--lr-chart-legend-gap, var(--lr-space-s));
     justify-content: var(--lr-chart-legend-justify, center);
     flex: 0 0 auto;
+    margin-block-start: var(--lr-chart-legend-margin-block-start, 0);
     padding-block: var(--lr-chart-legend-padding, var(--lr-space-xs));
   }
   ${chartLegendButtonStyles}
@@ -275,6 +281,37 @@ export const styles = css`
     block-size: var(--lr-chart-legend-swatch-size, var(--lr-size-0-7em));
     border-radius: var(--lr-chart-legend-swatch-radius, var(--lr-radius-xs));
     flex: 0 0 auto;
+  }
+  [part='legend-swatch']:where([data-encoding='band']) {
+    background-color: color-mix(
+      in srgb,
+      var(--_lr-chart-swatch-color) calc(var(--_lr-chart-swatch-opacity, var(--lr-chart-band-opacity, 0.2)) * 100%),
+      transparent
+    );
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-chart-swatch-color);
+  }
+  [part='legend-swatch']:where([data-dash]) {
+    inline-size: var(--lr-chart-legend-swatch-dash-width, var(--lr-space-m));
+    block-size: var(--lr-border-width-medium);
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      to right,
+      var(--_lr-chart-swatch-color) 0 var(--lr-size-4px),
+      transparent var(--lr-size-4px) var(--lr-size-0-375rem)
+    );
+  }
+  span[part='legend-item'] {
+    cursor: default;
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    [part='legend-swatch']:where([data-encoding='band']) {
+      forced-color-adjust: none;
+      box-shadow: inset 0 0 0 var(--lr-border-width-thin) CanvasText;
+    }
+    [part='legend-swatch']:where([data-dash]) {
+      forced-color-adjust: none;
+    }
   }
   ${forcedColorLegendSwatchStyles}
   [part='legend-text'] {
@@ -403,6 +440,7 @@ export const styles = css`
   [part='reset-zoom-button']:focus-visible {
     ${focusRing}
   }
+  ${forcedColorsInteractiveOutline("[part='reset-zoom-button']")}
   /* Overview strip: it shares the plot's grid area, bottom-aligned under a block-end margin the plot
      reserves for it, so it sits below the plot in every legend layout without a new grid row. It is
      sized and offset in plot pixels and painted left-to-right like the category plot, so it keeps

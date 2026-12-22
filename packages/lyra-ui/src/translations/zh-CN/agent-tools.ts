@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: '交互式应用',
   mcpAppUnavailable: '无法加载此交互式应用。',
   mcpAppLoading: '正在加载交互式应用…',
-  taskListLabel: '任务',
   taskListCompletedOfTotal: '已完成{completed}/{total}',
   taskListStepStartedAnnounce: '步骤已开始：{label}',
   taskListStepCompletedAnnounce: '步骤已完成：{label}',

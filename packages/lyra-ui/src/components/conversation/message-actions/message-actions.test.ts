@@ -644,3 +644,16 @@ it('contains lr-toolbar-actions-change from built-in copy, feedback, and slotted
     document.removeEventListener('lr-toolbar-actions-change', onDocumentEvent);
   }
 });
+
+it('survives a throwing Proxy assigned to controls', async () => {
+  const el = await fixture<LyraMessageActions>(html`<lr-message-actions></lr-message-actions>`);
+  const hostile = new Proxy({}, {
+    get() { throw new Error('hostile-getter'); },
+    ownKeys() { throw new Error('hostile-own-keys'); },
+    getOwnPropertyDescriptor() { throw new Error('hostile-descriptor'); },
+    has() { throw new Error('hostile-has'); },
+  });
+  el.controls = hostile as unknown as LyraMessageActions['controls'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="copy-button"], [part="regenerate-button"], [part="edit-button"], [part="feedback"]').length).to.equal(0);
+});

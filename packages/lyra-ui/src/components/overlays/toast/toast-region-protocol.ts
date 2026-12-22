@@ -56,3 +56,143 @@ export function toastRegionControllerFor(value: Element): ToastRegionController 
 
 /** Origin of a notification dismissal. */
 export type NotificationDismissReason = 'programmatic' | 'close-button' | 'timeout';
+
+/** @internal Visibility-paused auto-dismiss timer shared by `lr-alert` and `lr-toast-item`. */
+export class AutoDismissTimerController {
+  private timerId?: number;
+  private timerOwner?: Window;
+  private visibilityDocument?: Document;
+  private startedAt = 0;
+  private elapsed = 0;
+  private started = false;
+  private generation = 0;
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly options: {
+      readonly canRun: () => boolean;
+      readonly getDuration: () => number;
+      readonly zeroTriggersTimeout?: boolean;
+      readonly onTimeout: () => void;
+      readonly onPause?: () => void;
+      readonly onResume?: (remaining: number) => void;
+      readonly onVisibilityVisible?: (started: boolean) => void;
+    },
+  ) {}
+
+  get elapsedMs(): number {
+    return this.elapsed;
+  }
+
+  get isStarted(): boolean {
+    return this.started;
+  }
+
+  attachVisibility(): void {
+    const doc = this.host.ownerDocument;
+    if (this.visibilityDocument === doc) return;
+    this.detachVisibility();
+    doc.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.visibilityDocument = doc;
+  }
+
+  detachVisibility(): void {
+    this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.visibilityDocument = undefined;
+  }
+
+  private cancelPending(): void {
+    if (this.timerId !== undefined) {
+      this.timerOwner?.clearTimeout(this.timerId);
+      this.timerId = undefined;
+      this.timerOwner = undefined;
+    }
+  }
+
+  clear(): void {
+    this.generation += 1;
+    this.cancelPending();
+    this.elapsed = 0;
+    this.startedAt = 0;
+    this.started = false;
+  }
+
+  resetElapsed(): void {
+    this.generation += 1;
+    this.cancelPending();
+    this.elapsed = 0;
+    this.startedAt = 0;
+  }
+
+  start(): void {
+    this.generation += 1;
+    this.cancelPending();
+    this.elapsed = 0;
+    this.startedAt = 0;
+    this.started = true;
+    this.resume();
+  }
+
+  pause(): void {
+    if (this.timerId !== undefined) {
+      const owner = this.timerOwner;
+      this.cancelPending();
+      if (owner) {
+        this.elapsed += Math.max(0, owner.performance.now() - this.startedAt);
+      }
+      this.options.onPause?.();
+    }
+  }
+
+  resume(): void {
+    this.cancelPending();
+    const doc = this.host.ownerDocument;
+    const owner = doc.defaultView;
+    if (!this.started || !owner || !this.host.isConnected || doc.hidden || !this.options.canRun()) return;
+    const duration = this.options.getDuration();
+    if (!Number.isFinite(duration)) return;
+    if (!this.options.zeroTriggersTimeout && duration <= 0) return;
+    const remaining = duration - this.elapsed;
+    if (remaining <= 0) {
+      const gen = ++this.generation;
+      if (this.options.zeroTriggersTimeout) {
+        owner.queueMicrotask(() => {
+          if (gen !== this.generation || !this.started) return;
+          if (doc.hidden) return;
+          this.started = false;
+          this.options.onTimeout();
+        });
+      } else {
+        this.options.onTimeout();
+      }
+      return;
+    }
+    this.startedAt = owner.performance.now();
+    this.timerOwner = owner;
+    const gen = ++this.generation;
+    const id = owner.setTimeout(() => {
+      if (gen !== this.generation || this.timerId !== id || this.timerOwner !== owner) return;
+      if (doc.hidden) {
+        this.elapsed += Math.max(0, owner.performance.now() - this.startedAt);
+        this.timerId = undefined;
+        this.timerOwner = undefined;
+        this.options.onPause?.();
+        return;
+      }
+      this.timerId = undefined;
+      this.timerOwner = undefined;
+      this.options.onTimeout();
+    }, remaining);
+    this.timerId = id;
+    this.options.onResume?.(remaining);
+  }
+
+  private readonly onVisibilityChange = (): void => {
+    if (this.host.ownerDocument.hidden) {
+      this.pause();
+    } else {
+      this.options.onVisibilityVisible?.(this.started);
+      this.resume();
+    }
+  };
+}

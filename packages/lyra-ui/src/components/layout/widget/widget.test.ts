@@ -700,3 +700,114 @@ it('reserves no header height for body-only widgets and no title space for actio
   await el.updateComplete;
   expect(part('title').getBoundingClientRect().width).to.be.greaterThan(0);
 });
+
+it('normalizes invalid heading-level attributes and property writes to null', async () => {
+  const el = await fixture<LyraWidget>(html`<lr-widget label="Metrics" heading-level="bogus"></lr-widget>`);
+  await el.updateComplete;
+  expect(el.headingLevel).to.equal(null);
+  expect(el.hasAttribute('heading-level')).to.equal(false);
+
+  el.headingLevel = '3';
+  await el.updateComplete;
+  expect(el.getAttribute('heading-level')).to.equal('3');
+
+  el.headingLevel = '9' as never;
+  await el.updateComplete;
+  expect(el.headingLevel).to.equal(null);
+  expect(el.hasAttribute('heading-level')).to.equal(false);
+});
+
+it('supports fill-body flex-column layout and overflow-wrap on wrapped labels without affecting defaults', async () => {
+  const el = await fixture<LyraWidget>(html`
+    <lr-widget
+      label="AnExtremelyLongUnbrokenWidgetLabelThatWrapsInsideNarrowHeaders"
+      style="display: block; inline-size: 160px; block-size: 240px"
+    >
+      <div id="content" style="flex: 1 1 auto">Fill</div>
+    </lr-widget>
+  `);
+  await el.updateComplete;
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+  // Unset regression: body stays block and label stays nowrap.
+  expect(getComputedStyle(body).display).to.equal('block');
+  expect(getComputedStyle(label).whiteSpace).to.equal('nowrap');
+
+  el.fillBody = true;
+  el.style.setProperty('--lr-widget-label-white-space', 'normal');
+  await el.updateComplete;
+  expect(el.hasAttribute('fill-body')).to.equal(true);
+  expect(getComputedStyle(body).display).to.equal('flex');
+  expect(getComputedStyle(body).flexDirection).to.equal('column');
+  expect(getComputedStyle(body).minBlockSize).to.equal('0px');
+  expect(getComputedStyle(label).overflowWrap).to.equal('anywhere');
+  expect(label.scrollWidth).to.be.at.most(label.clientWidth + 1);
+});
+
+it('keeps fullscreen dismissal active on re-entrant reparent and clears scroll snapshots on cross-document adoption', async () => {
+  const hostA = await fixture<HTMLDivElement>(html`<div></div>`);
+  const hostB = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-widget') as LyraWidget;
+  el.label = 'Live';
+  el.expandable = true;
+  el.fullscreen = true;
+  hostA.append(el);
+  await el.updateComplete;
+
+  const surface = (el as unknown as { modalSurface: { disconnect: () => void } }).modalSurface;
+  const origDisconnect = surface.disconnect.bind(surface);
+  surface.disconnect = () => {
+    origDisconnect();
+    el.connectedCallback();
+  };
+  try {
+    hostB.append(el);
+    await el.updateComplete;
+  } finally {
+    surface.disconnect = origDisconnect;
+  }
+
+  // Adopting into another document clears cross-document scroll snapshots and openers.
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const otherDoc = iframe.contentDocument!;
+    const oldScroller = document.createElement('div');
+    oldScroller.style.cssText = 'overflow:auto;height:50px';
+    oldScroller.innerHTML = '<div style="height:400px"></div>';
+    document.body.append(oldScroller);
+    oldScroller.scrollTop = 120;
+    (el as unknown as { savedScroll?: { doc: [number, number]; elements: Array<[Element, number, number]> } }).savedScroll = {
+      doc: [0, 300],
+      elements: [[oldScroller, 200, 0]],
+    };
+    otherDoc.body.append(el);
+    el.fullscreen = false;
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    expect(oldScroller.scrollTop).to.equal(120);
+    oldScroller.remove();
+  } finally {
+    iframe.remove();
+  }
+});
+
+it('uses HighlightText for inset focus rings on pressed view toggles under forced colors', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const el = await fixture<LyraWidget>(html`
+    <lr-widget label="Chart" .views=${[{ viewId: 'a', label: 'A' }, { viewId: 'b', label: 'B' }]}></lr-widget>
+  `);
+  await el.updateComplete;
+  const active = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="view-toggle"][aria-pressed="true"]')!;
+  await setForcedColors('active');
+  try {
+    await focusByKeyboard(active);
+    const probe = document.createElement('span');
+    probe.style.outline = '1px solid HighlightText';
+    el.parentElement!.append(probe);
+    expect(getComputedStyle(active).outlineColor).to.equal(getComputedStyle(probe).outlineColor);
+    probe.remove();
+  } finally {
+    await setForcedColors('none');
+  }
+});

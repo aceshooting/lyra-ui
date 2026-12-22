@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { alignmentKeyword } from '../../../../test/computed-alignment.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { setColorScheme, setForcedColors } from '../../../../test/wtr-media.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -1328,5 +1329,73 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     } finally {
       popups[1]!.open = false;
     }
+  });
+
+  it('normalizes layout, forwards strings, preserves host launcher size, honours label, and supports mode-launcher="menu" and launcher-collapse="compact"', async () => {
+    setLyraStyle({ mode: 'dark', accent: 'sapphire' });
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="--lr-icon-button-size-scope: 40px">
+        <lr-style-panel
+          layout="launcher"
+          label="Theme controls"
+          axes="accent mode look"
+          without-language
+          without-reset
+          style="--lr-style-panel-launcher-justify: flex-end"
+        ></lr-style-panel>
+      </div>
+    `);
+    const panel = wrapper.querySelector<LyraStylePanel>('lr-style-panel')!;
+    await settled(panel);
+
+    const base = part<HTMLElement>(panel, 'base');
+    expect(alignmentKeyword(getComputedStyle(base).justifyContent)).to.equal('flex-end');
+    const triggers = [...base.querySelectorAll<HTMLElement>('lr-icon-button')];
+    expect(triggers.length).to.equal(3);
+    const designTrigger = panel.shadowRoot!.querySelector<HTMLElement>('lr-popover.design-popover > lr-icon-button')!;
+    expect(designTrigger.getAttribute('label')).to.equal('Theme controls');
+    expect(Math.round(triggers[0]!.getBoundingClientRect().width), 'preserves ancestor --lr-icon-button-size-scope').to.equal(40);
+    expect(panel.modeLauncher).to.equal('toggle');
+    expect(panel.launcherCollapse).to.equal('none');
+
+    // Explicit --lr-style-panel-launcher-size overrides the inherited scope size.
+    panel.style.setProperty('--lr-style-panel-launcher-size', '44px');
+    await settled(panel);
+    expect(Math.round(triggers[0]!.getBoundingClientRect().width)).to.equal(44);
+
+    // mode-launcher="menu" opens a mode popover where System can be selected even with axes="accent mode".
+    panel.axes = 'accent mode';
+    panel.modeLauncher = 'menu';
+    await settled(panel);
+    const modePopover = panel.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-popover.mode-popover')!;
+    expect(modePopover !== null).to.equal(true);
+    modePopover.open = true;
+    await settled(panel);
+    const modeControl = part<HTMLElement & { value: string }>(panel, 'mode');
+    modeControl.value = 'system';
+    modeControl.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'system' } }));
+    await settled(panel);
+    expect(getLyraStyle().mode).to.equal('system');
+    modePopover.open = false;
+
+    // launcher-collapse="compact" collapses all built-in appearance launchers into one design popover button.
+    panel.launcherCollapse = 'compact';
+    await settled(panel);
+    const compactTriggers = [...part<HTMLElement>(panel, 'base').querySelectorAll<HTMLElement>('lr-icon-button')];
+    expect(compactTriggers.length).to.equal(1);
+    expect(compactTriggers[0]!.getAttribute('label')).to.equal('Theme controls');
+
+    // Strings forward onto launcher popovers, and invalid/removed layout restores "panel".
+    panel.strings = { close: 'Dismiss theme' };
+    await settled(panel);
+    const designPopover = panel.shadowRoot!.querySelector<HTMLElement & { strings?: Record<string, unknown> }>('lr-popover.design-popover')!;
+    expect(designPopover.strings?.['close']).to.equal('Dismiss theme');
+
+    panel.removeAttribute('layout');
+    await settled(panel);
+    expect(panel.layout).to.equal('panel');
+    panel.setAttribute('layout', 'bogus');
+    await settled(panel);
+    expect(panel.layout).to.equal('panel');
   });
 });

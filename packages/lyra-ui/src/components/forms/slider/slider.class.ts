@@ -10,7 +10,6 @@ import { FormControlController, reflectFormName } from '../../../internal/form-c
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
-import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
@@ -24,13 +23,19 @@ import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
 import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import {
   finiteInterpolate,
   finiteNumber,
   finiteRange,
-  finiteRatio,
 } from '../../../internal/numbers.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
 import { styles } from './slider.styles.js';
@@ -44,8 +49,25 @@ import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
-import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
+import {
+  computeSliderMarkerPercents,
+  directionalSliderStep,
+  projectSliderMarkPositions,
+  readSliderFormDataStrings,
+  sliderAxisOffsetStyle,
+  sliderDomain,
+  sliderIndicatorStyle,
+  sliderPercentOf,
+  type SliderMarkPosition,
+} from './slider-marks.js';
+import {
+  renderSliderHandle,
+  renderSliderMarkers,
+  renderSliderMarks,
+  renderSliderReadout,
+  thinSliderMarkLabels,
+} from './slider-render.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart, LYRA_DEFAULT_sliderLabel } from '../../../internal/default-strings/forms.generated.js';
@@ -53,18 +75,6 @@ import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
-
-/** Upper bound on the number of `step` intervals `with-markers` will draw.
- *  A legitimate fractional step (`step="1e-7"` over `[0, 1]`) implies ten
- *  million ticks, which would be indistinguishable visually and would hang
- *  the page while it built the nodes — beyond this ceiling the tick grid is
- *  dropped entirely rather than half-drawn. */
-const MAX_MARKER_INTERVALS = 100;
-
-/** Upper bound on the `marks` entries read per render, so a sparse or hostile array cannot stall it. */
-const MAX_MARKS = 10_000;
-
-type MarkPosition = { percent: number; label: string | undefined };
 
 /** Blank `min-value`/`max-value` attributes keep the declared defaults, in the live property and
  *  in the captured reset default alike. */
@@ -283,6 +293,7 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  *   rather than `none`.
  * @cssprop [--lr-slider-value-color=var(--lr-color-text-quiet)] - Text color of the `value` readout.
  * @cssprop [--lr-slider-value-font-family=inherit] - Font family of the `value` readout.
+ * @cssprop [--lr-slider-value-white-space=normal] - White-space handling of the `value` readout (for example `nowrap` to keep formatted readouts on one line).
  * @cssprop [--lr-slider-thumb-hover-ring-color=var(--lr-color-brand-quiet)] - Thumb ring while
  * hovered.
  * @cssprop [--lr-slider-thumb-active-ring-color=var(--lr-slider-thumb-hover-ring-color)] - Thumb
@@ -363,9 +374,9 @@ export class LyraSlider extends LyraSliderBase {
     range: { type: Boolean, reflect: true, noAccessor: true },
     minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
     maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
-    size: { reflect: true },
   };
 
+  private _size: LyraSize = 'm';
   /**
    * Control size, on the library's shared ladder. Accepts both spellings of every tier —
    * `2xs`/`xs`/`s`/`m`/`l`/`xl` and Web Awesome's `small`/`medium`/`large` — so migrating either way
@@ -373,8 +384,19 @@ export class LyraSlider extends LyraSliderBase {
    * same `--lr-form-control-*` values `<lr-input>`/`<lr-select>`/`<lr-button>` use, so controls of
    * one `size` line up in a row. The handle's transparent drag area keeps its own 1.75rem/28px
    * floor at every tier, so a small slider is still a conformant pointer target.
+   * @default 'm'
    */
-  size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const previous = this._size;
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
 
   private internals: ElementInternals;
   private validityController: FormControlController;
@@ -676,13 +698,27 @@ export class LyraSlider extends LyraSliderBase {
    *  the focusable thumb is never nameless (the same pattern as `<lr-input>`/`<lr-textarea>`'s
    *  built-in generic labels). */
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
+   * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const previous = this._labelDisplay;
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    if (previous === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', previous);
+  }
+
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -690,8 +726,19 @@ export class LyraSlider extends LyraSliderBase {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * Horizontal sliders only: a vertical slider keeps the label above.
    * @attr label-placement
+   * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true, useDefault: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const previous = this._labelPlacement;
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
+  }
 
   /** Plain-text description of what the slider controls, rendered below the track and wired to
    *  every handle through `aria-describedby`. Use the `hint` slot instead for rich content. */
@@ -715,9 +762,21 @@ export class LyraSlider extends LyraSliderBase {
   /** Origin of the single-slider indicator. The fill spans between this value and `value`. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'indicator-offset' }) indicatorOffset?: number;
 
+  private _orientation: SliderOrientation = 'horizontal';
   /** Which axis carries the value. `'vertical'` also switches the primary keys to
-   *  ArrowUp/ArrowDown and exposes `aria-orientation="vertical"`. */
-  @property({ reflect: true, converter: SLIDER_ORIENTATION }) orientation: SliderOrientation = 'horizontal';
+   *  ArrowUp/ArrowDown and exposes `aria-orientation="vertical"`.
+   * @default 'horizontal' */
+  @property({ reflect: true, converter: SLIDER_ORIENTATION })
+  get orientation(): SliderOrientation {
+    return this._orientation;
+  }
+  set orientation(next: SliderOrientation) {
+    const previous = this._orientation;
+    const normalized = SLIDER_ORIENTATION.normalizeReflected(this, 'orientation', next);
+    if (previous === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', previous);
+  }
 
   /** Whether the value is displayed but not changeable. Unlike `disabled`, a read-only slider
    *  stays focusable and fully legible, and still submits its value.
@@ -758,9 +817,20 @@ export class LyraSlider extends LyraSliderBase {
   /** Whether to show a live value bubble beside each focused or dragged handle. */
   @property({ type: Boolean, attribute: 'with-tooltip' }) withTooltip = false;
 
-  /** Physical side of the handle on which the tooltip is placed. An unknown value means `top`. */
+  private _tooltipPlacement: SliderTooltipPlacement = 'top';
+  /** Physical side of the handle on which the tooltip is placed. An unknown value means `top`.
+   * @default 'top' */
   @property({ reflect: true, attribute: 'tooltip-placement', converter: SLIDER_TOOLTIP_PLACEMENT })
-  tooltipPlacement: SliderTooltipPlacement = 'top';
+  get tooltipPlacement(): SliderTooltipPlacement {
+    return this._tooltipPlacement;
+  }
+  set tooltipPlacement(next: SliderTooltipPlacement) {
+    const previous = this._tooltipPlacement;
+    const normalized = SLIDER_TOOLTIP_PLACEMENT.normalizeReflected(this, 'tooltip-placement', next);
+    if (previous === normalized) return;
+    this._tooltipPlacement = normalized;
+    this.requestUpdate('tooltipPlacement', previous);
+  }
 
   /** Gap between a handle and its tooltip, measured in CSS pixels. */
   @property({ converter: blankNumberConverter(8), attribute: 'tooltip-distance' }) tooltipDistance = 8;
@@ -1063,7 +1133,7 @@ export class LyraSlider extends LyraSliderBase {
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
-    const values = this.readFormDataStrings(state);
+    const values = readSliderFormDataStrings(this.ownerDocument.defaultView, state);
     if (values) {
       if (values.length >= 2) {
         this.minValue = finiteNumber(Number(values[0]), this._defaultMinValue);
@@ -1072,24 +1142,6 @@ export class LyraSlider extends LyraSliderBase {
       return;
     }
     this.value = typeof state === 'string' ? state : this._defaultValue;
-  }
-
-  /** Intrinsic owner-realm read: calling the native prototype performs the unspoofable brand
-   * check and ignores a hostile/shadowed instance `.values` method. */
-  private readFormDataStrings(value: unknown): string[] | null {
-    if (value === null || typeof value !== 'object') return null;
-    const FormDataCtor = this.ownerDocument.defaultView?.FormData;
-    if (!FormDataCtor) return null;
-    try {
-      const iterator = FormDataCtor.prototype.values.call(value as FormData);
-      const strings: string[] = [];
-      for (const entry of iterator) {
-        if (typeof entry === 'string') strings.push(entry);
-      }
-      return strings;
-    } catch {
-      return null;
-    }
   }
 
   private restoreLiveValueFromDefault(): void {
@@ -1188,18 +1240,9 @@ export class LyraSlider extends LyraSliderBase {
     this.assignValueFor(handle, this.directionalStep(this.valueForHandle(handle), count));
   }
 
-  /** Add a signed, non-zero number of steps without allowing IEEE-754 overflow to reverse
-   * direction when the downstream finite fallback runs. */
   private directionalStep(current: number, count: number): number {
     const { lo, hi } = this.domain();
-    const direction = Math.sign(count);
-    const span = hi - lo;
-    // A domain wider than Number.MAX_VALUE overflows `hi - lo`; scale each bound first instead.
-    const unstepped = Number.isFinite(span) ? span / 100 : hi / 100 - lo / 100;
-    const magnitude = (this.step > 0 ? this.step : unstepped) * Math.abs(count);
-    if (!Number.isFinite(magnitude)) return direction > 0 ? hi : lo;
-    const candidate = current + direction * magnitude;
-    return Number.isFinite(candidate) ? candidate : direction > 0 ? hi : lo;
+    return directionalSliderStep(current, count, this.step, lo, hi);
   }
 
   private firstThumb(): HTMLElement | null {
@@ -1268,10 +1311,8 @@ export class LyraSlider extends LyraSliderBase {
     this.updateValidity();
   }
 
-  private domain(): { lo: number; hi: number } {
-    const min = finiteNumber(this.min, 0);
-    const max = finiteNumber(this.max, 100);
-    return { lo: Math.min(min, max), hi: Math.max(min, max) };
+  private domain(): { readonly lo: number; readonly hi: number } {
+    return sliderDomain(this.min, this.max);
   }
 
   private defaultNumericValue(): number {
@@ -1280,8 +1321,7 @@ export class LyraSlider extends LyraSliderBase {
 
   private percentOf(value: number): number {
     const { lo, hi } = this.domain();
-    const safeValue = finiteRange(value, lo, lo, hi);
-    return finiteRatio(safeValue, lo, hi) * 100;
+    return sliderPercentOf(value, lo, hi);
   }
 
   private clampValue(raw: number): number {
@@ -1550,27 +1590,14 @@ export class LyraSlider extends LyraSliderBase {
 
   /** Position one absolutely-placed child along the current value axis. */
   private offsetStyle(percent: number): StyleInfo {
-    return this.orientation === 'vertical'
-      ? { 'inset-block-end': `${percent}%` }
-      : { 'inset-inline-start': `${percent}%` };
+    return sliderAxisOffsetStyle(percent, this.orientation === 'vertical');
   }
 
   /** Tick positions (as percentages) for `with-markers`, or an empty list when
    *  the grid is unstepped or too dense to draw. */
   private markerPercents(): number[] {
-    if (!this.withMarkers) return [];
-    const step = finiteRange(this.step, 0, 0);
-    if (step <= 0) return [];
     const { lo, hi } = this.domain();
-    if (!(hi > lo)) return [];
-    const span = hi - lo;
-    const finiteSpan = Number.isFinite(span);
-    // A domain wider than Number.MAX_VALUE overflows `hi - lo`; divide each bound by the step first.
-    const ratio = finiteSpan ? span / step : hi / step - lo / step;
-    const intervals = Math.floor(ratio + Number.EPSILON * Math.max(1, Math.abs(ratio)) * 4);
-    if (!Number.isFinite(intervals) || intervals < 1 || intervals > MAX_MARKER_INTERVALS) return [];
-    return Array.from({ length: intervals + 1 }, (_unused, index) =>
-      finiteSpan ? finiteRatio(lo + index * step, lo, hi) * 100 : Math.min(100, (index / ratio) * 100));
+    return computeSliderMarkerPercents(this.withMarkers, this.step, lo, hi);
   }
 
   /** Last projection, keyed by the `marks` array identity and the domain it was projected onto. */
@@ -1578,37 +1605,19 @@ export class LyraSlider extends LyraSliderBase {
     marks: unknown;
     lo: number;
     hi: number;
-    positions: readonly MarkPosition[];
+    positions: readonly SliderMarkPosition[];
   };
 
-  /** In-domain `marks`, as sorted axis percentages with a usable label. Entries and their fields
-   *  are read as own data, so a revoked proxy or a throwing accessor drops out instead of failing
-   *  the render. The projection is reused until `marks` is replaced or the domain changes, so a
-   *  drag or key step never re-reads them. */
-  private markPositions(): readonly MarkPosition[] {
+  /** In-domain `marks`, as sorted axis percentages with a usable label. */
+  private markPositions(): readonly SliderMarkPosition[] {
     const { lo, hi } = this.domain();
     const cached = this.markPositionsCache;
     if (cached && cached.marks === this.marks && Object.is(cached.lo, lo) && Object.is(cached.hi, hi)) {
       return cached.positions;
     }
-    const positions = this.projectMarkPositions(lo, hi);
+    const positions = projectSliderMarkPositions(this.marks, lo, hi);
     this.markPositionsCache = { marks: this.marks, lo, hi, positions };
     return positions;
-  }
-
-  private projectMarkPositions(lo: number, hi: number): readonly MarkPosition[] {
-    if (!(hi > lo)) return [];
-    const positions = projectFrozenRows<MarkPosition>(this.marks, (mark) => {
-      if (mark === null || typeof mark !== 'object') return undefined;
-      const value = readOwnDataValue(mark, 'value');
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < lo || value > hi) return undefined;
-      const label = readOwnDataValue(mark, 'label');
-      return {
-        percent: finiteRatio(value, lo, hi) * 100,
-        label: typeof label === 'string' && label.trim() !== '' ? label : undefined,
-      };
-    }, MAX_MARKS, []);
-    return Object.freeze([...positions].sort((a, b) => a.percent - b.percent));
   }
 
   private syncMarkLabels(): void {
@@ -1628,30 +1637,9 @@ export class LyraSlider extends LyraSliderBase {
     this.thinMarkLabels();
   }
 
-  /** Reserves the horizontal domain endpoints when they fit, then thins using the fitted boxes. */
   private thinMarkLabels(): void {
-    const container = this.observedMarks;
-    if (!container) return;
-    const vertical = this.orientation === 'vertical';
-    const style = container.ownerDocument.defaultView?.getComputedStyle(container);
-    const gap = finiteNumber(parseFloat(style?.columnGap ?? ''), 0);
-    const rtl = style?.direction === 'rtl';
-    const boxes = this.observedMarkLabels.map((label) => {
-      const rect = label.getBoundingClientRect();
-      if (vertical) return { label, start: -rect.bottom, end: -rect.top };
-      return rtl ? { label, start: -rect.right, end: -rect.left } : { label, start: rect.left, end: rect.right };
-    });
-    const first = vertical ? undefined : boxes.find(({ label }) => label.getAttribute('data-mark-endpoint') === 'start');
-    const end = vertical ? undefined : boxes.find(({ label }) => label.getAttribute('data-mark-endpoint') === 'end');
-    let edge = first?.end ?? Number.NEGATIVE_INFINITY;
-    const last = end && end.start >= edge + gap ? end : undefined;
-    boxes.sort((a, b) => a.start - b.start);
-    for (const box of boxes) {
-      const reserved = box === first || box === last;
-      const hidden = !reserved && (box.start < edge + gap || (last !== undefined && box.end + gap > last.start));
-      box.label.part.toggle('mark-label-thinned', hidden);
-      if (!hidden && !reserved) edge = box.end;
-    }
+    if (!this.observedMarks) return;
+    thinSliderMarkLabels(this.observedMarks, this.observedMarkLabels, this.orientation === 'vertical');
   }
 
   private renderHandle(
@@ -1663,7 +1651,6 @@ export class LyraSlider extends LyraSliderBase {
     const value = this.valueForHandle(handle);
     const bounds = this.reachableBounds();
     const percent = this.percentOf(value);
-    // Normalize direct property writes that bypass the converter before binding aria-orientation.
     const ariaOrientation = SLIDER_ORIENTATION.normalize(this.orientation);
     const numeric = this.formatValue(value);
     const valueText = this.valueFormatter
@@ -1671,7 +1658,6 @@ export class LyraSlider extends LyraSliderBase {
       : this.tooltipFormatter
         ? callerFormattedOptionalText(this.tooltipFormatter, [value], () => numeric)
         : numeric;
-    const partName = { value: 'thumb', min: 'thumb thumb-min', max: 'thumb thumb-max' }[handle];
     const handleLabel = {
       value: this.resolvedLabel(),
       min: this.localize('rangeStart'),
@@ -1680,49 +1666,35 @@ export class LyraSlider extends LyraSliderBase {
     const tooltipShown =
       this.focusedHandle === handle ||
       Array.from(this.drags.values()).some((drag) => drag.handle === handle);
-    const tooltipPart = tooltipShown
-      ? 'tooltip tooltip__tooltip tooltip-visible'
-      : 'tooltip tooltip__tooltip';
-    // Direct property writes bypass the converters, so an unknown value is normalized here too.
     const tooltip = SLIDER_TOOLTIP.normalize(this.tooltip);
-    const showTooltip = this.withTooltip || tooltip !== 'none';
-    const placement = tooltip === 'none' ? SLIDER_TOOLTIP_PLACEMENT.normalize(this.tooltipPlacement) : tooltip;
-    const tooltipStyle: StyleInfo = {
-      ...this.offsetStyle(percent),
-      '--lr-slider-tooltip-distance': `${finiteRange(this.tooltipDistance, 8, 0)}`,
-    };
-    return html`<div
-        part=${partName}
-        role="slider"
-        tabindex=${this.effectiveDisabled ? '-1' : '0'}
-        aria-orientation=${ariaOrientation}
-        aria-valuemin=${bounds.min}
-        aria-valuemax=${bounds.max}
-        aria-valuenow=${value}
-        aria-valuetext=${valueText ?? nothing}
-        aria-label=${labelledBy && handle === 'value' ? nothing : handleLabel}
-        aria-labelledby=${labelledBy && handle === 'value' ? labelledBy : nothing}
-        aria-describedby=${describedBy ?? nothing}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-invalid=${invalid ? 'true' : 'false'}
-        style=${styleMap(this.offsetStyle(percent))}
-        @pointerdown=${(e: PointerEvent) => this.onPointerDown(handle, e)}
-        @keydown=${(e: KeyboardEvent) => this.onKeyDown(handle, e)}
-        @keyup=${this.onKeyUp}
-        @focus=${(event: FocusEvent) => this.onHandleFocus(handle, event)}
-        @blur=${(event: FocusEvent) => this.onHandleBlur(handle, event)}
-      ></div
-      >${showTooltip
-        ? html`<span
-            part=${tooltipPart}
-            data-placement=${placement}
-            aria-hidden="true"
-            style=${styleMap(tooltipStyle)}
-          ><span part="tooltip__content tooltip__body">${valueText ?? numeric}</span
-            ><span part="tooltip__arrow"></span
-          ></span>`
-        : nothing}`;
+    return renderSliderHandle({
+      handle,
+      ariaOrientation,
+      min: bounds.min,
+      max: bounds.max,
+      value,
+      valueText: valueText ?? undefined,
+      numericText: numeric,
+      ariaLabel: labelledBy && handle === 'value' ? nothing : handleLabel,
+      ariaLabelledBy: labelledBy && handle === 'value' ? labelledBy : nothing,
+      ariaDescribedBy: describedBy,
+      disabled: this.effectiveDisabled,
+      readonly: this.readonly,
+      invalid,
+      offsetStyle: this.offsetStyle(percent),
+      showTooltip: this.withTooltip || tooltip !== 'none',
+      tooltipShown,
+      tooltipPlacement: tooltip === 'none' ? SLIDER_TOOLTIP_PLACEMENT.normalize(this.tooltipPlacement) : tooltip,
+      tooltipStyle: {
+        ...this.offsetStyle(percent),
+        '--lr-slider-tooltip-distance': `${finiteRange(this.tooltipDistance, 8, 0)}`,
+      },
+      onPointerDown: (e: PointerEvent) => this.onPointerDown(handle, e),
+      onKeyDown: (e: KeyboardEvent) => this.onKeyDown(handle, e),
+      onKeyUp: this.onKeyUp,
+      onFocus: (event: FocusEvent) => this.onHandleFocus(handle, event),
+      onBlur: (event: FocusEvent) => this.onHandleBlur(handle, event),
+    });
   }
 
   override render(): TemplateResult {
@@ -1731,14 +1703,15 @@ export class LyraSlider extends LyraSliderBase {
       presence: this.slotPresence, idPrefix: 'slider', hint: this.hint,
       errorText: this.errorText, withHint: this.withHint, helpText: this.helpText,
     });
-    const hasLabel = this.withLabel || this.hasLabelSlot || normalizeLabel(this.label) !== undefined;
+    const hasNamedLabel = this.hasLabelSlot || normalizeLabel(this.label) !== undefined;
+    const hasLabel = this.withLabel || hasNamedLabel;
     const hasReference = this.hasReferenceSlot;
     const describedBy = supporting.describedBy;
     // Disabled and readonly sliders retain custom errors
     // but suppress the invalid states and aria-invalid.
     const invalid = supporting.hasError ||
       (!this.barredFromValidation && this._hasInteracted && !this.internals.validity.valid);
-    const labelledBy = hasLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;
+    const labelledBy = hasNamedLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;
     const valuePercent = this.percentOf(this.value);
     const offsetPercent = this.percentOf(
       this.indicatorOffset === undefined
@@ -1751,10 +1724,7 @@ export class LyraSlider extends LyraSliderBase {
     const endPercent = this.range
       ? this.percentOf(this.maxValue)
       : Math.max(valuePercent, offsetPercent);
-    const span = Math.max(0, endPercent - startPercent);
-    const indicatorStyle: StyleInfo = vertical
-      ? { 'inset-block-end': `${startPercent}%`, 'block-size': `${span}%` }
-      : { 'inset-inline-start': `${startPercent}%`, 'inline-size': `${span}%` };
+    const indicatorStyle = sliderIndicatorStyle(startPercent, endPercent, vertical);
     const markers = this.markerPercents();
     const marks = this.markPositions();
     const markLabels = marks.some((mark) => mark.label !== undefined);
@@ -1762,11 +1732,7 @@ export class LyraSlider extends LyraSliderBase {
       <div id=${LABEL_ID} part="label form-control-label" ?hidden=${!hasLabel}
         >${this.label}<slot name="label"></slot
       ></div>`;
-    const value = this.withValue
-      ? html`<span part="value" aria-hidden="true"
-          >${this.readoutText().map((text, i) => html`${i > 0 ? '–' : nothing}<span data-readout-end>${text}</span>`)}</span
-        >`
-      : nothing;
+    const value = this.withValue ? renderSliderReadout(this.readoutText()) : nothing;
     const labelValue = this.withValue && this.valuePlacement === 'label';
     return html`
       ${labelValue ? html`<div part="label-row">${label}${value}</div>` : label}
@@ -1783,22 +1749,7 @@ export class LyraSlider extends LyraSliderBase {
         ><div class="track-axis"
           ><div part="track"></div
           ><div part="indicator" style=${styleMap(indicatorStyle)}></div
-          >${markers.length > 0
-            ? html`<div part="markers" aria-hidden="true"
-                >${markers.map(
-                  (percent) => html`<span part="marker" style=${styleMap(this.offsetStyle(percent))}></span>`,
-                )}</div
-              >`
-            : nothing}${marks.length > 0
-            ? html`<div part="marks" aria-hidden="true"
-                >${guard([marks, vertical], () => marks.map(
-                  ({ percent, label }) => html`<span part="mark" style=${styleMap(this.offsetStyle(percent))}></span>${label === undefined
-                    ? nothing
-                    : html`<span part="mark-label" data-mark-endpoint=${percent === 0 ? 'start' : percent === 100 ? 'end' : nothing}
-                        style=${styleMap({ ...this.offsetStyle(percent), '--_lr-slider-mark-ratio': percent / 100 })}>${label}</span>`}`,
-                ))}</div
-              >`
-            : nothing}${this.range
+          >${renderSliderMarkers(markers, vertical)}${renderSliderMarks(marks, vertical)}${this.range
             ? html`${this.renderHandle('min', describedBy, undefined, invalid)}${this.renderHandle(
                 'max',
                 describedBy,

@@ -2,7 +2,12 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
@@ -152,13 +157,23 @@ export class LyraSourceCard extends LyraSourceCardBase {
   /** Optional URL, echoed back (unopened) in `lr-open`'s detail. */
   @property() href?: string;
 
+  private _size: LyraSize = 'm';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and row gap, for the dense citation lists these cards usually render in. `m` (the default) and
    * larger keep the full card padding. Purely a density knob: the border and background stay, so
    * use `frame="plain"` to drop the chrome entirely.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   /** Turns off this card's OWN controls: the `title` button and the "Show more"/"Show less"
    *  `toggle` both render `disabled`, so neither one can emit `lr-open` or `lr-toggle` and neither
@@ -183,13 +198,23 @@ export class LyraSourceCard extends LyraSourceCardBase {
   @property({ attribute: 'aria-pressed' }) private triggerPressed: string | null = null;
   @property({ attribute: 'aria-current' }) private triggerCurrent: string | null = null;
 
+  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, padded box. `'plain'` removes the border, background, padding and corner
    *  radius, so a card inside a `<lr-source-list>` (or any container already drawing its own
    *  border/dividers) doesn't double the frame. `plain` wins over the dense `size` tier when both
    *  are set (nothing left to tighten); the title and toggle keep their brand color and hover
-   *  underline, which never depended on the card chrome. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  underline, which never depended on the card chrome.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
 
   // A `[part]` always contains a literal
   // `<slot>` child regardless of assigned content, so CSS `:empty` never

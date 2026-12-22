@@ -3,6 +3,12 @@ export type {} from '../push-to-talk/push-to-talk.class.js';
 export type {} from '../transcript-feed/transcript-feed.class.js';
 export type {} from '../../overlays/badge/badge.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -14,7 +20,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import type { LyraTranscriptFeed, LyraTranscriptEntry } from '../transcript-feed/transcript-feed.class.js';
 import type { AudioVisualizerState } from '../audio-visualizer/audio-visualizer.class.js';
-import type { LyraPushToTalk, LyraPushToTalkEventMap } from '../push-to-talk/push-to-talk.class.js';
+import type { LyraPushToTalk, LyraPushToTalkEventMap, PushToTalkAudioConstraints, PushToTalkMode } from '../push-to-talk/push-to-talk.class.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import { styles } from './realtime-session.styles.js';
 import { activeFocusFromHost, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -44,6 +50,122 @@ const STATE_VARIANT: Record<RealtimeConnectionState, BadgeVariant> = {
   reconnecting: 'warning',
   error: 'danger',
 };
+
+interface ProjectedCaptureOptions {
+  readonly mode: PushToTalkMode;
+  readonly deviceId: string;
+  readonly mimeType: string;
+  readonly timesliceMs: number;
+  readonly streamOnly: boolean;
+  readonly levelEvents: boolean;
+  readonly maxDurationMs: number;
+  readonly withoutTimer: boolean;
+  readonly audioConstraints: PushToTalkAudioConstraints | undefined;
+}
+
+interface ProjectedTranscriptOptions {
+  readonly follow: boolean;
+  readonly withTimestamps: boolean;
+  readonly formatTimestamp: LyraTranscriptFeed['formatTimestamp'];
+  readonly maxRenderedEntries: number;
+}
+
+const DEFAULT_CAPTURE_OPTIONS: ProjectedCaptureOptions = Object.freeze({
+  mode: 'hold',
+  deviceId: '',
+  mimeType: '',
+  timesliceMs: 0,
+  streamOnly: false,
+  levelEvents: true,
+  maxDurationMs: 0,
+  withoutTimer: false,
+  audioConstraints: undefined,
+});
+
+const DEFAULT_TRANSCRIPT_OPTIONS: ProjectedTranscriptOptions = Object.freeze({
+  follow: true,
+  withTimestamps: false,
+  formatTimestamp: undefined,
+  maxRenderedEntries: 500,
+});
+
+function readOwnOption(source: Record<string, unknown>, key: string): unknown {
+  const descriptor = getOwnDataDescriptor(source, key);
+  if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) {
+    return undefined;
+  }
+  return descriptor.value;
+}
+
+function projectAudioConstraints(raw: unknown): PushToTalkAudioConstraints | undefined {
+  if (!isSafeNonArrayObject(raw)) return undefined;
+  let keys: (string | symbol)[];
+  try {
+    keys = Reflect.ownKeys(raw);
+  } catch {
+    return undefined;
+  }
+  const result: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (typeof key !== 'string' || key === 'deviceId' || key === '__proto__') continue;
+    const descriptor = getOwnDataDescriptor(raw, key);
+    if (
+      descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !descriptor.enumerable
+    ) {
+      continue;
+    }
+    Object.defineProperty(result, key, {
+      value: descriptor.value,
+      enumerable: true,
+      writable: false,
+      configurable: false,
+    });
+  }
+  return Object.freeze(result) as PushToTalkAudioConstraints;
+}
+
+function projectCaptureOptions(raw: unknown): ProjectedCaptureOptions {
+  if (!isSafeNonArrayObject(raw)) return DEFAULT_CAPTURE_OPTIONS;
+  const mode = readOwnOption(raw, 'mode');
+  const deviceId = readOwnOption(raw, 'deviceId');
+  const mimeType = readOwnOption(raw, 'mimeType');
+  const timesliceMs = readOwnOption(raw, 'timesliceMs');
+  const streamOnly = readOwnOption(raw, 'streamOnly');
+  const levelEvents = readOwnOption(raw, 'levelEvents');
+  const maxDurationMs = readOwnOption(raw, 'maxDurationMs');
+  const withoutTimer = readOwnOption(raw, 'withoutTimer');
+  const audioConstraints = projectAudioConstraints(readOwnOption(raw, 'audioConstraints'));
+  return Object.freeze({
+    mode: mode === 'hold' || mode === 'toggle' ? mode : 'hold',
+    deviceId: typeof deviceId === 'string' ? deviceId : '',
+    mimeType: typeof mimeType === 'string' ? mimeType : '',
+    timesliceMs: typeof timesliceMs === 'number' ? timesliceMs : 0,
+    streamOnly: typeof streamOnly === 'boolean' ? streamOnly : false,
+    levelEvents: typeof levelEvents === 'boolean' ? levelEvents : true,
+    maxDurationMs: typeof maxDurationMs === 'number' ? maxDurationMs : 0,
+    withoutTimer: typeof withoutTimer === 'boolean' ? withoutTimer : false,
+    audioConstraints,
+  });
+}
+
+function projectTranscriptOptions(raw: unknown): ProjectedTranscriptOptions {
+  if (!isSafeNonArrayObject(raw)) return DEFAULT_TRANSCRIPT_OPTIONS;
+  const follow = readOwnOption(raw, 'follow');
+  const withTimestamps = readOwnOption(raw, 'withTimestamps');
+  const formatTimestamp = readOwnOption(raw, 'formatTimestamp');
+  const maxRenderedEntries = readOwnOption(raw, 'maxRenderedEntries');
+  return Object.freeze({
+    follow: typeof follow === 'boolean' ? follow : true,
+    withTimestamps: typeof withTimestamps === 'boolean' ? withTimestamps : false,
+    formatTimestamp:
+      typeof formatTimestamp === 'function'
+        ? (formatTimestamp as LyraTranscriptFeed['formatTimestamp'])
+        : undefined,
+    maxRenderedEntries: typeof maxRenderedEntries === 'number' ? maxRenderedEntries : 500,
+  });
+}
 
 /**
  * `<lr-realtime-session>` — a provider-neutral voice-session shell composing connection status,
@@ -314,12 +436,35 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     }
   }
 
+  private captureOptionsMemo?: { readonly source: unknown; readonly value: ProjectedCaptureOptions };
+  private transcriptOptionsMemo?: { readonly source: unknown; readonly value: ProjectedTranscriptOptions };
+
+  private get projectedCaptureOptions(): ProjectedCaptureOptions {
+    const source = this.captureOptions;
+    const memo = this.captureOptionsMemo;
+    if (memo && Object.is(memo.source, source)) return memo.value;
+    const value = projectCaptureOptions(source);
+    this.captureOptionsMemo = { source, value };
+    return value;
+  }
+
+  private get projectedTranscriptOptions(): ProjectedTranscriptOptions {
+    const source = this.transcriptOptions;
+    const memo = this.transcriptOptionsMemo;
+    if (memo && Object.is(memo.source, source)) return memo.value;
+    const value = projectTranscriptOptions(source);
+    this.transcriptOptionsMemo = { source, value };
+    return value;
+  }
+
   override render(): TemplateResult {
     const hostLabel = this.getAttribute('aria-label');
     const label = hostLabel === '' ? '' : normalizeLabel(hostLabel) ??
       (this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('realtimeSessionLabel'));
     const active = this.state === 'connected';
     const safeLevel = this.level == null ? null : finiteRange(this.level, 0, 0, 1);
+    const capture = this.projectedCaptureOptions;
+    const transcript = this.projectedTranscriptOptions;
     return html`
       <section
         ${ref(this.labelRegion)} part="base"
@@ -366,23 +511,23 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
           part="capture"
           ?hidden=${this.withoutCapture}
           .disabled=${this.disabled || !active || this.muted || this.withoutCapture}
-          .mode=${this.captureOptions?.mode ?? 'hold'}
-          .deviceId=${this.captureOptions?.deviceId ?? ''}
-          .mimeType=${this.captureOptions?.mimeType ?? ''}
-          .timesliceMs=${this.captureOptions?.timesliceMs ?? 0}
-          .streamOnly=${this.captureOptions?.streamOnly ?? false}
-          .levelEvents=${this.captureOptions?.levelEvents ?? true}
-          .maxDurationMs=${this.captureOptions?.maxDurationMs ?? 0}
-          .withoutTimer=${this.captureOptions?.withoutTimer ?? false}
-          .audioConstraints=${this.captureOptions?.audioConstraints}
+          .mode=${capture.mode}
+          .deviceId=${capture.deviceId}
+          .mimeType=${capture.mimeType}
+          .timesliceMs=${capture.timesliceMs}
+          .streamOnly=${capture.streamOnly}
+          .levelEvents=${capture.levelEvents}
+          .maxDurationMs=${capture.maxDurationMs}
+          .withoutTimer=${capture.withoutTimer}
+          .audioConstraints=${capture.audioConstraints}
         ></lr-push-to-talk>
         ${this.inputNotice ? html`<p part="input-limit" role="note">${this.inputNotice}</p>` : nothing}
         <lr-transcript-feed .strings=${this.strings}
           part="transcript"
-          .follow=${this.transcriptOptions?.follow ?? true}
-          .withTimestamps=${this.transcriptOptions?.withTimestamps ?? false}
-          .formatTimestamp=${this.transcriptOptions?.formatTimestamp}
-          .maxRenderedEntries=${this.transcriptOptions?.maxRenderedEntries ?? 500}
+          .follow=${transcript.follow}
+          .withTimestamps=${transcript.withTimestamps}
+          .formatTimestamp=${transcript.formatTimestamp}
+          .maxRenderedEntries=${transcript.maxRenderedEntries}
           .sessionId=${this.sessionId}
           .entries=${this.entries}
           @lr-follow-change=${stopChildEvent}

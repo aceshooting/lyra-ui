@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Apri calendario',
-  item: 'elemento',
   comboboxLoadError: 'Impossibile caricare le opzioni.',
   comboboxRichContentUnavailable: 'Il contenuto formattato delle opzioni non è disponibile. Vengono mostrate etichette semplici.',
   comboboxSelectedOverflow: '+{n} altri',
@@ -33,7 +32,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Testo',
   comboboxOverflow: '+{n} altri — perfeziona la ricerca',
   comboboxRequired: 'Seleziona un’opzione.',
-  comboboxCreate: 'Crea {value}',
   comboboxLabel: 'Combobox',
   previousMonth: 'Mese precedente',
   nextMonth: 'Mese successivo',
@@ -72,7 +70,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Valore minimo: {min}.',
   inputMaximum: 'Valore massimo: {max}.',
   inputStepMismatch: 'Incremento: {step}.',
-  inputPatternMismatch: 'Usa il formato richiesto.',
   inputPatternHint: 'Usa il formato richiesto: {title}',
   showPassword: 'Mostra password',
   hidePassword: 'Nascondi password',

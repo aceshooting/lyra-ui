@@ -43,7 +43,9 @@ export const styles = css`
 
   .point-hit {
     fill: none;
-    stroke: transparent;
+    /* WebKit excludes fully transparent and zero-length SVG strokes from native pointer hit-testing. */
+    stroke: var(--lr-color-text);
+    stroke-opacity: 0.001;
     stroke-width: var(--lr-size-24px);
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
@@ -100,16 +102,17 @@ export const styles = css`
     ${iconHitTarget}
   }
   .bin-region { fill: var(--lr-color-brand); }
-  /* Round caps keep a zero-length hit line (a bin collapsed on both axes) clickable, and a
+  /* Round caps and a non-zero span keep a collapsed bin clickable across engines, and a
      non-scaling stroke keeps the target at the full CSS size however far the plot is scaled down. */
   .bin-hit {
-    stroke: transparent;
+    stroke: var(--lr-color-text);
+    stroke-opacity: 0.001;
     stroke-width: var(--lr-icon-button-size);
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
     pointer-events: stroke;
   }
-  .bin-axis { stroke: var(--lr-color-brand); stroke-width: var(--lr-border-width-medium); }
+  .bin-axis { stroke: var(--lr-color-brand); stroke-opacity: 1; stroke-width: var(--lr-border-width-medium); }
   [part='bin']:hover .bin-axis,
   [part='bin']:focus-visible .bin-axis { stroke: var(--lr-color-text); stroke-width: var(--lr-border-width-thick); }
   [part='bin']:hover .bin-region,

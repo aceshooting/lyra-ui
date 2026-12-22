@@ -110,4 +110,26 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
   }
+  @media (forced-colors: active) {
+    [part~='chip']:where(:not(:disabled)):hover {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part~='chip']:where(:not(:disabled)):active {
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part~='chip']:where(:not(:disabled)):is(:hover, :active) [part='chip-detail'] {
+      color: inherit;
+    }
+    [part~='chip']:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    [part~='chip']:disabled [part='chip-detail'] {
+      color: GrayText;
+    }
+  }
 `;

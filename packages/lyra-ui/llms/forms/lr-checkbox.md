@@ -134,7 +134,8 @@ corresponding brand/brand-quiet/danger token. While checked or indeterminate, an
 `[part='box']`'s corner radius without a `::part(box)` rule.
 `--lr-checkbox-label-font-size` (default `var(--lr-font-size-md-sm)`) and
 `--lr-checkbox-label-color` (default `var(--lr-color-text)`) set `[part='label']`'s text size and
-colour without a `::part(label)` rule; `lr-radio` and `lr-switch` take the same pair
+colour without a `::part(label)` rule; `--lr-checkbox-row-min-block-size` (default `0`) sets the
+minimum block size of `[part='row']`; `lr-radio` and `lr-switch` take the same pair
 (`--lr-radio-label-*`, `--lr-switch-label-*`). Use these hooks rather than a shared output such as
 `--lr-color-text` on the host: a shared output retints every surface inside the control that reads
 it and is re-derived at each theme scope, so the component hook (or a `--lr-theme-*` input on a

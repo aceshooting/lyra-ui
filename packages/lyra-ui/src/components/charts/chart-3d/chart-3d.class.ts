@@ -19,7 +19,7 @@ import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import {
   LARGE_DATA_PAGE_SIZE,
   largeDataPage,
@@ -176,7 +176,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, specialistTokens, styles];
+  static override styles = [LyraElement.styles, chartTokens, styles];
 
   readonly #announcements = new AnnouncementSinkController(this);
   #updatingRenderer = false;

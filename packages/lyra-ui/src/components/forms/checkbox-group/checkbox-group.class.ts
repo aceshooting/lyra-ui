@@ -1,4 +1,5 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { projectStringList } from '../../../internal/data-descriptors.js';
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -23,7 +24,13 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './checkbox-group.styles.js';
 import type { LyraCheckbox } from '../checkbox/checkbox.class.js';
@@ -241,7 +248,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   @property() label = '';
   /** Visually hide the group label while preserving its accessible name. */
-  @property({ attribute: 'label-display', reflect: true, useDefault: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -251,7 +259,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    * `aria-labelledby` replaces the legend (the accessible name is unchanged).
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true, useDefault: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Supporting text used when the hint property is empty. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -349,9 +358,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     // below: the guard tracks that a write happened, not that a value differs. See
     // {@link toggleGuard}.
     markVetoGuardWrite(this.toggleGuard);
-    const requested = isRuntimeArray(next)
-      ? next.filter((entry): entry is string => typeof entry === 'string')
-      : [];
+    const projected = projectStringList(next, PUBLIC_COLLECTION_ENTRY_LIMIT);
+    const requested = projected ? [...projected] : [];
     // Children may not have upgraded yet -- a template binding runs before slotted content is
     // assigned. Defer exactly like a form restore does, and let the slotchange pass apply it.
     if (this.boxes.length === 0) {

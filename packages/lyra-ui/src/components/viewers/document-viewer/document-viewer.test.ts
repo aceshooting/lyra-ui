@@ -1815,3 +1815,114 @@ it('delegates repeated anchor jumps only to a capable open renderer', async () =
   expect(renderer.requests).to.deep.equal(['found', 'missing']);
   expect(results).to.deep.equal([true, false, false]);
 });
+
+it('forwards and dynamically synchronizes strings and links onto registered renderers', async () => {
+  await import('../../lr-html-viewer.js');
+  const originalFetch = window.fetch;
+  window.fetch = (() => Promise.resolve(new Response('<p><a href="https://example.org/guide">Guide</a></p>'))) as typeof fetch;
+  try {
+    const registry = new Map([
+      ['text/html', {
+        render: (file: LyraDocumentFile) => html`<lr-html-viewer src=${file.src} name=${file.name}></lr-html-viewer>`,
+      }],
+    ]);
+    const el = await fixture<LyraDocumentViewer>(html`
+      <lr-document-viewer
+        inline
+        links="event"
+        name="guide.html"
+        mime-type="text/html"
+        src="https://example.test/guide.html"
+        .registry=${registry}
+        .strings=${{ loadingDocument: 'Chargement…', htmlViewerLabel: 'Aperçu HTML' }}
+      ></lr-document-viewer>
+    `);
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-html-viewer')?.shadowRoot?.querySelector('a') !== null);
+    const child = el.shadowRoot!.querySelector('lr-html-viewer') as HTMLElement & {
+      strings?: Record<string, string>;
+      links?: string;
+    };
+    expect(child.strings?.['htmlViewerLabel']).to.equal('Aperçu HTML');
+    expect(child.links).to.equal('event');
+
+    el.strings = { htmlViewerLabel: 'Vorschau' };
+    await el.updateComplete;
+    expect(child.strings?.['htmlViewerLabel']).to.equal('Vorschau');
+
+    const activated: string[] = [];
+    el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
+    child.shadowRoot!.querySelector<HTMLAnchorElement>('a')!.click();
+    expect(activated).to.deep.equal(['https://example.org/guide']);
+  } finally {
+    window.fetch = originalFetch;
+  }
+});
+
+it('intercepts raw external anchor activations in custom renderers through cancelable lr-link-activate while sparing download and fragment links', async () => {
+  const registry = new Map([
+    ['text/x-links', {
+      render: () => html`
+        <div>
+          <a id="ext" href="https://example.org/out">Out</a>
+          <a id="frag" href="#section-1">Frag</a>
+          <a id="dl" href="https://example.org/file.txt" download="file.txt">Download</a>
+        </div>
+      `,
+    }],
+  ]);
+  const el = await fixture<LyraDocumentViewer>(html`
+    <lr-document-viewer
+      inline
+      name="links.txt"
+      mime-type="text/x-links"
+      src="https://example.test/links.txt"
+      .registry=${registry}
+    ></lr-document-viewer>
+  `);
+  await waitUntil(() => el.shadowRoot!.querySelector('#ext') !== null);
+  const activated: string[] = [];
+  el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
+
+  const ext = el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext')!;
+  const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  ext.dispatchEvent(clickEvent);
+  expect(clickEvent.defaultPrevented).to.equal(true);
+  ext.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+  const frag = el.shadowRoot!.querySelector<HTMLAnchorElement>('#frag')!;
+  const fragClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  frag.addEventListener('click', (e) => e.preventDefault());
+  frag.dispatchEvent(fragClick);
+
+  const dl = el.shadowRoot!.querySelector<HTMLAnchorElement>('#dl')!;
+  const dlClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  dl.addEventListener('click', (e) => e.preventDefault());
+  dl.dispatchEvent(dlClick);
+
+  expect(activated).to.deep.equal(['https://example.org/out', 'https://example.org/out']);
+});
+
+it('keeps the shell as the sole download action when hosting lr-model-viewer and honors suppress-download', async () => {
+  const { modelDocumentRenderer } = await import('../model-viewer/model-viewer-document.js');
+  await import('../../lr-model-viewer.js');
+  const registry = new Map([['model/gltf-binary', modelDocumentRenderer]]);
+  const el = await fixture<LyraDocumentViewer>(html`
+    <lr-document-viewer
+      inline
+      name="valve.glb"
+      mime-type="model/gltf-binary"
+      src="/models/valve.unknown"
+      .registry=${registry}
+    ></lr-document-viewer>
+  `);
+  await waitUntil(() => el.shadowRoot!.querySelector('lr-model-viewer') !== null);
+  const model = el.shadowRoot!.querySelector('lr-model-viewer')!;
+  await (model as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(1);
+  expect(model.shadowRoot!.querySelectorAll('[part="download"]').length).to.equal(0);
+
+  el.suppressDownload = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(0);
+  expect(model.shadowRoot!.querySelectorAll('[part="download"]').length).to.equal(0);
+});

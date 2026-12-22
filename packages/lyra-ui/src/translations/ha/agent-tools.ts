@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Manhaja mai hulɗa',
   mcpAppUnavailable: 'Ba a iya loda wannan manhaja mai hulɗa ba.',
   mcpAppLoading: 'Ana loda manhaja mai hulɗa…',
-  taskListLabel: 'Ayyuka',
   taskListCompletedOfTotal: 'An kammala {completed} cikin {total}',
   taskListStepStartedAnnounce: 'Mataki ya fara: {label}',
   taskListStepCompletedAnnounce: 'An kammala mataki: {label}',

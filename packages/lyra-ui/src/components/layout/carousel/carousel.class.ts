@@ -36,7 +36,7 @@ import { tag } from '../../../internal/prefix.js';
 import { styles } from './carousel.styles.js';
 import { appendLoopClones, loopCloneFor } from './carousel-loop.js';
 import type { LyraCarouselItem } from './carousel-item.class.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_carousel, LYRA_DEFAULT_carouselGoTo, LYRA_DEFAULT_carouselIndicators, LYRA_DEFAULT_carouselLabel, LYRA_DEFAULT_carouselPauseRotation, LYRA_DEFAULT_carouselResumeRotation, LYRA_DEFAULT_carouselSlide, LYRA_DEFAULT_carouselSlideAnnouncement, LYRA_DEFAULT_carouselSlideAnnouncementSeparator, LYRA_DEFAULT_carouselSlidePosition, LYRA_DEFAULT_carouselViewport } from '../../../internal/default-strings/layout.generated.js';
@@ -593,7 +593,10 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private setCurrentSlideState(value: number): void {
     const old = this._currentSlide;
     const next = finiteInteger(value, 0);
-    if (old === next) return;
+    if (old === next) {
+      repairReflectedNumber(this, 'current-slide', next);
+      return;
+    }
     this._currentSlide = next;
     if (this.changeOrigin === 'manual') {
       this.manualPending = true;

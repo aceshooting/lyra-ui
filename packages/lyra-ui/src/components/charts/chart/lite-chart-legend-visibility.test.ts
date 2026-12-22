@@ -73,3 +73,61 @@ it('sends immutable composed proposals and honors cancellation and synchronous s
   expect(commits).to.equal(0);
   expect(root.querySelectorAll('[part][data-dataset-index="1"]').length).to.equal(2);
 });
+
+it('renders timeComparison bands with data-encoding="band", dashed swatches, legend: false omission, and legendGroup collapsing', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
+    type="line"
+    with-legend
+    style="width:360px"
+    .labels=${['T1', 'T2']}
+    .datasets=${[
+      { label: 'Actual', data: [4, 6], dash: true },
+      { label: 'Helper', data: [2, 3], legend: false },
+      { label: 'Run 1', data: [1, 2], legendGroup: 'Runs' },
+      { label: 'Run 2', data: [3, 5], legendGroup: 'Runs' },
+    ]}
+  ></lr-lite-chart>`);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="line"]').length === 4);
+  const root = el.shadowRoot!;
+  const items = () => [...root.querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]')];
+  expect(items().map((btn) => btn.textContent?.trim())).to.deep.equal(['Actual', 'Runs']);
+  const firstSwatch = items()[0]!.querySelector('[part="legend-swatch"]')!;
+  expect(firstSwatch.getAttribute('data-dash')).to.equal('6 4');
+  // Clicking the grouped entry hides both member series together.
+  items()[1]!.click();
+  await el.updateComplete;
+  expect(el.hiddenDatasets).to.deep.equal([2, 3]);
+  expect(root.querySelectorAll('[part="line"]').length).to.equal(2);
+
+  // Prepared timeComparison bands appear in with-legend with data-encoding="band".
+  const prepared = {
+    kind: 'series' as const,
+    revision: 'legend-bands',
+    getPoint: () => null,
+    series: [
+      { id: 'lo', label: 'P10', counts: { sourceCount: 2, validCount: 2, invalidCount: 0 }, xDomain: { min: 0, max: 1000 }, yDomain: { min: 1, max: 2 },
+        samples: [{ x: 0, y: 1, sourceIndex: 0, breakBefore: true }, { x: 1000, y: 2, sourceIndex: 1, breakBefore: false }] },
+      { id: 'hi', label: 'P90', counts: { sourceCount: 2, validCount: 2, invalidCount: 0 }, xDomain: { min: 0, max: 1000 }, yDomain: { min: 8, max: 9 },
+        samples: [{ x: 0, y: 8, sourceIndex: 0, breakBefore: true }, { x: 1000, y: 9, sourceIndex: 1, breakBefore: false }] },
+      { id: 'med', label: 'Median', counts: { sourceCount: 2, validCount: 2, invalidCount: 0 }, xDomain: { min: 0, max: 1000 }, yDomain: { min: 4, max: 5 },
+        samples: [{ x: 0, y: 4, sourceIndex: 0, breakBefore: true }, { x: 1000, y: 5, sourceIndex: 1, breakBefore: false }] },
+    ],
+  };
+  const cmp = await fixture<LyraLiteChart>(html`<lr-lite-chart
+    type="line"
+    time-axis="hour"
+    with-legend
+    style="width:400px"
+    .preparedData=${prepared}
+    .timeComparison=${{
+      series: { lo: { boundOnly: true }, hi: { boundOnly: true }, med: { dash: [8, 4] } },
+      bands: [{ lower: 'lo', upper: 'hi', label: 'P10–P90', opacity: 0.3 }],
+    }}
+  ></lr-lite-chart>`);
+  await waitUntil(() => cmp.shadowRoot!.querySelector('[part="time-band"]') !== null);
+  const bandSwatch = cmp.shadowRoot!.querySelector('[part="legend-swatch"][data-encoding="band"]');
+  expect(bandSwatch !== null).to.equal(true);
+  expect(bandSwatch!.closest('[part~="legend-item"]')?.textContent?.trim()).to.equal('P10–P90');
+  const medSwatch = cmp.shadowRoot!.querySelector('button[part~="legend-item"] [part="legend-swatch"]');
+  expect(medSwatch?.getAttribute('data-dash')).to.equal('8 4');
+});

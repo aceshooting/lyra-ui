@@ -144,12 +144,15 @@ export const styles = css`
       var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
     );
     ${overlaySurface}
+    color: var(--lr-dialog-color, var(--lr-overlay-color, inherit));
     /* Top step of the elevation scale: a centered dialog floats free on all four edges over a
        scrim. A tier of its own rather than the anchored one, so raising popups never raises
        dialogs. lr-drawer, which extends this rule, steps back down to --lr-shadow-l because three
        of its edges are flush with the viewport. */
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
-    overflow: auto;
+    /* Keep panel non-scrolling so subpixel/fractional DPR never paints phantom panel scrollbars;
+       [part="body"] owns scrolling inside the panel. */
+    overflow: hidden;
     /* Programmatic fallback target (tabindex="-1") when the body holds no focusable control,
        matching lr-lightbox's panel and lr-page's main landmark: moved focus is announced for
        assistive technology without painting a UA focus outline around the modal frame. Scrollable
@@ -158,11 +161,12 @@ export const styles = css`
   }
   [part="header"] {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: var(--lr-dialog-header-wrap, wrap);
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
     gap: var(--lr-space-s);
+    background: var(--lr-dialog-header-bg, transparent);
     padding: var(
       --header-spacing,
       var(
@@ -245,6 +249,7 @@ export const styles = css`
        gives slotted content a definite, fillable block size once --lr-dialog-height is set. */
     flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
     max-inline-size: 100%;
     padding: var(
       --body-spacing,
@@ -334,4 +339,11 @@ export const styles = css`
   ${glassScrollLayerStyles}
   ${glassIndependentRootStyles}
   ${glassSurface('[part~="panel"]', css`var(--_lr-dialog-panel-fill, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))))`, undefined, true)}
+  @media (forced-colors: active) {
+    [part~="panel"] {
+      background: Canvas;
+      color: CanvasText;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
 `;

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -92,13 +92,19 @@ before rendering the panel on the server when that axis is present.
 - `looks: readonly LyraLookEntry[] = LYRA_LOOKS` (property only) — the looks the look control
   offers. Built-in entries show their localized name through `labelKey`; an application entry
   without `labelKey` shows its `name`. A non-array value falls back to `LYRA_LOOKS`.
-- `label?: string` — accessible name of the `role="group"` container; omitted, the localized
-  "Appearance" (`stylePanelLabel`). An empty string is kept. A non-blank host `aria-label` takes
-  precedence over it.
+- `label?: string` — accessible name of the `role="group"` container and, when non-blank, of the
+  launcher design trigger; omitted, the localized "Appearance" (`stylePanelLabel`). An empty string
+  is kept on the group. A non-blank host `aria-label` takes precedence on the group.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
 - `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
 - `layout: LyraStylePanelLayout = 'panel'` (reflected) — `launcher` groups the controls in a
   compact topbar with accent, mode, design and language launchers (see above).
+- `modeLauncher: LyraStylePanelModeLauncher = 'toggle'` (attribute `mode-launcher`, reflected) —
+  `'toggle'` flips directly between light and dark; `'menu'` opens a popover with the full Light /
+  Dark / System mode selector (so System remains selectable with `axes="accent mode"`).
+- `launcherCollapse: LyraStylePanelLauncherCollapse = 'none'` (attribute `launcher-collapse`,
+  reflected) — `'compact'` collapses the built-in appearance launchers (`mode`, `accent`, and
+  design) into a single design popover trigger button; `'none'` keeps separate launcher buttons.
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
@@ -146,8 +152,10 @@ the available space still caps the dialog on narrow screens and it drops columns
 launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
 like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
-their built-in glyphs, which need no `lr-icon` registration (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
-group sets to the touch-target minimum.
+their built-in glyphs, which need no `lr-icon` registration (default `1em`), and their minimum size follows
+`--lr-style-panel-launcher-size` (defaulting to any host/ancestor `--lr-icon-button-size-scope`, then the
+touch-target minimum). `--lr-style-panel-launcher-justify` (default `flex-start`) controls `justify-content` on
+the launcher row.
 
 **Localization:** `stylePanelLabel`, `stylePanelMode`, `stylePanelModeLight`, `stylePanelModeDark`,
 `stylePanelModeSystem`, `stylePanelLook`, `stylePanelSurface`, `stylePanelSurfaceSolid`,

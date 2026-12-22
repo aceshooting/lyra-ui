@@ -306,3 +306,17 @@ it('paints a system-colour pressed cue on the whole-card action under forced col
     await setForcedColors('none');
   }
 });
+
+it('applies --lr-media-card-cursor to enabled actions while preserving default pointer and disabled cursor', async () => {
+  const defaultCard = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" filename="a.bin"></lr-media-card>`);
+  expect(getComputedStyle(defaultCard.shadowRoot!.querySelector('[part="base"]')!).cursor).to.equal('pointer');
+
+  const styledCard = await fixture<LyraMediaCard>(
+    html`<lr-media-card src="/file" filename="a.bin" style="--lr-media-card-cursor: zoom-in;"></lr-media-card>`,
+  );
+  expect(getComputedStyle(styledCard.shadowRoot!.querySelector('[part="base"]')!).cursor).to.equal('zoom-in');
+
+  styledCard.disabled = true;
+  await styledCard.updateComplete;
+  expect(getComputedStyle(styledCard.shadowRoot!.querySelector('[part="base"]')!).cursor).to.equal('not-allowed');
+});

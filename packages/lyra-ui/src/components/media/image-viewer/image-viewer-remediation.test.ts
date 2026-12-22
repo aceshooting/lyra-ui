@@ -5,6 +5,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-image-viewer.js';
 import { LyraImageViewer } from '../../lr-image-viewer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
@@ -631,5 +632,56 @@ describe('lr-image-viewer source, strings, layout and zoom hardening', () => {
     await el.updateComplete;
     expect(el.zoom).to.equal(2);
     expect(el.getAttribute('zoom')).to.equal('2');
+  });
+
+  it('does not emit spurious fit or rotation change events on initial mount', async () => {
+    const events: string[] = [];
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    container.addEventListener('lr-fit-change', () => events.push('fit'));
+    container.addEventListener('lr-rotation-change', () => events.push('rotation'));
+    render(html`<lr-image-viewer fit="width" rotation="90" src=${imageSrc}></lr-image-viewer>`, container);
+    const el = container.querySelector<LyraImageViewer>('lr-image-viewer')!;
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    el.fit = 'actual';
+    el.rotation = 180;
+    await el.updateComplete;
+    expect(events).to.deep.equal(['rotation', 'fit']);
+  });
+
+  it('keeps contain layout and restores reflection when fit attribute is removed at default contain', async () => {
+    const el = await fixture<LyraImageViewer>(
+      html`<lr-image-viewer fit="contain" src=${imageSrc} style="inline-size:240px;block-size:180px"></lr-image-viewer>`,
+    );
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]') !== null);
+    let fitEvents = 0;
+    el.addEventListener('lr-fit-change', () => { fitEvents += 1; });
+    el.removeAttribute('fit');
+    await el.updateComplete;
+    const img = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    expect(el.fit).to.equal('contain');
+    expect(el.getAttribute('fit')).to.equal('contain');
+    expect(getComputedStyle(img).objectFit).to.equal('contain');
+    expect(fitEvents).to.equal(0);
+  });
+
+  it('keeps highlight transparent with Highlight border under forced colors on hover and press', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const el = await loadedViewer();
+      el.annotatable = false;
+      await el.updateComplete;
+      const highlight = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight"]')!;
+      const restingBorder = getComputedStyle(highlight).borderTopColor;
+      await hoverUntilMatched(highlight, 'highlight hovered');
+      await waitUntil(() => getComputedStyle(highlight).borderTopColor !== restingBorder, 'highlight border changes on hover');
+      expect(getComputedStyle(highlight).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => highlight.matches(':active'), 'highlight pressed');
+      expect(getComputedStyle(highlight).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 });

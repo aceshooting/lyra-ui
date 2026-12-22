@@ -1,7 +1,7 @@
 import { activeFill, focusRingShorthand, focusRingShorthandInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 
@@ -274,7 +274,7 @@ export const styles = css`
     ${focusRingShorthandInsetOffset}
   }
   lr-virtual-list::part(cue-time) {
-    color: var(--lr-color-text);
+    color: inherit;
     font-size: var(--lr-font-size-xs);
     margin-inline-end: var(--lr-space-2xs);
   }
@@ -298,11 +298,14 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    [part='rate-select']:hover {
+    [part='rate-select']:is(:hover, :active) {
       border-style: double;
     }
     [part='rate-select']:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='rate-select']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
     }
     [part='timeline-marker'] {
       border: var(--lr-border-width-thin) solid CanvasText;
@@ -318,6 +321,15 @@ export const styles = css`
     }
     [part='timeline-marker'][data-active]:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
+    }
+  }
+  ${forcedColorsInteractiveOutline('[part=\'timeline\']:not([aria-disabled=\'true\'])')}
+  ${forcedColorsInteractiveOutline('[part=\'timeline-marker\']')}
+  ${forcedColorsInteractiveOutline('lr-virtual-list::part(cue)')}
+  @media (forced-colors: active) {
+    lr-virtual-list::part(cue-unavailable):hover:not(:focus-visible),
+    lr-virtual-list::part(cue-unavailable):active:not(:focus-visible) {
+      outline: none;
     }
   }
 
@@ -373,8 +385,21 @@ export const styles = css`
     :host([controls-surface='clear']) [part='rate-select'] { border-color: ButtonText; }
   }
 
-  ${forcedColorsPart('lr-virtual-list::part(cue-current)')}
+  ${forcedColorsPart('lr-virtual-list::part(cue-current)', { insetFocus: true })}
   @media (forced-colors: active) {
+    lr-virtual-list::part(cue-current):hover,
+    lr-virtual-list::part(cue-current):active {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    lr-virtual-list::part(cue-current):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    lr-virtual-list::part(cue-current):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     [part='timeline-playhead'] {
       forced-color-adjust: none;
       background: Highlight;

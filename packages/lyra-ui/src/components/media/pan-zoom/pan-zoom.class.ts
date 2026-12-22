@@ -21,7 +21,7 @@ import { captureViewAnchor, pointerInViewport, restoreViewAnchor, viewportGeomet
 export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
-import type { LyraFrame } from '../../../internal/variants.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -32,7 +32,6 @@ import { LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT
 export type { LyraImageFit } from '../../../internal/image-fit.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 
-const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 const fitConverter = literalSetConverter<LyraImageFit>(['actual', 'contain', 'width'], 'actual');
 
 export interface LyraPanZoomEventMap {

@@ -15,6 +15,9 @@ import { srOnly } from '../../../internal/a11y.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { isObjectValue } from '../../../internal/data-descriptors.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
+import type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import {
   DocumentAnchorTarget,
   prioritizedHighlightCandidates,
@@ -64,6 +67,7 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 export type {
   EbookTocItem,
 } from './ebook-viewer-types.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
 type EbookState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: () => string };
 
@@ -94,28 +98,116 @@ function quoteContextScore(excerpt: string, quote: string, prefix?: string, suff
   return best;
 }
 
-/** Chapter policy: the book's own archived resources (blob/data URLs) and inline styles only. */
-const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
-  'default-src \'none\'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src blob: \'unsafe-inline\'';
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 
-/** Prepends a CSP `<meta>` to a parsed chapter and drops what a policy cannot stop (hints, refresh, PIs). */
+const LINK_DANGEROUS_ATTRS = [
+  'target',
+  'rel',
+  'download',
+  'ping',
+  'referrerpolicy',
+  'attributionsrc',
+  'data-viewer-href',
+] as const;
+
+const EXTERNAL_LINK_STRIP_ATTRS = [
+  'href',
+  'xlink:href',
+  'draggable',
+  'title',
+  'accesskey',
+] as const;
+
+const CHAPTER_LINK_EVENTS = ['click', 'auxclick', 'keydown'] as const;
+
+function readChapterLinkHref(element: Element): string | null {
+  return element.getAttribute('href')
+    ?? element.getAttributeNS(XLINK_NAMESPACE, 'href')
+    ?? element.getAttribute('xlink:href');
+}
+
+function isSafeRelativeChapterHref(raw: string): boolean {
+  const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+  return !trimmed.startsWith('//')
+    && !trimmed.startsWith('\\\\')
+    && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
+    && !/[\x00-\x1f\x7f]/.test(trimmed);
+}
+
+function isInternalEpubHtmlLink(element: Element, rawHref: string | null): boolean {
+  return element.localName.toLowerCase() === 'a'
+    && element.namespaceURI === HTML_NAMESPACE
+    && rawHref !== null
+    && isSafeRelativeChapterHref(rawHref);
+}
+
+function resolveExternalEpubHref(raw: string): string | undefined {
+  const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+  if (!trimmed || trimmed.startsWith('//')) return undefined;
+  const safe = safeDocumentNavigationUrl(trimmed);
+  if (!safe) return undefined;
+  try {
+    const url = new URL(safe);
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+      return url.href;
+    }
+  } catch {
+    // Non-absolute or malformed URLs stay passive.
+  }
+  return undefined;
+}
+
+/** Chapter policy: the book's own archived resources (blob/data URLs) and inline styles only,
+ *  with `<base>` and form submissions disallowed. */
+const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
+  'default-src \'none\'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src blob: \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'';
+
+/** Prepends a CSP `<meta>` to a parsed chapter and strips navigation/form/hint escape hatches. */
 function silenceChapterNetwork(chapter: Document): void {
   const root = chapter.documentElement;
   if (!root) return;
   for (const node of [...chapter.childNodes]) {
     if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) chapter.removeChild(node);
   }
-  for (const element of [...chapter.querySelectorAll('link, meta')]) {
-    // `rel` is a set of tokens separated by any ASCII whitespace, not only spaces.
-    const rel = (element.getAttribute('rel') ?? '').toLowerCase();
-    if (
-      /(?:^|[\t\n\f\r ])(?:dns-prefetch|preconnect)(?=[\t\n\f\r ]|$)/.test(rel)
-      || (element.getAttribute('http-equiv') ?? '').trim().toLowerCase() === 'refresh'
-    ) {
+  for (const element of [...chapter.querySelectorAll('*')]) {
+    const local = element.localName.toLowerCase();
+    if (local === 'base') {
       element.remove();
+      continue;
+    }
+    if (local === 'link' || local === 'meta') {
+      // `rel` is a set of tokens separated by any ASCII whitespace, not only spaces.
+      const rel = (element.getAttribute('rel') ?? '').toLowerCase();
+      if (
+        /(?:^|[\t\n\f\r ])(?:dns-prefetch|preconnect)(?=[\t\n\f\r ]|$)/.test(rel)
+        || (element.getAttribute('http-equiv') ?? '').trim().toLowerCase() === 'refresh'
+      ) {
+        element.remove();
+      }
+      continue;
+    }
+    if (local === 'form' || element.hasAttribute('formaction') || element.hasAttribute('formtarget')) {
+      element.removeAttribute('action');
+      element.removeAttribute('target');
+      element.removeAttribute('formaction');
+      element.removeAttribute('formtarget');
+    }
+    if (local === 'a' || local === 'area') {
+      const rawHref = readChapterLinkHref(element);
+      for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
+      if (isInternalEpubHtmlLink(element, rawHref)) {
+        element.removeAttribute('xlink:href');
+        element.removeAttributeNS(XLINK_NAMESPACE, 'href');
+        continue;
+      }
+      for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
+      element.removeAttributeNS(XLINK_NAMESPACE, 'href');
+      const externalHref = rawHref ? resolveExternalEpubHref(rawHref) : undefined;
+      if (externalHref) element.setAttribute('data-viewer-href', externalHref);
     }
   }
-  const namespace = root.namespaceURI ?? 'http://www.w3.org/1999/xhtml';
+  const namespace = root.namespaceURI ?? HTML_NAMESPACE;
   let head = chapter.querySelector('head');
   if (!head) {
     head = chapter.createElementNS(namespace, 'head') as HTMLHeadElement;
@@ -185,6 +277,7 @@ const SEARCH_MATCH_FILL_TOKEN: HighlightFillToken = { own: '--lr-ebook-viewer-se
 const ACTIVE_HIGHLIGHT_STROKE_TOKEN: HighlightFillToken = { own: '--lr-ebook-viewer-highlight-active-outline', token: '--lr-focus-ring-color', fallback: DEFAULT_CANVAS_COLOR };
 
 export interface LyraEbookViewerEventMap extends LyraAnchorTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-render-error': CustomEvent<{ error: unknown }>;
   'lr-location-change': CustomEvent<{ cfi: string; href: string }>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
@@ -223,6 +316,9 @@ class LyraEbookViewerBase extends LyraElement<LyraEbookViewerEventMap> {}
  * displace it. Replacing or clearing `src` cancels a pending anchor retry, which resolves `false`.
  *
  * @customElement lr-ebook-viewer
+ * @event lr-link-activate - Cancelable. An external hyperlink inside a chapter was activated.
+ *   `detail: { href: string }` contains the resolved HTTP(S) destination. Cancel to veto opening
+ *   in `native` mode.
  * @event lr-render-error - Fired when fetching, opening, or rendering fails, including a book
  *   epub.js reports through `openFailed` without ever settling `ready`.
  * @event lr-location-change - The reading location changed (from `rendition`'s own `relocated`
@@ -291,6 +387,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   /** URL fetched as an ArrayBuffer and rendered as an EPUB. */
   @property() src = '';
+  /** External chapter links emit only (`event`, default), are inert (`off`), or open in a new tab
+   *  after an uncanceled activation (`native`). Internal relative book links stay navigable. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Display name used as the reading region's accessible-name fallback. */
   @property() name = '';
   /** A CSS `max-height` that caps the mount area epub.js renders into; invalid values are
@@ -343,6 +442,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private relocatedLocation?: string;
   private paintedHighlightCfis: string[] = [];
   private searchAnnotationCfi?: string;
+  private activatingLink = false;
+  private readonly chapterLinkDestinations = new WeakMap<Element, string>();
+  private readonly chapterLinkBindings = new Map<Document, { links: Set<Element>; dispose: () => void }>();
   private readonly announcements = new ViewerAnnouncementController(this);
   // The fetch, URL gate, abort and body cleanup. `generation` still guards everything opened from
   // the response -- the rendition, its events, search and anchors -- because those outlive it.
@@ -364,8 +466,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed); // reaches DocumentAnchorTarget's own cleanup/live-region wiring
-    // The frames' accessible title follows `name`, the locale and `strings`.
-    if (this.ebookState.kind === 'ready') this.titleChapterFrames();
+    // The frames' accessible title and external link affordances follow `name`, `links`, locale and `strings`.
+    if (this.ebookState.kind === 'ready') this.syncChapterFrames();
     // Both chapter buttons disable together, so focus moves to the book mount instead of dropping to the body.
     if (this.chapterButtonFocused && this.ebookState.kind !== 'ready') {
       this.shadowRoot?.querySelector<HTMLElement>('[part="mount"]')?.focus();
@@ -467,6 +569,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   private teardown(): void {
     const shouldEmitSearchReset = this.hasSearchState();
+    this.disposeChapterLinkBindings();
     this.destroyBook(this.pendingBook);
     this.pendingBook = undefined;
     this.destroyBook(this.book);
@@ -575,6 +678,12 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       guardEpubUnloadListener({ settings: inheritedDataValue(rawRendition, 'settings'), requireManager: savedCallable(rawRendition, 'requireManager') });
       const rendition = normalizeRendition(rawRendition);
       if (!rendition) throw new Error('EPUB peer returned an unusable rendition.');
+      const renditionContentHooks = inheritedDataValue(inheritedDataValue(rawRendition, 'hooks'), 'content');
+      savedCallable(renditionContentHooks, 'register')?.(() => {
+        queueMicrotask(() => {
+          if (this.isCurrentBookRendition(generation, ownerView, book, rendition)) this.syncChapterFrames();
+        });
+      });
       await book.ready;
       if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
         this.releaseCandidate(book);
@@ -593,7 +702,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.titleChapterFrames();
       rendition.on('relocated', (loc: unknown) => {
         if (!this.isCurrentBookRendition(generation, ownerView, book, rendition)) return;
-        this.titleChapterFrames();
+        this.syncChapterFrames();
         const start = inheritedDataValue(loc, 'start');
         const cfi = inheritedDataValue(start, 'cfi');
         const href = inheritedDataValue(start, 'href');
@@ -631,6 +740,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.rendition = rendition;
       candidateBook = undefined;
       this.ebookState = { kind: 'ready' };
+      this.syncChapterFrames();
       this.repaintAnnotations();
       // `updated()` cannot display a location assigned while the first display was in flight.
       if (this.location && this.location !== requestedLocation) this.displayLocation(this.location);
@@ -1337,6 +1447,137 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         frame.setAttribute('title', title);
         frame.dataset['lyraTitle'] = '';
       }
+    }
+  }
+
+  private disposeChapterLinkBindings(): void {
+    for (const binding of this.chapterLinkBindings.values()) binding.dispose();
+    this.chapterLinkBindings.clear();
+  }
+
+  private syncChapterFrames(): void {
+    this.titleChapterFrames();
+    const activeDocs = new Set<Document>();
+    for (const frame of this.mountRef.value?.querySelectorAll('iframe') ?? []) {
+      let doc: Document | null = null;
+      try {
+        doc = frame.contentDocument;
+      } catch {
+        doc = null;
+      }
+      if (!doc) continue;
+      activeDocs.add(doc);
+      this.syncChapterDocumentLinks(doc);
+    }
+    for (const [doc, binding] of this.chapterLinkBindings) {
+      if (!activeDocs.has(doc)) {
+        binding.dispose();
+        this.chapterLinkBindings.delete(doc);
+      }
+    }
+  }
+
+  private syncChapterDocumentLinks(doc: Document): void {
+    let binding = this.chapterLinkBindings.get(doc);
+    if (!binding) {
+      const links = new Set<Element>();
+      const intercept = (event: Event): void => {
+        if (!this.isConnected || !this.book || !this.rendition) return;
+        const key = event.type === 'keydown';
+        if (key && (event as KeyboardEvent).key !== 'Enter') return;
+        const target = event.composedPath().find((node): node is Element =>
+          isElementNode(node) && this.chapterLinkDestinations.has(node));
+        if (!target) return;
+        const href = this.chapterLinkDestinations.get(target);
+        if (!href) return;
+        const accepted = !event.defaultPrevented && (key
+          ? (event as KeyboardEvent).key === 'Enter'
+          : (event as MouseEvent).button === (event.type === 'auxclick' ? 1 : 0));
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (accepted) this.activateChapterLink(href);
+      };
+      for (const type of CHAPTER_LINK_EVENTS) doc.addEventListener(type, intercept, true);
+      binding = {
+        links,
+        dispose: () => {
+          for (const type of CHAPTER_LINK_EVENTS) doc.removeEventListener(type, intercept, true);
+          links.clear();
+        },
+      };
+      this.chapterLinkBindings.set(doc, binding);
+    }
+
+    const enabled = this.links === 'event' || this.links === 'native';
+    for (const element of doc.querySelectorAll('a, area, [data-viewer-href]')) {
+      const local = element.localName.toLowerCase();
+      if (local === 'a' || local === 'area') {
+        const captured = element.getAttribute('data-viewer-href');
+        const rawHref = captured ?? readChapterLinkHref(element);
+        if (!captured && isInternalEpubHtmlLink(element, rawHref)) {
+          for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
+          continue;
+        }
+        if (captured || rawHref !== null) {
+          for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
+          for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
+          element.removeAttributeNS(XLINK_NAMESPACE, 'href');
+          const externalHref = rawHref ? resolveExternalEpubHref(rawHref) : undefined;
+          if (externalHref) {
+            this.chapterLinkDestinations.set(element, externalHref);
+            binding.links.add(element);
+          }
+        }
+      }
+    }
+
+    for (const link of binding.links) {
+      if (!link.isConnected) {
+        binding.links.delete(link);
+        continue;
+      }
+      const href = this.chapterLinkDestinations.get(link);
+      const interactive = Boolean(enabled && href);
+      if (interactive && href) {
+        link.setAttribute('role', 'link');
+        link.setAttribute('tabindex', '0');
+        if (!link.textContent?.trim()) link.setAttribute('aria-label', href);
+      } else {
+        link.removeAttribute('role');
+        link.removeAttribute('tabindex');
+        if (!link.textContent?.trim()) link.removeAttribute('aria-label');
+      }
+      if ('style' in link) {
+        const styled = link as HTMLElement | SVGElement;
+        styled.style.cursor = interactive ? 'pointer' : '';
+        styled.style.textDecorationLine = interactive ? 'underline' : '';
+      }
+    }
+  }
+
+  private activateChapterLink(href: string): void {
+    const mode = this.links;
+    if (this.activatingLink || (mode !== 'event' && mode !== 'native')) return;
+    const book = this.book;
+    const rendition = this.rendition;
+    const generation = this.generation;
+    const ownerDoc = this.ownerDocument;
+    const ownerView = ownerDoc.defaultView;
+    if (!book || !rendition || !ownerView) return;
+    this.activatingLink = true;
+    try {
+      const uncanceled = !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented;
+      if (
+        uncanceled
+        && mode === 'native'
+        && this.links === mode
+        && this.ownerDocument === ownerDoc
+        && this.isCurrentBookRendition(generation, ownerView, book, rendition)
+      ) {
+        ownerDoc.defaultView?.open(href, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      this.activatingLink = false;
     }
   }
 

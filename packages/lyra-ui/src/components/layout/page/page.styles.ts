@@ -117,6 +117,7 @@ export const styles = css`
     min-block-size: var(--lr-page-banner-height, var(--_lr-page-banner-height));
   }
   [part~="header"] {
+    position: var(--lr-page-header-position, static);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -141,7 +142,7 @@ export const styles = css`
     z-index: var(--lr-layer-sticky);
   }
   :host(:not([disable-sticky~="header"])) [part~="header"] {
-    position: sticky;
+    position: var(--lr-page-header-position, sticky);
     background: var(--lr-page-header-bg, var(--lr-color-surface));
     inset-block-start: var(--_lr-page-banner-offset);
     z-index: var(--lr-layer-sticky);
@@ -256,6 +257,25 @@ export const styles = css`
     max-inline-size: 100%;
     outline: none;
   }
+  :host([fill-main]) [part~="page"] {
+    block-size: 100%;
+  }
+  :host([fill-main]) [part~="body"] {
+    min-block-size: 0;
+  }
+  :host([fill-main]) [part~="main"],
+  :host([fill-main]) [part~="main-content"] {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  :host([fill-main]) [part~="main-header"],
+  :host([fill-main]) [part~="main-footer"] {
+    flex: 0 0 auto;
+  }
+  :host([fill-main]) [part~="main-content"] {
+    flex: 1 1 auto;
+  }
   [part~="aside"] {
     grid-area: aside;
     inline-size: var(--lr-page-aside-width, var(--_lr-page-aside-width));
@@ -290,6 +310,10 @@ export const styles = css`
   :host([view="mobile"]) [part~="main"] {
     flex: 1 0 auto;
   }
+  :host([view="mobile"][fill-main]) [part~="main"] {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
   :host([view="mobile"]) [part~="menu"],
   :host([view="mobile"]) [part~="main"],
   :host([view="mobile"]) [part~="aside"] {
@@ -305,6 +329,9 @@ export const styles = css`
     background: transparent;
     transition: background-color var(--lr-transition-base),
       visibility var(--lr-transition-base);
+  }
+  :host([view="mobile"][disable-navigation-toggle]:not([nav-open])) [part~="dialog-wrapper"] {
+    display: none;
   }
   :host([view="mobile"][nav-open]) [part~="dialog-wrapper"] {
     visibility: visible;

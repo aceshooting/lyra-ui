@@ -3,6 +3,7 @@ import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { richTextLinkSchemes, safeRichTextImageSrc, type RichTextImagePolicy } from '../../../internal/rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
+import { parseTableSpan } from './rich-text-extensions.js';
 
 /** Live editor settings the schema's parse and serialize rules read. */
 export interface RichTextSchemaSettings {
@@ -11,6 +12,8 @@ export interface RichTextSchemaSettings {
   linkSchemes(): string | null;
   linkTarget(): string;
   linkRel(): string;
+  taskList?(): boolean;
+  table?(): boolean;
 }
 
 function isValidHeadingLevel(value: unknown): value is number {
@@ -57,6 +60,28 @@ export function nearestHeadingLevel(level: number, allowed: readonly number[]): 
 }
 
 const AUTO = { dir: 'auto' } as const;
+
+function parseTableCellAttrs(dom: HTMLElement): { colspan: number; rowspan: number } {
+  return {
+    colspan: parseTableSpan(dom.getAttribute('colspan')),
+    rowspan: parseTableSpan(dom.getAttribute('rowspan')),
+  };
+}
+
+function tableCellSpanAttrs(node: PMNode): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const colspan = parseTableSpan(node.attrs['colspan']);
+  const rowspan = parseTableSpan(node.attrs['rowspan']);
+  if (colspan > 1) attrs['colspan'] = String(colspan);
+  if (rowspan > 1) attrs['rowspan'] = String(rowspan);
+  return attrs;
+}
+
+function validateSpan(value: unknown): void {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 20) {
+    throw new RangeError(`Invalid table span: ${String(value)}`);
+  }
+}
 
 /** The editor's content model: semantic blocks and marks only; nothing can carry `style`. */
 export function createRichTextSchema(kit: ProseMirrorKit, settings: RichTextSchemaSettings): Schema {
@@ -132,6 +157,84 @@ export function createRichTextSchema(kit: ProseMirrorKit, settings: RichTextSche
         content: 'paragraph block*', defining: true,
         parseDOM: [{ tag: 'li' }],
         toDOM: (): DOMOutputSpec => ['li', AUTO, 0],
+      },
+      task_list: {
+        group: 'block', content: 'task_item+',
+        parseDOM: [{
+          tag: 'ul[data-type="task-list"]',
+          priority: 60,
+          getAttrs: () => (settings.taskList?.() ? null : false),
+        }],
+        toDOM: (): DOMOutputSpec => ['ul', { 'data-type': 'task-list' }, 0],
+      },
+      task_item: {
+        content: 'paragraph block*', defining: true,
+        attrs: {
+          checked: { default: false },
+        },
+        parseDOM: [
+          {
+            tag: 'li[data-checked]',
+            priority: 60,
+            getAttrs: (dom) =>
+              settings.taskList?.()
+                ? { checked: (dom as HTMLElement).getAttribute('data-checked') === 'true' }
+                : false,
+          },
+          {
+            tag: 'ul[data-type="task-list"] > li',
+            priority: 55,
+            getAttrs: (dom) =>
+              settings.taskList?.()
+                ? { checked: (dom as HTMLElement).getAttribute('data-checked') === 'true' }
+                : false,
+          },
+        ],
+        toDOM: (node): DOMOutputSpec => [
+          'li',
+          { 'data-checked': node.attrs['checked'] ? 'true' : 'false', ...AUTO },
+          0,
+        ],
+      },
+      table: {
+        group: 'block', content: 'table_row+', isolating: true,
+        parseDOM: [{
+          tag: 'table',
+          getAttrs: () => (settings.table?.() ? null : false),
+        }],
+        toDOM: (): DOMOutputSpec => ['table', ['tbody', 0]],
+      },
+      table_row: {
+        content: '(table_cell | table_header)+', isolating: true,
+        parseDOM: [{
+          tag: 'tr',
+          getAttrs: () => (settings.table?.() ? null : false),
+        }],
+        toDOM: (): DOMOutputSpec => ['tr', 0],
+      },
+      table_header: {
+        content: 'block+', isolating: true,
+        attrs: {
+          colspan: { default: 1, validate: validateSpan },
+          rowspan: { default: 1, validate: validateSpan },
+        },
+        parseDOM: [{
+          tag: 'th',
+          getAttrs: (dom) => (settings.table?.() ? parseTableCellAttrs(dom as HTMLElement) : false),
+        }],
+        toDOM: (node): DOMOutputSpec => ['th', { ...tableCellSpanAttrs(node), ...AUTO }, 0],
+      },
+      table_cell: {
+        content: 'block+', isolating: true,
+        attrs: {
+          colspan: { default: 1, validate: validateSpan },
+          rowspan: { default: 1, validate: validateSpan },
+        },
+        parseDOM: [{
+          tag: 'td',
+          getAttrs: (dom) => (settings.table?.() ? parseTableCellAttrs(dom as HTMLElement) : false),
+        }],
+        toDOM: (node): DOMOutputSpec => ['td', { ...tableCellSpanAttrs(node), ...AUTO }, 0],
       },
       text: { group: 'inline' },
       hard_break: {
@@ -211,6 +314,12 @@ export function createRichTextValueSerializer(kit: ProseMirrorKit, schema: Schem
     blockquote: () => ['blockquote', 0],
     code_block: () => ['pre', ['code', 0]],
     list_item: () => ['li', 0],
+    task_list: () => ['ul', { 'data-type': 'task-list' }, 0],
+    task_item: (node) => ['li', { 'data-checked': node.attrs['checked'] ? 'true' : 'false' }, 0],
+    table: () => ['table', ['tbody', 0]],
+    table_row: () => ['tr', 0],
+    table_header: (node) => ['th', tableCellSpanAttrs(node), 0],
+    table_cell: (node) => ['td', tableCellSpanAttrs(node), 0],
     image: (node) => ['img', { src: node.attrs['src'] as string, alt: node.attrs['alt'] as string }],
   };
   const marks: Record<string, MarkSerializer> = {

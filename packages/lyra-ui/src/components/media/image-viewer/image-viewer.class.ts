@@ -37,7 +37,7 @@ import { Announcer, AnnouncementSinkController } from '../../../internal/announc
 import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, repairReflectedNumber } from '../../../internal/converters.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -360,15 +360,17 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private _fit: LyraImageFit = 'contain';
   /** Base scale at `zoom = 1`: `contain` fits the whole image in the frame, `width` fills the
    *  frame's inline size, `actual` shows the image at its natural pixel dimensions. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: IMAGE_FIT })
   get fit(): LyraImageFit {
     return this._fit;
   }
   set fit(value: LyraImageFit) {
     const old = this._fit;
+    const hadAttribute = this.hasAttribute('fit');
     // Also repairs a foreign attribute whose value normalizes to the one already held, which Lit
     // would otherwise never reflect over.
     this._fit = IMAGE_FIT.normalizeReflected(this, 'fit', value);
+    if (!hadAttribute && this.hasUpdated) this.setAttribute('fit', this._fit);
     this.requestUpdate('fit', old);
   }
   /** Multiplier over the fit-derived base scale, delegated to the embedded pan-zoom surface.
@@ -402,8 +404,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   set rotation(value: LyraImageRotation) {
     const old = this._rotation;
     this._rotation = normalizeImageRotation(value);
-    const reflected = String(this._rotation);
-    if (this.hasAttribute('rotation') && this.getAttribute('rotation') !== reflected) this.setAttribute('rotation', reflected);
+    repairReflectedNumber(this, 'rotation', this._rotation);
     this.requestUpdate('rotation', old);
   }
   /** Enables region drawing via pointer or keyboard. The focused image wrapper owns drawing
@@ -440,6 +441,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private declarativeAnchorUpdate = false;
   /** The `src` the latest navigation request was made against; `null` when none was made. */
   private anchorRequestSource: string | null = null;
+  /** Suppresses initial-mount change events for declarative attribute values. */
+  private connectionEventBaselinePending = true;
 
   protected override willUpdate(changed: PropertyValues): void {
     // Replacing the image retires navigation that was requested against the previous one, so a
@@ -473,8 +476,13 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('rotation') && changed.get('rotation') !== undefined) this.emit('lr-rotation-change', { rotation: this.rotation });
-    if (changed.has('fit') && changed.get('fit') !== undefined) this.emit('lr-fit-change', { fit: this.fit });
+    const mayEmit = this.isConnected && !this.connectionEventBaselinePending;
+    if (mayEmit && changed.has('rotation') && changed.get('rotation') !== undefined && changed.get('rotation') !== this.rotation) {
+      this.emit('lr-rotation-change', { rotation: this.rotation });
+    }
+    if (mayEmit && changed.has('fit') && changed.get('fit') !== undefined && changed.get('fit') !== this.fit) {
+      this.emit('lr-fit-change', { fit: this.fit });
+    }
     if (
       (changed.has('annotatable') || changed.has('loadState')) &&
       this.annotatable &&
@@ -490,6 +498,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.settleCompletedImage(image);
     this.panorama.update(this.panoramaEnabled, this.hasOperableContent ? image : null, this.panoramaRevision, this.hotspots, this.panoramaCamera,
       this.renderRoot.querySelector<HTMLElement>('[part="panorama-engine"]'));
+    if (this.isConnected) this.connectionEventBaselinePending = false;
   }
 
   /** Increases the embedded pan/zoom scale by one configured step, starting from the current
@@ -636,6 +645,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.connectionEventBaselinePending = true;
     this.bindAnnouncerTimers();
     super.requestUpdate('panoramaReconnect', undefined, { hasChanged: () => true });
     // A plain DOM move schedules no update, and disconnect released the observer.
@@ -1107,6 +1117,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
 
   override disconnectedCallback(): void {
+    this.connectionEventBaselinePending = true;
     this.panorama.disconnect();
     this.politeAnnouncer.cancel();
     this.cancelPointerDraft();

@@ -367,4 +367,17 @@ export const styles = css`
       inline-size: 100%;
     }
   }
+
+  @media (forced-colors: active) {
+    [part="base"][data-actionable="true"]:not([data-disabled]):not(:focus-visible):hover,
+    .linked-shell:hover > [part="base"][data-actionable="true"]:not([data-disabled]):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part="base"][data-actionable="true"]:not([data-disabled]):not(:focus-visible):active,
+    .linked-shell:active > [part="base"][data-actionable="true"]:not([data-disabled]):not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+  }
 `;

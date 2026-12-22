@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -137,4 +138,5 @@ export const styles = css`
   [part='limit'] {
     ${limitNote}
   }
+  ${forcedColorsInteractiveOutline("[part='claim-trigger']")}
 `;

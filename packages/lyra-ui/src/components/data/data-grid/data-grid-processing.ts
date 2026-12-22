@@ -8,7 +8,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { isDateObject } from '../../../internal/dom-guards.js';
+import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { getCollator, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { escapeDelimitedField, type LyraCsvDecimal } from '../../../internal/csv.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
@@ -48,8 +48,8 @@ function comparableText(value: unknown): string {
 }
 
 function numericDate(value: unknown): number | undefined {
-  if (isDateObject(value)) {
-    const timestamp = Date.prototype.getTime.call(value);
+  const timestamp = readDateEpochMs(value);
+  if (timestamp !== undefined) {
     return Number.isFinite(timestamp) ? timestamp : undefined;
   }
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
@@ -305,12 +305,10 @@ export function searchRows<Row>(
 }
 
 function isMissingSortValue(value: unknown): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    (typeof value === 'number' && !Number.isFinite(value)) ||
-    (isDateObject(value) && !Number.isFinite(Date.prototype.getTime.call(value)))
-  );
+  if (value === null || value === undefined) return true;
+  if (typeof value === 'number') return !Number.isFinite(value);
+  const timestamp = readDateEpochMs(value);
+  return timestamp !== undefined && !Number.isFinite(timestamp);
 }
 
 function undefinedRank<Row>(

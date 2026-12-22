@@ -1,4 +1,5 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 
@@ -75,6 +76,11 @@ export const styles = css`
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
+    gap: var(--lr-navigation-menu-collapsed-gap, var(--lr-navigation-menu-gap, var(--lr-space-xs)));
+    padding: var(--lr-navigation-menu-collapsed-padding, 0);
+    background: var(--lr-navigation-menu-collapsed-bg, transparent);
+    border: var(--lr-navigation-menu-collapsed-border, none);
+    border-radius: var(--lr-navigation-menu-collapsed-radius, 0);
   }
 
   [part~='list'][hidden] {
@@ -123,14 +129,15 @@ export const styles = css`
     box-sizing: border-box;
     ${iconHitTarget}
     margin: 0;
-    padding-block: 0;
-    padding-inline: var(--lr-space-m);
-    border: 0;
-    border-radius: var(--lr-radius);
-    background: transparent;
-    color: var(--lr-color-text);
+    padding-block: var(--lr-navigation-menu-toggle-padding-block, 0);
+    padding-inline: var(--lr-navigation-menu-toggle-padding-inline, var(--lr-space-m));
+    border: var(--lr-navigation-menu-toggle-border, 0);
+    border-radius: var(--lr-navigation-menu-toggle-radius, var(--lr-radius));
+    background: var(--lr-navigation-menu-toggle-bg, transparent);
+    color: var(--lr-navigation-menu-toggle-color, var(--lr-color-text));
     font: inherit;
-    font-weight: var(--lr-font-weight-medium);
+    font-size: var(--lr-navigation-menu-toggle-font-size, inherit);
+    font-weight: var(--lr-navigation-menu-toggle-font-weight, var(--lr-font-weight-medium));
     cursor: pointer;
     ${interactiveTransition}
   }
@@ -205,5 +212,6 @@ export const styles = css`
       background: CanvasText;
     }
   }
+  ${forcedColorsInteractiveOutline('[part="toggle"]')}
   ${glassSurface('[part="base"]', css`var(--lr-color-surface)`, css`transparent`)}
 `;

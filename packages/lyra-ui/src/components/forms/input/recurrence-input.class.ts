@@ -69,12 +69,11 @@ export class LyraRecurrenceInput extends LyraInput {
   }
 
   protected override updateValidity(): void {
+    super.updateValidity();
     if (this.value && !isBarredFromValidation(this, this.internals) &&
         (!parseRecurrence(this.value) || !recurrenceZone(this.timeZone))) {
       this[SET_ANCHORED_VALIDITY]({ badInput: true }, () => this.localize('valueInvalid'));
-      return;
     }
-    super.updateValidity();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -161,12 +160,12 @@ export class LyraRecurrenceInput extends LyraInput {
     }
     const description = describeRecurrence(this.value, locale);
     const valid = Boolean(description && recurrenceZone(this.timeZone));
-    const times = this.serverTimes ??
-      (memo && memo.value === this.value && memo.timeZone === this.timeZone && memo.count === count
-        ? memo.times
-        : valid && count
-          ? nextRecurrences(this.value, this.timeZone, new Date(), count)
-          : []);
+    const times = !valid || !count
+      ? []
+      : this.serverTimes ??
+        (memo && memo.value === this.value && memo.timeZone === this.timeZone && memo.count === count
+          ? memo.times
+          : nextRecurrences(this.value, this.timeZone, new Date(), count));
     this.recurrenceMemo = { value: this.value, timeZone: this.timeZone, locale, count, description, valid, times };
     return this.recurrenceMemo;
   }
@@ -175,7 +174,7 @@ export class LyraRecurrenceInput extends LyraInput {
     const locale = this.effectiveLocale;
     const { description, valid, times } = this.resolvedRecurrence(locale);
     const presetLabel = this.withPresets ? this.localize('periodPickerPlaceholder') : '';
-    const timeFormat = times.length ? getDateTimeFormat(locale, {
+    const timeFormat = times.length && recurrenceZone(this.timeZone) ? getDateTimeFormat(locale, {
       year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
       timeZone: this.timeZone, timeZoneName: 'short',
     }) : undefined;

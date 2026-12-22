@@ -90,6 +90,9 @@ export const styles = css`
     min-inline-size: 0;
   }
   ${formatToolbarButtonStyles}
+  [part~='toolbar-button'] {
+    ${iconHitTarget}
+  }
   [part~='toolbar-button-pressed'] {
     background: var(--_lr-rich-text-editor-pressed-bg);
     color: var(--_lr-rich-text-editor-pressed-color);
@@ -279,6 +282,113 @@ export const styles = css`
     codeFill: 'var(--lr-rich-text-editor-code-fill, var(--lr-color-surface-raised))',
     quoteBorderColor: 'var(--lr-rich-text-editor-quote-border-color, var(--lr-color-border))',
   })}
+  [part='content'] :where(ul[data-type='task-list']) {
+    list-style: none;
+    padding-inline-start: 0;
+  }
+  [part='content'] :where(ul[data-type='task-list'] ul[data-type='task-list']) {
+    padding-inline-start: var(--lr-space-l);
+  }
+  [part='content'] :where(ul[data-type='task-list'] > li) {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--lr-space-xs);
+  }
+  [part='content'] :where(.lr-task-checkbox) {
+    position: relative;
+    flex: 0 0 auto;
+    inline-size: var(--lr-size-1rem);
+    block-size: var(--lr-size-1rem);
+    margin-block-start: calc((1lh - var(--lr-size-1rem)) / 2);
+    box-sizing: border-box;
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius-xs);
+    background: var(--lr-rich-text-editor-fill, var(--lr-color-surface));
+    user-select: none;
+    ${interactiveTransition}
+  }
+  :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox {
+    cursor: pointer;
+  }
+  :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:hover {
+    border-color: var(--lr-color-brand);
+    background: ${hoverFill('var(--lr-rich-text-editor-fill, var(--lr-color-surface))')};
+  }
+  :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:active {
+    border-color: var(--lr-color-brand);
+    background: ${activeFill('var(--lr-rich-text-editor-fill, var(--lr-color-surface))')};
+  }
+  [part='content'] :where(li[data-checked='true'] > .lr-task-checkbox) {
+    border-color: var(--lr-color-brand);
+    background: var(--lr-color-brand);
+  }
+  :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:hover {
+    border-color: var(--lr-color-brand);
+    background: ${hoverFill('var(--lr-color-brand)')};
+  }
+  :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:active {
+    border-color: var(--lr-color-brand);
+    background: ${activeFill('var(--lr-color-brand)')};
+  }
+  [part='content'] :where(li[data-checked='true'] > .lr-task-checkbox)::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 30%;
+    inset-block-start: 14%;
+    inline-size: 28%;
+    block-size: 54%;
+    border-inline-end: var(--lr-border-width-medium) solid var(--lr-color-on-brand);
+    border-block-end: var(--lr-border-width-medium) solid var(--lr-color-on-brand);
+    transform: rotate(45deg);
+  }
+  [part='content'] :where(.lr-task-content) {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  [part='content'] :where(li[data-checked='true'] > .lr-task-content > p:first-child) {
+    text-decoration: line-through;
+    color: var(--lr-color-text-quiet);
+  }
+  [part='content'] :where(table) {
+    inline-size: 100%;
+    border-collapse: collapse;
+    margin-block: var(--lr-space-s);
+    table-layout: fixed;
+  }
+  [part='content'] :where(th, td) {
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    vertical-align: top;
+    min-inline-size: var(--lr-size-2rem);
+  }
+  [part='content'] :where(th) {
+    font-weight: var(--lr-font-weight-semibold);
+    background: var(--lr-rich-text-editor-code-fill, var(--lr-color-surface-raised));
+    text-align: start;
+  }
+  @media (forced-colors: active) {
+    [part='content'] .lr-task-checkbox,
+    :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:hover,
+    :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:active {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+      background: Canvas;
+    }
+    [part='content'] li[data-checked='true'] > .lr-task-checkbox,
+    :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:hover,
+    :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:active {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+    }
+    [part='content'] li[data-checked='true'] > .lr-task-checkbox::after {
+      border-inline-end-color: HighlightText;
+      border-block-end-color: HighlightText;
+    }
+    [part='content'] :where(th, td) {
+      border-color: CanvasText;
+    }
+  }
   [part='fallback-notice'] {
     flex-shrink: 0;
     margin: 0;

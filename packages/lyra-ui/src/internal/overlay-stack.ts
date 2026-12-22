@@ -19,6 +19,7 @@ import {
 } from './style-property-lease.js';
 
 const STACK_PROPERTY = '--lr-overlay-stack-index';
+const STACK_BASE_PROPERTY = '--lr-overlay-stack-base';
 const STACK_BASE = 1000;
 const STACK_STEP = 2;
 
@@ -481,9 +482,30 @@ function restoreStackStyle(entry: OverlayEntry): void {
   lease?.release();
 }
 
+function resolveStackBase(host: HTMLElement, doc: Document): number {
+  const view = doc.defaultView;
+  if (!view) return STACK_BASE;
+  try {
+    const target = host.isConnected ? host : doc.documentElement;
+    if (!target) return STACK_BASE;
+    const raw = view.getComputedStyle(target).getPropertyValue(STACK_BASE_PROPERTY).trim();
+    if (!raw) return STACK_BASE;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : STACK_BASE;
+  } catch {
+    return STACK_BASE;
+  }
+}
+
 function updateStackStyles(state: OverlayDocumentState): void {
+  // Read all custom-property bases before writing inline styles to avoid read-write-read layout thrashing.
+  const bases = state.stack.map((entry) => resolveStackBase(entry.options.host, state.document));
+  let previous = Number.NEGATIVE_INFINITY;
   state.stack.forEach((entry, index) => {
-    const value = String(STACK_BASE + index * STACK_STEP);
+    const candidate = bases[index]! + index * STACK_STEP;
+    const resolved = candidate > previous ? candidate : previous + STACK_STEP;
+    previous = resolved;
+    const value = String(resolved);
     if (entry.stackStyleLease) entry.stackStyleLease.set(value);
     else entry.stackStyleLease = leaseInlineStyleProperty(entry.options.host, STACK_PROPERTY, value);
   });

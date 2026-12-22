@@ -8,11 +8,12 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { pencilIcon } from '../../../internal/icons.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { formatTimeOfDay, getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './conversation-item.styles.js';
@@ -246,6 +247,8 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
    *  brand-quiet background treatment. */
   @property({ type: Boolean, reflect: true }) active = false;
 
+  private _size: LyraSize = 'm';
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) gives the tighter row
    * padding and gaps of the dense history sidebars these rows usually render in; `m` (the default)
@@ -255,8 +258,24 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
    * `--lr-icon-button-size` target floor, hide the excerpt (bind `excerpt`/the `excerpt` slot per
    * row for that), or reduce the excerpt/timestamp font sizes -- so a row with a rename button or
    * slotted `actions` still floors at roughly that icon size plus the dense padding.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('size', undefined);
+  }
 
   /** Turns off inline rename: the rename button never renders and the row can never enter its
    *  editing state. Set while a rename is already open, the in-progress edit is cancelled
@@ -535,7 +554,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
                   part="label-input"
                   type="text"
                   dir="auto"
-                  .value=${this.draftLabel}
+                  .value=${live(this.draftLabel)}
                   aria-label=${renameLabel}
                   spellcheck=${this.spellcheck}
                   autocapitalize=${this.autocapitalize || nothing}

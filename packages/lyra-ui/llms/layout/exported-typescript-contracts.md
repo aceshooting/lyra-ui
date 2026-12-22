@@ -438,6 +438,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly state: LyraMultiSplitCollapseState;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/multi-split/multi-split.class.js`.
+  `LyraMultiSplitCollapsePaneOptions {
+    readonly restoreFocus?: boolean | undefined;
+    readonly returnFocusTo?: HTMLElement | null | undefined;
+  }`
+  Import: `@aceshooting/lyra-ui/components/layout/multi-split/multi-split.class.js`.
   `LyraMultiSplitToggleDetail {
     readonly expanded: boolean;
   }`

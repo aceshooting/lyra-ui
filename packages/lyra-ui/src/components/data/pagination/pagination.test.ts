@@ -1259,3 +1259,23 @@ it('keeps its hidden page mirror inside an unpositioned ancestor scrollport', as
   expect(el.page).to.equal(2);
   expect(document.documentElement.scrollHeight).to.be.at.most(documentLimit);
 });
+
+it('normalizes reflected size and appearance attributes on removal and bogus tokens while preserving aliases', async () => {
+  const el = await fixture<LyraPagination>(html`<lr-pagination size="small" appearance="filled" total="50"></lr-pagination>`);
+  expect(el.size).to.equal('small');
+  expect(el.appearance).to.equal('filled');
+
+  el.removeAttribute('size');
+  el.removeAttribute('appearance');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.appearance).to.equal('outlined');
+
+  el.setAttribute('size', 'huge');
+  el.setAttribute('appearance', 'bogus');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  expect(el.appearance).to.equal('outlined');
+  expect(el.getAttribute('appearance')).to.equal('outlined');
+});

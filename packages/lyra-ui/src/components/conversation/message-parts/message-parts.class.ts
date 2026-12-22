@@ -489,6 +489,10 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   private projectedParts = new Map<string, MessagePart>();
 
   private readonly projectParts = createInputMemo((parts: readonly MessagePart[]) => {
+    if (!Array.isArray(parts)) {
+      this.projectedParts = new Map();
+      return [];
+    }
     const seen = new Set<string>();
     const projected = parts.filter((part) => {
       const id = part?.id;

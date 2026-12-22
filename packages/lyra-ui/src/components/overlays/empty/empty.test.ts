@@ -1150,4 +1150,24 @@ describe('focusHeading() and the heading wrapper element', () => {
     expect(el.focusHeading()).to.equal(true);
     expect(document.activeElement === outer.querySelector('h2'), 'forwarded h2 holds focus').to.equal(true);
   });
+
+  it('normalizes removed/invalid heading-level and exposes description size and max-inline-size tokens', async () => {
+    const el = await fixture<LyraEmpty>(html`
+      <lr-empty
+        heading="Empty"
+        heading-level="2"
+        description="Long explanation copy"
+        style="--lr-empty-description-font-size: 17px; --lr-empty-description-max-inline-size: 140px"
+      ></lr-empty>
+    `);
+    const desc = el.shadowRoot!.querySelector<HTMLElement>('[part="description"]')!;
+    expect(getComputedStyle(desc).fontSize).to.equal('17px');
+    expect(getComputedStyle(desc).maxInlineSize).to.equal('140px');
+    el.removeAttribute('heading-level');
+    await el.updateComplete;
+    expect(el.headingLevel).to.equal('3');
+    el.setAttribute('heading-level', 'invalid');
+    await el.updateComplete;
+    expect(el.headingLevel).to.equal('3');
+  });
 });

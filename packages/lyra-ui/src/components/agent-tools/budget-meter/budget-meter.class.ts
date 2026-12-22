@@ -1,4 +1,4 @@
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { bdi } from '../../../internal/bidi.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -63,10 +63,45 @@ export class LyraBudgetMeter extends LyraElement {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  /** Outer frame. Defaults to `card`. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
-  /** Layout density. Small sizes use compact spacing. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+  private _size: LyraSize = 'm';
+
+  /** Outer frame. Defaults to `card`.
+   *  @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    if (this.hasUpdated && !this.hasAttribute('frame')) {
+      this.setAttribute('frame', normalized);
+    }
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  /** Layout density. Small sizes use compact spacing.
+   *  @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+
+  constructor() {
+    super();
+    this.requestUpdate('frame', undefined);
+    this.requestUpdate('size', undefined);
+  }
 
   static override styles = [LyraElement.styles, styles];
 

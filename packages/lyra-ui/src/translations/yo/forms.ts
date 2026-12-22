@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Ṣí kàlẹ́ńdà',
-  item: 'ohun',
   comboboxLoadError: 'Kò ṣeé ṣe láti gbé àwọn àṣàyàn wọlé.',
   comboboxRichContentUnavailable: 'Àkóónú àṣàyàn tí a ṣe àtòjọ rẹ̀ kò sí. À ń fi àwọn àmì lásán hàn.',
   comboboxSelectedOverflow: '+{n} sí i',
@@ -25,7 +24,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Ọ̀rọ̀',
   comboboxOverflow: '+{n} sí i — tún ìwá rẹ ṣe',
   comboboxRequired: 'Jọ̀wọ́ yan àṣàyàn kan.',
-  comboboxCreate: 'Ṣẹ̀dá {value}',
   comboboxLabel: 'Àpótí àpapọ̀',
   previousMonth: 'Oṣù tó ṣáájú',
   nextMonth: 'Oṣù tó kàn',
@@ -64,7 +62,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Iye tó kéré jù: {min}.',
   inputMaximum: 'Iye tó pọ̀ jù: {max}.',
   inputStepMismatch: 'Ìwọ̀n ìgbésẹ̀: {step}.',
-  inputPatternMismatch: 'Lo ìlànà tí a béèrè fún.',
   inputPatternHint: 'Lo ìlànà tí a béèrè fún: {title}',
   showPassword: 'Fi ọ̀rọ̀ aṣínà hàn',
   hidePassword: 'Fi ọ̀rọ̀ aṣínà pamọ́',

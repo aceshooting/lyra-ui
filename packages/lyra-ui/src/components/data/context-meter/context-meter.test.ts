@@ -2,7 +2,8 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { fixture, expect, html } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-context-meter.js';
 import type { LyraContextMeter, ContextMeterSegment } from '../../lr-context-meter.js';
@@ -1071,6 +1072,37 @@ it('preserves the keyboard focus outline and swatch contrast on selected legend 
     expect(focusedSelected.outlineOffset).to.equal(expectedOutlineOffset);
     expect(focusedSelected.backgroundColor).not.to.equal(unselectedStyle.backgroundColor);
   } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('shows hover and active outlines on interactive legend rows under forced colors', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraContextMeter>(html`
+      <lr-context-meter
+        interactive
+        with-legend
+        total="100"
+        .segments=${[
+          { label: 'Docs', value: 40, tone: 'success' },
+          { label: 'Chat', value: 20, tone: 'warning' },
+        ]}
+      ></lr-context-meter>
+    `);
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('button[part~="legend-item"]')!;
+    await hoverUntilMatched(button, 'legend item did not enter :hover');
+    const hoverWidth = Number.parseFloat(getComputedStyle(button).outlineWidth);
+    expect(getComputedStyle(button).outlineStyle).to.equal('solid');
+    expect(hoverWidth).to.be.greaterThan(0);
+
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => button.matches(':active'));
+    expect(Number.parseFloat(getComputedStyle(button).outlineWidth)).to.be.greaterThan(hoverWidth);
+    await sendMouse({ type: 'up' });
+  } finally {
+    await resetMouse();
     await setForcedColors('none');
   }
 });

@@ -7,11 +7,23 @@ import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
 import {
   richTextFragmentHtml,
   richTextLinkSchemes,
-  sanitizeRichTextHtml,
   type RichTextImagePolicy,
 } from '../../../internal/rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
-import type { FormatToolbarAction } from '../../../internal/format-toolbar.js';
+import {
+  createCheckedTaskInputRules,
+  createSplitTaskItemCommand,
+  createTableCellNavigationCommand,
+  createTableCommand,
+  createTaskItemNodeView,
+  createTaskListCommand,
+  isInTable,
+  isInTaskList,
+  sanitizeRichTextHtmlExtended,
+  toggleCurrentTaskItem,
+  type RichTextAction,
+  type RichTextFormatOptions,
+} from './rich-text-extensions.js';
 import {
   createRichTextSchema,
   createRichTextValueSerializer,
@@ -19,6 +31,8 @@ import {
   parseHeadingLevels,
   parseOrderedListStart,
 } from './rich-text-schema.js';
+
+export type { RichTextFormatOptions };
 
 /** Where content entering the editor came from. */
 export type RichTextIngressSource = 'paste' | 'drop' | 'value' | 'insert';
@@ -32,6 +46,9 @@ export interface RichTextEngineSettings {
   linkRel(): string;
   inputRules(): boolean;
   editable(): boolean;
+  disabled?(): boolean;
+  taskList?(): boolean;
+  table?(): boolean;
   /** Attributes of the editable element (role, name, state). */
   attributes(): Record<string, string>;
 }
@@ -48,12 +65,6 @@ export interface RichTextEngineCallbacks {
   paste(event: ClipboardEvent): boolean;
 }
 
-/** Options of a host-initiated format. */
-export interface RichTextFormatOptions {
-  level?: number;
-  href?: string;
-}
-
 /** The engine surface the element drives; it owns one `EditorView`. */
 export interface RichTextEngine {
   readonly dom: HTMLElement;
@@ -65,9 +76,9 @@ export interface RichTextEngine {
   isEmpty(): boolean;
   getText(): string;
   hasImage(): boolean;
-  apply(action: FormatToolbarAction, options?: RichTextFormatOptions): boolean;
-  isActive(action: FormatToolbarAction): boolean;
-  canApply(action: FormatToolbarAction, options?: RichTextFormatOptions): boolean;
+  apply(action: RichTextAction, options?: RichTextFormatOptions): boolean;
+  isActive(action: RichTextAction): boolean;
+  canApply(action: RichTextAction, options?: RichTextFormatOptions): boolean;
   /** The href of the link at the selection, if any. */
   linkHref(): string | null;
   removeLink(): boolean;
@@ -101,12 +112,16 @@ export function createRichTextEngine(
   isMac: boolean,
 ): RichTextEngine {
   const document = mount.ownerDocument;
+  const taskListEnabled = (): boolean => Boolean(settings.taskList?.());
+  const tableEnabled = (): boolean => Boolean(settings.table?.());
   const schemaSettings = {
     headingLevels: () => parseHeadingLevels(settings.headingLevels()),
     images: settings.images,
     linkSchemes: settings.linkSchemes,
     linkTarget: settings.linkTarget,
     linkRel: settings.linkRel,
+    taskList: taskListEnabled,
+    table: tableEnabled,
   };
   const schema: Schema = createRichTextSchema(kit, schemaSettings);
   const valueSerializer: DOMSerializer = createRichTextValueSerializer(kit, schema, schemaSettings);
@@ -138,10 +153,12 @@ export function createRichTextEngine(
     queueMicrotask(() => flushPendingFilter(token));
   };
 
-  const sanitize = (html: string) => sanitizeRichTextHtml(purify, html, {
+  const sanitize = (html: string) => sanitizeRichTextHtmlExtended(purify, html, {
     images: settings.images(),
     linkSchemes: settings.linkSchemes(),
     document,
+    taskList: taskListEnabled(),
+    table: tableEnabled(),
   });
 
   const parseDoc = (html: string): { doc: PMNode; removed: number } => {
@@ -274,6 +291,7 @@ export function createRichTextEngine(
             isElementNode(node) && node.localName === 'a');
           if (!anchor) return false;
           event.preventDefault();
+          if (settings.disabled?.()) return true;
           const mod = isMac ? event.metaKey : event.ctrlKey;
           const href = safeLinkHrefWithin(anchor.getAttribute('href'), richTextLinkSchemes(settings.linkSchemes()));
           if (mod && href !== null) document.defaultView?.open(href, '_blank', 'noopener,noreferrer');
@@ -300,18 +318,35 @@ export function createRichTextEngine(
     },
   });
 
+  const splitTaskItem = createSplitTaskItemCommand(kit, nodes);
+  const toggleTaskItem = toggleCurrentTaskItem(nodes);
+  const tableNextCell = createTableCellNavigationCommand(kit, schema, nodes, 1);
+  const tablePrevCell = createTableCellNavigationCommand(kit, schema, nodes, -1);
+  const taskListCommand = createTaskListCommand(kit, nodes);
+
   const plugins = (): Plugin[] => [
     hostPlugin,
     kit.history.history(),
     ...(settings.inputRules() ? [buildInputRules()] : []),
+    ...(settings.inputRules() && taskListEnabled() ? [createCheckedTaskInputRules(kit, nodes)] : []),
     kit.keymap.keymap({
       'Mod-z': editableGuard(undo),
       'Mod-Shift-z': editableGuard(redo),
       ...(isMac ? {} : { 'Mod-y': editableGuard(redo) }),
-      Enter: editableGuard(splitListItem(nodes['list_item']!)),
+      Enter: editableGuard(chainCommands(splitListItem(nodes['list_item']!), splitTaskItem)),
+      'Mod-Enter': editableGuard((state, dispatch, view) =>
+        taskListEnabled() ? toggleTaskItem(state, dispatch, view) : false),
       'Shift-Enter': editableGuard(chainCommands(exitCode, insertHardBreak)),
-      Tab: editableGuard(sinkListItem(nodes['list_item']!)),
-      'Shift-Tab': editableGuard(liftListItem(nodes['list_item']!)),
+      Tab: editableGuard(chainCommands(
+        sinkListItem(nodes['list_item']!),
+        sinkListItem(nodes['task_item']!),
+        (state, dispatch, view) => (tableEnabled() ? tableNextCell(state, dispatch, view) : false),
+      )),
+      'Shift-Tab': editableGuard(chainCommands(
+        liftListItem(nodes['list_item']!),
+        liftListItem(nodes['task_item']!),
+        (state, dispatch, view) => (tableEnabled() ? tablePrevCell(state, dispatch, view) : false),
+      )),
       Backspace: editableGuard(kit.inputrules.undoInputRule),
     }),
     kit.keymap.keymap(guardedBaseKeymap),
@@ -319,15 +354,24 @@ export function createRichTextEngine(
 
   const createState = (doc: PMNode): EditorState => kit.state.EditorState.create({ doc, plugins: plugins() });
 
-  const initial = parseDoc(initialHtml);
-  const initialCanonical = { html: serialize(initial.doc), removed: initial.removed };
+  const initial = initialHtml === ''
+    ? { doc: schema.topNodeType.createAndFill()!, removed: 0 }
+    : parseDoc(initialHtml);
+  const initialCanonical = initialHtml === ''
+    ? { html: '', removed: 0 }
+    : { html: serialize(initial.doc), removed: initial.removed };
   let rulesEnabled = settings.inputRules();
+  let taskRulesEnabled = rulesEnabled && taskListEnabled();
 
   // The host renders the editable element itself; ProseMirror adopts it in place.
   const view: EditorView = new kit.view.EditorView({ mount }, {
     state: createState(initial.doc),
     editable: () => settings.editable(),
     attributes: () => settings.attributes(),
+    nodeViews: {
+      task_item: (node, editorView, getPos) =>
+        createTaskItemNodeView(node, editorView, getPos, () => settings.editable(), API_META),
+    },
     dispatchTransaction(tr: Transaction) {
       const before = view.state;
       view.updateState(before.apply(tr));
@@ -381,7 +425,7 @@ export function createRichTextEngine(
     return null;
   };
 
-  const listTypes = [nodes['bullet_list']!, nodes['ordered_list']!];
+  const listTypes = [nodes['bullet_list']!, nodes['ordered_list']!, nodes['task_list']!];
 
   /** The text block the selection starts in (a select-all starts in the document itself). */
   const firstTextblock = (state: EditorState): PMNode | null => {
@@ -442,7 +486,16 @@ export function createRichTextEngine(
     if (found) {
       if (dispatch) {
         const pos = state.selection.$from.before(found.depth);
-        dispatch(state.tr.setNodeMarkup(pos, type, type === nodes['ordered_list'] ? { start: 1 } : null));
+        if (found.node.type === nodes['task_list']) {
+          const items: PMNode[] = [];
+          found.node.forEach((child) => {
+            items.push(nodes['list_item']!.create(null, child.content));
+          });
+          const replacement = type.create(type === nodes['ordered_list'] ? { start: 1 } : null, items);
+          dispatch(state.tr.replaceWith(pos, pos + found.node.nodeSize, replacement));
+        } else {
+          dispatch(state.tr.setNodeMarkup(pos, type, type === nodes['ordered_list'] ? { start: 1 } : null));
+        }
       }
       return true;
     }
@@ -502,7 +555,7 @@ export function createRichTextEngine(
     return true;
   };
 
-  const command = (action: FormatToolbarAction, options: RichTextFormatOptions = {}): Command | null => {
+  const command = (action: RichTextAction, options: RichTextFormatOptions = {}): Command | null => {
     switch (action) {
       case 'bold': return toggleMark(marks['strong']!);
       case 'italic': return toggleMark(marks['em']!);
@@ -513,6 +566,8 @@ export function createRichTextEngine(
       case 'quote': return quoteCommand;
       case 'bulleted-list': return listCommand(nodes['bullet_list']!);
       case 'numbered-list': return listCommand(nodes['ordered_list']!);
+      case 'task-list': return taskListEnabled() ? taskListCommand : null;
+      case 'table': return tableEnabled() ? createTableCommand(kit, schema, nodes, options) : null;
       case 'code-block': return codeBlockCommand;
       case 'horizontal-rule': return ruleCommand;
       case 'clear-formatting': return clearCommand;
@@ -582,6 +637,8 @@ export function createRichTextEngine(
         case 'quote': return ancestor($from, [nodes['blockquote']!]) !== null;
         case 'bulleted-list': return ancestor($from, listTypes)?.node.type === nodes['bullet_list'];
         case 'numbered-list': return ancestor($from, listTypes)?.node.type === nodes['ordered_list'];
+        case 'task-list': return taskListEnabled() && isInTaskList(state, nodes);
+        case 'table': return tableEnabled() && isInTable(state, nodes);
         default: return false;
       }
     },
@@ -655,8 +712,10 @@ export function createRichTextEngine(
     },
     refresh() {
       const enabled = settings.inputRules();
-      if (enabled !== rulesEnabled) {
+      const nextTaskRules = enabled && taskListEnabled();
+      if (enabled !== rulesEnabled || nextTaskRules !== taskRulesEnabled) {
         rulesEnabled = enabled;
+        taskRulesEnabled = nextTaskRules;
         view.updateState(view.state.reconfigure({ plugins: plugins() }));
       } else {
         // Re-runs the `editable` and `attributes` props.

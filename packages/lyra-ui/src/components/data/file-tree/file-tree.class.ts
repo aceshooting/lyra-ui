@@ -565,7 +565,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   }
 
   private fileIcon(node: FileTreeNode, name: string): TemplateResult {
-    return html`<lr-file-icon mime-type=${node.mimeType ?? ''} name=${name} decorative></lr-file-icon>`;
+    return html`<lr-file-icon .strings=${this.strings} mime-type=${node.mimeType ?? ''} name=${name} decorative></lr-file-icon>`;
   }
 
   /** Source-row display: the same name, diff summary and status labels `rowName()` announces, as
@@ -668,7 +668,14 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const wasSelected = this.selectedPath === nodeId;
     this.selectedPath = nodeId;
     this.emit('lr-file-select', Object.freeze({ filePath: nodeId, node }));
-    if (!isDirectory(node) && wasSelected) {
+    if (
+      this.isConnected &&
+      !this.sourceMode &&
+      this.selectedPath === nodeId &&
+      this.nodesByPath.get(nodeId) === node &&
+      !isDirectory(node) &&
+      wasSelected
+    ) {
       this.emit('lr-file-open', Object.freeze({ filePath: nodeId, node }));
     }
   };

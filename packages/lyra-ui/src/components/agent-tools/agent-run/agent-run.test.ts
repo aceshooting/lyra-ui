@@ -1062,3 +1062,35 @@ it('formats numeric metrics in the effective locale and preserves supplied strin
   expect(values()).to.deep.equal([number.format(count), new Intl.NumberFormat('de-DE', format).format(0.125),
     '12,500+', number.format(12500)]);
 });
+
+it('handles non-object run values and malformed or sparse steps without crashing', async () => {
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run></lr-agent-run>`);
+  for (const hostile of ['bad', 42, ['array-run'], true]) {
+    el.run = hostile as unknown as AgentRun;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
+  }
+
+  const sparseSteps: unknown[] = new Array(2);
+  sparseSteps.push(null, 'bad-step', 123, { id: 'valid-step', label: 'Valid step', status: { kind: 'running' } });
+  el.run = makeRun({ steps: sparseSteps as AgentRun['steps'] });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="current-step-label"]')?.textContent?.trim()).to.equal('Valid step');
+});
+
+it('normalizes invalid or removed reflected size and frame attributes on lr-agent-run', async () => {
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run size="bogus" frame="bogus" .run=${makeRun()}></lr-agent-run>`);
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  expect(el.frame).to.equal('card');
+  expect(el.getAttribute('frame')).to.equal('card');
+
+  el.size = 's';
+  el.frame = 'plain';
+  await el.updateComplete;
+  el.removeAttribute('size');
+  el.removeAttribute('frame');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.frame).to.equal('card');
+});

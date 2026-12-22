@@ -3,7 +3,12 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { LYRA_SIZE_VALUES, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -28,10 +33,7 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
-
-const COMPARE_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
-const COMPARE_FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -188,10 +190,10 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   @property() label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens chunk-button padding; `m` (the default) and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
    * @default 'm' */
-  @property({ reflect: true, converter: COMPARE_SIZE })
+  @property({ reflect: true, converter: requiredSizeConverter })
   get size(): LyraSize { return this._size; }
   set size(next: LyraSize) {
-    const normalized = COMPARE_SIZE.normalizeReflected(this, 'size', next);
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
     const old = this._size;
     if (old === normalized) return;
     this._size = normalized;
@@ -200,10 +202,10 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   private _size: LyraSize = 'm';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each compared chunk's bordered, filled button. `'plain'` removes the border, background and corner radius from every compared chunk button, for use inside an already-bordered container. A removed attribute or unsupported value reads and reflects as `'card'`.
    * @default 'card' */
-  @property({ reflect: true, converter: COMPARE_FRAME })
+  @property({ reflect: true, converter: frameConverter })
   get frame(): LyraFrame { return this._frame; }
   set frame(next: LyraFrame) {
-    const normalized = COMPARE_FRAME.normalizeReflected(this, 'frame', next);
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
     const old = this._frame;
     if (old === normalized) return;
     this._frame = normalized;

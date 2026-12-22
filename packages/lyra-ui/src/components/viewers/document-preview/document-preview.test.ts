@@ -3,7 +3,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-document-preview.js";
 import type { LyraDocumentPreview } from "../../lr-document-preview.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
-import { setReducedMotion } from "../../../../test/wtr-media.js";
+import { setForcedColors, setReducedMotion } from "../../../../test/wtr-media.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { recordInlineStyleWrites } from "../../../../test/inline-style-writes.js";
 import { IMAGE_DATA_URI, stubFetch, textResponse } from '../../../../test/document-preview-fixtures.js';
@@ -851,5 +851,37 @@ describe("back-compat (image format)", () => {
     )) as LyraDocumentPreview;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll("lr-pan-zoom").length).to.equal(0);
+  });
+
+  it('normalizes invalid and removed status attributes back to idle', async () => {
+    const el = await fixture<LyraDocumentPreview>(html`<lr-document-preview status="ready"></lr-document-preview>`);
+    el.removeAttribute('status');
+    await el.updateComplete;
+    expect(el.status).to.equal('idle');
+    el.setAttribute('status', 'bogus');
+    await el.updateComplete;
+    expect(el.status).to.equal('idle');
+    expect(el.getAttribute('status')).to.equal('idle');
+  });
+
+  it('keeps indeterminate and determinate progress rings visible under forced-colors: active', async () => {
+    await setForcedColors('active');
+    try {
+      const indeterminate = await fixture<LyraDocumentPreview>(
+        html`<lr-document-preview status="converting"></lr-document-preview>`,
+      );
+      const ring = indeterminate.shadowRoot!.querySelector<HTMLElement>('.ring')!;
+      const ringStyle = getComputedStyle(ring);
+      expect(ringStyle.borderTopColor).to.not.equal(ringStyle.borderBottomColor);
+
+      const determinate = await fixture<LyraDocumentPreview>(
+        html`<lr-document-preview status="converting" progress="42"></lr-document-preview>`,
+      );
+      const detRing = determinate.shadowRoot!.querySelector<HTMLElement>('.ring.determinate')!;
+      const detStyle = getComputedStyle(detRing);
+      expect(detStyle.backgroundImage).to.include('conic-gradient');
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Programu shirikishi',
   mcpAppUnavailable: 'Programu hii shirikishi haikuweza kupakiwa.',
   mcpAppLoading: 'Inapakia programu shirikishi…',
-  taskListLabel: 'Kazi',
   taskListCompletedOfTotal: '{completed} kati ya {total} zimekamilika',
   taskListStepStartedAnnounce: 'Hatua imeanza: {label}',
   taskListStepCompletedAnnounce: 'Hatua imekamilika: {label}',

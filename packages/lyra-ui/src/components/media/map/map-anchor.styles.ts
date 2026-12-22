@@ -95,6 +95,16 @@ export const styles = css`
     padding: var(--lr-map-anchor-padding, var(--lr-space-m));
     padding-inline-end: calc(var(--lr-map-anchor-padding, var(--lr-space-m)) + var(--lr-map-anchor-close-reservation, 0px));
   }
+  :host([fill]) [part~='body'] {
+    display: flex;
+    flex-direction: column;
+    overflow: var(--lr-map-anchor-body-overflow, clip);
+    padding-inline-end: var(--lr-map-anchor-padding, var(--lr-space-m));
+  }
+  :host([fill]) [part~='body'] ::slotted(*) {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
   /* The body takes a tab stop only while it overflows, so keyboard users can scroll long details. */
   [part~='body']:focus-visible {
     ${focusRing}
@@ -103,12 +113,16 @@ export const styles = css`
   /* Its own column at the block-start, inline-end corner, so content never renders under it. */
   [part~='close-button'] {
     ${iconHitTarget}
+    min-inline-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-inline-size, var(--lr-icon-button-size)));
+    min-block-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-block-size, var(--lr-icon-button-size)));
     flex: none;
     align-self: flex-start;
     display: inline-flex;
     ${mapAnchorClosePlacement}
     margin: var(--lr-map-anchor-close-margin, var(--lr-space-xs));
     ${mapOverlayCloseButton}
+    border-radius: var(--lr-map-anchor-close-radius, var(--lr-radius));
+    color: var(--lr-map-anchor-close-color, var(--lr-color-text-quiet));
     transition: var(--lr-transition-interactive);
     ${iconCentring}
   }

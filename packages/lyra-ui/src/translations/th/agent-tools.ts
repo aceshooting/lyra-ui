@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'แอปแบบโต้ตอบ',
   mcpAppUnavailable: 'โหลดแอปแบบโต้ตอบนี้ไม่ได้',
   mcpAppLoading: 'กำลังโหลดแอปแบบโต้ตอบ…',
-  taskListLabel: 'งาน',
   taskListCompletedOfTotal: 'เสร็จแล้ว {completed} จาก {total}',
   taskListStepStartedAnnounce: 'เริ่มขั้นตอนแล้ว: {label}',
   taskListStepCompletedAnnounce: 'เสร็จสิ้นขั้นตอนแล้ว: {label}',

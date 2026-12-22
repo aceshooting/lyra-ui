@@ -21,6 +21,7 @@ import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { checkIcon, chevronIcon, copyIcon, errorCircleIcon } from '../../../internal/icons.js';
@@ -937,6 +938,7 @@ interface CodeBlockShellOptions {
   /** shiki's own markup for this render, or `null` for the plain-text fallback path. */
   highlightedHtml: string | null;
   lineNumbers: boolean;
+  strings?: Partial<LyraLocaleStrings>;
   localize: LyraLocalizeFn;
   renderPlainCode: () => TemplateResult;
   onToggle: () => void;
@@ -1000,7 +1002,7 @@ export function renderCodeBlockShell(
           @focusin=${options.onBodyFocusIn}
         >
           ${options.showSkeleton
-            ? html`<lr-skeleton shape="rect" .announce=${false}></lr-skeleton>`
+            ? html`<lr-skeleton shape="rect" .announce=${false} .strings=${options.strings}></lr-skeleton>`
             : options.highlightedHtml !== null
               ? unsafeHTML(options.highlightedHtml)
               : html`<pre part="pre" class=${options.lineNumbers ? 'line-numbers' : nothing}>${options.renderPlainCode()}</pre>`}

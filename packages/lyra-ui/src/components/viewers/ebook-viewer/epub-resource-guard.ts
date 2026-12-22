@@ -111,9 +111,14 @@ export async function assertEpubArchiveWithinLimits(
     };
   };
   const parse = (name: string): Document | null => {
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
     const chunks = captured.get(name) ?? [];
-    const text = chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode();
+    let text: string;
+    try {
+      text = chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode();
+    } catch {
+      throw new LyraResourceLimitError('The EPUB package metadata is not valid UTF-8.');
+    }
     if (hasDoctypeDeclaration(text)) {
       throw new LyraResourceLimitError('The EPUB package metadata cannot declare a document type.');
     }

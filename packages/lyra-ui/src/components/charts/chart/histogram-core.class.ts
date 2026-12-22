@@ -10,7 +10,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { prepareChartModel } from '../../../internal/chart-prepared-data.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import type {
   LyraChartAxes,
@@ -34,10 +34,11 @@ import type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail } from '
 import { syncChartHeight } from './chart-surface-shared.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { histogramCoreStyles } from './histogram.styles.js';
-import { normalizeHistogramBinCount } from './histogram-bin.js';
+import { normalizeHistogramBinCount, type LyraHistogramBinClosure } from './histogram-bin.js';
+export type { LyraHistogramBinClosure } from './histogram-bin.js';
 import { binnedBuckets, invalidateHistogramBuckets, type LyraHistogramSample } from './histogram-buckets.js';
 import {
-  derivedHistogramSeries, forwardHistogramLegendRequest, histogramBinActivation, histogramBuiltinFormatters,
+  derivedHistogramSeries, forwardHistogramLegendRequest, HISTOGRAM_BIN_CLOSURE, histogramBinActivation, histogramBuiltinFormatters,
   histogramBuiltinSeries, histogramContentKeys, histogramDistributionKeys, histogramDistributionSummary,
   histogramLegendPlacement, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
   HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
@@ -148,16 +149,30 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Samples arrive by appending, so an over-long assignment keeps its newest samples. */
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['values', 'samples']);
 
-  static override styles = [LyraElement.styles, specialistTokens, histogramCoreStyles, srOnly];
+  static override styles = [LyraElement.styles, chartTokens, histogramCoreStyles, srOnly];
 
   /** Number of equal-width buckets, floored and clamped to 0-1,000 (default 10); a non-numeric value reads as 0. */
   @property({ converter: { fromAttribute: (value) => (value?.trim() ? normalizeHistogramBinCount(value) : 10) } })
   bins = 10;
   /** Fixed boundaries for values or categorized samples. Supply 2–1,001 strictly increasing
-   * finite numbers. Each bin includes its lower edge and the last bin also includes its upper
-   * edge. Outliers are omitted; empty bins are retained. Invalid edges show an unavailable
-   * state. Null uses automatic bins. An explicit distribution takes precedence. */
+   * numbers; `-Infinity` is allowed as the first boundary and `Infinity` as the last when at
+   * least one finite boundary is present. Closure follows `binClosure`. Outliers outside finite
+   * boundaries are omitted unless `withTailBins` is set; empty bins are retained. Invalid edges
+   * show an unavailable state. Null uses automatic bins. An explicit distribution takes precedence. */
   @property({ attribute: false }) binEdges: readonly number[] | null = null;
+  /** Which boundary each interior bin includes: `'left'` uses `[lo, hi)` (last bin inclusive);
+   * `'right'` uses `(lo, hi]` (first bin inclusive). Defaults to `'left'`. */
+  @property({ attribute: 'bin-closure', reflect: true, converter: HISTOGRAM_BIN_CLOSURE })
+  get binClosure(): LyraHistogramBinClosure { return this._binClosure; }
+  set binClosure(value: LyraHistogramBinClosure) {
+    const old = this._binClosure;
+    this._binClosure = HISTOGRAM_BIN_CLOSURE.normalizeReflected(this, 'bin-closure', value);
+    this.requestUpdate('binClosure', old);
+  }
+  private _binClosure: LyraHistogramBinClosure = 'left';
+  /** Render out-of-range observations (`belowCount`/`aboveCount` on a distribution, or raw values
+   * outside finite `binEdges`) as open-ended underflow/overflow bars when non-zero. */
+  @property({ type: Boolean, attribute: 'with-tail-bins', reflect: true }) withTailBins = false;
   /** Optional display labels for automatic, fixed and prepared bins. Receives exact numeric
    * boundaries and the zero-based bin index; only the final upper edge is included. Unset,
    * throwing, non-string or over-budget results use locale-default labels. */
@@ -331,6 +346,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
       this.effectiveLocale,
       this.#effectiveSeriesLabel(),
       this.binLabelFormatter,
+      this.withTailBins,
     );
   }
 
@@ -381,7 +397,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    this.distributionCache.syncContext(this.effectiveLocale, this.#effectiveSeriesLabel());
+    this.distributionCache.syncContext(this.effectiveLocale, this.#effectiveSeriesLabel(), this.withTailBins);
     this.#categoryVisibility.reconcile(changed, histogramContentKeys);
     super.willUpdate(changed);
   }

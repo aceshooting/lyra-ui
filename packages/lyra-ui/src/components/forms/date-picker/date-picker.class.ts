@@ -1,6 +1,15 @@
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
-import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
+import {
+  firstDayOfWeekConverter,
+  granularityConverter,
+  normalizeGranularity,
+  parseCoarsePeriod,
+  selectionWeekStart,
+  selectionWeekEnd,
+  type LyraDateFirstDayOfWeek,
+  type LyraDatePickerGranularity,
+} from './date-selection-period.js';
 export type { LyraDatePickerGranularity } from './date-selection-period.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
@@ -16,12 +25,8 @@ import {
   type TemplateResult,
   type PropertyValues,
 } from 'lit';
-import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
-import { tag } from '../../../internal/prefix.js';
-import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { chevronIcon } from '../../../internal/icons.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -36,17 +41,46 @@ import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.j
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
-import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { styles } from './date-picker.styles.js';
-import { isoWeekNumber } from '../../../internal/calendar-date.js';
 import {
   canonicalDateRangePresets,
   normalizeRangeTime,
+  presetCommitConverter,
   projectPresetBounds,
   type CanonicalDateRangePreset,
+  type LyraDatePickerPresetCommit,
   type LyraDateRangePreset,
   type LyraDateRangePresetBounds,
 } from './date-range-presets.js';
+import {
+  clampViewAnchorDate,
+  computeViewPeriods,
+  findFirstEnabledViewPeriod,
+  nextViewInChain,
+  resolveActiveViewFocus,
+  resolveDayGridKey,
+  resolveViewGridKey,
+  slideViewDateForFocus,
+  viewPeriodMonths,
+  viewPeriodStart,
+  viewStepMonths,
+  type ViewPeriod,
+} from './date-picker-navigation.js';
+import {
+  renderDatePickerMonth,
+  renderDatePickerPresets,
+  renderDatePickerTimes,
+  renderDatePickerView,
+  type ResolvedDatePreset,
+  type WeekRenderContext,
+} from './date-picker-templates.js';
 import {
   isSafeArray,
   copyNativeDate,
@@ -57,14 +91,11 @@ import {
 } from './date-picker-disabled-dates.js';
 export { projectDisabledDateKeys, parseDisabledWeekdays, inclusiveDayCount } from './date-picker-disabled-dates.js';
 import {
-  monthMatrix,
   weekdayLabels,
-  monthTitle,
   formatISO,
   parseISO,
   isSameDay,
   addMonths,
-  addMonthsClampingDay,
   clampDate,
   dateTimeFormat,
   localDate,
@@ -88,42 +119,15 @@ export interface DateRange {
   to: Date | null;
 }
 
-interface ViewPeriod {
-  start: Date;
-  end: Date;
-}
-
-/** Per-render facts shared by every day cell. */
-interface WeekRenderContext {
-  /** The locale's digits for day and week numbers, resolved once per render. */
-  readonly numberFormat: Intl.NumberFormat;
-  readonly week: boolean;
-  /** The selected start day, which holds the roving stop without a focused date. */
-  readonly anchor: Date | null;
-  /** The weeks a hover would select. */
-  readonly preview: ViewPeriod | null;
-}
-
 // A decade is the widest selectable period; ten 366-day years safely bounds the scan.
 const MAX_VIEW_PERIOD_DAYS = 366 * 10;
 
 // Hover previews, roving focus and the shown month leave period availability unchanged.
 const AVAILABILITY_NEUTRAL_KEYS: ReadonlySet<PropertyKey> = new Set(['rangePreview', 'focusedDate', 'viewDate']);
 
-// Limit cumulative probes to a century of days even when the predicate rejects every day.
-const MAX_PERIOD_SEARCH_DAYS = 366 * 100;
-
 export type LyraDatePickerPageBy = 'months' | 'single';
 export type LyraDatePickerView = 'days' | 'months' | 'years' | 'decades';
-export type LyraDatePickerFirstDayOfWeek =
-  | 'auto'
-  | 'sun'
-  | 'mon'
-  | 'tue'
-  | 'wed'
-  | 'thu'
-  | 'fri'
-  | 'sat';
+export type LyraDatePickerFirstDayOfWeek = LyraDateFirstDayOfWeek;
 export type LyraDatePickerDisabledDates = string | string[] | Date[];
 export type LyraDatePickerDayContent = (date: Date) => unknown;
 
@@ -174,9 +178,6 @@ const captionLayoutConverter: ComplexAttributeConverter<LyraDatePickerCaptionLay
   toAttribute: normalizeCaptionLayout,
 };
 
-/** Most years the year select lists on each side of the shown year, within `min`/`max`. */
-const CAPTION_YEAR_WINDOW = 100;
-
 const VIEW_ORDER: readonly LyraDatePickerView[] = ['days', 'months', 'years', 'decades'];
 
 /** The finest view a granularity can show: picking in it commits instead of drilling down. */
@@ -214,7 +215,11 @@ export interface LyraDatePickerEventMap {
   'lr-view-change': CustomEvent<{ view: LyraDatePickerView; date: Date }>;
   'lr-clear': CustomEvent<null>;
 }
-export type { LyraDateRangePreset, LyraDateRangePresetBounds } from './date-range-presets.js';
+export type {
+  LyraDatePickerPresetCommit,
+  LyraDateRangePreset,
+  LyraDateRangePresetBounds,
+} from './date-range-presets.js';
 
 export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
 
@@ -457,21 +462,53 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ type: Boolean, reflect: true }) readonly = false;
   /** Number of months shown side by side, `1` or `2`. */
   @property({ converter: monthsConverter, reflect: true }) months: 1 | 2 = 1;
+  private _size: LyraSize = 'm';
   /** Visual size — scales the private default behind `--lr-date-picker-cell-size` proportionally; not pixel-matched to
    *  `lr-input`'s row-height scale (a calendar cell isn't a text row). The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
    *  attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    this._size = normalized;
+    if (normalized === old) return;
+    this.requestUpdate('size', old);
+  }
+  private _frame: LyraFrame = 'card';
   /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
    *  the padded, filled, bordered calendar surface; `'plain'` removes the background and border,
    *  inherits the host's corner radius and drops the padding (still settable through
    *  `--lr-date-picker-padding`), for a picker placed inside a surface that already frames it, such
    *  as an `lr-popover`, a card or a drawer, so only one frame is drawn. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(next: LyraFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    this._frame = normalized;
+    if (normalized === old) return;
+    this.requestUpdate('frame', old);
+  }
   @property({ reflect: true }) override locale = '';
+  private _firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
-  @property({ attribute: 'first-day-of-week', reflect: true })
-  firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
+  @property({ attribute: 'first-day-of-week', reflect: true, converter: firstDayOfWeekConverter })
+  get firstDayOfWeek(): LyraDatePickerFirstDayOfWeek {
+    return this._firstDayOfWeek;
+  }
+  set firstDayOfWeek(next: LyraDatePickerFirstDayOfWeek) {
+    const normalized = firstDayOfWeekConverter.normalizeReflected(this, 'first-day-of-week', next);
+    const old = this._firstDayOfWeek;
+    this._firstDayOfWeek = normalized;
+    if (normalized === old) return;
+    this.requestUpdate('firstDayOfWeek', old);
+  }
   /** Weekday header style: `narrow`, `short` or `long`. */
   @property({
     attribute: 'weekday-format',
@@ -506,6 +543,22 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   /** Quick-range placement. `start` places the list beside the calendar when it fits. */
   @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
+  /** Allows omitted `start` and/or `end` preset bounds to remain open when `min`/`max` are unset. */
+  @property({ type: Boolean, attribute: 'allow-open-bounds', reflect: true }) allowOpenBounds = false;
+  private _presetCommit: LyraDatePickerPresetCommit = 'immediate';
+  /** Whether clicking a quick-range preset commits immediately (`immediate`, default) or stages an
+   *  `input`-only edit (`staged`) for custom footer-confirmation workflows. */
+  @property({ attribute: 'preset-commit', reflect: true, converter: presetCommitConverter })
+  get presetCommit(): LyraDatePickerPresetCommit {
+    return this._presetCommit;
+  }
+  set presetCommit(next: LyraDatePickerPresetCommit) {
+    const normalized = presetCommitConverter.normalizeReflected(this, 'preset-commit', next);
+    const old = this._presetCommit;
+    this._presetCommit = normalized;
+    if (normalized === old) return;
+    this.requestUpdate('presetCommit', old);
+  }
   /** Shows optional local wall-clock times in day-range mode. */
   @property({ type: Boolean, attribute: 'with-time' }) withTime = false;
   /** Local range start time as `HH:mm`, or empty for an unspecified time. */
@@ -567,20 +620,41 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   /**
    * Resolves a preset's bounds, treating an omitted/empty `start` or `end` as open and falling back
-   * to `min`/`max`. Returns null when an open bound has no corresponding limit -- there is simply no
-   * date to use, and `value`'s `YYYY-MM-DD/YYYY-MM-DD` form has no unbounded spelling.
+   * to `min`/`max`. When `allowOpen` is false, an open bound without a corresponding `min`/`max`
+   * returns null so its button renders disabled; when `allowOpen` is true, omitted bounds stay open.
    */
-  private resolvePresetRange(preset: LyraDateRangePresetBounds): ({ from: Date; to: Date } & DateRangeTimes) | null {
-    const bound = (own: string | undefined, fallback: string): Date | null => {
-      const text = typeof own === 'string' && own.trim() ? own : fallback;
-      return text ? parseISO(text) : null;
+  private resolvePresetRange(
+    preset: LyraDateRangePresetBounds,
+    allowOpen = this.allowOpenBounds,
+  ): ResolvedDatePreset | null {
+    const bound = (own: string | undefined, fallback: string): Date | null | 'invalid' => {
+      const trimmed = typeof own === 'string' ? own.trim() : '';
+      if (trimmed) return parseISO(trimmed) ?? 'invalid';
+      return fallback ? (parseISO(fallback) ?? null) : null;
     };
     const min = parseISO(this.min);
     const max = parseISO(this.max);
     if (min && max && min > max) return null;
     const start = bound(preset.start, this.min);
     const end = bound(preset.end, this.max);
-    if (!start || !end) return null;
+    if (start === 'invalid' || end === 'invalid') return null;
+    if (!start || !end) {
+      if (!allowOpen) return null;
+      const today = this.resolvedToday();
+      if (!start && !end) {
+        return { from: null, to: null, startTime: '', endTime: '', openBounds: true };
+      }
+      if (start) {
+        const from = clampDate(start, min, max);
+        if (this.isDisabled(from, min, max, today, false)) return null;
+        const startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
+        return { from, to: null, startTime, endTime: '', openBounds: true };
+      }
+      const to = clampDate(end!, min, max);
+      if (this.isDisabled(to, min, max, today, false)) return null;
+      const endTime = isSameDay(to, end!) ? normalizeRangeTime(preset.endTime) : '';
+      return { from: null, to, startTime: '', endTime, openBounds: true };
+    }
     let from = clampDate(start, min, max);
     let to = clampDate(end, min, max);
     let startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
@@ -591,7 +665,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     }
     const times = { startTime, endTime };
     return this.admitsRange(from, to, min, max, this.resolvedToday()) && this.admitsTimes(from, to, times)
-      ? { from, to, ...times }
+      ? { from, to, ...times, openBounds: false }
       : null;
   }
   /** Minimum range length in inclusive days; `0` means no minimum. Day ranges only. */
@@ -1162,17 +1236,23 @@ const active = shadowFocusTarget(this);
     return (minimum === 0 || length >= minimum) && (maximum === 0 || length <= maximum);
   }
 
-  private serialize(from: Date | null, to: Date | null): string {
-    if (!from) return '';
+  private serialize(from: Date | null, to: Date | null, openBounds = false): string {
     const granularity = this.effectiveGranularity;
+    if (granularity === 'day' && this.effectiveMode === 'range' && openBounds) {
+      if (!from && !to) return '';
+      if (from && !to) return `${formatISO(from)}/`;
+      if (!from && to) return `/${formatISO(to)}`;
+      return `${formatISO(from!)}/${formatISO(to!)}`;
+    }
+    if (!from) return '';
     if (granularity === 'year') return formatISO(from).slice(0, 4);
     if (granularity === 'month') return formatISO(from).slice(0, 7);
     if (granularity === 'week') return to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
     return this.effectiveMode === 'range' && to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
   }
 
-  private admitsTimes(from: Date, to: Date | null, times: DateRangeTimes): boolean {
-    return !this.timeEnabled || !to || !isSameDay(from, to) ||
+  private admitsTimes(from: Date | null, to: Date | null, times: DateRangeTimes): boolean {
+    return !this.timeEnabled || !from || !to || !isSameDay(from, to) ||
       !times.startTime || !times.endTime || times.startTime <= times.endTime;
   }
 
@@ -1181,14 +1261,22 @@ const active = shadowFocusTarget(this);
   }
 
   /** Routes a user pick through the cancelable request; `before` runs only when it commits. */
-  private requestCommit(from: Date, to: Date | null, fire: boolean, before: () => void, pickedDay = from, times?: DateRangeTimes): void {
+  private requestCommit(
+    from: Date | null,
+    to: Date | null,
+    fire: boolean,
+    before: () => void,
+    pickedDay: Date | null = from,
+    times?: DateRangeTimes,
+    openBounds = false,
+  ): void {
     const mode = this.effectiveMode;
     const granularity = this.effectiveGranularity;
     const timeEnabled = this.timeEnabled;
     const timeDetail = timeEnabled ? (times ?? this.rangeTimes) : undefined;
     if (timeDetail && !this.admitsTimes(from, to, timeDetail)) return;
     requestThenCommit({
-      requestDetail: { value: this.serialize(from, to), previousValue: this.value, ...timeDetail },
+      requestDetail: { value: this.serialize(from, to, openBounds), previousValue: this.value, ...timeDetail },
       emitRequest: (request, init: { cancelable: true }) =>
         this.emit('lr-change-request', request, init),
       guard: this.selectGuard,
@@ -1198,23 +1286,39 @@ const active = shadowFocusTarget(this);
         const min = parseISO(this.min);
         const max = parseISO(this.max);
         const today = this.resolvedToday();
-        if (granularity === 'month' || granularity === 'year') {
+        if (openBounds) {
+          if (min && max && min > max) return;
+          if (from && to) {
+            if (!this.admitsRange(from, to, min, max, today)) return;
+          } else if (from) {
+            if (this.isDisabled(from, min, max, today, false)) return;
+          } else if (to) {
+            if (this.isDisabled(to, min, max, today, false)) return;
+          }
+        } else if (granularity === 'month' || granularity === 'year') {
+          if (!from) return;
           const months = granularity === 'month' ? 1 : 12;
           const end = localDate(from.getFullYear(), from.getMonth() + months, 0);
           this.viewPeriodAvailabilityCache.delete(`${formatISO(from)}/${formatISO(end)}`);
           if (this.viewPeriodDisabled(from, end)) return;
-        } else if (granularity === 'day' && to) {
+        } else if (granularity === 'day' && from && to) {
           if (!this.admitsRange(from, to, min, max, today)) return;
-        } else if (this.isDisabled(pickedDay, min, max, today)) return;
+        } else if (!pickedDay || this.isDisabled(pickedDay, min, max, today)) return;
         if (timeDetail && !this.admitsTimes(from, to, times ?? this.rangeTimes)) return;
         before();
-        this.commit(from, to, fire, times);
+        this.commit(from, to, fire, times, openBounds);
       },
     });
   }
 
-  private commit(from: Date | null, to: Date | null, fire: boolean, times?: DateRangeTimes): void {
-    const next = this.serialize(from, to);
+  private commit(
+    from: Date | null,
+    to: Date | null,
+    fire: boolean,
+    times?: DateRangeTimes,
+    openBounds = false,
+  ): void {
+    const next = this.serialize(from, to, openBounds);
     // Only flag a changed value because willUpdate consumes the flag on a value change.
     if (this.timeEnabled && times) {
       this.startTime = times.startTime;
@@ -1241,17 +1345,17 @@ const active = shadowFocusTarget(this);
       return;
     }
     const pending = this.selection;
-    if (this.effectiveMode === 'range' && pending.from && !pending.to &&
-      !this.admitsRange(pending.from, date, min, max, today)) return;
+    const hasPendingStart = Boolean(pending.from && !pending.to && !this.value.endsWith('/'));
+    if (this.effectiveMode === 'range' && hasPendingStart &&
+      !this.admitsRange(pending.from!, date, min, max, today)) return;
     // A manually selected range has no appliedPreset even if its dates match one.
     const forgetPreset = (): void => { this._appliedPreset = undefined; };
     this.setFocusedDate(date);
     if (this.effectiveMode === 'range') {
-      const { from, to } = this.selection;
-      if (!from || (from && to)) {
+      if (!hasPendingStart) {
         this.requestCommit(date, null, false, forgetPreset);
       } else {
-        let a = from;
+        let a = pending.from!;
         let b = date;
         if (b < a) [a, b] = [b, a];
         const times = this.rangeTimes;
@@ -1333,7 +1437,7 @@ const active = shadowFocusTarget(this);
   }
 
   private clampViewAnchor(date: Date): Date {
-    return clampDate(date, localDate(0), localDate(9999, 12 - this.visibleMonths, 1));
+    return clampViewAnchorDate(date, this.visibleMonths);
   }
 
   private readonly pageAnnouncements = new AnnouncementSinkController(this);
@@ -1376,48 +1480,22 @@ const active = shadowFocusTarget(this);
   }
 
   private viewPeriodMonths(view = this.effectiveView): number {
-    if (view === 'years') return 12;
-    if (view === 'decades') return 120;
-    return 1;
+    return viewPeriodMonths(view);
   }
 
   private viewPeriodStart(date: Date, view = this.effectiveView): Date {
-    if (view === 'years') return localDate(date.getFullYear(), 0, 1);
-    if (view === 'decades')
-      return localDate(Math.floor(date.getFullYear() / 10) * 10, 0, 1);
-    return localDate(date.getFullYear(), date.getMonth(), 1);
-  }
-
-  private viewPageStart(view = this.effectiveView): Date {
-    const year = this.viewDate.getFullYear();
-    if (view === 'months') return localDate(year, 0, 1);
-    if (view === 'years') return localDate(Math.floor(year / 12) * 12, 0, 1);
-    return localDate(Math.floor(year / 120) * 120, 0, 1);
+    return viewPeriodStart(date, view);
   }
 
   private viewPeriods(view = this.effectiveView): ViewPeriod[] {
-    const pageStart = this.viewPageStart(view);
-    const span = this.viewPeriodMonths(view);
-    return Array.from({ length: 12 }, (_, index) => {
-      const start = addMonths(pageStart, index * span);
-      return {
-        start,
-        end: clampDate(localDate(start.getFullYear(), start.getMonth() + span, 0), null, localDate(9999, 11, 31)),
-      };
-    }).filter((period) => period.start.getFullYear() <= 9999);
+    return computeViewPeriods(this.viewDate, view);
   }
 
   /** Keeps an all-disabled selection page on a page with an enabled period. */
   private clampViewDateToEnabledPeriod(view = this.effectiveView): Date | null {
     if (view === 'days' || this.allDatesDisabled) return null;
     const periods = this.viewPeriods(view);
-    if (
-      periods.some(
-        (period) => !this.viewPeriodDisabled(period.start, period.end)
-      )
-    ) {
-      return null;
-    }
+    if (periods.some((period) => !this.viewPeriodDisabled(period.start, period.end))) return null;
 
     const first = periods[0]!;
     const last = periods[periods.length - 1]!;
@@ -1429,9 +1507,9 @@ const active = shadowFocusTarget(this);
     const next = forward
       ? this.firstEnabledViewPeriod(this.viewPeriodStart(min), 1)
       : backward
-      ? this.firstEnabledViewPeriod(this.viewPeriodStart(max), -1)
-      : this.firstEnabledViewPeriod(addMonths(last.start, span), 1) ??
-        this.firstEnabledViewPeriod(addMonths(first.start, -span), -1);
+        ? this.firstEnabledViewPeriod(this.viewPeriodStart(max), -1)
+        : this.firstEnabledViewPeriod(addMonths(last.start, span), 1) ??
+          this.firstEnabledViewPeriod(addMonths(first.start, -span), -1);
     if (!next) return null;
 
     this.viewDate = localDate(next.getFullYear(), next.getMonth(), 1);
@@ -1439,25 +1517,14 @@ const active = shadowFocusTarget(this);
   }
 
   private resolveViewFocus(periods: readonly ViewPeriod[]): Date | null {
-    const inView = (candidate: Date | null): Date | null => {
-      if (!candidate) return null;
-      const start = this.viewPeriodStart(candidate);
-      const period = periods.find((item) => isSameDay(item.start, start));
-      return period && !this.viewPeriodDisabled(period.start, period.end)
-        ? period.start
-        : null;
-    };
-
-    const fallback = periods.find(
-      (period) => !this.viewPeriodDisabled(period.start, period.end)
-    );
-    return (
-      inView(parseISO(this.focusedViewStart)) ??
-      inView(this.selection.from) ??
-      inView(this.viewDate) ??
-      fallback?.start ??
-      null
-    );
+    return resolveActiveViewFocus({
+      periods,
+      view: this.effectiveView,
+      focusedViewStart: parseISO(this.focusedViewStart),
+      selectionFrom: this.selection.from,
+      viewDate: this.viewDate,
+      isPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+    });
   }
 
   private setFocusedViewStart(
@@ -1477,23 +1544,13 @@ const active = shadowFocusTarget(this);
   }
 
   private firstEnabledViewPeriod(start: Date, direction: -1 | 1): Date | null {
-    if (this.allDatesDisabled) return null;
-    const span = this.viewPeriodMonths();
-    let candidate = this.viewPeriodStart(start);
-    // Each disabled period may cost a scan of its days; stop once the search has spent its budget.
-    let probedDays = 0;
-    for (let index = 0; index < 366 && probedDays < MAX_PERIOD_SEARCH_DAYS; index++) {
-      if (candidate.getFullYear() < 0 || candidate.getFullYear() > 9999) return null;
-      const end = localDate(
-        candidate.getFullYear(),
-        candidate.getMonth() + span,
-        0
-      );
-      if (!this.viewPeriodDisabled(candidate, end)) return candidate;
-      probedDays += inclusiveDayCount(candidate, end);
-      candidate = addMonths(candidate, direction * span);
-    }
-    return null;
+    return findFirstEnabledViewPeriod({
+      start,
+      direction,
+      view: this.effectiveView,
+      allDatesDisabled: this.allDatesDisabled,
+      isPeriodDisabled: (s, e) => this.viewPeriodDisabled(s, e),
+    });
   }
 
   private focusViewPeriod(date: Date, view = this.effectiveView): void {
@@ -1505,7 +1562,6 @@ const active = shadowFocusTarget(this);
     if (shouldIgnoreNavigationKey(event)) return;
     const view = this.effectiveView;
     if (view === 'days') return;
-
     const periods = this.viewPeriods(view);
     const source = event
       .composedPath()
@@ -1517,52 +1573,24 @@ const active = shadowFocusTarget(this);
       this.resolveViewFocus(periods);
     if (!currentSource) return;
     const current = this.viewPeriodStart(currentSource, view);
-    const span = this.viewPeriodMonths(view);
-    const rtl = isRtl(this);
-    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
-    let next: Date | null = null;
-
-    switch (event.key) {
-      case backwardKey:
-        next = this.firstEnabledViewPeriod(addMonths(current, -span), -1);
-        break;
-      case forwardKey:
-        next = this.firstEnabledViewPeriod(addMonths(current, span), 1);
-        break;
-      case 'ArrowUp':
-        next = this.firstEnabledViewPeriod(addMonths(current, -4 * span), -1);
-        break;
-      case 'ArrowDown':
-        next = this.firstEnabledViewPeriod(addMonths(current, 4 * span), 1);
-        break;
-      case 'Home':
-        next =
-          periods.find(
-            (period) => !this.viewPeriodDisabled(period.start, period.end)
-          )?.start ?? null;
-        break;
-      case 'End':
-        next =
-          [...periods]
-            .reverse()
-            .find(
-              (period) => !this.viewPeriodDisabled(period.start, period.end)
-            )?.start ?? null;
-        break;
-      case 'Enter':
-      case ' ':
-        event.preventDefault();
-        if (!isRepeatedActivationKey(event)) this.pickViewItem(current);
-        return;
-      default:
-        return;
-    }
-
+    const action = resolveViewGridKey({
+      key: event.key,
+      rtl: isRtl(this),
+      view,
+      current,
+      periods,
+      allDatesDisabled: this.allDatesDisabled,
+      isPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+    });
+    if (action.kind === 'ignore') return;
     event.preventDefault();
-    if (!next) return;
-    this.viewDate = localDate(next.getFullYear(), next.getMonth(), 1);
-    this.focusViewPeriod(next, view);
+    if (action.kind === 'activate') {
+      if (!isRepeatedActivationKey(event)) this.pickViewItem(action.date);
+      return;
+    }
+    if (!action.date) return;
+    this.viewDate = localDate(action.date.getFullYear(), action.date.getMonth(), 1);
+    this.focusViewPeriod(action.date, view);
   };
 
   private setView(next: LyraDatePickerView, date = this.viewDate): void {
@@ -1572,14 +1600,8 @@ const active = shadowFocusTarget(this);
   }
 
   private advanceView(): void {
-    const next: Record<LyraDatePickerView, LyraDatePickerView> = {
-      days: 'months',
-      months: 'years',
-      years: 'decades',
-      decades: 'decades',
-    };
     const current = this.effectiveView;
-    const nextView = next[current];
+    const nextView = nextViewInChain(current);
     if (nextView === current) return;
 
     const focused =
@@ -1621,97 +1643,27 @@ const active = shadowFocusTarget(this);
       this.selection.from ??
       this.firstEnabledDate(min, max, today) ??
       localDate(this.viewDate.getFullYear(), this.viewDate.getMonth(), 1);
-    const step = (base: Date, days: number): Date =>
-      localDate(base.getFullYear(), base.getMonth(), base.getDate() + days);
-    // Bound the search to 366 days and return null if no enabled day is found.
-    const firstEnabledFrom = (base: Date, dayStep: number): Date | null => {
-      if (this.allDatesDisabled) return null;
-      let d = base;
-      for (let i = 0; i < 366; i++) {
-        if (d.getFullYear() < 0 || d.getFullYear() > 9999) return null;
-        if (!this.isDisabled(d, min, max, today)) return d;
-        d = step(d, dayStep);
-      }
-      return null;
-    };
-    // RTL mirrors the grid columns, so reverse horizontal
-    // keyboard navigation. Vertical movement stays by week.
-    const rtl = isRtl(this);
-    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
-    let next: Date | null = null;
-    switch (e.key) {
-      case backwardKey:
-        next = firstEnabledFrom(step(current, -1), -1);
-        break;
-      case forwardKey:
-        next = firstEnabledFrom(step(current, 1), 1);
-        break;
-      case 'ArrowUp':
-        next = firstEnabledFrom(step(current, -7), -1);
-        break;
-      case 'ArrowDown':
-        next = firstEnabledFrom(step(current, 7), 1);
-        break;
-      case 'PageUp': {
-        // Walk back from the same day last month; only when nothing earlier is enabled may the
-        // walk turn forward, and then never onto or past the current day.
-        const target = addMonthsClampingDay(current, -1);
-        next = firstEnabledFrom(target, -1);
-        if (!next) {
-          const forward = firstEnabledFrom(target, 1);
-          next = forward && forward < current ? forward : null;
-        }
-        break;
-      }
-      case 'PageDown':
-        next = firstEnabledFrom(addMonthsClampingDay(current, 1), 1);
-        break;
-      case 'Home':
-        next = firstEnabledFrom(
-          localDate(current.getFullYear(), current.getMonth(), 1),
-          1
-        );
-        break;
-      case 'End':
-        next = firstEnabledFrom(
-          localDate(current.getFullYear(), current.getMonth() + 1, 0),
-          -1
-        );
-        break;
-      case 'Enter':
-      case ' ':
-        e.preventDefault();
-        if (!isRepeatedActivationKey(e)) this.selectDate(current);
-        return;
-      default:
-        return;
-    }
+    const action = resolveDayGridKey({
+      key: e.key,
+      rtl: isRtl(this),
+      current,
+      allDatesDisabled: this.allDatesDisabled,
+      isDayDisabled: (date) => this.isDisabled(date, min, max, today),
+    });
+    if (action.kind === 'ignore') return;
     e.preventDefault();
-    if (!next) return;
-    this.setFocusedDate(next);
-    this.viewDate = this.viewDateForFocus(next);
+    if (action.kind === 'activate') {
+      if (!isRepeatedActivationKey(e)) this.selectDate(action.date);
+      return;
+    }
+    if (!action.date) return;
+    this.setFocusedDate(action.date);
+    this.viewDate = this.viewDateForFocus(action.date);
     this.focusPending = true;
   };
 
-  /**
-   * The anchor month for a newly-focused date, sliding the view by the
-   * minimum amount needed to bring it into view. With `months` > 1, a date
-   * that's already visible in a later grid must not discard an earlier grid
-   * that's already on-screen.
-   */
   private viewDateForFocus(next: Date): Date {
-    const firstMonth = this.clampViewAnchor(localDate(
-      this.viewDate.getFullYear(),
-      this.viewDate.getMonth(),
-      1
-    ));
-    const nextMonth = localDate(next.getFullYear(), next.getMonth(), 1);
-    const lastMonth = addMonths(firstMonth, this.visibleMonths - 1);
-    if (nextMonth < firstMonth) return nextMonth;
-    if (nextMonth > lastMonth)
-      return addMonths(nextMonth, -(this.visibleMonths - 1));
-    return firstMonth;
+    return slideViewDateForFocus(this.viewDate, next, this.visibleMonths);
   }
 
   private timeRegistration?: Promise<boolean>;
@@ -1767,126 +1719,6 @@ const active = shadowFocusTarget(this);
     }
   }
 
-  private renderDay(
-    date: Date,
-    shownMonth: number,
-    selection: DateRange,
-    min: Date | null,
-    max: Date | null,
-    today: Date,
-    rowHasVisibleDay: boolean,
-    fallbackFocusDate: Date | null,
-    dayLabelFmt: Intl.DateTimeFormat,
-    weekContext: WeekRenderContext
-  ): TemplateResult {
-    const outside = date.getMonth() !== shownMonth;
-    // Outside-month days are empty placeholders by default (matches WA), keeping the
-    // 6-row grid aligned without low-contrast faded numbers.
-    if (date.getFullYear() < 0 || date.getFullYear() > 9999 || (outside && !this.withOutsideDays)) {
-      // Keep at least one exposed gridcell per row for
-      // ARIA, including weeks wholly outside the month.
-      return html`<span
-        part="day-placeholder"
-        role="gridcell"
-        aria-hidden=${rowHasVisibleDay ? 'true' : nothing}
-      ></span>`;
-    }
-    // Week granularity renders the selected weeks as a range; `selection` is then that span.
-    const week = weekContext.week;
-    const { from, to } = selection;
-    const disabled = this.isDisabled(date, min, max, today);
-    const isToday = isSameDay(date, today);
-    const isStart = from && isSameDay(date, from);
-    const isEnd = to && isSameDay(date, to);
-    const rangeLike = week || this.effectiveMode === 'range';
-    const selected = rangeLike ? isStart || isEnd : isStart;
-    const inRange = rangeLike && from && to && date > from && date < to;
-    const inSpan = week && from !== null && to !== null && date >= from && date <= to;
-    let inRangePreview = false;
-    // Only pending ranges or week-mode hovers preview and
-    // re-render. Readonly and disabled pickers skip previews.
-    const previews = !this.readonly && !this.disabled &&
-      (week || (this.effectiveMode === 'range' && Boolean(from) && !to));
-    if (week) {
-      const preview = weekContext.preview;
-      inRangePreview = preview !== null && date >= preview.start && date <= preview.end && !inSpan;
-    } else if (previews && from && this.rangePreview) {
-      const start = this.rangePreview < from ? this.rangePreview : from;
-      const end = this.rangePreview < from ? from : this.rangePreview;
-      inRangePreview = date >= start && date <= end && !isSameDay(date, from);
-    }
-    // Adjacent months with outside days can duplicate a date.
-    // Exclude its outside copy from the roving tab stop.
-    const outsideDuplicate = outside && this.isVisibleDate(date);
-    // Fall back to the first enabled visible day so an empty picker
-    // retains a reachable tab stop even when day one is disabled.
-    const focusedDate = this.focusedDateValue;
-    const anchor = week ? weekContext.anchor : from;
-    const focused = outsideDuplicate
-      ? false
-      : focusedDate != null
-      ? isSameDay(date, focusedDate)
-      : anchor && isSameDay(date, anchor) && !disabled
-      ? true
-      : !anchor &&
-        fallbackFocusDate != null &&
-        isSameDay(date, fallbackFocusDate);
-
-    const parts = ['day'];
-    if (disabled) parts.push('day-disabled');
-    if (date.getDay() === 0 || date.getDay() === 6) parts.push('day-weekend');
-    if (outside) parts.push('day-outside');
-    if (isToday) parts.push('day-today');
-    if (selected) parts.push('day-selected');
-    if (isStart && rangeLike)
-      parts.push('day-range-start');
-    if (isEnd) parts.push('day-range-end');
-    if (inRange) parts.push('day-range-inner');
-    if (inRangePreview) parts.push('day-range-preview');
-
-    let content: unknown = weekContext.numberFormat.format(date.getDate());
-    let customContent = false;
-    try {
-      const rendered = this.dayContent?.(new Date(date.getTime()));
-      if (rendered != null) {
-        content = rendered;
-        customContent = rendered !== '';
-      }
-    } catch {
-      // Keep the localized built-in digit projection when caller content fails.
-    }
-    const iso = formatISO(date);
-    // For custom day content, include visible text in the accessible
-    // name followed by the visually hidden full date (WCAG 2.5.3).
-    customContent ||= this.slottedDays.has(iso);
-    const fullDate = dayLabelFmt.format(date);
-
-    return html`<button
-      part=${parts.join(' ')}
-      role="gridcell"
-      data-date=${iso}
-      aria-current=${isToday && !outsideDuplicate ? 'date' : nothing}
-      aria-selected=${selected || inSpan ? 'true' : 'false'}
-      aria-label=${customContent ? nothing : fullDate}
-      tabindex=${focused ? '0' : '-1'}
-      ?disabled=${disabled}
-      @click=${() => this.selectDate(date)}
-      @focus=${() => this.onDayFocus(date)}
-      @pointerenter=${() => {
-        if (previews) this.rangePreview = date;
-      }}
-      @pointerleave=${() => {
-        if (this.rangePreview) this.rangePreview = null;
-      }}
-    >
-      <span part="day-label"
-        ><slot name=${`day-${iso}`} @slotchange=${this.onDaySlotChange}
-          >${content}</slot
-        ></span
-      >${customContent ? html` <span class="sr-only">${fullDate}</span>` : nothing}
-    </button>`;
-  }
-
   private renderMonth(
     offset: number,
     selection: DateRange,
@@ -1899,176 +1731,55 @@ const active = shadowFocusTarget(this);
     dayLabelFmt: Intl.DateTimeFormat,
     weekContext: WeekRenderContext
   ): TemplateResult {
-    const base = addMonths(this.viewDate, offset);
-    const year = base.getFullYear();
-    const month = base.getMonth();
-    const matrix = monthMatrix(year, month, fdow);
-    const isFirst = offset === 0;
-    const isLast = offset === this.visibleMonths - 1;
-    const titleId = this.titleIds[offset];
-
-    return html`<div part="month">
-      <div part="header">
-        <slot name="header">
-          <div part="nav">
-            ${isFirst
-              ? html`<button
-                  part="previous"
-                  type="button"
-                  aria-label=${this.previousLabelAuthored ? this.previousLabel : this.localize('previousMonth')}
-                  ?disabled=${this.disabled}
-                  @click=${() => this.nav(-1)}
-                >
-                  <span aria-hidden="true" inert
-                    ><slot name="previous-icon">${chevronIcon()}</slot></span
-                  >
-                </button>`
-              : html`<span></span>`}
-            ${this.renderCaption(isFirst, year, month, titleId)}
-            ${isLast
-              ? html`<button
-                  part="next"
-                  type="button"
-                  aria-label=${this.nextLabelAuthored ? this.nextLabel : this.localize('nextMonth')}
-                  ?disabled=${this.disabled}
-                  @click=${() => this.nav(1)}
-                >
-                  <span aria-hidden="true" inert
-                    ><slot name="next-icon">${chevronIcon()}</slot></span
-                  >
-                </button>`
-              : html`<span></span>`}
-          </div>
-        </slot>
-      </div>
-      <div class="calendar-scroll">
-        <div part="weekdays">
-          ${labels.map((l) => html`<span part="weekday">${l}</span>`)}
-        </div>
-        <div class="calendar-body">
-          ${this.withWeekNumbers
-            ? html`<div part="weeknumbers" aria-hidden="true">
-                ${matrix.map((week) => {
-                  // A row is a pick target only while the picker accepts picks and the row has
-                  // an enabled day for selectWeekRow() to commit through.
-                  const selectable = weekContext.week && !this.readonly && !this.disabled &&
-                    week.some((date) => !this.isDisabled(date, min, max, today));
-                  return html`<span part="weeknumber"
-                      ?data-selectable=${selectable}
-                      @click=${() => this.selectWeekRow(week)}
-                      @pointerenter=${() => {
-                        if (selectable) this.rangePreview = week[0]!;
-                      }}
-                      @pointerleave=${() => {
-                        if (this.rangePreview) this.rangePreview = null;
-                      }}
-                      >${weekContext.numberFormat.format(isoWeekNumber(week[0]!.getFullYear(), week[0]!.getMonth() + 1, week[0]!.getDate()))}</span
-                    >`;
-                })}
-              </div>`
-            : nothing}
-          <div
-            part="grid"
-            role="grid"
-            aria-labelledby=${titleId}
-            aria-readonly=${this.readonly ? 'true' : 'false'}
-            @keydown=${this.onGridKey}
-          >
-            ${matrix.map((week) => {
-              const rowHasVisibleDay = week.some(
-                (d) => d.getMonth() === month
-              );
-              return html`<div part="week" role="row">
-                ${week.map((d) =>
-                  this.renderDay(
-                    d,
-                    month,
-                    selection,
-                    min,
-                    max,
-                    today,
-                    rowHasVisibleDay,
-                    fallbackFocusDate,
-                    dayLabelFmt,
-                    weekContext
-                  )
-                )}
-              </div>`;
-            })}
-          </div>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  /** The days-view title: the zoom-out button, or the month/year selects on the first month. */
-  private renderCaption(isFirst: boolean, year: number, month: number, titleId: string | undefined): TemplateResult {
-    const layout = normalizeCaptionLayout(this.captionLayout);
-    const title = monthTitle(year, month, this.effectiveLocale);
-    if (layout === 'label' || !isFirst) {
-      return html`<button
-        part="title"
-        id=${titleId ?? nothing}
-        type="button"
-        aria-describedby=${this.titleDescriptionId}
-        ?disabled=${this.disabled}
-        @click=${this.advanceView}
-        ><span part="month-label">${title}</span><span class="caret" aria-hidden="true"></span></button
-      >`;
-    }
-    const monthFormat = dateTimeFormat(this.effectiveLocale, { month: 'long' });
-    const yearFormat = dateTimeFormat(this.effectiveLocale, { year: 'numeric' });
-    const shown = localDate(year, month, 1);
-    const months = layout === 'dropdown-years'
-      ? html`<span part="month-label" aria-hidden="true">${monthFormat.format(shown)}</span>`
-      : html`<select
-          part="month-select"
-          aria-label=${this.localize('knownDateMonth')}
-          ?disabled=${this.disabled}
-          @change=${(event: Event) => this.moveCaption(event, false)}
-        >
-          ${Array.from({ length: 12 }, (_, index) => {
-            const start = localDate(year, index, 1);
-            return html`<option
-              value=${index}
-              .selected=${liveBooleanProperty(index === month)}
-              ?disabled=${this.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
-            >${monthFormat.format(start)}</option>`;
-          })}
-        </select>`;
-    let years = html`<span part="month-label" aria-hidden="true">${yearFormat.format(shown)}</span>`;
-    if (layout !== 'dropdown-months') {
-      const min = parseISO(this.min);
-      const max = parseISO(this.max);
-      // Bound caption options around the shown year or nearer limit to avoid rendering thousands.
-      const lowest = min?.getFullYear() ?? 0;
-      const highest = Math.max(lowest, max?.getFullYear() ?? 9999);
-      const centre = Math.min(Math.max(year, lowest), highest);
-      const first = Math.max(lowest, centre - CAPTION_YEAR_WINDOW);
-      const last = Math.min(highest, centre + CAPTION_YEAR_WINDOW);
-      years = html`<select
-        part="year-select"
-        aria-label=${this.localize('knownDateYear')}
-        ?disabled=${this.disabled}
-        @change=${(event: Event) => this.moveCaption(event, true)}
-      >
-        ${year < first || year > last
-          ? html`<option value=${year} selected disabled hidden>${yearFormat.format(shown)}</option>`
-          : nothing}
-        ${Array.from({ length: last - first + 1 }, (_, index) => {
-          const value = first + index;
-          const start = localDate(value, 0, 1);
-          return html`<option
-            value=${value}
-            .selected=${liveBooleanProperty(value === year)}
-            ?disabled=${this.viewPeriodDisabled(start, localDate(value, 11, 31))}
-          >${yearFormat.format(start)}</option>`;
-        })}
-      </select>`;
-    }
-    return html`<div class="caption">
-      <span class="sr-only caption-title" id=${titleId ?? nothing}>${title}</span>${months}${years}
-    </div>`;
+    return renderDatePickerMonth(
+      {
+        withOutsideDays: this.withOutsideDays,
+        readonly: this.readonly,
+        disabled: this.disabled,
+        effectiveMode: this.effectiveMode,
+        value: this.value,
+        rangePreview: this.rangePreview,
+        focusedDateValue: this.focusedDateValue,
+        slottedDays: this.slottedDays,
+        dayContent: this.dayContent,
+        isDisabled: (d, lo, hi, td) => this.isDisabled(d, lo, hi, td),
+        isVisibleDate: (d) => this.isVisibleDate(d),
+        onSelectDate: (d) => this.selectDate(d),
+        onDayFocus: (d) => this.onDayFocus(d),
+        onDaySlotChange: this.onDaySlotChange,
+        setRangePreview: (d) => { this.rangePreview = d; },
+        viewDate: this.viewDate,
+        visibleMonths: this.visibleMonths,
+        titleIds: this.titleIds,
+        titleDescriptionId: this.titleDescriptionId,
+        captionLayout: normalizeCaptionLayout(this.captionLayout),
+        effectiveLocale: this.effectiveLocale,
+        min: this.min,
+        max: this.max,
+        withWeekNumbers: this.withWeekNumbers,
+        previousLabel: this.previousLabel,
+        previousLabelAuthored: this.previousLabelAuthored,
+        nextLabel: this.nextLabel,
+        nextLabelAuthored: this.nextLabelAuthored,
+        localize: (key) => this.localize(key),
+        viewPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+        onNav: (delta) => this.nav(delta),
+        onAdvanceView: () => this.advanceView(),
+        onMoveCaption: (event, year) => this.moveCaption(event, year),
+        onSelectWeekRow: (week) => this.selectWeekRow(week),
+        onGridKey: this.onGridKey,
+      },
+      offset,
+      selection,
+      min,
+      max,
+      today,
+      fdow,
+      labels,
+      fallbackFocusDate,
+      dayLabelFmt,
+      weekContext,
+    );
   }
 
   /** A caption select moves the visible month; the value never changes. */
@@ -2115,7 +1826,7 @@ const active = shadowFocusTarget(this);
     const pending = maximum > 0 && this.effectiveMode === 'range' && this.effectiveGranularity === 'day'
       ? this.selection
       : null;
-    if (pending?.from && !pending.to) {
+    if (pending?.from && !pending.to && !this.value.endsWith('/')) {
       const { from } = pending;
       const earliest = localDate(from.getFullYear(), from.getMonth(), from.getDate() - (maximum - 1));
       const latest = localDate(from.getFullYear(), from.getMonth(), from.getDate() + (maximum - 1));
@@ -2127,21 +1838,9 @@ const active = shadowFocusTarget(this);
       return false;
     }
 
-    let date = localDate(
-      first.getFullYear(),
-      first.getMonth(),
-      first.getDate()
-    );
-    const lastTime = localDate(
-      last.getFullYear(),
-      last.getMonth(),
-      last.getDate()
-    ).getTime();
-    for (
-      let days = 0;
-      days < MAX_VIEW_PERIOD_DAYS && date.getTime() <= lastTime;
-      days++
-    ) {
+    let date = localDate(first.getFullYear(), first.getMonth(), first.getDate());
+    const lastTime = localDate(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
+    for (let days = 0; days < MAX_VIEW_PERIOD_DAYS && date.getTime() <= lastTime; days++) {
       if (!this.isDisabled(date, min, max, today)) {
         this.viewPeriodAvailabilityCache.set(key, true);
         return true;
@@ -2155,41 +1854,6 @@ const active = shadowFocusTarget(this);
 
   private viewPeriodDisabled(start: Date, end: Date): boolean {
     return !this.viewPeriodHasEnabledDate(start, end);
-  }
-
-  private renderViewItem(
-    start: Date,
-    end: Date,
-    label: string,
-    today: Date,
-    selected: Date | null,
-    focused: boolean
-  ): TemplateResult {
-    const disabled = this.viewPeriodDisabled(start, end);
-    const isToday = today >= start && today <= end;
-    const isSelected = selected != null && selected >= start && selected <= end;
-    const parts = ['view-item'];
-    if (disabled) parts.push('view-item-disabled');
-    if (isToday) parts.push('view-item-today');
-    if (isSelected) parts.push('view-item-selected');
-    return html`<div
-      part="view-cell"
-      role="gridcell"
-      aria-selected=${isSelected ? 'true' : 'false'}
-    >
-      <button
-        part=${parts.join(' ')}
-        type="button"
-        data-view-start=${formatISO(start)}
-        aria-current=${isToday ? 'date' : nothing}
-        tabindex=${focused && !disabled ? '0' : '-1'}
-        ?disabled=${disabled}
-        @click=${() => this.pickViewItem(start)}
-        @focus=${() => this.onViewItemFocus(start)}
-      >
-        ${label}
-      </button>
-    </div>`;
   }
 
   private pickViewItem(date: Date): void {
@@ -2222,114 +1886,35 @@ const active = shadowFocusTarget(this);
 
   private navView(delta: number): void {
     this.announcePage = true;
-    const months =
-      this.effectiveView === 'months'
-        ? 12
-        : this.effectiveView === 'years'
-        ? 144
-        : 1440;
-    this.viewDate = this.clampViewAnchor(addMonths(this.viewDate, delta * months));
+    this.viewDate = this.clampViewAnchor(addMonths(this.viewDate, delta * viewStepMonths(this.effectiveView)));
   }
 
   private renderView(today: Date): TemplateResult {
-    const selected = this.selection.from;
     const view = this.effectiveView;
     const periods = this.viewPeriods(view);
-    const pageStart = periods[0]!.start;
-    const yearFormatter = dateTimeFormat(this.effectiveLocale, {
-      year: 'numeric',
-    });
-    const monthFormatter = dateTimeFormat(this.effectiveLocale, {
-      month: 'short',
-    });
-    const yearRange = (start: Date, end: Date) => yearFormatter.formatRange(start, end);
-    let title = '';
-    let items: Array<ViewPeriod & { label: string }>;
-
-    if (view === 'months') {
-      title = yearFormatter.format(pageStart);
-      items = periods.map((period) => ({
-        ...period,
-        label: monthFormatter.format(period.start),
-      }));
-    } else if (view === 'years') {
-      title = yearRange(pageStart, periods[periods.length - 1]!.start);
-      items = periods.map((period) => ({
-        ...period,
-        label: yearFormatter.format(period.start),
-      }));
-    } else {
-      title = yearRange(pageStart, periods[periods.length - 1]!.end);
-      items = periods.map((period) => ({
-        ...period,
-        label: yearRange(period.start, period.end),
-      }));
-    }
-
-    const focused = this.resolveViewFocus(periods);
-    const rows: (typeof items)[] = [];
-    for (let index = 0; index < items.length; index += 4)
-      rows.push(items.slice(index, index + 4));
-    return html`
-      <div part="header">
-        <slot name="header">
-          <div part="nav">
-            <button
-              part="previous"
-              type="button"
-              aria-label=${this.previousLabelAuthored ? this.previousLabel : this.localize('previous')}
-              ?disabled=${this.disabled}
-              @click=${() => this.navView(-1)}
-            >
-              <span aria-hidden="true" inert
-                ><slot name="previous-icon">${chevronIcon()}</slot></span
-              >
-            </button>
-            <button
-              part="title"
-              type="button"
-              ?disabled=${this.disabled || this.effectiveView === 'decades'}
-              @click=${this.advanceView}
-            >
-              <span part="month-label">${title}</span>
-            </button>
-            <button
-              part="next"
-              type="button"
-              aria-label=${this.nextLabelAuthored ? this.nextLabel : this.localize('next')}
-              ?disabled=${this.disabled}
-              @click=${() => this.navView(1)}
-            >
-              <span aria-hidden="true" inert
-                ><slot name="next-icon">${chevronIcon()}</slot></span
-              >
-            </button>
-          </div>
-        </slot>
-      </div>
-      <div
-        part="view-grid"
-        role="grid"
-        aria-label=${title}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        @keydown=${this.onViewGridKey}
-      >
-        ${rows.map(
-          (row) => html`<div part="view-row" role="row">
-            ${row.map((item) =>
-              this.renderViewItem(
-                item.start,
-                item.end,
-                item.label,
-                today,
-                selected,
-                focused != null && isSameDay(item.start, focused)
-              )
-            )}
-          </div>`
-        )}
-      </div>
-    `;
+    return renderDatePickerView(
+      {
+        effectiveView: view,
+        effectiveLocale: this.effectiveLocale,
+        disabled: this.disabled,
+        readonly: this.readonly,
+        previousLabel: this.previousLabel,
+        previousLabelAuthored: this.previousLabelAuthored,
+        nextLabel: this.nextLabel,
+        nextLabelAuthored: this.nextLabelAuthored,
+        selectedFrom: this.selection.from,
+        periods,
+        focused: this.resolveViewFocus(periods),
+        localize: (key) => this.localize(key),
+        viewPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+        onNavView: (delta) => this.navView(delta),
+        onAdvanceView: () => this.advanceView(),
+        onViewGridKey: this.onViewGridKey,
+        onPickViewItem: (date) => this.pickViewItem(date),
+        onViewItemFocus: (date) => this.onViewItemFocus(date),
+      },
+      today,
+    );
   }
 
   /** The quick-range row. Range mode only -- see `presets`. */
@@ -2337,25 +1922,18 @@ const active = shadowFocusTarget(this);
     const presets = canonicalDateRangePresets(this.presets);
     if (this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day' || presets.length === 0)
       return nothing;
-    const times = this.timeEnabled ? this.rangeTimes : undefined;
-    return html`<div part="presets" ?data-side=${this.presetsPlacement === 'start'}>
-      ${presets.map((preset) => {
-        const resolved = preset.resolve ? null : this.resolvePresetRange(preset);
-        const active = preset.resolve ? this.appliedPreset === preset.source :
-          resolved !== null && this.value === `${formatISO(resolved.from)}/${formatISO(resolved.to)}` &&
-          (!times || (times.startTime === resolved.startTime && times.endTime === resolved.endTime));
-        return html`<button
-          part="preset-button"
-          type="button"
-          ?disabled=${this.disabled || this.readonly || (!preset.resolve && resolved === null)}
-          aria-pressed=${active ? 'true' : 'false'}
-          ?data-active=${active}
-          @click=${() => this.applyPreset(preset)}
-        >
-          ${preset.label}
-        </button>`;
-      })}
-    </div>`;
+    return renderDatePickerPresets({
+      presets,
+      presetsPlacement: this.presetsPlacement,
+      disabled: this.disabled,
+      readonly: this.readonly,
+      value: this.value,
+      appliedPreset: this.appliedPreset,
+      rangeTimes: this.timeEnabled ? this.rangeTimes : undefined,
+      resolvePreset: (preset) => this.resolvePresetRange(preset, this.allowOpenBounds || preset.openBounds),
+      serializePreset: (resolved) => this.serialize(resolved.from, resolved.to, resolved.openBounds),
+      onApplyPreset: (preset) => this.applyPreset(preset),
+    });
   }
 
   /**
@@ -2379,15 +1957,23 @@ const active = shadowFocusTarget(this);
       }
     }
     if (!bounds || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
-    const resolved = this.resolvePresetRange(bounds);
+    const resolved = this.resolvePresetRange(bounds, this.allowOpenBounds || preset.openBounds);
     if (!resolved) return;
-    this.setFocusedDate(resolved.from);
+    const focusAnchor = resolved.from ?? resolved.to;
+    if (focusAnchor) this.setFocusedDate(focusAnchor);
     // Set appliedPreset before commit dispatches the change so
     // listeners see the new preset. A veto retains the previous one.
-    const { from, to, startTime, endTime } = resolved;
-    this.requestCommit(from, to, true, () => {
-      this._appliedPreset = preset.source;
-    }, from, { startTime, endTime });
+    const { from, to, startTime, endTime, openBounds } = resolved;
+    const fire = this.presetCommit !== 'staged';
+    this.requestCommit(
+      from,
+      to,
+      fire,
+      () => { this._appliedPreset = preset.source; },
+      focusAnchor,
+      { startTime, endTime },
+      openBounds,
+    );
   }
 
   private editTime(event: CustomEvent<{ value: string }>, field: keyof DateRangeTimes): void {
@@ -2406,19 +1992,16 @@ const active = shadowFocusTarget(this);
 
   private renderTimes(selection: DateRange): TemplateResult | typeof nothing {
     if (!this.timeEnabled) return nothing;
-    const { startTime, endTime } = this.rangeTimes;
-    const disabled = this.disabled || !selection.from;
-    const timeTag = unsafeStatic(tag('time-input'));
-    return staticHtml`<div part="times">
-      <${timeTag} part="start-time" .value=${startTime} .label=${this.localize('rangeStart')}
-        .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
-        ?disabled=${disabled} ?readonly=${this.readonly}
-        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'startTime')}></${timeTag}>
-      <${timeTag} part="end-time" .value=${endTime} .label=${this.localize('rangeEnd')}
-        .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
-        ?disabled=${disabled} ?readonly=${this.readonly}
-        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'endTime')}></${timeTag}>
-    </div>`;
+    return renderDatePickerTimes({
+      rangeTimes: this.rangeTimes,
+      disabled: this.disabled || !selection.from,
+      readonly: this.readonly,
+      size: this.size,
+      locale: this.renderMessageLocale,
+      strings: this.strings,
+      localize: (key) => this.localize(key),
+      onEditTime: (event, field) => this.editTime(event, field),
+    });
   }
 
   override render(): TemplateResult {

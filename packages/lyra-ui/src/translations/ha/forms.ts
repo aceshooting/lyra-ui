@@ -7,7 +7,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   openCalendar: 'Buɗe kalanda',
-  item: 'abu',
   comboboxLoadError: 'An kasa loda zaɓuɓɓuka.',
   comboboxRichContentUnavailable: 'Babu tsararren abun cikin zaɓuɓɓuka. Ana nuna sauƙaƙan lakabi.',
   comboboxSelectedOverflow: '+{n} ƙari',
@@ -31,7 +30,6 @@ const strings: LyraLocaleStrings = {
   textareaLabel: 'Rubutu',
   comboboxOverflow: '+{n} ƙari — tace bincikenka',
   comboboxRequired: 'Da fatan zaɓi wani zaɓi.',
-  comboboxCreate: 'Ƙirƙiri {value}',
   comboboxLabel: 'Akwatin zaɓi',
   previousMonth: 'Watan da ya gabata',
   nextMonth: 'Wata mai zuwa',
@@ -70,7 +68,6 @@ const strings: LyraLocaleStrings = {
   inputMinimum: 'Mafi ƙarancin ƙima: {min}.',
   inputMaximum: 'Mafi girman ƙima: {max}.',
   inputStepMismatch: 'Girman mataki: {step}.',
-  inputPatternMismatch: 'Yi amfani da tsarin da aka nema.',
   inputPatternHint: 'Yi amfani da tsarin da aka nema: {title}',
   showPassword: 'Nuna kalmar sirri',
   hidePassword: 'Ɓoye kalmar sirri',

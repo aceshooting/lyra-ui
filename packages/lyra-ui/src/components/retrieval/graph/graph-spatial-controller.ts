@@ -31,7 +31,7 @@ function yieldGraphNodeRendererTask(view: Window | null, signal: AbortSignal): P
   return yieldViewerTask(view, () => !signal.aborted);
 }
 
-interface GraphSpatialHost extends HTMLElement {
+export interface GraphSpatialHost extends HTMLElement {
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly accessibleLabel: string | null;
   readonly label: string | null;

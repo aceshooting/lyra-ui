@@ -366,7 +366,7 @@ describe('lr-map core hardening', () => {
       element.legend = new Proxy([{ color: 'red', label: 'A' }], {
         get: (target, key) => key === 'length' ? Number.NaN : Reflect.get(target, key),
       }) as never;
-      const projection = element['_legendProjection'] as { inputCount: number; omittedCount: number };
+      const projection = element['legendProjection'] as { inputCount: number; omittedCount: number };
       expect(projection.inputCount).to.equal(0);
       expect(projection.omittedCount).to.equal(0);
       expect(element.legend.length).to.equal(0);
@@ -413,7 +413,7 @@ describe('lr-map core hardening', () => {
     await element.updateComplete;
     element['session'].playback['trackHead'] = [1, 2];
     element.playbackFollow = true;
-    element['followTrackHead']();
+    element['session'].playback.followTrackHead();
     const pending = element['session'].camera['pendingCommand'] as { target: { zoom?: number } } | undefined;
     expect(pending?.target.zoom).to.equal(10);
   });
@@ -628,9 +628,9 @@ describe('lr-map core hardening', () => {
   describe('drawing lifecycle', () => {
     it('clears the drawing issue with the engine and cancels pending progress speech after a session', async () => {
       const { element } = await mount();
-      element['drawingIssue'] = 'inactive';
+      element['session'].view.drawingIssue = 'inactive';
       element['session'].engine['disposeMap'](false);
-      expect(element['drawingIssue']).to.equal(undefined);
+      expect(element['session'].view.drawingIssue).to.equal(undefined);
       const cancelled: number[] = [];
       const announcers = element['session'].drawing['announcers'] as { cancel(): void }[];
       announcers.forEach((announcer, index) => { announcer.cancel = () => { cancelled.push(index); }; });

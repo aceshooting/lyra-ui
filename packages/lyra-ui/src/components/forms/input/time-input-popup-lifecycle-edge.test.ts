@@ -166,7 +166,8 @@ describe('lr-time-input popup and lifecycle edge cases', () => {
       el.remove();
       frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(el));
       await el.updateComplete;
-      expect(segment(el, entry.name).textContent?.trim(), entry.name).to.equal(beforeText);
+      const expectedText = entry.name === 'dayPeriod' ? beforeText : '01';
+      expect(segment(el, entry.name).textContent?.trim(), entry.name).to.equal(expectedText);
       expect(el.value, entry.name).to.equal('');
       expect(el.validity.badInput, entry.name).to.equal(true);
       el.remove();

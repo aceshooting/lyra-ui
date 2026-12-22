@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Ohun èlò ìbáṣepọ̀',
   mcpAppUnavailable: 'A kò lè gbé ohun èlò ìbáṣepọ̀ yìí wọlé.',
   mcpAppLoading: 'Ó ń gbé ohun èlò ìbáṣepọ̀ wọlé…',
-  taskListLabel: 'Àwọn iṣẹ́',
   taskListCompletedOfTotal: '{completed} nínú {total} ti parí',
   taskListStepStartedAnnounce: 'Ìgbésẹ̀ bẹ̀rẹ̀: {label}',
   taskListStepCompletedAnnounce: 'Ìgbésẹ̀ parí: {label}',

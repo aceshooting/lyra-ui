@@ -21,6 +21,7 @@ export type { IngestionQueueItem } from '../ingestion-queue/ingestion-queue.clas
 import { styles } from './knowledge-base-admin.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -28,6 +29,11 @@ import { LYRA_DEFAULT_knowledgeBaseAdminIngestionTab, LYRA_DEFAULT_knowledgeBase
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type KnowledgeBaseAdminTab = 'sources' | 'ingestion';
+
+const KNOWLEDGE_BASE_ADMIN_TAB = literalSetConverter<KnowledgeBaseAdminTab>(
+  ['sources', 'ingestion'],
+  'sources',
+);
 const EMPTY_ROWS = Object.freeze([]);
 
 export interface LyraKnowledgeBaseAdminEventMap {
@@ -168,11 +174,27 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   @property({ attribute: false }) sources: readonly KnowledgeSource[] = [];
   /** Documents currently moving through ingestion. */
   @property({ attribute: false }) ingestionItems: readonly IngestionQueueItem[] = [];
+  private _activeTab: KnowledgeBaseAdminTab = 'sources';
+  private pendingInvalidTabCorrection = false;
   /** Active tab. Controlled by the host after `lr-tab-change` if desired. An invalid value, or an
    * ingestion tab that becomes unavailable, normalizes to `'sources'` through the same event
-   * contract. */
-  @property({ attribute: 'active-tab', reflect: true })
-  activeTab: KnowledgeBaseAdminTab = 'sources';
+   * contract.
+   * @default 'sources' */
+  @property({ attribute: 'active-tab', reflect: true, converter: KNOWLEDGE_BASE_ADMIN_TAB })
+  get activeTab(): KnowledgeBaseAdminTab { return this._activeTab; }
+  set activeTab(next: KnowledgeBaseAdminTab) {
+    const invalid = next !== 'sources' && next !== 'ingestion';
+    const normalized = KNOWLEDGE_BASE_ADMIN_TAB.normalizeReflected(this, 'active-tab', next);
+    const old = this._activeTab;
+    this._activeTab = normalized;
+    if (invalid) {
+      this.pendingInvalidTabCorrection = true;
+      this.requestUpdate('activeTab', next);
+      return;
+    }
+    if (old === normalized) return;
+    this.requestUpdate('activeTab', old);
+  }
   /** Accessible name and visible heading. Omitted falls back to a localized default; an
    *  explicitly empty `label` empties the visible heading, and the tablist keeps the localized name. */
   @property() label?: string;
@@ -210,7 +232,9 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     const invalidTab =
-      this.activeTab !== 'sources' && this.activeTab !== 'ingestion';
+      this.pendingInvalidTabCorrection ||
+      (this.activeTab !== 'sources' && this.activeTab !== 'ingestion');
+    this.pendingInvalidTabCorrection = false;
     const unavailableIngestion =
       this.withoutIngestion && this.activeTab === 'ingestion';
     // Hiding ingestion unmounts its tab and panel: focus on either moves to the Sources tab.

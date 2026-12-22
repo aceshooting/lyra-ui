@@ -1,4 +1,5 @@
 import { activeFill, disclosureChevron, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -167,6 +168,17 @@ export const styles = css`
     [part="header"],
     [part="header-actions"] {
       transition: none !important;
+    }
+  }
+  ${forcedColorsInteractiveOutline(':host(:not([highlight="header"])) [part="toggle"]')}
+  @media (forced-colors: active) {
+    :host([collapsible][highlight="header"]) [part="header"]:hover:not(:has(:focus-visible)) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host([collapsible][highlight="header"]) [part="header"]:has([part="toggle"]:active):not(:has(:focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

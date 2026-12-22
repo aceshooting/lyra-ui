@@ -101,7 +101,7 @@ export const styles = css`
        field drop under its label text once the row is too narrow for both. */
     flex-wrap: var(--lr-table-filter-wrap, nowrap);
     align-items: center;
-    gap: var(--lr-space-s);
+    gap: var(--lr-table-filter-gap, var(--lr-space-s));
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     color: var(--lr-color-text-quiet);
@@ -351,7 +351,8 @@ export const styles = css`
     text-align: end;
   }
   [part~='sort-icon'] {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     margin-inline-start: var(--lr-space-xs);
     vertical-align: var(--lr-table-sort-icon-vertical-align, middle);
     color: var(--lr-table-sort-icon-color, inherit);
@@ -460,6 +461,18 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
     color: var(--lr-table-cell-color, inherit);
     line-height: var(--lr-table-cell-line-height, inherit);
+    overflow: var(--lr-table-cell-overflow, visible);
+    text-overflow: var(--lr-table-cell-text-overflow, clip);
+  }
+  [part='cell'][data-truncate] {
+    white-space: nowrap;
+    overflow: var(--lr-table-cell-overflow, hidden);
+    text-overflow: var(--lr-table-cell-text-overflow, ellipsis);
+  }
+  [part='cell'][data-truncate] [part~='cell-content'] {
+    white-space: nowrap;
+    overflow: var(--lr-table-cell-overflow, hidden);
+    text-overflow: var(--lr-table-cell-text-overflow, ellipsis);
   }
   /* columns[].wrap: an explicit per-column choice for body and footer cells; unset columns keep
      the inherited wrapping. */
@@ -1024,6 +1037,9 @@ export const styles = css`
   /* A card has no horizontal scroll, so a nowrap column wraps while stacked. */
   [part='base'][data-stacked] [data-wrap='nowrap'] {
     white-space: normal;
+  }
+  [part='base'][data-stacked] [part='cell'][data-truncate] {
+    max-inline-size: 100%;
   }
   [part='base'][data-stacked] [data-sticky] {
     position: static;

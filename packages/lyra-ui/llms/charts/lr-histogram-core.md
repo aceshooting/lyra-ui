@@ -11,7 +11,10 @@ Binning, labels, summaries and events are shared with `lr-histogram` and behave 
 its builtin renderer:
 
 **Histogram properties:** `values: readonly number[] = []`, `bins: number = 10`,
-`binEdges: readonly number[] | null = null`, `binLabelFormatter?: LyraHistogramBinLabelFormatter`
+`binEdges: readonly number[] | null = null` (accepting `-Infinity`/`Infinity` outer bounds),
+`binClosure: LyraHistogramBinClosure = 'left'` (`bin-closure`, reflected; `'left'` `[lo, hi)` or `'right'` `(lo, hi]`),
+`withTailBins: boolean = false` (`with-tail-bins`, reflected; renders non-zero underflow/overflow bars),
+`binLabelFormatter?: LyraHistogramBinLabelFormatter`
 (receives `(lower, upper, upperInclusive, index)`), `samples: readonly LyraHistogramSample[] | null = null`,
 `categoryColors: readonly (readonly [category: string, color: string])[] = []`,
 `zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`,

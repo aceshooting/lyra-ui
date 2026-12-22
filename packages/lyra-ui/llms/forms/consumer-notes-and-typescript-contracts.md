@@ -18,6 +18,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly option: LyraCheckbox;
   }`
 
+- **`components-forms-code-editor-code-editor-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/forms/code-editor/code-editor.class.js`.
+  `CodeEditorDiagnostic {
+    readonly line: number;
+    readonly severity: CodeEditorDiagnosticSeverity;
+    readonly message: string;
+  }`
+
 - **`components-forms-color-picker-color-core-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/forms/color-picker/color-picker.class.js`.
   `LyraColorHsva {
@@ -123,6 +131,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly start?: string;
     readonly end?: string;
     readonly id?: string;
+    readonly openBounds?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/forms/date-picker/date-picker.class.js`.
   `LyraDatePickerChangeRequestDetail {
@@ -191,6 +200,15 @@ These named interfaces and helper signatures are available to typed integrations
     text: string;
     empty: boolean;
     active: LyraRichTextAction[];
+  }`
+  Import: `@aceshooting/lyra-ui/components/forms/rich-text-editor/rich-text-editor.class.js`.
+  `RichTextFormatOptions {
+    level?: number | undefined;
+    href?: string | undefined;
+    rows?: number | undefined;
+    columns?: number | undefined;
+    headerRow?: boolean | undefined;
+    operation?: LyraRichTextTableOperation | undefined;
   }`
 
 - **`components-forms-period-picker-period-picker-contracts`** — Supporting data types and helpers for this component family.

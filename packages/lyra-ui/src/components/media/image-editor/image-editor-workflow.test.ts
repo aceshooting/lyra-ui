@@ -1,6 +1,8 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 
@@ -91,6 +93,9 @@ for (const comparison of ['buttons', 'split'] as const) {
     editor.cropBox = false;
     editor.reset();
     await selectAspect('free');
+    expect(editor.cropBox).to.equal(true);
+    editor.cropBox = false;
+    await editor.updateComplete;
     expect(editor.cropBox).to.equal(false);
     editor.cropBox = undefined;
     await editor.updateComplete;
@@ -173,4 +178,62 @@ it('compares edits against neutral or a normalized saved snapshot across restore
   expect(editor.hasEdits()).to.equal(false);
   expect(editor.hasEdits(saved)).to.equal(true);
   expect(changes).to.equal(1);
+});
+
+it('counts non-empty annotations in hasEdits(), clears cropBox override on reset(), and retries with reload()', async () => {
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+  const neutral = editor.editState;
+  expect(editor.hasEdits()).to.equal(false);
+  editor.annotations = [{ tool: 'rect', points: [[10, 10], [40, 40]] }];
+  expect(editor.hasEdits()).to.equal(true);
+  expect(editor.hasEdits(neutral)).to.equal(true);
+
+  editor.cropBox = true;
+  await editor.updateComplete;
+  expect(editor.cropBox).to.equal(true);
+
+  editor.reset();
+  await editor.updateComplete;
+  expect(editor.cropBox).to.equal(false);
+  expect(editor.annotations.length).to.equal(0);
+  expect(editor.hasEdits()).to.equal(false);
+
+  const firstError = oneEvent(editor, 'lr-error');
+  editor.src = 'javascript:alert(1)';
+  await firstError;
+
+  const secondError = oneEvent(editor, 'lr-error');
+  editor.reload();
+  await secondError;
+
+  const loaded = oneEvent(editor, 'lr-load');
+  editor.src = photograph(120, 80);
+  await loaded;
+  const reloaded = oneEvent(editor, 'lr-load');
+  editor.reload();
+  await reloaded;
+  expect(editor.src.startsWith('data:image/png')).to.equal(true);
+});
+
+it('keeps Highlight fill on pressed toggle buttons under forced colors', async function () {
+  if (!(await enterForcedColors())) this.skip();
+  try {
+    const editor = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+    const loaded = oneEvent(editor, 'lr-load');
+    editor.src = photograph(120, 80);
+    await loaded;
+    await editor.updateComplete;
+    const after = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.getAttribute('aria-pressed') === 'true')!;
+    const restingBg = getComputedStyle(after).backgroundColor;
+    const restingColor = getComputedStyle(after).color;
+    await hoverUntilMatched(after, 'pressed toggle button hovered');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => after.matches(':active'), 'pressed toggle button becomes active');
+    expect(getComputedStyle(after).backgroundColor).to.equal(restingBg);
+    expect(getComputedStyle(after).color).to.equal(restingColor);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

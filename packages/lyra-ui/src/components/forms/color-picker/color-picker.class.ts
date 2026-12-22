@@ -5,19 +5,16 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
-import { capturePointer } from '../../../internal/pointer-capture.js';
-import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';
+import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { live } from 'lit/directives/live.js';
-import { guard } from 'lit/directives/guard.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
-import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import {
   deferredPlaceReady as place,
   loadAnchoredOverlayRuntime,
@@ -41,15 +38,8 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
-import { swatchKeyTarget } from '../swatch-picker/swatch-keys.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
-import {
-  getOwnDataDescriptor,
-  readOwnArrayLength,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
-import { checkIcon, eyeIcon } from '../../../internal/icons.js';
+import { eyeIcon } from '../../../internal/icons.js';
 import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import {
   cssColor,
@@ -61,14 +51,41 @@ import {
   type LyraColorPickerFormat,
   type LyraColorPickerOutputFormat,
 } from './color-core.js';
+import {
+  EMPTY_COLOR_PICKER_SWATCHES,
+  isSwatchUnavailable,
+  projectColorPickerSwatches,
+  renderColorPickerSwatches,
+  resolveSwatchKeyTarget,
+  type LyraColorPickerSwatch,
+  type ProjectedSwatch,
+} from './color-picker-swatches.js';
+import {
+  ColorSurfaceDragController,
+  renderColorGrid,
+  renderHueSlider,
+  renderOpacitySlider,
+  stepAlphaColor,
+  stepGridColor,
+  stepHueColor,
+  type ColorSurfaceTrack,
+  type RenderColorSurfaceOptions,
+} from './color-picker-surface.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  frameConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraFrame,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { styles } from './color-picker.styles.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_colorPicker, LYRA_DEFAULT_colorPickerCurrentValue, LYRA_DEFAULT_colorPickerEyeDropper, LYRA_DEFAULT_colorPickerHue, LYRA_DEFAULT_colorPickerHueValue, LYRA_DEFAULT_colorPickerOpacity, LYRA_DEFAULT_colorPickerOpacityValue, LYRA_DEFAULT_colorPickerSaturationBrightness, LYRA_DEFAULT_colorPickerSaturationBrightnessValue, LYRA_DEFAULT_colorPickerSwatch, LYRA_DEFAULT_colorPickerSwatches, LYRA_DEFAULT_colorPickerToggleFormat, LYRA_DEFAULT_colorPickerValueField } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_popover, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -77,6 +94,7 @@ export type {
   LyraColorPickerFormat,
   LyraColorPickerOutputFormat,
 } from './color-core.js';
+export type { LyraColorPickerSwatch } from './color-picker-swatches.js';
 export type { PlaceStrategy };
 
 const COLOR_FORMAT = literalSetConverter<LyraColorPickerFormat>(['hex', 'rgb', 'hsl', 'hsv'], 'hex');
@@ -84,133 +102,14 @@ const COLOR_FORMAT = literalSetConverter<LyraColorPickerFormat>(['hex', 'rgb', '
 const normalizeColorFormat = (value: unknown): LyraColorPickerFormat =>
   COLOR_FORMAT.normalize(typeof value === 'string' ? value.toLowerCase().replace(/a$/, '') : value);
 
-/** A predefined palette entry. `label` becomes the swatch's accessible name; without one the
- *  raw colour string is announced instead. */
-export interface LyraColorPickerSwatch {
-  color: string;
-  label?: string | undefined;
-  /**
-   * Marks this swatch non-actionable: it renders a genuinely disabled `<button>` (no tab stop, no
-   * hover/press affordance) and clicking it commits nothing. Independent of the whole control's own
-   * `disabled`/`effectiveDisabled` -- this swatch alone stays inert even while every other swatch
-   * remains pickable. Omitted or `false` leaves the swatch fully actionable.
-   */
-  disabled?: boolean | undefined;
-  /** Optional decorative custom shape rendered in place of the plain filled circle -- e.g. a gem
-   *  or a status glyph. Its rendered subtree is inert and aria-hidden, matching
-   *  `<lr-swatch-picker>`'s identical `SwatchPickerItem.icon` field. */
-  icon?: unknown;
-}
-
-/** Arrow-key step, in percent/degrees. Shift or PageUp/PageDown multiplies it by
- *  {@link LARGE_STEP_MULTIPLIER}. */
-const SMALL_STEP = 1;
-/** How much larger a large step is than a plain arrow step. */
-const LARGE_STEP_MULTIPLIER = 10;
-const PAGE_KEYS: Readonly<Record<string, string>> = { PageUp: 'ArrowUp', PageDown: 'ArrowDown' };
 /** The order the format toggle cycles through. */
 const FORMAT_CYCLE: LyraColorPickerFormat[] = ['hex', 'rgb', 'hsl', 'hsv'];
-const MAX_COLOR_PICKER_SWATCHES = 512;
-/** A palette entry with its colour parsed once, so rendering never re-parses it. */
-interface ProjectedSwatch extends LyraColorPickerSwatch {
-  readonly parsed: LyraColorHsva | null;
-  readonly css: string;
-  readonly hexa: string;
-}
-const EMPTY_COLOR_PICKER_SWATCHES: readonly ProjectedSwatch[] = Object.freeze([]);
-
-function projectedSwatch(entry: LyraColorPickerSwatch, ownerDocument?: Document): ProjectedSwatch {
-  const parsed = parseColor(entry.color, ownerDocument);
-  return Object.freeze({
-    ...entry,
-    parsed,
-    css: parsed ? cssColor(parsed) : '',
-    hexa: parsed ? formatColor(parsed, 'hexa') : '',
-  });
-}
-
-function projectColorPickerSwatches(value: unknown, ownerDocument?: Document): readonly ProjectedSwatch[] {
-  try {
-    if (typeof value === 'string') {
-      return Object.freeze(
-        value
-          .split(';')
-          .slice(0, MAX_COLOR_PICKER_SWATCHES)
-          .flatMap((entry) => {
-            const color = entry.trim();
-            return color ? [projectedSwatch({ color }, ownerDocument)] : [];
-          }),
-      );
-    }
-    if (!Array.isArray(value)) return EMPTY_COLOR_PICKER_SWATCHES;
-    const length = readOwnArrayLength(value);
-    if (length === undefined) return EMPTY_COLOR_PICKER_SWATCHES;
-    const swatches: ProjectedSwatch[] = [];
-    for (let index = 0; index < Math.min(length, MAX_COLOR_PICKER_SWATCHES); index += 1) {
-      const entry = getOwnDataDescriptor(value, String(index));
-      if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      if (typeof entry.value === 'string') {
-        const color = entry.value.trim();
-        if (color) swatches.push(projectedSwatch({ color }, ownerDocument));
-        continue;
-      }
-      if (entry.value === null || typeof entry.value !== 'object' || Array.isArray(entry.value)) continue;
-      const color = getOwnDataDescriptor(entry.value, 'color');
-      const label = getOwnDataDescriptor(entry.value, 'label');
-      const disabled = getOwnDataDescriptor(entry.value, 'disabled');
-      const icon = getOwnDataDescriptor(entry.value, 'icon');
-      if (
-        color === MISSING_OWN_DATA_DESCRIPTOR ||
-        color === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof color.value !== 'string' ||
-        color.value.trim() === ''
-      )
-        continue;
-      const labelValue = label === MISSING_OWN_DATA_DESCRIPTOR || label === UNSAFE_OWN_DATA_DESCRIPTOR
-        ? undefined
-        : typeof label.value === 'string' && label.value.trim()
-          ? label.value
-          : undefined;
-      // Read optional disabled only from a correctly typed own data
-      // descriptor. Omit malformed values without dropping the swatch.
-      const disabledValue =
-        disabled === MISSING_OWN_DATA_DESCRIPTOR ||
-        disabled === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof disabled.value !== 'boolean'
-          ? undefined
-          : disabled.value;
-      // Accept arbitrary Lit icon content from an own data descriptor to avoid invoking accessors.
-      const iconValue =
-        icon === MISSING_OWN_DATA_DESCRIPTOR || icon === UNSAFE_OWN_DATA_DESCRIPTOR
-          ? undefined
-          : icon.value;
-      swatches.push(projectedSwatch({
-        color: color.value.trim(),
-        ...(labelValue === undefined ? {} : { label: labelValue }),
-        ...(disabledValue === undefined ? {} : { disabled: disabledValue as boolean }),
-        ...(iconValue === undefined ? {} : { icon: iconValue }),
-      }, ownerDocument));
-    }
-    return Object.freeze(swatches);
-  } catch {
-    return EMPTY_COLOR_PICKER_SWATCHES;
-  }
-}
 
 /** The subset of the EyeDropper API this component uses, feature-detected at connect. */
 interface EyeDropperLike {
   open(options?: { signal?: AbortSignal }): Promise<{ sRGBHex: string }>;
 }
 type EyeDropperConstructor = new () => EyeDropperLike;
-
-interface ColorPickerDrag {
-  pointerId: number;
-  track: 'grid' | 'hue' | 'alpha';
-  rect: DOMRect;
-  rtl: boolean;
-  startColor: LyraColorHsva;
-  startValue: { readonly value: string; readonly dirty: boolean };
-}
 
 function eyeDropperConstructor(ownerWindow: Window | null): EyeDropperConstructor | undefined {
   return (ownerWindow as (Window & { EyeDropper?: EyeDropperConstructor }) | null)?.EyeDropper;
@@ -462,6 +361,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    collapse: LYRA_DEFAULT_collapse,
     colorPicker: LYRA_DEFAULT_colorPicker,
     colorPickerCurrentValue: LYRA_DEFAULT_colorPickerCurrentValue,
     colorPickerEyeDropper: LYRA_DEFAULT_colorPickerEyeDropper,
@@ -475,7 +375,17 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     colorPickerSwatches: LYRA_DEFAULT_colorPickerSwatches,
     colorPickerToggleFormat: LYRA_DEFAULT_colorPickerToggleFormat,
     colorPickerValueField: LYRA_DEFAULT_colorPickerValueField,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    map: LYRA_DEFAULT_map,
+    navigation: LYRA_DEFAULT_navigation,
+    open: LYRA_DEFAULT_open,
+    popover: LYRA_DEFAULT_popover,
+    progress: LYRA_DEFAULT_progress,
+    restore: LYRA_DEFAULT_restore,
+    search: LYRA_DEFAULT_search,
+    select: LYRA_DEFAULT_select,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -494,7 +404,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Server-rendering hint that the `label` slot is populated before client slot observation. */
   @property({ type: Boolean, attribute: 'with-label', reflect: true }) withLabel = false;
@@ -529,7 +439,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    *  The interactive trigger retains the shared `--lr-icon-button-size` minimum target even when
    *  the visible swatch is denser. The Web Awesome / Shoelace spellings `small`/`medium`/`large`
    *  are accepted for `s`/`m`/`l`, so a migration is a tag rename with no attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   private _format: LyraColorPickerFormat = 'hex';
   /** Output format for `value`: `hex`, `rgb`, `hsl` or `hsv`, matched case-insensitively (`rgba`
    *  and the other `*a` spellings name the base format; alpha comes from `opacity`). Anything else
@@ -566,7 +476,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    *  settable through `--lr-color-picker-padding`), for an inline picker placed inside a surface
    *  that already frames it, such as an `lr-popover`, a card or a drawer. The popup panel always
    *  keeps its overlay frame. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
   private readonly strategy = new PositioningStrategyState(this);
   /**
    * CSS positioning scheme the popup panel is laid out with -- the same property, spelled the same
@@ -686,7 +596,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
 
   private syncExternalDescription(): void {
-    const target = this.isConnected ? this.triggerEl() : null;
+    const target = this.isConnected ? (this.inline ? this.panelEl() : this.triggerEl()) : null;
     if (!target) {
       this.releaseExternalDescription();
       return;
@@ -705,11 +615,21 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private triggerId = nextId('color-picker-trigger');
   private panelId = nextId('color-picker-panel');
 
-  /** Which control a pointer drag is currently steering, plus the box it maps onto. */
-  private drag?: ColorPickerDrag;
-  /** Exact realm carrying the active drag listeners, retained across adoption for symmetric cleanup. */
-  private releaseDragListeners?: () => void;
-  private dragChanged = false;
+  /** Manages pointer-captured drag previews on the saturation grid and sliders. */
+  private readonly dragController = new ColorSurfaceDragController({
+    isConnected: () => this.isConnected,
+    isBlocked: () => isLiveDisabled(this) || this.readonly,
+    isRtl: () => isRtl(this),
+    getColor: () => this.color,
+    captureCheckpoint: () => this.captureLiveValueCheckpoint(),
+    applyColor: (next) => this.applyColor(next),
+    commitDrag: (previousValue) => this.emitCommit(previousValue),
+    restoreCheckpoint: (color, checkpoint) => {
+      this.color = color;
+      this.restoreLiveValueCheckpoint(checkpoint);
+      this.valueNeedsParse = false;
+    },
+  });
   private keyboardStartValue?: string;
   private cleanupPositioner?: DeferredOperationHandle;
   private overlayHandle?: OverlayHandle;
@@ -750,7 +670,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.cancelEyeDropper();
     this.interactionGeneration += 1;
     this.keyboardStartValue = undefined;
-    this.cancelDrag();
+    this.dragController.cancel();
     super.disconnectedCallback();
   }
 
@@ -761,7 +681,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.keyboardStartValue = undefined;
     this.hasEyeDropper = !!eyeDropperConstructor(this.ownerDocument.defaultView);
     // Adoption may occur while disconnected, so retire resources from the previous realm.
-    this.cancelDrag();
+    this.dragController.cancel();
     this.cancelEyeDropper();
   }
 
@@ -772,12 +692,12 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   override set value(next: string | null) {
     markVetoGuardWrite(this.changeGuard);
     // A controlled host hands back each color a drag or held key reports, which is still running.
-    if (isEditEcho(this, next ?? '', this.drag !== undefined || shadowFocusTarget(this) !== null)) {
+    if (isEditEcho(this, next ?? '', this.dragController.active || shadowFocusTarget(this) !== null)) {
       super.value = next ?? '';
       return;
     }
     // Other writes supersede pointer checkpoints so capture loss cannot restore stale values.
-    this.endDrag();
+    this.dragController.end();
     this.cancelEyeDropper();
     // Cancel a held slider key commit when a consumer replaces its value.
     this.keyboardStartValue = undefined;
@@ -851,7 +771,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const formatChanged =
       changed.has('format') || changed.has('opacity') || changed.has('uppercase');
     if (formatChanged) {
-      this.cancelDrag();
+      this.dragController.cancel();
       // The field re-renders in the new format; a draft typed against the old one is superseded.
       this.clearDraftInput();
     }
@@ -861,7 +781,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       if (this.open) this.applyOpenState(false);
       this.clearDraftInput();
       this.keyboardStartValue = undefined;
-      this.cancelDrag();
+      this.dragController.cancel();
     }
     // An abandoned half-typed or rejected entry must not reappear the next time the panel opens.
     if (changed.has('open') && !this.open) this.clearDraftInput();
@@ -1202,133 +1122,16 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   };
 
   // -------------------------------------------------------------------------
-  // Pointer interaction
+  // Pointer & keyboard interaction
   // -------------------------------------------------------------------------
 
-  private beginDrag(event: PointerEvent, track: 'grid' | 'hue' | 'alpha', box: HTMLElement): void {
-    const dragWindow = box.ownerDocument.defaultView;
-    if (
-      !this.isConnected ||
-      !dragWindow ||
-      isLiveDisabled(this) ||
-      this.readonly ||
-      this.drag !== undefined ||
-      (event.pointerType === 'mouse' && event.button !== 0)
-    ) return;
-    const rect = box.getBoundingClientRect();
-    this.drag = {
-      pointerId: event.pointerId,
-      track,
-      rect,
-      rtl: isRtl(this),
-      startColor: { ...this.color },
-      startValue: this.captureLiveValueCheckpoint(),
-    };
-    this.dragChanged = false;
-    capturePointer(box, event.pointerId);
-    this.releaseDragListeners = listenUntilPointerEnd(
-      dragWindow,
-      (end) => (end.type === 'pointerup' ? this.onPointerUp(end) : this.onPointerCancel(end)),
-      { lostCapture: true, extra: { pointermove: (move) => this.onPointerMove(move as PointerEvent) } },
-    );
-    this.applyPointer(event);
-  }
-
-  private applyPointer(event: PointerEvent): void {
-    const drag = this.drag;
-    if (!drag) return;
-    const { rect, rtl, track } = drag;
-    const rawX = rect.width === 0 ? 0 : (event.clientX - rect.left) / rect.width;
-    const ratioX = finiteRange(rtl ? 1 - rawX : rawX, 0, 0, 1);
-    let next: LyraColorHsva;
-    if (track === 'grid') {
-      const rawY = rect.height === 0 ? 0 : (event.clientY - rect.top) / rect.height;
-      const ratioY = finiteRange(rawY, 0, 0, 1);
-      next = hsva(this.color.h, ratioX * 100, (1 - ratioY) * 100, this.color.a);
-    } else if (track === 'hue') {
-      next = hsva(ratioX * 360, this.color.s, this.color.v, this.color.a);
-    } else {
-      next = hsva(this.color.h, this.color.s, this.color.v, ratioX);
-    }
-    const changed = this.applyColor(next);
-    // A synchronous `input` listener can retire the drag; never mark a gesture that ended.
-    if (this.drag === drag) this.dragChanged = changed || this.dragChanged;
-  }
-
-  private onPointerMove = (event: PointerEvent): void => {
-    if (this.drag?.pointerId !== event.pointerId) return;
-    if (isLiveDisabled(this) || this.readonly) {
-      // Window listeners outlive disabled and readonly reflection during pointer capture.
-      this.cancelDrag();
-      return;
-    }
-    this.applyPointer(event);
+  private beginDrag = (event: PointerEvent, track: ColorSurfaceTrack, box: HTMLElement): void => {
+    this.dragController.begin(event, track, box);
   };
-
-  private onPointerUp = (event: PointerEvent): void => {
-    const drag = this.drag;
-    if (drag?.pointerId !== event.pointerId) return;
-    if (isLiveDisabled(this) || this.readonly) {
-      this.cancelDrag();
-      return;
-    }
-    const previousValue = drag.startValue.value;
-    this.applyPointer(event);
-    // A retired gesture commits nothing after an input listener supersedes it.
-    if (this.drag !== drag || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
-    const changed = this.dragChanged;
-    this.endDrag();
-    if (changed) this.emitCommit(previousValue);
-  };
-
-  // Pointer cancellation and capture loss end the drag without a commit.
-  private onPointerCancel = (event: PointerEvent): void => {
-    if (this.drag?.pointerId !== event.pointerId) return;
-    this.cancelDrag();
-  };
-
-  private cancelDrag(): void {
-    const drag = this.drag;
-    if (!drag) return;
-    this.endDrag();
-    this.color = drag.startColor;
-    this.restoreLiveValueCheckpoint(drag.startValue);
-    this.valueNeedsParse = false;
-  }
-
-  private endDrag(): void {
-    this.drag = undefined;
-    this.dragChanged = false;
-    this.releaseDragListeners?.();
-    this.releaseDragListeners = undefined;
-  }
-
-  // -------------------------------------------------------------------------
-  // Keyboard interaction
-  // -------------------------------------------------------------------------
-
-  /** Resolves an arrow key to a signed step along the inline axis, honouring text direction. */
-  private inlineStep(event: KeyboardEvent): number | null {
-    const rtl = isRtl(this);
-    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-    const step = SMALL_STEP * (event.shiftKey ? LARGE_STEP_MULTIPLIER : 1);
-    if (event.key === forward) return step;
-    if (event.key === backward) return -step;
-    return null;
-  }
 
   private onGridKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
-    const key = PAGE_KEYS[event.key] ?? event.key;
-    const step = SMALL_STEP * (event.shiftKey || key !== event.key ? LARGE_STEP_MULTIPLIER : 1);
-    const inline = this.inlineStep(event);
-    let next: LyraColorHsva | undefined;
-    if (inline !== null) next = hsva(this.color.h, this.color.s + inline, this.color.v, this.color.a);
-    else if (key === 'ArrowUp') next = hsva(this.color.h, this.color.s, this.color.v + step, this.color.a);
-    else if (key === 'ArrowDown') next = hsva(this.color.h, this.color.s, this.color.v - step, this.color.a);
-    else if (event.key === 'Home') next = hsva(this.color.h, 0, this.color.v, this.color.a);
-    else if (event.key === 'End') next = hsva(this.color.h, 100, this.color.v, this.color.a);
+    const next = stepGridColor(event, isRtl(this), this.color);
     if (!next) return;
     event.preventDefault();
     this.applyKeyboardColor(next);
@@ -1336,36 +1139,18 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private onHueKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
-    const key = PAGE_KEYS[event.key] ?? event.key;
-    const step = SMALL_STEP * (event.shiftKey || key !== event.key ? LARGE_STEP_MULTIPLIER : 1);
-    const inline = this.inlineStep(event);
-    let hue: number | undefined;
-    if (inline !== null) hue = this.color.h + inline;
-    else if (key === 'ArrowUp') hue = this.color.h + step;
-    else if (key === 'ArrowDown') hue = this.color.h - step;
-    else if (event.key === 'Home') hue = 0;
-    else if (event.key === 'End') hue = 360;
-    if (hue === undefined) return;
+    const next = stepHueColor(event, isRtl(this), this.color);
+    if (!next) return;
     event.preventDefault();
-    this.applyKeyboardColor(
-      hsva(finiteRange(hue, 0, 0, 360), this.color.s, this.color.v, this.color.a),
-    );
+    this.applyKeyboardColor(next);
   };
 
   private onAlphaKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
-    const key = PAGE_KEYS[event.key] ?? event.key;
-    const step = (SMALL_STEP * (event.shiftKey || key !== event.key ? LARGE_STEP_MULTIPLIER : 1)) / 100;
-    const inline = this.inlineStep(event);
-    let alpha: number | undefined;
-    if (inline !== null) alpha = this.color.a + inline / 100;
-    else if (key === 'ArrowUp') alpha = this.color.a + step;
-    else if (key === 'ArrowDown') alpha = this.color.a - step;
-    else if (event.key === 'Home') alpha = 0;
-    else if (event.key === 'End') alpha = 1;
-    if (alpha === undefined) return;
+    const next = stepAlphaColor(event, isRtl(this), this.color);
+    if (!next) return;
     event.preventDefault();
-    this.applyKeyboardColor(hsva(this.color.h, this.color.s, this.color.v, alpha));
+    this.applyKeyboardColor(next);
   };
 
   private applyKeyboardColor(next: LyraColorHsva): void {
@@ -1436,7 +1221,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   };
 
   private onSwatchClick(swatch: ProjectedSwatch): void {
-    if (isLiveDisabled(this) || this.readonly || swatch.disabled) return;
+    if (isLiveDisabled(this) || this.readonly || isSwatchUnavailable(swatch)) return;
     const parsed = swatch.parsed;
     if (!parsed) return;
     this.commitColor(this.opacity ? parsed : hsva(parsed.h, parsed.s, parsed.v, 1));
@@ -1517,104 +1302,20 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     return getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(value);
   }
 
-  private renderGrid(): TemplateResult {
-    const saturation = Math.round(this.color.s);
-    const brightness = Math.round(this.color.v);
-    return html`<div
-      part="grid"
-      style=${styleMap({ '--lr-color-picker-grid-hue': cssColor(hsva(this.color.h, 100, 100, 1)) })}
-      @pointerdown=${(event: PointerEvent) => this.beginDrag(event, 'grid', event.currentTarget as HTMLElement)}
-    >
-      <!-- hit-area-exempt: the pointer target is the whole grid box, which is far larger than the
-           icon-button floor; this handle is the visual thumb drawn at the current point and is reached by
-           keyboard through its own role="slider" contract. -->
-      <div
-        part="grid-handle"
-        role="slider"
-        tabindex=${this.effectiveDisabled ? '-1' : '0'}
-        aria-label=${this.localize('colorPickerSaturationBrightness')}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow=${saturation}
-        aria-valuetext=${this.localize('colorPickerSaturationBrightnessValue', undefined, {
-          saturation: this.formatNumber(saturation),
-          brightness: this.formatNumber(brightness),
-        })}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        style=${styleMap({
-          insetInlineStart: `${saturation}%`,
-          insetBlockStart: `${100 - brightness}%`,
-        })}
-        @keydown=${this.onGridKeyDown}
-        @keyup=${this.onControlKeyUp}
-      ></div>
-    </div>`;
-  }
-
-  private renderHueSlider(): TemplateResult {
-    const hue = Math.round(this.color.h);
-    return html`<div
-      part="slider hue-slider"
-      @pointerdown=${(event: PointerEvent) => this.beginDrag(event, 'hue', event.currentTarget as HTMLElement)}
-    >
-      <!-- hit-area-exempt: the pointer target is the full-width slider track; the handle is its
-           visual thumb, keyboard-reachable through its own role="slider" contract. -->
-      <div
-        part="slider-handle hue-slider-handle"
-        role="slider"
-        tabindex=${this.effectiveDisabled ? '-1' : '0'}
-        aria-label=${this.localize('colorPickerHue')}
-        aria-valuemin="0"
-        aria-valuemax="360"
-        aria-valuenow=${hue}
-        aria-valuetext=${this.localize('colorPickerHueValue', undefined, { hue: this.formatNumber(hue) })}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        style=${styleMap({
-          insetInlineStart: `${(hue / 360) * 100}%`,
-          '--lr-color-picker-swatch-color': cssColor(this.color),
-        })}
-        @keydown=${this.onHueKeyDown}
-        @keyup=${this.onControlKeyUp}
-      ></div>
-    </div>`;
-  }
-
-  private renderOpacitySlider(): TemplateResult {
-    const percent = Math.round(this.color.a * 100);
-    const opaque = cssColor(hsva(this.color.h, this.color.s, this.color.v, 1));
-    const clear = cssColor(hsva(this.color.h, this.color.s, this.color.v, 0));
-    const toEnd = this.effectiveDirection === 'rtl' ? 'left' : 'right';
-    return html`<div
-      part="slider opacity-slider"
-      style=${styleMap({
-        '--lr-color-picker-opacity-gradient': `linear-gradient(to ${toEnd}, ${clear}, ${opaque})`,
-      })}
-      @pointerdown=${(event: PointerEvent) => this.beginDrag(event, 'alpha', event.currentTarget as HTMLElement)}
-    >
-      <!-- hit-area-exempt: same track-versus-thumb split as the hue slider above. -->
-      <div
-        part="slider-handle opacity-slider-handle"
-        role="slider"
-        tabindex=${this.effectiveDisabled ? '-1' : '0'}
-        aria-label=${this.localize('colorPickerOpacity')}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow=${percent}
-        aria-valuetext=${this.localize('colorPickerOpacityValue', undefined, {
-          opacity: this.formatNumber(percent),
-        })}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        style=${styleMap({
-          insetInlineStart: `${percent}%`,
-          '--lr-color-picker-swatch-color': cssColor(this.color),
-        })}
-        @keydown=${this.onAlphaKeyDown}
-        @keyup=${this.onControlKeyUp}
-      ></div>
-    </div>`;
+  private surfaceRenderOptions(): RenderColorSurfaceOptions {
+    return {
+      color: this.color,
+      disabled: this.effectiveDisabled,
+      readonly: this.readonly,
+      direction: this.effectiveDirection,
+      formatNumber: (value) => this.formatNumber(value),
+      localize: (key, fallback, values) => this.localize(key, fallback, values),
+      onPointerDown: this.beginDrag,
+      onGridKeyDown: this.onGridKeyDown,
+      onHueKeyDown: this.onHueKeyDown,
+      onAlphaKeyDown: this.onAlphaKeyDown,
+      onControlKeyUp: this.onControlKeyUp,
+    };
   }
 
   private onSwatchKeyDown = (event: KeyboardEvent): void => {
@@ -1622,13 +1323,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const entries = this.normalizedSwatches();
     const originIndex = Number((event.target as HTMLElement).dataset['index']);
     if (!Number.isInteger(originIndex)) return;
-    const target = swatchKeyTarget(
-      event.key,
-      originIndex,
-      entries.length,
-      (index) => entries[index]!.disabled === true,
-      isRtl(this),
-    );
+    const target = resolveSwatchKeyTarget(event.key, originIndex, entries, isRtl(this));
     if (target < 0) return;
     event.preventDefault();
     const origin = event.target as HTMLElement;
@@ -1643,56 +1338,23 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const current = formatColor(written ?? this.color, 'hexa');
     const focusIndex = entries[target]!.hexa === current
       ? target
-      : entries.findIndex((entry) => entry.hexa === current && !entry.disabled);
+      : entries.findIndex((entry) => entry.hexa === current && !isSwatchUnavailable(entry));
     if (focusIndex < 0 || focusIndex === originIndex) return;
     this.renderRoot.querySelectorAll<HTMLElement>('[part~="swatch"]')[focusIndex]?.focus();
   };
 
   private renderSwatches(entries: readonly ProjectedSwatch[]): TemplateResult {
-    const current = formatColor(this.color, 'hexa');
-    const selected = entries.findIndex((entry) => entry.hexa === current);
-    const tabbable = selected >= 0 && !entries[selected]!.disabled
-      ? selected
-      : entries.findIndex((entry) => !entry.disabled);
-    return html`<div
-      part="swatches"
-      role="radiogroup"
-      aria-label=${this.localize('colorPickerSwatches')}
-      @keydown=${this.onSwatchKeyDown}
-      @click=${this.onSwatchesClick}
-    >
-      ${guard([
-        entries,
-        selected,
-        tabbable,
-        this.effectiveDisabled,
-        this.readonly,
-        this.effectiveLocale,
-        this.strings,
-        // The resolved message itself, so a catalog registered for the active locale relabels.
-        this.localize('colorPickerSwatch', undefined, { color: '' }),
-      ], () =>
-        entries.map((entry, index) => {
-          const name = entry.label ?? this.localize('colorPickerSwatch', undefined, { color: entry.color });
-          return html`
-          <!-- hit-area-exempt: palette swatches are 24px targets separated by at least 4px, so
-               adjacent centres stay 28px apart -- WCAG 2.5.8's target-spacing exception. -->
-          <button
-            type="button"
-            role="radio"
-            part=${index === selected ? 'swatch swatch-selected' : 'swatch'}
-            data-index=${index}
-            aria-checked=${index === selected ? 'true' : 'false'}
-            aria-label=${name}
-            tabindex=${index === tabbable ? '0' : '-1'}
-            ?disabled=${this.effectiveDisabled || this.readonly || entry.disabled === true}
-            style=${styleMap(entry.parsed ? { '--lr-color-picker-swatch-color': entry.css } : {})}
-          >${entry.icon == null ? nothing : renderInertPresentation(entry.icon, { part: 'swatch-icon' })}${
-            index === selected ? html`<span part="swatch-check" aria-hidden="true">${checkIcon()}</span>` : nothing
-          }</button>
-        `;
-        }))}
-    </div>`;
+    return renderColorPickerSwatches({
+      entries,
+      currentColor: this.color,
+      disabled: this.effectiveDisabled,
+      readonly: this.readonly,
+      locale: this.effectiveLocale,
+      strings: this.strings,
+      localize: (key, fallback, values) => this.localize(key, fallback, values),
+      onKeyDown: this.onSwatchKeyDown,
+      onClick: this.onSwatchesClick,
+    });
   }
 
   private onSwatchesClick = (event: Event): void => {
@@ -1724,16 +1386,17 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const entries = this.normalizedSwatches();
     const fieldValue = this.pendingInput ?? this.getFormattedValue(this.activeFormat());
     const rejected = this.inputRejected && this.pendingInput !== undefined;
+    const surface = this.surfaceRenderOptions();
     return html`
       <span class="glass-scroll-layer" aria-hidden="true"></span>
-      ${this.renderGrid()}
+      ${renderColorGrid(surface)}
       <div class="row">
         <div
           part="preview"
           aria-hidden="true"
           style=${styleMap({ '--lr-color-picker-swatch-color': cssColor(this.color) })}
         ></div>
-        <div class="sliders">${this.renderHueSlider()}${this.opacity ? this.renderOpacitySlider() : nothing}</div>
+        <div class="sliders">${renderHueSlider(surface)}${this.opacity ? renderOpacitySlider(surface) : nothing}</div>
       </div>
       <div class="row">
         <input
@@ -1802,10 +1465,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const invalid = hasError || userInvalid;
     const describedBy = [supporting.describedBy, this.valueTextId].filter(Boolean).join(' ');
     const requiredTextId = `${this.triggerId}-required`;
-    const triggerDescribedBy = this.localDescriptionIds = [
+    const triggerDescribedBy = [
       this.required && !this.inline ? requiredTextId : '',
       describedBy,
     ].filter(Boolean).join(' ');
+    this.localDescriptionIds = this.inline ? describedBy : triggerDescribedBy;
     return html`<div
       part="form-control base color-picker"
       @focus=${this.controlFocusListener}

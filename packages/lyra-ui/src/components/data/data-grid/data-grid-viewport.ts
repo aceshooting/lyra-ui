@@ -34,11 +34,11 @@ export class DataGridViewport<Row> {
    * resolvedRowHeight. */
   private readonly measuredItemHeights = new Map<string, number>();
   readonly #measuredOffsets = new MeasuredOffsetIndex();
-  #offsetSignature = '';
+  #offsetItems?: readonly DisplayItem<Row>[];
   #offsetEstimate = 0;
   private measuredItemOffsetsDirty = true;
   private measurementLocale = '';
-  private measurementDisplaySignature = '';
+  #measuredDisplayItems?: readonly DisplayItem<Row>[];
   private measurementRowHeight: number | undefined;
   #measuredFont = '';
   #fontRendered = false;
@@ -157,21 +157,50 @@ export class DataGridViewport<Row> {
     body.scrollTo({ top });
   }
 
-  #signatureItems?: readonly DisplayItem<Row>[];
-  #signatureValue = '';
+  static readonly #GEOMETRY_PROPERTIES = [
+    'columns',
+    'columnOrder',
+    'columnVisibility',
+    'columnWidths',
+    'data',
+    'filters',
+    'searchTerm',
+    'sort',
+    'expandedKeys',
+    'groupBy',
+    'page',
+    'pageSize',
+    'paginate',
+    'childRows',
+    'rowDetail',
+    'rowClass',
+    'selectable',
+    'strings',
+    'size',
+    'appearance',
+  ] as const;
 
-  #measurementSignature(items: readonly DisplayItem<Row>[]): string {
-    // Rebuild the O(n) signature only when the memoized display list changes.
-    if (items === this.#signatureItems) return this.#signatureValue;
-    this.#signatureItems = items;
-    this.#signatureValue = items
-      .map((item) => {
-        const key = displayItemKey(item);
-        return `${key.length}:${key}`;
-      })
-      .join('|');
-    return this.#signatureValue;
-  }
+  static readonly #BODY_LAYOUT_PROPERTIES = [
+    'columns',
+    'columnOrder',
+    'columnVisibility',
+    'columnWidths',
+    'data',
+    'filters',
+    'searchTerm',
+    'expandedKeys',
+    'groupBy',
+    'page',
+    'pageSize',
+    'paginate',
+    'childRows',
+    'rowDetail',
+    'selectable',
+    'size',
+    'appearance',
+    'loading',
+    'error',
+  ] as const;
 
   #invalidateHeights(): boolean {
     if (this.measuredItemHeights.size === 0) {
@@ -192,38 +221,28 @@ export class DataGridViewport<Row> {
   // Untyped PropertyValues also covers private width and visibility maps that affect wrapping.
   reconcileRowMeasurementCache(changed: PropertyValues, contentRefresh = changed.size === 0): void {
     const items = this.model.displayItems;
-    const signature = this.#measurementSignature(items);
     const locale = this.services.effectiveLocale;
-    const changedGeometry = [
-      'columns',
-      'columnOrder',
-      'columnVisibility',
-      'columnWidths',
-      'data',
-      'filters',
-      'searchTerm',
-      'sort',
-      'expandedKeys',
-      'groupBy',
-      'page',
-      'pageSize',
-      'paginate',
-      'childRows',
-      'rowDetail',
-      'rowClass',
-      'selectable',
-      'strings',
-    ].some((property) => changed.has(property));
+    const changedGeometry = DataGridViewport.#GEOMETRY_PROPERTIES.some((property) =>
+      changed.has(property),
+    );
     const localeChanged =
       this.measurementLocale !== '' && this.measurementLocale !== locale;
     const structureChanged =
-      this.measurementDisplaySignature !== '' &&
-      this.measurementDisplaySignature !== signature;
-    const rowHeightChanged = this.#recordRowHeight();
-    if (contentRefresh || changedGeometry || localeChanged || structureChanged || rowHeightChanged)
+      this.#measuredDisplayItems !== undefined &&
+      this.#measuredDisplayItems !== items;
+    const metricsChanged =
+      contentRefresh || changedGeometry || localeChanged || structureChanged;
+    if (metricsChanged) this.#resetGeometryCycle();
+    // Re-sample CSS row-height and font tokens only when metrics may have changed or on first mount;
+    // ResizeObserver and direct measureRenderedItems() handle out-of-band CSS changes.
+    const rowHeightChanged =
+      metricsChanged || this.measurementRowHeight === undefined
+        ? this.#recordRowHeight()
+        : false;
+    if (metricsChanged || rowHeightChanged)
       this.#invalidateHeights();
     this.measurementLocale = locale;
-    this.measurementDisplaySignature = signature;
+    this.#measuredDisplayItems = items;
   }
 
   /** Detects CSS-token/font metric changes even when no public reactive property changed. */
@@ -296,6 +315,20 @@ export class DataGridViewport<Row> {
       this.queueRemeasure();
   }
 
+  /** Seeds measured body width on first mount or body swap and coalesces post-update layout checks
+   *  into a single animation frame instead of forcing synchronous layout on scroll/filter renders. */
+  syncBodyWidthAfterUpdate(changed: PropertyValues): void {
+    const body = this.scroll.body;
+    if (!body) return;
+    if (this.measuredBodyWidth === undefined || this.#observedBody !== body) {
+      this.syncMeasuredBodyWidth();
+      return;
+    }
+    if (DataGridViewport.#BODY_LAYOUT_PROPERTIES.some((property) => changed.has(property))) {
+      this.scheduleMeasurementSync();
+    }
+  }
+
   /** Mirrors the body's actual vertical-scrollbar reservation onto outer end-pinned tracks without
    * scheduling a nested Lit update from `updated()`. */
   #syncGutter(body: HTMLElement): void {
@@ -360,7 +393,7 @@ export class DataGridViewport<Row> {
       this.frame = undefined;
       if (!this.host.isConnected || this.host.ownerDocument.defaultView !== owner) return;
       const body = this.scroll.body;
-      if (body) this.#syncGutter(body);
+      if (body) this.syncMeasuredBodyWidth();
       this.measureRenderedItems();
     });
     this.frame = frame;
@@ -464,13 +497,21 @@ export class DataGridViewport<Row> {
     }
   }
 
+  #uniformEstimate(): number {
+    return finiteRange(
+      this.measurementRowHeight ?? this.resolvedRowHeight,
+      1,
+      1,
+      Number.MAX_SAFE_INTEGER,
+    );
+  }
+
   #syncDisplayOffsets(items: readonly DisplayItem<Row>[]): void {
     const estimate = this.measurementRowHeight ?? this.resolvedRowHeight;
-    const signature = this.#measurementSignature(items);
-    if (!this.measuredItemOffsetsDirty && this.#offsetSignature === signature &&
+    if (!this.measuredItemOffsetsDirty && this.#offsetItems === items &&
         this.#offsetEstimate === estimate) return;
     this.#measuredOffsets.reset(items.map(item => this.measuredItemHeights.get(displayItemKey(item)) ?? estimate), estimate, true);
-    this.#offsetSignature = signature;
+    this.#offsetItems = items;
     this.#offsetEstimate = estimate;
     this.measuredItemOffsetsDirty = false;
   }
@@ -478,8 +519,12 @@ export class DataGridViewport<Row> {
   /** A newly measured block changes logarithmically many sums, independent of collection size. */
   private updateOffsetHeight(key: string, height: number): void {
     if (this.measuredItemOffsetsDirty) return;
+    if (this.measuredItemHeights.size === 0 || this.#offsetItems !== this.model.displayItems) {
+      this.measuredItemOffsetsDirty = true;
+      return;
+    }
     const index = this.model.displayIndexes.get(key);
-    if (index === undefined || this.#offsetSignature !== this.#measurementSignature(this.model.displayItems)) {
+    if (index === undefined) {
       this.measuredItemOffsetsDirty = true;
       return;
     }
@@ -487,18 +532,27 @@ export class DataGridViewport<Row> {
   }
 
   displayItemOffset(index: number, items: readonly DisplayItem<Row>[]): number {
+    if (this.measuredItemHeights.size === 0) {
+      const clamped = finiteInteger(index, 0, 0, items.length);
+      return Math.min(clamped * this.#uniformEstimate(), Number.MAX_SAFE_INTEGER);
+    }
     this.#syncDisplayOffsets(items);
     return this.#measuredOffsets.offsetOf(index);
   }
 
   private displayItemHeight(index: number, items: readonly DisplayItem<Row>[]): number {
-    this.#syncDisplayOffsets(items);
     if (index < 0 || index >= items.length) return 0;
+    if (this.measuredItemHeights.size === 0) return this.#uniformEstimate();
+    this.#syncDisplayOffsets(items);
     return this.#measuredOffsets.heightAt(index);
   }
 
   private displayItemIndexAtOffset(offset: number, items: readonly DisplayItem<Row>[]): number {
     if (items.length === 0) return -1;
+    if (this.measuredItemHeights.size === 0) {
+      const target = finiteRange(offset, 0, 0, Number.MAX_SAFE_INTEGER);
+      return Math.min(items.length - 1, Math.floor(target / this.#uniformEstimate()));
+    }
     this.#syncDisplayOffsets(items);
     return this.#measuredOffsets.indexAt(offset);
   }
@@ -889,6 +943,7 @@ export class DataGridViewport<Row> {
   };
 
   resume(): void {
+    this.#resetGeometryCycle();
     this.syncMeasuredBodyWidth();
     this.#syncBodyScrollState();
     this.syncRowMeasurementObserver();
@@ -898,6 +953,8 @@ export class DataGridViewport<Row> {
 
   detach(): void {
     this.#expectedBodyScroll = undefined;
+    this.#resetGeometryCycle();
+    this.measuredBodyWidth = undefined;
     this.resetRowMeasurementObserver();
   }
 
@@ -914,8 +971,8 @@ export class DataGridViewport<Row> {
     this.measuring = false;
   }
 
-  beginRender(): void {
-    this.#resetGeometryCycle();
+  beginRender(resetMetrics = false): void {
+    if (resetMetrics || !this.#fontRendered) this.#resetGeometryCycle();
     this.measuring = true;
   }
 }

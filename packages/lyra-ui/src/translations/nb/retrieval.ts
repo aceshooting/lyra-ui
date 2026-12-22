@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Ingen dokumenter i kø',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: 'Viser {count} av {total} handlinger for {label}.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Prøv et annet søkeord eller andre filtre.',
   groundingSummaryEvidenceSpan: 'Tegn {start}–{end}',
   knowledgeBaseDocumentCount: '{count} indeksert',

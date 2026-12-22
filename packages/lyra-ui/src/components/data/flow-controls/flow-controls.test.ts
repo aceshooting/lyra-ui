@@ -753,13 +753,30 @@ describe('a slotted [hidden] action button', () => {
   });
 });
 
-it('normalizes an unsupported orientation property to vertical and reflects it', async () => {
-  const el = await fixture<LyraFlowControls>(html`<lr-flow-controls orientation="horizontal"></lr-flow-controls>`);
-  (el as unknown as { orientation: string }).orientation = 'diagonal';
-  await el.updateComplete;
-  expect(el.orientation).to.equal('vertical');
-  expect(el.getAttribute('orientation')).to.equal('vertical');
-});
+  it('normalizes an unsupported orientation property to vertical and reflects it', async () => {
+    const el = await fixture<LyraFlowControls>(html`<lr-flow-controls orientation="horizontal"></lr-flow-controls>`);
+    (el as unknown as { orientation: string }).orientation = 'diagonal';
+    await el.updateComplete;
+    expect(el.orientation).to.equal('vertical');
+    expect(el.getAttribute('orientation')).to.equal('vertical');
+  });
+
+  it('restores frame="card" when the frame attribute is removed or invalid', async () => {
+    const el = await fixture<LyraFlowControls>(html`<lr-flow-controls frame="plain"></lr-flow-controls>`);
+    el.removeAttribute('frame');
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', null]);
+
+    el.setAttribute('frame', 'bogus');
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+
+    el.frame = 'plain';
+    await el.updateComplete;
+    (el as unknown as { frame: string }).frame = 'invalid';
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+  });
 
 for (const [direction, opposite] of [['zoom-in', 'zoom-out'], ['zoom-out', 'zoom-in']] as const) {
   it(`moves focus to ${opposite} when ${direction} reaches its limit`, async () => {

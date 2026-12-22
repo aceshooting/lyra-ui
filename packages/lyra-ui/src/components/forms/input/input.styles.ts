@@ -139,5 +139,11 @@ export const styles = css`
   :host(:not(:disabled)) [part='clear-button']:disabled {
     opacity: var(--lr-opacity-disabled);
   }
+`;
 
+export const keypadOverrides = css`
+  [part='keypad-key'] {
+    min-inline-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
+    min-block-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
+  }
 `;

@@ -665,6 +665,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
           src=${this.src || nothing}
           flip=${this.flip || nothing}
           rotate=${rotate || nothing}
+          .strings=${this.strings}
         ></lr-icon>`
       : nothing}<span
         class="custom" id=${count && label === nothing ? 'badge-name' : nothing}

@@ -11,6 +11,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -1212,7 +1213,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
             part="input"
             type="search"
             dir=${this.query ? 'auto' : nothing}
-            .value=${this.query}
+            .value=${live(this.query)}
             placeholder=${this.localize('commandPalettePlaceholder')}
             spellcheck="false"
             autocorrect="off"

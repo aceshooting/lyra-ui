@@ -1,7 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingOffsetFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
@@ -318,4 +318,15 @@ export const styles = css`
   }
 
   ${forcedColorsPart('[part~="pagination-item"][part~="pagination-item-active"] [part="indicator-dot"]')}
+  ${forcedColorsInteractiveOutline('[part~="autoplay-button"]:not(:disabled), [part~="navigation-button"]:not(:disabled)')}
+  @media (forced-colors: active) {
+    [part~="pagination-item"]:not([part~="pagination-item-active"]):not(:focus-visible):hover [part="indicator-dot"] {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: 0;
+    }
+    [part~="pagination-item"]:not([part~="pagination-item-active"]):not(:focus-visible):active [part="indicator-dot"] {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: 0;
+    }
+  }
 `;

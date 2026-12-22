@@ -106,7 +106,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Aplicação interativa',
   mcpAppUnavailable: 'Não foi possível carregar esta aplicação interativa.',
   mcpAppLoading: 'A carregar a aplicação interativa…',
-  taskListLabel: 'Tarefas',
   taskListCompletedOfTotal: '{completed} de {total} concluídas',
   taskListStepStartedAnnounce: 'Etapa iniciada: {label}',
   taskListStepCompletedAnnounce: 'Etapa concluída: {label}',

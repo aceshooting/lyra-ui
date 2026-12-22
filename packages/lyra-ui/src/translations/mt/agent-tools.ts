@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'Applikazzjoni interattiva',
   mcpAppUnavailable: 'Din l-applikazzjoni interattiva ma setgħetx titgħabba.',
   mcpAppLoading: 'Qed titgħabba l-applikazzjoni interattiva…',
-  taskListLabel: 'Kompiti',
   taskListCompletedOfTotal: '{completed} minn {total} komplut',
   taskListStepStartedAnnounce: 'Pass beda: {label}',
   taskListStepCompletedAnnounce: 'Pass komplut: {label}',

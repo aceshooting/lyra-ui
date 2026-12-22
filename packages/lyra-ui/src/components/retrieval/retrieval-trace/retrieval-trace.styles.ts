@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disclosureChevron, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { containerHost, limitNote, wrapGuard } from '../../../internal/layout-fragments.styles.js';
@@ -156,4 +157,5 @@ export const styles = css`
     ${limitNote}
     margin: 0;
   }
+  ${forcedColorsInteractiveOutline("[part='evidence-toggle']")}
 `;

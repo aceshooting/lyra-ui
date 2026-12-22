@@ -107,7 +107,6 @@ const strings: LyraLocaleStrings = {
   mcpAppLabel: 'تعاملي اپلېکېشن',
   mcpAppUnavailable: 'دا تعاملي اپلېکېشن راونه وړل شو.',
   mcpAppLoading: 'تعاملي اپلېکېشن راوړل کېږي…',
-  taskListLabel: 'دندې',
   taskListCompletedOfTotal: 'له {total} څخه {completed} بشپړې شوې',
   taskListStepStartedAnnounce: 'پړاو پیل شو: {label}',
   taskListStepCompletedAnnounce: 'پړاو بشپړ شو: {label}',

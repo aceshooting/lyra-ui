@@ -67,6 +67,8 @@ export const styles = css`
     align-items: center;
     flex-wrap: wrap;
     gap: var(--lr-details-gap, var(--lr-space-s));
+    background: var(--lr-details-header-bg, transparent);
+    border: var(--lr-details-header-border, none);
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -107,21 +109,23 @@ export const styles = css`
         var(--lr-details-spacing, var(--_lr-details-spacing))
       )
     );
+    background: var(--lr-details-summary-bg, transparent);
     color: var(--lr-details-summary-color, var(--lr-color-text));
     cursor: pointer;
+    font-family: var(--lr-details-summary-font-family, inherit);
     font-size: var(--lr-details-summary-font-size, inherit);
     font-weight: var(--lr-details-summary-font-weight, var(--lr-font-weight-semibold));
     list-style: none;
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow: clip;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     transition: var(--lr-transition-interactive);
   }
   .summary-content {
     flex: 1 1 auto;
     min-inline-size: 0;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   [part='summary']::marker,
   [part='summary']::-webkit-details-marker {
@@ -204,6 +208,7 @@ export const styles = css`
     pointer-events: none;
   }
   [part='content'] {
+    padding-block-start: var(--lr-details-content-padding-block-start, 0);
     padding-block-end: var(
       --spacing,
       var(

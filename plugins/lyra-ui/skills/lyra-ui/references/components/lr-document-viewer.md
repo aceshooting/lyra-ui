@@ -71,6 +71,13 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   action, for example where readers may view a document but not export it. It hides a control and
   protects nothing, since the browser has already received the file. Actions of the open renderer,
   such as downloading an archive entry, are unaffected.
+- `links?: LyraViewerLinks` (`'event' | 'off' | 'native'`) — external link policy forwarded and
+  kept synchronized onto link-capable registered renderers (`lr-pdf-viewer`, `lr-pptx-viewer`,
+  `lr-notebook-viewer`, `lr-ebook-viewer`, `lr-docx-viewer`, `lr-html-viewer`, `lr-email-viewer`)
+  and applied to raw anchors rendered inside `[part="body"]`. When unset, each built-in viewer keeps
+  its own default and raw anchors default to `'event'`. Instance-level `.strings` overrides are
+  likewise forwarded and kept synchronized onto the active registered renderer as well as the shell
+  dialog and fallback preview.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the highlight id
   marked active in the built-in `<lr-document-preview>` fallback. Call `scrollToAnchor(id)`
   to jump to the corresponding highlight in a registry renderer.
@@ -97,6 +104,10 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   events on their normal composed path.
 - `lr-download` — `detail: { src, filename }`, emitted when the native safe download action is
   activated. The browser download itself is handled by the link.
+- `lr-link-activate` — cancelable, `detail: { href: string }`. Composed through from link-capable
+  registered renderers (PDF, PPTX, notebook, EPUB, DOCX, HTML, email) or emitted when a raw
+  external HTTP(S) anchor inside `[part="body"]` is activated. Cancel to veto opening in `'native'`
+  mode.
 - `lr-anchor-result` — `detail: { found }`. Emitted by this shell as `{ found: false }` once per
   applied `anchor` when a resolved renderer can't honor it (it declares no `capabilities.anchors`,
   or none matching the anchor's `kind`). When the file uses `<lr-document-preview>`—including after

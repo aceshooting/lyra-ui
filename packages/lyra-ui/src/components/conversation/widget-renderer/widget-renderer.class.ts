@@ -9,6 +9,8 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { tag } from '../../../internal/prefix.js';
 import { styles } from './widget-renderer.styles.js';
 import {
   resolveTree,
@@ -112,45 +114,109 @@ function mappedEvents(node: ResolvedElement): Set<string> {
   return events;
 }
 
+function isLyraMappedElement(element: HTMLElement): boolean {
+  return (
+    element instanceof LyraElement ||
+    (element.localName.startsWith(tag('')) && !element.matches(':defined'))
+  );
+}
+
 class MappedWidget extends AsyncDirective {
   private element!: HTMLElement;
   private node!: ResolvedElement;
   private synced?: ResolvedElement;
   private handle!: WidgetEventHandler;
   private current!: () => boolean;
+  private strings?: LyraLocaleStrings;
+  private syncedStrings?: LyraLocaleStrings;
+  private stringsSyncedOnce = false;
   private events = new Set<string>();
   private readonly defaults = new Map<string, unknown>();
   private readonly assigned = new Set<string>();
 
-  override render(_node: ResolvedElement, _handle: WidgetEventHandler, _current: () => boolean): typeof nothing {
+  override render(
+    _node: ResolvedElement,
+    _handle: WidgetEventHandler,
+    _current: () => boolean,
+    _strings?: LyraLocaleStrings,
+  ): typeof nothing {
     return nothing;
   }
 
-  override update(part: ElementPart, [node, handle, current]: Parameters<MappedWidget['render']>): typeof nothing {
+  override update(part: ElementPart, [node, handle, current, strings]: Parameters<MappedWidget['render']>): typeof nothing {
     this.element = part.element as HTMLElement;
     this.node = node;
     this.handle = handle;
     this.current = current;
+    this.strings = strings;
     if (this.isConnected) this.syncElement();
     return nothing;
   }
 
+  private captureDefault(target: Record<string, unknown>, key: string): void {
+    if (this.assigned.has(key)) return;
+    this.assigned.add(key);
+    // An undefined element still lacks its class defaults; its later upgrade supplies them.
+    if (this.element.matches(':defined')) this.defaults.set(key, target[key]);
+  }
+
+  private expectedDefault(key: string): { readonly known: boolean; readonly value: unknown } {
+    if (this.defaults.has(key)) return { known: true, value: this.defaults.get(key) };
+    if (this.element.matches(':defined')) return { known: true, value: pristineDefault(this.element, key) };
+    return { known: false, value: undefined };
+  }
+
+  private syncStrings(target: Record<string, unknown>): void {
+    if (!isLyraMappedElement(this.element)) return;
+    if (this.strings === undefined && !this.stringsSyncedOnce) return;
+    if (this.stringsSyncedOnce && this.strings === this.syncedStrings) return;
+    this.stringsSyncedOnce = true;
+    this.syncedStrings = this.strings;
+    target['strings'] = this.strings;
+  }
+
+  private reconcileBoundProp(target: Record<string, unknown>, node: ResolvedElement, prop: string): void {
+    if (Object.hasOwn(node.props, prop)) {
+      const expected = node.props[prop];
+      if (!Object.is(target[prop], expected)) target[prop] = expected;
+      return;
+    }
+    const fallback = this.expectedDefault(prop);
+    if (!fallback.known || !Object.is(target[prop], fallback.value)) {
+      this.restoreDefault(target, prop);
+    }
+  }
+
   private syncElement(): void {
     const { element, node } = this;
-    if (node === this.synced) return;
     const target = element as unknown as Record<string, unknown>;
+    this.syncStrings(target);
+    if (node === this.synced) return;
     const previous = this.synced?.props;
     this.synced = node;
+    const boundProps = new Set<string>();
+    for (const binding of node.bindings) {
+      boundProps.add(binding.prop);
+      this.captureDefault(target, binding.prop);
+    }
     for (const key of Object.keys(previous ?? {})) {
       if (!Object.hasOwn(node.props, key)) this.restoreDefault(target, key);
     }
     for (const [key, value] of Object.entries(node.props)) {
-      if (!this.assigned.has(key)) {
-        this.assigned.add(key);
-        // An undefined element still lacks its class defaults; its later upgrade supplies them.
-        if (element.matches(':defined')) this.defaults.set(key, target[key]);
+      this.captureDefault(target, key);
+      if (
+        !previous ||
+        !Object.hasOwn(previous, key) ||
+        !Object.is(previous[key], value) ||
+        (boundProps.has(key) && !Object.is(target[key], value))
+      ) {
+        target[key] = value;
       }
-      if (!previous || !Object.hasOwn(previous, key) || !Object.is(previous[key], value)) target[key] = value;
+    }
+    for (const prop of boundProps) {
+      if (!Object.hasOwn(node.props, prop)) {
+        this.reconcileBoundProp(target, node, prop);
+      }
     }
     const next = mappedEvents(node);
     for (const event of this.events) if (!next.has(event)) element.removeEventListener(event, this.onEvent);
@@ -165,7 +231,20 @@ class MappedWidget extends AsyncDirective {
     else delete target[key];
   }
 
-  private readonly onEvent = (event: Event): void => this.handle(event, this.node, this.current);
+  private readonly onEvent = (event: Event): void => {
+    const node = this.node;
+    const current = this.current;
+    this.handle(event, node, current);
+    const matchingProps = node.bindings
+      .filter((binding) => binding.event === event.type)
+      .map((binding) => binding.prop);
+    if (matchingProps.length === 0) return;
+    queueMicrotask(() => {
+      if (!this.isConnected || this.node !== node || !current()) return;
+      const target = this.element as unknown as Record<string, unknown>;
+      for (const prop of matchingProps) this.reconcileBoundProp(target, node, prop);
+    });
+  };
 
   protected override disconnected(): void {
     for (const event of this.events) this.element.removeEventListener(event, this.onEvent);
@@ -461,7 +540,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
       data-widget-node-key=${node.nodeKey}
       data-widget-node-path=${node.nodePath}
       slot=${node.slot ?? nothing}
-      ${mappedWidget(node, this.handleMappedEvent, this.ownsInteractions)}
+      ${mappedWidget(node, this.handleMappedEvent, this.ownsInteractions, this.strings)}
     >${repeat(
       node.children,
       (child) => this.renderIdentity(child),

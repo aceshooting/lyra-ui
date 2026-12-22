@@ -909,3 +909,35 @@ it('clears and reports the query only once when two activations reach the same b
   expect(queries).to.deep.equal(['']);
   expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null).to.equal(true);
 });
+
+it('re-syncs the native search input value via live binding when query is unchanged', async () => {
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open></lr-command-palette>`);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+  input.value = 'stale';
+  el.query = '';
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(input.value).to.equal('');
+});
+
+it('paints a forced-colors hover outline on inactive commands and clear button', async () => {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  const { hoverUntilMatched, resetMouse } = await import('../../../../test/wtr-mouse.js');
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open></lr-command-palette>`);
+  el.commands = [
+    { commandId: 'first', label: 'First' },
+    { commandId: 'second', label: 'Second' },
+  ];
+  el.query = 'f';
+  el.query = '';
+  await el.updateComplete;
+  const second = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="command"]')[1]!;
+  await setForcedColors('active');
+  try {
+    await hoverUntilMatched(second, 'command palette item hover');
+    expect(getComputedStyle(second).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

@@ -242,7 +242,6 @@ const strings: LyraLocaleStrings = {
   ingestionQueueEmpty: 'Keng Dokumenter an der Waardeschlaang',
   ingestionActionWithContext: '{action} {label}',
   ingestionQueueActionLimit: '{count} vun {total} Aktioune fir {label} ginn ugewisen.',
-  retrievalFilterChipLabel: '{key}: {value}',
   retrievalSearchEmptyDescription: 'Probéiert en anere Sichbegrëff oder aner Filteren.',
   groundingSummaryEvidenceSpan: 'Zeechen {start}–{end}',
   knowledgeBaseDocumentCount: '{count} indexéiert',

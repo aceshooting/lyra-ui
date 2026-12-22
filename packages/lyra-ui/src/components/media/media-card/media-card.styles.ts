@@ -40,7 +40,7 @@ export const styles = css`
   a[part="base"] {
     min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-size-1-5rem);
-    cursor: pointer;
+    cursor: var(--lr-media-card-cursor, pointer);
     padding: 0;
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}

@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import {
   activeFill,
   focusRingShorthand,
@@ -296,4 +297,5 @@ export const styles = css`
       border-block-start-color: Highlight;
     }
   }
+  ${forcedColorsInteractiveOutline("[part='retry-button']:not(:disabled), [part='preview-button']:not(:disabled), [part='remove-button']:not(:disabled)")}
 `;

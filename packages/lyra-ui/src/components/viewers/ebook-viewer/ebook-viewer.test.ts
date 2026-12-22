@@ -565,8 +565,116 @@ it('installs chapter network policy in a genuine headless XHTML chapter through 
     expect(head?.namespaceURI).to.equal('http://www.w3.org/1999/xhtml');
     expect(chapter.documentElement.firstElementChild === head).to.equal(true);
     expect(head?.firstElementChild?.getAttribute('http-equiv')).to.equal('Content-Security-Policy');
-    expect(head?.firstElementChild?.getAttribute('content')).to.include("default-src 'none'");
+    const csp = head?.firstElementChild?.getAttribute('content') ?? '';
+    expect(csp).to.include("default-src 'none'");
+    expect(csp).to.include("base-uri 'none'");
+    expect(csp).to.include("form-action 'none'");
     expect(chapter.querySelector('link[rel="preconnect"]') === null).to.equal(true);
     expect(fake.calls.destroy).to.equal(0);
   } finally { restore(); __setEpubJsForTesting(undefined); }
+});
+
+it('contains chapter bases, forms, SVG/area links, and routes external chapter links through cancelable lr-link-activate', async () => {
+  const fake = fakeBook();
+  let contentHook: ((chapter: Document) => void) | undefined;
+  let chapterDoc: Document | undefined;
+  const book = {
+    ...fake.book,
+    load: async () => undefined,
+    spine: {
+      spineItems: [],
+      hooks: {
+        content: {
+          register(hook: (chapter: Document) => void) { contentHook = hook; },
+        },
+      },
+    },
+    renderTo(mount: HTMLElement) {
+      const iframe = document.createElement('iframe');
+      mount.append(iframe);
+      chapterDoc = iframe.contentDocument!;
+      chapterDoc.open();
+      chapterDoc.write(
+        '<!doctype html><html><head><base href="https://attacker.example/"></head><body>'
+        + '<form action="https://attacker.example/submit" target="_top"><button formaction="https://attacker.example/b" formtarget="_blank">Go</button></form>'
+        + '<a id="ext" href="https://example.org/docs" target="_blank" ping="https://tracker.example/">External</a>'
+        + '<a id="internal" href="chapter2.xhtml#sec1" target="_blank" ping="https://tracker.example/">Internal</a>'
+        + '<a id="proto-rel" href="//attacker.example/leak">ProtoRel</a>'
+        + '<a id="js-link" href="javascript:alert(1)">JS</a>'
+        + '<map name="m"><area id="area-ext" href="https://example.org/map" alt="Map"></map>'
+        + '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        + '<a id="svg-ext" xlink:href="https://example.org/svg"><rect width="10" height="10"/></a></svg>'
+        + '</body></html>',
+      );
+      chapterDoc.close();
+      contentHook?.(chapterDoc);
+      return fake.book.renderTo();
+    },
+  };
+  __setEpubJsForTesting(() => book);
+  const restore = stubFetch();
+  const opened: Array<[unknown, unknown, unknown]> = [];
+  const originalOpen = window.open;
+  window.open = ((url?: string | URL, target?: string, features?: string) => {
+    opened.push([url, target, features]);
+    return null;
+  }) as typeof window.open;
+  try {
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer></lr-ebook-viewer>`);
+    el.src = 'https://example.test/links-book.epub';
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')?.disabled === false);
+    await el.updateComplete;
+
+    expect(chapterDoc!.querySelector('base') === null).to.equal(true);
+    expect(chapterDoc!.querySelector('form')?.hasAttribute('action')).to.equal(false);
+    expect(chapterDoc!.querySelector('button')?.hasAttribute('formaction')).to.equal(false);
+    expect(chapterDoc!.querySelector('button')?.hasAttribute('formtarget')).to.equal(false);
+    expect(chapterDoc!.querySelector('#internal')?.getAttribute('href')).to.equal('chapter2.xhtml#sec1');
+    expect(chapterDoc!.querySelector('#internal')?.hasAttribute('target')).to.equal(false);
+    expect(chapterDoc!.querySelector('#internal')?.hasAttribute('ping')).to.equal(false);
+    expect(chapterDoc!.querySelector('#proto-rel')?.hasAttribute('href')).to.equal(false);
+    expect(chapterDoc!.querySelector('#proto-rel')?.hasAttribute('data-viewer-href')).to.equal(false);
+    expect(chapterDoc!.querySelector('#js-link')?.hasAttribute('href')).to.equal(false);
+    expect(chapterDoc!.querySelector('#js-link')?.hasAttribute('data-viewer-href')).to.equal(false);
+
+    const ext = chapterDoc!.querySelector<HTMLElement>('#ext')!;
+    const areaExt = chapterDoc!.querySelector<HTMLElement>('#area-ext')!;
+    const svgExt = chapterDoc!.querySelector<SVGElement>('#svg-ext')!;
+    expect(ext.hasAttribute('href')).to.equal(false);
+    expect(areaExt.hasAttribute('href')).to.equal(false);
+    expect(svgExt.hasAttribute('xlink:href')).to.equal(false);
+
+    const activated: string[] = [];
+    el.addEventListener('lr-link-activate', (event) => {
+      activated.push(event.detail.href);
+    });
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    areaExt.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+    svgExt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(activated).to.deep.equal([
+      'https://example.org/docs',
+      'https://example.org/map',
+      'https://example.org/svg',
+    ]);
+    expect(opened.length).to.equal(0);
+
+    el.links = 'native';
+    await el.updateComplete;
+    const cancelOnce = (event: CustomEvent<{ href: string }>) => { event.preventDefault(); };
+    el.addEventListener('lr-link-activate', cancelOnce, { once: true });
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(opened.length).to.equal(0);
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(opened).to.deep.equal([['https://example.org/docs', '_blank', 'noopener,noreferrer']]);
+
+    el.links = 'off';
+    await el.updateComplete;
+    const countBeforeOff = activated.length;
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(activated.length).to.equal(countBeforeOff);
+  } finally {
+    window.open = originalOpen;
+    restore();
+    __setEpubJsForTesting(undefined);
+  }
 });

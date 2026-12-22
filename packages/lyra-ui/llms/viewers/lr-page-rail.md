@@ -41,11 +41,11 @@ first page.
 
 **CSS parts:** `base` (the rail), `pages` (the embedded `<lr-virtual-list>`), `page` (one page
 button), `page-current` (the button for the current `page`), `thumbnail` (the thumbnail canvas/DOM
-preview wrapper), `thumbnail-target` (the canvas or renderer-owned DOM preview target), `page-number`
-(the visible page number), `heat` (the heat-marker cluster), `heat-dot` (one
-heat marker), `heat-dot-accent`, `heat-dot-success`, `heat-dot-warning`, `heat-dot-danger` and
-`heat-dot-neutral` (the tone-specific name on each marker), and `heat-dot-overflow` (the `+n`
-marker).
+preview wrapper), `thumbnail-target` (the canvas or renderer-owned DOM preview target), `page-number` (the visible page number), `page-number-current` (the page number on the current
+`page`), `heat` (the heat-marker cluster), `heat-dot` (one heat marker), `heat-dot-accent`,
+`heat-dot-success`, `heat-dot-warning`, `heat-dot-danger` and `heat-dot-neutral` (the tone-specific
+name on each marker), `heat-dot-overflow` (the `+n` marker), and `heat-dot-overflow-current` (the
+overflow marker on the current `page`).
 
 Page rows are rendered into the embedded `<lr-virtual-list>`'s own shadow root and forwarded with
 `exportparts`, so `lr-page-rail::part(page)` and the rest reach them from a consuming stylesheet.
