@@ -761,7 +761,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 18_112_448, unpackedBytes: 67_995_520, fileCount: 2_862,
+    packedBytes: 18_115_456, unpackedBytes: 67_995_520, fileCount: 2_862,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));

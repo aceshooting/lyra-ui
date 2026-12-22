@@ -72,10 +72,10 @@
       "$comment": "The editor data archive measured 2,099,310 packed and 11,237,927 unpacked bytes in 8 files. Keep the existing allowance for generated metadata."
     },
     "@aceshooting/lyra-cdn": {
-      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes.",
+      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes. The theme fix for components that move into a new parent brings it to 2,862 files at 18,115,424 packed and 62,816,596 unpacked bytes.",
       "exclusiveMaximumPackedBytes": 33554432,
       "maximum": {
-        "packedBytes": 18112448,
+        "packedBytes": 18115456,
         "unpackedBytes": 67995520,
         "fileCount": 2862
       }
@@ -89,10 +89,10 @@
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files.",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files. The toolbar icon and usage line fixes bring it to 202,389 packed and 710,461 unpacked bytes in 167 files.",
       "maximum": {
-        "packedBytes": 202368,
-        "unpackedBytes": 710272,
+        "packedBytes": 202432,
+        "unpackedBytes": 710464,
         "fileCount": 167
       }
     }
