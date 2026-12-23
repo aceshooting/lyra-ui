@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -1181,10 +1182,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       });
     };
 
-    const windowRows: TemplateResult[] = [];
+    const windowIndices: number[] = [];
     for (let index = slice.start; index < slice.endExclusive; index += 1) {
-      windowRows.push(renderRowAt(index));
+      windowIndices.push(index);
     }
+    const windowRows = repeat(windowIndices, (index) => filtered[index]!.key, renderRowAt);
 
     const searchText = this.effectiveSearch;
     const matchCount = this.matcher.active ? totalFiltered : 0;
