@@ -100,7 +100,7 @@ describe('<lr-diagram-viewer>', () => {
     // Horizontal (LR), reversed (BT / RL), chained edges, semicolons, quoted edges inside labels, standalone node, and long label
     const longLabel = 'Very long node label '.repeat(8);
     for (const code of [
-      `flowchart LR\n  A["One --> (a; b)"] --> B('Two') -->|Next| C{Three}; D["${longLabel}"]\n  C -. label .-> A\n  B == fast ==> C`,
+      `flowchart LR\n  A["One --> (a; b)"] --> B('Two') -->|Next| C{Three}; D["${longLabel}"]\n  C -. label .-> A\n  B == fast  ==> C\n  A -->| B\n  A -->|| C\n  A -- > B\n  A -- bad-label\n  A -- unclosed`,
       'graph RL\n  First[First] --> Second[Second]\n  Second --> First',
       'flowchart BT\n  Bottom[Bottom] --> Top[Top]',
     ]) {
