@@ -139,3 +139,78 @@ it('honors native maximum lengths and provides a native input event when undo in
     dispose();
   }
 });
+
+it('completes on a text surface only while its session is still current', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div><div tabindex="0"></div><button>Elsewhere</button>
+    <lr-mention-popover></lr-mention-popover></div>`);
+  let text = '';
+  const replaced: string[] = [];
+  const surface = Object.assign(host.querySelector('div')!, {
+    value: '',
+    textBeforeCaret: (max: number) => text.slice(-max),
+    caretRect: () => DOMRect.fromRect({ x: 10, y: 10, width: 0, height: 16 }),
+    replaceBeforeCaret: (_length: number, next: string) => replaced.push(next) > 0,
+  });
+  const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  expect(() => attachMentionTrigger(surface, popover, undefined as never)).to.throw(TypeError);
+  let fail = false;
+  const dispose = attachMentionTrigger(surface, popover, {
+    ...options,
+    items: () => { if (fail) throw new Error('offline'); return options.items; },
+  });
+  const type = (value: string): void => {
+    text = value;
+    surface.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  };
+  const choose = async (): Promise<void> => {
+    await popover.updateComplete;
+    popover.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click();
+    await popover.updateComplete;
+  };
+  try {
+    await focusByKeyboard(surface);
+    fail = true;
+    type('[[Al');
+    expect(popover.open).to.equal(false);
+    fail = false;
+    type('[[Al');
+    surface.value = 'changed elsewhere';
+    await choose();
+    expect(replaced).to.deep.equal([]);
+    surface.value = '';
+    type('[[Al');
+    surface.value = 'changed again';
+    key(surface, 'ArrowDown');
+    expect(popover.open).to.equal(false);
+    surface.value = '';
+    type('[[Al');
+    await choose();
+    expect(replaced).to.deep.equal(['Alba]]']);
+    type('[[Al');
+    key(surface, 'ArrowDown');
+    await waitUntil(() => !!popover.shadowRoot!.activeElement);
+    await focusByKeyboard(host.querySelector('button')!);
+    await waitUntil(() => !popover.open);
+  } finally {
+    dispose();
+    dispose();
+  }
+});
+
+it('abandons a completion when refocusing the field changes its text', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div><textarea aria-label="Text"></textarea>
+    <lr-mention-popover></lr-mention-popover></div>`);
+  const field = host.querySelector('textarea')!;
+  const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  const dispose = attachMentionTrigger(field, popover, options);
+  try {
+    await focusByKeyboard(field);
+    input(field, '[[Al');
+    key(field, 'ArrowDown');
+    await popover.updateComplete;
+    await waitUntil(() => !!popover.shadowRoot!.activeElement);
+    field.addEventListener('focus', () => { field.value = 'replaced'; }, { once: true });
+    key(popover.shadowRoot!.activeElement!, 'Enter');
+    expect(field.value).to.equal('replaced');
+  } finally { dispose(); }
+});

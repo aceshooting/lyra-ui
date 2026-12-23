@@ -990,3 +990,11 @@ it('reconciles selected child value writes with the group and FormData in the sa
   expect(submitted()).to.deep.equal(['on']);
   expect(edits).to.equal(0);
 });
+
+it('clears validity when reset with no message and ignores a release from a non-owner group', async () => {
+  const radio = await fixture<LyraRadio>(html`<lr-radio value="a">A</lr-radio>`);
+  radio.releaseGroupOwner({} as never);
+  radio.setCustomValidity('bad');
+  radio.resetValidity();
+  expect(radio.validity.valid).to.equal(true);
+});

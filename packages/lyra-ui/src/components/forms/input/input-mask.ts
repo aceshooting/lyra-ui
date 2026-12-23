@@ -5,12 +5,10 @@ export type LyraInputFormatValue = (value: string) => string;
 export type LyraInputParseValue = (formatted: string) => string;
 
 function matchesMaskSlot(slot: string, ch: string): boolean {
-  if (slot === '9' || slot === '#') return ch >= '0' && ch <= '9';
-  if (slot === 'a') return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
-  if (slot === '*') {
-    return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
-  }
-  return false;
+  const digit = ch >= '0' && ch <= '9';
+  const letter = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+  if (slot === 'a') return letter;
+  return slot === '*' ? digit || letter : digit;
 }
 
 function isMaskSlot(ch: string): boolean {

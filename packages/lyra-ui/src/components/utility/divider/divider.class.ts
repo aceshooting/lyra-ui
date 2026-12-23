@@ -13,7 +13,6 @@ let dividerLabelModule: DividerLabelModule | undefined;
 let dividerLabelLoad: Promise<DividerLabelModule | undefined> | undefined;
 
 function loadDividerLabelModule(): Promise<DividerLabelModule | undefined> {
-  if (dividerLabelModule) return Promise.resolve(dividerLabelModule);
   dividerLabelLoad ??= import('./divider-label-runtime.js').then(
     (mod) => {
       dividerLabelModule = mod;

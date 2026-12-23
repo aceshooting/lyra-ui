@@ -843,3 +843,17 @@ it("chooses the range handle that can travel toward an equidistant track click",
   ]);
   window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 34 }));
 });
+
+it('treats a null custom message as cleared and drops a queued autofocus after disconnect', async () => {
+  const el = await fixture<LyraSlider>(html`<lr-slider aria-label="Volume"></lr-slider>`);
+  el.setCustomValidity('bad');
+  el.setCustomValidity(null as unknown as string);
+  expect(el.validity.valid).to.equal(true);
+  const moved = document.createElement('lr-slider') as LyraSlider;
+  moved.autofocus = true;
+  document.body.append(moved);
+  await moved.updateComplete;
+  moved.remove();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(document.activeElement === moved).to.equal(false);
+});

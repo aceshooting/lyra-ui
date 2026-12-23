@@ -1100,7 +1100,7 @@ export class LyraSlider extends LyraSliderBase {
   }
 
   setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.syncValidityStates();
     this.requestUpdate();
   }

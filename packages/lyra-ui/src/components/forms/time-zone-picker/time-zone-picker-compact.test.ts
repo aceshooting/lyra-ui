@@ -271,3 +271,34 @@ describe('<lr-time-zone-picker> compact icon-only expandable display-input mode'
     expect(el.shadowRoot!.querySelector('lr-select') !== null).to.equal(true);
   });
 });
+
+describe('<lr-time-zone-picker> compact collapse and deferred focus', () => {
+  it('forwards focus() before the first render and ignores modified trigger keys', async () => {
+    const el = document.createElement('lr-time-zone-picker') as LyraTimeZonePicker;
+    el.triggerDisplay = 'compact';
+    el.timeZones = ZONES;
+    el.allowUnknownValue = false;
+    document.body.append(el);
+    try {
+      el.focus();
+      await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'compact-trigger');
+      const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="compact-trigger"]')!;
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true }));
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('lr-select, lr-combobox') === null).to.equal(true);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('collapses on an outside press once its list is closed', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`
+      <lr-time-zone-picker trigger-display="compact" .timeZones=${ZONES}></lr-time-zone-picker>`);
+    el.shadowRoot!.querySelector<HTMLElement>('[part="compact-trigger"]')!.click();
+    await waitUntil(() => !!el.shadowRoot!.querySelector<LyraSelect>('lr-select, lr-combobox')?.open);
+    const control = el.shadowRoot!.querySelector<LyraSelect>('lr-select, lr-combobox')!;
+    void control.hide();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await waitUntil(() => !!el.shadowRoot!.querySelector('[part="compact-trigger"]'));
+  });
+});

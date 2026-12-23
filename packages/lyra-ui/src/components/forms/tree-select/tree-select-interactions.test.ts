@@ -5,6 +5,13 @@ import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import type { LyraTreeSelect, LyraTreeSelectNode } from './tree-select.class.js';
 import '../../lr-tree-select.js';
+import {
+  handleTreeSelectKeyDown,
+  measureTreeSelectAdornmentInsets,
+  TreeSelectLazyLoader,
+  type TreeSelectKeyDownContext,
+} from './tree-select-overlay.js';
+import { normalizeTreeSelectNodes } from './tree-select-model.js';
 
 const TREE_NODES: readonly LyraTreeSelectNode[] = [
   {
@@ -472,6 +479,172 @@ describe('<lr-tree-select> interactions', () => {
       expect(el.open).to.equal(false);
     } finally {
       await resetMouse();
+    }
+  });
+});
+
+describe('tree select keyboard and loading edges', () => {
+  it('leaves caret keys to a non-empty search and ignores keys with no active row', () => {
+    const calls: string[] = [];
+    const ctx: TreeSelectKeyDownContext = {
+      source: 'search', open: true, multiple: false, isRtl: false, searchQuery: 'x', hasSelection: false,
+      activeIndex: -1, rows: [],
+      show: () => calls.push('show'), hide: () => calls.push('hide'),
+      setActiveIndex: (next) => calls.push(`active ${next}`),
+      expandBranch: () => calls.push('expand'), collapseBranch: () => calls.push('collapse'),
+      activateNode: () => calls.push('activate'), removeLastSelection: () => calls.push('remove'),
+    };
+    const press = (key: string, context = ctx, init: KeyboardEventInit = {}): boolean => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init });
+      handleTreeSelectKeyDown(event, context);
+      return event.defaultPrevented;
+    };
+    for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) expect(press(key), key).to.equal(false);
+    const tree: TreeSelectKeyDownContext = { ...ctx, source: 'tree', searchQuery: '' };
+    for (const key of ['ArrowLeft', 'ArrowRight', 'Enter']) expect(press(key, tree), key).to.equal(false);
+    expect(press('Home', tree, { ctrlKey: true })).to.equal(false);
+    expect(press('Delete', { ...tree, open: false })).to.equal(false);
+    expect(calls).to.deep.equal([]);
+    expect(press('Home', tree) && press('End', tree)).to.equal(true);
+    expect(calls).to.deep.equal(['active -1', 'active -1']);
+  });
+
+  it('starts one load per node and tolerates a root with no control', async () => {
+    const loader = new TreeSelectLazyLoader();
+    const node = normalizeTreeSelectNodes([{ id: 'a', label: 'A', hasChildren: true }]).roots[0]!;
+    let starts = 0;
+    const hooks = { isConnected: () => true, onStart: () => { starts += 1; }, onSuccess: () => {}, onError: () => {} };
+    const first = loader.load(node, async () => [], hooks);
+    await loader.load(node, async () => [], hooks);
+    await first;
+    expect(starts).to.equal(1);
+    measureTreeSelectAdornmentInsets(document.createElement('div'));
+  });
+});
+
+describe('<lr-tree-select> blocked and degenerate interactions', () => {
+  const part = <T extends HTMLElement = HTMLButtonElement>(el: LyraTreeSelect, selector: string): T =>
+    el.shadowRoot!.querySelector<T>(selector)!;
+  const row = (el: LyraTreeSelect, label: string): HTMLElement =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent!.includes(label))!;
+
+  it('accepts nullish and unchanged property writes', async () => {
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Org" .nodes=${TREE_NODES}></lr-tree-select>`);
+    el.defaultValues = ['ops-it'];
+    el.formResetCallback();
+    expect(el.value).to.equal('ops-it');
+    el.defaultValues = undefined;
+    expect(el.defaultValues).to.equal(undefined);
+    el.value = null;
+    el.multiple = false;
+    el.readonly = false;
+    el.loadChildren = 'nope' as never;
+    expect([el.value, el.multiple, el.readonly, el.loadChildren]).to.deep.equal(['', false, false, undefined]);
+    await el.show();
+    await el.show();
+    expect(el.open).to.equal(true);
+  });
+
+  it('ignores activation that changes nothing and collapse of a branch only search expanded', async () => {
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Org" .nodes=${TREE_NODES}></lr-tree-select>`);
+    const events: string[] = [];
+    for (const name of ['lr-change', 'lr-collapse', 'lr-expand']) el.addEventListener(name, () => events.push(name));
+    el.value = 'ops';
+    await el.show();
+    row(el, 'Operations').click();
+    expect(events).to.deep.equal([]);
+  });
+
+  it('drops pointer and key actions that arrive right after readonly is set', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select label="Org" multiple with-clear .nodes=${TREE_NODES}></lr-tree-select>
+    `);
+    el.values = ['ops-it', 'eng-be'];
+    await el.show();
+    await el.updateComplete;
+    const trigger = part(el, '[part="trigger"]');
+    const targets = [
+      trigger,
+      part(el, '[part="clear-button"]'),
+      part(el, '[part~="tag-remove"]'),
+      part(el, '[part="toggle"]'),
+      row(el, 'Operations'),
+    ];
+    el.readonly = true;
+    for (const target of targets) target.click();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    expect(el.values).to.deep.equal(['ops-it', 'eng-be']);
+    expect(el.open).to.equal(false);
+  });
+
+  it('removes the last multiple selection by tag and by closed-trigger Backspace', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select label="Org" multiple cascade="none" .nodes=${TREE_NODES}></lr-tree-select>
+    `);
+    const trigger = part(el, '[part="trigger"]');
+    el.values = ['ops-it', 'eng-be'];
+    await el.updateComplete;
+    part(el, '[part~="tag-remove"]').click();
+    expect(el.values).to.deep.equal(['eng-be']);
+    await el.updateComplete;
+    part(el, '[part~="tag-remove"]').click();
+    expect(el.values).to.deep.equal([]);
+    el.values = ['ops-it', 'eng-be'];
+    await el.updateComplete;
+    await focusByKeyboard(trigger);
+    await sendKeys({ press: 'Backspace' });
+    expect(el.values).to.deep.equal(['ops-it']);
+    await sendKeys({ press: 'Backspace' });
+    expect(el.values).to.deep.equal([]);
+  });
+});
+
+describe('<lr-tree-select> disabled branches, retry and empty search', () => {
+  it('neither selects a disabled row nor toggles a disabled branch, and stays open on inside presses', async () => {
+    const nodes: LyraTreeSelectNode[] = [{ id: 'off', label: 'Off', disabled: true, children: [{ id: 'kid', label: 'Kid' }] }];
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Org" .nodes=${nodes}></lr-tree-select>`);
+    let events = 0;
+    for (const name of ['lr-change', 'lr-expand']) el.addEventListener(name, () => { events += 1; });
+    await el.show();
+    const item = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!;
+    item.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')?.click();
+    item.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(events).to.equal(0);
+    expect(el.open).to.equal(true);
+  });
+
+  it('ignores a retry once the loader is gone, and clears a search over no nodes', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select label="Org" searchable .nodes=${[{ id: 'lazy', label: 'Lazy', hasChildren: true }]}></lr-tree-select>
+    `);
+    el.loadChildren = () => Promise.reject(new Error('offline'));
+    await el.show();
+    el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!.click();
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="load-error"] button'));
+    el.loadChildren = undefined;
+    el.shadowRoot!.querySelector<HTMLElement>('[part="load-error"] button')!.click();
+    el.nodes = [];
+    await el.updateComplete;
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    search.value = 'zz';
+    search.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>('[part="search-clear"]')!.click();
+    await el.updateComplete;
+    expect(search.value).to.equal('');
+  });
+
+  it('forwards focus() requested before the first render', async () => {
+    const el = document.createElement('lr-tree-select') as LyraTreeSelect;
+    el.label = 'Org';
+    document.body.append(el);
+    try {
+      el.focus();
+      await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'trigger');
+    } finally {
+      el.remove();
     }
   });
 });

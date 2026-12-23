@@ -554,7 +554,6 @@ function tokenizeLine(line: string): string[] | null {
 }
 
 function appendInlineSegment(target: LyraInlineDiffSegment[], changed: boolean, text: string): void {
-  if (!text) return;
   const last = target[target.length - 1];
   if (last && last.changed === changed) {
     target[target.length - 1] = { changed, text: last.text + text };

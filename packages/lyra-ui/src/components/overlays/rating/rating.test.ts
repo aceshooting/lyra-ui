@@ -868,3 +868,18 @@ it('paints CanvasText instead of author hover/active colors under forced-colors'
     await setForcedColors('none').catch(() => undefined);
   }
 });
+
+it('treats a null custom message as cleared and resolves a row-level pointer enter by position', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating></lr-rating>`);
+  el.setCustomValidity('bad');
+  el.setCustomValidity(null as unknown as string);
+  expect(el.validity.valid).to.equal(true);
+  const rect = starsOf(el)[2]!.getBoundingClientRect();
+  const hovered: number[] = [];
+  el.addEventListener('lr-hover', (event) => hovered.push((event as CustomEvent<{ value: number }>).detail.value));
+  const row = starsOf(el)[0]!.parentElement!;
+  row.dispatchEvent(new PointerEvent('pointerenter', {
+    clientX: rect.left + rect.width * 0.75, clientY: rect.top + rect.height / 2,
+  }));
+  expect(hovered).to.deep.equal([3]);
+});

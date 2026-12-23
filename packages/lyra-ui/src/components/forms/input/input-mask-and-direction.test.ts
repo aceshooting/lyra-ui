@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-input.js';
 import '../../lr-duration-input.js';
 import type { LyraInput } from './input.class.js';
+import { formatMaskedValue, invokeInputAdapter, parseMaskedValue, projectCaretAfterFormat } from './input-mask.js';
 import type { LyraDurationInput } from './duration-input.class.js';
 
 describe('lr-input formatting hooks, direction, hint display, and live disabled guards', () => {
@@ -170,5 +171,27 @@ describe('lr-input formatting hooks, direction, hint display, and live disabled 
     expect(durationEvents).to.equal(0);
     expect(durationInput.value).to.equal(90);
     expect(nativeDur.value).to.equal('1:30');
+  });
+});
+
+describe('input mask helpers', () => {
+  it('matches digit, letter and alphanumeric slots, skipping what does not fit', () => {
+    expect(formatMaskedValue('x1-Ab?9', '#a-**')).to.equal('1A-b9');
+    expect(parseMaskedValue('1A-b9', '#a-**')).to.equal('1Ab9');
+    expect(parseMaskedValue('a!7', '99')).to.equal('7');
+    expect(formatMaskedValue('12', '9a')).to.equal('1');
+    expect(formatMaskedValue('', '99')).to.equal('');
+    expect(parseMaskedValue('12', '')).to.equal('');
+  });
+
+  it('projects the caret by logical characters and survives failing adapters', () => {
+    const digits = (text: string): string => text.replace(/\D/g, '');
+    expect(projectCaretAfterFormat('123', 0, '12-3', digits)).to.equal(0);
+    expect(projectCaretAfterFormat('123', 2, '', digits)).to.equal(0);
+    expect(projectCaretAfterFormat('--1', 2, '1', digits)).to.equal(0);
+    expect(projectCaretAfterFormat('123', 9, '12', digits)).to.equal(2);
+    expect(invokeInputAdapter(undefined, 'a', 'b')).to.equal('b');
+    expect(invokeInputAdapter(() => 4 as unknown as string, 'a', 'b')).to.equal('b');
+    expect(invokeInputAdapter(() => { throw new Error('no'); }, 'a', 'b')).to.equal('b');
   });
 });

@@ -106,9 +106,10 @@ describe('lr-help trigger, delays, hover bridge and group', () => {
       ).then((wrapper) => wrapper.querySelector<LyraHelp>('lr-help')!)
     );
     const { popover, trigger } = parts(el);
+    // The popup reaches its final place only once it has been positioned and shown.
+    const shown = oneEvent(popover, 'lr-after-show');
     await hoverUntilMatched(trigger, 'pointer reaches the trigger');
-    await waitUntil(() => popover.open, 'hover opens the help');
-    await popover.updateComplete;
+    await shown;
     const popup = popover.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
     await waitUntil(() => popover.shadowRoot!.querySelector('[part~="hover-bridge"]') !== null, 'bridge renders while open');
     // Travel from the trigger over the bridge onto the bubble without leaving both, as a real
@@ -174,8 +175,11 @@ describe('lr-help trigger, delays, hover bridge and group', () => {
   it('opens from hover under RTL and stays accessible while open', async () => {
     const el = await settle(await fixture<LyraHelp>(html`<lr-help dir="rtl" trigger="hover">Body</lr-help>`));
     const { popover, trigger } = parts(el);
+    // axe reads blended colours while the popup is still fading in.
+    const shown = oneEvent(popover, 'lr-after-show');
     enter(trigger);
-    await waitUntil(() => popover.open, 'hover opens under RTL');
+    await shown;
+    expect(popover.open, 'hover opens under RTL').to.equal(true);
     await expect(el).to.be.accessible();
   });
 });

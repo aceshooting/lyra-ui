@@ -63,3 +63,20 @@ describe('lr-number-ticker boundaries', () => {
     expect(shownText(el)).to.include('€');
   });
 });
+
+describe('lr-number-ticker saturation upwards and locale changes mid-run', () => {
+  it('saturates at the positive limit and reformats the final text when only the locale changes', async () => {
+    const formatted: number[] = [];
+    const big = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager .startValue=${-1e308} .value=${1e308}
+      duration="400" easing="cubic-bezier(0, 4, 0, 4)"
+      .valueFormatter=${(value: number) => { formatted.push(value); return value.toExponential(3); }}></lr-number-ticker>`);
+    await oneEvent(big, 'lr-finish');
+    expect(formatted).to.include(Number.MAX_VALUE);
+
+    const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="1000" duration="60000" easing="linear" locale="en-US"></lr-number-ticker>`);
+    await waitUntil(() => el.matches(':state(counting)'));
+    el.locale = 'de-DE';
+    await waitUntil(() => el.shadowRoot!.querySelector('.sr-only')!.textContent!.trim() === '1.000');
+    expect(el.matches(':state(counting)')).to.equal(true);
+  });
+});

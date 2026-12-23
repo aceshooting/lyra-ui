@@ -125,3 +125,9 @@ describe('lr-code-editor diagnostics, length validation, and live bindings', () 
     expect(el.validationMessage).to.equal('Maximum length: 8.');
   });
 });
+
+it('drops diagnostics that are not plain records with a string message', async () => {
+  const el = document.createElement('lr-code-editor') as HTMLElement & { diagnostics: unknown };
+  el.diagnostics = [null, 'x', [], { line: 1, severity: 'error', message: 4 }, { line: 1, severity: 'error', message: 'kept' }];
+  expect((el.diagnostics as readonly { message: string }[]).map((entry) => entry.message)).to.deep.equal(['kept']);
+});

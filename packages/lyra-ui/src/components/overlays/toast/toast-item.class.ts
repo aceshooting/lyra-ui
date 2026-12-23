@@ -30,7 +30,6 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import {
-  LYRA_SIZE_VALUES,
   normalizeSize,
   requiredSizeConverter,
   variantConverter,
@@ -239,9 +238,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.requestUpdate('size', old);
   }
   private get effectiveSize(): LyraSizeStep {
-    const value = this.size as string;
-    if (!(LYRA_SIZE_VALUES as readonly string[]).includes(value)) return 'm';
-    return normalizeSize(value as LyraSize);
+    return normalizeSize(this.size);
   }
 
   private _variant: LyraToastVariant = 'neutral';

@@ -146,3 +146,27 @@ describe('icon resource loading', () => {
     }
   });
 });
+
+describe('icon resource sinks and limits', () => {
+  beforeEach(() => __clearIconResourceCacheForTesting());
+
+  it('drops secondary request sinks and reports excessive <use> fan-out as too large', async () => {
+    const lease = acquireSanitizedInlineIconResource(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>*{}</style>' +
+        '<path id="a" style="fill:red" fill="url(https://evil.test/a.svg#x)" src="a.png" poster="b.png" d="M0 0"/></svg>',
+    );
+    const svg = await lease.promise;
+    const path = svg!.querySelector('path')!;
+    expect(['style', 'fill', 'src', 'poster'].filter((name) => path.hasAttribute(name))).to.deep.equal([]);
+    lease.release();
+
+    const nested = [1, 2, 3, 4]
+      .map((level) => `<g id="l${level}">${`<use href="#l${level - 1}"/>`.repeat(30)}</g>`)
+      .join('');
+    const bomb = acquireSanitizedInlineIconResource(
+      `<svg xmlns="http://www.w3.org/2000/svg"><g id="l0"><path d="M0 0"/></g>${nested}</svg>`,
+    );
+    expect(await reasonOf(bomb.promise)).to.equal('too-large');
+    bomb.release();
+  });
+});

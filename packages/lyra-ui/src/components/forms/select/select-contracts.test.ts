@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { computeVirtualSelectWindow, parseRestoredMultipleState, computeVirtualScrollTopForEntry } from './select-catalog.js';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -180,5 +181,57 @@ describe('lr-select accessibility, forced-colors, hostile inputs, styling, and v
     row1200.click();
     await virtualized.updateComplete;
     expect(virtualized.value).to.equal('1200');
+  });
+});
+
+describe('lr-select grouped virtual catalogs', () => {
+  it('keeps the active group entry mounted while the viewport is scrolled away in either direction', async () => {
+    const el = await fixture<LyraSelect>(html`<lr-select label="Grouped" virtualize></lr-select>`);
+    el.append(...Array.from({ length: 1200 }, (_, index) => {
+      const option = document.createElement('lr-option') as LyraOption;
+      option.value = String(index);
+      option.label = `Item ${index}`;
+      option.group = index < 1190 ? `Group ${Math.floor(index / 100)}` : '';
+      return option;
+    }));
+    await el.updateComplete;
+    await el.show();
+    const listbox = el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    const groups = (): string[] =>
+      [...el.shadowRoot!.querySelectorAll('[part="group-label"]')].map((node) => node.textContent!.trim());
+    const press = async (key: string): Promise<void> => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+      await el.updateComplete;
+      await nextFrame();
+    };
+    const scroll = async (top: number): Promise<void> => {
+      listbox.scrollTop = top;
+      listbox.dispatchEvent(new Event('scroll'));
+      await nextFrame();
+      await el.updateComplete;
+    };
+    const active = (): string =>
+      el.shadowRoot!.getElementById(trigger.getAttribute('aria-activedescendant')!)!.textContent!.trim();
+    expect(groups()).to.include('Group 0');
+    await press('End');
+    await scroll(0);
+    expect(active()).to.include('Item 1199');
+    await press('Home');
+    await scroll(listbox.scrollHeight);
+    expect(active()).to.include('Item 0');
+  });
+});
+
+describe('select catalog helpers', () => {
+  it('rejects missing restore state and scrolls an entry into view from either side', () => {
+    expect(parseRestoredMultipleState(null)).to.deep.equal([]);
+    expect(computeVirtualScrollTopForEntry(-1, 0, 100, 20)).to.equal(null);
+    expect(computeVirtualScrollTopForEntry(2, 100, 100, 20)).to.equal(40);
+    expect(computeVirtualScrollTopForEntry(20, 0, 100, 20)).to.equal(320);
+    expect(computeVirtualScrollTopForEntry(1, 0, 100, 20)).to.equal(null);
+    const unmeasured = computeVirtualSelectWindow(1000, 0, 0, 0);
+    expect(unmeasured.end).to.be.greaterThan(0);
+    expect(computeVirtualScrollTopForEntry(500, 0, 0, 0)).to.be.greaterThan(0);
   });
 });

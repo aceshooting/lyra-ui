@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { commonAffix, computeLineDiff, pairOpsForSplit, type LyraDiffOp } from './diff-line-diff.js';
+import { commonAffix, computeInlineWordDiff, computeLineDiff, computeLineDiffBounded, pairOpsForSplit, type LyraDiffOp } from './diff-line-diff.js';
 
 describe('computeLineDiff', () => {
   it('produces a real interleaved diff for a one-line change inside a longer block, not all-removed-then-all-added', () => {
@@ -133,5 +133,23 @@ describe('pairOpsForSplit', () => {
       { left: { type: 'equal', text: 'b' }, right: { type: 'equal', text: 'b' } },
       { left: null, right: { type: 'add', text: 'c' } },
     ]);
+  });
+});
+
+describe('diff budgets', () => {
+  it('gives up, or returns the complete diff, at every step ceiling', () => {
+    const oldLines = ['a', 'b', 'c', 'a', 'b', 'b', 'a', 'd', 'e', 'f'];
+    const newLines = ['c', 'b', 'a', 'b', 'a', 'c', 'f', 'e', 'd', 'a'];
+    const complete = computeLineDiff(oldLines, newLines);
+    for (let steps = 1; steps <= 200; steps += 1) {
+      const ops = computeLineDiffBounded(oldLines, newLines, steps);
+      if (ops) expect(ops).to.deep.equal(complete);
+    }
+  });
+
+  it('skips word diffs past the token ceiling or the step ceiling', () => {
+    expect(computeInlineWordDiff('a '.repeat(200), `${'a '.repeat(199)}b `)).to.equal(null);
+    expect(computeInlineWordDiff('a '.repeat(2), 'a '.repeat(200))).to.equal(null);
+    expect(computeInlineWordDiff('a,'.repeat(128), 'b;'.repeat(128))).to.equal(null);
   });
 });

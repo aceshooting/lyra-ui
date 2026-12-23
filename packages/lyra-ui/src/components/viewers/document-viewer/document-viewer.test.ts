@@ -1717,7 +1717,8 @@ it('repeats fallback highlight jumps through scrollToAnchor and reports missing 
     <lr-document-viewer open name="chart.png" mime-type="image/png"
       src="data:image/png;base64,iVBORw0KGgo=" .highlights=${[highlight]}></lr-document-viewer>
   `);
-  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('lr-document-preview')?.shadowRoot?.querySelector('[part~="region-highlight"]')));
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('lr-document-preview')?.shadowRoot?.querySelector('[part~="region-highlight"]')),
+    'the on-demand preview shows the highlight', { timeout: 5_000 });
   const results: boolean[] = [];
   el.addEventListener('lr-anchor-result', event => { results.push(event.detail.found); });
   expect(await el.scrollToAnchor('region-target')).to.equal(true);

@@ -588,3 +588,28 @@ describe('<lr-transfer-list>', () => {
     expect(valueFrozen).to.equal(true);
   });
 });
+
+describe('<lr-transfer-list> deferred focus and space toggling', () => {
+  it('forwards focus() requested before the first render and unchecks with a second Space', async () => {
+    const el = document.createElement('lr-transfer-list') as LyraTransferList;
+    el.label = 'Roles';
+    el.items = SAMPLE_ITEMS;
+    document.body.append(el);
+    try {
+      el.focus();
+      await el.updateComplete;
+      const list = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+      const press = async (key: string): Promise<void> => {
+        list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await el.updateComplete;
+      };
+      const checked = (): number => el.shadowRoot!.querySelectorAll('[aria-selected="true"]').length;
+      await press(' ');
+      expect(checked()).to.equal(1);
+      await press(' ');
+      expect(checked()).to.equal(0);
+    } finally {
+      el.remove();
+    }
+  });
+});

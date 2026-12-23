@@ -1242,23 +1242,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         getBoundingClientRect: () => {
           const live = measure();
           if (!live) return anchor.getBoundingClientRect();
-          const Rect = anchor.ownerDocument.defaultView?.DOMRect
-            ?? (typeof DOMRect === 'function' ? DOMRect : undefined);
-          return Rect
-            ? new Rect(live.left, live.top, 0, live.height)
-            : ({
-                x: live.left,
-                y: live.top,
-                width: 0,
-                height: live.height,
-                top: live.top,
-                left: live.left,
-                right: live.left,
-                bottom: live.top + live.height,
-                toJSON() {
-                  return this;
-                },
-              } as DOMRect);
+          const Rect = anchor.ownerDocument.defaultView?.DOMRect ?? DOMRect;
+          return new Rect(live.left, live.top, 0, live.height);
         },
         contextElement: anchor,
       };

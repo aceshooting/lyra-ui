@@ -927,11 +927,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `custom-error` reflection and its update are owned by the form-control controller, which wraps
    *  this method together with the `customError` property. */
   setCustomValidity(message: string): void {
-    const next = message ?? '';
-    this.customValidityMessage = next;
+    this.customValidityMessage = message;
     this.lastValidityKey = -1;
     this.validityController.setCustomValidity(
-      this.isValidationBarred ? '' : next
+      this.isValidationBarred ? '' : message
     );
     this.syncButtonStates();
   }

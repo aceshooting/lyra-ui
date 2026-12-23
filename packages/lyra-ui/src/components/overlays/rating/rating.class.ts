@@ -591,7 +591,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
   setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.syncValidityStates();
     this.syncHostSemantics();
   }

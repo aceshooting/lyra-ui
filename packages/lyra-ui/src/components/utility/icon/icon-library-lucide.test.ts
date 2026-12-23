@@ -287,3 +287,17 @@ describe('registerLucideIconLibrary with <lr-icon>', () => {
     expect(getIconLibrary('lucide-test')).to.equal(undefined);
   });
 });
+
+describe('Lucide option types', () => {
+  it('rejects values of the wrong type instead of coercing them', () => {
+    const bad = (options: object) => () => registerLucideIconLibrary({ name: 'lucide-bad', ...options });
+    expect(bad({ baseUrl: 4 })).to.throw(TypeError, 'baseUrl');
+    expect(bad({ basePath: '/a\u0001b' })).to.throw(TypeError, 'basePath');
+    expect(bad({ resolver: 'x' })).to.throw(TypeError, 'resolver');
+    expect(bad({ mutator: 'x' })).to.throw(TypeError, 'mutator');
+    expect(() => normalizeLucideIconName(4 as unknown as string)).to.throw(RangeError);
+    const resolve = createLucideIconResolver({ resolver: () => 4 as unknown as string });
+    expect(() => resolve('search', 'classic', 'regular')).to.throw(RangeError, 'did not return a string');
+    expect(createLucideIconResolver({ resolver: () => '' })('search', 'classic', 'regular')).to.equal('');
+  });
+});

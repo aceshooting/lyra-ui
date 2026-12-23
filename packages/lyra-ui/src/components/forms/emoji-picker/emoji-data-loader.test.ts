@@ -465,3 +465,19 @@ describe('peer missing vs. peer failed', () => {
     expect(nodeDirect).to.equal(sample);
   });
 });
+
+it('loads each bundled locale dataset through its own importer', async () => {
+  for (const locale of ['en-gb', 'ru', 'sv', 'zh']) {
+    const outcome = await loadEmojiDataOutcome(locale);
+    expect(Array.isArray(outcome) && outcome.length > 0, locale).to.equal(true);
+  }
+  const fallback = await loadEmojiDataOutcome('tlh');
+  expect(Array.isArray(fallback) && fallback.length > 0).to.equal(true);
+});
+
+it('keeps the string shortcodes of an emoji entry', async () => {
+  const outcome = await loadEmojiDataOutcome('en', () => Promise.resolve([
+    { emoji: 'x', annotation: 'x', group: 0, order: 1, shortcodes: ['one', 2, 'two'] },
+  ]));
+  expect(Array.isArray(outcome) && outcome[0]!.emojis[0]!.shortcodes).to.deep.equal(['one', 'two']);
+});

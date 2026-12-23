@@ -275,3 +275,22 @@ describe('lr-date-picker forced colors', () => {
     }
   });
 });
+
+it('ignores delegated events from text nodes, unreadable dates and disabled presets', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2024-06-10" min="2024-06-01" max="2024-06-30"
+    .presets=${[{ label: 'Old', start: '2000-01-01', end: '2000-01-02' }]} mode="range"></lr-date-picker>`);
+  const root = el.shadowRoot!;
+  const before = el.value;
+  const text = document.createTextNode('x');
+  root.querySelector('[part~="day"]')!.append(text);
+  for (const type of ['click', 'focus', 'pointerenter', 'pointerleave']) text.dispatchEvent(new Event(type, { bubbles: true }));
+  text.remove();
+  const cell = day(el, '2024-06-12');
+  cell.dataset['date'] = 'nope';
+  cell.click();
+  expect(el.value).to.equal(before);
+  el.disabled = true;
+  await el.updateComplete;
+  root.querySelector('[part="preset-button"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(el.value).to.equal(before);
+});

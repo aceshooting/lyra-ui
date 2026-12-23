@@ -5,6 +5,13 @@ import '../../../translations/fr.js';
 import '../../../translations/ar.js';
 import '../../lr-date-input.js';
 import type { LyraDateInput } from '../../lr-date-input.js';
+import {
+  extractDateInputDates,
+  formatDateInputDisplayText,
+  normalizeDateInputValue,
+  rebaseWeekSourceValue,
+  type DateInputFormatContext,
+} from './date-input-format.js';
 
 describe('lr-date-input explicit date format', () => {
   it('uses the requested order for keyboard entry and keeps calendar controls localized', async () => {
@@ -110,5 +117,54 @@ describe('lr-date-input explicit date format', () => {
     await host.updateComplete;
     expect(input.value).to.equal('01/02/2024 – 04/02/2024');
     expect(host.validity.valid).to.equal(true);
+  });
+});
+
+describe('date input open ranges', () => {
+  const ctx: DateInputFormatContext = {
+    granularity: 'day', rangeMode: true, allowOpenRange: true, dateFormat: 'YYYY-MM-DD',
+    firstDayOfWeek: 'auto', effectiveLocale: 'en-US',
+    formatLocaleNumber: (value, options) => new Intl.NumberFormat('en-US', options).format(value),
+  };
+
+  it('normalizes, extracts and displays a range with either end missing', () => {
+    expect(normalizeDateInputValue('/', ctx)).to.equal('');
+    expect(normalizeDateInputValue('2024-01-02/', ctx)).to.equal('2024-01-02/');
+    expect(normalizeDateInputValue('/2024-01-02', ctx)).to.equal('/2024-01-02');
+    expect(normalizeDateInputValue('nope/', ctx)).to.equal('');
+    expect(normalizeDateInputValue('/nope', ctx)).to.equal('');
+    expect(extractDateInputDates('2024-01-02/', ctx)?.length).to.equal(1);
+    expect(extractDateInputDates('/2024-01-02', ctx)?.length).to.equal(1);
+    expect(extractDateInputDates('nope/', ctx)).to.equal(null);
+    expect(extractDateInputDates('/nope', ctx)).to.equal(null);
+    expect(extractDateInputDates('nope', { ...ctx, granularity: 'month' })).to.equal(null);
+    expect(formatDateInputDisplayText('2024-01-02/', ctx)).to.equal('2024-01-02 –');
+    expect(formatDateInputDisplayText('/2024-01-02', ctx)).to.equal('– 2024-01-02');
+  });
+
+  it('keeps unparseable week parts while rebasing', () => {
+    expect(rebaseWeekSourceValue('nope', 1)).to.equal('nope');
+  });
+});
+
+describe('lr-date-input open range typing', () => {
+  it('commits an open start or end typed in ISO form and rejects impossible dates', async () => {
+    const host = await fixture<LyraDateInput>(html`<lr-date-input mode="range" allow-open-bounds locale="en-US"></lr-date-input>`);
+    const input = host.input!;
+    await focusByKeyboard(input);
+    for (const [typed, value] of [
+      ['2024-03-04/', '2024-03-04/'],
+      ['/2024-03-05', '/2024-03-05'],
+      ['2024-02-31/', ''],
+      ['/2024-02-31', ''],
+    ]) {
+      input.select();
+      await sendKeys({ type: typed! });
+      await sendKeys({ press: 'Enter' });
+      await host.updateComplete;
+      expect(host.value, typed).to.equal(value);
+      host.value = '';
+      await host.updateComplete;
+    }
   });
 });

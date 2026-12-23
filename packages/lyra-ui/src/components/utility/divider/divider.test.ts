@@ -221,3 +221,14 @@ describe('label', () => {
     expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Section');
   });
 });
+
+it('keeps a slotted text label after moving to another document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other document"></iframe>`);
+  const el = await fixture<LyraDivider>(html`<lr-divider>Archived</lr-divider>`);
+  const name = (): string | null | undefined => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label');
+  await waitUntil(() => name() === 'Archived');
+  frame.contentDocument!.body.append(el);
+  await el.updateComplete;
+  expect(name()).to.equal('Archived');
+  el.remove();
+});

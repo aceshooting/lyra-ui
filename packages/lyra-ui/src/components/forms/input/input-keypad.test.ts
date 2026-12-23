@@ -445,3 +445,43 @@ it('clears staged drafts on clear button, form reset, disabled, readonly, commit
     iframe.remove();
   }
 });
+
+it('ignores staged presses that arrive after the field stops accepting them', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit="staged" label="PIN"></lr-input>`);
+  const action = (text: string): HTMLButtonElement =>
+    [...el.shadowRoot!.querySelectorAll('button')].find(button => button.textContent!.trim() === text)!;
+  key(el, '1').click();
+  await el.updateComplete;
+  el.readonly = true;
+  action('Apply').click();
+  key(el, '2').click();
+  expect(el.value).to.equal('');
+  el.readonly = false;
+  await el.updateComplete;
+  el.keypadCommit = 'immediate';
+  action('Apply').click();
+  expect(el.value).to.equal('');
+});
+
+it('announces an emptied draft when it is cancelled and takes no dismiss listener while detached', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit="staged" label="PIN"></lr-input>`);
+  const cancel = (): void => [...el.shadowRoot!.querySelectorAll('button')]
+    .find(button => button.textContent!.trim() === 'Cancel')!.click();
+  key(el, '1').click();
+  await el.updateComplete;
+  cancel();
+  await el.updateComplete;
+  await waitUntil(() => sinkTexts('polite').length > 0);
+  expect(el.value).to.equal('');
+  const press = key(el, '3');
+  const host = el.parentElement!;
+  el.remove();
+  press.click();
+  expect(el.value).to.equal('');
+  // The detached press left a draft; once reattached, Escape discards it.
+  host.append(el);
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect([...el.shadowRoot!.querySelectorAll('button')]
+    .find(button => button.textContent!.trim() === 'Apply')!.disabled).to.equal(true);
+});

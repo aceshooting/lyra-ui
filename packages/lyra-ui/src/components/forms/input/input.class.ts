@@ -38,7 +38,6 @@ let stagedKeypadModule: StagedKeypadModule | undefined;
 let stagedKeypadLoad: Promise<StagedKeypadModule | undefined> | undefined;
 
 function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
-  if (stagedKeypadModule) return Promise.resolve(stagedKeypadModule);
   stagedKeypadLoad ??= import('./input-staged-keypad-runtime.js').then(
     (mod) => {
       stagedKeypadModule = mod;

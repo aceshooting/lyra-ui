@@ -91,3 +91,9 @@ it('keeps focus entering, crossing and leaving a custom endpoint inside the pick
   expect(moves, 'the endpoint relayed its moves').to.be.above(0);
   expect(leaked).to.deep.equal([]);
 });
+
+it('keeps the built-in label when formatLabel returns something other than a string', async () => {
+  const el = await fixture<LyraPeriodPicker>(html`<lr-period-picker value="month:2026-11" locale="en-GB"
+    .formatLabel=${() => 4 as unknown as string}></lr-period-picker>`);
+  expect(part(el, 'label').textContent).to.include('2026');
+});
