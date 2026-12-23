@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Walsimannaan hin argamne',
   viewerSearchActiveMatch: 'Walsimannaa {current} / {total}',
   tableLoadFailed: 'Odeeffannoo fe\'uun hin danda\'amne',
+  zoomControls: 'To\'annoowwan guddinaa',
   zoomOut: 'Xiqqeessi',
   zoomIn: 'Guddisi',
   scrollerLabel: 'Qabiyyee garagalchuu danda\'amu',

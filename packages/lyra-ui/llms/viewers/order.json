@@ -26,5 +26,6 @@
   "content-security-policy",
   "exported-typescript-contracts",
   "lr-docx-editor",
-  "lr-openapi-viewer"
+  "lr-openapi-viewer",
+  "lr-diagram-viewer"
 ]

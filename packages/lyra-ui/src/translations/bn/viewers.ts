@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'উপরে ঘোরান',
   modelViewerRotateDown: 'নিচে ঘোরান',
   modelViewerViewport: 'ইন্টার‌্যাক্টিভ মডেল',
+  diagramViewerLabel: 'ডায়াগ্রাম ভিউয়ার',
+  diagramViewerEmpty: 'দেখানোর জন্য কোনো ডায়াগ্রাম নেই।',
+  diagramViewerShowSource: 'উৎস',
+  diagramViewerShowDiagram: 'ডায়াগ্রাম',
+  diagramViewerRenderError: 'এই ডায়াগ্রাম রেন্ডার করা যায়নি।',
+  diagramViewerSyntaxError: 'ডায়াগ্রাম সিনট্যাক্স পার্স করা যায়নি।',
+  diagramViewerTooLarge: 'এই ডায়াগ্রাম রেন্ডার করার জন্য অনেক বড়।',
+  diagramViewerToolbarLabel: 'ডায়াগ্রাম নিয়ন্ত্রণ',
+  diagramViewerSourceLabel: 'ডায়াগ্রাম উৎস',
 };
 
 registerLyraLocale('bn', strings);

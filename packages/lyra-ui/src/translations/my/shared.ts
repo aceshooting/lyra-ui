@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ကိုက်ညီမှု မရှိပါ',
   viewerSearchActiveMatch: 'စုစုပေါင်း {total} ခုအနက် {current} ခုမြောက် ကိုက်ညီမှု',
   tableLoadFailed: 'ဒေတာကို မတင်နိုင်ပါ',
+  zoomControls: 'ချဲ့ကြည့်မှု ထိန်းချုပ်ကိရိယာများ',
   zoomOut: 'ချုံ့ရန်',
   zoomIn: 'ချဲ့ရန်',
   scrollerLabel: 'ရွှေ့ကြည့်နိုင်သော အကြောင်းအရာ',

@@ -24,6 +24,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ebda riżultat',
   viewerSearchActiveMatch: 'Riżultat {current} minn {total}',
   tableLoadFailed: 'Ma setgħetx tiġi mgħobbija d-data',
+  zoomControls: 'Kontrolli taż-żum',
   zoomOut: 'Iżżumja ’l barra',
   zoomIn: 'Iżżumja ’l ġewwa',
   scrollerLabel: 'Kontenut li jiskrollja',

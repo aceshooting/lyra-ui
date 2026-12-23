@@ -200,6 +200,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'تدوير للأعلى',
   modelViewerRotateDown: 'تدوير للأسفل',
   modelViewerViewport: 'نموذج تفاعلي',
+  diagramViewerLabel: 'عارض المخططات',
+  diagramViewerEmpty: 'لا يوجد مخطط لعرضه.',
+  diagramViewerShowSource: 'المصدر',
+  diagramViewerShowDiagram: 'المخطط',
+  diagramViewerRenderError: 'تعذّر عرض هذا المخطط.',
+  diagramViewerSyntaxError: 'تعذّر تحليل بنية المخطط.',
+  diagramViewerTooLarge: 'حجم هذا المخطط أكبر من أن يُعرض.',
+  diagramViewerToolbarLabel: 'أدوات المخطط',
+  diagramViewerSourceLabel: 'مصدر المخطط',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

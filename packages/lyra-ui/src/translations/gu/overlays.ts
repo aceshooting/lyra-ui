@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'કંટ્રોલ',
   kbdOptionWord: 'ઑપ્શન',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'પસંદગી ક્રિયાઓ',
+  actionBarSelectedCount: '{count} પસંદ કરેલ',
+  actionBarClearSelection: 'પસંદગી સાફ કરો',
+  actionBarSelectionCleared: 'પસંદગી સાફ થઈ',
 };
 
 registerLyraLocale('gu', strings);

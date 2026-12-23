@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Haskakawa',
   imageComparerLabel: 'Kwatanta hotuna',
   zoomableFrameLabel: 'Abun ciki da ake iya zuƙowa',
-  zoomControls: 'Abubuwan sarrafa zuƙowa',
   lightboxLabel: 'Mai duba hoto',
   lightboxImagePosition: 'Hoto {index} cikin {total}',
   playWithContext: 'Kunna {name}',

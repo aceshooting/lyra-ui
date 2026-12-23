@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control ಕೀ',
   kbdOptionWord: 'Option ಕೀ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'ಆಯ್ಕೆ ಕ್ರಿಯೆಗಳು',
+  actionBarSelectedCount: '{count} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ',
+  actionBarClearSelection: 'ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ',
+  actionBarSelectionCleared: 'ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಲಾಗಿದೆ',
 };
 
 registerLyraLocale('kn', strings);

@@ -22,6 +22,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'אין התאמות',
   viewerSearchActiveMatch: 'התאמה {current} מתוך {total}',
   tableLoadFailed: 'לא ניתן לטעון את הנתונים',
+  zoomControls: 'פקדי זום',
   zoomOut: 'הקטנה',
   zoomIn: 'הגדלה',
   scrollerLabel: 'תוכן שניתן לגלול',

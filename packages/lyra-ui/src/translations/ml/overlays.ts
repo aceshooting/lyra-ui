@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'കൺട്രോൾ',
   kbdOptionWord: 'ഓപ്ഷൻ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'തിരഞ്ഞെടുപ്പ് പ്രവർത്തനങ്ങൾ',
+  actionBarSelectedCount: '{count} തിരഞ്ഞെടുത്തു',
+  actionBarClearSelection: 'തിരഞ്ഞെടുപ്പ് മായ്ക്കുക',
+  actionBarSelectionCleared: 'തിരഞ്ഞെടുപ്പ് മായ്ച്ചു',
 };
 
 registerLyraLocale('ml', strings);

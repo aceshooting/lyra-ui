@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'အပေါ်သို့ လှည့်ရန်',
   modelViewerRotateDown: 'အောက်သို့ လှည့်ရန်',
   modelViewerViewport: 'လှည့်ပတ်ကြည့်ရှုနိုင်သော မော်ဒယ်',
+  diagramViewerLabel: 'ပုံကြမ်းကြည့်ရှုကိရိယာ',
+  diagramViewerEmpty: 'ပြသရန် ပုံကြမ်း မရှိပါ။',
+  diagramViewerShowSource: 'ရင်းမြစ်',
+  diagramViewerShowDiagram: 'ပုံကြမ်း',
+  diagramViewerRenderError: 'ဤပုံကြမ်းကို မပြသနိုင်ပါ။',
+  diagramViewerSyntaxError: 'ပုံကြမ်းသဒ္ဒါကို မဖတ်နိုင်ပါ။',
+  diagramViewerTooLarge: 'ဤပုံကြမ်းသည် ပြသရန် အလွန်ကြီးသည်။',
+  diagramViewerToolbarLabel: 'ပုံကြမ်း ထိန်းချုပ်မှုများ',
+  diagramViewerSourceLabel: 'ပုံကြမ်း ရင်းမြစ်',
 };
 
 registerLyraLocale('my', strings);

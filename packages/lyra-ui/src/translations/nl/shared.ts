@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Geen overeenkomsten',
   viewerSearchActiveMatch: 'Overeenkomst {current} van {total}',
   tableLoadFailed: 'De gegevens konden niet worden geladen',
+  zoomControls: 'Zoomknoppen',
   zoomOut: 'Uitzoomen',
   zoomIn: 'Inzoomen',
   scrollerLabel: 'Scrollbare inhoud',

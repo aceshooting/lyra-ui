@@ -22,6 +22,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Nema podudaranja',
   viewerSearchActiveMatch: 'Podudaranje {current} od {total}',
   tableLoadFailed: 'Učitavanje podataka nije uspjelo',
+  zoomControls: 'Kontrole zumiranja',
   zoomOut: 'Smanji',
   zoomIn: 'Povećaj',
   scrollerLabel: 'Pomični sadržaj',

@@ -10,6 +10,7 @@ const strings: LyraLocaleStrings = {
   timeStripSummary: 'Abschnitte: {count}. Achse: {min}–{max}.',
   queryBuilderOperatorGreaterThan: 'Grösser als',
   queryBuilderOperatorGreaterThanOrEqual: 'Grösser oder gleich',
+  flameGraphKeyboardHelp: 'Verwenden Sie die Pfeiltasten zum Navigieren zwischen Frames, die Eingabetaste zum Vergrössern und Escape zum Zurücksetzen des Zooms.',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

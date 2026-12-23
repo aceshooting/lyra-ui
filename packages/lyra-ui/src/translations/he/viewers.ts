@@ -191,6 +191,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'סיבוב למעלה',
   modelViewerRotateDown: 'סיבוב למטה',
   modelViewerViewport: 'מודל אינטראקטיבי',
+  diagramViewerLabel: 'מציג תרשימים',
+  diagramViewerEmpty: 'אין תרשים להצגה.',
+  diagramViewerShowSource: 'מקור',
+  diagramViewerShowDiagram: 'תרשים',
+  diagramViewerRenderError: 'לא ניתן לעבד תרשים זה.',
+  diagramViewerSyntaxError: 'לא ניתן לנתח את תחביר התרשים.',
+  diagramViewerTooLarge: 'תרשים זה גדול מדי לעיבוד.',
+  diagramViewerToolbarLabel: 'פקדי תרשים',
+  diagramViewerSourceLabel: 'מקור התרשים',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Ìṣàkóso',
   kbdOptionWord: 'Àṣàyàn',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Àwọn ìṣe yíyan',
+  actionBarSelectedCount: 'A yan {count}',
+  actionBarClearSelection: 'Pa yíyan rẹ́',
+  actionBarSelectionCleared: 'A pa yíyan rẹ́',
 };
 
 registerLyraLocale('yo', strings);

@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Forgatás felfelé',
   modelViewerRotateDown: 'Forgatás lefelé',
   modelViewerViewport: 'Interaktív modell',
+  diagramViewerLabel: 'Diagrammegjelenítő',
+  diagramViewerEmpty: 'Nincs megjeleníthető diagram.',
+  diagramViewerShowSource: 'Forrás',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Ez a diagram nem jeleníthető meg.',
+  diagramViewerSyntaxError: 'A diagram szintaxisa nem elemezhető.',
+  diagramViewerTooLarge: 'Ez a diagram túl nagy a megjelenítéshez.',
+  diagramViewerToolbarLabel: 'Diagram vezérlői',
+  diagramViewerSourceLabel: 'Diagram forrása',
 };
 
 registerLyraLocale('hu', strings);

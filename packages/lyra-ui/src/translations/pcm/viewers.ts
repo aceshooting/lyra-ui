@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Turn go up',
   modelViewerRotateDown: 'Turn go down',
   modelViewerViewport: 'Modél wey you fit control',
+  diagramViewerLabel: 'Place to view diagram',
+  diagramViewerEmpty: 'No diagram dey to show.',
+  diagramViewerShowSource: 'Source',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Dis diagram no fit render.',
+  diagramViewerSyntaxError: 'Diagram syntax no fit parse.',
+  diagramViewerTooLarge: 'Dis diagram too big to render.',
+  diagramViewerToolbarLabel: 'Controls for diagram',
+  diagramViewerSourceLabel: 'Source for diagram',
 };
 
 registerLyraLocale('pcm', strings);

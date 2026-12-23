@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Nincs találat',
   viewerSearchActiveMatch: '{current}/{total}. találat',
   tableLoadFailed: 'Nem sikerült betölteni az adatokat',
+  zoomControls: 'Nagyításvezérlők',
   zoomOut: 'Kicsinyítés',
   zoomIn: 'Nagyítás',
   scrollerLabel: 'Görgethető tartalom',

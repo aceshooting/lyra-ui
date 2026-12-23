@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Valiku toimingud',
+  actionBarSelectedCount: 'Valitud: {count}',
+  actionBarClearSelection: 'Tühjenda valik',
+  actionBarSelectionCleared: 'Valik tühjendatud',
 };
 
 registerLyraLocale('et', strings);

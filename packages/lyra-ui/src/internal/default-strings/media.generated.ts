@@ -220,5 +220,4 @@ export const LYRA_DEFAULT_videoTimeReadout: LyraMessage = '{current} / {duration
 export const LYRA_DEFAULT_videoUnmute: LyraMessage = 'Unmute';
 export const LYRA_DEFAULT_videoVolume: LyraMessage = 'Volume';
 export const LYRA_DEFAULT_viewerHighlightLabel: LyraMessage = 'Highlight';
-export const LYRA_DEFAULT_zoomControls: LyraMessage = 'Zoom controls';
 export const LYRA_DEFAULT_zoomableFrameLabel: LyraMessage = 'Zoomable content';

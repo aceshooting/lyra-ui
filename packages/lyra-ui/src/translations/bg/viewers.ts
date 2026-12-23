@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Завърти нагоре',
   modelViewerRotateDown: 'Завърти надолу',
   modelViewerViewport: 'Интерактивен модел',
+  diagramViewerLabel: 'Преглед на диаграми',
+  diagramViewerEmpty: 'Няма диаграма за показване.',
+  diagramViewerShowSource: 'Източник',
+  diagramViewerShowDiagram: 'Диаграма',
+  diagramViewerRenderError: 'Тази диаграма не може да бъде визуализирана.',
+  diagramViewerSyntaxError: 'Синтаксисът на диаграмата не можа да бъде разчетен.',
+  diagramViewerTooLarge: 'Тази диаграма е твърде голяма за показване.',
+  diagramViewerToolbarLabel: 'Контроли за диаграмата',
+  diagramViewerSourceLabel: 'Изходен код на диаграмата',
 };
 
 registerLyraLocale('bg', strings);

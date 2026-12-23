@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: '上に回転',
   modelViewerRotateDown: '下に回転',
   modelViewerViewport: '操作できるモデル',
+  diagramViewerLabel: '図ビューアー',
+  diagramViewerEmpty: '表示する図がありません。',
+  diagramViewerShowSource: 'ソース',
+  diagramViewerShowDiagram: '図',
+  diagramViewerRenderError: 'この図を描画できません。',
+  diagramViewerSyntaxError: '図の構文を解析できませんでした。',
+  diagramViewerTooLarge: 'この図は大きすぎて描画できません。',
+  diagramViewerToolbarLabel: '図の操作',
+  diagramViewerSourceLabel: '図のソース',
 };
 
 registerLyraLocale('ja', strings);

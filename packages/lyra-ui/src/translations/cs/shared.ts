@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Žádné shody',
   viewerSearchActiveMatch: 'Shoda {current} z {total}',
   tableLoadFailed: 'Data se nepodařilo načíst',
+  zoomControls: 'Ovládání přiblížení',
   zoomOut: 'Oddálit',
   zoomIn: 'Přiblížit',
   scrollerLabel: 'Posouvatelný obsah',

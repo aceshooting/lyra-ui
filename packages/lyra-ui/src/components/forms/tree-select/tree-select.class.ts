@@ -88,7 +88,7 @@ import {
 import { styles } from './tree-select.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing, LYRA_DEFAULT_treeSelectLoadChildrenError, LYRA_DEFAULT_treeSelectSearchLabel, LYRA_DEFAULT_treeSelectSearchPlaceholder, LYRA_DEFAULT_treeSelectSelectionCleared, LYRA_DEFAULT_treeSelectTreeLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -108,17 +108,6 @@ const TREE_SELECT_CASCADE = literalSetConverter<LyraTreeSelectCascade>(
   'none',
 );
 const TREE_SELECT_APPEARANCE = appearanceConverter('outlined');
-
-/** Component-local English defaults for proposed localization keys pending catalog promotion. */
-const DEFAULT_TREE_SELECT_STRINGS = Object.freeze({
-  treeSelectTreeLabel: 'Options tree',
-  treeSelectSearchPlaceholder: 'Search…',
-  treeSelectSearchLabel: 'Search options',
-  treeSelectLoadChildrenError: 'Could not load child items.',
-  treeSelectSelectionCleared: 'Selection cleared',
-});
-
-type TreeSelectLocalStringKey = keyof typeof DEFAULT_TREE_SELECT_STRINGS;
 
 class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
 
@@ -253,6 +242,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     select: LYRA_DEFAULT_select,
     selectSelectedOverflow: LYRA_DEFAULT_selectSelectedOverflow,
     selectValueMissing: LYRA_DEFAULT_selectValueMissing,
+    treeSelectLoadChildrenError: LYRA_DEFAULT_treeSelectLoadChildrenError,
+    treeSelectSearchLabel: LYRA_DEFAULT_treeSelectSearchLabel,
+    treeSelectSearchPlaceholder: LYRA_DEFAULT_treeSelectSearchPlaceholder,
+    treeSelectSelectionCleared: LYRA_DEFAULT_treeSelectSelectionCleared,
+    treeSelectTreeLabel: LYRA_DEFAULT_treeSelectTreeLabel,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -770,13 +764,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     }
   }
 
-  private componentText(key: TreeSelectLocalStringKey): string {
-    const override = (this.strings as Readonly<Record<string, unknown>>)[key];
-    return typeof override === 'string' && override.length > 0
-      ? override
-      : DEFAULT_TREE_SELECT_STRINGS[key];
-  }
-
   private isInteractionBlocked(): boolean {
     return isLiveDisabled(this) || this._readonly;
   }
@@ -1049,7 +1036,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       onError: () => {
         this._loadErrorNodeId = node.id;
         this._treeRevision += 1;
-        this.announcer.announceAssertive(this.componentText('treeSelectLoadChildrenError'));
+        this.announcer.announceAssertive(this.localize('treeSelectLoadChildrenError'));
       },
     });
   }
@@ -1081,7 +1068,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     if (this.isInteractionBlocked() || this._values.length === 0) return;
     this.commitUserValues(EMPTY_TREE_SELECT_VALUES);
     this.emit('lr-clear', null);
-    this.announcer.announcePolite(this.componentText('treeSelectSelectionCleared'));
+    this.announcer.announcePolite(this.localize('treeSelectSelectionCleared'));
     this.triggerElement?.focus();
   };
 
@@ -1239,7 +1226,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const triggerAriaLabelledBy =
       explicitAriaLabel === null && hasLabel ? labelId : undefined;
     const treeAriaLabel =
-      explicitAriaLabel || labelText || this.componentText('treeSelectTreeLabel');
+      explicitAriaLabel || labelText || this.localize('treeSelectTreeLabel');
 
     const hasSelection = this._values.length > 0;
     const entries = this.selectedTagEntries();
@@ -1342,8 +1329,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         positioned: this._popupPositioned,
         searchable: this.searchable,
         searchQuery: this._searchQuery,
-        searchPlaceholder: this.componentText('treeSelectSearchPlaceholder'),
-        searchAriaLabel: this.componentText('treeSelectSearchLabel'),
+        searchPlaceholder: this.localize('treeSelectSearchPlaceholder'),
+        searchAriaLabel: this.localize('treeSelectSearchLabel'),
         clearLabel: this.localize('clear'),
         multiple: this._multiple,
         treeAriaLabel,
@@ -1353,7 +1340,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         emptyText,
         loadingLabel: this.localize('loading'),
         loadErrorNodeId: this._loadErrorNodeId,
-        loadErrorText: this.componentText('treeSelectLoadChildrenError'),
+        loadErrorText: this.localize('treeSelectLoadChildrenError'),
         retryLabel: this.localize('retry'),
         onSearchInput: this.handleSearchInput,
         onSearchKeyDown: this.handleSearchKeyDown,

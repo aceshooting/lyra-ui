@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Yuqoriga aylantirish',
   modelViewerRotateDown: 'Pastga aylantirish',
   modelViewerViewport: 'Interaktiv model',
+  diagramViewerLabel: 'Diagramma koʻruvchi',
+  diagramViewerEmpty: 'Koʻrsatish uchun diagramma yoʻq.',
+  diagramViewerShowSource: 'Manba',
+  diagramViewerShowDiagram: 'Diagramma',
+  diagramViewerRenderError: 'Ushbu diagrammani chizib boʻlmadi.',
+  diagramViewerSyntaxError: 'Diagramma sintaksisini tahlil qilib boʻlmadi.',
+  diagramViewerTooLarge: 'Ushbu diagramma koʻrsatish uchun juda katta.',
+  diagramViewerToolbarLabel: 'Diagramma boshqaruvlari',
+  diagramViewerSourceLabel: 'Diagramma manba kodi',
 };
 
 registerLyraLocale('uz', strings);

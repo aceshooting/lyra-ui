@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Zvýraznenie',
   imageComparerLabel: 'Porovnanie obrázkov',
   zoomableFrameLabel: 'Približovateľný obsah',
-  zoomControls: 'Ovládanie priblíženia',
   lightboxLabel: 'Prehliadač obrázkov',
   lightboxImagePosition: 'Obrázok {index} z {total}',
   playWithContext: 'Prehrať {name}',

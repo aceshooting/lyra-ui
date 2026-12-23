@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ba a sami sakamakon da ya dace ba',
   viewerSearchActiveMatch: 'Sakamako {current} cikin {total}',
   tableLoadFailed: 'An kasa loda bayanai',
+  zoomControls: 'Abubuwan sarrafa zuƙowa',
   zoomOut: 'Rage girman kallo',
   zoomIn: 'Ƙara girman kallo',
   scrollerLabel: 'Abun ciki da ake iya gungurawa',

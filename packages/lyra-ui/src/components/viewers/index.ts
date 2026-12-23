@@ -3,6 +3,7 @@ export * from '../lr-calendar-viewer.js';
 export * from '../lr-contact-viewer.js';
 export * from '../lr-csv-viewer.js';
 export * from '../lr-dataset-viewer.js';
+export * from '../lr-diagram-viewer.js';
 export * from '../lr-document-compare.js';
 export * from '../lr-document-preview.js';
 export * from '../lr-document-viewer.js';

@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Yukarı döndür',
   modelViewerRotateDown: 'Aşağı döndür',
   modelViewerViewport: 'Etkileşimli model',
+  diagramViewerLabel: 'Diyagram görüntüleyici',
+  diagramViewerEmpty: 'Görüntülenecek diyagram yok.',
+  diagramViewerShowSource: 'Kaynak',
+  diagramViewerShowDiagram: 'Diyagram',
+  diagramViewerRenderError: 'Bu diyagram oluşturulamıyor.',
+  diagramViewerSyntaxError: 'Diyagram sözdizimi ayrıştırılamadı.',
+  diagramViewerTooLarge: 'Bu diyagram oluşturulamayacak kadar büyük.',
+  diagramViewerToolbarLabel: 'Diyagram denetimleri',
+  diagramViewerSourceLabel: 'Diyagram kaynağı',
 };
 
 registerLyraLocale('tr', strings);

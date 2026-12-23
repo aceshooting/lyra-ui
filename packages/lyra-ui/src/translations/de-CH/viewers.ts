@@ -15,6 +15,7 @@ const strings: LyraLocaleStrings = {
   calendarViewerMissingParser: 'Für diesen Betrachter muss das optionale Paket «ical.js» installiert sein, um diesen Kalender zu parsen.',
   pdfViewerMissingLibrary: 'Für diesen Betrachter muss das optionale Paket «pdfjs-dist» installiert sein, um PDF-Dateien darzustellen.',
   pdfViewerZoomIn: 'Vergrössern',
+  diagramViewerTooLarge: 'Dieses Diagramm ist zu gross für die Darstellung.',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

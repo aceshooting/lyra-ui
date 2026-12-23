@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Vasteid pole',
   viewerSearchActiveMatch: 'Vaste {current}/{total}',
   tableLoadFailed: 'Andmeid ei õnnestunud laadida',
+  zoomControls: 'Suurenduse juhtnupud',
   zoomOut: 'Vähenda',
   zoomIn: 'Suurenda',
   scrollerLabel: 'Keritav sisu',

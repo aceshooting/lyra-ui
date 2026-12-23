@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Atitikmenų nėra',
   viewerSearchActiveMatch: 'Atitikmuo {current} iš {total}',
   tableLoadFailed: 'Nepavyko įkelti duomenų',
+  zoomControls: 'Mastelio valdikliai',
   zoomOut: 'Tolinti',
   zoomIn: 'Artinti',
   scrollerLabel: 'Slenkamas turinys',

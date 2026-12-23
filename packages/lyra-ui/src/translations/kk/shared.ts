@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Сәйкестік жоқ',
   viewerSearchActiveMatch: 'Сәйкестік {current}, барлығы {total}',
   tableLoadFailed: 'Деректерді жүктеу мүмкін болмады',
+  zoomControls: 'Масштаб басқару элементтері',
   zoomOut: 'Кішірейту',
   zoomIn: 'Үлкейту',
   scrollerLabel: 'Айналдырылатын мазмұн',

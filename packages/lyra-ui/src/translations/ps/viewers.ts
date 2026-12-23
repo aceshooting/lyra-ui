@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'پورته وګرځوئ',
   modelViewerRotateDown: 'ښکته وګرځوئ',
   modelViewerViewport: 'تعاملي ماډل',
+  diagramViewerLabel: 'د انځور لیدونکی',
+  diagramViewerEmpty: 'د ښودلو لپاره انځور نشته.',
+  diagramViewerShowSource: 'سرچینه',
+  diagramViewerShowDiagram: 'انځور',
+  diagramViewerRenderError: 'دا انځور ونه ښودل شو.',
+  diagramViewerSyntaxError: 'د انځور نحو تجزیه نه شوه.',
+  diagramViewerTooLarge: 'دا انځور د ښودلو لپاره ډېر لوی دی.',
+  diagramViewerToolbarLabel: 'د انځور کنټرولونه',
+  diagramViewerSourceLabel: 'د انځور سرچینه',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

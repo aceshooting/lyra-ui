@@ -8,7 +8,6 @@ import {
   readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 export const LOG_LEVELS = Object.freeze([
@@ -139,64 +138,38 @@ const MAX_JSON_DEPTH = 12;
 
 const LOG_LEVEL_SET: ReadonlySet<string> = new Set(LOG_LEVELS);
 
-const LOG_VIEWER_DEFAULT_STRINGS = Object.freeze({
-  logViewerLabel: 'Log viewer',
-  logViewerToolbar: 'Log viewer controls',
-  logViewerEntries: 'Log entries',
-  logViewerSearchPlaceholder: 'Filter logs…',
-  logViewerRegex: 'Regular expression',
-  logViewerRegexInvalid: 'Invalid or unsafe regular expression; matching literal text instead.',
-  logViewerLevelFilters: 'Filter by log level',
-  logViewerLevelTrace: 'Trace',
-  logViewerLevelDebug: 'Debug',
-  logViewerLevelInfo: 'Info',
-  logViewerLevelWarn: 'Warn',
-  logViewerLevelError: 'Error',
-  logViewerLevelFatal: 'Fatal',
-  logViewerWrap: 'Wrap lines',
-  logViewerFollow: 'Follow',
-  logViewerFollowPaused: 'Live tail paused.',
-  logViewerFollowResumed: 'Following latest logs.',
-  logViewerExport: 'Export JSONL',
-  logViewerEmpty: 'No log entries',
-  logViewerNoMatches: 'No matching log entries',
-  logViewerPreviousMatch: 'Previous match',
-  logViewerNextMatch: 'Next match',
-  logViewerCopyEntry: 'Copy log entry',
-  logViewerFieldKey: 'Field',
-  logViewerFieldValue: 'Value',
-  logViewerFieldsTruncated: 'Additional nested fields were omitted.',
-  logViewerCircular: 'Circular reference',
-  logViewerLimit: 'Showing the newest {shown} of {total} log entries.',
-  logViewerEntryDetails: 'Entry details',
-  logViewerDetailExpanded: 'Details expanded',
-  logViewerDetailCollapsed: 'Details collapsed',
-} as const);
-
-export type LogViewerStringKey = keyof typeof LOG_VIEWER_DEFAULT_STRINGS;
-
-export const LEVEL_STRING_KEY: Readonly<Record<LyraLogLevel, LogViewerStringKey>> = Object.freeze({
-  trace: 'logViewerLevelTrace',
-  debug: 'logViewerLevelDebug',
-  info: 'logViewerLevelInfo',
-  warn: 'logViewerLevelWarn',
-  error: 'logViewerLevelError',
-  fatal: 'logViewerLevelFatal',
-});
-
-/** Resolves a component-specific string, preferring `.strings` overrides before English defaults. */
-export function resolveLogViewerText(
-  strings: LyraLocaleStrings | undefined,
-  key: LogViewerStringKey,
-  values?: Readonly<Record<string, string | number>>,
-): string {
-  const override = strings ? readOwnDataValue(strings, key) : undefined;
-  const template = typeof override === 'string' ? override : LOG_VIEWER_DEFAULT_STRINGS[key];
-  if (!values) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.hasOwn(values, name) ? String(values[name]) : match,
-  );
-}
+export type LogViewerStringKey =
+  | 'logViewerLabel'
+  | 'logViewerToolbar'
+  | 'logViewerEntries'
+  | 'logViewerSearchPlaceholder'
+  | 'logViewerRegex'
+  | 'logViewerRegexInvalid'
+  | 'logViewerLevelFilters'
+  | 'logViewerLevelTrace'
+  | 'logViewerLevelDebug'
+  | 'logViewerLevelInfo'
+  | 'logViewerLevelWarn'
+  | 'logViewerLevelError'
+  | 'logViewerLevelFatal'
+  | 'logViewerWrap'
+  | 'logViewerFollow'
+  | 'logViewerFollowPaused'
+  | 'logViewerFollowResumed'
+  | 'logViewerExport'
+  | 'logViewerEmpty'
+  | 'logViewerNoMatches'
+  | 'logViewerPreviousMatch'
+  | 'logViewerNextMatch'
+  | 'logViewerCopyEntry'
+  | 'logViewerFieldKey'
+  | 'logViewerFieldValue'
+  | 'logViewerFieldsTruncated'
+  | 'logViewerCircular'
+  | 'logViewerLimit'
+  | 'logViewerEntryDetails'
+  | 'logViewerDetailExpanded'
+  | 'logViewerDetailCollapsed';
 
 /** Creates a zero-initialized count map across all six log severity levels. */
 export function createLevelCounts(): Record<LyraLogLevel, number> {

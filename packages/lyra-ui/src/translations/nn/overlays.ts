@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Kontroll',
   kbdOptionWord: 'Tilval',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Utvalshandlingar',
+  actionBarSelectedCount: '{count} valde',
+  actionBarClearSelection: 'Tøm utvalet',
+  actionBarSelectionCleared: 'Utvalet er tømt',
 };
 
 registerLyraLocale('nn', strings);

@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: '向上旋转',
   modelViewerRotateDown: '向下旋转',
   modelViewerViewport: '交互式模型',
+  diagramViewerLabel: '图表查看器',
+  diagramViewerEmpty: '没有可显示的图表。',
+  diagramViewerShowSource: '源码',
+  diagramViewerShowDiagram: '图表',
+  diagramViewerRenderError: '无法渲染此图表。',
+  diagramViewerSyntaxError: '无法解析图表语法。',
+  diagramViewerTooLarge: '此图表过大，无法渲染。',
+  diagramViewerToolbarLabel: '图表控件',
+  diagramViewerSourceLabel: '图表源码',
 };
 
 registerLyraLocale('zh-CN', strings);

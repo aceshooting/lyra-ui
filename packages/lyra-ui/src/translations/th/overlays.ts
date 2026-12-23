@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'การดำเนินการกับการเลือก',
+  actionBarSelectedCount: 'เลือกแล้ว {count} รายการ',
+  actionBarClearSelection: 'ล้างการเลือก',
+  actionBarSelectionCleared: 'ล้างการเลือกแล้ว',
 };
 
 registerLyraLocale('th', strings);

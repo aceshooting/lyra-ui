@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Iddoo halluu itti dabalame',
   imageComparerLabel: 'Walbira qabuu suuraa',
   zoomableFrameLabel: 'Qabiyyee guddifamuu danda\'u',
-  zoomControls: 'To\'annoowwan guddinaa',
   lightboxLabel: 'Ilaaltuu suuraa',
   lightboxImagePosition: 'Suuraa {index} keessaa {total}',
   playWithContext: '{name} taphachiisi',

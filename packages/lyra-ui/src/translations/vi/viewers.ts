@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Xoay lên',
   modelViewerRotateDown: 'Xoay xuống',
   modelViewerViewport: 'Mô hình tương tác',
+  diagramViewerLabel: 'Trình xem sơ đồ',
+  diagramViewerEmpty: 'Không có sơ đồ để hiển thị.',
+  diagramViewerShowSource: 'Mã nguồn',
+  diagramViewerShowDiagram: 'Sơ đồ',
+  diagramViewerRenderError: 'Không thể hiển thị sơ đồ này.',
+  diagramViewerSyntaxError: 'Không thể phân tích cú pháp sơ đồ.',
+  diagramViewerTooLarge: 'Sơ đồ này quá lớn để hiển thị.',
+  diagramViewerToolbarLabel: 'Điều khiển sơ đồ',
+  diagramViewerSourceLabel: 'Mã nguồn sơ đồ',
 };
 
 registerLyraLocale('vi', strings);

@@ -8,6 +8,7 @@
       "lr-choropleth",
       "lr-data-view",
       "lr-description-list",
+      "lr-flame-graph",
       "lr-gantt",
       "lr-kanban",
       "lr-log-viewer",
@@ -18,7 +19,8 @@
       "lr-tile-map",
       "lr-time-strip",
       "lr-todo-list",
-      "lr-treemap"
+      "lr-treemap",
+      "lr-waterfall-chart"
     ],
     "published-stable": [
       "lr-calendar",

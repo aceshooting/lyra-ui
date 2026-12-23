@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: '高亮',
   imageComparerLabel: '图片对比',
   zoomableFrameLabel: '可缩放内容',
-  zoomControls: '缩放控件',
   lightboxLabel: '图片查看器',
   lightboxImagePosition: '第{index}张图片，共{total}张',
   playWithContext: '播放{name}',

@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ei osumia',
   viewerSearchActiveMatch: 'Osuma {current}/{total}',
   tableLoadFailed: 'Tietoja ei voitu ladata',
+  zoomControls: 'Zoomaussäätimet',
   zoomOut: 'Loitonna',
   zoomIn: 'Lähennä',
   scrollerLabel: 'Vieritettävä sisältö',

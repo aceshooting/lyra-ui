@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'روښانه کول',
   imageComparerLabel: 'د انځور پرتله',
   zoomableFrameLabel: 'غځېدونکې منځپانګه',
-  zoomControls: 'د لویولو کنټرولونه',
   lightboxLabel: 'د انځور لیدونکی',
   lightboxImagePosition: 'له {total} څخه انځور {index}',
   playWithContext: '{name} غږول',

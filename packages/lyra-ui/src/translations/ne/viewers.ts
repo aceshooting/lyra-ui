@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'माथि घुमाउनुहोस्',
   modelViewerRotateDown: 'तल घुमाउनुहोस्',
   modelViewerViewport: 'अन्तरक्रियात्मक मोडेल',
+  diagramViewerLabel: 'चित्र दर्शक',
+  diagramViewerEmpty: 'देखाउनका लागि कुनै चित्र छैन।',
+  diagramViewerShowSource: 'स्रोत',
+  diagramViewerShowDiagram: 'चित्र',
+  diagramViewerRenderError: 'यो चित्र रेन्डर गर्न सकिएन।',
+  diagramViewerSyntaxError: 'चित्रको सिन्ट्याक्स पार्स गर्न सकिएन।',
+  diagramViewerTooLarge: 'यो चित्र रेन्डर गर्न धेरै ठूलो छ।',
+  diagramViewerToolbarLabel: 'चित्र नियन्त्रणहरू',
+  diagramViewerSourceLabel: 'चित्र स्रोत',
 };
 
 registerLyraLocale('ne', strings);

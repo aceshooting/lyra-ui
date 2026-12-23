@@ -191,6 +191,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Rotește în sus',
   modelViewerRotateDown: 'Rotește în jos',
   modelViewerViewport: 'Model interactiv',
+  diagramViewerLabel: 'Vizualizator de diagrame',
+  diagramViewerEmpty: 'Nicio diagramă de afișat.',
+  diagramViewerShowSource: 'Sursă',
+  diagramViewerShowDiagram: 'Diagramă',
+  diagramViewerRenderError: 'Această diagramă nu poate fi randată.',
+  diagramViewerSyntaxError: 'Sintaxa diagramei nu a putut fi analizată.',
+  diagramViewerTooLarge: 'Această diagramă este prea mare pentru a fi randată.',
+  diagramViewerToolbarLabel: 'Controale diagramă',
+  diagramViewerSourceLabel: 'Sursa diagramei',
 };
 
 registerLyraLocale('ro', strings);

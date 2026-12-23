@@ -194,6 +194,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Obróć w górę',
   modelViewerRotateDown: 'Obróć w dół',
   modelViewerViewport: 'Model interaktywny',
+  diagramViewerLabel: 'Przeglądarka diagramów',
+  diagramViewerEmpty: 'Brak diagramu do wyświetlenia.',
+  diagramViewerShowSource: 'Źródło',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Nie można wyrenderować tego diagramu.',
+  diagramViewerSyntaxError: 'Nie udało się przeanalizować składni diagramu.',
+  diagramViewerTooLarge: 'Ten diagram jest zbyt duży do wyrenderowania.',
+  diagramViewerToolbarLabel: 'Elementy sterujące diagramu',
+  diagramViewerSourceLabel: 'Kod źródłowy diagramu',
 };
 
 registerLyraLocale('pl', strings);

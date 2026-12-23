@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Juya sama',
   modelViewerRotateDown: 'Juya ƙasa',
   modelViewerViewport: 'Samfurin da za ka iya sarrafawa',
+  diagramViewerLabel: 'Mai duba zane',
+  diagramViewerEmpty: 'Babu zane da za a nuna.',
+  diagramViewerShowSource: 'Tushe',
+  diagramViewerShowDiagram: 'Zane',
+  diagramViewerRenderError: 'Ba a iya nuna wannan zanen ba.',
+  diagramViewerSyntaxError: 'Ba a iya fassara tsarin zanen ba.',
+  diagramViewerTooLarge: 'Wannan zanen ya yi girma sosai don nunawa.',
+  diagramViewerToolbarLabel: 'Kayan sarrafa zane',
+  diagramViewerSourceLabel: 'Tushen zane',
 };
 
 registerLyraLocale('ha', strings);

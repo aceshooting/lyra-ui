@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'பொருத்தங்கள் இல்லை',
   viewerSearchActiveMatch: '{total}-இல் {current}-வது பொருத்தம்',
   tableLoadFailed: 'தரவை ஏற்ற முடியவில்லை',
+  zoomControls: 'பெரிதாக்கக் கட்டுப்பாடுகள்',
   zoomOut: 'சிறிதாக்கு',
   zoomIn: 'பெரிதாக்கு',
   scrollerLabel: 'உருட்டக்கூடிய உள்ளடக்கம்',

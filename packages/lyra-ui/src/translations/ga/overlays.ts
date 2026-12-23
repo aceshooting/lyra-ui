@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Rialú',
   kbdOptionWord: 'Rogha',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Gníomhartha roghnúcháin',
+  actionBarSelectedCount: '{count} roghnaithe',
+  actionBarClearSelection: 'Glan an roghnúchán',
+  actionBarSelectionCleared: 'Roghnúchán glanta',
 };
 
 registerLyraLocale('ga', strings);

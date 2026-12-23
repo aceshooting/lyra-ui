@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Επισήμανση',
   imageComparerLabel: 'Σύγκριση εικόνων',
   zoomableFrameLabel: 'Περιεχόμενο με δυνατότητα μεγέθυνσης',
-  zoomControls: 'Χειριστήρια μεγέθυνσης',
   lightboxLabel: 'Προβολή εικόνων',
   lightboxImagePosition: 'Εικόνα {index} από {total}',
   playWithContext: 'Αναπαραγωγή {name}',

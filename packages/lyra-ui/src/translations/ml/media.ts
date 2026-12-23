@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'ഹൈലൈറ്റ്',
   imageComparerLabel: 'ചിത്ര താരതമ്യം',
   zoomableFrameLabel: 'സൂം ചെയ്യാവുന്ന ഉള്ളടക്കം',
-  zoomControls: 'സൂം നിയന്ത്രണങ്ങൾ',
   lightboxLabel: 'ചിത്ര വ്യൂവർ',
   lightboxImagePosition: '{total}ൽ ചിത്രം {index}',
   playWithContext: '{name} പ്ലേ ചെയ്യുക',

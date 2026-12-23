@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: '選択項目の操作',
+  actionBarSelectedCount: '{count} 件選択中',
+  actionBarClearSelection: '選択を解除',
+  actionBarSelectionCleared: '選択を解除しました',
 };
 
 registerLyraLocale('ja', strings);

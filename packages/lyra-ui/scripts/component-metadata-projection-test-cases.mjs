@@ -32,7 +32,10 @@ import {
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.equal(state.metadata.assignments['new-component-experimental'].length, 40);
+  assert.equal(state.metadata.assignments['new-component-experimental'].length, 47);
+  for (const tag of ['lr-action-bar', 'lr-diagram-viewer', 'lr-editable', 'lr-flame-graph', 'lr-key-value-input', 'lr-transfer-list', 'lr-waterfall-chart']) {
+    assert.ok(state.metadata.assignments['new-component-experimental'].includes(tag), tag);
+  }
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-audio-waveform'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-gantt'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-data-view'));

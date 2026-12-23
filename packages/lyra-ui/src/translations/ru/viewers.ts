@@ -194,6 +194,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Повернуть вверх',
   modelViewerRotateDown: 'Повернуть вниз',
   modelViewerViewport: 'Интерактивная модель',
+  diagramViewerLabel: 'Просмотр диаграмм',
+  diagramViewerEmpty: 'Нет диаграммы для отображения.',
+  diagramViewerShowSource: 'Исходник',
+  diagramViewerShowDiagram: 'Диаграмма',
+  diagramViewerRenderError: 'Не удалось отобразить эту диаграмму.',
+  diagramViewerSyntaxError: 'Не удалось разобрать синтаксис диаграммы.',
+  diagramViewerTooLarge: 'Эта диаграмма слишком велика для отображения.',
+  diagramViewerToolbarLabel: 'Управление диаграммой',
+  diagramViewerSourceLabel: 'Исходный код диаграммы',
 };
 
 registerLyraLocale('ru', strings);

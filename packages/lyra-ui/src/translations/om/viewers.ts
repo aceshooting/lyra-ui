@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Gara olitti naannessi',
   modelViewerRotateDown: 'Gara gadiitti naannessi',
   modelViewerViewport: 'Moodela naannessuu dandeessu',
+  diagramViewerLabel: 'Mulʼisaa fakkii',
+  diagramViewerEmpty: 'Fakkiin agarsiifamu hin jiru.',
+  diagramViewerShowSource: 'Madda',
+  diagramViewerShowDiagram: 'Fakkii',
+  diagramViewerRenderError: 'Fakkii kana agarsiisuun hin dandaʼamne.',
+  diagramViewerSyntaxError: 'Sintaksiin fakkii qaacceffamuu hin dandeenye.',
+  diagramViewerTooLarge: 'Fakkiin kun agarsiisuuf baayʼee guddaa dha.',
+  diagramViewerToolbarLabel: 'Toʼannoo fakkii',
+  diagramViewerSourceLabel: 'Madda fakkii',
 };
 
 registerLyraLocale('om', strings);

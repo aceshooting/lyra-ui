@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Tombol Control',
   kbdOptionWord: 'Tombol Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Tumindak pilihan',
+  actionBarSelectedCount: '{count} dipilih',
+  actionBarClearSelection: 'Busak pilihan',
+  actionBarSelectionCleared: 'Pilihan dibusak',
 };
 
 registerLyraLocale('jv', strings);

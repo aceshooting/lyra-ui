@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Valinnan toiminnot',
+  actionBarSelectedCount: '{count} valittu',
+  actionBarClearSelection: 'Tyhjennä valinta',
+  actionBarSelectionCleared: 'Valinta tyhjennetty',
 };
 
 registerLyraLocale('fi', strings);

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Touche Control',
   kbdOptionWord: 'Touche Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Misala ya poná',
+  actionBarSelectedCount: '{count} eponami',
+  actionBarClearSelection: 'Longola poná',
+  actionBarSelectionCleared: 'Poná elongolami',
 };
 
 registerLyraLocale('ln', strings);

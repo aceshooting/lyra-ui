@@ -9,7 +9,7 @@
   "unpackedBudgetPolicy": {
     "strategy": "measured-required-artifact-exception",
     "exceptionReason": "required-public-artifacts-exceed-25-percent-target",
-    "reviewedMeasurementBytes": 31381289,
+    "reviewedMeasurementBytes": 31939347,
     "headroomBytes": 36000,
     "targetAt25PercentBytes": 28882563
   },
@@ -21,14 +21,14 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 308,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 974,
+    "measuredEntrypointRemainder": 1030,
     "nextComponentArtifactHeadroom": 7,
-    "entrypointHeadroom": 981
+    "entrypointHeadroom": 1037
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 31417289,
-    "fileCount": 3789
+    "unpackedBytes": 31975347,
+    "fileCount": 3845
   },
   "companions": {
     "@aceshooting/lyra-flags": {
@@ -65,19 +65,19 @@
     },
     "@aceshooting/lyra-translations": {
       "maximum": {
-        "packedBytes": 2347072,
-        "unpackedBytes": 10522240,
+        "packedBytes": 2457408,
+        "unpackedBytes": 10620096,
         "fileCount": 1230
       },
-      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family, measured 2,333,068 packed and 10,063,988 unpacked bytes in 1,230 files; the 38.1.1 changelog entry brings the archive to 2,333,126 packed bytes, and the seven new live-chat strings in every full locale to 2,337,210. The message for a cut reply brings it to 2,338,486 packed and 10,088,257 unpacked bytes."
+      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family and 143 promoted strings for the 11 new components across all 81 locales, measured 2,457,401 packed and 10,620,040 unpacked bytes in 1,230 files. Byte limits round up to 64-byte boundaries."
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
         "packedBytes": 2140160,
-        "unpackedBytes": 11437312,
+        "unpackedBytes": 11668096,
         "fileCount": 10
       },
-      "$comment": "The editor data archive for 352 components measured 2,073,452 packed and 11,437,074 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary."
+      "$comment": "The editor data archive for 359 components measured 2,106,719 packed and 11,668,088 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary."
     },
     "@aceshooting/lyra-cdn": {
       "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes. The theme fix for components that move into a new parent brings it to 2,862 files at 18,115,424 packed and 62,816,596 unpacked bytes. Two-line gauge labels, ISO dates in exports and cheaper panning bring it to 2,862 files at 18,122,012 packed and 62,826,882 unpacked bytes. The Lyra Gen live data fixes it bundles bring it to 2,862 files at 18,122,414 packed and 62,828,132 unpacked bytes.",

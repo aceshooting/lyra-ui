@@ -197,6 +197,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Rothlaigh suas',
   modelViewerRotateDown: 'Rothlaigh síos',
   modelViewerViewport: 'Samhail idirghníomhach',
+  diagramViewerLabel: 'Amharcán léaráide',
+  diagramViewerEmpty: 'Níl aon léaráid le taispeáint.',
+  diagramViewerShowSource: 'Foinse',
+  diagramViewerShowDiagram: 'Léaráid',
+  diagramViewerRenderError: 'Ní féidir an léaráid seo a rindreáil.',
+  diagramViewerSyntaxError: 'Níorbh fhéidir comhréir na léaráide a pharsáil.',
+  diagramViewerTooLarge: 'Tá an léaráid seo rómhór le rindreáil.',
+  diagramViewerToolbarLabel: 'Rialtáin léaráide',
+  diagramViewerSourceLabel: 'Foinse na léaráide',
 };
 
 registerLyraLocale('ga', strings);

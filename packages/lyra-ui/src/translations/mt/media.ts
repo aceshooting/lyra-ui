@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Enfasi',
   imageComparerLabel: 'Tqabbil tal-istampi',
   zoomableFrameLabel: 'Kontenut li jista’ jiġi żżumjat',
-  zoomControls: 'Kontrolli taż-żum',
   lightboxLabel: 'Werrej tal-istampi',
   lightboxImagePosition: 'Stampa {index} minn {total}',
   playWithContext: 'Ħaddem {name}',

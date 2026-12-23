@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'הדגשה',
   imageComparerLabel: 'השוואה בין תמונות',
   zoomableFrameLabel: 'תוכן הניתן להגדלה',
-  zoomControls: 'פקדי זום',
   lightboxLabel: 'מציג תמונות',
   lightboxImagePosition: 'תמונה {index} מתוך {total}',
   playWithContext: 'הפעל את {name}',

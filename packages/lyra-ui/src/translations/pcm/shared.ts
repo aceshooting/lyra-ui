@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'No match dey',
   viewerSearchActiveMatch: 'Match {current} from {total}',
   tableLoadFailed: 'E no fit load di data',
+  zoomControls: 'Controls for zoom',
   zoomOut: 'Zoom am out',
   zoomIn: 'Zoom am in',
   scrollerLabel: 'Content wey you fit scroll',

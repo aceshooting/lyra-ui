@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'No uewen dréinen',
   modelViewerRotateDown: 'No ënnen dréinen',
   modelViewerViewport: 'Interaktivt Modell',
+  diagramViewerLabel: 'Diagramm-Uweiser',
+  diagramViewerEmpty: 'Keen Diagramm fir ze weisen.',
+  diagramViewerShowSource: 'Quell',
+  diagramViewerShowDiagram: 'Diagramm',
+  diagramViewerRenderError: 'Dëst Diagramm kann net duergestallt ginn.',
+  diagramViewerSyntaxError: 'Diagrammsyntax konnt net geparst ginn.',
+  diagramViewerTooLarge: 'Dëst Diagramm ass ze grouss fir d’Duerstellung.',
+  diagramViewerToolbarLabel: 'Diagrammsteierung',
+  diagramViewerSourceLabel: 'Diagrammquell',
 };
 
 registerLyraLocale('lb', strings);

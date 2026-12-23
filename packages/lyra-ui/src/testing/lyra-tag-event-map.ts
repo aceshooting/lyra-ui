@@ -92,6 +92,7 @@ import type { LyraDataViewEventMap } from '../components/data/data-view/data-vie
 import type { LyraDocumentLibraryEventMap } from '../components/data/document-library/document-library-support.js';
 import type { LyraEnvListEventMap } from '../components/data/env-list/env-list.class.js';
 import type { LyraFileTreeEventMap } from '../components/data/file-tree/file-tree.class.js';
+import type { LyraFlameGraphEventMap } from '../components/data/flame-graph/flame-graph-model.js';
 import type { LyraFlowCanvasEventMap } from '../components/data/flow-canvas/flow-canvas.class.js';
 import type { LyraFlowControlsEventMap } from '../components/data/flow-controls/flow-controls.class.js';
 import type { LyraGanttEventMap } from '../components/data/gantt/gantt.class.js';
@@ -110,6 +111,7 @@ import type { LyraTodoListEventMap } from '../components/data/todo-list/todo-lis
 import type { LyraTreeItemEventMap } from '../components/data/tree/tree-item.class.js';
 import type { LyraTreeEventMap } from '../components/data/tree/tree.class.js';
 import type { LyraTreemapEventMap } from '../components/data/treemap/treemap.class.js';
+import type { LyraWaterfallChartEventMap } from '../components/data/waterfall-chart/waterfall-chart-model.js';
 import type { LyraWordCloudEventMap } from '../components/data/word-cloud/word-cloud.class.js';
 import type { LyraButtonEventMap } from '../components/forms/button/button.class.js';
 import type { LyraCheckboxGroupEventMap } from '../components/forms/checkbox-group/checkbox-group.class.js';
@@ -123,6 +125,7 @@ import type { LyraCurrencyPickerEventMap } from '../components/forms/currency-pi
 import type { LyraDateInputEventMap } from '../components/forms/date-picker/date-input.class.js';
 import type { LyraDatePickerEventMap } from '../components/forms/date-picker/date-picker.class.js';
 import type { LyraDateTimeInputEventMap } from '../components/forms/date-time-input/date-time-input.class.js';
+import type { LyraEditableEventMap } from '../components/forms/editable/editable.class.js';
 import type { LyraEmojiPickerEventMap } from '../components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraIconButtonEventMap } from '../components/forms/icon-button/icon-button.class.js';
 import type { LyraDurationInputEventMap } from '../components/forms/input/duration-input.class.js';
@@ -130,6 +133,7 @@ import type { LyraInputEventMap } from '../components/forms/input/input-shared.j
 import type { LyraNumberInputEventMap } from '../components/forms/input/number-input.class.js';
 import type { LyraRecurrenceInputEventMap } from '../components/forms/input/recurrence-input.class.js';
 import type { LyraTimeInputEventMap } from '../components/forms/input/time-input.class.js';
+import type { LyraKeyValueInputEventMap } from '../components/forms/key-value-input/key-value-model.js';
 import type { LyraLocalePickerEventMap } from '../components/forms/locale-picker/locale-picker.class.js';
 import type { LyraMarkdownEditorEventMap } from '../components/forms/markdown-editor/markdown-editor.class.js';
 import type { LyraOtpInputEventMap } from '../components/forms/otp-input/otp-input.class.js';
@@ -151,6 +155,7 @@ import type { LyraTimeZonePickerEventMap } from '../components/forms/time-zone-p
 import type { LyraToggleGroupEventMap } from '../components/forms/toggle-group/toggle-group.class.js';
 import type { LyraToggleEventMap } from '../components/forms/toggle/toggle.class.js';
 import type { LyraTokenInputEventMap } from '../components/forms/token-input/token-input.class.js';
+import type { LyraTransferListEventMap } from '../components/forms/transfer-list/transfer-list.class.js';
 import type { LyraTreeSelectEventMap } from '../components/forms/tree-select/tree-select-model.js';
 import type { LyraUnitPickerEventMap } from '../components/forms/unit-picker/unit-picker.class.js';
 import type { LyraAppRailGroupEventMap } from '../components/layout/app-rail-group/app-rail-group.class.js';
@@ -207,6 +212,7 @@ import type { LyraSequencePlaybackEventMap } from '../components/media/sequence-
 import type { LyraVideoPlaylistEventMap } from '../components/media/video-playlist/video-playlist.class.js';
 import type { LyraVideoEventMap } from '../components/media/video/video.class.js';
 import type { LyraZoomableFrameEventMap } from '../components/media/zoomable-frame/zoomable-frame.class.js';
+import type { LyraActionBarEventMap } from '../components/overlays/action-bar/action-bar.class.js';
 import type { LyraAlertEventMap } from '../components/overlays/alert/alert.class.js';
 import type { LyraTagEventMap } from '../components/overlays/badge/tag.class.js';
 import type { LyraCalloutEventMap } from '../components/overlays/callout/callout.class.js';
@@ -275,6 +281,7 @@ import type { LyraCalendarViewerEventMap } from '../components/viewers/calendar-
 import type { LyraContactViewerEventMap } from '../components/viewers/contact-viewer/contact-viewer.class.js';
 import type { LyraCsvViewerEventMap } from '../components/viewers/csv-viewer/csv-viewer.class.js';
 import type { LyraDatasetViewerEventMap } from '../components/viewers/dataset-viewer/dataset-viewer.class.js';
+import type { LyraDiagramViewerEventMap } from '../components/viewers/diagram-viewer/diagram-viewer.class.js';
 import type { LyraDocumentCompareEventMap } from '../components/viewers/document-compare/document-compare.class.js';
 import type { LyraDocumentPreviewEventMap } from '../components/viewers/document-preview/document-preview.class.js';
 import type { LyraDocumentViewerEventMap } from '../components/viewers/document-viewer/document-viewer.class.js';
@@ -301,6 +308,7 @@ import type { LyraXmlViewerEventMap } from '../components/viewers/xml-viewer/xml
  * `createLyraEvent()`'s generic parameters; never imported for its runtime value. */
 export interface LyraTagEventTypes {
   'lr-accordion': LyraAccordionEventMap;
+  'lr-action-bar': LyraActionBarEventMap;
   'lr-activity-feed': LyraActivityFeedEventMap;
   'lr-agent-eval-dashboard': LyraAgentEvalDashboardEventMap;
   'lr-agent-question': LyraAgentQuestionEventMap;
@@ -382,6 +390,7 @@ export interface LyraTagEventTypes {
   'lr-date-picker': LyraDatePickerEventMap;
   'lr-date-time-input': LyraDateTimeInputEventMap;
   'lr-details': LyraDetailsEventMap;
+  'lr-diagram-viewer': LyraDiagramViewerEventMap;
   'lr-dialog': LyraDialogEventMap;
   'lr-diff-view': LyraDiffViewEventMap;
   'lr-dock-panel': LyraDockPanelEventMap;
@@ -398,6 +407,7 @@ export interface LyraTagEventTypes {
   'lr-dropdown-item': LyraDropdownItemEventMap;
   'lr-duration-input': LyraDurationInputEventMap;
   'lr-ebook-viewer': LyraEbookViewerEventMap;
+  'lr-editable': LyraEditableEventMap;
   'lr-element-picker': LyraElementPickerEventMap;
   'lr-email-viewer': LyraEmailViewerEventMap;
   'lr-embedding-explorer': LyraEmbeddingExplorerEventMap;
@@ -413,6 +423,7 @@ export interface LyraTagEventTypes {
   'lr-file-input': LyraFileInputEventMap;
   'lr-file-tree': LyraFileTreeEventMap;
   'lr-filter-bar': LyraFilterBarEventMap;
+  'lr-flame-graph': LyraFlameGraphEventMap;
   'lr-flow-canvas': LyraFlowCanvasEventMap;
   'lr-flow-controls': LyraFlowControlsEventMap;
   'lr-gantt': LyraGanttEventMap;
@@ -439,6 +450,7 @@ export interface LyraTagEventTypes {
   'lr-json-schema-viewer': LyraJsonSchemaViewerEventMap;
   'lr-json-viewer': LyraJsonViewerEventMap;
   'lr-kanban': LyraKanbanEventMap;
+  'lr-key-value-input': LyraKeyValueInputEventMap;
   'lr-knowledge-base': LyraKnowledgeBaseEventMap;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminEventMap;
   'lr-knowledge-graph-explorer': LyraKnowledgeGraphExplorerEventMap;
@@ -584,6 +596,7 @@ export interface LyraTagEventTypes {
   'lr-tour': LyraTourEventMap;
   'lr-trace-tree': LyraTraceTreeEventMap;
   'lr-transcript-feed': LyraTranscriptFeedEventMap;
+  'lr-transfer-list': LyraTransferListEventMap;
   'lr-transfer-manager': LyraTransferManagerEventMap;
   'lr-tree': LyraTreeEventMap;
   'lr-tree-item': LyraTreeItemEventMap;
@@ -594,6 +607,7 @@ export interface LyraTagEventTypes {
   'lr-video-playlist': LyraVideoPlaylistEventMap;
   'lr-virtual-list': LyraVirtualListEventMap;
   'lr-voice-picker': LyraVoicePickerEventMap;
+  'lr-waterfall-chart': LyraWaterfallChartEventMap;
   'lr-widget': LyraWidgetEventMap;
   'lr-widget-renderer': LyraWidgetRendererEventMap;
   'lr-word-cloud': LyraWordCloudEventMap;
@@ -609,6 +623,7 @@ export const LYRA_EVENT_CANCELABLE: {
   readonly [tag: string]: { readonly [name: string]: boolean } | undefined;
 } = {
   'lr-accordion': { 'lr-collapse': true, 'lr-expand': true, 'lr-toggle-request': true },
+  'lr-action-bar': { 'lr-clear': true },
   'lr-activity-feed': { 'lr-toggle-request': true },
   'lr-alert': { 'lr-close-request': true, 'lr-hide': true, 'lr-show': true },
   'lr-app-rail': { 'lr-rail-resize-request': true, 'lr-toggle-request': true },
@@ -660,6 +675,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-dropdown-item': { 'lr-menu-item-change-request': true },
   'lr-duration-input': { 'lr-invalid': true },
   'lr-ebook-viewer': { 'lr-link-activate': true },
+  'lr-editable': { 'lr-invalid': true },
   'lr-email-viewer': { 'lr-link-activate': true },
   'lr-emoji-picker': { 'lr-invalid': true },
   'lr-eval-dataset': { 'lr-example-select-request': true },
@@ -675,6 +691,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-html-viewer': { 'lr-link-activate': true },
   'lr-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-kanban': { 'lr-card-move-request': true },
+  'lr-key-value-input': { 'lr-invalid': true },
   'lr-knowledge-base': { 'lr-retry-request': true, 'lr-sort-request': true },
   'lr-knowledge-graph-explorer': { 'lr-hidden-types-change-request': true, 'lr-pin-change-request': true, 'lr-selection-change-request': true },
   'lr-known-date': { 'lr-invalid': true },
@@ -759,6 +776,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-tool-timeline': { 'lr-tool-approval-decide-request': true },
   'lr-tooltip': { 'lr-hide': true, 'lr-show': true },
   'lr-tour': { 'lr-tour-end-request': true, 'lr-tour-step-change-request': true },
+  'lr-transfer-list': { 'lr-invalid': true },
   'lr-tree-select': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-unit-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
   'lr-voice-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-preview-request': true, 'lr-show': true },

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'انتخاب کے اعمال',
+  actionBarSelectedCount: '{count} منتخب کیے گئے',
+  actionBarClearSelection: 'انتخاب صاف کریں',
+  actionBarSelectionCleared: 'انتخاب صاف کر دیا گیا',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

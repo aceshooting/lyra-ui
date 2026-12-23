@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Kontroll',
   kbdOptionWord: 'Għażla',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Azzjonijiet tal-għażla',
+  actionBarSelectedCount: '{count} magħżula',
+  actionBarClearSelection: 'Neħħi l-għażla',
+  actionBarSelectionCleared: 'L-għażla tħassret',
 };
 
 registerLyraLocale('mt', strings);

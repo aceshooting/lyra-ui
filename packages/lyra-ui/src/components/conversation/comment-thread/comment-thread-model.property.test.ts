@@ -7,7 +7,6 @@ import {
   buildCommentTree,
   extractInitials,
   normalizeComments,
-  resolveCommentThreadMessage,
   type LyraComment,
 } from './comment-thread-model.js';
 
@@ -85,22 +84,6 @@ describe('<lr-comment-thread> model property tests', () => {
           expect(chars.length).to.be.at.least(1);
           expect(chars.length).to.be.at.most(2);
           expect(result.trim().length).to.be.greaterThan(0);
-        },
-      ),
-      propertyRuns(),
-    );
-  });
-
-  it('resolveCommentThreadMessage never throws for arbitrary values or override shapes', () => {
-    fc.assert(
-      fc.property(
-        fc.string({ maxLength: 20 }),
-        fc.integer({ min: -10, max: 1000 }),
-        (author, count) => {
-          const reply = resolveCommentThreadMessage(undefined, 'commentThreadReplyTo', 'en', { author });
-          expect(reply).to.include(author);
-          const resolved = resolveCommentThreadMessage(undefined, 'commentThreadResolvedCount', 'en', { count });
-          expect(resolved.length).to.be.greaterThan(0);
         },
       ),
       propertyRuns(),

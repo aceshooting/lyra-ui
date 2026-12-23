@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Akcie výberu',
+  actionBarSelectedCount: 'Vybrané: {count}',
+  actionBarClearSelection: 'Zrušiť výber',
+  actionBarSelectionCleared: 'Výber zrušený',
 };
 
 registerLyraLocale('sk', strings);

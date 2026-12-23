@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Sarrafa',
   kbdOptionWord: 'Zaɓi',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Ayyukan zaɓi',
+  actionBarSelectedCount: 'An zaɓi {count}',
+  actionBarClearSelection: 'Goge zaɓi',
+  actionBarSelectionCleared: 'An goge zaɓi',
 };
 
 registerLyraLocale('ha', strings);

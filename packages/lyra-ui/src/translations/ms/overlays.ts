@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Tindakan pilihan',
+  actionBarSelectedCount: '{count} dipilih',
+  actionBarClearSelection: 'Kosongkan pilihan',
+  actionBarSelectionCleared: 'Pilihan dikosongkan',
 };
 
 registerLyraLocale('ms', strings);

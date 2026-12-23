@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ऊपर घुमाईं',
   modelViewerRotateDown: 'नीचे घुमाईं',
   modelViewerViewport: 'इंटरैक्टिव मॉडल',
+  diagramViewerLabel: 'चित्र दर्शक',
+  diagramViewerEmpty: 'देखावे खातिर कवनो चित्र नइखे।',
+  diagramViewerShowSource: 'स्रोत',
+  diagramViewerShowDiagram: 'चित्र',
+  diagramViewerRenderError: 'ई चित्र रेंडर ना हो सकल।',
+  diagramViewerSyntaxError: 'चित्र के सिंटैक्स पढ़ल ना जा सकल।',
+  diagramViewerTooLarge: 'ई चित्र रेंडर करे खातिर बहुत बड़ बा।',
+  diagramViewerToolbarLabel: 'चित्र नियंत्रण',
+  diagramViewerSourceLabel: 'चित्र स्रोत',
 };
 
 registerLyraLocale('bho', strings);

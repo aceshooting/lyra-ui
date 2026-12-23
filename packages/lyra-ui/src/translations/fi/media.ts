@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Korostus',
   imageComparerLabel: 'Kuvavertailu',
   zoomableFrameLabel: 'Zoomattava sisältö',
-  zoomControls: 'Zoomaussäätimet',
   lightboxLabel: 'Kuvankatselin',
   lightboxImagePosition: 'Kuva {index}/{total}',
   playWithContext: 'Toista: {name}',

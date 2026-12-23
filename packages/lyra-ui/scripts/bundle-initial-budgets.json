@@ -8,10 +8,10 @@
     "dist/components/lr-icon.js"
   ],
   "$routeGzipKb": {
-    "dist/autoloader-cdn.js": 15.5,
-    "dist/autoloader.js": 15.4375,
+    "dist/autoloader-cdn.js": 15.6875,
+    "dist/autoloader.js": 15.5625,
     "dist/locale-loader.js": 1.3125,
-    "dist/utilities/scoped-registry-loader.js": 12.5
+    "dist/utilities/scoped-registry-loader.js": 12.75
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 9.625,

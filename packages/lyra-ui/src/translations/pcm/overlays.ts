@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Actions for selection',
+  actionBarSelectedCount: 'Dem select {count}',
+  actionBarClearSelection: 'Clear di selection',
+  actionBarSelectionCleared: 'Dem clear di selection',
 };
 
 registerLyraLocale('pcm', strings);

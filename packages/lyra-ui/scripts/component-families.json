@@ -346,6 +346,13 @@
     "log-viewer": "data",
     "comment-thread": "conversation",
     "tree-select": "forms",
-    "search-query-input": "forms"
+    "search-query-input": "forms",
+    "diagram-viewer": "viewers",
+    "key-value-input": "forms",
+    "waterfall-chart": "data",
+    "transfer-list": "forms",
+    "action-bar": "overlays",
+    "editable": "forms",
+    "flame-graph": "data"
   }
 }

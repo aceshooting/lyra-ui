@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: '위로 회전',
   modelViewerRotateDown: '아래로 회전',
   modelViewerViewport: '조작 가능한 모델',
+  diagramViewerLabel: '다이어그램 뷰어',
+  diagramViewerEmpty: '표시할 다이어그램이 없습니다.',
+  diagramViewerShowSource: '소스',
+  diagramViewerShowDiagram: '다이어그램',
+  diagramViewerRenderError: '이 다이어그램을 렌더링할 수 없습니다.',
+  diagramViewerSyntaxError: '다이어그램 구문을 파싱할 수 없습니다.',
+  diagramViewerTooLarge: '다이어그램이 너무 커서 렌더링할 수 없습니다.',
+  diagramViewerToolbarLabel: '다이어그램 컨트롤',
+  diagramViewerSourceLabel: '다이어그램 소스',
 };
 
 registerLyraLocale('ko', strings);

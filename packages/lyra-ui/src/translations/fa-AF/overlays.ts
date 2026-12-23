@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'کنترول',
   kbdOptionWord: 'گزینه',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'اقدامات انتخاب',
+  actionBarSelectedCount: '{count} انتخاب‌شده',
+  actionBarClearSelection: 'پاک‌کردن انتخاب',
+  actionBarSelectionCleared: 'انتخاب پاک شد',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

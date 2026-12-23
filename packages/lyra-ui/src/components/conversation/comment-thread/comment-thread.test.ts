@@ -10,7 +10,6 @@ import {
   extractInitials,
   formatCommentTimestamp,
   normalizeComments,
-  resolveCommentThreadMessage,
   type LyraComment,
 } from './comment-thread-model.js';
 import type { LyraCommentThread } from './comment-thread.class.js';
@@ -355,6 +354,29 @@ describe('<lr-comment-thread> core & contracts', () => {
       'edit',
       'expand',
       'feedbackCommentLabel',
+      'commentThreadLabel',
+      'commentThreadEmpty',
+      'commentThreadResolved',
+      'commentThreadResolvedCount',
+      'commentThreadResolve',
+      'commentThreadReopen',
+      'commentThreadResolvedAnnounce',
+      'commentThreadReopenedAnnounce',
+      'commentThreadReply',
+      'commentThreadReplyTo',
+      'commentThreadCancelReply',
+      'commentThreadDelete',
+      'commentThreadSave',
+      'commentThreadPost',
+      'commentThreadComposerPlaceholder',
+      'commentThreadEditLabel',
+      'commentThreadEdited',
+      'commentThreadReactionsLabel',
+      'commentThreadReactionLabel',
+      'commentThreadCommentAdded',
+      'commentThreadCommentEdited',
+      'commentThreadCommentDeleted',
+      'commentThreadInputLimit',
     ]);
     const el = await fixture<LyraCommentThread>(html`
       <lr-comment-thread
@@ -437,13 +459,6 @@ describe('<lr-comment-thread> core & contracts', () => {
     el.comments = [];
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="resolved-banner"]')!.textContent).to.include('Fil résolu');
-
-    expect(resolveCommentThreadMessage(undefined, 'commentThreadResolvedCount', 'en', { count: 2 })).to.equal('Thread resolved (2 comments)');
-    expect(resolveCommentThreadMessage(undefined, 'commentThreadResolvedCount', 'en', { count: Number.NaN })).to.equal('Thread resolved (0 comments)');
-    expect(resolveCommentThreadMessage({ commentThreadResolvedCount: { other: 'All ({count})' } } as unknown as typeof el.strings, 'commentThreadResolvedCount', 'en', { count: 1 })).to.equal('All (1)');
-    expect(resolveCommentThreadMessage({ commentThreadResolvedCount: { one: 99, other: 'Safe ({count})' } } as unknown as typeof el.strings, 'commentThreadResolvedCount', 'en', { count: 1 })).to.equal('Safe (1)');
-    expect(resolveCommentThreadMessage({ commentThreadPost: { one: 'Only one' } } as unknown as typeof el.strings, 'commentThreadPost', 'en')).to.equal('Comment');
-    expect(resolveCommentThreadMessage({ commentThreadReplyTo: 'To {author} {unknown}' } as unknown as typeof el.strings, 'commentThreadReplyTo', 'en', { author: 'Ada' })).to.equal('To Ada {unknown}');
     expect(formatCommentTimestamp(new Date('2026-04-12T10:15:00Z'), 'fr')).to.be.a('string').and.not.equal('');
   });
 

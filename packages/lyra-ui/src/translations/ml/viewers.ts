@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'മുകളിലേക്ക് തിരിക്കുക',
   modelViewerRotateDown: 'താഴേക്ക് തിരിക്കുക',
   modelViewerViewport: 'ഇന്ററാക്ടീവ് മോഡൽ',
+  diagramViewerLabel: 'ഡയഗ്രം വ്യൂവർ',
+  diagramViewerEmpty: 'കാണിക്കാൻ ഡയഗ്രം ഒന്നുമില്ല.',
+  diagramViewerShowSource: 'ഉറവിടം',
+  diagramViewerShowDiagram: 'ഡയഗ്രം',
+  diagramViewerRenderError: 'ഈ ഡയഗ്രം റെൻഡർ ചെയ്യാൻ കഴിഞ്ഞില്ല.',
+  diagramViewerSyntaxError: 'ഡയഗ്രം സിന്റാക്സ് പാഴ്സ് ചെയ്യാൻ കഴിഞ്ഞില്ല.',
+  diagramViewerTooLarge: 'ഈ ഡയഗ്രം റെൻഡർ ചെയ്യാൻ വളരെ വലുതാണ്.',
+  diagramViewerToolbarLabel: 'ഡയഗ്രം നിയന്ത്രണങ്ങൾ',
+  diagramViewerSourceLabel: 'ഡയഗ്രം ഉറവിടം',
 };
 
 registerLyraLocale('ml', strings);

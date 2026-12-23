@@ -22,6 +22,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Fără potriviri',
   viewerSearchActiveMatch: 'Potrivirea {current} din {total}',
   tableLoadFailed: 'Datele nu au putut fi încărcate',
+  zoomControls: 'Comenzi de zoom',
   zoomOut: 'Micșorează',
   zoomIn: 'Mărește',
   scrollerLabel: 'Conținut derulabil',

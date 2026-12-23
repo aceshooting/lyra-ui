@@ -197,6 +197,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Dawwar ’il fuq',
   modelViewerRotateDown: 'Dawwar ’l isfel',
   modelViewerViewport: 'Mudell interattiv',
+  diagramViewerLabel: 'Werrej tad-dijagrammi',
+  diagramViewerEmpty: 'L-ebda dijagramma x’tintwera.',
+  diagramViewerShowSource: 'Sors',
+  diagramViewerShowDiagram: 'Dijagramma',
+  diagramViewerRenderError: 'Din id-dijagramma ma tistax tintwera.',
+  diagramViewerSyntaxError: 'Is-sintassi tad-dijagramma ma setgħetx tiġi analizzata.',
+  diagramViewerTooLarge: 'Din id-dijagramma hija kbira wisq biex tintwera.',
+  diagramViewerToolbarLabel: 'Kontrolli tad-dijagramma',
+  diagramViewerSourceLabel: 'Sors tad-dijagramma',
 };
 
 registerLyraLocale('mt', strings);

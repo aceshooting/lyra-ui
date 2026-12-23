@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Teu aya hasil nu cocog',
   viewerSearchActiveMatch: 'Hasil {current} tina {total}',
   tableLoadFailed: 'Data teu bisa dimuat',
+  zoomControls: 'Kadali zum',
   zoomOut: 'Leutikkeun',
   zoomIn: 'Gedékeun',
   scrollerLabel: 'Eusi nu bisa digulung',

@@ -2,6 +2,7 @@ import { elementUpdated, expect, fixture, html, oneEvent } from '@open-wc/testin
 import { registerLyraLocale, setLyraLocale } from '../../../internal/localization.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import type {
   LyraLogEntry,
   LyraLogFilterChangeDetail,
@@ -17,7 +18,6 @@ import {
   isSafeRegexPattern,
   normalizeLogEntry,
   normalizeLogLevels,
-  resolveLogViewerText,
   textMatchesQuery,
 } from './log-viewer-model.js';
 import '../../lr-log-viewer.js';
@@ -450,6 +450,22 @@ describe('<lr-log-viewer>', () => {
   });
 
   it('applies .strings overrides and registerLyraLocale() to rendered DOM copy', async () => {
+    expectLocaleFallback('x-log-test', [
+      'logViewerLabel',
+      'logViewerToolbar',
+      'logViewerEntries',
+      'logViewerSearchPlaceholder',
+      'logViewerRegex',
+      'logViewerLevelFilters',
+      'logViewerLevelTrace',
+      'logViewerLevelDebug',
+      'logViewerLevelInfo',
+      'logViewerLevelWarn',
+      'logViewerLevelError',
+      'logViewerLevelFatal',
+      'logViewerPreviousMatch',
+      'logViewerNextMatch',
+    ]);
     registerLyraLocale('x-log-test', {
       search: 'Rechercher journaux',
       clear: 'Effacer recherche',
@@ -526,10 +542,9 @@ describe('<lr-log-viewer>', () => {
     expect(textMatchesQuery('', compileLogMatcher('x', false))).to.equal(false);
     expect(textMatchesQuery(`${'a'.repeat(5000)}needle`, compileLogMatcher('needle', false))).to.equal(false);
 
-    // Long line truncation & missing placeholder interpolation.
+    // Long line truncation.
     const longLine = `${'x'.repeat(5000)}needle`;
     expect(findTextMatches(longLine, compileLogMatcher('x', false)).length).to.equal(64);
-    expect(resolveLogViewerText(undefined, 'logViewerLimit', { shown: 5 })).to.include('{total}');
 
     // Non-array level normalization & undefined/BigInt/Date/wide/accessor/deep field extraction + JSONL.
     expect(normalizeLogLevels('not-an-array')).to.deep.equal([]);

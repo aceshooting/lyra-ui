@@ -41,14 +41,14 @@ sibling's file for the shared prose. Either way it costs a few hundred tokens in
 whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
-- **Form controls & inputs** — 44 tags in `components/forms/`
-- **Data display, dashboards & flow canvas** — 43 tags in `components/data/`
+- **Form controls & inputs** — 47 tags in `components/forms/`
+- **Data display, dashboards & flow canvas** — 45 tags in `components/data/`
 - **Layout, navigation & structure** — 42 tags in `components/layout/`
-- **Overlays, status & feedback** — 24 tags in `components/overlays/`
+- **Overlays, status & feedback** — 25 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
 - **Media, files & maps** — 26 tags in `components/media/`
 - **Charts** — 14 tags in `components/charts/`
-- **Document & file viewers** — 25 tags in `components/viewers/`
+- **Document & file viewers** — 26 tags in `components/viewers/`
 - **Conversation & chat UI** — 35 tags in `components/conversation/`
 - **Agent tooling, tool calls & evaluation** — 46 tags in `components/agent-tools/`
 - **Retrieval, knowledge graph & grounding** — 31 tags in `components/retrieval/`
@@ -195,7 +195,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 337
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 344
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -19058,6 +19058,451 @@ submit button emits `lr-search`.
 ></lr-search-query-input>
 ```
 
+## `lr-key-value-input`
+
+A form-associated editable key-value pair editor for environment variables, HTTP headers, MCP configuration, and structured metadata records — the editable counterpart to `<lr-env-list>`.
+
+The control extends `FormAssociated` (`ElementInternals`) so it participates directly in native `<form>` submission, validation, reset, and session restoration. Enabled rows with non-empty keys are serialized synchronously into `value` as either a JSON object (`value-format="json"`, default) or `.env` lines (`value-format="env"`).
+
+Pasting multi-line `KEY=VALUE` text (with `#` comments, optional `export ` prefixes, single quotes, and escaped double quotes) into an empty key input parses and inserts rows cleanly up to `max-entries`, announcing the added row count through the shared light-DOM polite announcement sink.
+
+Inputs use native first-strong text direction when populated and inherit host direction otherwise; explicit host `dir="ltr"` or `dir="rtl"` takes precedence. Below `30rem` container inline size, each row stacks vertically so 320px viewports stay overflow-free. Under a coarse pointer, key and value inputs floor their font size at `--lr-form-control-touch-font-size-min` (default `16px`).
+
+### TypeScript contracts
+
+`type LyraKeyValueValueFormat = 'json' | 'env'`
+
+`LyraKeyValueEntry {
+  readonly id?: string;
+  readonly key: string;
+  readonly value: string;
+  readonly enabled?: boolean;
+  readonly secret?: boolean;
+  readonly description?: string;
+  readonly readonly?: boolean;
+}`
+
+`LyraKeyValueChangeDetail {
+  readonly entries: readonly LyraKeyValueEntry[];
+  readonly value: string;
+}`
+
+`LyraKeyValueEntryEventDetail {
+  readonly entry: LyraKeyValueEntry;
+  readonly index: number;
+  readonly entries: readonly LyraKeyValueEntry[];
+  readonly value: string;
+}`
+
+`LyraKeyValueInputEventMap {
+  'lr-input': CustomEvent<LyraKeyValueChangeDetail>;
+  'lr-change': CustomEvent<LyraKeyValueChangeDetail>;
+  'lr-entry-add': CustomEvent<LyraKeyValueEntryEventDetail>;
+  'lr-entry-remove': CustomEvent<LyraKeyValueEntryEventDetail>;
+  'lr-invalid': CustomEvent<null>;
+  input: InputEvent;
+  change: Event;
+  focus: FocusEvent;
+  blur: FocusEvent;
+}`
+
+### Properties & attributes
+
+- `entries: readonly LyraKeyValueEntry[]` — Detached, frozen snapshot of all editable rows (including disabled, secret, readonly, and draft rows). Reassign a new array to replace rows.
+- `value: string` — Live serialized string of enabled non-empty-key entries synchronized synchronously with `ElementInternals` and `FormData`. Assigning a JSON object, JSON entry array, or `.env` string repopulates `entries`.
+- `defaultValue: string` (attribute `value`, reflected) — Reset default for `form.reset()`.
+- `valueFormat: 'json' | 'env' = 'json'` (attribute `value-format`, reflected) — Serialization format for `value`. Invalid values normalize to `'json'`.
+- `allowDuplicates: boolean = false` (attribute `allow-duplicates`, reflected) — When `false`, duplicate non-empty keys among enabled rows render a localized inline `row-error` and raise `badInput` validity.
+- `allowDisable: boolean = false` (attribute `allow-disable`, reflected) — Renders per-row enable checkboxes; disabled rows remain visible but are omitted from `value` and duplicate/pattern checks.
+- `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
+- `allowReorder: boolean = false` (attribute `allow-reorder`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering.
+- `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
+- `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
+- `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
+- `keyPattern?: string` (attribute `key-pattern`) — Full-string ECMA-262 regular expression validated against each enabled entry's key, raising `patternMismatch` on failure.
+- `name: string` (reflected) — Form submission field name (`null` removes it).
+- `required: boolean` (reflected) — Requires at least one enabled non-empty-key entry (`valueMissing` otherwise) and paints the shared required marker on `form-control-label`.
+- `disabled: boolean` (reflected) — Disables all interactive controls and excludes the control from submission and validation; ancestor `<fieldset disabled>` cascades synchronously.
+- `readonly: boolean = false` (reflected) — Prevents user mutations while keeping inputs focusable and submitted with the form; secret rows remain revealable when `allow-secret` is set.
+- `customError: string | null` (attribute `custom-error`, reflected) — Consumer-supplied custom validity message set via `setCustomValidity()`.
+- `label: string = ''` — Visible label text.
+- `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — Visually hides the label while preserving its accessibility role.
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — Places the label above or in an inline-start column.
+- `hint: string = ''` — Supporting hint text.
+- `errorText: string = ''` (attribute `error-text`) — External validation error message.
+- `withLabel: boolean = false` (attribute `with-label`) — SSR hint reserving the label row before slot content is observed.
+- `withHint: boolean = false` (attribute `with-hint`) — SSR hint reserving the hint row before slot content is observed.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — Explicit accessible name forwarded to the group container.
+- `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` (reflected) — Visual size tier (also accepts `small`, `medium`, `large`).
+- `appearance: 'outlined' | 'filled-outlined' | 'filled' | 'plain' | 'accent' = 'outlined'` (reflected) — Surface fill/border treatment.
+
+### Methods & form lifecycle
+
+- `focus(options?)` / `blur()` / `click()` — Forward focus/blur/click to the first available internal control; `focus()` and `click()` are synchronous no-ops under own or same-task `<fieldset disabled>` disablement.
+- `checkValidity()` / `reportValidity()` / `setCustomValidity(message)` / `resetValidity()` / `getForm()` / `setFormValue(next)` — Standard `FormAssociated` validation and form-owner methods.
+- `formResetCallback()` — Restores the initial default `value`/entries, resets interaction and secret-reveal state, and preserves any `setCustomValidity()` message.
+- `static get validators()` — Returns the intrinsic validator catalog for `required`, `disabled`, `readonly`, `value`, `allow-duplicates`, `key-pattern`, and `max-entries`.
+
+### Slots
+
+- `label` — Custom label content.
+- `hint` — Supporting hint content.
+- `error` — Validation error content.
+- `error-text` — Alias for the `error` slot.
+
+### Events
+
+- `lr-input` — Fired on every user edit, toggle, add, remove, reorder, or `.env` paste. Frozen `detail: { entries, value }`.
+- `lr-change` — Fired when an edit commits or a row action mutates the list. Frozen `detail: { entries, value }`.
+- `lr-entry-add` — Fired when a row is added via the Add button or `.env` paste. Frozen `detail: { entry, index, entries, value }`.
+- `lr-entry-remove` — Fired when a row is removed. Frozen `detail: { entry, index, entries, value }`.
+- `lr-invalid` — Cancelable; fired when validity fails. Calling `preventDefault()` also cancels the native `invalid` event and suppresses the browser validation bubble.
+- `input` — Native `InputEvent` emitted when entries change through user interaction.
+- `change` — Native `Event` emitted on commit or row mutation.
+- `focus` — Native `FocusEvent` relayed once when focus enters the control from outside.
+- `blur` — Native `FocusEvent` relayed once when focus leaves the control.
+
+### CSS parts
+
+- `form-control` — Outer wrapper around label, container, error, and hint.
+- `form-control-label` — Visible label element.
+- `base` — Bordered group container holding `rows` and `footer`.
+- `rows` — List container for all rows.
+- `row` — Individual key-value row (`data-disabled`, `data-invalid`, `data-readonly`).
+- `enable-checkbox` — Per-row enable checkbox (`allow-disable`).
+- `key-input` — Native key text input.
+- `value-input` — Native value text or password input.
+- `row-actions` — Action buttons container at the inline-end of a row.
+- `secret-button` — Per-row mask/reveal toggle button (`allow-secret`).
+- `move-up-button` — Per-row move-up button (`allow-reorder`).
+- `move-down-button` — Per-row move-down button (`allow-reorder`).
+- `remove-button` — Per-row remove button.
+- `description` — Per-row description note.
+- `row-error` — Per-row inline validation error.
+- `footer` — Bottom bar inside `base`.
+- `add-button` — Button that appends a new entry row.
+- `limit` — Quiet note shown when `max-entries` is reached.
+- `hint` — Supporting hint text.
+- `error` — Validation error text.
+
+### CSS custom properties & states
+
+- `--lr-key-value-input-fill` (default: `var(--lr-color-surface)`)
+- `--lr-key-value-input-border-color` (default: `var(--lr-color-border)`)
+- `--lr-key-value-input-radius` (default: `var(--lr-form-control-radius)`)
+- `--lr-key-value-input-padding` (default: `var(--lr-space-s)`)
+- `--lr-key-value-input-gap` (default: `var(--lr-space-xs)`)
+- `--lr-key-value-input-row-gap` (default: `var(--lr-space-xs)`)
+- `--lr-key-value-input-field-fill` (default: `var(--lr-color-surface)`)
+- `--lr-key-value-input-field-border-color` (default: `var(--lr-color-border)`)
+- `--lr-key-value-input-field-radius` (default: `var(--lr-form-control-radius)`)
+- `--lr-key-value-input-font-family` (default: `var(--lr-font-mono)`)
+- `--lr-key-value-input-font-size` (default: `var(--lr-form-control-font-size)`)
+- `--lr-key-value-input-placeholder-color` (default: `var(--lr-color-text-quiet)`)
+- `--lr-key-value-input-hover-border-color` (default: `var(--lr-color-brand)`)
+- `--lr-key-value-input-focus-border-color` (default: `var(--lr-color-brand)`)
+- `--lr-key-value-input-invalid-border-color` (default: `var(--lr-color-danger)`)
+- Shared form-control & icon-button hooks: `--lr-form-control-height`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`, `--lr-form-control-invalid-border-color`, `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-touch-font-size-min`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
+- Custom states: `:state(disabled)`, `:state(blank)`, `:state(readonly)`, `:state(required)`, `:state(optional)`, `:state(valid)`, `:state(invalid)`, `:state(user-valid)`, `:state(user-invalid)`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-key-value-input.js';
+</script>
+
+<lr-key-value-input
+  name="env"
+  label="Environment variables"
+  value-format="env"
+  allow-disable
+  allow-secret
+  allow-reorder
+  key-pattern="[A-Z][A-Z0-9_]*"
+></lr-key-value-input>
+```
+
+## `lr-transfer-list`
+
+Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ items (RBAC roles, table columns, permissions, catalog items) between Available and Selected panes. Features built-in fixed-height windowed rendering for panes with more than 100 items, per-pane search filtering, select-all/none checkboxes, Shift+Click range selection, keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`/`Space`/`Enter`, plus `Alt+ArrowUp`/`Alt+ArrowDown` when `allow-reorder` is enabled), multi-entry `FormData` submission, RTL directional mirroring, and narrow-container vertical stacking.
+
+### Attributes & properties
+
+- `items: readonly LyraTransferItem[]` — full assignable item catalog (`{ value, label, description?, group?, disabled? }`). Detached and frozen on write. Default `[]`.
+- `value: readonly string[]` — selected item values in order; submits one `FormData` entry per value under `name`. Reflected `value` attribute (comma-separated) sets `defaultValue`. Default `[]`.
+- `defaultValue: readonly string[]` — reset default restored by `formResetCallback()`. Mirrors the comma-separated `value` content attribute. Default `[]`.
+- `searchable: boolean` — show per-pane search inputs for filtering available and selected lists. Default `false`.
+- `allow-reorder` / `allowReorder: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`.
+- `available-label` / `availableLabel: string` — custom heading for the available pane (defaults to localized `'Available'`). Default `''`.
+- `selected-label` / `selectedLabel: string` — custom heading for the selected pane (defaults to localized `'Selected'`). Default `''`.
+- `show-counts` / `showCounts: boolean` — show checked/total item counts inside each pane header. Default `true`.
+- `readonly: boolean` — prevent interactive transfers and reordering while keeping panes browsable and focusable. Default `false`.
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+
+### Methods
+
+`focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+
+### Slots
+
+- `label` — custom label content.
+- `hint` — custom hint content.
+- `error-text` (alias `error`) — custom validation error content.
+
+### Events
+
+- `lr-transfer` — fired when items move between panes with `{ direction, moved, value }`.
+- `lr-input`, `lr-change` — fired on user selection or reorder changes with `{ value }`.
+- `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
+- `lr-invalid` — cancelable event fired when constraint validation fails.
+- `focus`, `blur` — relayed when focus enters or leaves the control.
+
+### CSS parts
+
+`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox--checked`, `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
+
+### CSS custom properties
+
+`--lr-transfer-list-gap`, `--lr-transfer-list-radius`, `--lr-transfer-list-pane-bg`, `--lr-transfer-list-pane-border-color`, `--lr-transfer-list-header-bg`, `--lr-transfer-list-pane-height`, `--lr-transfer-list-item-selected-bg`, `--lr-transfer-list-item-selected-border-color`, `--lr-transfer-list-item-active-border-color`, `--lr-transfer-list-item-hover-bg`, `--lr-transfer-list-item-active-bg`, `--lr-transfer-list-action-bg`, `--lr-transfer-list-action-border-color`, `--lr-transfer-list-action-hover-bg`, `--lr-transfer-list-action-hover-border-color`, `--lr-transfer-list-action-active-bg`, `--lr-transfer-list-search-clear-hover-bg`, `--lr-form-control-height`, `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset`, `--lr-form-control-invalid-border-color`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-touch-font-size-min`.
+
+### Usage
+
+**TypeScript contracts:**
+
+`LyraTransferItem {
+  readonly value: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly group?: string;
+  readonly disabled?: boolean;
+}`
+
+`type LyraTransferDirection = 'to-selected' | 'to-available';`
+
+`LyraTransferValueDetail {
+  readonly value: readonly string[];
+}`
+
+`LyraTransferEventDetail {
+  readonly direction: LyraTransferDirection;
+  readonly moved: readonly string[];
+  readonly value: readonly string[];
+}`
+
+`LyraTransferListEventMap {
+  'lr-input': CustomEvent<LyraTransferValueDetail>;
+  'lr-change': CustomEvent<LyraTransferValueDetail>;
+  'lr-transfer': CustomEvent<LyraTransferEventDetail>;
+  'lr-invalid': CustomEvent<null>;
+  input: InputEvent;
+  change: Event;
+  focus: FocusEvent;
+  blur: FocusEvent;
+}`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-transfer-list.js';
+
+  const picker = document.querySelector('lr-transfer-list');
+  picker.items = [
+    { value: 'viewer', label: 'Viewer', group: 'Core' },
+    { value: 'editor', label: 'Editor', group: 'Core' },
+    { value: 'admin', label: 'Administrator', group: 'Admin' },
+  ];
+  picker.value = ['viewer'];
+</script>
+
+<lr-transfer-list
+  name="roles"
+  label="Assigned roles"
+  available-label="Available roles"
+  selected-label="Assigned roles"
+  searchable
+  allow-reorder
+  required
+></lr-transfer-list>
+```
+
+## `lr-editable`
+
+A form-associated inline display-to-edit text primitive for renaming titles, headings, labels, and
+cells without heavy form chrome. At rest it displays an interactive preview (`[part="preview"]`);
+activating it swaps in a native `<input type="text">` (or `<textarea>` when `multiline` is set)
+bound with Lit's `live()` directive. Pressing `Escape` cancels the edit, restores the prior value
+and dirty state, and returns focus to `[part="preview"]`.
+
+Removing `label`, `hint`, `error-text`, `placeholder`, or `autocapitalize` safely omits the
+corresponding text without throwing. Under a coarse pointer, the editing surface respects
+`--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables it). Explicit host
+`dir="ltr"` or `dir="rtl"` takes precedence over value-based direction on the internal editor.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-editable.js';
+</script>
+
+<lr-editable
+  name="title"
+  label="Project title"
+  value="Quarterly roadmap"
+  placeholder="Enter a title…"
+  show-controls
+></lr-editable>
+```
+
+### TypeScript Contracts
+
+`type LyraEditableActivationMode = 'click' | 'dblclick' | 'focus'`
+
+`type LyraEditableSubmitMode = 'both' | 'enter' | 'blur' | 'none'`
+
+`LyraEditableValueDetail {
+  readonly value: string;
+}`
+
+`LyraEditableCommitDetail {
+  readonly value: string;
+  readonly previousValue: string;
+}`
+
+`LyraEditableEventMap {
+  'lr-edit-start': CustomEvent<LyraEditableValueDetail>;
+  'lr-input': CustomEvent<LyraEditableValueDetail>;
+  'lr-change': CustomEvent<LyraEditableValueDetail>;
+  'lr-submit': CustomEvent<LyraEditableCommitDetail>;
+  'lr-cancel': CustomEvent<LyraEditableCommitDetail>;
+  'lr-invalid': CustomEvent<null>;
+  input: InputEvent;
+  change: Event;
+  focus: FocusEvent;
+  blur: FocusEvent;
+}`
+
+### Properties
+
+| Property | Attribute | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `value` | `string` | `''` | Live text value submitted with the owning `<form>`. |
+| `defaultValue` | `value` | `string` | `''` | Reset default restored by `form.reset()`. |
+| `name` | `name` | `string` | `''` | Form field name reflected synchronously for `FormData`. |
+| `placeholder` | `placeholder` | `string` | `''` | Placeholder text shown in preview when `value` is empty and forwarded to the editor. |
+| `editing` | `editing` | `boolean` | `false` | Whether the editing `<input>` or `<textarea>` is currently active. Reflected. |
+| `activationMode` | `activation-mode` | `LyraEditableActivationMode` | `'click'` | How pointer or focus interaction enters edit mode (`'click'`, `'dblclick'`, or `'focus'`). Invalid values normalize to `'click'`. Reflected. |
+| `submitMode` | `submit-mode` | `LyraEditableSubmitMode` | `'both'` | Which interaction commits edits (`'both'`, `'enter'`, `'blur'`, or `'none'`). Invalid values normalize to `'both'`. Reflected. |
+| `multiline` | `multiline` | `boolean` | `false` | Renders `<textarea>` while editing, preserves line breaks in preview, and commits via `Ctrl+Enter`/`Cmd+Enter`. Reflected. |
+| `rows` | `rows` | `number` | `3` | Visible rows for the multiline `<textarea>` editor (clamped to `1`–`100`; blank attributes keep `3`). |
+| `selectOnFocus` | `select-on-focus` | `boolean` | `true` | Selects the entire text on entering edit mode. Set `select-on-focus="false"` to place the caret at the end instead. Reflected. |
+| `showControls` | `show-controls` | `boolean` | `false` | Renders inline edit, submit, and cancel icon buttons (`[part="controls"]`). Reflected. |
+| `disabled` | `disabled` | `boolean` | `false` | Disables interaction and bars constraint validation. Reflected synchronously. |
+| `readonly` | `readonly` | `boolean` | `false` | Prevents entering edit mode and suspends constraint validation while keeping preview focusable and form-submittable. Reflected. |
+| `required` | `required` | `boolean` | `false` | Participates in native constraint validation (`valueMissing`). Reflected synchronously. |
+| `label` | `label` | `string` | `''` | Visible label text rendered above the control. |
+| `hint` | `hint` | `string` | `''` | Supporting hint text below the control. |
+| `errorText` | `error-text` | `string` | `''` | Error text below the control. |
+| `customError` | `custom-error` | `string \| null` | `null` | Reflected consumer-supplied validation message set via `setCustomValidity()`. |
+| `accessibleLabel` | `aria-label` | `string \| null` | `null` | Explicit host `aria-label` forwarded to the active preview or editor control. |
+| `spellcheck` | `spellcheck` | `boolean` | `true` | Forwarded to the internal editor's `spellcheck` attribute. |
+| `autocapitalize` | `autocapitalize` | `string` | `''` | Forwarded to the internal editor's `autocapitalize` attribute; empty omits it. |
+| `autocorrect` | `autocorrect` | read: `boolean`; write: `boolean \| string` | `true` | Native editing-assistance state forwarded as `autocorrect="on"\|"off"` when explicitly configured. |
+| `wrap` | `wrap` | `'soft' \| 'hard' \| 'off'` | `'soft'` | Native `<textarea>` wrapping behavior when `multiline` is set. |
+| `form` | `form` | `HTMLFormElement \| null` | `null` | Browser-resolved owning form (or external form id/element on write). |
+
+Also inherits the read-only `FormAssociated` getters `effectiveDisabled`, `labels`, `validity`,
+`validationMessage`, and `willValidate`, plus `static validators`.
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `edit()` | `edit(): boolean` | Enters edit mode if enabled and not readonly, capturing the pre-edit value for Escape rollback and focusing the editor. |
+| `submit()` | `submit(): boolean` | Commits the current draft if editing and exits to preview. |
+| `cancel()` | `cancel(): boolean` | Discards the current draft, restores the pre-edit value and dirty state, and exits to preview. |
+| `select()` | `select(): void` | Selects all text in the active internal `<input>` or `<textarea>` while editing. |
+| `focus(options?)` | `focus(options?: FocusOptions): void` | Focuses the active internal editor or preview trigger when not disabled. |
+| `blur()` | `blur(): void` | Blurs the active shadow control. |
+| `click()` | `click(): void` | Forwards `click()` to the active internal editor or preview trigger when not disabled. |
+| `setFormValue(value)` | `setFormValue(next: string): void` | Updates `value` and the submitted form value synchronously. |
+| `getForm()` | `getForm(): HTMLFormElement \| null` | Returns the browser-resolved owning `<form>`. |
+| `setCustomValidity(message)` | `setCustomValidity(message: string): void` | Sets or clears a consumer-supplied validation message (survives `form.reset()`). |
+| `resetValidity()` | `resetValidity(): void` | Clears custom validity and recomputes intrinsic constraints. |
+| `checkValidity()` | `checkValidity(): boolean` | Checks native constraint validity through `ElementInternals`. |
+| `reportValidity()` | `reportValidity(): boolean` | Checks and reports native constraint validity, marking the control interacted. |
+
+### Events
+
+| Event | Detail | Cancelable | Description |
+| --- | --- | --- | --- |
+| `lr-edit-start` | `LyraEditableValueDetail` (`{ readonly value: string }`) | No | Fired when entering edit mode. |
+| `lr-input` | `LyraEditableValueDetail` (`{ readonly value: string }`) | No | Fired on every user edit while in edit mode. |
+| `lr-change` | `LyraEditableValueDetail` (`{ readonly value: string }`) | No | Fired when a committed edit changes the value from its pre-edit value. |
+| `lr-submit` | `LyraEditableCommitDetail` (`{ readonly value: string; readonly previousValue: string }`) | No | Fired whenever an active edit commits. |
+| `lr-cancel` | `LyraEditableCommitDetail` (`{ readonly value: string; readonly previousValue: string }`) | No | Fired whenever an active edit is cancelled. |
+| `lr-invalid` | `null` | Yes | Fired when a validity check fails; `preventDefault()` suppresses the native validation bubble. |
+| `input` | none (`InputEvent`) | No | Native-style composed event relayed on user edits. |
+| `change` | none (`Event`) | No | Native-style composed event dispatched when a committed edit changes the value. |
+| `focus` | none (`FocusEvent`) | No | Re-dispatched when the active preview or editor receives focus. |
+| `blur` | none (`FocusEvent`) | No | Re-dispatched when focus leaves the control entirely. |
+
+### Slots
+
+| Slot | Description |
+| --- | --- |
+| `label` | Custom label content. |
+| `hint` | Custom hint content. |
+| `error` | Custom error content. |
+| `preview` | Custom display content shown inside `[part="preview-text"]` when not editing. |
+| `edit-icon` | Custom icon for `[part="edit-button"]`. |
+| `submit-icon` | Custom icon for `[part="submit-button"]`. |
+| `cancel-icon` | Custom icon for `[part="cancel-button"]`. |
+
+### CSS Parts
+
+| Part | Description |
+| --- | --- |
+| `form-control` | Outer wrapper around label, editable control, error, and hint. |
+| `form-control-label` | The `<label>` element carrying the required marker when `required`. |
+| `label` | Wrapper around visible label text and the `label` slot. |
+| `base` | Main inline container wrapping the preview or editor and optional action controls. |
+| `preview` | Interactive display trigger (`<button>` when editable, `role="textbox"` when `readonly`). |
+| `preview-text` | Text container inside `preview` holding the live value, placeholder, or `preview` slot. |
+| `input` | The native `<input type="text">` rendered while `editing` and `!multiline`. |
+| `textarea` | The native `<textarea>` rendered while `editing` and `multiline`. |
+| `controls` | Container around inline edit, submit, and cancel icon buttons when `show-controls` is set. |
+| `edit-button` | Icon button that enters edit mode when `show-controls` is set and `!editing && !readonly`. |
+| `submit-button` | Icon button that commits the draft when `show-controls` is set and `editing`. |
+| `cancel-button` | Icon button that cancels the draft when `show-controls` is set and `editing`. |
+| `hint` | Supporting hint message below the control. |
+| `error` | Error message below the control. |
+
+### CSS Custom States
+
+- `:state(editing)` — Matches while edit mode is active.
+- `:state(blank)` — Matches while `value` is empty.
+- `:state(disabled)` — Matches while effectively disabled (own `disabled` or ancestor `<fieldset disabled>`).
+- `:state(required)` / `:state(optional)` — Reflects `required`.
+- `:state(valid)` / `:state(invalid)` — Live validity (never matches while disabled or readonly).
+- `:state(user-valid)` / `:state(user-invalid)` — Validity after user interaction or `reportValidity()`.
+
+### Themeable Custom Properties
+
+- `--lr-editable-padding` (default `var(--lr-space-xs) var(--lr-space-s)`) — Padding of the preview and editing surfaces.
+- `--lr-editable-radius` (default `var(--lr-radius)`) — Corner radius of the preview and editing surfaces.
+- `--lr-editable-preview-bg` (default `transparent`) — Resting background of the preview trigger.
+- `--lr-editable-preview-hover-bg` (default `var(--lr-color-surface-raised)`) — Hover background of the preview trigger.
+- `--lr-editable-preview-border-color` (default `transparent`) — Resting border color of the preview trigger.
+- `--lr-editable-input-bg` (default `var(--lr-color-surface)`) — Background of the editing input or textarea.
+- `--lr-editable-input-border-color` (default `var(--lr-color-border)`) — Resting border color of the editing input or textarea.
+- `--lr-editable-focus-border-color` (default `var(--lr-color-brand)`) — Border color of the editing input or textarea while hovered or focused.
+- `--lr-editable-placeholder-color` (default `var(--lr-color-text-quiet)`) — Color of placeholder text in preview and edit modes.
+- `--lr-editable-font-family` (default `inherit`) — Font family of the preview and editing text surfaces.
+- `--lr-form-control-label-gap`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform` — Shared label typography and spacing hooks.
+- `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset` — Shared required-field marker hooks.
+- `--lr-form-control-invalid-border-color` — Resting border while matching `:state(user-invalid)`.
+- `--lr-form-control-focus-shadow` — Additive focus halo while focused.
+- `--lr-form-control-transition` — Opt-in border/halo transition on the editor.
+- `--lr-form-control-touch-font-size-min` — Touch font-size floor under coarse pointers.
+- `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius` — Inline action button hooks when `show-controls` is enabled.
+
 # Data display, dashboards & flow canvas (`components/data/`)
 
 ## `lr-sparkline`
@@ -28342,6 +28787,260 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
   ]);
 </script>
 ```
+
+## `lr-waterfall-chart`
+
+Peer-free inline SVG waterfall bridge chart for financial variance, budget attribution, and
+cumulative feature-contribution (SHAP) breakdowns. Sequential `delta` bars float from the previous
+running total and connect via dashed bridge lines into baseline-anchored `subtotal` and `total`
+bars, handling all-positive, all-negative, zero-crossing, and zero-delta values cleanly.
+
+Positive, negative, subtotal, neutral, and total bars pair semantic colors with distinct SVG
+`<pattern>` hatch/dot encodings so differences remain legible for colorblind readers and under
+`@media (forced-colors: active)`. Every bar participates in RTL-aware roving-tabindex keyboard
+navigation, updates the live inspection readout, and mirrors into an accessible `Step` / `Delta` /
+`Running Total` table that screen readers can always inspect and sighted users can reveal via the
+`show-table` toggle.
+
+`steps` is an owned collection: each assignment is detached into a frozen snapshot bounded to
+10,000 source entries; up to 200 valid steps render, with a localized `limit` notice when truncated
+or when the admission bound is exceeded.
+
+**Properties:**
+
+- `steps: readonly LyraWaterfallStep[] = []` (property only) — ordered steps forming the waterfall
+  bridge. Malformed entries or missing/blank labels are skipped without breaking valid neighbors.
+- `orientation: LyraWaterfallOrientation = 'vertical'` (attribute `orientation`, reflected) —
+  `'vertical'` (columns along the inline axis) or `'horizontal'` (rows stacked top-to-bottom).
+  Invalid values normalize to `'vertical'`.
+- `showConnectors: boolean = true` (attribute `show-connectors`, reflected) — draws dashed bridge
+  connectors from each bar's ending total to the next bar. Pass `show-connectors="false"` to hide.
+- `showValues: boolean = true` (attribute `show-values`, reflected) — renders formatted value labels
+  beside each bar. Pass `show-values="false"` to hide.
+- `showTable: boolean = false` (attribute `show-table`, reflected) — toggles visual presentation of
+  the accessible `Step` / `Delta` / `Running Total` data table below the chart.
+- `formatValue?: (value: number, step?: LyraWaterfallStep) => string` (property only) — custom value
+  formatter. Unset, throwing, or nullish results fall back to `Intl.NumberFormat(effectiveLocale)`
+  with explicit signs (`+`/`-`) for non-zero deltas.
+- `selectedId?: string` (attribute `selected-id`) — identifier of the currently selected step.
+- `label?: string` (attribute `label`) — accessible chart name. A host `aria-label` takes precedence.
+- `emptyLabel?: string` (attribute `empty-label`) — custom empty-state message when `steps` has no
+  valid entries. Defaults to the localized `noData` copy.
+
+`type LyraWaterfallStepKind = 'delta' | 'subtotal' | 'total'`
+
+`type LyraWaterfallOrientation = 'vertical' | 'horizontal'`
+
+`LyraWaterfallStep {
+  readonly id?: string;
+  readonly label: string;
+  readonly value: number;
+  readonly kind?: LyraWaterfallStepKind;
+  readonly color?: string;
+  readonly note?: string;
+}`
+
+`LyraWaterfallStepEventDetail {
+  readonly id: string;
+  readonly index: number;
+  readonly step: LyraWaterfallStep;
+  readonly kind: LyraWaterfallStepKind;
+  readonly start: number;
+  readonly end: number;
+  readonly delta: number;
+  readonly runningTotal: number;
+}`
+
+`LyraWaterfallHoverEventDetail {
+  readonly id: string | null;
+  readonly index: number | null;
+  readonly step: LyraWaterfallStep | null;
+  readonly kind: LyraWaterfallStepKind | null;
+  readonly start: number | null;
+  readonly end: number | null;
+  readonly delta: number | null;
+  readonly runningTotal: number | null;
+}`
+
+`LyraWaterfallChartEventMap {
+  'lr-step-select': CustomEvent<LyraWaterfallStepEventDetail>;
+  'lr-step-hover': CustomEvent<LyraWaterfallHoverEventDetail>;
+}`
+
+**Events:**
+
+- `lr-step-select` (`CustomEvent<LyraWaterfallStepEventDetail>`) — fired when a bar is clicked or
+  activated with `Enter` or `Space`. Detail payloads are detached and frozen.
+- `lr-step-hover` (`CustomEvent<LyraWaterfallHoverEventDetail>`) — fired when pointer hover or
+  keyboard focus moves onto a bar, and with all-`null` fields when inspection clears.
+
+**Slots:** none.
+
+**CSS parts:** `base`, `header`, `legend`, `legend-item`, `legend-swatch`, `legend-label`,
+`table-toggle`, `plot-frame`, `plot`, `axis`, `baseline`, `connector`, `bar`, `bar-selected`,
+`bar-label`, `bar-value`, `readout`, `table-wrap`, `table`, `empty`, `limit`
+
+**Themeable custom properties:** `--lr-waterfall-positive-color` (default `var(--lr-color-success)`),
+`--lr-waterfall-negative-color` (default `var(--lr-color-danger)`), `--lr-waterfall-total-color`
+(default `var(--lr-color-brand)`), `--lr-waterfall-neutral-color` (default `var(--lr-color-neutral)`),
+`--lr-waterfall-connector-color` (default `var(--lr-color-border-strong)`), `--lr-waterfall-height`
+(default `auto`).
+
+**Optional peer deps:** none.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-waterfall-chart.js';
+</script>
+
+<lr-waterfall-chart id="arr-bridge" label="Quarterly ARR bridge"></lr-waterfall-chart>
+
+<script type="module">
+  const chart = document.querySelector('#arr-bridge');
+  chart.steps = [
+    { id: 'open', label: 'Opening ARR', value: 1200, kind: 'total' },
+    { id: 'new', label: 'New logos', value: 420 },
+    { id: 'churn', label: 'Churn', value: -165 },
+    { id: 'close', label: 'Ending ARR', value: 1455, kind: 'total' },
+  ];
+</script>
+```
+
+**Known gotchas:**
+
+- **`subtotal` and `total` bars anchor at zero (`start = 0`).** If a `subtotal` or `total` step
+  supplies a finite `value`, the bar rises or drops to that value and resets the running total
+  there; if `value` is omitted or non-finite, it automatically uses the current running total.
+- **Explicit signs on deltas.** The default `Intl.NumberFormat` uses `signDisplay: 'exceptZero'`
+  for `delta` steps (so positive deltas display `+420`, negative deltas `-165`, and zero `0`) and
+  unsigned formatting for `subtotal`/`total` bars and running totals.
+- **Keyboard navigation follows reading direction.** `ArrowRight`/`ArrowDown` move forward in LTR,
+  while `ArrowLeft`/`ArrowDown` move forward in RTL; `Home`/`End` jump to the first/last bar,
+  `Enter`/`Space` select the focused bar, and `Escape` clears active hover/focus inspection.
+- **Zero-value deltas stay visible and focusable.** A `delta` of `0` draws a 2px hairline bar at the
+  running total so keyboard users and pointer users can still inspect and select it.
+- **Accessible table is always available to assistive technology.** When `show-table` is false, the
+  `<table>` stays in the DOM visually hidden so screen readers can browse exact numbers; toggling
+  `show-table` reveals it visually with horizontal scroll containment for 320px viewports.
+
+## `lr-flame-graph`
+
+A peer-free interactive Canvas 2D and accessible overlay flame graph for CPU/latency profiling
+and recursive AI agent token, cost, or latency breakdowns. Supports bottom-up `'flame'` and
+top-down `'icicle'` orientations, `'differential'` regression coloring against `baselineValue`,
+case-insensitive `search` highlighting with a non-overlapping matched percentage readout,
+click/keyboard zoom-in with ancestor breadcrumbs and a Reset zoom control, and an interactive
+accessible summary table (`showTable`).
+
+| Property | Attribute | Purpose |
+| --- | --- | --- |
+| `data` | — | Hierarchical `LyraFlameNode` root. Reassign to update. |
+| `mode` | `mode` | Display orientation: `'flame'` (default, root at bottom) or `'icicle'` (root at top). Reflected. |
+| `unit` | `unit` | Unit label appended to formatted values. Defaults to `'ms'`. |
+| `search` | `search` | Case-insensitive query matching frame `name`, `category`, or `detail`, highlighting matches and showing non-overlapping matched share. Defaults to `''`. |
+| `differential` | `differential` | Colors frames by regression or improvement relative to `baselineValue`. Defaults to `false`. Reflected. |
+| `focusedId` | `focused-id` | Zoomed root frame ID. Unset shows the full root tree. |
+| `showTable` | `show-table` | Displays the accessible summary table of top visible frames. Defaults to `false`. Reflected. |
+| `label` | `label` | Accessible flame graph name. A host `aria-label` takes precedence. Defaults to `''`. |
+| `paintStats` | — | Readonly statistics from the latest canvas paint (`drawnFrames`, `culledFrames`, `cssWidth`, `cssHeight`, `dpr`), or `null` before first paint. |
+
+**Methods:** `resetZoom()` — clears `focusedId` back to the root frame and dispatches
+`lr-frame-zoom` with `{ id: null, frame: null }` when zoomed in.
+
+Canvas drawing resolves live `--lr-*` design tokens through `getComputedStyle` on a DPR-aware
+2D surface and prunes entire subtrees whose rendered width is below `0.75px`, keeping 10,000+
+frame profiles responsive at 60fps. Pointer hover and click hit-test each depth row in O(log N)
+time via binary search. Under `forced-colors: active`, frames switch to system colors (`Canvas`,
+`CanvasText`, `Highlight`, `HighlightText`) with distinct hatch and dot patterns for differential
+regressions and improvements.
+
+**Keyboard navigation:** Focus the canvas (`tabindex="0"`). In `'flame'` mode, `ArrowUp` enters
+children and `ArrowDown` returns to the parent; in `'icicle'` mode, `ArrowDown` enters children
+and `ArrowUp` returns to the parent. `ArrowLeft` and `ArrowRight` move across visible frames at
+the same depth (swapping under `dir="rtl"`), `Home` and `End` jump to the start or end of the
+current depth row, `Enter` or `Space` selects and zooms into the active frame, and `Escape`
+resets zoom. Navigation and zoom changes announce through the shared light-DOM live region.
+
+**Events:** All events bubble, are composed, and carry frozen detail payloads:
+- `lr-frame-select` — detail `LyraFlameFrameDetail` when a frame is clicked, activated via keyboard, or chosen in the summary table.
+- `lr-frame-zoom` — detail `LyraFlameZoomDetail` (`{ id, frame }`, or `{ id: null, frame: null }` on reset) when zoom changes.
+- `lr-frame-hover` — detail `LyraFlameHoverDetail` (`{ frame }`, or `{ frame: null }` on pointer leave) when the hovered frame changes.
+
+**Slots:** `empty` — custom empty-state content shown when `data` is unset or has no positive frames.
+
+**CSS custom properties:** `--lr-flame-graph-bg`, `--lr-flame-graph-padding`,
+`--lr-flame-graph-frame-border`, `--lr-flame-graph-focus-ring-color`,
+`--lr-flame-graph-hover-ring-color`, `--lr-flame-graph-match-color`,
+`--lr-flame-graph-regression-color`, `--lr-flame-graph-improvement-color`,
+`--lr-flame-graph-neutral-color`, `--lr-flame-graph-tooltip-bg`, `--lr-flame-graph-tooltip-color`.
+
+**CSS parts:** `base`, `toolbar`, `breadcrumb`, `breadcrumb-item`, `breadcrumb-item-current`,
+`controls`, `match-summary`, `reset-button`, `table-toggle`, `limit`, `notice`, `stage`,
+`canvas`, `tooltip`, `details`, `table-wrap`, `table`, `table-row-button`, `table-limit`, `empty`.
+
+```html
+<lr-flame-graph id="profile" label="Agent trace" unit="ms" differential></lr-flame-graph>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-flame-graph.js';
+
+  const graph = document.querySelector('#profile');
+  graph.data = {
+    id: 'root',
+    name: 'agentRun',
+    value: 420,
+    baselineValue: 350,
+    children: [
+      { id: 'plan', name: 'planSteps', value: 120, baselineValue: 130, category: 'llm' },
+      { id: 'tools', name: 'executeTools', value: 280, baselineValue: 200, category: 'tool' },
+    ],
+  };
+</script>
+```
+
+- **`components-data-flame-graph-flame-graph-contracts`** — Hierarchical node, mode, and event contracts for `<lr-flame-graph>`.
+  Import `@aceshooting/lyra-ui/components/lr-flame-graph.js`.
+  `LyraFlameGraphMode = 'flame' | 'icicle'`
+  `LyraFlameNode {
+    readonly id?: string;
+    readonly name: string;
+    readonly value: number;
+    readonly selfValue?: number;
+    readonly baselineValue?: number;
+    readonly category?: string;
+    readonly detail?: string;
+    readonly children?: readonly LyraFlameNode[];
+  }`
+  `LyraFlameFrameDetail {
+    readonly id: string;
+    readonly name: string;
+    readonly value: number;
+    readonly selfValue: number;
+    readonly depth: number;
+    readonly share: number;
+    readonly baselineValue?: number;
+    readonly delta?: number;
+    readonly category?: string;
+    readonly detail?: string;
+  }`
+  `LyraFlameZoomDetail {
+    readonly id: string | null;
+    readonly frame: LyraFlameFrameDetail | null;
+  }`
+  `LyraFlameHoverDetail {
+    readonly frame: LyraFlameFrameDetail | null;
+  }`
+  `LyraFlameGraphEventMap {
+    'lr-frame-select': CustomEvent<LyraFlameFrameDetail>;
+    'lr-frame-zoom': CustomEvent<LyraFlameZoomDetail>;
+    'lr-frame-hover': CustomEvent<LyraFlameHoverDetail>;
+  }`
+  `LyraFlamePaintStats {
+    readonly drawnFrames: number;
+    readonly culledFrames: number;
+    readonly cssWidth: number;
+    readonly cssHeight: number;
+    readonly dpr: number;
+  }`
 
 # Layout, navigation & structure (`components/layout/`)
 
@@ -40433,6 +41132,88 @@ inbox.addEventListener('lr-notification-read-request', ({ detail: { ids } }) => 
   const readIds = new Set(ids);
   inbox.items = inbox.items.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
 });
+```
+
+## `lr-action-bar`
+
+A floating or sticky multi-selection contextual bulk-action toolbar (`"N selected"`, primary
+slotted actions, optional trailing controls, and clear selection / `Escape` dismissal) designed to
+pair with `lr-data-grid`, `lr-table`, and `lr-document-library`.
+
+Positioning is pure CSS (`position: fixed` by default, or `position: sticky` when `sticky` is set)
+with logical inline margins and safe-area inset support. Inside its `role="toolbar"` surface,
+slotted controls in the default, `count`, and `end` slots share an RTL-aware roving tabindex group
+(`ArrowLeft`/`ArrowRight`, `Home`/`End`) with the built-in clear button, while editable fields and
+nested composite widgets (menus, listboxes) keep their own keyboard handling.
+
+When `open` and `escapeClears` are both `true`, the bar registers on the shared nonmodal overlay
+stack via `activateOverlay()` so pressing `Escape` when topmost requests clearing selection without
+dismissing underneath a dialog or menu opened above it. Selection count updates and clear actions
+are announced politely through the shared light-DOM `AnnouncementSinkController` without announcing
+on initial mount.
+
+**Properties:**
+
+- `open: boolean = false` (reflected) — Whether the action bar is visible and active.
+- `count: number = 0` — Selected item count formatted in the active locale for the default summary and polite announcements. Blank, negative, or non-finite values normalize to `0`.
+- `placement: ActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
+- `sticky: boolean = false` (reflected) — Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport.
+- `escapeClears: boolean = true` (attribute `escape-clears`, reflected) — Whether pressing `Escape` while open requests clearing selection via `activateOverlay()`. Set `escape-clears="false"` to disable; removing the attribute restores `true`.
+- `label?: string` — Accessible name for the `role="toolbar"`. Omitting it (or blank/whitespace text) falls back to the localized `actionBarLabel` message (`"Selection actions"`).
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — Overrides the toolbar's accessible name; wins over `label` and the localized default.
+
+**Methods:**
+
+- `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear` event with `{ reason: 'programmatic' }`. Returns `true` when the clear proceeds and `false` when already closed or prevented.
+- `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).
+
+**TypeScript contracts:**
+
+`ActionBarPlacement = 'bottom' | 'top'`
+
+`ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'`
+
+`LyraActionBarClearDetail {
+  readonly reason: ActionBarClearReason;
+}`
+
+`LyraActionBarEventMap {
+  'lr-clear': CustomEvent<LyraActionBarClearDetail>;
+  'lr-show': CustomEvent<null>;
+  'lr-hide': CustomEvent<null>;
+}`
+
+**Slots:**
+
+- default — Primary bulk-action controls participating in the toolbar's roving-focus group.
+- `count` — Optional custom selection summary replacing the default localized `"{count} selected"` readout.
+- `end` — Optional trailing controls rendered before the clear button inside the toolbar's roving-focus group.
+
+**Events:**
+
+- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open and `escapeClears` is enabled (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
+- `lr-show` (`CustomEvent<null>`) — Fired after `open` transitions from `false` to `true` after initial mount.
+- `lr-hide` (`CustomEvent<null>`) — Fired after `open` transitions from `true` to `false` after initial mount.
+
+**CSS parts:** `toolbar`, `count`, `actions`, `end`, `clear-button`, `clear-icon`.
+
+**CSS custom properties:** `--lr-action-bar-offset`, `--lr-action-bar-inset-inline`, `--lr-action-bar-padding`, `--lr-action-bar-gap`, `--lr-action-bar-max-inline-size`, `--lr-action-bar-z-index`, `--lr-action-bar-clear-hover-bg`, `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`, `--lr-overlay-shadow-anchored`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-action-bar.js';
+  import '@aceshooting/lyra-ui/components/lr-button.js';
+
+  const bar = document.querySelector('lr-action-bar');
+  bar.addEventListener('lr-clear', (event) => {
+    console.log('Cleared via', event.detail.reason);
+  });
+</script>
+
+<lr-action-bar open count="3" label="Row actions">
+  <lr-button size="s" variant="neutral" appearance="outlined">Archive</lr-button>
+  <lr-button size="s" variant="danger" appearance="filled">Delete</lr-button>
+</lr-action-bar>
 ```
 
 # Utilities, formatting & observers (`components/utility/`)
@@ -60324,6 +61105,138 @@ display limits below do not trigger this event.
 ### Display limits
 
 Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.
+
+## `lr-diagram-viewer`
+
+Sanitized diagram viewer for Mermaid-style flowcharts and sequence diagrams with live light/dark/accent token sync, pan/zoom toolbar, source toggle, clipboard copy, SVG export, and pluggable renderers.
+
+Built-in peer-free SVG renderers handle `flowchart`/`graph` (`[rect]`, `(round)`, `{diamond}`, `-->`, `---`, `-.->`, `==>`, `-->|label|`) and `sequenceDiagram` (`participant`, `actor`, `->>`, `-->>`, `->`, `-->`, self-messages) with zero external diagram peers installed. Custom renderers registered through `registerDiagramRenderer()` — or an optional `mermaid`-compatible peer adapted with `createMermaidDiagramRenderer()` — can handle full Mermaid syntax or custom diagram formats.
+
+All rendered SVG output passes unconditionally through the optional `dompurify` peer (`USE_PROFILES: { svg: true, svgFilters: true }` with `script`, `foreignObject`, `iframe`, `object`, `embed`, `style`, event handlers, and `href`/`xlink:href` stripped) followed by a passive-SVG post-pass and structural element/depth ceilings before insertion into shadow DOM. If `dompurify` is unavailable, syntax is invalid, or a renderer throws, the viewer fails closed with a localized error banner, an assertive screen-reader announcement through the shared document-level live sink, and a raw source fallback.
+
+**Properties and attributes:**
+
+- `code: string = ''` (attribute `code`) — Diagram source text. When empty, the viewer reads a light-DOM `<script type="text/plain">` element or fallback text from the default slot.
+- `format: LyraDiagramFormat = 'auto'` (attribute `format`, reflected) — `'auto' | 'mermaid' | 'flowchart' | 'sequence'`. Unsupported attribute values normalize to `'auto'`.
+- `zoom: number = 1` (attribute `zoom`) — Current zoom multiplier, clamped to `0.25..4`. Blank attributes restore `1`.
+- `showSource: boolean = false` (attribute `show-source`, reflected) — Switches between the rendered SVG canvas and the raw monospace source view.
+- `showToolbar: boolean = true` (attribute `show-toolbar`, reflected) — Shows the zoom, source-toggle, and copy toolbar. Set `show-toolbar="false"` in markup to hide it.
+- `label?: string` (attribute `label`) — Accessible label for the diagram region. A host `aria-label` attribute takes precedence.
+
+**Methods:**
+
+- `getSanitizedSvg(): string | null` — Returns the current sanitized SVG markup string, or `null` when empty, loading, or failed.
+- `zoomIn(): void` — Increases `zoom` by `0.25` up to `4` and emits `lr-zoom-change`.
+- `zoomOut(): void` — Decreases `zoom` by `0.25` down to `0.25` and emits `lr-zoom-change`.
+- `resetZoom(): void` — Resets `zoom` to `1` (`100%`), returns the viewport scroll position to the origin (respecting reduced motion), and emits `lr-zoom-change`.
+- `toggleSource(): void` — Toggles `showSource`.
+- `copySource(): Promise<LyraClipboardWriteOutcome | undefined>` — Copies the active diagram source to the owner window's clipboard and reports the outcome via `lr-copy` / `lr-error` + `lr-copy-error`.
+
+**Events:**
+
+- `lr-load` — `CustomEvent<{ readonly format: LyraDiagramResolvedFormat }>`. Fired after a diagram renders and sanitizes cleanly.
+- `lr-render-error` — `CustomEvent<{ readonly error: unknown }>`. Fired when parsing, rendering, or sanitization fails.
+- `lr-zoom-change` — `CustomEvent<{ readonly zoom: number }>`. Fired when zoom changes via controls, Ctrl/Meta+wheel, keyboard (`+`/`=`/`-`/`_`/`0`), or zoom methods.
+- `lr-copy` — `CustomEvent<LyraClipboardWriteSuccess>`. Fired when copying diagram source succeeds (`{ ok: true, text }`).
+- `lr-error` — `CustomEvent<null>`. Generic notification when copying diagram source fails.
+- `lr-copy-error` — `CustomEvent<LyraClipboardWriteFailure>`. Fired when copying diagram source fails (`{ ok: false, text, reason, error }`).
+
+**Slots:**
+
+- default — Fallback diagram source text or `<script type="text/plain">` element used when `code` is empty.
+
+**CSS parts:**
+
+- `base` — The outer bordered viewer container.
+- `toolbar` — The diagram controls toolbar (`role="toolbar"` with roving arrow-key navigation, mirroring horizontal arrows under RTL).
+- `zoom-out` — Zoom-out icon button.
+- `zoom-reset` — Reset-to-100% zoom button showing the localized current percentage.
+- `zoom-in` — Zoom-in icon button.
+- `source-toggle` — Toggle button switching between rendered SVG and raw source code (`aria-pressed`).
+- `copy-button` — Copy-source button with confirmation feedback.
+- `viewport` — The scrollable diagram canvas viewport (supports pointer-drag panning when overflowing, Ctrl/Meta+wheel zoom, and `+`/`-`/`0` keyboard zoom).
+- `svg` — The transformed container holding the sanitized SVG output.
+- `source` — The raw monospace source code block (shown when `show-source` is active or as error fallback).
+- `error` — Localized fail-closed error banner.
+- `empty` — Localized empty-state message when no diagram source is provided.
+- `spinner` — Visible localized loading indicator during asynchronous renders.
+
+**Themeable custom properties:**
+
+- `--lr-diagram-viewer-min-height` (default `var(--lr-size-10rem)`) — Minimum block size of `[part="viewport"]`.
+- `--lr-diagram-viewer-max-height` (default `none`) — Maximum block size of `[part="viewport"]`.
+- `--lr-diagram-viewer-action-hover-bg` (default `var(--lr-color-brand-quiet)`) — Hover background of toolbar actions.
+- `--lr-diagram-viewer-toggle-active-bg` (default `var(--lr-color-brand-quiet)`) — Pressed background of `[part="source-toggle"]`.
+- Shared icon-button hooks: `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
+
+**Optional peer dependencies:** `dompurify` (required for sanitization; fails closed when absent). For full Mermaid syntax beyond built-in flowcharts and sequence diagrams, pass your own `mermaid` module to `registerDiagramRenderer('mermaid', createMermaidDiagramRenderer(mermaid))`.
+
+**Exported TypeScript contracts:**
+
+`type LyraDiagramFormat = 'auto' | 'mermaid' | 'flowchart' | 'sequence'`
+
+`type LyraDiagramResolvedFormat = 'mermaid' | 'flowchart' | 'sequence'`
+
+`LyraDiagramTheme {
+  readonly mode: 'light' | 'dark';
+  readonly surface: string;
+  readonly surfaceRaised: string;
+  readonly text: string;
+  readonly textQuiet: string;
+  readonly border: string;
+  readonly brand: string;
+  readonly brandQuiet: string;
+  readonly onBrand: string;
+  readonly font: string;
+  readonly fontMono: string;
+}`
+
+`LyraDiagramRenderContext {
+  readonly format: LyraDiagramResolvedFormat;
+  readonly theme: LyraDiagramTheme;
+  readonly direction: 'ltr' | 'rtl';
+  readonly locale: string;
+  readonly signal?: AbortSignal;
+}`
+
+`type LyraDiagramRenderer = (code: string, context: LyraDiagramRenderContext) => string | Promise<string>`
+
+`LyraMermaidLike {
+  initialize?(config: Record<string, unknown>): void;
+  render(id: string, text: string): Promise<string | { svg: string }> | string | { svg: string };
+}`
+
+`LyraDiagramViewerEventMap {
+  'lr-load': CustomEvent<{ readonly format: LyraDiagramResolvedFormat }>;
+  'lr-render-error': CustomEvent<{ readonly error: unknown }>;
+  'lr-zoom-change': CustomEvent<{ readonly zoom: number }>;
+  'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
+  'lr-error': CustomEvent<null>;
+  'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
+}`
+
+`registerDiagramRenderer(format: LyraDiagramResolvedFormat, renderer: LyraDiagramRenderer): () => void`
+
+`unregisterDiagramRenderer(format: LyraDiagramResolvedFormat, renderer?: LyraDiagramRenderer): void`
+
+`getDiagramRenderer(format: LyraDiagramResolvedFormat): LyraDiagramRenderer | undefined`
+
+`createMermaidDiagramRenderer(mermaidModule: unknown): LyraDiagramRenderer`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-diagram-viewer.js';
+</script>
+
+<lr-diagram-viewer label="Deploy workflow">
+  <script type="text/plain">
+    flowchart TD
+      A[Build] --> B{Tests Pass?}
+      B -->|Yes| C(Deploy)
+      B -->|No| D[Alert Team]
+  </script>
+</lr-diagram-viewer>
+```
 
 # Conversation & chat UI (`components/conversation/`)
 

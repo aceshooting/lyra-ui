@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Aibhsiú',
   imageComparerLabel: 'Comparáid íomhánna',
   zoomableFrameLabel: 'Ábhar inzúmáilte',
-  zoomControls: 'Rialuithe zúmála',
   lightboxLabel: 'Amharcán íomhánna',
   lightboxImagePosition: 'Íomhá {index} as {total}',
   playWithContext: 'Seinn {name}',

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control ቁልፍ',
   kbdOptionWord: 'Option ቁልፍ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'የምርጫ እርምጃዎች',
+  actionBarSelectedCount: '{count} ተመርጧል',
+  actionBarClearSelection: 'ምርጫውን አጽዳ',
+  actionBarSelectionCleared: 'ምርጫው ተጠርጓል',
 };
 
 registerLyraLocale('am', strings);

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'چونڊ جا عمل',
+  actionBarSelectedCount: '{count} چونڊيل',
+  actionBarClearSelection: 'چونڊ صاف ڪريو',
+  actionBarSelectionCleared: 'چونڊ صاف ڪئي وئي',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

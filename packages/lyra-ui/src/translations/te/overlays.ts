@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'ఎంపిక చర్యలు',
+  actionBarSelectedCount: '{count} ఎంచుకున్నారు',
+  actionBarClearSelection: 'ఎంపికను తీసివేయండి',
+  actionBarSelectionCleared: 'ఎంపిక తీసివేయబడింది',
 };
 
 registerLyraLocale('te', strings);

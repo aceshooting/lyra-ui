@@ -1,0 +1,590 @@
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property, query } from 'lit/decorators.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { composedParentElement } from '../../../internal/active-element.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import {
+  blankNumberConverter,
+  literalSetConverter,
+  trueDefaultBooleanConverter,
+} from '../../../internal/converters.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  collectComposedFocusTargets,
+  isSemanticActionElement,
+  nearestExternalFocusTarget,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
+import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
+import { closeIcon } from '../../../internal/icons.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { finiteCount } from '../../../internal/numbers.js';
+import {
+  activateOverlay,
+  composedContains,
+  type OverlayHandle,
+} from '../../../internal/overlay-manager.js';
+import {
+  leaseTabIndex,
+  observeStopChanges,
+  RovingToolbarController,
+  type TabIndexLease,
+} from '../../../internal/roving-toolbar.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { styles } from './action-bar.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_actionBarClearSelection, LYRA_DEFAULT_actionBarLabel, LYRA_DEFAULT_actionBarSelectedCount, LYRA_DEFAULT_actionBarSelectionCleared } from '../../../internal/default-strings/overlays.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+
+/** Viewport or scroll-container edge the action bar anchors to. */
+export type ActionBarPlacement = 'bottom' | 'top';
+
+/** Cause of a selection-clear request emitted by `<lr-action-bar>`. */
+export type ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic';
+
+/** Detail payload emitted with the cancelable `lr-clear` event. */
+export interface LyraActionBarClearDetail {
+  readonly reason: ActionBarClearReason;
+}
+
+export interface LyraActionBarEventMap {
+  'lr-clear': CustomEvent<LyraActionBarClearDetail>;
+  'lr-show': CustomEvent<null>;
+  'lr-hide': CustomEvent<null>;
+}
+
+const ACTION_BAR_PLACEMENT = literalSetConverter<ActionBarPlacement>(
+  ['bottom', 'top'],
+  'bottom',
+);
+
+const COMPOSITE_ROLES = new Set([
+  'menu',
+  'menubar',
+  'listbox',
+  'tree',
+  'treegrid',
+  'grid',
+  'tablist',
+  'radiogroup',
+]);
+
+interface StopFocusRepair {
+  index: number;
+  repair: ComposedFocusRepairSnapshot;
+  stop: HTMLElement;
+}
+
+/** Whether `element` is or sits inside a composite widget (menu, listbox, etc.) that owns its own roving focus. */
+function insideComposite(element: Element, root: Element): boolean {
+  for (
+    let node: Element | null = element;
+    node && node !== root;
+    node = composedParentElement(node)
+  ) {
+    if (COMPOSITE_ROLES.has(node.getAttribute('role') ?? '')) return true;
+  }
+  return false;
+}
+
+/**
+ * `<lr-action-bar>` — a floating or sticky contextual bulk-action toolbar for multi-selection
+ * workflows (`"N selected"`, primary slotted actions, optional trailing controls, and clear
+ * selection / `Escape` dismissal), designed to pair with `<lr-data-grid>`, `<lr-table>`, and
+ * `<lr-document-library>`.
+ *
+ * The toolbar uses pure CSS `position: fixed` (default floating) or `position: sticky` (`sticky`)
+ * anchored to the bottom or top edge via `placement`. Inside its `role="toolbar"` surface,
+ * slotted actions, `end` controls, and the built-in clear button share one RTL-aware roving
+ * tabindex group (`ArrowLeft`/`ArrowRight`, `Home`/`End`), while text inputs and nested composite
+ * widgets (menus, listboxes) keep their own keys.
+ *
+ * When `open` and `escapeClears` are both true, the bar registers on the shared nonmodal overlay
+ * stack via `activateOverlay()` so pressing `Escape` when topmost requests clearing selection
+ * without conflicting with dialogs or menus opened above it. Selection count changes and clear
+ * operations are announced politely through `AnnouncementSinkController` in the light DOM.
+ *
+ * @customElement lr-action-bar
+ * @slot - Primary bulk-action controls participating in the toolbar's roving-focus group.
+ * @slot count - Optional custom selection summary replacing the default localized "{count} selected" readout.
+ * @slot end - Optional trailing controls rendered before the clear button inside the toolbar's roving-focus group.
+ * @event {CustomEvent<LyraActionBarClearDetail>} lr-clear - Cancelable request to clear selection;
+ *   detail is `{ reason: 'clear-button' | 'escape' | 'programmatic' }`. Call `preventDefault()`
+ *   to keep the bar open.
+ * @event {CustomEvent<null>} lr-show - Noncancelable notification emitted when `open` transitions
+ *   from `false` to `true` after initial mount.
+ * @event {CustomEvent<null>} lr-hide - Noncancelable notification emitted when `open` transitions
+ *   from `true` to `false` after initial mount.
+ * @csspart toolbar - The floating or sticky `role="toolbar"` container.
+ * @csspart count - The selection summary wrapper holding the `count` slot or default count text.
+ * @csspart actions - The flex-wrap wrapper around the default slot's bulk actions.
+ * @csspart end - The wrapper around the `end` slot (hidden while empty).
+ * @csspart clear-button - The clear-selection icon button, sized to `--lr-icon-button-size`.
+ * @csspart clear-icon - The decorative clear glyph wrapper inside `clear-button`.
+ * @cssprop [--lr-action-bar-offset=var(--lr-space-l)] - Block distance from the viewport edge
+ *   (floating) or scroll-container edge (sticky, default `var(--lr-space-m)`).
+ * @cssprop [--lr-action-bar-inset-inline=var(--lr-space-m)] - Minimum inline margin from viewport
+ *   or container edges (sticky default `var(--lr-space-s)`).
+ * @cssprop [--lr-action-bar-padding] - Internal padding of the `toolbar` part.
+ * @cssprop [--lr-action-bar-gap=var(--lr-space-s)] - Gap between sections and action controls.
+ * @cssprop [--lr-action-bar-max-inline-size=var(--lr-size-48rem)] - Maximum inline size of the
+ *   toolbar before wrapping (always clamped to 100% of available inline width).
+ * @cssprop [--lr-action-bar-z-index=var(--lr-layer-popover)] - Stacking layer of the host
+ *   (sticky default `var(--lr-layer-sticky)`).
+ * @cssprop --lr-action-bar-clear-hover-bg - Hover background of `clear-button`.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared floating-surface fill.
+ * @cssprop [--lr-overlay-border=var(--lr-color-border-subtle)] - Shared floating-surface edge color.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius.
+ * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation shadow of the toolbar.
+ * @cssprop --lr-icon-button-bg - Resting background of `clear-button`.
+ * @cssprop --lr-icon-button-hover-bg - Hover background of `clear-button`.
+ * @cssprop --lr-icon-button-active-bg - Pressed background of `clear-button`.
+ * @cssprop --lr-icon-button-border - Resting border of `clear-button`.
+ * @cssprop --lr-icon-button-hover-border - Hover border of `clear-button`.
+ * @cssprop --lr-icon-button-active-border - Pressed border of `clear-button`.
+ * @cssprop --lr-icon-button-color - Resting foreground color of `clear-button`.
+ * @cssprop --lr-icon-button-hover-color - Hover foreground color of `clear-button`.
+ * @cssprop --lr-icon-button-active-color - Pressed foreground color of `clear-button`.
+ * @cssprop --lr-icon-button-radius - Corner radius of `clear-button`.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    actionBarClearSelection: LYRA_DEFAULT_actionBarClearSelection,
+    actionBarLabel: LYRA_DEFAULT_actionBarLabel,
+    actionBarSelectedCount: LYRA_DEFAULT_actionBarSelectedCount,
+    actionBarSelectionCleared: LYRA_DEFAULT_actionBarSelectionCleared,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [LyraElement.styles, styles];
+
+  /** Whether the action bar is visible and active. Reflects to the `open` attribute. */
+  @property({ type: Boolean, reflect: true }) open = false;
+
+  /**
+   * Number of selected items displayed in the default count summary and announced on change.
+   * Non-finite and negative values normalize to `0`; blank attributes parse as `0`.
+   */
+  @property({ converter: blankNumberConverter(0) }) count = 0;
+
+  private _placement: ActionBarPlacement = 'bottom';
+
+  /**
+   * Edge of the viewport (floating) or scroll container (sticky) the action bar anchors to.
+   * Unsupported values normalize to `'bottom'`.
+   * @default 'bottom'
+   */
+  @property({ reflect: true, converter: ACTION_BAR_PLACEMENT })
+  get placement(): ActionBarPlacement {
+    return this._placement;
+  }
+  set placement(next: ActionBarPlacement) {
+    const normalized = ACTION_BAR_PLACEMENT.normalizeReflected(this, 'placement', next);
+    const previous = this._placement;
+    if (previous === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', previous);
+  }
+
+  /** Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport. */
+  @property({ type: Boolean, reflect: true }) sticky = false;
+
+  /**
+   * Whether pressing `Escape` while open requests clearing selection via `activateOverlay()`.
+   * Defaults to `true`; set `escape-clears="false"` to disable Escape dismissal.
+   */
+  @property({
+    attribute: 'escape-clears',
+    reflect: true,
+    converter: trueDefaultBooleanConverter,
+  })
+  escapeClears = true;
+
+  /**
+   * Accessible name for the toolbar. Omitting it (or setting blank/whitespace text) falls back to
+   * the localized `actionBarLabel` message. Host `aria-label` (`accessibleLabel`) always wins.
+   */
+  @property() label?: string;
+
+  /** Overrides the toolbar's accessible name; wins over `label` and the localized default. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
+
+  @query('[part="toolbar"]') private toolbar?: HTMLElement;
+
+  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[part="toolbar"][role="toolbar"]'),
+  );
+  private readonly rovingToolbar = new RovingToolbarController();
+
+  private overlay?: OverlayHandle;
+  private stopObserver?: MutationObserver;
+  private readonly managedStops = new Map<HTMLElement, TabIndexLease>();
+  private focusedStop?: StopFocusRepair;
+  private activeStopIndex = 0;
+  private lifecycleGeneration = 0;
+  private rovingGeneration = 0;
+  private wasOpen = false;
+  private lastAnnouncedCount?: number;
+
+  /** Programmatically requests clearing selection, emitting a cancelable `lr-clear` event. */
+  clear(): boolean {
+    return this.requestClear('programmatic');
+  }
+
+  /** Moves focus to the active toolbar stop (or queues until the first render completes). */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (!this.open) return;
+    const stops = this.toolbarStops();
+    const target = stops[this.activeStopIndex] ?? stops[0] ?? this.toolbar;
+    target?.focus(options);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.syncOverlay();
+      if (this.open) void this.syncRovingStops();
+    }
+  }
+
+  override disconnectedCallback(): void {
+    this.lifecycleGeneration += 1;
+    this.teardownRovingStops();
+    this.overlay?.suspend();
+    super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+    this.hostDescription.adopted();
+    this.lifecycleGeneration += 1;
+    this.teardownRovingStops();
+    this.deactivateOverlay(false);
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.wasOpen = this.open;
+    if (this.open) this.lastAnnouncedCount = this.safeCount;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has('open') && !this.open && this.wasOpen) {
+      const repair = captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
+      this.deactivateOverlay(true);
+      if (repair) applyComposedFocusRepair(repair);
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const openChanged = this.open !== this.wasOpen;
+    if (changed.has('open') || changed.has('escapeClears')) {
+      this.syncOverlay();
+    }
+    if (this.open) {
+      if (changed.has('open')) void this.syncRovingStops();
+    } else if (changed.has('open')) {
+      this.teardownRovingStops();
+    }
+
+    if (openChanged) {
+      this.wasOpen = this.open;
+      if (this.open) {
+        this.emit('lr-show', null);
+        const count = this.safeCount;
+        this.lastAnnouncedCount = count;
+        if (count > 0) this.announcements.announcePolite(this.formatCountSummary(count));
+      } else {
+        this.lastAnnouncedCount = undefined;
+        this.emit('lr-hide', null);
+      }
+      return;
+    }
+
+    if (this.open && changed.has('count')) {
+      const count = this.safeCount;
+      if (count !== this.lastAnnouncedCount) {
+        const previous = this.lastAnnouncedCount;
+        this.lastAnnouncedCount = count;
+        if (count > 0) {
+          this.announcements.announcePolite(this.formatCountSummary(count));
+        } else if (previous !== undefined && previous > 0) {
+          this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
+        }
+      }
+    }
+  }
+
+  private get safeCount(): number {
+    return finiteCount(this.count, 0);
+  }
+
+  private formatCountSummary(count: number): string {
+    return this.localize('actionBarSelectedCount', undefined, {
+      count: this.formatLocaleNumber(count),
+    });
+  }
+
+  private syncOverlay(): void {
+    if (!this.isConnected || !this.open || !this.escapeClears) {
+      this.deactivateOverlay(false);
+      return;
+    }
+    if (this.overlay?.isActive()) {
+      this.overlay.resume();
+      return;
+    }
+    this.overlay = activateOverlay({
+      host: this,
+      panel: () => this.renderRoot.querySelector<HTMLElement>('[part="toolbar"]'),
+      modal: false,
+      trapFocus: false,
+      onEscape: () => {
+        this.requestClear('escape');
+      },
+    });
+  }
+
+  private deactivateOverlay(restoreFocus: boolean): void {
+    const active = this.overlay;
+    if (!active) return;
+    this.overlay = undefined;
+    active.deactivate({ restoreFocus });
+  }
+
+  private requestClear(reason: ActionBarClearReason): boolean {
+    if (!this.open || !this.isConnected) return false;
+    const event = this.emit('lr-clear', Object.freeze({ reason }), { cancelable: true });
+    if (event.defaultPrevented || !this.isConnected) return false;
+    this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
+    this.lastAnnouncedCount = 0;
+    this.open = false;
+    return true;
+  }
+
+  private readonly onClearClick = (): void => {
+    this.requestClear('clear-button');
+  };
+
+  private readonly onSlotChange = (): void => {
+    if (!this.open) return;
+    void this.syncRovingStops();
+  };
+
+  private toolbarStops(): HTMLElement[] {
+    const toolbar = this.toolbar;
+    if (!toolbar) return [];
+    return collectComposedFocusTargets(toolbar, {
+      mode: 'programmatic',
+      includeRoot: false,
+    }).elements.filter(
+      (element) =>
+        (Boolean(isSemanticActionElement(element)) || this.hasAuthoredTabIndex(element)) &&
+        !insideComposite(element, toolbar),
+    );
+  }
+
+  private slottedElements(): Element[] {
+    const elements: Element[] = [];
+    for (const slot of this.renderRoot.querySelectorAll<HTMLSlotElement>('slot')) {
+      elements.push(...slot.assignedElements({ flatten: true }));
+    }
+    return elements;
+  }
+
+  private hasAuthoredTabIndex(element: HTMLElement): boolean {
+    const lease = this.managedStops.get(element);
+    return lease ? lease.hasAuthored(element) : element.hasAttribute('tabindex');
+  }
+
+  private writeStopTabIndex(element: HTMLElement, tabIndex: 0 | -1): void {
+    let lease = this.managedStops.get(element);
+    if (!lease) {
+      lease = leaseTabIndex();
+      this.managedStops.set(element, lease);
+    }
+    lease.set(element, tabIndex);
+  }
+
+  private teardownRovingStops(): void {
+    this.rovingGeneration += 1;
+    this.focusedStop = undefined;
+    this.stopObserver?.disconnect();
+    this.stopObserver = undefined;
+    for (const lease of this.managedStops.values()) lease.release();
+    this.managedStops.clear();
+  }
+
+  private setRovingStops(toolbar: HTMLElement, stops: HTMLElement[], index: number): void {
+    this.stopObserver?.disconnect();
+    const nextStops = new Set(stops);
+    for (const [previous, lease] of [...this.managedStops]) {
+      if (!nextStops.has(previous)) {
+        lease.release();
+        this.managedStops.delete(previous);
+      }
+    }
+    this.activeStopIndex = Math.min(Math.max(0, index), Math.max(0, stops.length - 1));
+    stops.forEach((stop, stopIndex) => {
+      this.writeStopTabIndex(stop, stopIndex === this.activeStopIndex ? 0 : -1);
+    });
+    this.observeStopMutations(toolbar, stops);
+  }
+
+  private observeStopMutations(toolbar: HTMLElement, stops: HTMLElement[]): void {
+    this.stopObserver?.disconnect();
+    const Observer = this.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer) {
+      this.stopObserver = undefined;
+      return;
+    }
+    const observer = new Observer(this.onStopMutations);
+    const roots = new Set<Node>([toolbar, ...this.slottedElements()]);
+    for (const stop of stops) {
+      let current: Element | null = stop;
+      while (current && current !== this) {
+        const root = current.getRootNode();
+        if (root.nodeType === 11 && 'host' in root) roots.add(root);
+        current = composedParentElement(current);
+      }
+    }
+    const options = observeStopChanges();
+    for (const root of roots) observer.observe(root, options);
+    this.stopObserver = observer;
+  }
+
+  private readonly onStopMutations = (): void => {
+    void this.syncRovingStops();
+  };
+
+  private async syncRovingStops(): Promise<void> {
+    const generation = this.lifecycleGeneration;
+    const owner = this.ownerDocument.defaultView;
+    const request = ++this.rovingGeneration;
+    if (!owner || !this.isConnected || !this.open) return;
+    const slotted = this.slottedElements();
+    await Promise.allSettled(
+      slotted.map(
+        async (el) => (el as Element & { updateComplete?: Promise<unknown> }).updateComplete,
+      ),
+    );
+    await Promise.resolve();
+    const toolbar = this.toolbar;
+    if (
+      request !== this.rovingGeneration ||
+      generation !== this.lifecycleGeneration ||
+      !this.isConnected ||
+      this.ownerDocument.defaultView !== owner ||
+      !this.open ||
+      !toolbar
+    ) {
+      return;
+    }
+    const stops = this.toolbarStops();
+    const focused = this.focusedStop;
+    const exactIndex = focused ? stops.indexOf(focused.stop) : -1;
+    const targetIndex =
+      exactIndex >= 0
+        ? exactIndex
+        : focused
+          ? Math.min(Math.max(0, focused.index), Math.max(0, stops.length - 1))
+          : Math.min(Math.max(0, this.activeStopIndex), Math.max(0, stops.length - 1));
+    this.setRovingStops(toolbar, stops, targetIndex);
+    const target = stops[targetIndex];
+    if (focused && target !== focused.stop) {
+      this.focusedStop = undefined;
+      applyComposedFocusRepair(focused.repair, target ?? toolbar);
+    }
+  }
+
+  private readonly onToolbarFocusIn = (event: FocusEvent): void => {
+    const toolbar = event.currentTarget as HTMLElement;
+    const stops = this.toolbarStops();
+    const path = event.composedPath();
+    const index = stops.findIndex((stop) => path.includes(stop));
+    if (index < 0) {
+      this.focusedStop = undefined;
+      return;
+    }
+    const stop = stops[index]!;
+    const repair = captureComposedFocusRepair(stop, toolbar);
+    this.focusedStop = repair ? { index, repair, stop } : undefined;
+    this.setRovingStops(toolbar, stops, index);
+  };
+
+  private readonly onToolbarFocusOut = (event: FocusEvent): void => {
+    const destination = event.relatedTarget;
+    if (
+      destination &&
+      (destination as Node).nodeType === 1 &&
+      !composedContains(this, destination as Element)
+    ) {
+      this.focusedStop = undefined;
+    }
+  };
+
+  private readonly onToolbarKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || isEditableKeyEventTarget(event)) return;
+    const toolbar = event.currentTarget as HTMLElement;
+    const stops = this.toolbarStops();
+    if (stops.length === 0) return;
+    const path = event.composedPath();
+    const originIndex = stops.findIndex((stop) => path.includes(stop));
+    if (originIndex < 0 && path[0] !== toolbar) return;
+    const currentIndex = originIndex >= 0 ? originIndex : this.activeStopIndex;
+    const next = this.rovingToolbar.move(event, stops.length, currentIndex, this.effectiveDirection);
+    if (next === null) return;
+    event.preventDefault();
+    this.focusedStop = undefined;
+    this.setRovingStops(toolbar, stops, next);
+    stops[next]!.focus();
+  };
+
+  override render(): TemplateResult | typeof nothing {
+    if (!this.open) return nothing;
+    const toolbarLabel = resolveAccessibleName(
+      this,
+      this.label,
+      this.localize('actionBarLabel'),
+    );
+    const clearLabel = this.localize('actionBarClearSelection');
+    const countSummary = this.formatCountSummary(this.safeCount);
+    return html`<div
+      part="toolbar"
+      role="toolbar"
+      tabindex="-1"
+      aria-label=${toolbarLabel ?? nothing}
+      @keydown=${this.onToolbarKeyDown}
+      @focusin=${this.onToolbarFocusIn}
+      @focusout=${this.onToolbarFocusOut}
+    ><div part="count"><slot name="count" @slotchange=${this.onSlotChange}>${countSummary}</slot></div><div part="actions"><slot @slotchange=${this.onSlotChange}></slot></div><div part="end" ?hidden=${!this.slotPresence.has('end')}><slot name="end" @slotchange=${this.onSlotChange}></slot></div><button
+      type="button"
+      part="clear-button"
+      aria-label=${clearLabel}
+      title=${clearLabel}
+      @click=${this.onClearClick}
+    ><span part="clear-icon" aria-hidden="true">${closeIcon()}</span></button></div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-action-bar': LyraActionBar;
+  }
+}

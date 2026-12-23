@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Няма съвпадения',
   viewerSearchActiveMatch: 'Съвпадение {current} от {total}',
   tableLoadFailed: 'Данните не можаха да се заредят',
+  zoomControls: 'Контроли за мащаба',
   zoomOut: 'Намали',
   zoomIn: 'Увеличи',
   scrollerLabel: 'Превъртаемо съдържание',

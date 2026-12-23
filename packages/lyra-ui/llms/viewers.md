@@ -30,3 +30,4 @@
 - [exported-typescript-contracts.md](./viewers/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-docx-editor.md](./viewers/lr-docx-editor.md) — `lr-docx-editor`
 - [lr-openapi-viewer.md](./viewers/lr-openapi-viewer.md) — `lr-openapi-viewer`
+- [lr-diagram-viewer.md](./viewers/lr-diagram-viewer.md) — `lr-diagram-viewer`

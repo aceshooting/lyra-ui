@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Đánh dấu',
   imageComparerLabel: 'So sánh hình ảnh',
   zoomableFrameLabel: 'Nội dung có thể thu phóng',
-  zoomControls: 'Điều khiển thu phóng',
   lightboxLabel: 'Trình xem hình ảnh',
   lightboxImagePosition: 'Hình ảnh {index} trên {total}',
   playWithContext: 'Phát {name}',

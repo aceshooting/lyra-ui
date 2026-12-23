@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ਉੱਪਰ ਘੁੰਮਾਓ',
   modelViewerRotateDown: 'ਹੇਠਾਂ ਘੁੰਮਾਓ',
   modelViewerViewport: 'ਇੰਟਰਐਕਟਿਵ ਮਾਡਲ',
+  diagramViewerLabel: 'ਡਾਇਗ੍ਰਾਮ ਦਰਸ਼ਕ',
+  diagramViewerEmpty: 'ਦਿਖਾਉਣ ਲਈ ਕੋਈ ਡਾਇਗ੍ਰਾਮ ਨਹੀਂ।',
+  diagramViewerShowSource: 'ਸਰੋਤ',
+  diagramViewerShowDiagram: 'ਡਾਇਗ੍ਰਾਮ',
+  diagramViewerRenderError: 'ਇਹ ਡਾਇਗ੍ਰਾਮ ਰੈਂਡਰ ਨਹੀਂ ਹੋ ਸਕਿਆ।',
+  diagramViewerSyntaxError: 'ਡਾਇਗ੍ਰਾਮ ਸਿੰਟੈਕਸ ਪਾਰਸ ਨਹੀਂ ਹੋ ਸਕਿਆ।',
+  diagramViewerTooLarge: 'ਇਹ ਡਾਇਗ੍ਰਾਮ ਰੈਂਡਰ ਕਰਨ ਲਈ ਬਹੁਤ ਵੱਡਾ ਹੈ।',
+  diagramViewerToolbarLabel: 'ਡਾਇਗ੍ਰਾਮ ਨਿਯੰਤਰਣ',
+  diagramViewerSourceLabel: 'ਡਾਇਗ੍ਰਾਮ ਸਰੋਤ',
 };
 
 registerLyraLocale('pa', strings);

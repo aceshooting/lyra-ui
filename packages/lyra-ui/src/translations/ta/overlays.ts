@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control விசை',
   kbdOptionWord: 'Option விசை',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'தேர்வு செயல்கள்',
+  actionBarSelectedCount: '{count} தேர்ந்தெடுக்கப்பட்டது',
+  actionBarClearSelection: 'தேர்வை அழி',
+  actionBarSelectionCleared: 'தேர்வு அழிக்கப்பட்டது',
 };
 
 registerLyraLocale('ta', strings);

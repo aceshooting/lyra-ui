@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'ရွေးချယ်မှု လုပ်ဆောင်ချက်များ',
+  actionBarSelectedCount: '{count} ခု ရွေးထားသည်',
+  actionBarClearSelection: 'ရွေးချယ်မှု ရှင်းလင်းရန်',
+  actionBarSelectionCleared: 'ရွေးချယ်မှု ရှင်းလင်းပြီးပါပြီ',
 };
 
 registerLyraLocale('my', strings);

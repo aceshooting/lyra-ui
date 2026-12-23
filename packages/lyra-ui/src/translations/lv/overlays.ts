@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Atlases darbības',
+  actionBarSelectedCount: 'Atlasīti: {count}',
+  actionBarClearSelection: 'Notīrīt atlasi',
+  actionBarSelectionCleared: 'Atlase notīrīta',
 };
 
 registerLyraLocale('lv', strings);

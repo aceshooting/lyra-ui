@@ -255,16 +255,9 @@ export const styles = css`
     position: fixed;
     box-shadow: var(--lr-search-query-input-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
     visibility: hidden;
-    opacity: 0;
-    transform: var(--_lr-motion-transform, translateY(var(--lr-size-neg-0-25rem)));
-    --_lr-search-query-popup-transition: var(--_lr-motion-transition, var(--lr-transition-fast));
-    transition: opacity var(--_lr-search-query-popup-transition),
-      transform var(--_lr-search-query-popup-transition);
   }
   [part='listbox'][data-positioned] {
     visibility: visible;
-    opacity: 1;
-    transform: none;
   }
   [part='option'] {
     box-sizing: border-box;

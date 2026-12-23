@@ -1,0 +1,736 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { nextFrame } from '../../../../test/frames.js';
+import type {
+  LyraFlameFrameDetail,
+  LyraFlameGraph,
+  LyraFlameHoverDetail,
+  LyraFlameNode,
+  LyraFlameZoomDetail,
+} from './flame-graph.class.js';
+import { FLAME_ROW_PITCH, buildFlameTree, buildFlameZoomView } from './flame-graph-model.js';
+import { paintFlameGraph } from './flame-graph-painter.js';
+import '../../lr-flame-graph.js';
+
+const PROFILE: LyraFlameNode = {
+  id: 'root',
+  name: 'handleRequest',
+  value: 100,
+  baselineValue: 100,
+  category: 'http',
+  detail: 'Gateway span',
+  children: [
+    {
+      id: 'auth',
+      name: 'verifyToken',
+      value: 30,
+      baselineValue: 50,
+      category: 'security',
+      children: [
+        { id: 'sig', name: 'verifySig', value: 20, baselineValue: 40, category: 'crypto' },
+      ],
+    },
+    {
+      id: 'query',
+      name: 'queryDatabase',
+      value: 60,
+      baselineValue: 30,
+      category: 'db',
+      detail: 'SQL read',
+      children: [
+        { id: 'plan', name: 'planSql', value: 20, baselineValue: 20, category: 'db' },
+        { id: 'scan', name: 'scanIndex', value: 35, baselineValue: 15, category: 'db' },
+      ],
+    },
+  ],
+};
+
+function makeLargeProfile(leafCount: number): LyraFlameNode {
+  const groups: LyraFlameNode[] = [];
+  const groupCount = 10;
+  const perGroup = Math.ceil(leafCount / groupCount);
+  let idx = 0;
+  for (let g = 0; g < groupCount; g += 1) {
+    const children: LyraFlameNode[] = [];
+    for (let i = 0; i < perGroup && idx < leafCount; i += 1, idx += 1) {
+      children.push({
+        id: `leaf-${idx}`,
+        name: `fn_${idx}`,
+        value: i === 0 ? 500 : 1,
+        category: i % 2 === 0 ? 'hot' : 'cold',
+      });
+    }
+    groups.push({
+      id: `group-${g}`,
+      name: `worker_${g}`,
+      value: 0,
+      children,
+    });
+  }
+  return {
+    id: 'big-root',
+    name: 'benchmarkRoot',
+    value: 0,
+    children: groups,
+  };
+}
+
+function readPoliteAnnouncements(): string[] {
+  const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
+  if (!sink) return [];
+  return Array.from(sink.children, (child) => child.textContent ?? '');
+}
+
+describe('<lr-flame-graph>', () => {
+  it('renders an accessible empty state with default copy and custom empty slot', async () => {
+    const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph></lr-flame-graph>`);
+    const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]');
+    expect(empty !== null).to.equal(true);
+    expect(empty!.textContent?.trim()).to.equal('No data');
+    expect(el.paintStats).to.equal(null);
+    await expect(el).to.be.accessible();
+
+    const slotted = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph><span slot="empty">Upload a trace</span></lr-flame-graph>
+    `);
+    const slot = slotted.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="empty"]');
+    expect(slot !== null).to.equal(true);
+    expect(slot!.assignedElements()[0]?.textContent?.trim()).to.equal('Upload a trace');
+    await expect(slotted).to.be.accessible();
+  });
+
+  it('paints frames onto a DPR-aware canvas in flame and icicle modes and stays accessible', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph label="CPU trace" unit="ms" .data=${PROFILE}></lr-flame-graph>
+    `);
+    await el.updateComplete;
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]');
+    expect(canvas !== null).to.equal(true);
+    expect(canvas!.width > 0).to.equal(true);
+    expect(canvas!.height > 0).to.equal(true);
+    expect(el.paintStats !== null).to.equal(true);
+    expect(el.paintStats!.drawnFrames).to.equal(6);
+    expect(el.paintStats!.culledFrames).to.equal(0);
+
+    const ctx = canvas!.getContext('2d');
+    const pixel = ctx!.getImageData(Math.floor(canvas!.width / 2), Math.floor(canvas!.height / 2), 1, 1).data;
+    expect(pixel[3]).to.equal(255);
+    await expect(el).to.be.accessible();
+
+    el.mode = 'icicle';
+    await el.updateComplete;
+    expect(el.getAttribute('mode')).to.equal('icicle');
+    expect(el.paintStats!.drawnFrames).to.equal(6);
+
+    // Invalid closed-set mode normalizes and repairs attribute reflection
+    el.setAttribute('mode', 'bogus');
+    await el.updateComplete;
+    expect(el.mode).to.equal('flame');
+    expect(el.getAttribute('mode')).to.equal('flame');
+  });
+
+  it('supports differential coloring, search match readout, and no-matches fallback', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph
+        label="Diff trace"
+        differential
+        search="db"
+        unit="ms"
+        .data=${PROFILE}
+      ></lr-flame-graph>
+    `);
+    await el.updateComplete;
+    expect(el.hasAttribute('differential')).to.equal(true);
+
+    const matchBadge = el.shadowRoot!.querySelector<HTMLElement>('[part="match-summary"]');
+    expect(matchBadge !== null).to.equal(true);
+    expect(matchBadge!.textContent?.trim()).to.include('60%');
+    expect(matchBadge!.textContent?.trim()).to.include('(3)');
+
+    el.search = 'does-not-match';
+    await el.updateComplete;
+    const noMatchBadge = el.shadowRoot!.querySelector<HTMLElement>('[part="match-summary"]');
+    expect(noMatchBadge!.textContent?.trim()).to.equal('No matches');
+    await expect(el).to.be.accessible();
+  });
+
+  it('handles pointer hover, click zoom-in, breadcrumbs, Reset zoom, and frozen events', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <div style="width: 600px">
+        <lr-flame-graph mode="icicle" label="Interactive trace" .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const graph = el.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+
+    const hovers: LyraFlameHoverDetail[] = [];
+    const selects: LyraFlameFrameDetail[] = [];
+    const zooms: LyraFlameZoomDetail[] = [];
+    graph.addEventListener('lr-frame-hover', (event) => hovers.push(event.detail));
+    graph.addEventListener('lr-frame-select', (event) => selects.push(event.detail));
+    graph.addEventListener('lr-frame-zoom', (event) => zooms.push(event.detail));
+
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+
+    // Hover over depth 1 queryDatabase (starts at 30%, ends at 90%)
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + rect.width * 0.6,
+        clientY: rect.top + FLAME_ROW_PITCH + 8,
+      }),
+    );
+    await graph.updateComplete;
+    expect(hovers.length).to.equal(1);
+    expect(hovers[0]!.frame?.id).to.equal('query');
+    expect(Object.isFrozen(hovers[0])).to.equal(true);
+    expect(Object.isFrozen(hovers[0]!.frame)).to.equal(true);
+
+    const tooltip = graph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]');
+    expect(tooltip !== null).to.equal(true);
+    expect(tooltip!.textContent).to.include('queryDatabase');
+
+    // Moving within the same frame does not emit duplicate hover events
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + rect.width * 0.62,
+        clientY: rect.top + FLAME_ROW_PITCH + 10,
+      }),
+    );
+    expect(hovers.length).to.equal(1);
+
+    // Click to select & zoom into queryDatabase
+    canvas.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        clientX: rect.left + rect.width * 0.6,
+        clientY: rect.top + FLAME_ROW_PITCH + 8,
+      }),
+    );
+    await graph.updateComplete;
+    expect(selects.length).to.equal(1);
+    expect(selects[0]!.id).to.equal('query');
+    expect(Object.isFrozen(selects[0])).to.equal(true);
+    expect(zooms.length).to.equal(1);
+    expect(zooms[0]!.id).to.equal('query');
+    expect(graph.focusedId).to.equal('query');
+
+    const crumbs = graph.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="breadcrumb-item"]');
+    expect(crumbs.length).to.equal(2);
+    expect(crumbs[0]!.textContent?.trim()).to.equal('handleRequest');
+    expect(crumbs[1]!.textContent?.trim()).to.equal('queryDatabase');
+    expect(crumbs[1]!.getAttribute('aria-current')).to.equal('location');
+
+    // Clicking the already-current breadcrumb is a no-op
+    crumbs[1]!.click();
+    await graph.updateComplete;
+    expect(zooms.length).to.equal(1);
+
+    // Clicking an ancestor row on canvas zooms back to root
+    canvas.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        clientX: rect.left + rect.width * 0.5,
+        clientY: rect.top + 8,
+      }),
+    );
+    await graph.updateComplete;
+    expect(zooms.length).to.equal(2);
+    expect(zooms[1]!.id).to.equal(null);
+    expect(graph.focusedId).to.equal(undefined);
+
+    // Zoom via focusedId property then middle breadcrumb, root breadcrumb, and Reset zoom button
+    graph.focusedId = 'scan';
+    await graph.updateComplete;
+    const midCrumb = graph.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="breadcrumb-item"]')[1]!;
+    midCrumb.click();
+    await graph.updateComplete;
+    expect(graph.focusedId).to.equal('query');
+
+    const rootCrumb = graph.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="breadcrumb-item"]')[0]!;
+    rootCrumb.click();
+    await graph.updateComplete;
+    expect(graph.focusedId).to.equal(undefined);
+
+    graph.focusedId = 'query';
+    await graph.updateComplete;
+    const resetBtn = graph.shadowRoot!.querySelector<HTMLButtonElement>('[part="reset-button"]')!;
+    expect(resetBtn !== null).to.equal(true);
+    resetBtn.click();
+    await graph.updateComplete;
+    expect(graph.focusedId).to.equal(undefined);
+    expect(zooms.at(-1)!.id).to.equal(null);
+
+    // Pointer leave clears hover
+    canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    await graph.updateComplete;
+    expect(hovers.at(-1)!.frame).to.equal(null);
+    // Second pointerleave is a no-op
+    const hoverCount = hovers.length;
+    canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    expect(hovers.length).to.equal(hoverCount);
+  });
+
+  it('supports keyboard tree navigation, RTL arrow reversal, Escape reset, and live announcements', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph label="Keyboard trace" differential .data=${PROFILE}></lr-flame-graph>
+    `);
+    await el.updateComplete;
+
+    // Silent on initial mount
+    const beforeFocusCount = readPoliteAnnouncements().length;
+
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    canvas.focus();
+    await el.updateComplete;
+    expect(readPoliteAnnouncements().length).to.be.greaterThan(beforeFocusCount);
+    expect(readPoliteAnnouncements().at(-1)).to.include('handleRequest');
+
+    // Flame mode: ArrowUp moves into first child (verifyToken), ArrowRight moves to queryDatabase
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(readPoliteAnnouncements().at(-1)).to.include('verifyToken');
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(readPoliteAnnouncements().at(-1)).to.include('queryDatabase');
+
+    // Enter zooms into queryDatabase
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.focusedId).to.equal('query');
+    expect(readPoliteAnnouncements().at(-1)).to.include('Zoomed into queryDatabase');
+
+    // Modified key is ignored
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ctrlKey: true, bubbles: true }));
+    expect(el.focusedId).to.equal('query');
+
+    // Escape resets zoom
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.focusedId).to.equal(undefined);
+    expect(readPoliteAnnouncements().at(-1)).to.include('Zoom reset');
+
+    // Escape when not zoomed does not throw or emit
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    // Unhandled key is ignored
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
+
+    canvas.blur();
+    await el.updateComplete;
+
+    // RTL arrow reversal: ArrowLeft moves from first sibling (verifyToken) to second (queryDatabase)
+    const rtlWrap = await fixture<HTMLDivElement>(html`
+      <div dir="rtl">
+        <lr-flame-graph label="RTL trace" .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const rtlGraph = rtlWrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await rtlGraph.updateComplete;
+    const rtlCanvas = rtlGraph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    rtlCanvas.focus();
+    rtlCanvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    await rtlGraph.updateComplete;
+    rtlCanvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    await rtlGraph.updateComplete;
+    expect(rtlGraph.shadowRoot!.querySelector('.details-name')?.textContent?.trim()).to.equal('queryDatabase');
+  });
+
+  it('toggles the accessible summary table and allows zooming from table rows', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph label="Table trace" differential .data=${PROFILE}></lr-flame-graph>
+    `);
+    await el.updateComplete;
+
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="table-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+    expect(el.shadowRoot!.querySelector('[part="table"]') === null).to.equal(true);
+
+    toggle.click();
+    await el.updateComplete;
+    expect(el.showTable).to.equal(true);
+    expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+    const rows = el.shadowRoot!.querySelectorAll('[part="table"] tbody tr');
+    expect(rows.length).to.equal(6);
+    await expect(el).to.be.accessible();
+
+    const rowButtons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="table-row-button"]');
+    rowButtons[1]!.click();
+    await el.updateComplete;
+    expect(el.focusedId).to.equal('query');
+  });
+
+  it('renders 10,000+ frames with sub-pixel culling (< 0.75px) smoothly and caps summary table rows', async () => {
+    const bigData = makeLargeProfile(10_500);
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 640px">
+        <lr-flame-graph label="Large trace" show-table .data=${bigData}></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    const start = performance.now();
+    await graph.updateComplete;
+    const elapsed = performance.now() - start;
+
+    expect(elapsed).to.be.lessThan(2000);
+    const stats = graph.paintStats!;
+    expect(stats !== null).to.equal(true);
+    expect(stats.culledFrames).to.be.greaterThan(9_000);
+    expect(stats.drawnFrames).to.be.lessThan(200);
+
+    const limitNote = graph.shadowRoot!.querySelector<HTMLElement>('[part="table-limit"]');
+    expect(limitNote !== null).to.equal(true);
+    expect(limitNote!.textContent).to.include('200');
+  });
+
+  it('handles removeAttribute on every string attribute and applies .strings localization overrides', async () => {
+    const el = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph
+        mode="icicle"
+        unit="tokens"
+        search="query"
+        focused-id="query"
+        label="Custom label"
+        show-table
+        .data=${PROFILE}
+      ></lr-flame-graph>
+    `);
+    await el.updateComplete;
+
+    for (const attr of ['mode', 'unit', 'search', 'focused-id', 'label'] as const) {
+      el.removeAttribute(attr);
+      await el.updateComplete;
+      await nextFrame();
+      expect(el.isConnected).to.equal(true);
+    }
+    expect(el.mode).to.equal('flame');
+    expect(el.unit).to.equal('ms');
+
+    // .strings overrides for both DEFAULT_STRINGS keys and component keys reach the DOM
+    el.focusedId = 'query';
+    el.search = 'nomatch';
+    el.strings = {
+      resetZoom: 'Custom Reset',
+      noMatches: 'Custom Zero',
+      chartTableName: 'Frame Name',
+      chartTableValue: 'Total Cost',
+      chartData: 'Frame Summary',
+      flameGraphHideTable: 'Close table',
+      flameGraphBreadcrumb: 'Call stack',
+    } as Record<string, string>;
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector('[part="reset-button"]')?.textContent?.trim()).to.equal('Custom Reset');
+    expect(el.shadowRoot!.querySelector('[part="match-summary"]')?.textContent?.trim()).to.equal('Custom Zero');
+    expect(el.shadowRoot!.querySelector('[part="table-toggle"]')?.textContent?.trim()).to.equal('Close table');
+    expect(el.shadowRoot!.querySelector('[part="breadcrumb"]')?.getAttribute('aria-label')).to.equal('Call stack');
+    expect(el.shadowRoot!.querySelector('[part="table"]')?.getAttribute('aria-label')).to.equal('Frame Summary');
+    const headers = Array.from(el.shadowRoot!.querySelectorAll('[part="table"] th'), (th) => th.textContent?.trim());
+    expect(headers).to.include('Frame Name');
+    expect(headers).to.include('Total Cost');
+
+    // Empty and invalid overrides
+    el.data = undefined;
+    el.strings = { noData: 'Custom Empty' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('Custom Empty');
+
+    el.data = { name: 'bad', value: -10 } as unknown as LyraFlameNode;
+    el.strings = { valueInvalid: 'Custom Invalid' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('Custom Invalid');
+  });
+
+  it('handles hostile inputs, forced-colors palette, dark theme, reduced motion, 320px layout, and reconnect', async () => {
+    // Forced-colors mode paint path (mock matchMedia for forced-colors: active)
+    const originalMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = ((query: string) => {
+      const result = originalMatchMedia(query);
+      if (query === '(forced-colors: active)') {
+        return {
+          matches: true,
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList;
+      }
+      return result;
+    }) as typeof window.matchMedia;
+
+    try {
+      const forced = await fixture<LyraFlameGraph>(html`
+        <lr-flame-graph
+          label="Forced colors trace"
+          differential
+          focused-id="query"
+          search="scan"
+          .data=${PROFILE}
+        ></lr-flame-graph>
+      `);
+      await forced.updateComplete;
+      expect(forced.paintStats!.drawnFrames).to.be.greaterThan(0);
+
+      forced.search = '';
+      await forced.updateComplete;
+      expect(forced.paintStats!.drawnFrames).to.be.greaterThan(0);
+
+      forced.differential = false;
+      await forced.updateComplete;
+      expect(forced.paintStats!.drawnFrames).to.be.greaterThan(0);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+
+    // Dark theme + reduced motion + 320px narrow container (zero horizontal overflow)
+    const narrow = await fixture<HTMLDivElement>(html`
+      <div style="width: 320px" data-lr-theme="dark">
+        <lr-flame-graph
+          data-lr-theme="dark"
+          data-lr-motion="reduce"
+          label="Narrow dark trace"
+          focused-id="scan"
+          search="db"
+          show-table
+          .data=${PROFILE}
+        ></lr-flame-graph>
+      </div>
+    `);
+    const graph = narrow.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+    const base = graph.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
+    const toggleStyle = getComputedStyle(graph.shadowRoot!.querySelector('[part="table-toggle"]')!);
+    expect(toggleStyle.transitionDuration).to.equal('0s');
+    await expect(graph).to.be.accessible();
+
+    // Hostile cyclic input renders valid root + invalid notice
+    const cyclic: Record<string, unknown> = { id: 'c', name: 'cyclic', value: 42 };
+    cyclic['children'] = [cyclic];
+    graph.data = cyclic as unknown as LyraFlameNode;
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('[part="notice"]') !== null).to.equal(true);
+
+    // Disconnect & reconnect cleanly resets transient state
+    graph.remove();
+    document.body.append(graph);
+    await graph.updateComplete;
+    await nextFrame();
+    expect(graph.isConnected).to.equal(true);
+    graph.resetZoom();
+    graph.remove();
+  });
+
+  it('covers edge rendering paths: translucent fills, thin slivers, ellipsized labels, resize, Space zoom, empty unit, and null 2d context', async () => {
+    const detailedProfile: LyraFlameNode = {
+      id: 'root',
+      name: 'rootSpan',
+      value: 600,
+      baselineValue: 600,
+      children: [
+        {
+          id: 'long',
+          name: 'veryLongFunctionIdentifierThatWillDefinitelyEllipsizeInsideNarrowFlameBar',
+          value: 60,
+          baselineValue: 30,
+        },
+        {
+          id: 'tiny-label',
+          name: 'WWWWWWWWWWWWWWWWWWWW',
+          value: 30,
+        },
+        {
+          id: 'sliver',
+          name: 'sliver',
+          value: 1,
+          baselineValue: 2,
+        },
+        {
+          id: 'culled',
+          name: 'culled',
+          value: 0.1,
+        },
+        {
+          id: 'gap-neighbor',
+          name: 'neighbor',
+          value: 400,
+          baselineValue: 500,
+        },
+      ],
+    };
+
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 600px">
+        <lr-flame-graph
+          style="--lr-flame-graph-match-color: rgba(217, 119, 6, 0.5)"
+          mode="icicle"
+          unit=""
+          differential
+          show-table
+          .data=${detailedProfile}
+        ></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+
+    // Missing baseline renders em-dash in differential table and empty unit omits suffix
+    const cells = Array.from(graph.shadowRoot!.querySelectorAll('[part="table"] td'), (td) => td.textContent?.trim());
+    expect(cells).to.include('—');
+    expect(cells).to.include('600');
+
+    // Setting mode to same value is a no-op
+    graph.mode = 'icicle';
+    await graph.updateComplete;
+
+    // Search with translucent --lr-flame-graph-match-color exercises alpha blending in label contrast
+    graph.search = 'long';
+    await graph.updateComplete;
+    expect(graph.paintStats!.drawnFrames).to.be.greaterThan(0);
+
+    // Clear search and test non-differential announcement + Space zoom + clicking root unzoomed + clicking gap
+    graph.search = '';
+    graph.differential = false;
+    await graph.updateComplete;
+
+    const selects: LyraFlameFrameDetail[] = [];
+    const zooms: LyraFlameZoomDetail[] = [];
+    const hovers: LyraFlameHoverDetail[] = [];
+    graph.addEventListener('lr-frame-select', (e) => selects.push(e.detail));
+    graph.addEventListener('lr-frame-zoom', (e) => zooms.push(e.detail));
+    graph.addEventListener('lr-frame-hover', (e) => hovers.push(e.detail));
+
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+
+    // Hover a frame then hover empty gap on depth 1 (x = 580 where children end around 491/600)
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + 30, clientY: rect.top + FLAME_ROW_PITCH + 8 }),
+    );
+    await graph.updateComplete;
+    expect(hovers.at(-1)!.frame?.id).to.equal('long');
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + rect.width - 5, clientY: rect.top + FLAME_ROW_PITCH + 8 }),
+    );
+    await graph.updateComplete;
+    expect(hovers.at(-1)!.frame).to.equal(null);
+
+    // Click empty gap (no-op)
+    canvas.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientX: rect.left + rect.width - 5, clientY: rect.top + FLAME_ROW_PITCH + 8 }),
+    );
+    expect(selects.length).to.equal(0);
+
+    // Click root while already unzoomed: emits select, no zoom event
+    canvas.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientX: rect.left + 50, clientY: rect.top + 8 }),
+    );
+    await graph.updateComplete;
+    expect(selects.length).to.equal(1);
+    expect(zooms.length).to.equal(0);
+
+    // Keyboard: ArrowUp at root in icicle mode stays at root (no-op), ArrowDown enters first child, Space zooms
+    canvas.focus();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await graph.updateComplete;
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    await graph.updateComplete;
+    expect(graph.focusedId).to.equal('long');
+    expect(zooms.length).to.equal(1);
+
+    // Clicking already-focused frame emits select but does not re-emit zoom
+    const zoomedRect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientX: zoomedRect.left + 50, clientY: zoomedRect.top + FLAME_ROW_PITCH + 8 }),
+    );
+    await graph.updateComplete;
+    expect(selects.length).to.equal(3);
+    expect(zooms.length).to.equal(1);
+
+    // Custom strings with an unmatched placeholder token + null unit coercion guard
+    graph.strings = { flameGraphMatchedSummary: 'Hit {percent} ({missing})' } as Record<string, string>;
+    graph.search = 'long';
+    (graph as unknown as { unit: unknown }).unit = null;
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('[part="match-summary"]')?.textContent).to.include('{missing}');
+    graph.unit = 'ms';
+    graph.search = '';
+    // Trigger container resize + theme mutation to exercise AllocationObserver & ThemeWatcher scheduleDraw
+    wrap.style.width = '480px';
+    graph.setAttribute('data-lr-theme', 'dark');
+    await nextFrame();
+    await nextFrame();
+
+    // Truncated input renders [part="limit"]
+    const sparse = new Array<unknown>(10_000_000);
+    sparse[0] = { id: 'only', name: 'onlyChild', value: 10 };
+    graph.data = { id: 'r', name: 'sparseRoot', value: 20, children: sparse as LyraFlameNode[] };
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
+
+    // resetZoom on empty data is safe
+    graph.data = undefined;
+    await graph.updateComplete;
+    graph.resetZoom();
+
+    // Direct painter guard when getContext('2d') returns null
+    const parsedTree = buildFlameTree(detailedProfile).tree!;
+    const stubCanvas = document.createElement('canvas');
+    stubCanvas.getContext = (() => null) as unknown as typeof stubCanvas.getContext;
+    const nullCtxStats = paintFlameGraph({
+      host: graph,
+      canvas: stubCanvas,
+      tree: parsedTree,
+      view: buildFlameZoomView(parsedTree, undefined, ''),
+      mode: 'flame',
+      differential: false,
+      rtl: false,
+      cssWidth: 400,
+      activeIndex: 0,
+      hoverIndex: 1,
+      canvasFocused: true,
+    });
+    expect(nullCtxStats.drawnFrames).to.equal(0);
+
+    // Direct painter with hoverIndex on a culled frame, then a thin sliver, and activeIndex with focus ring
+    const realCanvas = document.createElement('canvas');
+    const culledIdx = parsedTree.byId.get('culled')!;
+    const sliverIdx = parsedTree.byId.get('sliver')!;
+    const focusedStats = paintFlameGraph({
+      host: graph,
+      canvas: realCanvas,
+      tree: parsedTree,
+      view: buildFlameZoomView(parsedTree, undefined, ''),
+      mode: 'flame',
+      differential: true,
+      rtl: false,
+      cssWidth: 300,
+      activeIndex: 0,
+      hoverIndex: culledIdx,
+      canvasFocused: true,
+    });
+    expect(focusedStats.culledFrames).to.be.greaterThan(0);
+
+    const sliverStats = paintFlameGraph({
+      host: graph,
+      canvas: realCanvas,
+      tree: parsedTree,
+      view: buildFlameZoomView(parsedTree, undefined, ''),
+      mode: 'flame',
+      differential: false,
+      rtl: false,
+      cssWidth: 600,
+      activeIndex: 0,
+      hoverIndex: sliverIdx,
+      canvasFocused: false,
+    });
+    expect(sliverStats.drawnFrames).to.be.greaterThan(0);
+  });
+});

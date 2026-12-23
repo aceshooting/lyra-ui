@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Selectieacties',
+  actionBarSelectedCount: '{count} geselecteerd',
+  actionBarClearSelection: 'Selectie wissen',
+  actionBarSelectionCleared: 'Selectie gewist',
 };
 
 registerLyraLocale('nl', strings);

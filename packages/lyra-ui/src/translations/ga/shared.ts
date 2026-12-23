@@ -24,6 +24,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Gan aon mheaitseáil',
   viewerSearchActiveMatch: 'Meaitseáil {current} as {total}',
   tableLoadFailed: 'Níorbh fhéidir na sonraí a lódáil',
+  zoomControls: 'Rialuithe zúmála',
   zoomOut: 'Zúmáil amach',
   zoomIn: 'Zúmáil isteach',
   scrollerLabel: 'Ábhar inscrollaithe',

@@ -52,3 +52,6 @@
 - [lr-rich-text-editor.md](./forms/lr-rich-text-editor.md) — `lr-rich-text-editor`
 - [lr-tree-select.md](./forms/lr-tree-select.md) — `lr-tree-select`
 - [lr-search-query-input.md](./forms/lr-search-query-input.md) — `lr-search-query-input`
+- [lr-key-value-input.md](./forms/lr-key-value-input.md) — `lr-key-value-input`
+- [lr-transfer-list.md](./forms/lr-transfer-list.md) — `lr-transfer-list`
+- [lr-editable.md](./forms/lr-editable.md) — `lr-editable`

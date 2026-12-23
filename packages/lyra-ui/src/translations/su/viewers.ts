@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Puter ka luhur',
   modelViewerRotateDown: 'Puter ka handap',
   modelViewerViewport: 'Modél interaktif',
+  diagramViewerLabel: 'Panémbong diagram',
+  diagramViewerEmpty: 'Teu aya diagram pikeun dipintonkeun.',
+  diagramViewerShowSource: 'Sumber',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Teu tiasa mintonkeun diagram ieu.',
+  diagramViewerSyntaxError: 'Sintaksis diagram teu tiasa diuraikeun.',
+  diagramViewerTooLarge: 'Diagram ieu kacida gedéna pikeun dipintonkeun.',
+  diagramViewerToolbarLabel: 'Kontrol diagram',
+  diagramViewerSourceLabel: 'Sumber diagram',
 };
 
 registerLyraLocale('su', strings);

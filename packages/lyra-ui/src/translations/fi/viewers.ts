@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Kierrä ylös',
   modelViewerRotateDown: 'Kierrä alas',
   modelViewerViewport: 'Interaktiivinen malli',
+  diagramViewerLabel: 'Kaavion katselin',
+  diagramViewerEmpty: 'Ei näytettävää kaaviota.',
+  diagramViewerShowSource: 'Lähde',
+  diagramViewerShowDiagram: 'Kaavio',
+  diagramViewerRenderError: 'Tätä kaaviota ei voida piirtää.',
+  diagramViewerSyntaxError: 'Kaavion syntaksia ei voitu jäsentää.',
+  diagramViewerTooLarge: 'Tämä kaavio on liian suuri piirrettäväksi.',
+  diagramViewerToolbarLabel: 'Kaavion säätimet',
+  diagramViewerSourceLabel: 'Kaavion lähdekoodi',
 };
 
 registerLyraLocale('fi', strings);

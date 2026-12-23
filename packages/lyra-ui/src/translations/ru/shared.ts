@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Совпадений нет',
   viewerSearchActiveMatch: 'Совпадение {current} из {total}',
   tableLoadFailed: 'Не удалось загрузить данные',
+  zoomControls: 'Управление масштабом',
   zoomOut: 'Уменьшить',
   zoomIn: 'Увеличить',
   scrollerLabel: 'Прокручиваемое содержимое',

@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Ajratib koʻrsatish',
   imageComparerLabel: 'Rasmlarni taqqoslash',
   zoomableFrameLabel: 'Masshtablanadigan kontent',
-  zoomControls: 'Masshtab boshqaruvlari',
   lightboxLabel: 'Rasm koʻruvchisi',
   lightboxImagePosition: '{total} tadan {index}-rasm',
   playWithContext: '{name}ni ijro etish',

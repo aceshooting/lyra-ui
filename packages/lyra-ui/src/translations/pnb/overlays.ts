@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'چناؤ کم',
+  actionBarSelectedCount: '{count} چنے گئے',
+  actionBarClearSelection: 'چناؤ صاف کرو',
+  actionBarSelectionCleared: 'چناؤ صاف ہو گیا',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

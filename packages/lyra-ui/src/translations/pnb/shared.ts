@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'کوئی نتیجہ نئیں لبھیا',
   viewerSearchActiveMatch: '{total} وچوں {current} نتیجہ',
   tableLoadFailed: 'ڈیٹا لوڈ نئیں ہو سکیا',
+  zoomControls: 'زوم کنٹرول',
   zoomOut: 'زوم گھٹاؤ',
   zoomIn: 'زوم ودھاؤ',
   scrollerLabel: 'سکرول ہو سکّن والا مواد',

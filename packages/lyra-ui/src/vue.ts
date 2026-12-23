@@ -37,6 +37,8 @@ export type LyraAccordionVueProps = LyraVueCustomElement<'lr-accordion'>;
 
 export type LyraAccordionItemVueProps = LyraVueCustomElement<'lr-accordion-item'>;
 
+export type LyraActionBarVueProps = LyraVueCustomElement<'lr-action-bar'>;
+
 export type LyraActivityFeedVueProps = LyraVueCustomElement<'lr-activity-feed'>;
 
 export type LyraAgentEvalDashboardVueProps = LyraVueCustomElement<'lr-agent-eval-dashboard'>;
@@ -219,6 +221,8 @@ export type LyraDescriptionListVueProps = LyraVueCustomElement<'lr-description-l
 
 export type LyraDetailsVueProps = LyraVueCustomElement<'lr-details'>;
 
+export type LyraDiagramViewerVueProps = LyraVueCustomElement<'lr-diagram-viewer'>;
+
 export type LyraDialogVueProps = LyraVueCustomElement<'lr-dialog'>;
 
 export type LyraDiffViewVueProps = LyraVueCustomElement<'lr-diff-view'>;
@@ -252,6 +256,8 @@ export type LyraDropdownItemVueProps = LyraVueCustomElement<'lr-dropdown-item'>;
 export type LyraDurationInputVueProps = LyraVueCustomElement<'lr-duration-input'>;
 
 export type LyraEbookViewerVueProps = LyraVueCustomElement<'lr-ebook-viewer'>;
+
+export type LyraEditableVueProps = LyraVueCustomElement<'lr-editable'>;
 
 export type LyraElementPickerVueProps = LyraVueCustomElement<'lr-element-picker'>;
 
@@ -288,6 +294,8 @@ export type LyraFileTreeVueProps = LyraVueCustomElement<'lr-file-tree'>;
 export type LyraFilterBarVueProps = LyraVueCustomElement<'lr-filter-bar'>;
 
 export type LyraFlagVueProps = LyraVueCustomElement<'lr-flag'>;
+
+export type LyraFlameGraphVueProps = LyraVueCustomElement<'lr-flame-graph'>;
 
 export type LyraFlowCanvasVueProps = LyraVueCustomElement<'lr-flow-canvas'>;
 
@@ -364,6 +372,8 @@ export type LyraJsonViewerVueProps = LyraVueCustomElement<'lr-json-viewer'>;
 export type LyraKanbanVueProps = LyraVueCustomElement<'lr-kanban'>;
 
 export type LyraKbdVueProps = LyraVueCustomElement<'lr-kbd'>;
+
+export type LyraKeyValueInputVueProps = LyraVueCustomElement<'lr-key-value-input'>;
 
 export type LyraKnowledgeBaseVueProps = LyraVueCustomElement<'lr-knowledge-base'>;
 
@@ -701,6 +711,8 @@ export type LyraTraceTreeVueProps = LyraVueCustomElement<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedVueProps = LyraVueCustomElement<'lr-transcript-feed'>;
 
+export type LyraTransferListVueProps = LyraVueCustomElement<'lr-transfer-list'>;
+
 export type LyraTransferManagerVueProps = LyraVueCustomElement<'lr-transfer-manager'>;
 
 export type LyraTreeVueProps = LyraVueCustomElement<'lr-tree'>;
@@ -727,6 +739,8 @@ export type LyraVisuallyHiddenVueProps = LyraVueCustomElement<'lr-visually-hidde
 
 export type LyraVoicePickerVueProps = LyraVueCustomElement<'lr-voice-picker'>;
 
+export type LyraWaterfallChartVueProps = LyraVueCustomElement<'lr-waterfall-chart'>;
+
 export type LyraWidgetVueProps = LyraVueCustomElement<'lr-widget'>;
 
 export type LyraWidgetRendererVueProps = LyraVueCustomElement<'lr-widget-renderer'>;
@@ -740,6 +754,7 @@ export type LyraZoomableFrameVueProps = LyraVueCustomElement<'lr-zoomable-frame'
 export interface LyraVueGlobalComponents {
   'lr-accordion': LyraAccordionVueProps;
   'lr-accordion-item': LyraAccordionItemVueProps;
+  'lr-action-bar': LyraActionBarVueProps;
   'lr-activity-feed': LyraActivityFeedVueProps;
   'lr-agent-eval-dashboard': LyraAgentEvalDashboardVueProps;
   'lr-agent-question': LyraAgentQuestionVueProps;
@@ -831,6 +846,7 @@ export interface LyraVueGlobalComponents {
   'lr-date-time-input': LyraDateTimeInputVueProps;
   'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
+  'lr-diagram-viewer': LyraDiagramViewerVueProps;
   'lr-dialog': LyraDialogVueProps;
   'lr-diff-view': LyraDiffViewVueProps;
   'lr-divider': LyraDividerVueProps;
@@ -848,6 +864,7 @@ export interface LyraVueGlobalComponents {
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-duration-input': LyraDurationInputVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
+  'lr-editable': LyraEditableVueProps;
   'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerVueProps;
@@ -866,6 +883,7 @@ export interface LyraVueGlobalComponents {
   'lr-file-tree': LyraFileTreeVueProps;
   'lr-filter-bar': LyraFilterBarVueProps;
   'lr-flag': LyraFlagVueProps;
+  'lr-flame-graph': LyraFlameGraphVueProps;
   'lr-flow-canvas': LyraFlowCanvasVueProps;
   'lr-flow-controls': LyraFlowControlsVueProps;
   'lr-flow-minimap': LyraFlowMinimapVueProps;
@@ -904,6 +922,7 @@ export interface LyraVueGlobalComponents {
   'lr-json-viewer': LyraJsonViewerVueProps;
   'lr-kanban': LyraKanbanVueProps;
   'lr-kbd': LyraKbdVueProps;
+  'lr-key-value-input': LyraKeyValueInputVueProps;
   'lr-knowledge-base': LyraKnowledgeBaseVueProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminVueProps;
   'lr-knowledge-graph-explorer': LyraKnowledgeGraphExplorerVueProps;
@@ -1072,6 +1091,7 @@ export interface LyraVueGlobalComponents {
   'lr-tour': LyraTourVueProps;
   'lr-trace-tree': LyraTraceTreeVueProps;
   'lr-transcript-feed': LyraTranscriptFeedVueProps;
+  'lr-transfer-list': LyraTransferListVueProps;
   'lr-transfer-manager': LyraTransferManagerVueProps;
   'lr-tree': LyraTreeVueProps;
   'lr-tree-item': LyraTreeItemVueProps;
@@ -1085,6 +1105,7 @@ export interface LyraVueGlobalComponents {
   'lr-virtual-list': LyraVirtualListVueProps;
   'lr-visually-hidden': LyraVisuallyHiddenVueProps;
   'lr-voice-picker': LyraVoicePickerVueProps;
+  'lr-waterfall-chart': LyraWaterfallChartVueProps;
   'lr-widget': LyraWidgetVueProps;
   'lr-widget-renderer': LyraWidgetRendererVueProps;
   'lr-word-cloud': LyraWordCloudVueProps;

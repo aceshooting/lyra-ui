@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'چرخش به بالا',
   modelViewerRotateDown: 'چرخش به پایین',
   modelViewerViewport: 'مدل تعاملی',
+  diagramViewerLabel: 'نمایشگر نمودار',
+  diagramViewerEmpty: 'نموداری برای نمایش وجود ندارد.',
+  diagramViewerShowSource: 'منبع',
+  diagramViewerShowDiagram: 'نمودار',
+  diagramViewerRenderError: 'نمایش این نمودار ممکن نشد.',
+  diagramViewerSyntaxError: 'تجزیهٔ نحو نمودار ناکام شد.',
+  diagramViewerTooLarge: 'این نمودار برای نمایش بسیار بزرگ است.',
+  diagramViewerToolbarLabel: 'کنترل‌های نمودار',
+  diagramViewerSourceLabel: 'منبع نمودار',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

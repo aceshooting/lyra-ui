@@ -22,6 +22,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-data-view': ['xlsx'],
   'lr-dataset-viewer': ['papaparse'],
   'lr-description-list': ['dompurify'],
+  'lr-diagram-viewer': ['dompurify'],
   'lr-diff-view': ['shiki'],
   'lr-document-compare': ['shiki'],
   'lr-docx-viewer': ['dompurify', 'mammoth'],

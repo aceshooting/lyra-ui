@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'موردی پیدا نشد',
   viewerSearchActiveMatch: 'مورد {current} از {total}',
   tableLoadFailed: 'بارگذاری اطلاعات ممکن نشد',
+  zoomControls: 'کنترول‌های بزرگ‌نمایی',
   zoomOut: 'کوچک‌نمایی',
   zoomIn: 'بزرگ‌نمایی',
   scrollerLabel: 'محتوای پیمایش‌پذیر',

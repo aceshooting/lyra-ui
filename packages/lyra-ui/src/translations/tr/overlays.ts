@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Denetim',
   kbdOptionWord: 'Seçenek',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Seçim işlemleri',
+  actionBarSelectedCount: '{count} seçili',
+  actionBarClearSelection: 'Seçimi temizle',
+  actionBarSelectionCleared: 'Seçim temizlendi',
 };
 
 registerLyraLocale('tr', strings);

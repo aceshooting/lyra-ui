@@ -14,7 +14,12 @@ import {
   visitAncestorChain,
 } from './composed-tree.js';
 import { nodeContainsSlot, someListedNode } from './dom-guards.js';
-import { addAncestorSubscriber, removeAncestorSubscriber, subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+import {
+  addAncestorSubscriber,
+  removeAncestorSubscriber,
+  subscribeInheritedAttributes,
+  type InheritedAttributeRelease,
+} from './inherited-attribute-hub.js';
 import { requestContextUpdate } from './context-update.js';
 
 const INHERITED_CONTEXT_ATTRIBUTES = [
@@ -53,7 +58,7 @@ interface InheritedContextState {
 
 interface RootObservation {
   readonly root: Node;
-  readonly releaseObserver: () => void;
+  readonly releaseObserver: InheritedAttributeRelease;
   readonly localeSubscribers: WeakMap<
     Element,
     Set<InheritedContextSubscription>
@@ -154,7 +159,7 @@ function createRootObservation(
   const queueSlotChanges = (): void => {
     for (const subscription of [...directionSubscriptions]) queueSubscription(subscription, false, true, true);
   };
-  let releaseObserver: (() => void) | undefined;
+  let releaseObserver: InheritedAttributeRelease | undefined;
   let slotchange: EventListener | undefined;
   try {
     releaseObserver = subscribeInheritedAttributes(root, Observer, {
@@ -745,11 +750,21 @@ export function queueInheritedDirectionChange(
 }
 
 /**
- * Bitmask of inherited channels actively observed for `host`: bit 1 for locale, bit 2 for
- * direction. Returns `0` when observation is inactive or unbound.
+ * Bitmask of inherited channels actively observed for `host` with no pending same-task mutations:
+ * bit 1 for locale, bit 2 for direction. Flushes bound root hubs so a synchronous ancestor mutation
+ * followed by a property write in the same task invalidates the affected channel immediately.
  */
 export function observedInheritedChannels(host: Element): number {
   const subscription = hostSubscriptions.get(host);
   if (!subscription?.active) return 0;
-  return (subscription.localeBound ? 1 : 0) | (subscription.directionBound ? 2 : 0);
+  for (let i = 0; i < subscription.localeBindings.length; i += 1) {
+    subscription.localeBindings[i]!.observation.releaseObserver.flush();
+  }
+  for (let i = 0; i < subscription.directionBindings.length; i += 1) {
+    subscription.directionBindings[i]!.observation.releaseObserver.flush();
+  }
+  return (
+    (subscription.localeBound && !subscription.recheckLocale ? 1 : 0) |
+    (subscription.directionBound && !subscription.recheckDirection ? 2 : 0)
+  );
 }

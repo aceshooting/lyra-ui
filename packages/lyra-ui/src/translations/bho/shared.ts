@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'कवनो मिलान नइखे',
   viewerSearchActiveMatch: '{total} में {current}वाँ मिलान',
   tableLoadFailed: 'डाटा लोड ना हो सकल',
+  zoomControls: 'जूम कंट्रोल',
   zoomOut: 'जूम घटाईं',
   zoomIn: 'जूम बढ़ाईं',
   scrollerLabel: 'स्क्रोल हो सके वाला मजमून',

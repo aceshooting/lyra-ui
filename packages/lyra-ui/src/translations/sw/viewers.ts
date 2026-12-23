@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Zungusha juu',
   modelViewerRotateDown: 'Zungusha chini',
   modelViewerViewport: 'Modeli shirikishi',
+  diagramViewerLabel: 'Kitazamaji cha mchoro',
+  diagramViewerEmpty: 'Hakuna mchoro wa kuonyesha.',
+  diagramViewerShowSource: 'Chanzo',
+  diagramViewerShowDiagram: 'Mchoro',
+  diagramViewerRenderError: 'Haiwezekani kuonyesha mchoro huu.',
+  diagramViewerSyntaxError: 'Sintaksia ya mchoro haikuweza kuchanganuliwa.',
+  diagramViewerTooLarge: 'Mchoro huu ni mkubwa mno kuonyeshwa.',
+  diagramViewerToolbarLabel: 'Vidhibiti vya mchoro',
+  diagramViewerSourceLabel: 'Chanzo cha mchoro',
 };
 
 registerLyraLocale('sw', strings);

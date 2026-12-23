@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'หมุนขึ้น',
   modelViewerRotateDown: 'หมุนลง',
   modelViewerViewport: 'โมเดลแบบโต้ตอบ',
+  diagramViewerLabel: 'ตัวดูแผนภาพ',
+  diagramViewerEmpty: 'ไม่มีแผนภาพที่จะแสดง',
+  diagramViewerShowSource: 'ต้นฉบับ',
+  diagramViewerShowDiagram: 'แผนภาพ',
+  diagramViewerRenderError: 'ไม่สามารถแสดงผลแผนภาพนี้ได้',
+  diagramViewerSyntaxError: 'ไม่สามารถแยกวิเคราะห์ไวยากรณ์แผนภาพได้',
+  diagramViewerTooLarge: 'แผนภาพนี้ใหญ่เกินกว่าจะแสดงผล',
+  diagramViewerToolbarLabel: 'ตัวควบคุมแผนภาพ',
+  diagramViewerSourceLabel: 'ต้นฉบับแผนภาพ',
 };
 
 registerLyraLocale('th', strings);

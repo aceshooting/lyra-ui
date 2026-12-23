@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Eloko eyokani te',
   viewerSearchActiveMatch: 'Eyokani ya {current} kati na {total}',
   tableLoadFailed: 'Tokoki te kolakisa makambo',
+  zoomControls: 'Ba commande ya zoom',
   zoomOut: 'Kitisá monene ya elilingi',
   zoomIn: 'Bakisá monene ya elilingi',
   scrollerLabel: 'Makambo oyo ekoki kotambwisama',

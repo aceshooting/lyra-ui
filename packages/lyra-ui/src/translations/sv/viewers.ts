@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Rotera uppåt',
   modelViewerRotateDown: 'Rotera nedåt',
   modelViewerViewport: 'Interaktiv modell',
+  diagramViewerLabel: 'Diagramvisare',
+  diagramViewerEmpty: 'Inget diagram att visa.',
+  diagramViewerShowSource: 'Källa',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Det gick inte att återge detta diagram.',
+  diagramViewerSyntaxError: 'Diagramsyntaxen kunde inte tolkas.',
+  diagramViewerTooLarge: 'Detta diagram är för stort för att återges.',
+  diagramViewerToolbarLabel: 'Diagramkontroller',
+  diagramViewerSourceLabel: 'Diagramkälla',
 };
 
 registerLyraLocale('sv', strings);

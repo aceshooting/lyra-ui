@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Không có kết quả phù hợp',
   viewerSearchActiveMatch: 'Kết quả {current} trên {total}',
   tableLoadFailed: 'Không thể tải dữ liệu',
+  zoomControls: 'Điều khiển thu phóng',
   zoomOut: 'Thu nhỏ',
   zoomIn: 'Phóng to',
   scrollerLabel: 'Nội dung có thể cuộn',

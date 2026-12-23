@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Angazia',
   imageComparerLabel: 'Ulinganisho wa picha',
   zoomableFrameLabel: 'Maudhui yanayoweza kuzoomwa',
-  zoomControls: 'Vidhibiti vya kukuza',
   lightboxLabel: 'Kitazamaji cha picha',
   lightboxImagePosition: 'Picha {index} kati ya {total}',
   playWithContext: 'Cheza {name}',

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Auswielaktiounen',
+  actionBarSelectedCount: '{count} ausgewielt',
+  actionBarClearSelection: 'Auswiel ophiewen',
+  actionBarSelectionCleared: 'Auswiel opgehuewen',
 };
 
 registerLyraLocale('lb', strings);

@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ingen treff',
   viewerSearchActiveMatch: 'Treff {current} av {total}',
   tableLoadFailed: 'Klarte ikkje å laste inn data',
+  zoomControls: 'Zoomkontrollar',
   zoomOut: 'Zoom ut',
   zoomIn: 'Zoom inn',
   scrollerLabel: 'Rullbart innhald',

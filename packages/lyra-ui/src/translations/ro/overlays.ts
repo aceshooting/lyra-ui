@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Acțiuni de selecție',
+  actionBarSelectedCount: '{count} selectate',
+  actionBarClearSelection: 'Șterge selecția',
+  actionBarSelectionCleared: 'Selecție ștearsă',
 };
 
 registerLyraLocale('ro', strings);

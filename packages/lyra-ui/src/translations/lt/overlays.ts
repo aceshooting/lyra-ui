@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Pasirinkimo veiksmai',
+  actionBarSelectedCount: 'Pasirinkta: {count}',
+  actionBarClearSelection: 'Išvalyti pasirinkimą',
+  actionBarSelectionCleared: 'Pasirinkimas išvalytas',
 };
 
 registerLyraLocale('lt', strings);

@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Vurgu',
   imageComparerLabel: 'Görsel karşılaştırması',
   zoomableFrameLabel: 'Yakınlaştırılabilir içerik',
-  zoomControls: 'Yakınlaştırma denetimleri',
   lightboxLabel: 'Görsel görüntüleyici',
   lightboxImagePosition: '{total} görselden {index}. görsel',
   playWithContext: '{name} öğesini oynat',

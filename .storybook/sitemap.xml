@@ -91,6 +91,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-chord--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-choropleth--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-data-view--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-flame-graph--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-funnel--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-gantt--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-kanban--docs</loc></url>
@@ -101,6 +102,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-scheduler--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-todo-list--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-treemap--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-waterfall-chart--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-grid--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-sparkline--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-tile-map--docs</loc></url>
@@ -114,6 +116,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/display-badge--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/display-tag--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/dockpanel--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/document-file-viewers-diagram-viewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentcompare--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentlibrary--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentpreview--docs</loc></url>
@@ -174,6 +177,8 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-country-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-date-time-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-currency-picker--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-editable--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-key-value-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-markdown-editor--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-period-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-rich-text-editor--docs</loc></url>
@@ -182,6 +187,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-time-zone-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-toggle--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-toggle-group--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-transfer-list--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-tree-select--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-unit-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-knowndate--docs</loc></url>
@@ -276,6 +282,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlay-popover--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlay-positioned-surface-guides--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlay-tooltip--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlays-feedback-action-bar--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlays-feedback-help--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/overlays-popup--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/pagination--docs</loc></url>

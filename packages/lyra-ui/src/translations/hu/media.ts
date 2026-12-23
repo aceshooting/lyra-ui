@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Kiemelés',
   imageComparerLabel: 'Képösszehasonlítás',
   zoomableFrameLabel: 'Nagyítható tartalom',
-  zoomControls: 'Nagyításvezérlők',
   lightboxLabel: 'Képmegjelenítő',
   lightboxImagePosition: '{index}/{total}. kép',
   playWithContext: 'Lejátszás: {name}',

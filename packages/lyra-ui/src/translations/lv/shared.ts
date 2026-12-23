@@ -22,6 +22,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Nav atbilstību',
   viewerSearchActiveMatch: 'Atbilstība {current} no {total}',
   tableLoadFailed: 'Neizdevās ielādēt datus',
+  zoomControls: 'Tālummaiņas vadīklas',
   zoomOut: 'Tālināt',
   zoomIn: 'Tuvināt',
   scrollerLabel: 'Ritināms saturs',

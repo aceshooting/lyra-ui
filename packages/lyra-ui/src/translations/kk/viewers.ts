@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Жоғары бұру',
   modelViewerRotateDown: 'Төмен бұру',
   modelViewerViewport: 'Интерактивті үлгі',
+  diagramViewerLabel: 'Диаграмманы қарау құралы',
+  diagramViewerEmpty: 'Көрсететін диаграмма жоқ.',
+  diagramViewerShowSource: 'Қайнар көз',
+  diagramViewerShowDiagram: 'Диаграмма',
+  diagramViewerRenderError: 'Бұл диаграмманы көрсету мүмкін емес.',
+  diagramViewerSyntaxError: 'Диаграмма синтаксисін талдау мүмкін болмады.',
+  diagramViewerTooLarge: 'Бұл диаграмма көрсету үшін тым үлкен.',
+  diagramViewerToolbarLabel: 'Диаграмманы басқару элементтері',
+  diagramViewerSourceLabel: 'Диаграмма бастапқы коды',
 };
 
 registerLyraLocale('kk', strings);

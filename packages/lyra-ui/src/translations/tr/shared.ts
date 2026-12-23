@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Eşleşme bulunamadı',
   viewerSearchActiveMatch: '{current} / {total}. eşleşme',
   tableLoadFailed: 'Veriler yüklenemedi',
+  zoomControls: 'Yakınlaştırma denetimleri',
   zoomOut: 'Uzaklaştır',
   zoomIn: 'Yakınlaştır',
   scrollerLabel: 'Kaydırılabilir içerik',

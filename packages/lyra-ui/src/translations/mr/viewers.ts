@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'वर फिरवा',
   modelViewerRotateDown: 'खाली फिरवा',
   modelViewerViewport: 'परस्परसंवादी मॉडेल',
+  diagramViewerLabel: 'आकृतिबंध दर्शक',
+  diagramViewerEmpty: 'दाखवण्यासाठी कोणताही आकृतिबंध नाही.',
+  diagramViewerShowSource: 'स्रोत',
+  diagramViewerShowDiagram: 'आकृतिबंध',
+  diagramViewerRenderError: 'हा आकृतिबंध रेंडर करता आला नाही.',
+  diagramViewerSyntaxError: 'आकृतिबंधाची वाक्यरचना वाचता आली नाही.',
+  diagramViewerTooLarge: 'हा आकृतिबंध रेंडर करण्यासाठी खूप मोठा आहे.',
+  diagramViewerToolbarLabel: 'आकृतिबंध नियंत्रणे',
+  diagramViewerSourceLabel: 'आकृतिबंध स्रोत',
 };
 
 registerLyraLocale('mr', strings);

@@ -25,3 +25,4 @@
 - [exported-typescript-contracts.md](./overlays/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-help.md](./overlays/lr-help.md) — `lr-help`
 - [lr-notification-list.md](./overlays/lr-notification-list.md) — `lr-notification-list`
+- [lr-action-bar.md](./overlays/lr-action-bar.md) — `lr-action-bar`

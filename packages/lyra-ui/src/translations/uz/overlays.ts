@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Tanlov amallari',
+  actionBarSelectedCount: '{count} ta tanlandi',
+  actionBarClearSelection: 'Tanlovni tozalash',
+  actionBarSelectionCleared: 'Tanlov bekor qilindi',
 };
 
 registerLyraLocale('uz', strings);

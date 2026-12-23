@@ -107,6 +107,7 @@ import type { LyraDescriptionList } from './components/data/description-list/des
 import type { LyraDocumentLibrary, LyraDocumentLibraryEventMap } from './components/data/document-library/document-library.class.js';
 import type { LyraEnvList, LyraEnvListEventMap } from './components/data/env-list/env-list.class.js';
 import type { LyraFileTree, LyraFileTreeEventMap } from './components/data/file-tree/file-tree.class.js';
+import type { LyraFlameGraph, LyraFlameGraphEventMap } from './components/data/flame-graph/flame-graph.class.js';
 import type { LyraFlowCanvas, LyraFlowCanvasEventMap } from './components/data/flow-canvas/flow-canvas.class.js';
 import type { LyraFlowControls, LyraFlowControlsEventMap } from './components/data/flow-controls/flow-controls.class.js';
 import type { LyraFlowMinimap } from './components/data/flow-minimap/flow-minimap.class.js';
@@ -136,6 +137,7 @@ import type { LyraTodoList, LyraTodoListEventMap } from './components/data/todo-
 import type { LyraTreeItem, LyraTreeItemEventMap } from './components/data/tree/tree-item.class.js';
 import type { LyraTree, LyraTreeEventMap } from './components/data/tree/tree.class.js';
 import type { LyraTreemap, LyraTreemapEventMap } from './components/data/treemap/treemap.class.js';
+import type { LyraWaterfallChart, LyraWaterfallChartEventMap } from './components/data/waterfall-chart/waterfall-chart.class.js';
 import type { LyraWordCloud, LyraWordCloudEventMap } from './components/data/word-cloud/word-cloud.class.js';
 import type { LyraButton, LyraButtonEventMap } from './components/forms/button/button.class.js';
 import type { LyraCheckboxGroup, LyraCheckboxGroupEventMap } from './components/forms/checkbox-group/checkbox-group.class.js';
@@ -149,6 +151,7 @@ import type { LyraCurrencyCatalog, LyraCurrencyPicker, LyraCurrencyPickerEventMa
 import type { LyraDateInput, LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
 import type { LyraDatePicker, LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
 import type { LyraDateTimeInput, LyraDateTimeInputEventMap } from './components/forms/date-time-input/date-time-input.class.js';
+import type { LyraEditable, LyraEditableEventMap } from './components/forms/editable/editable.class.js';
 import type { LyraEmojiPicker, LyraEmojiPickerEventMap } from './components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraIconButton, LyraIconButtonEventMap } from './components/forms/icon-button/icon-button.class.js';
 import type { LyraDurationInput, LyraDurationInputEventMap } from './components/forms/input/duration-input.class.js';
@@ -157,6 +160,7 @@ import type { LyraNativeTimeInput } from './components/forms/input/native-time-i
 import type { LyraNumberInput, LyraNumberInputEventMap } from './components/forms/input/number-input.class.js';
 import type { LyraRecurrenceInput } from './components/forms/input/recurrence-input.class.js';
 import type { LyraTimeInput, LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
+import type { LyraKeyValueInput, LyraKeyValueInputEventMap } from './components/forms/key-value-input/key-value-input.class.js';
 import type { LyraLocalePicker, LyraLocalePickerEventMap } from './components/forms/locale-picker/locale-picker.class.js';
 import type { LyraMarkdownEditor, LyraMarkdownEditorEventMap } from './components/forms/markdown-editor/markdown-editor.class.js';
 import type { LyraOtpInput, LyraOtpInputEventMap } from './components/forms/otp-input/otp-input.class.js';
@@ -179,6 +183,7 @@ import type { LyraTimeZoneCatalog, LyraTimeZonePicker, LyraTimeZonePickerEventMa
 import type { LyraToggleGroup, LyraToggleGroupEventMap } from './components/forms/toggle-group/toggle-group.class.js';
 import type { LyraToggle, LyraToggleEventMap } from './components/forms/toggle/toggle.class.js';
 import type { LyraTokenInput, LyraTokenInputEventMap } from './components/forms/token-input/token-input.class.js';
+import type { LyraTransferList, LyraTransferListEventMap } from './components/forms/transfer-list/transfer-list.class.js';
 import type { LyraTreeSelect, LyraTreeSelectEventMap } from './components/forms/tree-select/tree-select.class.js';
 import type { LyraUnitCatalog, LyraUnitPicker, LyraUnitPickerEventMap } from './components/forms/unit-picker/unit-picker.class.js';
 import type { LyraAppRailGroup, LyraAppRailGroupEventMap } from './components/layout/app-rail-group/app-rail-group.class.js';
@@ -249,6 +254,7 @@ import type { LyraSequencePlayback, LyraSequencePlaybackEventMap } from './compo
 import type { LyraVideoPlaylist, LyraVideoPlaylistEventMap } from './components/media/video-playlist/video-playlist.class.js';
 import type { LyraVideo, LyraVideoEventMap } from './components/media/video/video.class.js';
 import type { LyraZoomableFrame, LyraZoomableFrameEventMap } from './components/media/zoomable-frame/zoomable-frame.class.js';
+import type { LyraActionBar, LyraActionBarEventMap } from './components/overlays/action-bar/action-bar.class.js';
 import type { LyraAlert, LyraAlertEventMap } from './components/overlays/alert/alert.class.js';
 import type { LyraBadge } from './components/overlays/badge/badge.class.js';
 import type { LyraTag, LyraTagEventMap } from './components/overlays/badge/tag.class.js';
@@ -335,6 +341,7 @@ import type { LyraCalendarViewer, LyraCalendarViewerEventMap } from './component
 import type { LyraContactViewer, LyraContactViewerEventMap } from './components/viewers/contact-viewer/contact-viewer.class.js';
 import type { LyraCsvViewer, LyraCsvViewerEventMap } from './components/viewers/csv-viewer/csv-viewer.class.js';
 import type { LyraDatasetViewer, LyraDatasetViewerEventMap } from './components/viewers/dataset-viewer/dataset-viewer.class.js';
+import type { LyraDiagramViewer, LyraDiagramViewerEventMap } from './components/viewers/diagram-viewer/diagram-viewer.class.js';
 import type { LyraDocumentCompare, LyraDocumentCompareEventMap } from './components/viewers/document-compare/document-compare.class.js';
 import type { LyraDocumentPreview, LyraDocumentPreviewEventMap } from './components/viewers/document-preview/document-preview.class.js';
 import type { LyraDocumentRendererPayload, LyraDocumentRendererPayloadInput, LyraDocumentViewer, LyraDocumentViewerEventMap } from './components/viewers/document-viewer/document-viewer.class.js';
@@ -475,6 +482,51 @@ export interface LyraComponentTypeMap {
       'aria-describedby'?: LyraAttributeValue<string | null>;
       'heading-level'?: LyraAccordionItem['headingLevel'];
       'icon-placement'?: LyraAccordionItem['iconPlacement'];
+    };
+  };
+  'lr-action-bar': {
+    element: LyraActionBar;
+    properties: LyraElementProperties<
+      LyraActionBar,
+      | 'accessibleLabel'
+      | 'count'
+      | 'escapeClears'
+      | 'label'
+      | 'locale'
+      | 'open'
+      | 'placement'
+      | 'sticky'
+      | 'strings',
+      {}
+    >;
+    events: LyraActionBarEventMap;
+    eventNames:       | 'lr-clear'
+      | 'lr-hide'
+      | 'lr-show';
+    cssNames:       | '--lr-action-bar-clear-hover-bg'
+      | '--lr-action-bar-gap'
+      | '--lr-action-bar-inset-inline'
+      | '--lr-action-bar-max-inline-size'
+      | '--lr-action-bar-offset'
+      | '--lr-action-bar-padding'
+      | '--lr-action-bar-z-index'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius'
+      | '--lr-overlay-border'
+      | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-anchored'
+      | '--lr-overlay-surface';
+    attributeAliases: {
+      'aria-label'?: LyraActionBar['accessibleLabel'];
+      'escape-clears'?: LyraActionBar['escapeClears'];
     };
   };
   'lr-activity-feed': {
@@ -5474,6 +5526,46 @@ export interface LyraComponentTypeMap {
       'icon-placement'?: LyraDetails['iconPlacement'];
     };
   };
+  'lr-diagram-viewer': {
+    element: LyraDiagramViewer;
+    properties: LyraElementProperties<
+      LyraDiagramViewer,
+      | 'code'
+      | 'format'
+      | 'label'
+      | 'locale'
+      | 'showSource'
+      | 'showToolbar'
+      | 'strings'
+      | 'zoom',
+      {}
+    >;
+    events: LyraDiagramViewerEventMap;
+    eventNames:       | 'lr-copy'
+      | 'lr-copy-error'
+      | 'lr-error'
+      | 'lr-load'
+      | 'lr-render-error'
+      | 'lr-zoom-change';
+    cssNames:       | '--lr-diagram-viewer-action-hover-bg'
+      | '--lr-diagram-viewer-max-height'
+      | '--lr-diagram-viewer-min-height'
+      | '--lr-diagram-viewer-toggle-active-bg'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius';
+    attributeAliases: {
+      'show-source'?: LyraDiagramViewer['showSource'];
+      'show-toolbar'?: LyraDiagramViewer['showToolbar'];
+    };
+  };
   'lr-dialog': {
     element: LyraDialog;
     properties: LyraElementProperties<
@@ -6533,6 +6625,96 @@ export interface LyraComponentTypeMap {
       'max-height'?: LyraEbookViewer['maxHeight'];
     };
   };
+  'lr-editable': {
+    element: LyraEditable;
+    properties: LyraElementProperties<
+      LyraEditable,
+      | 'accessibleLabel'
+      | 'activationMode'
+      | 'autocapitalize'
+      | 'autocorrect'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'editing'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'label'
+      | 'locale'
+      | 'multiline'
+      | 'name'
+      | 'placeholder'
+      | 'readonly'
+      | 'required'
+      | 'rows'
+      | 'selectOnFocus'
+      | 'showControls'
+      | 'spellcheck'
+      | 'strings'
+      | 'submitMode'
+      | 'value'
+      | 'wrap',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraEditableEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-cancel'
+      | 'lr-change'
+      | 'lr-edit-start'
+      | 'lr-input'
+      | 'lr-invalid'
+      | 'lr-submit';
+    cssNames:       | '--lr-editable-focus-border-color'
+      | '--lr-editable-font-family'
+      | '--lr-editable-input-bg'
+      | '--lr-editable-input-border-color'
+      | '--lr-editable-padding'
+      | '--lr-editable-placeholder-color'
+      | '--lr-editable-preview-bg'
+      | '--lr-editable-preview-border-color'
+      | '--lr-editable-preview-hover-bg'
+      | '--lr-editable-radius'
+      | '--lr-form-control-focus-shadow'
+      | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius';
+    attributeAliases: {
+      'activation-mode'?: LyraEditable['activationMode'];
+      'aria-label'?: LyraEditable['accessibleLabel'];
+      'custom-error'?: LyraEditable['customError'];
+      'error-text'?: LyraEditable['errorText'];
+      'select-on-focus'?: LyraEditable['selectOnFocus'];
+      'show-controls'?: LyraEditable['showControls'];
+      'submit-mode'?: LyraEditable['submitMode'];
+      'value'?: LyraEditable['defaultValue'];
+    };
+  };
   'lr-element-picker': {
     element: LyraElementPicker;
     properties: LyraElementProperties<
@@ -7262,6 +7444,42 @@ export interface LyraComponentTypeMap {
       | '--lr-flag-radius'
       | '--lr-flag-size';
     attributeAliases: {};
+  };
+  'lr-flame-graph': {
+    element: LyraFlameGraph;
+    properties: LyraElementProperties<
+      LyraFlameGraph,
+      | 'data'
+      | 'differential'
+      | 'focusedId'
+      | 'label'
+      | 'locale'
+      | 'mode'
+      | 'search'
+      | 'showTable'
+      | 'strings'
+      | 'unit',
+      {}
+    >;
+    events: LyraFlameGraphEventMap;
+    eventNames:       | 'lr-frame-hover'
+      | 'lr-frame-select'
+      | 'lr-frame-zoom';
+    cssNames:       | '--lr-flame-graph-bg'
+      | '--lr-flame-graph-focus-ring-color'
+      | '--lr-flame-graph-frame-border'
+      | '--lr-flame-graph-hover-ring-color'
+      | '--lr-flame-graph-improvement-color'
+      | '--lr-flame-graph-match-color'
+      | '--lr-flame-graph-neutral-color'
+      | '--lr-flame-graph-padding'
+      | '--lr-flame-graph-regression-color'
+      | '--lr-flame-graph-tooltip-bg'
+      | '--lr-flame-graph-tooltip-color';
+    attributeAliases: {
+      'focused-id'?: LyraFlameGraph['focusedId'];
+      'show-table'?: LyraFlameGraph['showTable'];
+    };
   };
   'lr-flow-canvas': {
     element: LyraFlowCanvas;
@@ -9131,6 +9349,116 @@ export interface LyraComponentTypeMap {
       | '--lr-kbd-key-border-color'
       | '--lr-kbd-key-color';
     attributeAliases: {};
+  };
+  'lr-key-value-input': {
+    element: LyraKeyValueInput;
+    properties: LyraElementProperties<
+      LyraKeyValueInput,
+      | 'accessibleLabel'
+      | 'allowDisable'
+      | 'allowDuplicates'
+      | 'allowReorder'
+      | 'allowSecret'
+      | 'appearance'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'entries'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'keyPattern'
+      | 'keyPlaceholder'
+      | 'label'
+      | 'labelDisplay'
+      | 'labelPlacement'
+      | 'locale'
+      | 'maxEntries'
+      | 'name'
+      | 'readonly'
+      | 'required'
+      | 'size'
+      | 'strings'
+      | 'value'
+      | 'valueFormat'
+      | 'valuePlaceholder'
+      | 'withHint'
+      | 'withLabel',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraKeyValueInputEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-change'
+      | 'lr-entry-add'
+      | 'lr-entry-remove'
+      | 'lr-input'
+      | 'lr-invalid';
+    cssNames:       | '--lr-form-control-focus-shadow'
+      | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-collapse-inline-size'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius'
+      | '--lr-key-value-input-border-color'
+      | '--lr-key-value-input-field-border-color'
+      | '--lr-key-value-input-field-fill'
+      | '--lr-key-value-input-field-radius'
+      | '--lr-key-value-input-fill'
+      | '--lr-key-value-input-focus-border-color'
+      | '--lr-key-value-input-font-family'
+      | '--lr-key-value-input-font-size'
+      | '--lr-key-value-input-gap'
+      | '--lr-key-value-input-hover-border-color'
+      | '--lr-key-value-input-invalid-border-color'
+      | '--lr-key-value-input-padding'
+      | '--lr-key-value-input-placeholder-color'
+      | '--lr-key-value-input-radius'
+      | '--lr-key-value-input-row-gap';
+    attributeAliases: {
+      'allow-disable'?: LyraKeyValueInput['allowDisable'];
+      'allow-duplicates'?: LyraKeyValueInput['allowDuplicates'];
+      'allow-reorder'?: LyraKeyValueInput['allowReorder'];
+      'allow-secret'?: LyraKeyValueInput['allowSecret'];
+      'aria-label'?: LyraKeyValueInput['accessibleLabel'];
+      'custom-error'?: LyraKeyValueInput['customError'];
+      'error-text'?: LyraKeyValueInput['errorText'];
+      'key-pattern'?: LyraKeyValueInput['keyPattern'];
+      'key-placeholder'?: LyraKeyValueInput['keyPlaceholder'];
+      'label-display'?: LyraKeyValueInput['labelDisplay'];
+      'label-placement'?: LyraKeyValueInput['labelPlacement'];
+      'max-entries'?: LyraKeyValueInput['maxEntries'];
+      'value'?: LyraKeyValueInput['defaultValue'];
+      'value-format'?: LyraKeyValueInput['valueFormat'];
+      'value-placeholder'?: LyraKeyValueInput['valuePlaceholder'];
+      'with-hint'?: LyraKeyValueInput['withHint'];
+      'with-label'?: LyraKeyValueInput['withLabel'];
+    };
   };
   'lr-knowledge-base': {
     element: LyraKnowledgeBase;
@@ -18878,6 +19206,88 @@ export interface LyraComponentTypeMap {
       'with-timestamps'?: LyraTranscriptFeed['withTimestamps'];
     };
   };
+  'lr-transfer-list': {
+    element: LyraTransferList;
+    properties: LyraElementProperties<
+      LyraTransferList,
+      | 'allowReorder'
+      | 'availableLabel'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'items'
+      | 'label'
+      | 'labelDisplay'
+      | 'labelPlacement'
+      | 'locale'
+      | 'name'
+      | 'readonly'
+      | 'required'
+      | 'searchable'
+      | 'selectedLabel'
+      | 'showCounts'
+      | 'strings'
+      | 'value',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraTransferListEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-change'
+      | 'lr-input'
+      | 'lr-invalid'
+      | 'lr-transfer';
+    cssNames:       | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-collapse-inline-size'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-transfer-list-action-active-bg'
+      | '--lr-transfer-list-action-bg'
+      | '--lr-transfer-list-action-border-color'
+      | '--lr-transfer-list-action-hover-bg'
+      | '--lr-transfer-list-action-hover-border-color'
+      | '--lr-transfer-list-gap'
+      | '--lr-transfer-list-header-bg'
+      | '--lr-transfer-list-item-active-bg'
+      | '--lr-transfer-list-item-active-border-color'
+      | '--lr-transfer-list-item-hover-bg'
+      | '--lr-transfer-list-item-selected-bg'
+      | '--lr-transfer-list-item-selected-border-color'
+      | '--lr-transfer-list-pane-bg'
+      | '--lr-transfer-list-pane-border-color'
+      | '--lr-transfer-list-pane-height'
+      | '--lr-transfer-list-radius'
+      | '--lr-transfer-list-search-clear-hover-bg';
+    attributeAliases: {
+      'allow-reorder'?: LyraTransferList['allowReorder'];
+      'available-label'?: LyraTransferList['availableLabel'];
+      'custom-error'?: LyraTransferList['customError'];
+      'error-text'?: LyraTransferList['errorText'];
+      'label-display'?: LyraTransferList['labelDisplay'];
+      'label-placement'?: LyraTransferList['labelPlacement'];
+      'selected-label'?: LyraTransferList['selectedLabel'];
+      'show-counts'?: LyraTransferList['showCounts'];
+      'value'?: LyraTransferList['defaultValue'];
+    };
+  };
   'lr-transfer-manager': {
     element: LyraTransferManager;
     properties: LyraElementProperties<
@@ -19557,6 +19967,40 @@ export interface LyraComponentTypeMap {
       'top-layer'?: LyraVoicePicker['topLayer'];
       'value'?: LyraVoicePicker['defaultValue'];
       'without-preview'?: LyraVoicePicker['withoutPreview'];
+    };
+  };
+  'lr-waterfall-chart': {
+    element: LyraWaterfallChart;
+    properties: LyraElementProperties<
+      LyraWaterfallChart,
+      | 'emptyLabel'
+      | 'formatValue'
+      | 'label'
+      | 'locale'
+      | 'orientation'
+      | 'selectedId'
+      | 'showConnectors'
+      | 'showTable'
+      | 'showValues'
+      | 'steps'
+      | 'strings',
+      {}
+    >;
+    events: LyraWaterfallChartEventMap;
+    eventNames:       | 'lr-step-hover'
+      | 'lr-step-select';
+    cssNames:       | '--lr-waterfall-connector-color'
+      | '--lr-waterfall-height'
+      | '--lr-waterfall-negative-color'
+      | '--lr-waterfall-neutral-color'
+      | '--lr-waterfall-positive-color'
+      | '--lr-waterfall-total-color';
+    attributeAliases: {
+      'empty-label'?: LyraWaterfallChart['emptyLabel'];
+      'selected-id'?: LyraWaterfallChart['selectedId'];
+      'show-connectors'?: LyraWaterfallChart['showConnectors'];
+      'show-table'?: LyraWaterfallChart['showTable'];
+      'show-values'?: LyraWaterfallChart['showValues'];
     };
   };
   'lr-widget': {

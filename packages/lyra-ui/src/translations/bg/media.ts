@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Маркиране',
   imageComparerLabel: 'Сравнение на изображения',
   zoomableFrameLabel: 'Мащабируемо съдържание',
-  zoomControls: 'Контроли за мащаба',
   lightboxLabel: 'Преглед на изображения',
   lightboxImagePosition: 'Изображение {index} от {total}',
   playWithContext: 'Пусни {name}',

@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Emoniseli',
   imageComparerLabel: 'Kokanisa bilili',
   zoomableFrameLabel: 'Contenu oyo ekoki kozwa zoom',
-  zoomControls: 'Ba commande ya zoom',
   lightboxLabel: 'Motali ya bilili',
   lightboxImagePosition: 'Elilingi {index} kati na {total}',
   playWithContext: 'Sala {name}',

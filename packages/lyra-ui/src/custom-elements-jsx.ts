@@ -42,6 +42,8 @@ export type LyraAccordionReactProps = LyraReactElementProps<'lr-accordion'>;
 
 export type LyraAccordionItemReactProps = LyraReactElementProps<'lr-accordion-item'>;
 
+export type LyraActionBarReactProps = LyraReactElementProps<'lr-action-bar'>;
+
 export type LyraActivityFeedReactProps = LyraReactElementProps<'lr-activity-feed'>;
 
 export type LyraAgentEvalDashboardReactProps = LyraReactElementProps<'lr-agent-eval-dashboard'>;
@@ -224,6 +226,8 @@ export type LyraDescriptionListReactProps = LyraReactElementProps<'lr-descriptio
 
 export type LyraDetailsReactProps = LyraReactElementProps<'lr-details'>;
 
+export type LyraDiagramViewerReactProps = LyraReactElementProps<'lr-diagram-viewer'>;
+
 export type LyraDialogReactProps = LyraReactElementProps<'lr-dialog'>;
 
 export type LyraDiffViewReactProps = LyraReactElementProps<'lr-diff-view'>;
@@ -257,6 +261,8 @@ export type LyraDropdownItemReactProps = LyraReactElementProps<'lr-dropdown-item
 export type LyraDurationInputReactProps = LyraReactElementProps<'lr-duration-input'>;
 
 export type LyraEbookViewerReactProps = LyraReactElementProps<'lr-ebook-viewer'>;
+
+export type LyraEditableReactProps = LyraReactElementProps<'lr-editable'>;
 
 export type LyraElementPickerReactProps = LyraReactElementProps<'lr-element-picker'>;
 
@@ -293,6 +299,8 @@ export type LyraFileTreeReactProps = LyraReactElementProps<'lr-file-tree'>;
 export type LyraFilterBarReactProps = LyraReactElementProps<'lr-filter-bar'>;
 
 export type LyraFlagReactProps = LyraReactElementProps<'lr-flag'>;
+
+export type LyraFlameGraphReactProps = LyraReactElementProps<'lr-flame-graph'>;
 
 export type LyraFlowCanvasReactProps = LyraReactElementProps<'lr-flow-canvas'>;
 
@@ -369,6 +377,8 @@ export type LyraJsonViewerReactProps = LyraReactElementProps<'lr-json-viewer'>;
 export type LyraKanbanReactProps = LyraReactElementProps<'lr-kanban'>;
 
 export type LyraKbdReactProps = LyraReactElementProps<'lr-kbd'>;
+
+export type LyraKeyValueInputReactProps = LyraReactElementProps<'lr-key-value-input'>;
 
 export type LyraKnowledgeBaseReactProps = LyraReactElementProps<'lr-knowledge-base'>;
 
@@ -706,6 +716,8 @@ export type LyraTraceTreeReactProps = LyraReactElementProps<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedReactProps = LyraReactElementProps<'lr-transcript-feed'>;
 
+export type LyraTransferListReactProps = LyraReactElementProps<'lr-transfer-list'>;
+
 export type LyraTransferManagerReactProps = LyraReactElementProps<'lr-transfer-manager'>;
 
 export type LyraTreeReactProps = LyraReactElementProps<'lr-tree'>;
@@ -732,6 +744,8 @@ export type LyraVisuallyHiddenReactProps = LyraReactElementProps<'lr-visually-hi
 
 export type LyraVoicePickerReactProps = LyraReactElementProps<'lr-voice-picker'>;
 
+export type LyraWaterfallChartReactProps = LyraReactElementProps<'lr-waterfall-chart'>;
+
 export type LyraWidgetReactProps = LyraReactElementProps<'lr-widget'>;
 
 export type LyraWidgetRendererReactProps = LyraReactElementProps<'lr-widget-renderer'>;
@@ -745,6 +759,7 @@ export type LyraZoomableFrameReactProps = LyraReactElementProps<'lr-zoomable-fra
 export interface LyraReactIntrinsicElements {
   'lr-accordion': LyraAccordionReactProps;
   'lr-accordion-item': LyraAccordionItemReactProps;
+  'lr-action-bar': LyraActionBarReactProps;
   'lr-activity-feed': LyraActivityFeedReactProps;
   'lr-agent-eval-dashboard': LyraAgentEvalDashboardReactProps;
   'lr-agent-question': LyraAgentQuestionReactProps;
@@ -836,6 +851,7 @@ export interface LyraReactIntrinsicElements {
   'lr-date-time-input': LyraDateTimeInputReactProps;
   'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
+  'lr-diagram-viewer': LyraDiagramViewerReactProps;
   'lr-dialog': LyraDialogReactProps;
   'lr-diff-view': LyraDiffViewReactProps;
   'lr-divider': LyraDividerReactProps;
@@ -853,6 +869,7 @@ export interface LyraReactIntrinsicElements {
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-duration-input': LyraDurationInputReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
+  'lr-editable': LyraEditableReactProps;
   'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerReactProps;
@@ -871,6 +888,7 @@ export interface LyraReactIntrinsicElements {
   'lr-file-tree': LyraFileTreeReactProps;
   'lr-filter-bar': LyraFilterBarReactProps;
   'lr-flag': LyraFlagReactProps;
+  'lr-flame-graph': LyraFlameGraphReactProps;
   'lr-flow-canvas': LyraFlowCanvasReactProps;
   'lr-flow-controls': LyraFlowControlsReactProps;
   'lr-flow-minimap': LyraFlowMinimapReactProps;
@@ -909,6 +927,7 @@ export interface LyraReactIntrinsicElements {
   'lr-json-viewer': LyraJsonViewerReactProps;
   'lr-kanban': LyraKanbanReactProps;
   'lr-kbd': LyraKbdReactProps;
+  'lr-key-value-input': LyraKeyValueInputReactProps;
   'lr-knowledge-base': LyraKnowledgeBaseReactProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminReactProps;
   'lr-knowledge-graph-explorer': LyraKnowledgeGraphExplorerReactProps;
@@ -1077,6 +1096,7 @@ export interface LyraReactIntrinsicElements {
   'lr-tour': LyraTourReactProps;
   'lr-trace-tree': LyraTraceTreeReactProps;
   'lr-transcript-feed': LyraTranscriptFeedReactProps;
+  'lr-transfer-list': LyraTransferListReactProps;
   'lr-transfer-manager': LyraTransferManagerReactProps;
   'lr-tree': LyraTreeReactProps;
   'lr-tree-item': LyraTreeItemReactProps;
@@ -1090,6 +1110,7 @@ export interface LyraReactIntrinsicElements {
   'lr-virtual-list': LyraVirtualListReactProps;
   'lr-visually-hidden': LyraVisuallyHiddenReactProps;
   'lr-voice-picker': LyraVoicePickerReactProps;
+  'lr-waterfall-chart': LyraWaterfallChartReactProps;
   'lr-widget': LyraWidgetReactProps;
   'lr-widget-renderer': LyraWidgetRendererReactProps;
   'lr-word-cloud': LyraWordCloudReactProps;

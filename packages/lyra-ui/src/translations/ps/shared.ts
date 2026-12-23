@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'سمون ونه موندل شو',
   viewerSearchActiveMatch: 'له {total} څخه سمون {current}',
   tableLoadFailed: 'معلومات نه شول راوړل کېدای',
+  zoomControls: 'د لویولو کنټرولونه',
   zoomOut: 'لرې کول',
   zoomIn: 'نږدې کول',
   scrollerLabel: 'خوځېدونکې منځپانګه',

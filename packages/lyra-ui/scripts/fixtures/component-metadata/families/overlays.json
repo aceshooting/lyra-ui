@@ -2,6 +2,7 @@
   "family": "overlays",
   "assignments": {
     "new-component-experimental": [
+      "lr-action-bar",
       "lr-help",
       "lr-notification-list"
     ],

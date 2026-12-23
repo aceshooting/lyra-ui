@@ -21,5 +21,6 @@
   "lr-rating",
   "exported-typescript-contracts",
   "lr-help",
-  "lr-notification-list"
+  "lr-notification-list",
+  "lr-action-bar"
 ]

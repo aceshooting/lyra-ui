@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Keng Treffer',
   viewerSearchActiveMatch: 'Treffer {current} vun {total}',
   tableLoadFailed: 'D’Donnéeë konnten net geluede ginn',
+  zoomControls: 'Zoom-Steierung',
   zoomOut: 'Erauszoomen',
   zoomIn: 'Eranzoomen',
   scrollerLabel: 'Scrollbaren Inhalt',

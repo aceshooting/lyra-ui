@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Pööra üles',
   modelViewerRotateDown: 'Pööra alla',
   modelViewerViewport: 'Interaktiivne mudel',
+  diagramViewerLabel: 'Diagrammivaatur',
+  diagramViewerEmpty: 'Kuvatavat diagrammi pole.',
+  diagramViewerShowSource: 'Allikas',
+  diagramViewerShowDiagram: 'Diagramm',
+  diagramViewerRenderError: 'Seda diagrammi ei saa kuvada.',
+  diagramViewerSyntaxError: 'Diagrammi süntaksit ei õnnestunud parsida.',
+  diagramViewerTooLarge: 'See diagramm on kuvamiseks liiga suur.',
+  diagramViewerToolbarLabel: 'Diagrammi juhtnupud',
+  diagramViewerSourceLabel: 'Diagrammi lähtekood',
 };
 
 registerLyraLocale('et', strings);

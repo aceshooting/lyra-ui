@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Esiletõst',
   imageComparerLabel: 'Piltide võrdlus',
   zoomableFrameLabel: 'Suurendatav sisu',
-  zoomControls: 'Suurenduse juhtnupud',
   lightboxLabel: 'Pildivaatur',
   lightboxImagePosition: 'Pilt {index}/{total}',
   playWithContext: 'Esita {name}',

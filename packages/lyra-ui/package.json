@@ -259,6 +259,7 @@
     "./components/data/document-library/document-library.class.js": "./dist/components/data/document-library/document-library.class.js",
     "./components/data/env-list/env-list.class.js": "./dist/components/data/env-list/env-list.class.js",
     "./components/data/file-tree/file-tree.class.js": "./dist/components/data/file-tree/file-tree.class.js",
+    "./components/data/flame-graph/flame-graph.class.js": "./dist/components/data/flame-graph/flame-graph.class.js",
     "./components/data/flow-canvas/flow-canvas.class.js": "./dist/components/data/flow-canvas/flow-canvas.class.js",
     "./components/data/flow-canvas/flow-types.js": "./dist/components/data/flow-canvas/flow-types.js",
     "./components/data/flow-controls/flow-controls.class.js": "./dist/components/data/flow-controls/flow-controls.class.js",
@@ -289,6 +290,7 @@
     "./components/data/tree/tree-item.class.js": "./dist/components/data/tree/tree-item.class.js",
     "./components/data/tree/tree.class.js": "./dist/components/data/tree/tree.class.js",
     "./components/data/treemap/treemap.class.js": "./dist/components/data/treemap/treemap.class.js",
+    "./components/data/waterfall-chart/waterfall-chart.class.js": "./dist/components/data/waterfall-chart/waterfall-chart.class.js",
     "./components/data/word-cloud/word-cloud.class.js": "./dist/components/data/word-cloud/word-cloud.class.js",
     "./components/forms": "./dist/components/forms/index.js",
     "./components/forms/button/button.class.js": "./dist/components/forms/button/button.class.js",
@@ -305,6 +307,7 @@
     "./components/forms/date-picker/date-input.class.js": "./dist/components/forms/date-picker/date-input.class.js",
     "./components/forms/date-picker/date-picker.class.js": "./dist/components/forms/date-picker/date-picker.class.js",
     "./components/forms/date-time-input/date-time-input.class.js": "./dist/components/forms/date-time-input/date-time-input.class.js",
+    "./components/forms/editable/editable.class.js": "./dist/components/forms/editable/editable.class.js",
     "./components/forms/emoji-picker/emoji-picker.class.js": "./dist/components/forms/emoji-picker/emoji-picker.class.js",
     "./components/forms/icon-button/icon-button-register.js": "./dist/components/forms/icon-button/icon-button-register.js",
     "./components/forms/icon-button/icon-button.class.js": "./dist/components/forms/icon-button/icon-button.class.js",
@@ -314,6 +317,7 @@
     "./components/forms/input/number-input.class.js": "./dist/components/forms/input/number-input.class.js",
     "./components/forms/input/recurrence-input.class.js": "./dist/components/forms/input/recurrence-input.class.js",
     "./components/forms/input/time-input.class.js": "./dist/components/forms/input/time-input.class.js",
+    "./components/forms/key-value-input/key-value-input.class.js": "./dist/components/forms/key-value-input/key-value-input.class.js",
     "./components/forms/locale-picker/locale-picker.class.js": "./dist/components/forms/locale-picker/locale-picker.class.js",
     "./components/forms/markdown-editor/markdown-editor.class.js": "./dist/components/forms/markdown-editor/markdown-editor.class.js",
     "./components/forms/otp-input/otp-input.class.js": "./dist/components/forms/otp-input/otp-input.class.js",
@@ -337,6 +341,7 @@
     "./components/forms/toggle-group/toggle-group.class.js": "./dist/components/forms/toggle-group/toggle-group.class.js",
     "./components/forms/toggle/toggle.class.js": "./dist/components/forms/toggle/toggle.class.js",
     "./components/forms/token-input/token-input.class.js": "./dist/components/forms/token-input/token-input.class.js",
+    "./components/forms/transfer-list/transfer-list.class.js": "./dist/components/forms/transfer-list/transfer-list.class.js",
     "./components/forms/tree-select/tree-select.class.js": "./dist/components/forms/tree-select/tree-select.class.js",
     "./components/forms/unit-picker/unit-picker-register.js": "./dist/components/forms/unit-picker/unit-picker-register.js",
     "./components/forms/unit-picker/unit-picker.class.js": "./dist/components/forms/unit-picker/unit-picker.class.js",
@@ -392,6 +397,10 @@
     "./components/lr-accordion.js": {
       "types": "./dist/components/lr-accordion.d.ts",
       "default": "./dist/components/lr-accordion.js"
+    },
+    "./components/lr-action-bar.js": {
+      "types": "./dist/components/lr-action-bar.d.ts",
+      "default": "./dist/components/lr-action-bar.js"
     },
     "./components/lr-activity-feed.js": {
       "types": "./dist/components/lr-activity-feed.d.ts",
@@ -758,6 +767,10 @@
       "types": "./dist/components/lr-details.d.ts",
       "default": "./dist/components/lr-details.js"
     },
+    "./components/lr-diagram-viewer.js": {
+      "types": "./dist/components/lr-diagram-viewer.d.ts",
+      "default": "./dist/components/lr-diagram-viewer.js"
+    },
     "./components/lr-dialog.js": {
       "types": "./dist/components/lr-dialog.d.ts",
       "default": "./dist/components/lr-dialog.js"
@@ -825,6 +838,10 @@
     "./components/lr-ebook-viewer.js": {
       "types": "./dist/components/lr-ebook-viewer.d.ts",
       "default": "./dist/components/lr-ebook-viewer.js"
+    },
+    "./components/lr-editable.js": {
+      "types": "./dist/components/lr-editable.d.ts",
+      "default": "./dist/components/lr-editable.js"
     },
     "./components/lr-element-picker.js": {
       "types": "./dist/components/lr-element-picker.d.ts",
@@ -897,6 +914,10 @@
     "./components/lr-flag.js": {
       "types": "./dist/components/lr-flag.d.ts",
       "default": "./dist/components/lr-flag.js"
+    },
+    "./components/lr-flame-graph.js": {
+      "types": "./dist/components/lr-flame-graph.d.ts",
+      "default": "./dist/components/lr-flame-graph.js"
     },
     "./components/lr-flow-canvas.js": {
       "types": "./dist/components/lr-flow-canvas.d.ts",
@@ -1050,6 +1071,10 @@
     "./components/lr-kbd.js": {
       "types": "./dist/components/lr-kbd.d.ts",
       "default": "./dist/components/lr-kbd.js"
+    },
+    "./components/lr-key-value-input.js": {
+      "types": "./dist/components/lr-key-value-input.d.ts",
+      "default": "./dist/components/lr-key-value-input.js"
     },
     "./components/lr-knowledge-base-admin.js": {
       "types": "./dist/components/lr-knowledge-base-admin.d.ts",
@@ -1726,6 +1751,10 @@
       "types": "./dist/components/lr-transcript-feed.d.ts",
       "default": "./dist/components/lr-transcript-feed.js"
     },
+    "./components/lr-transfer-list.js": {
+      "types": "./dist/components/lr-transfer-list.d.ts",
+      "default": "./dist/components/lr-transfer-list.js"
+    },
     "./components/lr-transfer-manager.js": {
       "types": "./dist/components/lr-transfer-manager.d.ts",
       "default": "./dist/components/lr-transfer-manager.js"
@@ -1777,6 +1806,10 @@
     "./components/lr-voice-picker.js": {
       "types": "./dist/components/lr-voice-picker.d.ts",
       "default": "./dist/components/lr-voice-picker.js"
+    },
+    "./components/lr-waterfall-chart.js": {
+      "types": "./dist/components/lr-waterfall-chart.d.ts",
+      "default": "./dist/components/lr-waterfall-chart.js"
     },
     "./components/lr-widget-renderer.js": {
       "types": "./dist/components/lr-widget-renderer.d.ts",
@@ -1834,6 +1867,7 @@
     "./components/media/video/video.class.js": "./dist/components/media/video/video.class.js",
     "./components/media/zoomable-frame/zoomable-frame.class.js": "./dist/components/media/zoomable-frame/zoomable-frame.class.js",
     "./components/overlays": "./dist/components/overlays/index.js",
+    "./components/overlays/action-bar/action-bar.class.js": "./dist/components/overlays/action-bar/action-bar.class.js",
     "./components/overlays/alert/alert.class.js": "./dist/components/overlays/alert/alert.class.js",
     "./components/overlays/badge/badge.class.js": "./dist/components/overlays/badge/badge.class.js",
     "./components/overlays/badge/tag.class.js": "./dist/components/overlays/badge/tag.class.js",
@@ -1937,6 +1971,7 @@
     "./components/viewers/csv-viewer/csv-viewer.class.js": "./dist/components/viewers/csv-viewer/csv-viewer.class.js",
     "./components/viewers/dataset-viewer/dataset-viewer-register.js": "./dist/components/viewers/dataset-viewer/dataset-viewer-register.js",
     "./components/viewers/dataset-viewer/dataset-viewer.class.js": "./dist/components/viewers/dataset-viewer/dataset-viewer.class.js",
+    "./components/viewers/diagram-viewer/diagram-viewer.class.js": "./dist/components/viewers/diagram-viewer/diagram-viewer.class.js",
     "./components/viewers/document-compare/document-compare.class.js": "./dist/components/viewers/document-compare/document-compare.class.js",
     "./components/viewers/document-preview/document-preview.class.js": "./dist/components/viewers/document-preview/document-preview.class.js",
     "./components/viewers/document-viewer/document-viewer-kinds.js": "./dist/components/viewers/document-viewer/document-viewer-kinds.js",

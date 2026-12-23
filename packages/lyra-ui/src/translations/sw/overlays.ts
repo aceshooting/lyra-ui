@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Dhibiti',
   kbdOptionWord: 'Chaguo',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Vitendo vya uteuzi',
+  actionBarSelectedCount: '{count} vimechaguliwa',
+  actionBarClearSelection: 'Futa uteuzi',
+  actionBarSelectionCleared: 'Uteuzi umeondolewa',
 };
 
 registerLyraLocale('sw', strings);

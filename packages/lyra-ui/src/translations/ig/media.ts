@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Mee ka ọ pụta ìhè',
   imageComparerLabel: 'Ntụnyere onyonyo',
   zoomableFrameLabel: 'Ọdịnaya a pụrụ ime ka o too',
-  zoomControls: 'Njikwa uto nlele',
   lightboxLabel: 'Onye na-ele onyonyo',
   lightboxImagePosition: 'Onyonyo {index} n’ime {total}',
   playWithContext: 'Kpọọ {name}',

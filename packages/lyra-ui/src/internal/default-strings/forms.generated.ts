@@ -34,6 +34,8 @@ export const LYRA_DEFAULT_durationInputInvalid: LyraMessage = 'Enter a duration 
 export const LYRA_DEFAULT_durationInputMaximum: LyraMessage = 'Enter a duration of at most {max}.';
 export const LYRA_DEFAULT_durationInputMinimum: LyraMessage = 'Enter a duration of at least {min}.';
 export const LYRA_DEFAULT_durationInputStep: LyraMessage = 'Enter a duration in increments of {step}.';
+export const LYRA_DEFAULT_editableCancelled: LyraMessage = 'Editing cancelled.';
+export const LYRA_DEFAULT_editableSubmitted: LyraMessage = 'Changes saved.';
 export const LYRA_DEFAULT_emojiPickerEmpty: LyraMessage = 'No emoji found';
 export const LYRA_DEFAULT_emojiPickerGridLabel: LyraMessage = 'Emoji';
 export const LYRA_DEFAULT_emojiPickerGroupActivities: LyraMessage = 'Activities';
@@ -62,6 +64,33 @@ export const LYRA_DEFAULT_inputMinimum: LyraMessage = 'Minimum value: {min}.';
 export const LYRA_DEFAULT_inputPatternHint: LyraMessage = 'Use the requested format: {title}';
 export const LYRA_DEFAULT_inputStepMismatch: LyraMessage = 'Step size: {step}.';
 export const LYRA_DEFAULT_inputUrlMismatch: LyraMessage = 'Enter a valid URL.';
+export const LYRA_DEFAULT_keyValueInputAdd: LyraMessage = 'Add entry';
+export const LYRA_DEFAULT_keyValueInputDuplicateKey: LyraMessage = 'Duplicate key "{key}".';
+export const LYRA_DEFAULT_keyValueInputEnableKey: LyraMessage = 'Enable {key}';
+export const LYRA_DEFAULT_keyValueInputEnableRow: LyraMessage = 'Enable row {index}';
+export const LYRA_DEFAULT_keyValueInputEntriesPasted: LyraMessage = {
+    one: 'Added {count} entry.',
+    other: 'Added {count} entries.',
+  };
+export const LYRA_DEFAULT_keyValueInputEntryRemoved: LyraMessage = 'Entry removed.';
+export const LYRA_DEFAULT_keyValueInputEntryRemovedNamed: LyraMessage = 'Removed {key}.';
+export const LYRA_DEFAULT_keyValueInputHideValue: LyraMessage = 'Hide value';
+export const LYRA_DEFAULT_keyValueInputHideValueForKey: LyraMessage = 'Hide value for {key}';
+export const LYRA_DEFAULT_keyValueInputKeyLabel: LyraMessage = 'Key, row {index}';
+export const LYRA_DEFAULT_keyValueInputKeyPlaceholder: LyraMessage = 'Key';
+export const LYRA_DEFAULT_keyValueInputLabel: LyraMessage = 'Key-value pairs';
+export const LYRA_DEFAULT_keyValueInputLimitReached: LyraMessage = 'Maximum of {max} entries reached.';
+export const LYRA_DEFAULT_keyValueInputMoveDownKey: LyraMessage = 'Move {key} down';
+export const LYRA_DEFAULT_keyValueInputMoveUpKey: LyraMessage = 'Move {key} up';
+export const LYRA_DEFAULT_keyValueInputShowValue: LyraMessage = 'Show value';
+export const LYRA_DEFAULT_keyValueInputShowValueForKey: LyraMessage = 'Show value for {key}';
+export const LYRA_DEFAULT_keyValueInputTooMany: LyraMessage = {
+    one: 'Enter no more than {count} entry.',
+    other: 'Enter no more than {count} entries.',
+  };
+export const LYRA_DEFAULT_keyValueInputValueForKey: LyraMessage = 'Value for {key}';
+export const LYRA_DEFAULT_keyValueInputValueLabel: LyraMessage = 'Value, row {index}';
+export const LYRA_DEFAULT_keyValueInputValuePlaceholder: LyraMessage = 'Value';
 export const LYRA_DEFAULT_localePickerEmpty: LyraMessage = 'No matching languages.';
 export const LYRA_DEFAULT_localePickerInputLimit: LyraMessage = 'Only the first 512 locale entries are available.';
 export const LYRA_DEFAULT_localePickerLabel: LyraMessage = 'Language';
@@ -128,6 +157,10 @@ export const LYRA_DEFAULT_rubricKeysLimit: LyraMessage = 'Only the first {count}
 export const LYRA_DEFAULT_rubricSkip: LyraMessage = 'Skip';
 export const LYRA_DEFAULT_rubricSubmit: LyraMessage = 'Submit';
 export const LYRA_DEFAULT_rubricSubmitAndNext: LyraMessage = 'Submit and next';
+export const LYRA_DEFAULT_searchQueryLabel: LyraMessage = 'Search query';
+export const LYRA_DEFAULT_searchQuerySuggestions: LyraMessage = 'Search suggestions';
+export const LYRA_DEFAULT_searchQueryTokenRemoved: LyraMessage = 'Removed filter {token}';
+export const LYRA_DEFAULT_searchQueryTokensLimit: LyraMessage = 'Maximum of {max} search terms reached.';
 export const LYRA_DEFAULT_selectSelectedOverflow: LyraMessage = '+{n} more';
 export const LYRA_DEFAULT_selectValueMissing: LyraMessage = 'Please select an option.';
 export const LYRA_DEFAULT_showPassword: LyraMessage = 'Show password';
@@ -168,4 +201,30 @@ export const LYRA_DEFAULT_tokenInputTooMany: LyraMessage = {
     one: 'Enter no more than {count} value.',
     other: 'Enter no more than {count} values.',
   };
+export const LYRA_DEFAULT_transferListActions: LyraMessage = 'Transfer actions';
+export const LYRA_DEFAULT_transferListAvailable: LyraMessage = 'Available';
+export const LYRA_DEFAULT_transferListCountSelected: LyraMessage = '{selected} / {total}';
+export const LYRA_DEFAULT_transferListLabel: LyraMessage = 'Transfer list';
+export const LYRA_DEFAULT_transferListMoveAll: LyraMessage = 'Move all to {target}';
+export const LYRA_DEFAULT_transferListMoveSelected: LyraMessage = 'Move selected to {target}';
+export const LYRA_DEFAULT_transferListMoved: LyraMessage = {
+    one: 'Moved {count} item to {target}',
+    other: 'Moved {count} items to {target}',
+  };
+export const LYRA_DEFAULT_transferListReorderActions: LyraMessage = 'Reorder selected items';
+export const LYRA_DEFAULT_transferListReordered: LyraMessage = {
+    one: 'Reordered {count} item',
+    other: 'Reordered {count} items',
+  };
+export const LYRA_DEFAULT_transferListSearchAvailable: LyraMessage = 'Search available items';
+export const LYRA_DEFAULT_transferListSearchPlaceholder: LyraMessage = 'Search…';
+export const LYRA_DEFAULT_transferListSearchSelected: LyraMessage = 'Search selected items';
+export const LYRA_DEFAULT_transferListSelectAllAvailable: LyraMessage = 'Select all available';
+export const LYRA_DEFAULT_transferListSelectAllSelected: LyraMessage = 'Select all selected';
+export const LYRA_DEFAULT_transferListSelected: LyraMessage = 'Selected';
+export const LYRA_DEFAULT_treeSelectLoadChildrenError: LyraMessage = 'Could not load child items.';
+export const LYRA_DEFAULT_treeSelectSearchLabel: LyraMessage = 'Search options';
+export const LYRA_DEFAULT_treeSelectSearchPlaceholder: LyraMessage = 'Search…';
+export const LYRA_DEFAULT_treeSelectSelectionCleared: LyraMessage = 'Selection cleared';
+export const LYRA_DEFAULT_treeSelectTreeLabel: LyraMessage = 'Options tree';
 export const LYRA_DEFAULT_unitPickerLabel: LyraMessage = 'Unit';

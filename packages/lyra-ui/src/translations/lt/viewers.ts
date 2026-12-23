@@ -194,6 +194,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Sukti aukštyn',
   modelViewerRotateDown: 'Sukti žemyn',
   modelViewerViewport: 'Interaktyvus modelis',
+  diagramViewerLabel: 'Diagramų peržiūros programa',
+  diagramViewerEmpty: 'Nėra diagramos, kurią būtų galima rodyti.',
+  diagramViewerShowSource: 'Šaltinis',
+  diagramViewerShowDiagram: 'Diagrama',
+  diagramViewerRenderError: 'Nepavyko atvaizduoti šios diagramos.',
+  diagramViewerSyntaxError: 'Nepavyko išanalizuoti diagramos sintaksės.',
+  diagramViewerTooLarge: 'Ši diagrama per didelė, kad būtų atvaizduota.',
+  diagramViewerToolbarLabel: 'Diagramos valdikliai',
+  diagramViewerSourceLabel: 'Diagramos šaltinio kodas',
 };
 
 registerLyraLocale('lt', strings);

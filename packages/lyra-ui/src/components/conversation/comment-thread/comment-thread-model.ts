@@ -7,12 +7,7 @@ import {
   readOwnArrayLength,
   readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
-import {
-  getDateTimeFormat,
-  getDefaultPluralRules,
-  getMessageNumberFormat,
-} from '../../../internal/intl-cache.js';
-import type { LyraLocaleStrings, LyraMessage, LyraPluralCategory } from '../../../internal/localization.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { safeMediaSrc, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
@@ -118,79 +113,6 @@ export interface CommentThreadEntry {
   readonly rawDepth: number;
   readonly parentAuthor: string | null;
   readonly flattened: boolean;
-}
-
-/** Component-specific English defaults not yet promoted into the shared catalog. */
-const DEFAULT_COMMENT_THREAD_STRINGS = Object.freeze({
-  commentThreadLabel: 'Comment thread',
-  commentThreadEmpty: 'No comments yet',
-  commentThreadResolved: 'Thread resolved',
-  commentThreadResolvedCount: Object.freeze({
-    one: 'Thread resolved ({count} comment)',
-    other: 'Thread resolved ({count} comments)',
-  }),
-  commentThreadResolve: 'Resolve',
-  commentThreadReopen: 'Reopen',
-  commentThreadResolvedAnnounce: 'Thread resolved.',
-  commentThreadReopenedAnnounce: 'Thread reopened.',
-  commentThreadReply: 'Reply',
-  commentThreadReplyTo: 'Replying to {author}',
-  commentThreadCancelReply: 'Cancel reply',
-  commentThreadDelete: 'Delete',
-  commentThreadSave: 'Save',
-  commentThreadPost: 'Comment',
-  commentThreadComposerPlaceholder: 'Write a comment…',
-  commentThreadEditLabel: 'Edit comment',
-  commentThreadEdited: 'Edited',
-  commentThreadReactionsLabel: 'Reactions',
-  commentThreadReactionLabel: '{label}, {count}',
-  commentThreadCommentAdded: 'Comment submitted.',
-  commentThreadCommentEdited: 'Comment updated.',
-  commentThreadCommentDeleted: 'Comment deleted.',
-  commentThreadInputLimit: 'Some comments were omitted because an input limit was reached.',
-} satisfies Record<string, LyraMessage>);
-
-export type CommentThreadMessageKey = keyof typeof DEFAULT_COMMENT_THREAD_STRINGS;
-
-function selectMessageTemplate(
-  message: LyraMessage,
-  locale: string,
-  values?: Record<string, string | number>,
-): string {
-  if (typeof message === 'string') return message;
-  const rawCount = values?.['count'];
-  const numericCount = typeof rawCount === 'number' && Number.isFinite(rawCount) ? rawCount : 0;
-  const category = getDefaultPluralRules(locale).select(numericCount) as LyraPluralCategory;
-  const chosen = category === 'other' ? message.other : readOwnDataValue(message, category);
-  return typeof chosen === 'string' ? chosen : message.other;
-}
-
-function isUsableMessage(value: unknown): value is LyraMessage {
-  if (typeof value === 'string') return true;
-  if (!isPlainDataRecord(value)) return false;
-  return typeof readOwnDataValue(value, 'other') === 'string';
-}
-
-/** Resolves a component-specific message checking instance `.strings` overrides first. */
-export function resolveCommentThreadMessage(
-  strings: LyraLocaleStrings | undefined,
-  key: CommentThreadMessageKey,
-  locale: string,
-  values?: Record<string, string | number>,
-): string {
-  const override = strings ? readOwnDataValue(strings, key) : undefined;
-  const message: LyraMessage = isUsableMessage(override)
-    ? override
-    : DEFAULT_COMMENT_THREAD_STRINGS[key];
-  const template = selectMessageTemplate(message, locale, values);
-  if (!values) return template;
-  const numberFormat = getMessageNumberFormat(locale);
-  return template.replace(/\{(\w+)\}/g, (match, token: string) => {
-    if (!Object.hasOwn(values, token)) return match;
-    const raw = values[token];
-    if (typeof raw === 'number') return Number.isFinite(raw) ? numberFormat.format(raw) : '0';
-    return String(raw);
-  });
 }
 
 /** Derives up to two uppercase initials from an explicit override or author display name. */

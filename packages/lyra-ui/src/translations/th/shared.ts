@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ไม่พบรายการที่ตรงกัน',
   viewerSearchActiveMatch: 'รายการที่ตรงกัน {current} จาก {total}',
   tableLoadFailed: 'โหลดข้อมูลไม่ได้',
+  zoomControls: 'ตัวควบคุมการซูม',
   zoomOut: 'ย่อ',
   zoomIn: 'ขยาย',
   scrollerLabel: 'เนื้อหาที่เลื่อนได้',

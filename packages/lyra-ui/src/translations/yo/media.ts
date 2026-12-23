@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Ṣe àfihàn',
   imageComparerLabel: 'Ìfiwéra àwòrán',
   zoomableFrameLabel: 'Àkóónú tí a lè mú sún mọ́',
-  zoomControls: 'Àwọn ìṣàkóso ìfẹ̀',
   lightboxLabel: 'Olùwò àwòrán',
   lightboxImagePosition: 'Àwòrán {index} nínú {total}',
   playWithContext: 'Ṣeré {name}',

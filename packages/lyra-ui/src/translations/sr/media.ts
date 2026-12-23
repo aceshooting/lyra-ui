@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Истакнуто',
   imageComparerLabel: 'Поређење слика',
   zoomableFrameLabel: 'Садржај који се може зумирати',
-  zoomControls: 'Контроле зумирања',
   lightboxLabel: 'Прегледач слика',
   lightboxImagePosition: 'Слика {index} од {total}',
   playWithContext: 'Пусти {name}',

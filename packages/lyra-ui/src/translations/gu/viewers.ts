@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ઉપર ફેરવો',
   modelViewerRotateDown: 'નીચે ફેરવો',
   modelViewerViewport: 'ઇન્ટરેક્ટિવ મૉડલ',
+  diagramViewerLabel: 'આલેખ દર્શક',
+  diagramViewerEmpty: 'દર્શાવવા માટે કોઈ આલેખ નથી.',
+  diagramViewerShowSource: 'સ્રોત',
+  diagramViewerShowDiagram: 'આલેખ',
+  diagramViewerRenderError: 'આ આલેખ રેન્ડર થઈ શક્યો નહીં.',
+  diagramViewerSyntaxError: 'આલેખનું સિન્ટેક્સ પાર્સ થઈ શક્યું નહીં.',
+  diagramViewerTooLarge: 'આ આલેખ રેન્ડર કરવા માટે બહુ મોટો છે.',
+  diagramViewerToolbarLabel: 'આલેખ નિયંત્રણો',
+  diagramViewerSourceLabel: 'આલેખ સ્રોત',
 };
 
 registerLyraLocale('gu', strings);

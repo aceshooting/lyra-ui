@@ -1,0 +1,568 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import {
+  DEFAULT_VIEWPORT_HEIGHT,
+  VIRTUAL_ROW_HEIGHT,
+  applyRangeSelection,
+  canReorderSelectedValues,
+  computeScrollTopForIndex,
+  computeVirtualWindow,
+  findNextEnabledIndex,
+  normalizeTransferItems,
+  normalizeTransferValues,
+  parseTransferValueAttribute,
+  reorderSelectedValues,
+  transferValues,
+} from './transfer-list-model.js';
+import type { LyraTransferItem, LyraTransferList } from './transfer-list.class.js';
+import '../../lr-transfer-list.js';
+
+const ITEMS: readonly LyraTransferItem[] = [
+  { value: 'alpha', label: 'Alpha', description: 'First item', group: 'Group A' },
+  { value: 'beta', label: 'Beta', description: 'Second item', group: 'Group A' },
+  { value: 'gamma', label: 'Résumé', description: 'Accented search item', group: 'Group B' },
+  { value: 'delta', label: 'Delta', disabled: true, group: 'Group B' },
+  { value: 'epsilon', label: 'Epsilon', description: 'Fifth item', group: 'Group B' },
+];
+
+describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual contracts', () => {
+  it('virtualizes 1,000 items with ~12–20 rendered rows per pane, fast mount, scrolling, and keyboard jumps', async () => {
+    const thousandItems: LyraTransferItem[] = Array.from({ length: 1_000 }, (_, idx) => ({
+      value: `item-${idx + 1}`,
+      label: `Item ${idx + 1}`,
+      group: idx < 500 ? 'Metrics' : 'Dimensions',
+    }));
+
+    const start = performance.now();
+    const el = await fixture<LyraTransferList>(html`
+      <lr-transfer-list
+        label="Large catalog"
+        searchable
+        .items=${thousandItems}
+      ></lr-transfer-list>
+    `);
+    const elapsed = performance.now() - start;
+    expect(elapsed < 2000).to.equal(true);
+
+    const availViewport = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-pane"] [part="list-viewport"]')!;
+    const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+    expect(availList.hasAttribute('data-virtualized')).to.equal(true);
+
+    const initialRendered = availList.querySelectorAll<HTMLElement>('[part="item"]');
+    expect(initialRendered.length > 0 && initialRendered.length <= 30).to.equal(true);
+    expect(initialRendered[0]?.getAttribute('aria-setsize')).to.equal('1000');
+    expect(initialRendered[0]?.getAttribute('aria-posinset')).to.equal('1');
+    expect(initialRendered[0]?.querySelector('[part="item-group"]')?.textContent?.trim()).to.equal('Metrics');
+    await expect(el).to.be.accessible();
+
+    // Scroll to row ~250 -> rendered window updates while keeping ~15–25 DOM nodes
+    availViewport.scrollTop = 250 * VIRTUAL_ROW_HEIGHT;
+    availViewport.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+
+    const midRendered = availList.querySelectorAll<HTMLElement>('[part="item"]');
+    expect(midRendered.length > 0 && midRendered.length <= 30).to.equal(true);
+    const firstMidPos = Number(midRendered[0]?.getAttribute('aria-posinset'));
+    expect(firstMidPos >= 240 && firstMidPos <= 255).to.equal(true);
+
+    // Sub-row scroll within same window is a clean no-op
+    availViewport.scrollTop += 1;
+    availViewport.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+
+    // Keyboard End jumps to item 1000 and reveals it in the virtualized window; Home returns to item 1
+    availList.focus();
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    const endPosList = [...availList.querySelectorAll('[part="item"]')].map((n) =>
+      Number(n.getAttribute('aria-posinset')),
+    );
+    expect(endPosList.includes(1000)).to.equal(true);
+
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    await el.updateComplete;
+    const startPosList = [...availList.querySelectorAll('[part="item"]')].map((n) =>
+      Number(n.getAttribute('aria-posinset')),
+    );
+    expect(startPosList.includes(1)).to.equal(true);
+
+    // Moving all 1,000 items to Selected activates virtualization on Selected pane too
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-all-right"]')!.click();
+    await el.updateComplete;
+    const selViewport = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-pane"] [part="list-viewport"]')!;
+    const selList = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+    expect(el.value.length).to.equal(1_000);
+    expect(selList.hasAttribute('data-virtualized')).to.equal(true);
+    expect(selList.querySelectorAll('[part="item"]').length <= 30).to.equal(true);
+
+    // Scroll inside virtualized Selected pane
+    selViewport.scrollTop = 500 * VIRTUAL_ROW_HEIGHT;
+    selViewport.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+    const selMidPos = Number(selList.querySelector('[part="item"]')?.getAttribute('aria-posinset'));
+    expect(selMidPos >= 490 && selMidPos <= 510).to.equal(true);
+  });
+
+  it('supports click, Shift+Click range select, select-all/none/indeterminate, shuttle buttons, and announcements', async () => {
+    const el = await fixture<LyraTransferList>(html`
+      <lr-transfer-list label="Shuttle" .items=${ITEMS}></lr-transfer-list>
+    `);
+
+    const events: string[] = [];
+    let lastTransfer: { direction: string; moved: readonly string[]; value: readonly string[] } | undefined;
+    el.addEventListener('lr-transfer', (e) => {
+      events.push('lr-transfer');
+      lastTransfer = e.detail;
+    });
+    el.addEventListener('lr-input', () => events.push('lr-input'));
+    el.addEventListener('input', () => events.push('input'));
+    el.addEventListener('lr-change', () => events.push('lr-change'));
+    el.addEventListener('change', () => events.push('change'));
+
+    const availItems = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="available-list"] [part="item"]')];
+    const availSelectAll = el.shadowRoot!.querySelector<HTMLInputElement>(
+      '[part~="available-pane"] [part="select-all-checkbox"]',
+    )!;
+    const selSelectAll = el.shadowRoot!.querySelector<HTMLInputElement>(
+      '[part~="selected-pane"] [part="select-all-checkbox"]',
+    )!;
+
+    // Click item 0 (alpha) -> select-all becomes indeterminate
+    availItems()[0]!.click();
+    await el.updateComplete;
+    expect(availItems()[0]?.getAttribute('aria-selected')).to.equal('true');
+    expect(availSelectAll.indeterminate).to.equal(true);
+    expect(availSelectAll.checked).to.equal(false);
+
+    // Clicking disabled item (delta, index 3) does not check it
+    availItems()[3]!.click();
+    await el.updateComplete;
+    expect(availItems()[3]?.getAttribute('aria-selected')).to.equal('false');
+
+    // Shift+Click index 4 (epsilon) range-selects alpha, beta, gamma, epsilon (skipping disabled delta)
+    availItems()[4]!.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await el.updateComplete;
+    expect(availSelectAll.checked).to.equal(true);
+    expect(availSelectAll.indeterminate).to.equal(false);
+
+    // Clicking item 0 again unchecks it
+    availItems()[0]!.click();
+    await el.updateComplete;
+    expect(availItems()[0]?.getAttribute('aria-selected')).to.equal('false');
+
+    // Move selected right moves beta, gamma, epsilon (3 items)
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-selected-right"]')!.click();
+    await el.updateComplete;
+    expect(events).to.deep.equal(['lr-transfer', 'lr-input', 'input', 'lr-change', 'change']);
+    expect(lastTransfer).to.deep.equal({
+      direction: 'to-selected',
+      moved: ['beta', 'gamma', 'epsilon'],
+      value: ['beta', 'gamma', 'epsilon'],
+    });
+    expect(sinkTexts().some((t) => t.includes('Moved 3 items to Selected'))).to.equal(true);
+
+    // Select-all in Available selects remaining enabled item (alpha); clicking again unselects all
+    availSelectAll.click();
+    await el.updateComplete;
+    expect(availSelectAll.checked).to.equal(true);
+    availSelectAll.click();
+    await el.updateComplete;
+    expect(availSelectAll.checked).to.equal(false);
+
+    // Move all right moves alpha (skipping disabled delta)
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-all-right"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['beta', 'gamma', 'epsilon', 'alpha']);
+    expect(sinkTexts().some((t) => t.includes('Moved 1 item to Selected'))).to.equal(true);
+
+    // Select-all in Selected + move-selected-left moves all 4 back; check Shift+Click in Selected too
+    const selItems = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="selected-list"] [part="item"]')];
+    selItems()[0]!.click();
+    selItems()[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-selected-left"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['epsilon', 'alpha']);
+    expect(sinkTexts().some((t) => t.includes('Moved 2 items to Available'))).to.equal(true);
+
+    // Select-all checkbox in Selected toggles all on and off
+    selSelectAll.click();
+    await el.updateComplete;
+    expect(selSelectAll.checked).to.equal(true);
+    selSelectAll.click();
+    await el.updateComplete;
+    expect(selSelectAll.checked).to.equal(false);
+
+    // Move all left empties Selected
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-all-left"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal([]);
+  });
+
+  it('supports keyboard navigation (ArrowDown/Up/Home/End/Space/Shift+Space/Enter), dblclick, and per-pane search', async () => {
+    const el = await fixture<LyraTransferList>(html`
+      <lr-transfer-list label="Keyboard" searchable .items=${ITEMS}></lr-transfer-list>
+    `);
+
+    const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+    const selList = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+
+    // Space checks alpha (index 0), ArrowDown moves to beta (1), ArrowDown to gamma (2), ArrowDown skips disabled delta (3) to epsilon (4)
+    availList.focus();
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await el.updateComplete;
+    expect(availList.getAttribute('aria-activedescendant')?.endsWith('-4')).to.equal(true);
+
+    // Shift+Space range selects 0..4 (skipping disabled delta)
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', shiftKey: true, bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [aria-selected="true"]').length).to.equal(4);
+
+    // ArrowUp skips disabled delta (3) back to gamma (2); Space toggles gamma off; Enter transfers gamma immediately!
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await el.updateComplete;
+    expect(availList.getAttribute('aria-activedescendant')?.endsWith('-2')).to.equal(true);
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['gamma']);
+
+    // Ignored modifier keys & defaultPrevented do not move or throw
+    availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true }));
+    const prevented = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    prevented.preventDefault();
+    availList.dispatchEvent(prevented);
+    expect(el.value).to.deep.equal(['gamma']);
+
+    // Double-click in available pane transfers item immediately; dblclick on disabled item is a no-op
+    const firstAvail = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"] [part="item"]')!;
+    firstAvail.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['gamma', 'alpha']);
+
+    const disabledAvail = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"] [aria-disabled="true"]')!;
+    disabledAvail.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['gamma', 'alpha']);
+
+    // Double-click and Enter in selected pane transfer items back to available
+    const firstSel = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"] [part="item"]')!;
+    firstSel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['alpha']);
+
+    selList.focus();
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal([]);
+
+    // Per-pane search matches label, description, group, and accented text without bubbling host input/change
+    let hostInputFired = 0;
+    let hostChangeFired = 0;
+    el.addEventListener('input', () => {
+      hostInputFired += 1;
+    });
+    el.addEventListener('change', () => {
+      hostChangeFired += 1;
+    });
+
+    const availSearch = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="available-pane"] [part="search-input"]')!;
+    availSearch.value = 'resume';
+    availSearch.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    availSearch.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(hostInputFired).to.equal(0);
+    expect(hostChangeFired).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [part="item"]').length).to.equal(1);
+
+    // Match by description
+    availSearch.value = 'Fifth item';
+    availSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [part="item"]').length).to.equal(1);
+
+    // Match by group
+    availSearch.value = 'Group A';
+    availSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [part="item"]').length).to.equal(2);
+
+    // Clear search button restores full list and focuses input
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="available-pane"] [part="search-clear"]')!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [part="item"]').length).to.equal(5);
+  });
+
+  it('reorders selected items via buttons and Alt+ArrowUp/Down without emitting lr-transfer', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-transfer-list
+          name="order"
+          label="Ordered items"
+          searchable
+          allow-reorder
+          .items=${ITEMS}
+          .value=${['alpha', 'beta', 'gamma', 'epsilon']}
+        ></lr-transfer-list>
+      </form>
+    `);
+    const el = form.querySelector<LyraTransferList>('lr-transfer-list')!;
+
+    let transferCount = 0;
+    let changeCount = 0;
+    el.addEventListener('lr-transfer', () => {
+      transferCount += 1;
+    });
+    el.addEventListener('lr-change', () => {
+      changeCount += 1;
+    });
+
+    const moveUp = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-up"]')!;
+    const moveDown = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-down"]')!;
+    const selItems = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="selected-list"] [part="item"]')];
+    const selList = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+
+    // Initially nothing checked -> both reorder buttons disabled
+    expect(moveUp().disabled).to.equal(true);
+    expect(moveDown().disabled).to.equal(true);
+
+    // Check beta (index 1) -> both enabled; move up -> ['beta', 'alpha', 'gamma', 'epsilon']
+    selItems()[1]!.click();
+    await el.updateComplete;
+    expect(moveUp().disabled).to.equal(false);
+    expect(moveDown().disabled).to.equal(false);
+
+    moveUp().click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['beta', 'alpha', 'gamma', 'epsilon']);
+    expect(new FormData(form).getAll('order')).to.deep.equal(['beta', 'alpha', 'gamma', 'epsilon']);
+    expect(transferCount).to.equal(0);
+    expect(changeCount).to.equal(1);
+    expect(sinkTexts().some((t) => t.includes('Moved to position 1 of 4'))).to.equal(true);
+    expect(moveUp().disabled).to.equal(true);
+
+    // Check gamma too (multi-item reorder down -> announces Reordered 2 items)
+    selItems()[2]!.click();
+    await el.updateComplete;
+    moveDown().click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['alpha', 'beta', 'epsilon', 'gamma']);
+    expect(sinkTexts().some((t) => t.includes('Reordered 2 items'))).to.equal(true);
+
+    // Keyboard Alt+ArrowUp moves checked items up; uncheck all then Alt+ArrowDown moves active item down
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['beta', 'alpha', 'gamma', 'epsilon']);
+
+    // Uncheck both checked items
+    selItems()[0]!.click();
+    selItems()[2]!.click();
+    await el.updateComplete;
+    // Active index is now 2 (gamma); Alt+ArrowDown moves gamma to index 3
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['beta', 'alpha', 'epsilon', 'gamma']);
+
+    // Active search in selected pane disables reorder buttons and blocks Alt+ArrowUp
+    const selSearch = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="selected-pane"] [part="search-input"]')!;
+    selItems()[0]!.click();
+    selSearch.value = 'beta';
+    selSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(moveUp().disabled).to.equal(true);
+    expect(moveDown().disabled).to.equal(true);
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    expect(el.value).to.deep.equal(['beta', 'alpha', 'epsilon', 'gamma']);
+
+    // Clear search and test boundary Alt+ArrowUp no-op when top item is already first
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="selected-pane"] [part="search-clear"]')!.click();
+    await el.updateComplete;
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    expect(el.value).to.deep.equal(['beta', 'alpha', 'epsilon', 'gamma']);
+
+    // Double-clicking one item while another item is checked preserves the other item's checked state
+    const availItems = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="available-list"] [part="item"]')];
+    // Move two back to available first: available is [gamma, delta(disabled), epsilon]
+    el.value = ['beta', 'alpha'];
+    await el.updateComplete;
+    availItems()[0]!.click();
+    availItems()[2]!.click();
+    await el.updateComplete;
+    availItems()[0]!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="available-list"] [aria-selected="true"]').length).to.equal(1);
+
+    // Same in selected pane: check both beta and alpha, double-click beta -> alpha remains checked
+    selItems()[0]!.click();
+    selItems()[1]!.click();
+    await el.updateComplete;
+    selItems()[0]!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="selected-list"] [aria-selected="true"]').length).to.equal(1);
+
+    // Programmatically updating items prunes removed/disabled checked entries while keeping surviving ones
+    el.items = [
+      { value: 'alpha', label: 'Alpha' },
+      { value: 'gamma', label: 'Gamma', disabled: true },
+      { value: 'epsilon', label: 'Epsilon' },
+    ];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="selected-list"] [aria-selected="true"]').length).to.equal(1);
+
+    // Non-virtualized scroll event is a clean no-op
+    const availViewport = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-pane"] [part="list-viewport"]')!;
+    availViewport.dispatchEvent(new Event('scroll'));
+
+    // Pane with only disabled items + empty pane keydown edge cases
+    el.items = [{ value: 'only-disabled', label: 'Disabled Only', disabled: true }];
+    el.value = [];
+    await el.updateComplete;
+    const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', ' ', 'Enter']) {
+      availList.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+    expect(el.value).to.deep.equal([]);
+
+    // Empty selected list keydown + all-disabled selected Alt+ArrowUp
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    el.value = ['only-disabled'];
+    await el.updateComplete;
+    selList.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    expect(el.value).to.deep.equal(['only-disabled']);
+  });
+
+  it('mirrors shuttle icons under RTL, stacks vertically at 320px with zero overflow, and honors reduced-motion & forced-colors', async () => {
+    const container = await fixture<HTMLDivElement>(html`
+      <div style="inline-size: 720px;">
+        <lr-transfer-list label="Responsive" searchable .items=${ITEMS} .value=${['alpha']}></lr-transfer-list>
+      </div>
+    `);
+    const el = container.querySelector<LyraTransferList>('lr-transfer-list')!;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    const rightIcon = el.shadowRoot!.querySelector<HTMLElement>('[part~="move-selected-right"] [part="action-icon"]')!;
+    const leftIcon = el.shadowRoot!.querySelector<HTMLElement>('[part~="move-selected-left"] [part="action-icon"]')!;
+
+    // Wide LTR: horizontal actions column, right points right (none), left rotated 180deg
+    expect(getComputedStyle(actions).flexDirection).to.equal('column');
+    expect(getComputedStyle(rightIcon).transform).to.equal('none');
+    expect(getComputedStyle(leftIcon).transform).to.not.equal('none');
+
+    // Wide RTL: right icon mirrors horizontally via scaleX(-1)
+    el.setAttribute('dir', 'rtl');
+    await el.updateComplete;
+    expect(getComputedStyle(rightIcon).transform).to.not.equal('none');
+
+    // Narrow 320px viewport: stacks vertically into 1 column, actions become row, arrows point vertically, zero overflow
+    container.style.inlineSize = '320px';
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(getComputedStyle(actions).flexDirection).to.equal('row');
+    expect(getComputedStyle(rightIcon).transform).to.not.equal('none');
+    expect(base.scrollWidth <= base.clientWidth + 1).to.equal(true);
+
+    // Narrow LTR 320px also stacks vertically with zero overflow
+    el.removeAttribute('dir');
+    await el.updateComplete;
+    expect(getComputedStyle(actions).flexDirection).to.equal('row');
+    expect(base.scrollWidth <= base.clientWidth + 1).to.equal(true);
+
+    // Reduced motion via attribute and media query
+    el.setAttribute('data-lr-motion', 'reduce');
+    await el.updateComplete;
+    expect(getComputedStyle(rightIcon).transitionProperty === 'none' || getComputedStyle(rightIcon).transitionDuration === '0s').to.equal(true);
+    el.removeAttribute('data-lr-motion');
+
+    await setReducedMotion('reduce');
+    try {
+      await el.updateComplete;
+      expect(getComputedStyle(rightIcon).transitionProperty === 'none' || getComputedStyle(rightIcon).transitionDuration === '0s').to.equal(true);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+
+    // Forced-colors active rendering
+    await enterForcedColors();
+    try {
+      await el.updateComplete;
+      await expect(el).to.be.accessible();
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('covers pure model boundary conditions cleanly', () => {
+    // Non-finite window inputs
+    const nonVirt = computeVirtualWindow(50, 10, 200);
+    expect(nonVirt.virtualized).to.equal(false);
+    expect(nonVirt.endIndex).to.equal(50);
+
+    const virt = computeVirtualWindow(200, Number.NaN, Number.POSITIVE_INFINITY, Number.NaN, -5);
+    expect(virt.virtualized).to.equal(true);
+    expect(virt.startIndex).to.equal(0);
+    expect(virt.totalHeightPx).to.equal(200 * VIRTUAL_ROW_HEIGHT);
+
+    // computeScrollTopForIndex edge cases
+    expect(computeScrollTopForIndex(-1, 80, DEFAULT_VIEWPORT_HEIGHT, 200)).to.equal(80);
+    expect(computeScrollTopForIndex(200, 80, DEFAULT_VIEWPORT_HEIGHT, 200)).to.equal(80);
+    expect(computeScrollTopForIndex(1, 200, DEFAULT_VIEWPORT_HEIGHT, 200)).to.equal(VIRTUAL_ROW_HEIGHT);
+    expect(computeScrollTopForIndex(3, 80, DEFAULT_VIEWPORT_HEIGHT, 200)).to.equal(80);
+    expect(computeScrollTopForIndex(15, 0, 200, 200)).to.equal(16 * VIRTUAL_ROW_HEIGHT - 200);
+
+    // parseTransferValueAttribute edge cases (including >10,000 cap & commas-only)
+    expect(parseTransferValueAttribute('   ')).to.deep.equal([]);
+    expect(parseTransferValueAttribute(', , ,')).to.deep.equal([]);
+    expect(parseTransferValueAttribute('a, , b, a, ')).to.deep.equal(['a', 'b']);
+    const overLimitAttr = Array.from({ length: 10_005 }, (_, i) => `v${i}`).join(',');
+    expect(parseTransferValueAttribute(overLimitAttr).length).to.equal(10_000);
+
+    // normalizeTransferItems all-invalid non-empty array returns truncated empty catalog
+    const allInvalid = normalizeTransferItems([null, { value: '', label: '' }]);
+    expect(allInvalid.items.length).to.equal(0);
+    expect(allInvalid.truncated).to.equal(true);
+    expect(normalizeTransferValues(['', 123 as unknown as string])).to.deep.equal([]);
+
+    // transferValues no-ops
+    expect(transferValues(['a'], [], 'to-selected').moved).to.deep.equal([]);
+    expect(transferValues(['a'], ['a'], 'to-selected').moved).to.deep.equal([]);
+    expect(transferValues(['a'], ['missing'], 'to-available').moved).to.deep.equal([]);
+
+    // reorder & canReorder edge cases including uncataloged values
+    const catalog = normalizeTransferItems([
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B', disabled: true },
+      { value: 'c', label: 'C' },
+    ]);
+    expect(canReorderSelectedValues([], new Set(['a']), 'up')).to.equal(false);
+    expect(canReorderSelectedValues(catalog.items, new Set(['a']), 'up')).to.equal(false);
+    expect(canReorderSelectedValues(catalog.items, new Set(['c']), 'down')).to.equal(false);
+    expect(canReorderSelectedValues(catalog.items, new Set(['b']), 'up')).to.equal(false);
+
+    const noOp = reorderSelectedValues(['a', 'unknown'], catalog, new Set(['a']), 'up');
+    expect(noOp.changed).to.equal(false);
+
+    const preservedUnknown = reorderSelectedValues(['a', 'c', 'unknown'], catalog, new Set(['c']), 'up');
+    expect(preservedUnknown.changed).to.equal(true);
+    expect(preservedUnknown.value).to.deep.equal(['c', 'a', 'unknown']);
+
+    // applyRangeSelection with inverted indices & disabled skip
+    const range = applyRangeSelection(catalog.items, new Set(), 2, 0);
+    expect([...range]).to.deep.equal(['a', 'c']);
+
+    // findNextEnabledIndex edge cases
+    expect(findNextEnabledIndex([], 0, 1)).to.equal(-1);
+    const allDisabled = normalizeTransferItems([{ value: 'x', label: 'X', disabled: true }]).items;
+    expect(findNextEnabledIndex(allDisabled, -1, 1)).to.equal(-1);
+    expect(findNextEnabledIndex(allDisabled, 0, 1)).to.equal(-1);
+    expect(findNextEnabledIndex(catalog.items, 0, -1)).to.equal(0);
+    expect(findNextEnabledIndex(catalog.items, 5, -1)).to.equal(2);
+  });
+});

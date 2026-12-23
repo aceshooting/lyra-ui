@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: '選取操作',
+  actionBarSelectedCount: '已選擇{count}項',
+  actionBarClearSelection: '清除選擇',
+  actionBarSelectionCleared: '已清除選擇',
 };
 
 registerLyraLocale('zh-TW', strings);

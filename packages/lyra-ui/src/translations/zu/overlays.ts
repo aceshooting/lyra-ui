@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Lawula',
   kbdOptionWord: 'Inketho',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Izenzo zokukhetha',
+  actionBarSelectedCount: 'Kukhethwe okungu-{count}',
+  actionBarClearSelection: 'Sula okukhethiwe',
+  actionBarSelectionCleared: 'Ukukhetha kusuliwe',
 };
 
 registerLyraLocale('zu', strings);

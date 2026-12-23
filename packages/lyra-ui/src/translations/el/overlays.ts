@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Έλεγχος',
   kbdOptionWord: 'Επιλογή',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Ενέργειες επιλογής',
+  actionBarSelectedCount: '{count} επιλεγμένα',
+  actionBarClearSelection: 'Εκκαθάριση επιλογής',
+  actionBarSelectionCleared: 'Η επιλογή εκκαθαρίστηκε',
 };
 
 registerLyraLocale('el', strings);

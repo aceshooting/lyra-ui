@@ -25,6 +25,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'لا توجد مطابقات',
   viewerSearchActiveMatch: 'المطابقة {current} من {total}',
   tableLoadFailed: 'تعذّر تحميل البيانات',
+  zoomControls: 'عناصر التحكم في التكبير',
   zoomOut: 'تصغير',
   zoomIn: 'تكبير',
   scrollerLabel: 'محتوى قابل للتمرير',

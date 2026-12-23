@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'தனிப்படுத்தல்',
   imageComparerLabel: 'பட ஒப்பீடு',
   zoomableFrameLabel: 'பெரிதாக்கக்கூடிய உள்ளடக்கம்',
-  zoomControls: 'பெரிதாக்கக் கட்டுப்பாடுகள்',
   lightboxLabel: 'படக் காட்சியகம்',
   lightboxImagePosition: '{total}-இல் {index}-வது படம்',
   playWithContext: '{name}-ஐ இயக்கு',

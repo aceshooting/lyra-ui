@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control ਕੁੰਜੀ',
   kbdOptionWord: 'Option ਕੁੰਜੀ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'ਚੋਣ ਕਾਰਵਾਈਆਂ',
+  actionBarSelectedCount: '{count} ਚੁਣੇ',
+  actionBarClearSelection: 'ਚੋਣ ਸਾਫ਼ ਕਰੋ',
+  actionBarSelectionCleared: 'ਚੋਣ ਸਾਫ਼ ਕੀਤੀ ਗਈ',
 };
 
 registerLyraLocale('pa', strings);

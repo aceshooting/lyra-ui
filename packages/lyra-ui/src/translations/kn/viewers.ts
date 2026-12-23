@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ಮೇಲಕ್ಕೆ ತಿರುಗಿಸಿ',
   modelViewerRotateDown: 'ಕೆಳಕ್ಕೆ ತಿರುಗಿಸಿ',
   modelViewerViewport: 'ಸಂವಾದಾತ್ಮಕ ಮಾದರಿ',
+  diagramViewerLabel: 'ರೇಖಾಚಿತ್ರ ವೀಕ್ಷಕ',
+  diagramViewerEmpty: 'ತೋರಿಸಲು ಯಾವುದೇ ರೇಖಾಚಿತ್ರವಿಲ್ಲ.',
+  diagramViewerShowSource: 'ಮೂಲ',
+  diagramViewerShowDiagram: 'ರೇಖಾಚಿತ್ರ',
+  diagramViewerRenderError: 'ಈ ರೇಖಾಚಿತ್ರವನ್ನು ರೆಂಡರ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+  diagramViewerSyntaxError: 'ರೇಖಾಚಿತ್ರದ ಸಿಂಟ್ಯಾಕ್ಸ್ ಅನ್ನು ಪಾರ್ಸ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
+  diagramViewerTooLarge: 'ಈ ರೇಖಾಚಿತ್ರವು ರೆಂಡರ್ ಮಾಡಲು ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ.',
+  diagramViewerToolbarLabel: 'ರೇಖಾಚಿತ್ರ ನಿಯಂತ್ರಣಗಳು',
+  diagramViewerSourceLabel: 'ರೇಖಾಚಿತ್ರ ಮೂಲ',
 };
 
 registerLyraLocale('kn', strings);

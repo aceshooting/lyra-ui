@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'ହାଇଲାଇଟ୍',
   imageComparerLabel: 'ଛବି ତୁଳନା',
   zoomableFrameLabel: 'ଜୁମ୍ କରିହେବା ବିଷୟବସ୍ତୁ',
-  zoomControls: 'ଜୁମ୍ ନିୟନ୍ତ୍ରଣ',
   lightboxLabel: 'ଛବି ଦର୍ଶକ',
   lightboxImagePosition: '{total}ରୁ ଛବି {index}',
   playWithContext: '{name} ଚଲାନ୍ତୁ',

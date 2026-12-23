@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Iikot pataas',
   modelViewerRotateDown: 'Iikot pababa',
   modelViewerViewport: 'Interaktibong modelo',
+  diagramViewerLabel: 'Tagatingin ng diagram',
+  diagramViewerEmpty: 'Walang diagram na maipapakita.',
+  diagramViewerShowSource: 'Pinagmulan',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Hindi mai-render ang diagram na ito.',
+  diagramViewerSyntaxError: 'Hindi ma-parse ang sintaks ng diagram.',
+  diagramViewerTooLarge: 'Masyadong malaki ang diagram na ito para i-render.',
+  diagramViewerToolbarLabel: 'Mga kontrol ng diagram',
+  diagramViewerSourceLabel: 'Pinagmulan ng diagram',
 };
 
 registerLyraLocale('tl', strings);

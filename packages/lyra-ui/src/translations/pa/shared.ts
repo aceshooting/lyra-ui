@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ਕੋਈ ਮੇਲ ਨਹੀਂ',
   viewerSearchActiveMatch: '{total} ਵਿੱਚੋਂ {current}ਵਾਂ ਮੇਲ',
   tableLoadFailed: 'ਡਾਟਾ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ',
+  zoomControls: 'ਜ਼ੂਮ ਕੰਟਰੋਲ',
   zoomOut: 'ਜ਼ੂਮ ਘਟਾਓ',
   zoomIn: 'ਜ਼ੂਮ ਵਧਾਓ',
   scrollerLabel: 'ਸਕ੍ਰੋਲ ਕਰਨ ਯੋਗ ਸਮੱਗਰੀ',

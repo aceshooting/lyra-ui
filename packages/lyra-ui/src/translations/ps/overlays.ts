@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'کنټرول',
   kbdOptionWord: 'اختیار',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'د ټاکنې کړنې',
+  actionBarSelectedCount: '{count} ټاکل شوي',
+  actionBarClearSelection: 'ټاکنه پاکول',
+  actionBarSelectionCleared: 'ټاکنه پاکه شوه',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

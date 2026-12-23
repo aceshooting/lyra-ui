@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'אופציה',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'פעולות בחירה',
+  actionBarSelectedCount: 'נבחרו: {count}',
+  actionBarClearSelection: 'נקה בחירה',
+  actionBarSelectionCleared: 'הבחירה נוקתה',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ni zadetkov',
   viewerSearchActiveMatch: 'Zadetek {current} od {total}',
   tableLoadFailed: 'Podatkov ni bilo mogoče naložiti',
+  zoomControls: 'Kontrolniki povečave',
   zoomOut: 'Pomanjšaj',
   zoomIn: 'Povečaj',
   scrollerLabel: 'Drsna vsebina',

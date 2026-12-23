@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ምንም ውጤት የለም',
   viewerSearchActiveMatch: 'ከ{total} ውጤቶች {current}ኛ',
   tableLoadFailed: 'ውሂቡን መጫን አልተቻለም',
+  zoomControls: 'የማጉላት መቆጣጠሪያዎች',
   zoomOut: 'አሳንስ',
   zoomIn: 'አሳድግ',
   scrollerLabel: 'ሊሸበለል የሚችል ይዘት',

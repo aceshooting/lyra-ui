@@ -12,7 +12,6 @@ import {
 } from '../../../internal/icons.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
-  LEVEL_STRING_KEY,
   LOG_LEVELS,
   extractFieldRows,
   findTextMatches,
@@ -36,7 +35,7 @@ export interface LogViewerToolbarContext {
   readonly searchLabel: string;
   readonly clearLabel: string;
   readonly filteredCount: number;
-  readonly text: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
+  readonly localize: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
   readonly formatNumber: (value: number) => string;
   readonly onSearchInput: (event: Event) => void;
   readonly onSearchKeyDown: (event: KeyboardEvent) => void;
@@ -66,11 +65,25 @@ export interface LogViewerRowContext {
   readonly copyState: 'success' | 'error' | null;
   readonly copyLabel: string;
   readonly detailId: string;
-  readonly text: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
+  readonly localize: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
   readonly onRowActivate: (index: number) => void;
   readonly onRowFocus: (index: number) => void;
   readonly onRowKeyDown: (event: KeyboardEvent, index: number) => void;
   readonly onCopyClick: (event: Event, record: NormalizedLogRecord) => void;
+}
+
+function localizedLevelLabel(
+  level: LyraLogLevel,
+  localize: (key: LogViewerStringKey) => string,
+): string {
+  switch (level) {
+    case 'trace': return localize('logViewerLevelTrace');
+    case 'debug': return localize('logViewerLevelDebug');
+    case 'info': return localize('logViewerLevelInfo');
+    case 'warn': return localize('logViewerLevelWarn');
+    case 'error': return localize('logViewerLevelError');
+    case 'fatal': return localize('logViewerLevelFatal');
+  }
 }
 
 function levelFilterPart(level: LyraLogLevel, active: boolean): string {
@@ -159,14 +172,14 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
   const showMatchNav = ctx.search.length > 0;
 
   return html`
-    <div part="toolbar" role="toolbar" aria-label=${ctx.text('logViewerToolbar')}>
+    <div part="toolbar" role="toolbar" aria-label=${ctx.localize('logViewerToolbar')}>
       <div part="search-group">
         <span part="search-icon" aria-hidden="true">${searchIcon()}</span>
         <input
           part="search-input"
           type="search"
           .value=${live(ctx.search)}
-          placeholder=${ctx.text('logViewerSearchPlaceholder')}
+          placeholder=${ctx.localize('logViewerSearchPlaceholder')}
           aria-label=${ctx.searchLabel}
           aria-invalid=${ctx.regexError ? 'true' : 'false'}
           @input=${ctx.onSearchInput}
@@ -186,8 +199,8 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
           part=${ctx.regex ? 'regex-toggle regex-toggle-active' : 'regex-toggle'}
           type="button"
           aria-pressed=${ctx.regex ? 'true' : 'false'}
-          aria-label=${ctx.text('logViewerRegex')}
-          title=${ctx.text('logViewerRegex')}
+          aria-label=${ctx.localize('logViewerRegex')}
+          title=${ctx.localize('logViewerRegex')}
           @click=${ctx.onRegexToggle}
         >.*</button>
       </div>
@@ -200,25 +213,25 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
                 part="prev-match"
                 type="button"
                 ?disabled=${ctx.matchCount === 0}
-                aria-label=${ctx.text('logViewerPreviousMatch')}
+                aria-label=${ctx.localize('logViewerPreviousMatch')}
                 @click=${ctx.onPrevMatch}
               ><span class="match-prev-glyph" aria-hidden="true">${chevronIcon()}</span></button>
               <button
                 part="next-match"
                 type="button"
                 ?disabled=${ctx.matchCount === 0}
-                aria-label=${ctx.text('logViewerNextMatch')}
+                aria-label=${ctx.localize('logViewerNextMatch')}
                 @click=${ctx.onNextMatch}
               ><span class="match-next-glyph" aria-hidden="true">${chevronIcon()}</span></button>
             </div>
           `
         : nothing}
 
-      <div part="level-filters" role="group" aria-label=${ctx.text('logViewerLevelFilters')}>
+      <div part="level-filters" role="group" aria-label=${ctx.localize('logViewerLevelFilters')}>
         ${LOG_LEVELS.map((level, index) => {
           const active = ctx.activeLevels.has(level);
           const count = ctx.levelCounts[level];
-          const label = ctx.text(LEVEL_STRING_KEY[level]);
+          const label = localizedLevelLabel(level, ctx.localize);
           return html`
             <button
               part=${levelFilterPart(level, active)}
@@ -242,13 +255,13 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
           type="button"
           aria-pressed=${ctx.wrap ? 'true' : 'false'}
           @click=${ctx.onWrapToggle}
-        >${ctx.text('logViewerWrap')}</button>
+        >${ctx.localize('logViewerWrap')}</button>
         <button
           part=${ctx.follow ? 'follow-toggle follow-toggle-active' : 'follow-toggle'}
           type="button"
           aria-pressed=${ctx.follow ? 'true' : 'false'}
           @click=${ctx.onFollowToggle}
-        >${ctx.text('logViewerFollow')}</button>
+        >${ctx.localize('logViewerFollow')}</button>
         <button
           part="export-button"
           type="button"
@@ -256,7 +269,7 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
           @click=${ctx.onExportClick}
         >
           <span class="action-icon" aria-hidden="true">${downloadIcon()}</span>
-          <span>${ctx.text('logViewerExport')}</span>
+          <span>${ctx.localize('logViewerExport')}</span>
         </button>
       </div>
     </div>
@@ -277,16 +290,16 @@ export function renderRegexWarning(message: string): TemplateResult {
 function renderFieldInspector(
   fields: Readonly<Record<string, unknown>>,
   detailId: string,
-  text: (key: LogViewerStringKey) => string,
+  localize: (key: LogViewerStringKey) => string,
 ): TemplateResult {
-  const { rows, truncated } = extractFieldRows(fields, text('logViewerCircular'));
+  const { rows, truncated } = extractFieldRows(fields, localize('logViewerCircular'));
   return html`
-    <div id=${detailId} part="detail" role="region" aria-label=${text('logViewerEntryDetails')}>
+    <div id=${detailId} part="detail" role="region" aria-label=${localize('logViewerEntryDetails')}>
       <table part="fields-table">
         <thead>
           <tr>
-            <th scope="col" class="sr-only">${text('logViewerFieldKey')}</th>
-            <th scope="col" class="sr-only">${text('logViewerFieldValue')}</th>
+            <th scope="col" class="sr-only">${localize('logViewerFieldKey')}</th>
+            <th scope="col" class="sr-only">${localize('logViewerFieldValue')}</th>
           </tr>
         </thead>
         <tbody>
@@ -304,7 +317,7 @@ function renderFieldInspector(
           )}
         </tbody>
       </table>
-      ${truncated ? html`<p part="fields-truncated">${text('logViewerFieldsTruncated')}</p>` : nothing}
+      ${truncated ? html`<p part="fields-truncated">${localize('logViewerFieldsTruncated')}</p>` : nothing}
     </div>
   `;
 }
@@ -313,7 +326,7 @@ function renderFieldInspector(
 export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
   const { record, index, isFocused, isSelected, isExpanded, isMatch, isActiveMatch } = ctx;
   const level = record.level;
-  const levelLabel = ctx.text(LEVEL_STRING_KEY[level]);
+  const levelLabel = localizedLevelLabel(level, ctx.localize);
   const timestamp = ctx.showTimestamps ? formatLogTimestamp(record, ctx.locale) : '';
   const rowParts = buildRowPartNames(level, isSelected, isMatch, isActiveMatch, record.hasFields);
 
@@ -359,7 +372,7 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
         >${ctx.copyState === 'success' ? checkIcon() : copyIcon()}</button>
       </div>
       ${record.hasFields && isExpanded && record.fields
-        ? renderFieldInspector(record.fields, ctx.detailId, ctx.text)
+        ? renderFieldInspector(record.fields, ctx.detailId, ctx.localize)
         : nothing}
     </div>
   `;

@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'പൊരുത്തങ്ങളില്ല',
   viewerSearchActiveMatch: '{total}ൽ {current}-ാമത്തെ പൊരുത്തം',
   tableLoadFailed: 'ഡാറ്റ ലോഡ് ചെയ്യാനായില്ല',
+  zoomControls: 'സൂം നിയന്ത്രണങ്ങൾ',
   zoomOut: 'സൂം കുറയ്ക്കുക',
   zoomIn: 'സൂം കൂട്ടുക',
   scrollerLabel: 'സ്ക്രോൾ ചെയ്യാവുന്ന ഉള്ളടക്കം',

@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Tidak ada kecocokan',
   viewerSearchActiveMatch: 'Kecocokan {current} dari {total}',
   tableLoadFailed: 'Data tidak dapat dimuat',
+  zoomControls: 'Kontrol pembesaran',
   zoomOut: 'Perkecil',
   zoomIn: 'Perbesar',
   scrollerLabel: 'Konten yang dapat digulir',

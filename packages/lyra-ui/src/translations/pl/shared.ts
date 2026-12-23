@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Brak dopasowań',
   viewerSearchActiveMatch: 'Dopasowanie {current} z {total}',
   tableLoadFailed: 'Nie udało się wczytać danych',
+  zoomControls: 'Sterowanie powiększeniem',
   zoomOut: 'Pomniejsz',
   zoomIn: 'Powiększ',
   scrollerLabel: 'Przewijana treść',

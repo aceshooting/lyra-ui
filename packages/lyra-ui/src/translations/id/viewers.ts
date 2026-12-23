@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Putar ke atas',
   modelViewerRotateDown: 'Putar ke bawah',
   modelViewerViewport: 'Model interaktif',
+  diagramViewerLabel: 'Penampil diagram',
+  diagramViewerEmpty: 'Tidak ada diagram untuk ditampilkan.',
+  diagramViewerShowSource: 'Sumber',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Diagram ini tidak dapat dirender.',
+  diagramViewerSyntaxError: 'Sintaks diagram tidak dapat diurai.',
+  diagramViewerTooLarge: 'Diagram ini terlalu besar untuk dirender.',
+  diagramViewerToolbarLabel: 'Kontrol diagram',
+  diagramViewerSourceLabel: 'Sumber diagram',
 };
 
 registerLyraLocale('id', strings);

@@ -194,6 +194,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Otočiť nahor',
   modelViewerRotateDown: 'Otočiť nadol',
   modelViewerViewport: 'Interaktívny model',
+  diagramViewerLabel: 'Prehliadač diagramov',
+  diagramViewerEmpty: 'Žiadny diagram na zobrazenie.',
+  diagramViewerShowSource: 'Zdroj',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Tento diagram nemožno vykresliť.',
+  diagramViewerSyntaxError: 'Syntax diagramu sa nepodarilo analyzovať.',
+  diagramViewerTooLarge: 'Tento diagram je príliš veľký na vykreslenie.',
+  diagramViewerToolbarLabel: 'Ovládacie prvky diagramu',
+  diagramViewerSourceLabel: 'Zdrojový kód diagramu',
 };
 
 registerLyraLocale('sk', strings);

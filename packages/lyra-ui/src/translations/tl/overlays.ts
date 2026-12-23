@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Mga aksyon sa pinili',
+  actionBarSelectedCount: '{count} ang napili',
+  actionBarClearSelection: 'I-clear ang pinili',
+  actionBarSelectionCleared: 'Inalis ang pinili',
 };
 
 registerLyraLocale('tl', strings);

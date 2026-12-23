@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Alternativ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Markeringsåtgärder',
+  actionBarSelectedCount: '{count} markerade',
+  actionBarClearSelection: 'Rensa markering',
+  actionBarSelectionCleared: 'Markeringen har rensats',
 };
 
 registerLyraLocale('sv', strings);

@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: '一致するものがありません',
   viewerSearchActiveMatch: '{total} 件中 {current} 件目',
   tableLoadFailed: 'データを読み込めませんでした',
+  zoomControls: 'ズームコントロール',
   zoomOut: '縮小',
   zoomIn: '拡大',
   scrollerLabel: 'スクロール可能なコンテンツ',

@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Mos natija yoʻq',
   viewerSearchActiveMatch: '{total} tadan {current}-natija',
   tableLoadFailed: 'Maʼlumotni yuklab boʻlmadi',
+  zoomControls: 'Masshtab boshqaruvlari',
   zoomOut: 'Kichraytirish',
   zoomIn: 'Kattalashtirish',
   scrollerLabel: 'Aylantiriladigan kontent',

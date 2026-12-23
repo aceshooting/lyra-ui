@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Kijelölési műveletek',
+  actionBarSelectedCount: '{count} kijelölve',
+  actionBarClearSelection: 'Kijelölés törlése',
+  actionBarSelectionCleared: 'Kijelölés törölve',
 };
 
 registerLyraLocale('hu', strings);

@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Tụgharịa n’elu',
   modelViewerRotateDown: 'Tụgharịa n’ala',
   modelViewerViewport: 'Ụdị ị nwere ike ijikwa',
+  diagramViewerLabel: 'Ihe nlele eserese',
+  diagramViewerEmpty: 'Enweghị eserese a ga-egosi.',
+  diagramViewerShowSource: 'Isi mmalite',
+  diagramViewerShowDiagram: 'Eserese',
+  diagramViewerRenderError: 'Enweghị ike igosi eserese a.',
+  diagramViewerSyntaxError: 'Enweghị ike ịkọwa sintaksị eserese.',
+  diagramViewerTooLarge: 'Eserese a buru oke ibu igosi.',
+  diagramViewerToolbarLabel: 'Njikwa eserese',
+  diagramViewerSourceLabel: 'Isi mmalite eserese',
 };
 
 registerLyraLocale('ig', strings);

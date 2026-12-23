@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ወደ ላይ አዙር',
   modelViewerRotateDown: 'ወደ ታች አዙር',
   modelViewerViewport: 'መስተጋብራዊ ሞዴል',
+  diagramViewerLabel: 'የሥዕላዊ መግለጫ መመልከቻ',
+  diagramViewerEmpty: 'የሚታይ ሥዕላዊ መግለጫ የለም።',
+  diagramViewerShowSource: 'ምንጭ',
+  diagramViewerShowDiagram: 'ሥዕላዊ መግለጫ',
+  diagramViewerRenderError: 'ይህን ሥዕላዊ መግለጫ ማሳየት አልተቻለም።',
+  diagramViewerSyntaxError: 'የሥዕላዊ መግለጫውን አገባብ መተንተን አልተቻለም።',
+  diagramViewerTooLarge: 'ይህ ሥዕላዊ መግለጫ ለማሳየት በጣም ትልቅ ነው።',
+  diagramViewerToolbarLabel: 'የሥዕላዊ መግለጫ መቆጣጠሪያዎች',
+  diagramViewerSourceLabel: 'የሥዕላዊ መግለጫ ምንጭ',
 };
 
 registerLyraLocale('am', strings);

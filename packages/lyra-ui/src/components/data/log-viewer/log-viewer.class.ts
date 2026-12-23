@@ -40,7 +40,6 @@ import { styleMap } from '../../../internal/style-map.js';import {
   matchesLogRecord,
   normalizeLogEntry,
   normalizeLogLevels,
-  resolveLogViewerText,
   type CompiledLogMatcher,
   type LogViewerStringKey,
   type LyraLogCopyDetail,
@@ -59,6 +58,7 @@ import {
 import { styles } from './log-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_DEFAULT_logViewerDetailCollapsed, LYRA_DEFAULT_logViewerDetailExpanded, LYRA_DEFAULT_logViewerEmpty, LYRA_DEFAULT_logViewerEntries, LYRA_DEFAULT_logViewerEntryDetails, LYRA_DEFAULT_logViewerExport, LYRA_DEFAULT_logViewerFieldKey, LYRA_DEFAULT_logViewerFieldValue, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_logViewerFollow, LYRA_DEFAULT_logViewerFollowPaused, LYRA_DEFAULT_logViewerFollowResumed, LYRA_DEFAULT_logViewerLabel, LYRA_DEFAULT_logViewerLevelDebug, LYRA_DEFAULT_logViewerLevelError, LYRA_DEFAULT_logViewerLevelFatal, LYRA_DEFAULT_logViewerLevelFilters, LYRA_DEFAULT_logViewerLevelInfo, LYRA_DEFAULT_logViewerLevelTrace, LYRA_DEFAULT_logViewerLevelWarn, LYRA_DEFAULT_logViewerLimit, LYRA_DEFAULT_logViewerNextMatch, LYRA_DEFAULT_logViewerNoMatches, LYRA_DEFAULT_logViewerPreviousMatch, LYRA_DEFAULT_logViewerRegex, LYRA_DEFAULT_logViewerRegexInvalid, LYRA_DEFAULT_logViewerSearchPlaceholder, LYRA_DEFAULT_logViewerToolbar, LYRA_DEFAULT_logViewerWrap } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_jumpToLatest, LYRA_DEFAULT_search, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -203,6 +203,37 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     copiedToClipboard: LYRA_DEFAULT_copiedToClipboard,
     copyFailed: LYRA_DEFAULT_copyFailed,
     jumpToLatest: LYRA_DEFAULT_jumpToLatest,
+    logViewerCircular: LYRA_DEFAULT_logViewerCircular,
+    logViewerCopyEntry: LYRA_DEFAULT_logViewerCopyEntry,
+    logViewerDetailCollapsed: LYRA_DEFAULT_logViewerDetailCollapsed,
+    logViewerDetailExpanded: LYRA_DEFAULT_logViewerDetailExpanded,
+    logViewerEmpty: LYRA_DEFAULT_logViewerEmpty,
+    logViewerEntries: LYRA_DEFAULT_logViewerEntries,
+    logViewerEntryDetails: LYRA_DEFAULT_logViewerEntryDetails,
+    logViewerExport: LYRA_DEFAULT_logViewerExport,
+    logViewerFieldKey: LYRA_DEFAULT_logViewerFieldKey,
+    logViewerFieldValue: LYRA_DEFAULT_logViewerFieldValue,
+    logViewerFieldsTruncated: LYRA_DEFAULT_logViewerFieldsTruncated,
+    logViewerFollow: LYRA_DEFAULT_logViewerFollow,
+    logViewerFollowPaused: LYRA_DEFAULT_logViewerFollowPaused,
+    logViewerFollowResumed: LYRA_DEFAULT_logViewerFollowResumed,
+    logViewerLabel: LYRA_DEFAULT_logViewerLabel,
+    logViewerLevelDebug: LYRA_DEFAULT_logViewerLevelDebug,
+    logViewerLevelError: LYRA_DEFAULT_logViewerLevelError,
+    logViewerLevelFatal: LYRA_DEFAULT_logViewerLevelFatal,
+    logViewerLevelFilters: LYRA_DEFAULT_logViewerLevelFilters,
+    logViewerLevelInfo: LYRA_DEFAULT_logViewerLevelInfo,
+    logViewerLevelTrace: LYRA_DEFAULT_logViewerLevelTrace,
+    logViewerLevelWarn: LYRA_DEFAULT_logViewerLevelWarn,
+    logViewerLimit: LYRA_DEFAULT_logViewerLimit,
+    logViewerNextMatch: LYRA_DEFAULT_logViewerNextMatch,
+    logViewerNoMatches: LYRA_DEFAULT_logViewerNoMatches,
+    logViewerPreviousMatch: LYRA_DEFAULT_logViewerPreviousMatch,
+    logViewerRegex: LYRA_DEFAULT_logViewerRegex,
+    logViewerRegexInvalid: LYRA_DEFAULT_logViewerRegexInvalid,
+    logViewerSearchPlaceholder: LYRA_DEFAULT_logViewerSearchPlaceholder,
+    logViewerToolbar: LYRA_DEFAULT_logViewerToolbar,
+    logViewerWrap: LYRA_DEFAULT_logViewerWrap,
     search: LYRA_DEFAULT_search,
     viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
@@ -544,7 +575,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.observeViewport();
-    const warningMessage = this.matcher.regexError ? this.text('logViewerRegexInvalid') : '';
+    const warningMessage = this.matcher.regexError ? this.localize('logViewerRegexInvalid') : '';
     this.announcements.transition(
       'regex-warning',
       warningMessage ? 'invalid' : 'valid',
@@ -608,6 +639,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private observeViewport(): void {
+    if (!this.isConnected) {
+      this.disconnectViewportObserver();
+      return;
+    }
     const viewport = this.viewportElement;
     if (viewport === this.observedViewport) return;
     this.disconnectViewportObserver();
@@ -715,7 +750,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.follow = false;
       this.followPaused = true;
       this.emit('lr-follow-change', { following: false });
-      this.announcements.announcePolite(this.text('logViewerFollowPaused'));
+      this.announcements.announcePolite(this.localize('logViewerFollowPaused'));
     }
 
     this.isAtBottom = atBottom;
@@ -747,7 +782,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.isAtBottom = true;
     if (!wasFollowing) {
       this.emit('lr-follow-change', { following: true });
-      this.announcements.announcePolite(this.text('logViewerFollowResumed'));
+      this.announcements.announcePolite(this.localize('logViewerFollowResumed'));
     }
     const viewport = this.viewportElement;
     if (viewport) {
@@ -881,7 +916,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.followPaused = !nextFollow;
     this.emit('lr-follow-change', { following: nextFollow });
     this.announcements.announcePolite(
-      this.text(nextFollow ? 'logViewerFollowResumed' : 'logViewerFollowPaused'),
+      this.localize(nextFollow ? 'logViewerFollowResumed' : 'logViewerFollowPaused'),
     );
     if (nextFollow) this.scheduleTailJump();
   };
@@ -923,7 +958,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         event.preventDefault();
         this.expandedKeys.clear();
         this.revision += 1;
-        this.announcements.announcePolite(this.text('logViewerDetailCollapsed'));
+        this.announcements.announcePolite(this.localize('logViewerDetailCollapsed'));
         return;
       }
       if (this.effectiveSearch.length > 0) {
@@ -944,7 +979,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.revision += 1;
     this.emit('lr-log-select', { entry: record.entry, index, expanded });
     this.announcements.announcePolite(
-      this.text(expanded ? 'logViewerDetailExpanded' : 'logViewerDetailCollapsed'),
+      this.localize(expanded ? 'logViewerDetailExpanded' : 'logViewerDetailCollapsed'),
     );
   }
 
@@ -1056,10 +1091,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.emit('lr-log-copy', detail);
   }
 
-  private readonly text = (
+  private readonly localizeLogKey = (
     key: LogViewerStringKey,
     values?: Record<string, string | number>,
-  ): string => resolveLogViewerText(this.strings, key, values);
+  ): string => this.localize(key, undefined, values);
 
   private readonly formatNumber = (value: number): string => this.formatLocaleNumber(value);
 
@@ -1079,11 +1114,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const regionLabel = resolveAccessibleName(
       this,
       typeof this.label === 'string' ? this.label : undefined,
-      this.text('logViewerLabel'),
+      this.localize('logViewerLabel'),
     );
     const showLimit = this.totalDroppedCount > 0;
     const limitText = showLimit
-      ? this.text('logViewerLimit', {
+      ? this.localize('logViewerLimit', undefined, {
           shown: this.formatLocaleNumber(this.retainedCount),
           total: this.formatLocaleNumber(this.retainedCount + this.totalDroppedCount),
         })
@@ -1092,8 +1127,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       typeof this.emptyLabel === 'string' && this.emptyLabel.trim().length > 0
         ? this.emptyLabel
         : this.retainedCount > 0
-          ? this.text('logViewerNoMatches')
-          : this.text('logViewerEmpty');
+          ? this.localize('logViewerNoMatches')
+          : this.localize('logViewerEmpty');
     const showJump = !this.follow && totalFiltered > 0 && (this.followPaused || !this.isAtBottom);
 
     const slice = rowWindow({
@@ -1122,7 +1157,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           ? this.localize('copied')
           : copyState === 'error'
             ? this.localize('copyFailed')
-            : this.text('logViewerCopyEntry');
+            : this.localize('logViewerCopyEntry');
       return renderLogRow({
         record,
         index,
@@ -1138,7 +1173,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         copyState,
         copyLabel,
         detailId: `detail-${record.key}`,
-        text: this.text,
+        localize: this.localizeLogKey,
         onRowActivate: this.onRowActivate,
         onRowFocus: this.onRowFocus,
         onRowKeyDown: this.onRowKeyDown,
@@ -1170,7 +1205,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           searchLabel: this.localize('search'),
           clearLabel: this.localize('clear'),
           filteredCount: totalFiltered,
-          text: this.text,
+          localize: this.localizeLogKey,
           formatNumber: this.formatNumber,
           onSearchInput: this.onSearchInput,
           onSearchKeyDown: this.onSearchKeyDown,
@@ -1184,7 +1219,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           onFollowToggle: this.onFollowToggle,
           onExportClick: this.onExportClick,
         })}
-        ${this.matcher.regexError ? renderRegexWarning(this.text('logViewerRegexInvalid')) : nothing}
+        ${this.matcher.regexError ? renderRegexWarning(this.localize('logViewerRegexInvalid')) : nothing}
         ${showLimit ? html`<p part="limit">${limitText}</p>` : nothing}
         <div part="viewport-wrap">
           <div
@@ -1198,7 +1233,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
             ${totalFiltered === 0
               ? html`<div part="empty"><slot name="empty">${emptyText}</slot></div>`
               : html`
-                  <div part="list" role="list" aria-label=${this.text('logViewerEntries')}>
+                  <div part="list" role="list" aria-label=${this.localize('logViewerEntries')}>
                     ${pinnedBefore !== undefined ? renderRowAt(pinnedBefore) : nothing}
                     ${topSpacerPx > 0
                       ? html`<div class="spacer" aria-hidden="true" style=${styleMap({ blockSize: `${topSpacerPx}px` })}></div>`

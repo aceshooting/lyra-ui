@@ -207,5 +207,6 @@ export const LYRA_DEFAULT_valueInvalid: LyraMessage = 'The value is invalid.';
 export const LYRA_DEFAULT_viewerSearchActiveMatch: LyraMessage = 'Match {current} of {total}';
 export const LYRA_DEFAULT_viewerSearchMatchCount: LyraMessage = { one: '{count} match', other: '{count} matches' };
 export const LYRA_DEFAULT_viewerSearchNoMatches: LyraMessage = 'No matches';
+export const LYRA_DEFAULT_zoomControls: LyraMessage = 'Zoom controls';
 export const LYRA_DEFAULT_zoomIn: LyraMessage = 'Zoom in';
 export const LYRA_DEFAULT_zoomOut: LyraMessage = 'Zoom out';

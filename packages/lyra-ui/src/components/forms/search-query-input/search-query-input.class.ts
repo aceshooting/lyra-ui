@@ -76,6 +76,7 @@ import {
 } from './search-query-parser.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_searchQueryLabel, LYRA_DEFAULT_searchQuerySuggestions, LYRA_DEFAULT_searchQueryTokenRemoved, LYRA_DEFAULT_searchQueryTokensLimit } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -96,16 +97,6 @@ const SEARCH_QUERY_APPEARANCE = appearanceConverter('outlined');
 const EMPTY_FACETS: readonly LyraSearchFacet[] = Object.freeze([]);
 const EMPTY_TOKENS: readonly LyraSearchQueryToken[] = Object.freeze([]);
 const EMPTY_CHIPS: readonly LyraSearchFacetToken[] = Object.freeze([]);
-
-/** Component-specific fallback copy keys proposed for shared catalog promotion. */
-const DEFAULT_COMPONENT_STRINGS = Object.freeze({
-  searchQueryLabel: 'Search query',
-  searchQuerySuggestions: 'Search suggestions',
-  searchQueryTokenRemoved: 'Removed filter {token}',
-  searchQueryTokensLimit: 'Maximum of {max} search terms reached.',
-});
-
-type SearchQueryComponentStringKey = keyof typeof DEFAULT_COMPONENT_STRINGS;
 
 /** Detail payload emitted by `<lr-search-query-input>` value and submit events. */
 export interface LyraSearchQueryEventDetail {
@@ -255,6 +246,10 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     removeWithContext: LYRA_DEFAULT_removeWithContext,
     search: LYRA_DEFAULT_search,
+    searchQueryLabel: LYRA_DEFAULT_searchQueryLabel,
+    searchQuerySuggestions: LYRA_DEFAULT_searchQuerySuggestions,
+    searchQueryTokenRemoved: LYRA_DEFAULT_searchQueryTokenRemoved,
+    searchQueryTokensLimit: LYRA_DEFAULT_searchQueryTokensLimit,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -636,21 +631,6 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.lastCommittedValue = super.value;
   }
 
-  private resolveComponentString(
-    key: SearchQueryComponentStringKey,
-    values?: Readonly<Record<string, string | number>>,
-  ): string {
-    const overrides = this.strings as Readonly<Record<string, unknown>> | undefined;
-    const custom = overrides && Object.hasOwn(overrides, key) ? overrides[key] : undefined;
-    let template = typeof custom === 'string' ? custom : DEFAULT_COMPONENT_STRINGS[key];
-    if (values) {
-      for (const [name, replacement] of Object.entries(values)) {
-        template = template.replaceAll(`{${name}}`, String(replacement));
-      }
-    }
-    return template;
-  }
-
   private writeValueInternally(next: string): void {
     this.internalValueSync = true;
     try {
@@ -768,7 +748,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const max = this.resolvedMaxTokens;
     if (this._committedTokens.length >= max) {
       this.announcer.announcePolite(
-        this.resolveComponentString('searchQueryTokensLimit', { max }),
+        this.localize('searchQueryTokensLimit', undefined, { max }),
       );
       this.closePopup(true);
       return;
@@ -806,7 +786,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     );
     if (extracted.hitLimit) {
       this.announcer.announcePolite(
-        this.resolveComponentString('searchQueryTokensLimit', { max: this.resolvedMaxTokens }),
+        this.localize('searchQueryTokensLimit', undefined, { max: this.resolvedMaxTokens }),
       );
     }
     if (extracted.promoted.length === 0) return false;
@@ -826,7 +806,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this._committedTokens = next.length > 0 ? Object.freeze(next) : EMPTY_CHIPS;
     this.recomputeTokensFromParts();
     this.announcer.announcePolite(
-      this.resolveComponentString('searchQueryTokenRemoved', { token: removed.raw }),
+      this.localize('searchQueryTokenRemoved', undefined, { token: removed.raw }),
     );
     this.emitLiveInput();
     this.emitCommitChange();
@@ -1092,7 +1072,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       explicitAriaLabel ??
       (hasLabel
         ? undefined
-        : normalizeLabel(this.placeholder) ?? this.resolveComponentString('searchQueryLabel'));
+        : normalizeLabel(this.placeholder) ?? this.localize('searchQueryLabel'));
 
     const isAriaInvalid =
       hasError ||
@@ -1134,7 +1114,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       autocorrectAttr: nativeAutocorrectAttribute(this, this.autocorrect),
       clearLabel: this.localize('clear'),
       submitLabel: this.localize('search'),
-      suggestionsLabel: this.resolveComponentString('searchQuerySuggestions'),
+      suggestionsLabel: this.localize('searchQuerySuggestions'),
       removeTokenLabel: (token) => this.localize('removeWithContext', undefined, { label: token.raw }),
       onWrapperMouseDown: this.onWrapperMouseDown,
       onTokenRemoveClick: this.onTokenRemoveClick,

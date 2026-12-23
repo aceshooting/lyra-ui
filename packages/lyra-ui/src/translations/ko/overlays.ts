@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: '컨트롤',
   kbdOptionWord: '옵션',
   kbdShortcutSeparator: '+',
+  actionBarLabel: '선택 작업',
+  actionBarSelectedCount: '선택된 항목 {count}개',
+  actionBarClearSelection: '선택 취소',
+  actionBarSelectionCleared: '선택이 해제되었습니다',
 };
 
 registerLyraLocale('ko', strings);

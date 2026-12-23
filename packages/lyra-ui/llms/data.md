@@ -50,3 +50,5 @@
 - [lr-scheduler.md](./data/lr-scheduler.md) — `lr-scheduler`
 - [lr-gantt.md](./data/lr-gantt.md) — `lr-gantt`
 - [lr-log-viewer.md](./data/lr-log-viewer.md) — `lr-log-viewer`
+- [lr-waterfall-chart.md](./data/lr-waterfall-chart.md) — `lr-waterfall-chart`
+- [lr-flame-graph.md](./data/lr-flame-graph.md) — `lr-flame-graph`

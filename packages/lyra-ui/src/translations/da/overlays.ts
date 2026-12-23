@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Alternativ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Markeringshandlinger',
+  actionBarSelectedCount: '{count} valgt',
+  actionBarClearSelection: 'Ryd markering',
+  actionBarSelectionCleared: 'Markering ryddet',
 };
 
 registerLyraLocale('da', strings);

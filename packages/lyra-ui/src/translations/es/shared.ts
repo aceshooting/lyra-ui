@@ -22,6 +22,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Sin coincidencias',
   viewerSearchActiveMatch: 'Coincidencia {current} de {total}',
   tableLoadFailed: 'No se pudieron cargar los datos',
+  zoomControls: 'Controles de zoom',
   zoomOut: 'Alejar',
   zoomIn: 'Acercar',
   scrollerLabel: 'Contenido desplazable',

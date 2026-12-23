@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Действия с выбором',
+  actionBarSelectedCount: 'Выбрано: {count}',
+  actionBarClearSelection: 'Снять выделение',
+  actionBarSelectionCleared: 'Выделение снято',
 };
 
 registerLyraLocale('ru', strings);

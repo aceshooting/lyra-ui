@@ -4,11 +4,14 @@
     "new-component-experimental": [
       "lr-date-time-input",
       "lr-duration-input",
+      "lr-editable",
+      "lr-key-value-input",
       "lr-markdown-editor",
       "lr-period-picker",
       "lr-recurrence-input",
       "lr-rich-text-editor",
       "lr-search-query-input",
+      "lr-transfer-list",
       "lr-tree-select"
     ],
     "published-stable": [

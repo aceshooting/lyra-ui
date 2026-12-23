@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Balusa na likolo',
   modelViewerRotateDown: 'Balusa na nse',
   modelViewerViewport: 'Modɛlɛ oyo okoki kobalola',
+  diagramViewerLabel: 'Emɔnisi ya diagramme',
+  diagramViewerEmpty: 'Diagramme ya kolakisa ezali te.',
+  diagramViewerShowSource: 'Esika ewuti',
+  diagramViewerShowDiagram: 'Diagramme',
+  diagramViewerRenderError: 'Ekokaki te kolakisa diagramme oyo.',
+  diagramViewerSyntaxError: 'Syntaxe ya diagramme ekokaki te kotangama.',
+  diagramViewerTooLarge: 'Diagramme oyo ezali monene mingi mpo na kolakisa.',
+  diagramViewerToolbarLabel: 'Ba contrôle ya diagramme',
+  diagramViewerSourceLabel: 'Source ya diagramme',
 };
 
 registerLyraLocale('ln', strings);

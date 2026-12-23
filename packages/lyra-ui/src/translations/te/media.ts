@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'హైలైట్ చేయండి',
   imageComparerLabel: 'చిత్రాల పోలిక',
   zoomableFrameLabel: 'జూమ్ చేయగల విషయం',
-  zoomControls: 'జూమ్ నియంత్రణలు',
   lightboxLabel: 'చిత్ర వీక్షణ',
   lightboxImagePosition: '{total}లో {index}వ చిత్రం',
   playWithContext: '{name}ను ప్లే చేయండి',

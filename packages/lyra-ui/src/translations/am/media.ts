@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'ማድመቅ',
   imageComparerLabel: 'የምስል ንጽጽር',
   zoomableFrameLabel: 'ማጉላት የሚቻል ይዘት',
-  zoomControls: 'የማጉላት መቆጣጠሪያዎች',
   lightboxLabel: 'የምስል መመልከቻ',
   lightboxImagePosition: 'ከ{total} ምስሎች {index}ኛ',
   playWithContext: '{name}ን አጫውት',

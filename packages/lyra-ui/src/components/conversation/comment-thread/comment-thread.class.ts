@@ -27,9 +27,7 @@ import {
   buildCommentTree,
   formatCommentTimestamp,
   normalizeComments,
-  resolveCommentThreadMessage,
   type CommentThreadEntry,
-  type CommentThreadMessageKey,
   type LyraComment,
   type LyraCommentDeleteDetail,
   type LyraCommentEditDetail,
@@ -44,7 +42,7 @@ import {
 import { styles } from './comment-thread.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_feedbackCommentLabel } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_commentThreadCancelReply, LYRA_DEFAULT_commentThreadCommentAdded, LYRA_DEFAULT_commentThreadCommentDeleted, LYRA_DEFAULT_commentThreadCommentEdited, LYRA_DEFAULT_commentThreadComposerPlaceholder, LYRA_DEFAULT_commentThreadDelete, LYRA_DEFAULT_commentThreadEditLabel, LYRA_DEFAULT_commentThreadEdited, LYRA_DEFAULT_commentThreadEmpty, LYRA_DEFAULT_commentThreadInputLimit, LYRA_DEFAULT_commentThreadLabel, LYRA_DEFAULT_commentThreadPost, LYRA_DEFAULT_commentThreadReactionLabel, LYRA_DEFAULT_commentThreadReactionsLabel, LYRA_DEFAULT_commentThreadReopen, LYRA_DEFAULT_commentThreadReopenedAnnounce, LYRA_DEFAULT_commentThreadReply, LYRA_DEFAULT_commentThreadReplyTo, LYRA_DEFAULT_commentThreadResolve, LYRA_DEFAULT_commentThreadResolved, LYRA_DEFAULT_commentThreadResolvedAnnounce, LYRA_DEFAULT_commentThreadResolvedCount, LYRA_DEFAULT_commentThreadSave, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_feedbackCommentLabel } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_edit, LYRA_DEFAULT_expand } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -157,6 +155,29 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     collapse: LYRA_DEFAULT_collapse,
+    commentThreadCancelReply: LYRA_DEFAULT_commentThreadCancelReply,
+    commentThreadCommentAdded: LYRA_DEFAULT_commentThreadCommentAdded,
+    commentThreadCommentDeleted: LYRA_DEFAULT_commentThreadCommentDeleted,
+    commentThreadCommentEdited: LYRA_DEFAULT_commentThreadCommentEdited,
+    commentThreadComposerPlaceholder: LYRA_DEFAULT_commentThreadComposerPlaceholder,
+    commentThreadDelete: LYRA_DEFAULT_commentThreadDelete,
+    commentThreadEditLabel: LYRA_DEFAULT_commentThreadEditLabel,
+    commentThreadEdited: LYRA_DEFAULT_commentThreadEdited,
+    commentThreadEmpty: LYRA_DEFAULT_commentThreadEmpty,
+    commentThreadInputLimit: LYRA_DEFAULT_commentThreadInputLimit,
+    commentThreadLabel: LYRA_DEFAULT_commentThreadLabel,
+    commentThreadPost: LYRA_DEFAULT_commentThreadPost,
+    commentThreadReactionLabel: LYRA_DEFAULT_commentThreadReactionLabel,
+    commentThreadReactionsLabel: LYRA_DEFAULT_commentThreadReactionsLabel,
+    commentThreadReopen: LYRA_DEFAULT_commentThreadReopen,
+    commentThreadReopenedAnnounce: LYRA_DEFAULT_commentThreadReopenedAnnounce,
+    commentThreadReply: LYRA_DEFAULT_commentThreadReply,
+    commentThreadReplyTo: LYRA_DEFAULT_commentThreadReplyTo,
+    commentThreadResolve: LYRA_DEFAULT_commentThreadResolve,
+    commentThreadResolved: LYRA_DEFAULT_commentThreadResolved,
+    commentThreadResolvedAnnounce: LYRA_DEFAULT_commentThreadResolvedAnnounce,
+    commentThreadResolvedCount: LYRA_DEFAULT_commentThreadResolvedCount,
+    commentThreadSave: LYRA_DEFAULT_commentThreadSave,
     conversationActionWithTitle: LYRA_DEFAULT_conversationActionWithTitle,
     edit: LYRA_DEFAULT_edit,
     expand: LYRA_DEFAULT_expand,
@@ -270,13 +291,6 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       this.cachedEntries = buildCommentTree(this.cachedNormalized, maxDepth);
     }
     return { entries: this.cachedEntries, byId: this.cachedById };
-  }
-
-  private msg(
-    key: CommentThreadMessageKey,
-    values?: Record<string, string | number>,
-  ): string {
-    return resolveCommentThreadMessage(this.strings, key, this.effectiveLocale, values);
   }
 
   private contextualLabel(action: string, author: string): string {
@@ -394,7 +408,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     });
     if (this.resolved !== previousResolved) {
       this.announcements.announcePolite(
-        this.msg(this.resolved ? 'commentThreadResolvedAnnounce' : 'commentThreadReopenedAnnounce'),
+        this.localize(this.resolved ? 'commentThreadResolvedAnnounce' : 'commentThreadReopenedAnnounce'),
       );
       this.scheduleFocusRepair(
         repair,
@@ -501,7 +515,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     this.editingCommentId = null;
     this.editDraft = '';
     this.emit('lr-comment-edit', { commentId, body });
-    this.announcements.announcePolite(this.msg('commentThreadCommentEdited'));
+    this.announcements.announcePolite(this.localize('commentThreadCommentEdited'));
     this.scheduleFocusRepair(
       repair,
       () => [
@@ -520,7 +534,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       entries[entryIndex + 1]?.comment.id ?? entries[entryIndex - 1]?.comment.id ?? null;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     this.emit('lr-comment-delete', { commentId });
-    this.announcements.announcePolite(this.msg('commentThreadCommentDeleted'));
+    this.announcements.announcePolite(this.localize('commentThreadCommentDeleted'));
     this.scheduleFocusRepair(
       repair,
       () => {
@@ -563,7 +577,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     this.composerDraft = '';
     this.replyToCommentId = null;
     this.emit('lr-comment-submit', { body, parentId });
-    this.announcements.announcePolite(this.msg('commentThreadCommentAdded'));
+    this.announcements.announcePolite(this.localize('commentThreadCommentAdded'));
   };
 
   private renderAvatar(comment: NormalizedComment): TemplateResult {
@@ -584,9 +598,9 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     return html`<div
       part="reactions"
       role="group"
-      aria-label=${this.msg('commentThreadReactionsLabel')}
+      aria-label=${this.localize('commentThreadReactionsLabel')}
     >${comment.reactions.map((reaction) => {
-      const reactionAria = this.msg('commentThreadReactionLabel', {
+      const reactionAria = this.localize('commentThreadReactionLabel', undefined, {
         label: reaction.label,
         count: reaction.count,
       });
@@ -630,16 +644,16 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
           : nothing}${comment.timestamp
           ? html`<time part="timestamp" datetime=${comment.timestamp.toISOString()}>${formattedTs}</time>`
           : nothing}${comment.edited
-          ? html`<span class="edited-tag">(${this.msg('commentThreadEdited')})</span>`
+          ? html`<span class="edited-tag">(${this.localize('commentThreadEdited')})</span>`
           : nothing}</div
       >${flattened && parentAuthor
-        ? html`<div class="reply-context">${this.msg('commentThreadReplyTo', { author: parentAuthor })}</div>`
+        ? html`<div class="reply-context">${this.localize('commentThreadReplyTo', undefined, { author: parentAuthor })}</div>`
         : nothing}${isEditing
         ? html`<div part="edit-form">
             <textarea
               class="edit-input"
               rows="2"
-              aria-label=${this.msg('commentThreadEditLabel')}
+              aria-label=${this.localize('commentThreadEditLabel')}
               .value=${live(this.editDraft)}
               ?disabled=${this.disabled}
               @input=${this.onEditInput}
@@ -659,7 +673,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                 data-action="save-edit"
                 ?disabled=${this.disabled || this.editDraft.trim() === ''}
                 @click=${this.saveEdit}
-              >${this.msg('commentThreadSave')}</button>
+              >${this.localize('commentThreadSave')}</button>
             </div>
           </div>`
         : html`<div part="body">${comment.body}</div>`}${this.renderReactions(comment)}${showActions
@@ -669,10 +683,10 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                   class="comment-action-btn"
                   type="button"
                   data-action="reply"
-                  aria-label=${this.contextualLabel(this.msg('commentThreadReply'), comment.author)}
+                  aria-label=${this.contextualLabel(this.localize('commentThreadReply'), comment.author)}
                   ?disabled=${this.disabled}
                   @click=${() => this.onReplyClick(comment.id)}
-                >${this.msg('commentThreadReply')}</button>`
+                >${this.localize('commentThreadReply')}</button>`
               : nothing}${showEdit
               ? html`<button
                   class="comment-action-btn"
@@ -688,10 +702,10 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                   type="button"
                   data-action="delete"
                   data-danger
-                  aria-label=${this.contextualLabel(this.msg('commentThreadDelete'), comment.author)}
+                  aria-label=${this.contextualLabel(this.localize('commentThreadDelete'), comment.author)}
                   ?disabled=${this.disabled}
                   @click=${() => this.onDeleteClick(comment.id, index, entries)}
-                >${this.msg('commentThreadDelete')}</button>`
+                >${this.localize('commentThreadDelete')}</button>`
               : nothing}</div
           >`
         : nothing}</div>`;
@@ -703,7 +717,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const regionLabel =
       hostLabel === ''
         ? ''
-        : (normalizeLabel(hostLabel) ?? normalizeLabel(this.label) ?? this.msg('commentThreadLabel'));
+        : (normalizeLabel(hostLabel) ?? normalizeLabel(this.label) ?? this.localize('commentThreadLabel'));
 
     const showResolveInHeader = this.allowResolve && !this.resolved && !this.readonly;
     const hasAnchor = this.slots.has('anchor');
@@ -713,16 +727,16 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const showComposer = this.allowReply && !this.readonly;
     const replyTarget = this.replyToCommentId ? byId.get(this.replyToCommentId) : undefined;
     const effectivePlaceholder =
-      normalizeLabel(this.placeholder) ?? this.msg('commentThreadComposerPlaceholder');
+      normalizeLabel(this.placeholder) ?? this.localize('commentThreadComposerPlaceholder');
     const composerLabel = replyTarget
-      ? this.msg('commentThreadReplyTo', { author: boundedAccessibleContext(replyTarget.author) })
+      ? this.localize('commentThreadReplyTo', undefined, { author: boundedAccessibleContext(replyTarget.author) })
       : this.localize('feedbackCommentLabel');
     const truncated = publicCollectionTruncation(this, 'comments') !== undefined;
 
     const resolvedSummary =
       entries.length > 0
-        ? this.msg('commentThreadResolvedCount', { count: entries.length })
-        : this.msg('commentThreadResolved');
+        ? this.localize('commentThreadResolvedCount', undefined, { count: entries.length })
+        : this.localize('commentThreadResolved');
 
     return html`<div
       part="base"
@@ -741,7 +755,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                 data-action="resolve"
                 ?disabled=${this.disabled}
                 @click=${this.onResolveClick}
-              >${this.msg('commentThreadResolve')}</button>`
+              >${this.localize('commentThreadResolve')}</button>`
             : nothing}
         </div>
       </div>
@@ -768,29 +782,29 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                     data-action="reopen"
                     ?disabled=${this.disabled}
                     @click=${this.onReopenClick}
-                  >${this.msg('commentThreadReopen')}</button>`
+                  >${this.localize('commentThreadReopen')}</button>`
                 : nothing}
             </div>
           </div>`
         : nothing}
       <div class="thread-body" id=${this.bodyId} ?hidden=${isCollapsed}>
-        ${truncated ? html`<p class="limit-notice">${this.msg('commentThreadInputLimit')}</p>` : nothing}
+        ${truncated ? html`<p class="limit-notice">${this.localize('commentThreadInputLimit')}</p>` : nothing}
         <div part="list" role="list" ?hidden=${entries.length === 0}>
           ${entries.map((entry, index) => this.renderComment(entry, index, entries))}
         </div>
         <div class="empty-state" ?hidden=${entries.length > 0}>
-          <slot name="empty"><p class="empty-fallback">${this.msg('commentThreadEmpty')}</p></slot>
+          <slot name="empty"><p class="empty-fallback">${this.localize('commentThreadEmpty')}</p></slot>
         </div>
         ${showComposer
           ? html`<div part="composer">
               ${replyTarget
                 ? html`<div class="reply-banner">
-                    <span class="reply-banner-text">${this.msg('commentThreadReplyTo', { author: replyTarget.author })}</span>
+                    <span class="reply-banner-text">${this.localize('commentThreadReplyTo', undefined, { author: replyTarget.author })}</span>
                     <button
                       class="reply-cancel-btn"
                       type="button"
                       data-action="cancel-reply"
-                      aria-label=${this.msg('commentThreadCancelReply')}
+                      aria-label=${this.localize('commentThreadCancelReply')}
                       ?disabled=${this.disabled}
                       @click=${this.cancelReply}
                     >${closeIcon()}</button>
@@ -812,7 +826,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                   type="button"
                   ?disabled=${this.disabled || this.composerDraft.trim() === ''}
                   @click=${this.submitComposer}
-                >${replyTarget ? this.msg('commentThreadReply') : this.msg('commentThreadPost')}</button>
+                >${replyTarget ? this.localize('commentThreadReply') : this.localize('commentThreadPost')}</button>
               </div>
             </div>`
           : nothing}

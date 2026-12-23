@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Iezīme',
   imageComparerLabel: 'Attēlu salīdzināšana',
   zoomableFrameLabel: 'Tālummaināms saturs',
-  zoomControls: 'Tālummaiņas vadīklas',
   lightboxLabel: 'Attēlu skatītājs',
   lightboxImagePosition: 'Attēls {index} no {total}',
   playWithContext: 'Atskaņot {name}',

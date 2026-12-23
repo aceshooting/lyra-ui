@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Opción',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Acciones de selección',
+  actionBarSelectedCount: '{count} seleccionados',
+  actionBarClearSelection: 'Borrar la selección',
+  actionBarSelectionCleared: 'Selección borrada',
 };
 
 registerLyraLocale('es', strings);

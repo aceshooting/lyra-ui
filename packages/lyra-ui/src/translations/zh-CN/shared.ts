@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: '无匹配项',
   viewerSearchActiveMatch: '第{current}个匹配项，共{total}个',
   tableLoadFailed: '无法加载数据',
+  zoomControls: '缩放控件',
   zoomOut: '缩小',
   zoomIn: '放大',
   scrollerLabel: '可滚动内容',

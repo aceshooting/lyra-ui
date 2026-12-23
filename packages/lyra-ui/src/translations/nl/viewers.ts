@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Omhoog draaien',
   modelViewerRotateDown: 'Omlaag draaien',
   modelViewerViewport: 'Interactief model',
+  diagramViewerLabel: 'Diagramweergave',
+  diagramViewerEmpty: 'Geen diagram om weer te geven.',
+  diagramViewerShowSource: 'Bron',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Kan dit diagram niet weergeven.',
+  diagramViewerSyntaxError: 'De diagramsyntaxis kon niet worden verwerkt.',
+  diagramViewerTooLarge: 'Dit diagram is te groot om weer te geven.',
+  diagramViewerToolbarLabel: 'Diagrambediening',
+  diagramViewerSourceLabel: 'Diagrambron',
 };
 
 registerLyraLocale('nl', strings);

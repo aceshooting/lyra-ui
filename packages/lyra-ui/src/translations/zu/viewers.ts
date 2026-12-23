@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Jikisa phezulu',
   modelViewerRotateDown: 'Jikisa phansi',
   modelViewerViewport: 'Imodeli ongayilawula',
+  diagramViewerLabel: 'Isibuki somdwebo',
+  diagramViewerEmpty: 'Awukho umdwebo ongavezwa.',
+  diagramViewerShowSource: 'Umthombo',
+  diagramViewerShowDiagram: 'Umdwebo',
+  diagramViewerRenderError: 'Ayikwazi ukubonisa lo mdwebo.',
+  diagramViewerSyntaxError: 'I-syntax yomdwebo ayikwazanga ukuhlaziywa.',
+  diagramViewerTooLarge: 'Lo mdwebo mkhulu kakhulu ukuthi ungaboniswa.',
+  diagramViewerToolbarLabel: 'Izilawuli zomdwebo',
+  diagramViewerSourceLabel: 'Umthombo womdwebo',
 };
 
 registerLyraLocale('zu', strings);

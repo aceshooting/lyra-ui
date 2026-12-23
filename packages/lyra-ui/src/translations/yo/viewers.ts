@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Yí sókè',
   modelViewerRotateDown: 'Yí sísàlẹ̀',
   modelViewerViewport: 'Àwòṣe tí o lè ṣàkóso',
+  diagramViewerLabel: 'Olùwo àwòrán',
+  diagramViewerEmpty: 'Kò sí àwòrán láti fi hàn.',
+  diagramViewerShowSource: 'Orísun',
+  diagramViewerShowDiagram: 'Àwòrán',
+  diagramViewerRenderError: 'Kò ṣeé ṣe láti fi àwòrán yìí hàn.',
+  diagramViewerSyntaxError: 'Kò ṣeé ṣe láti túmọ̀ ìlànà àwòrán.',
+  diagramViewerTooLarge: 'Àwòrán yìí tóbi jù láti fi hàn.',
+  diagramViewerToolbarLabel: 'Àwọn ìdarí àwòrán',
+  diagramViewerSourceLabel: 'Orísun àwòrán',
 };
 
 registerLyraLocale('yo', strings);

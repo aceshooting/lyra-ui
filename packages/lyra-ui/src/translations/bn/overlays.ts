@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'কন্ট্রোল',
   kbdOptionWord: 'অপশন',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'নির্বাচন ক্রিয়া',
+  actionBarSelectedCount: '{count}টি নির্বাচিত',
+  actionBarClearSelection: 'নির্বাচন মুছুন',
+  actionBarSelectionCleared: 'নির্বাচন মুছে ফেলা হয়েছে',
 };
 
 registerLyraLocale('bn', strings);

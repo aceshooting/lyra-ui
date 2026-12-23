@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Thao tác lựa chọn',
+  actionBarSelectedCount: 'Đã chọn {count}',
+  actionBarClearSelection: 'Bỏ chọn',
+  actionBarSelectionCleared: 'Đã xóa lựa chọn',
 };
 
 registerLyraLocale('vi', strings);

@@ -48,5 +48,8 @@
   "lr-markdown-editor",
   "lr-rich-text-editor",
   "lr-tree-select",
-  "lr-search-query-input"
+  "lr-search-query-input",
+  "lr-key-value-input",
+  "lr-transfer-list",
+  "lr-editable"
 ]

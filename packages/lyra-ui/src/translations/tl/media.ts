@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Pagha-highlight',
   imageComparerLabel: 'Paghahambing ng larawan',
   zoomableFrameLabel: 'Nilalamang maaaring i-zoom',
-  zoomControls: 'Mga kontrol sa pag-zoom',
   lightboxLabel: 'Viewer ng larawan',
   lightboxImagePosition: 'Larawan {index} sa {total}',
   playWithContext: 'I-play ang {name}',

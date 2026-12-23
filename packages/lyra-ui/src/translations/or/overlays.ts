@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'କଣ୍ଟ୍ରୋଲ୍',
   kbdOptionWord: 'ଅପ୍ସନ୍',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'ଚୟନ କାର୍ଯ୍ୟ',
+  actionBarSelectedCount: '{count}ଟି ଚୟନ ହୋଇଛି',
+  actionBarClearSelection: 'ଚୟନ ସଫା କରନ୍ତୁ',
+  actionBarSelectionCleared: 'ଚୟନ ସଫା ହେଲା',
 };
 
 registerLyraLocale('or', strings);

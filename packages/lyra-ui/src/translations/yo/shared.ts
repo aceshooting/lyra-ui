@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Kò sí ìbámu',
   viewerSearchActiveMatch: 'Ìbámu {current} nínú {total}',
   tableLoadFailed: 'Kò ṣeé ṣe láti gbé dátà wọlé',
+  zoomControls: 'Àwọn ìṣàkóso ìfẹ̀',
   zoomOut: 'Din ìfẹ̀ sílẹ̀',
   zoomIn: 'Mú ìfẹ̀ pọ̀ sí i',
   scrollerLabel: 'Àkóónú tí a lè yí kiri',

@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Действия за избора',
+  actionBarSelectedCount: 'Избрани: {count}',
+  actionBarClearSelection: 'Изчисти избора',
+  actionBarSelectionCleared: 'Изборът е изчистен',
 };
 
 registerLyraLocale('bg', strings);

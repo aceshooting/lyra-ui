@@ -41,6 +41,32 @@ export const LYRA_DEFAULT_codeRegion: LyraMessage = 'Code';
 export const LYRA_DEFAULT_codeRegionIndexed: LyraMessage = 'Code {index}';
 export const LYRA_DEFAULT_codeRegionWithLanguage: LyraMessage = '{language} code';
 export const LYRA_DEFAULT_codeRegionWithLanguageIndexed: LyraMessage = '{language} code {index}';
+export const LYRA_DEFAULT_commentThreadCancelReply: LyraMessage = 'Cancel reply';
+export const LYRA_DEFAULT_commentThreadCommentAdded: LyraMessage = 'Comment submitted.';
+export const LYRA_DEFAULT_commentThreadCommentDeleted: LyraMessage = 'Comment deleted.';
+export const LYRA_DEFAULT_commentThreadCommentEdited: LyraMessage = 'Comment updated.';
+export const LYRA_DEFAULT_commentThreadComposerPlaceholder: LyraMessage = 'Write a comment…';
+export const LYRA_DEFAULT_commentThreadDelete: LyraMessage = 'Delete';
+export const LYRA_DEFAULT_commentThreadEditLabel: LyraMessage = 'Edit comment';
+export const LYRA_DEFAULT_commentThreadEdited: LyraMessage = 'Edited';
+export const LYRA_DEFAULT_commentThreadEmpty: LyraMessage = 'No comments yet';
+export const LYRA_DEFAULT_commentThreadInputLimit: LyraMessage = 'Some comments were omitted because an input limit was reached.';
+export const LYRA_DEFAULT_commentThreadLabel: LyraMessage = 'Comment thread';
+export const LYRA_DEFAULT_commentThreadPost: LyraMessage = 'Comment';
+export const LYRA_DEFAULT_commentThreadReactionLabel: LyraMessage = '{label}, {count}';
+export const LYRA_DEFAULT_commentThreadReactionsLabel: LyraMessage = 'Reactions';
+export const LYRA_DEFAULT_commentThreadReopen: LyraMessage = 'Reopen';
+export const LYRA_DEFAULT_commentThreadReopenedAnnounce: LyraMessage = 'Thread reopened.';
+export const LYRA_DEFAULT_commentThreadReply: LyraMessage = 'Reply';
+export const LYRA_DEFAULT_commentThreadReplyTo: LyraMessage = 'Replying to {author}';
+export const LYRA_DEFAULT_commentThreadResolve: LyraMessage = 'Resolve';
+export const LYRA_DEFAULT_commentThreadResolved: LyraMessage = 'Thread resolved';
+export const LYRA_DEFAULT_commentThreadResolvedAnnounce: LyraMessage = 'Thread resolved.';
+export const LYRA_DEFAULT_commentThreadResolvedCount: LyraMessage = {
+    one: 'Thread resolved ({count} comment)',
+    other: 'Thread resolved ({count} comments)',
+  };
+export const LYRA_DEFAULT_commentThreadSave: LyraMessage = 'Save';
 export const LYRA_DEFAULT_composerLabel: LyraMessage = 'Message';
 export const LYRA_DEFAULT_composerPlaceholder: LyraMessage = 'Ask anything…';
 export const LYRA_DEFAULT_conversationActionWithTitle: LyraMessage = '{action}: {title}';

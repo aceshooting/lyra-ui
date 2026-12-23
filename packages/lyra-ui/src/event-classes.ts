@@ -1401,6 +1401,17 @@ export class LyraEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-edit-start` event; `event instanceof LyraEditStartEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEditStartEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-edit-start']>> {
+  static override get eventName(): 'lr-edit-start' { return 'lr-edit-start'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-edit-start']>, options?: LyraEventOptions) {
+    super('lr-edit-start', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-editor-error` event; `event instanceof LyraEditorErrorEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -1474,6 +1485,28 @@ export class LyraEntitySelectEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
   static override get eventName(): 'lr-entity-select' { return 'lr-entity-select'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-entity-select']>, options?: LyraEventOptions) {
     super('lr-entity-select', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-entry-add` event; `event instanceof LyraEntryAddEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraEntryAddEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-entry-add']>> {
+  static override get eventName(): 'lr-entry-add' { return 'lr-entry-add'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-entry-add']>, options?: LyraEventOptions) {
+    super('lr-entry-add', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-entry-remove` event; `event instanceof LyraEntryRemoveEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEntryRemoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-entry-remove']>> {
+  static override get eventName(): 'lr-entry-remove' { return 'lr-entry-remove'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-entry-remove']>, options?: LyraEventOptions) {
+    super('lr-entry-remove', detail, options);
   }
 }
 
@@ -1899,6 +1932,17 @@ export class LyraFormFieldInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlo
 }
 
 /**
+ * Class of every `lr-frame-hover` event; `event instanceof LyraFrameHoverEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraFrameHoverEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-frame-hover']>> {
+  static override get eventName(): 'lr-frame-hover' { return 'lr-frame-hover'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-frame-hover']>, options?: LyraEventOptions) {
+    super('lr-frame-hover', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-frame-select` event; `event instanceof LyraFrameSelectEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -1906,6 +1950,17 @@ export class LyraFrameSelectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
   static override get eventName(): 'lr-frame-select' { return 'lr-frame-select'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-frame-select']>, options?: LyraEventOptions) {
     super('lr-frame-select', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-frame-zoom` event; `event instanceof LyraFrameZoomEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraFrameZoomEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-frame-zoom']>> {
+  static override get eventName(): 'lr-frame-zoom' { return 'lr-frame-zoom'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-frame-zoom']>, options?: LyraEventOptions) {
+    super('lr-frame-zoom', detail, options);
   }
 }
 
@@ -5088,6 +5143,17 @@ export class LyraStepChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
+ * Class of every `lr-step-hover` event; `event instanceof LyraStepHoverEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraStepHoverEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-step-hover']>> {
+  static override get eventName(): 'lr-step-hover' { return 'lr-step-hover'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-step-hover']>, options?: LyraEventOptions) {
+    super('lr-step-hover', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-step-select` event; `event instanceof LyraStepSelectEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -5659,6 +5725,17 @@ export class LyraTourTargetMissingEvent extends LyraEvent<LyraEventDetailOf<Lyra
   static override get eventName(): 'lr-tour-target-missing' { return 'lr-tour-target-missing'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-tour-target-missing']>, options?: LyraEventOptions) {
     super('lr-tour-target-missing', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-transfer` event; `event instanceof LyraTransferEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraTransferEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-transfer']>> {
+  static override get eventName(): 'lr-transfer' { return 'lr-transfer'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-transfer']>, options?: LyraEventOptions) {
+    super('lr-transfer', detail, options);
   }
 }
 

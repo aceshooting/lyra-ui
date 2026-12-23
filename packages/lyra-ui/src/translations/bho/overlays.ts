@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'कंट्रोल',
   kbdOptionWord: 'ऑप्शन',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'चुनाव क्रिया',
+  actionBarSelectedCount: '{count} चुनल गइल',
+  actionBarClearSelection: 'चुनाव हटाईं',
+  actionBarSelectionCleared: 'चुनाव हटा दिहल गइल',
 };
 
 registerLyraLocale('bho', strings);

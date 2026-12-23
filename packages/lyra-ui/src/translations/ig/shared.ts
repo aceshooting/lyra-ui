@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Enweghị nsonaazụ dabara',
   viewerSearchActiveMatch: 'Nsonaazụ {current} n’ime {total}',
   tableLoadFailed: 'Enweghị ike ibunye data',
+  zoomControls: 'Njikwa uto nlele',
   zoomOut: 'Belata nlele',
   zoomIn: 'Mee ka nlele buru ibu',
   scrollerLabel: 'Ọdịnaya a pụrụ ịpịgharị',

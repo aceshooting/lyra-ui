@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Walang nahanap na tugma',
   viewerSearchActiveMatch: 'Tugma {current} sa {total}',
   tableLoadFailed: 'Hindi ma-load ang datos',
+  zoomControls: 'Mga kontrol sa pag-zoom',
   zoomOut: 'Bawasan ang laki',
   zoomIn: 'Lakihan',
   scrollerLabel: 'Nai-scroll na nilalaman',

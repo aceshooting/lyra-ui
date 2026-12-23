@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Дії з вибором',
+  actionBarSelectedCount: 'Вибрано: {count}',
+  actionBarClearSelection: 'Очистити вибір',
+  actionBarSelectionCleared: 'Вибір скасовано',
 };
 
 registerLyraLocale('uk', strings);

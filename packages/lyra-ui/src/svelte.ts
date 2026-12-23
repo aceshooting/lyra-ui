@@ -44,6 +44,8 @@ export type LyraAccordionSvelteProps = LyraSvelteElementProps<'lr-accordion'>;
 
 export type LyraAccordionItemSvelteProps = LyraSvelteElementProps<'lr-accordion-item'>;
 
+export type LyraActionBarSvelteProps = LyraSvelteElementProps<'lr-action-bar'>;
+
 export type LyraActivityFeedSvelteProps = LyraSvelteElementProps<'lr-activity-feed'>;
 
 export type LyraAgentEvalDashboardSvelteProps = LyraSvelteElementProps<'lr-agent-eval-dashboard'>;
@@ -226,6 +228,8 @@ export type LyraDescriptionListSvelteProps = LyraSvelteElementProps<'lr-descript
 
 export type LyraDetailsSvelteProps = LyraSvelteElementProps<'lr-details'>;
 
+export type LyraDiagramViewerSvelteProps = LyraSvelteElementProps<'lr-diagram-viewer'>;
+
 export type LyraDialogSvelteProps = LyraSvelteElementProps<'lr-dialog'>;
 
 export type LyraDiffViewSvelteProps = LyraSvelteElementProps<'lr-diff-view'>;
@@ -259,6 +263,8 @@ export type LyraDropdownItemSvelteProps = LyraSvelteElementProps<'lr-dropdown-it
 export type LyraDurationInputSvelteProps = LyraSvelteElementProps<'lr-duration-input'>;
 
 export type LyraEbookViewerSvelteProps = LyraSvelteElementProps<'lr-ebook-viewer'>;
+
+export type LyraEditableSvelteProps = LyraSvelteElementProps<'lr-editable'>;
 
 export type LyraElementPickerSvelteProps = LyraSvelteElementProps<'lr-element-picker'>;
 
@@ -295,6 +301,8 @@ export type LyraFileTreeSvelteProps = LyraSvelteElementProps<'lr-file-tree'>;
 export type LyraFilterBarSvelteProps = LyraSvelteElementProps<'lr-filter-bar'>;
 
 export type LyraFlagSvelteProps = LyraSvelteElementProps<'lr-flag'>;
+
+export type LyraFlameGraphSvelteProps = LyraSvelteElementProps<'lr-flame-graph'>;
 
 export type LyraFlowCanvasSvelteProps = LyraSvelteElementProps<'lr-flow-canvas'>;
 
@@ -371,6 +379,8 @@ export type LyraJsonViewerSvelteProps = LyraSvelteElementProps<'lr-json-viewer'>
 export type LyraKanbanSvelteProps = LyraSvelteElementProps<'lr-kanban'>;
 
 export type LyraKbdSvelteProps = LyraSvelteElementProps<'lr-kbd'>;
+
+export type LyraKeyValueInputSvelteProps = LyraSvelteElementProps<'lr-key-value-input'>;
 
 export type LyraKnowledgeBaseSvelteProps = LyraSvelteElementProps<'lr-knowledge-base'>;
 
@@ -708,6 +718,8 @@ export type LyraTraceTreeSvelteProps = LyraSvelteElementProps<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedSvelteProps = LyraSvelteElementProps<'lr-transcript-feed'>;
 
+export type LyraTransferListSvelteProps = LyraSvelteElementProps<'lr-transfer-list'>;
+
 export type LyraTransferManagerSvelteProps = LyraSvelteElementProps<'lr-transfer-manager'>;
 
 export type LyraTreeSvelteProps = LyraSvelteElementProps<'lr-tree'>;
@@ -734,6 +746,8 @@ export type LyraVisuallyHiddenSvelteProps = LyraSvelteElementProps<'lr-visually-
 
 export type LyraVoicePickerSvelteProps = LyraSvelteElementProps<'lr-voice-picker'>;
 
+export type LyraWaterfallChartSvelteProps = LyraSvelteElementProps<'lr-waterfall-chart'>;
+
 export type LyraWidgetSvelteProps = LyraSvelteElementProps<'lr-widget'>;
 
 export type LyraWidgetRendererSvelteProps = LyraSvelteElementProps<'lr-widget-renderer'>;
@@ -747,6 +761,7 @@ export type LyraZoomableFrameSvelteProps = LyraSvelteElementProps<'lr-zoomable-f
 export interface LyraSvelteElements {
   'lr-accordion': LyraAccordionSvelteProps;
   'lr-accordion-item': LyraAccordionItemSvelteProps;
+  'lr-action-bar': LyraActionBarSvelteProps;
   'lr-activity-feed': LyraActivityFeedSvelteProps;
   'lr-agent-eval-dashboard': LyraAgentEvalDashboardSvelteProps;
   'lr-agent-question': LyraAgentQuestionSvelteProps;
@@ -838,6 +853,7 @@ export interface LyraSvelteElements {
   'lr-date-time-input': LyraDateTimeInputSvelteProps;
   'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
+  'lr-diagram-viewer': LyraDiagramViewerSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
   'lr-diff-view': LyraDiffViewSvelteProps;
   'lr-divider': LyraDividerSvelteProps;
@@ -855,6 +871,7 @@ export interface LyraSvelteElements {
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-duration-input': LyraDurationInputSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
+  'lr-editable': LyraEditableSvelteProps;
   'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerSvelteProps;
@@ -873,6 +890,7 @@ export interface LyraSvelteElements {
   'lr-file-tree': LyraFileTreeSvelteProps;
   'lr-filter-bar': LyraFilterBarSvelteProps;
   'lr-flag': LyraFlagSvelteProps;
+  'lr-flame-graph': LyraFlameGraphSvelteProps;
   'lr-flow-canvas': LyraFlowCanvasSvelteProps;
   'lr-flow-controls': LyraFlowControlsSvelteProps;
   'lr-flow-minimap': LyraFlowMinimapSvelteProps;
@@ -911,6 +929,7 @@ export interface LyraSvelteElements {
   'lr-json-viewer': LyraJsonViewerSvelteProps;
   'lr-kanban': LyraKanbanSvelteProps;
   'lr-kbd': LyraKbdSvelteProps;
+  'lr-key-value-input': LyraKeyValueInputSvelteProps;
   'lr-knowledge-base': LyraKnowledgeBaseSvelteProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminSvelteProps;
   'lr-knowledge-graph-explorer': LyraKnowledgeGraphExplorerSvelteProps;
@@ -1079,6 +1098,7 @@ export interface LyraSvelteElements {
   'lr-tour': LyraTourSvelteProps;
   'lr-trace-tree': LyraTraceTreeSvelteProps;
   'lr-transcript-feed': LyraTranscriptFeedSvelteProps;
+  'lr-transfer-list': LyraTransferListSvelteProps;
   'lr-transfer-manager': LyraTransferManagerSvelteProps;
   'lr-tree': LyraTreeSvelteProps;
   'lr-tree-item': LyraTreeItemSvelteProps;
@@ -1092,6 +1112,7 @@ export interface LyraSvelteElements {
   'lr-virtual-list': LyraVirtualListSvelteProps;
   'lr-visually-hidden': LyraVisuallyHiddenSvelteProps;
   'lr-voice-picker': LyraVoicePickerSvelteProps;
+  'lr-waterfall-chart': LyraWaterfallChartSvelteProps;
   'lr-widget': LyraWidgetSvelteProps;
   'lr-widget-renderer': LyraWidgetRendererSvelteProps;
   'lr-word-cloud': LyraWordCloudSvelteProps;
@@ -1102,6 +1123,7 @@ export interface LyraSvelteElements {
 export interface LyraElementTagNameMap {
   'lr-accordion': LyraComponentTypeMap['lr-accordion']['element'];
   'lr-accordion-item': LyraComponentTypeMap['lr-accordion-item']['element'];
+  'lr-action-bar': LyraComponentTypeMap['lr-action-bar']['element'];
   'lr-activity-feed': LyraComponentTypeMap['lr-activity-feed']['element'];
   'lr-agent-eval-dashboard': LyraComponentTypeMap['lr-agent-eval-dashboard']['element'];
   'lr-agent-question': LyraComponentTypeMap['lr-agent-question']['element'];
@@ -1193,6 +1215,7 @@ export interface LyraElementTagNameMap {
   'lr-date-time-input': LyraComponentTypeMap['lr-date-time-input']['element'];
   'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
+  'lr-diagram-viewer': LyraComponentTypeMap['lr-diagram-viewer']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
   'lr-diff-view': LyraComponentTypeMap['lr-diff-view']['element'];
   'lr-divider': LyraComponentTypeMap['lr-divider']['element'];
@@ -1210,6 +1233,7 @@ export interface LyraElementTagNameMap {
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-duration-input': LyraComponentTypeMap['lr-duration-input']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
+  'lr-editable': LyraComponentTypeMap['lr-editable']['element'];
   'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
   'lr-embedding-explorer': LyraComponentTypeMap['lr-embedding-explorer']['element'];
@@ -1228,6 +1252,7 @@ export interface LyraElementTagNameMap {
   'lr-file-tree': LyraComponentTypeMap['lr-file-tree']['element'];
   'lr-filter-bar': LyraComponentTypeMap['lr-filter-bar']['element'];
   'lr-flag': LyraComponentTypeMap['lr-flag']['element'];
+  'lr-flame-graph': LyraComponentTypeMap['lr-flame-graph']['element'];
   'lr-flow-canvas': LyraComponentTypeMap['lr-flow-canvas']['element'];
   'lr-flow-controls': LyraComponentTypeMap['lr-flow-controls']['element'];
   'lr-flow-minimap': LyraComponentTypeMap['lr-flow-minimap']['element'];
@@ -1266,6 +1291,7 @@ export interface LyraElementTagNameMap {
   'lr-json-viewer': LyraComponentTypeMap['lr-json-viewer']['element'];
   'lr-kanban': LyraComponentTypeMap['lr-kanban']['element'];
   'lr-kbd': LyraComponentTypeMap['lr-kbd']['element'];
+  'lr-key-value-input': LyraComponentTypeMap['lr-key-value-input']['element'];
   'lr-knowledge-base': LyraComponentTypeMap['lr-knowledge-base']['element'];
   'lr-knowledge-base-admin': LyraComponentTypeMap['lr-knowledge-base-admin']['element'];
   'lr-knowledge-graph-explorer': LyraComponentTypeMap['lr-knowledge-graph-explorer']['element'];
@@ -1434,6 +1460,7 @@ export interface LyraElementTagNameMap {
   'lr-tour': LyraComponentTypeMap['lr-tour']['element'];
   'lr-trace-tree': LyraComponentTypeMap['lr-trace-tree']['element'];
   'lr-transcript-feed': LyraComponentTypeMap['lr-transcript-feed']['element'];
+  'lr-transfer-list': LyraComponentTypeMap['lr-transfer-list']['element'];
   'lr-transfer-manager': LyraComponentTypeMap['lr-transfer-manager']['element'];
   'lr-tree': LyraComponentTypeMap['lr-tree']['element'];
   'lr-tree-item': LyraComponentTypeMap['lr-tree-item']['element'];
@@ -1447,6 +1474,7 @@ export interface LyraElementTagNameMap {
   'lr-virtual-list': LyraComponentTypeMap['lr-virtual-list']['element'];
   'lr-visually-hidden': LyraComponentTypeMap['lr-visually-hidden']['element'];
   'lr-voice-picker': LyraComponentTypeMap['lr-voice-picker']['element'];
+  'lr-waterfall-chart': LyraComponentTypeMap['lr-waterfall-chart']['element'];
   'lr-widget': LyraComponentTypeMap['lr-widget']['element'];
   'lr-widget-renderer': LyraComponentTypeMap['lr-widget-renderer']['element'];
   'lr-word-cloud': LyraComponentTypeMap['lr-word-cloud']['element'];

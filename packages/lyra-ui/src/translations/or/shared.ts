@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'କୌଣସି ମେଳ ନାହିଁ',
   viewerSearchActiveMatch: '{total}ଟି ମଧ୍ୟରୁ {current}ତମ ମେଳ',
   tableLoadFailed: 'ତଥ୍ୟ ଲୋଡ୍ ହୋଇପାରିଲା ନାହିଁ',
+  zoomControls: 'ଜୁମ୍ ନିୟନ୍ତ୍ରଣ',
   zoomOut: 'ଛୋଟ କରନ୍ତୁ',
   zoomIn: 'ବଡ଼ କରନ୍ତୁ',
   scrollerLabel: 'ସ୍କ୍ରୋଲ୍ ଯୋଗ୍ୟ ବିଷୟବସ୍ତୁ',

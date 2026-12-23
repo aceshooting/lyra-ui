@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'إجراءات التحديد',
+  actionBarSelectedCount: 'تم تحديد {count}',
+  actionBarClearSelection: 'مسح التحديد',
+  actionBarSelectionCleared: 'تم مسح التحديد',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

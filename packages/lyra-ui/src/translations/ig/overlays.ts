@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Njikwa',
   kbdOptionWord: 'Nhọrọ',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Omume nhọrọ',
+  actionBarSelectedCount: 'Ahọpụtara {count}',
+  actionBarClearSelection: 'Hichapụ nhọrọ',
+  actionBarSelectionCleared: 'Ehichapụla nhọrọ',
 };
 
 registerLyraLocale('ig', strings);

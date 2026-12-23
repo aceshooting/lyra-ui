@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'مٿي گھمايو',
   modelViewerRotateDown: 'ھيٺ گھمايو',
   modelViewerViewport: 'انٽرايڪٽو ماڊل',
+  diagramViewerLabel: 'خاڪو ڏسندڙ',
+  diagramViewerEmpty: 'ڏيکارڻ لاءِ ڪو به خاڪو ناهي.',
+  diagramViewerShowSource: 'ماخذ',
+  diagramViewerShowDiagram: 'خاڪو',
+  diagramViewerRenderError: 'هي خاڪو رينڊر نه ٿي سگهيو.',
+  diagramViewerSyntaxError: 'خاڪي جي سنٽيڪس جو تجزيو نه ٿي سگهيو.',
+  diagramViewerTooLarge: 'هي خاڪو رينڊر ڪرڻ لاءِ تمام وڏو آهي.',
+  diagramViewerToolbarLabel: 'خاڪي جا ڪنٽرول',
+  diagramViewerSourceLabel: 'خاڪي جو ماخذ',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

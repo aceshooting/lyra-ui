@@ -1,3 +1,4 @@
+export * from '../lr-action-bar.js';
 export * from '../lr-alert.js';
 export * from '../lr-badge.js';
 export * from '../lr-help.js';

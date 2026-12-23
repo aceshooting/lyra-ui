@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'कंट्रोल',
   kbdOptionWord: 'ऑप्शन',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'चयन क्रियाएँ',
+  actionBarSelectedCount: '{count} चुने गए',
+  actionBarClearSelection: 'चयन हटाएँ',
+  actionBarSelectionCleared: 'चयन हटाया गया',
 };
 
 registerLyraLocale('hi', strings);

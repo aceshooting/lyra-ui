@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Hakuna vinavyolingana',
   viewerSearchActiveMatch: 'Kilinganishi {current} kati ya {total}',
   tableLoadFailed: 'Imeshindwa kupakia data',
+  zoomControls: 'Vidhibiti vya kukuza',
   zoomOut: 'Punguza ukuzaji',
   zoomIn: 'Ongeza ukuzaji',
   scrollerLabel: 'Maudhui yanayoweza kusogezwa',

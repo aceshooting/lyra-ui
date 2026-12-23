@@ -443,7 +443,14 @@ export class LyraGauge extends LyraElement {
         (isValue || this.labelFit?.rest === undefined);
       if (liveMatchesResting) {
         if (!source) {
-          if (previous !== undefined) {
+          if (
+            previous !== undefined &&
+            (previous.source !== source ||
+              previous.shape !== shape ||
+              previous.display !== source ||
+              previous.rest !== undefined ||
+              previous.compact)
+          ) {
             if (isValue) this.valueFit = { source, shape, display: source, compact: false };
             else this.labelFit = { source, shape, display: source, compact: false };
           }

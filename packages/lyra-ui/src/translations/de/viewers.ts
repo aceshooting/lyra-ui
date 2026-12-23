@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Nach oben drehen',
   modelViewerRotateDown: 'Nach unten drehen',
   modelViewerViewport: 'Interaktives Modell',
+  diagramViewerLabel: 'Diagrammanzeige',
+  diagramViewerEmpty: 'Kein Diagramm zum Anzeigen.',
+  diagramViewerShowSource: 'Quelle',
+  diagramViewerShowDiagram: 'Diagramm',
+  diagramViewerRenderError: 'Dieses Diagramm kann nicht dargestellt werden.',
+  diagramViewerSyntaxError: 'Diagrammsyntax konnte nicht geparst werden.',
+  diagramViewerTooLarge: 'Dieses Diagramm ist zu groß für die Darstellung.',
+  diagramViewerToolbarLabel: 'Diagrammsteuerung',
+  diagramViewerSourceLabel: 'Diagrammquelle',
 };
 
 registerLyraLocale('de', strings);

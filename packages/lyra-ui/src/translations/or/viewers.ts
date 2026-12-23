@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ଉପରକୁ ଘୁରାନ୍ତୁ',
   modelViewerRotateDown: 'ତଳକୁ ଘୁରାନ୍ତୁ',
   modelViewerViewport: 'ଇଣ୍ଟରାକ୍ଟିଭ୍ ମଡେଲ୍',
+  diagramViewerLabel: 'ଚିତ୍ର ଦର୍ଶକ',
+  diagramViewerEmpty: 'ଦେଖାଇବାକୁ କୌଣସି ଚିତ୍ର ନାହିଁ।',
+  diagramViewerShowSource: 'ଉତ୍ସ',
+  diagramViewerShowDiagram: 'ଚିତ୍ର',
+  diagramViewerRenderError: 'ଏହି ଚିତ୍ର ରେଣ୍ଡର୍ କରିହେଲା ନାହିଁ।',
+  diagramViewerSyntaxError: 'ଚିତ୍ର ସିଣ୍ଟାକ୍ସ ପାର୍ସ କରିହେଲା ନାହିଁ।',
+  diagramViewerTooLarge: 'ଏହି ଚିତ୍ର ରେଣ୍ଡର୍ କରିବା ପାଇଁ ବହୁତ ବଡ଼।',
+  diagramViewerToolbarLabel: 'ଚିତ୍ର ନିୟନ୍ତ୍ରଣ',
+  diagramViewerSourceLabel: 'ଚିତ୍ର ଉତ୍ସ',
 };
 
 registerLyraLocale('or', strings);

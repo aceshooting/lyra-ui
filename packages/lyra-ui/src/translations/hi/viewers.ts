@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'ऊपर घुमाएँ',
   modelViewerRotateDown: 'नीचे घुमाएँ',
   modelViewerViewport: 'इंटरैक्टिव मॉडल',
+  diagramViewerLabel: 'आरेख दर्शक',
+  diagramViewerEmpty: 'दिखाने के लिए कोई आरेख नहीं।',
+  diagramViewerShowSource: 'स्रोत',
+  diagramViewerShowDiagram: 'आरेख',
+  diagramViewerRenderError: 'इस आरेख को रेंडर नहीं किया जा सका।',
+  diagramViewerSyntaxError: 'आरेख सिंटैक्स को पार्स नहीं किया जा सका।',
+  diagramViewerTooLarge: 'यह आरेख रेंडर करने के लिए बहुत बड़ा है।',
+  diagramViewerToolbarLabel: 'आरेख नियंत्रण',
+  diagramViewerSourceLabel: 'आरेख स्रोत',
 };
 
 registerLyraLocale('hi', strings);

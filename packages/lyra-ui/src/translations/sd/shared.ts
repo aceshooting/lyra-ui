@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ڪا به ميل نه ملي',
   viewerSearchActiveMatch: '{total} مان {current} ميل',
   tableLoadFailed: 'ڄاڻ لوڊ نه ٿي سگهي',
+  zoomControls: 'زوم جا ڪنٽرول',
   zoomOut: 'زوم گهٽايو',
   zoomIn: 'زوم وڌايو',
   scrollerLabel: 'اسڪرول ڪري سگهجندڙ مواد',

@@ -376,3 +376,30 @@ export type {
   LyraTreeSelectBranchDetail, LyraTreeSelectCascade, LyraTreeSelectChildLoader,
   LyraTreeSelectEventMap, LyraTreeSelectNode, LyraTreeSelectValueDetail,
 } from './components/forms/tree-select/tree-select-model.js';
+export type {
+  ActionBarClearReason, ActionBarPlacement, LyraActionBarClearDetail, LyraActionBarEventMap,
+} from './components/overlays/action-bar/action-bar.class.js';
+export type {
+  LyraDiagramFormat, LyraDiagramRenderContext, LyraDiagramRenderer, LyraDiagramResolvedFormat,
+  LyraDiagramTheme, LyraDiagramViewerEventMap, LyraMermaidLike,
+} from './components/viewers/diagram-viewer/diagram-viewer.class.js';
+export type {
+  LyraEditableActivationMode, LyraEditableCommitDetail, LyraEditableEventMap,
+  LyraEditableSubmitMode, LyraEditableValueDetail,
+} from './components/forms/editable/editable.class.js';
+export type {
+  LyraFlameFrameDetail, LyraFlameGraphEventMap, LyraFlameGraphMode, LyraFlameHoverDetail,
+  LyraFlameNode, LyraFlamePaintStats, LyraFlameZoomDetail,
+} from './components/data/flame-graph/flame-graph.class.js';
+export type {
+  LyraKeyValueChangeDetail, LyraKeyValueEntry, LyraKeyValueEntryEventDetail,
+  LyraKeyValueInputEventMap, LyraKeyValueValueFormat,
+} from './components/forms/key-value-input/key-value-input.class.js';
+export type {
+  LyraTransferDirection, LyraTransferEventDetail, LyraTransferItem, LyraTransferListEventMap,
+  LyraTransferValueDetail,
+} from './components/forms/transfer-list/transfer-list.class.js';
+export type {
+  LyraWaterfallChartEventMap, LyraWaterfallHoverEventDetail, LyraWaterfallOrientation,
+  LyraWaterfallStep, LyraWaterfallStepEventDetail, LyraWaterfallStepKind,
+} from './components/data/waterfall-chart/waterfall-chart.class.js';

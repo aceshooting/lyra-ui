@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'மேலே சுழற்று',
   modelViewerRotateDown: 'கீழே சுழற்று',
   modelViewerViewport: 'ஊடாடும் மாதிரி',
+  diagramViewerLabel: 'வரைபடக் காட்டி',
+  diagramViewerEmpty: 'காண்பிக்க வரைபடம் இல்லை.',
+  diagramViewerShowSource: 'மூலம்',
+  diagramViewerShowDiagram: 'வரைபடம்',
+  diagramViewerRenderError: 'இந்த வரைபடத்தைக் காட்ட முடியவில்லை.',
+  diagramViewerSyntaxError: 'வரைபடத் தொடரியலைப் பாகுபடுத்த முடியவில்லை.',
+  diagramViewerTooLarge: 'இந்த வரைபடம் காட்ட மிகப் பெரியது.',
+  diagramViewerToolbarLabel: 'வரைபடக் கட்டுப்பாடுகள்',
+  diagramViewerSourceLabel: 'வரைபட மூலம்',
 };
 
 registerLyraLocale('ta', strings);

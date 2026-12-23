@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Tarkaanfiiwwan filannoo',
+  actionBarSelectedCount: '{count} filataman',
+  actionBarClearSelection: 'Filannoo haqii',
+  actionBarSelectionCleared: 'Filannoon haqameera',
 };
 
 registerLyraLocale('om', strings);

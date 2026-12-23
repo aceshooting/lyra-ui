@@ -325,6 +325,19 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
     layoutMeasurement: 'after-hydration', // renders only the row window a measured viewport height selects
     observers: 'after-hydration', // a ResizeObserver tracks viewport height for the visible row slice
   },
+  [tag('diagram-viewer')]: {
+    observers: 'after-hydration', // renders and sanitizes diagram markup client-side and tracks theme mutations
+  },
+  [tag('flame-graph')]: {
+    canvas: 'after-hydration', // paints its frame layout onto a 2D canvas surface sized after hydration
+  },
+  [tag('transfer-list')]: {
+    layoutMeasurement: 'after-hydration', // windowed panes measure their visible item range from the scrolling list
+  },
+  [tag('waterfall-chart')]: {
+    layoutMeasurement: 'after-hydration', // recomputes SVG bar geometry from its measured container width
+    observers: 'after-hydration', // a ResizeObserver tracks container width for fitted SVG geometry
+  },
   [tag('flow-canvas')]: {
     layoutMeasurement: 'after-hydration', // recomputes rendered node/edge geometry from measured container size
   },
@@ -352,6 +365,7 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
 export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-accordion',
   'lr-accordion-item',
+  'lr-action-bar',
   'lr-activity-feed',
   'lr-agent-eval-dashboard',
   'lr-agent-question',
@@ -436,6 +450,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-drop-zone',
   'lr-dropdown',
   'lr-dropdown-item',
+  'lr-editable',
   'lr-element-picker',
   'lr-embedding-explorer',
   'lr-emoji-picker',
@@ -474,6 +489,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-json-schema-viewer',
   'lr-json-viewer',
   'lr-kbd',
+  'lr-key-value-input',
   'lr-knowledge-base',
   'lr-knowledge-base-admin',
   'lr-known-date',

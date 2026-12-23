@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Περιστροφή πάνω',
   modelViewerRotateDown: 'Περιστροφή κάτω',
   modelViewerViewport: 'Διαδραστικό μοντέλο',
+  diagramViewerLabel: 'Προβολή διαγράμματος',
+  diagramViewerEmpty: 'Δεν υπάρχει διάγραμμα προς εμφάνιση.',
+  diagramViewerShowSource: 'Κώδικας',
+  diagramViewerShowDiagram: 'Διάγραμμα',
+  diagramViewerRenderError: 'Δεν είναι δυνατή η απόδοση αυτού του διαγράμματος.',
+  diagramViewerSyntaxError: 'Δεν ήταν δυνατή η ανάλυση της σύνταξης του διαγράμματος.',
+  diagramViewerTooLarge: 'Αυτό το διάγραμμα είναι πολύ μεγάλο για να αποδοθεί.',
+  diagramViewerToolbarLabel: 'Στοιχεία ελέγχου διαγράμματος',
+  diagramViewerSourceLabel: 'Πηγαίος κώδικας διαγράμματος',
 };
 
 registerLyraLocale('el', strings);

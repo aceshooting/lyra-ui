@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Paryškinimas',
   imageComparerLabel: 'Vaizdų palyginimas',
   zoomableFrameLabel: 'Keičiamo mastelio turinys',
-  zoomControls: 'Mastelio valdikliai',
   lightboxLabel: 'Vaizdų peržiūra',
   lightboxImagePosition: 'Vaizdas {index} iš {total}',
   playWithContext: 'Leisti {name}',

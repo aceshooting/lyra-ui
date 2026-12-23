@@ -2,6 +2,7 @@
   "family": "viewers",
   "assignments": {
     "new-component-experimental": [
+      "lr-diagram-viewer",
       "lr-openapi-viewer"
     ],
     "published-stable": [

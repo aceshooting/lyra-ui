@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Puter munggah',
   modelViewerRotateDown: 'Puter mudhun',
   modelViewerViewport: 'Model interaktif',
+  diagramViewerLabel: 'Panampil diagram',
+  diagramViewerEmpty: 'Ora ana diagram kanggo ditampilake.',
+  diagramViewerShowSource: 'Sumber',
+  diagramViewerShowDiagram: 'Diagram',
+  diagramViewerRenderError: 'Ora bisa nampilake diagram iki.',
+  diagramViewerSyntaxError: 'Sintaks diagram ora bisa diurai.',
+  diagramViewerTooLarge: 'Diagram iki kegedhen kanggo ditampilake.',
+  diagramViewerToolbarLabel: 'Kontrol diagram',
+  diagramViewerSourceLabel: 'Sumber diagram',
 };
 
 registerLyraLocale('jv', strings);

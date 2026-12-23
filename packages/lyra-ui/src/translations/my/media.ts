@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'အသားပေးဖော်ပြချက်',
   imageComparerLabel: 'ပုံနှိုင်းယှဉ်မှု',
   zoomableFrameLabel: 'ချဲ့ကြည့်နိုင်သော အကြောင်းအရာ',
-  zoomControls: 'ချဲ့ကြည့်မှု ထိန်းချုပ်ကိရိယာများ',
   lightboxLabel: 'ပုံကြည့်ကိရိယာ',
   lightboxImagePosition: 'စုစုပေါင်း {total} ပုံအနက် {index} ပုံမြောက်',
   playWithContext: '{name} ကို ဖွင့်ရန်',

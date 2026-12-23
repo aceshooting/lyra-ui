@@ -1,0 +1,546 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerLyraLocale } from '../../../localization.js';
+import { unregisterDiagramRenderer } from './diagram-renderer.js';
+import type { LyraDiagramViewer } from './diagram-viewer.class.js';
+import '../../lr-diagram-viewer.js';
+
+const FLOW_CODE = `flowchart TD
+  Start[Start] --> Check{Valid?}
+  Check -->|Yes| Ship(Ship It)
+  Check -->|No| Fix[Fix Bug]`;
+
+async function waitLoaded(el: LyraDiagramViewer): Promise<void> {
+  await waitUntil(() => el.getSanitizedSvg() !== null, 'diagram should render sanitized SVG');
+  await el.updateComplete;
+}
+
+describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
+  afterEach(() => {
+    unregisterDiagramRenderer('mermaid');
+    unregisterDiagramRenderer('flowchart');
+    unregisterDiagramRenderer('sequence');
+  });
+
+  it('controls zoom via toolbar buttons, methods, keyboard, wheel, clamping, and blank attributes', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const zoomInBtn = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in"]')!;
+    const zoomOutBtn = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-out"]')!;
+    const resetBtn = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-reset"]')!;
+    const viewport = () => el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+
+    expect(resetBtn().textContent?.trim()).to.include('100%');
+
+    // Click zoom in -> 1.25
+    let zoomPromise = oneEvent(el, 'lr-zoom-change');
+    zoomInBtn().click();
+    let zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    await el.updateComplete;
+    expect(zoomEv.detail.zoom).to.equal(1.25);
+    expect(Object.isFrozen(zoomEv.detail)).to.equal(true);
+    expect(resetBtn().textContent?.trim()).to.include('125%');
+
+    // Click zoom out -> 1
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    zoomOutBtn().click();
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    await el.updateComplete;
+    expect(zoomEv.detail.zoom).to.equal(1);
+
+    // Clamp extremes & non-finite values + blank zoom attribute
+    el.zoom = 99;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(4);
+    expect(zoomInBtn().disabled).to.equal(true);
+    // Calling zoomIn at max is a no-op
+    el.zoomIn();
+    expect(el.zoom).to.equal(4);
+
+    el.zoom = 0.01;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(0.25);
+    expect(zoomOutBtn().disabled).to.equal(true);
+
+    el.zoom = Number.NaN;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(1);
+
+    el.setAttribute('zoom', '   ');
+    await el.updateComplete;
+    expect(el.zoom).to.equal(1);
+
+    // Viewport keyboard shortcuts: '+', '-', '0'
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    expect(zoomEv.detail.zoom).to.equal(1.25);
+
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }));
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    expect(zoomEv.detail.zoom).to.equal(1);
+
+    el.zoom = 2;
+    await el.updateComplete;
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    expect(zoomEv.detail.zoom).to.equal(1);
+
+    // Ignored keyboard event (ctrlKey modifier and non-shortcut key) do not change zoom
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '+', ctrlKey: true, bubbles: true }));
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    expect(el.zoom).to.equal(1);
+
+    // Ctrl+wheel zooms; horizontal zero-delta and plain wheel do not zoom
+    viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    expect(el.zoom).to.equal(1);
+
+    viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: 0, ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(el.zoom).to.equal(1);
+
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }));
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    expect(zoomEv.detail.zoom).to.be.greaterThan(1);
+
+    // Reset button returns zoom to 1
+    zoomPromise = oneEvent(el, 'lr-zoom-change');
+    resetBtn().click();
+    zoomEv = (await zoomPromise) as CustomEvent<{ readonly zoom: number }>;
+    expect(zoomEv.detail.zoom).to.equal(1);
+  });
+
+  it('pans an overflowing diagram stage via pointer drag and ends cleanly on pointercancel', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer
+        style="inline-size: 240px; --lr-diagram-viewer-max-height: 140px;"
+        .zoom=${2.5}
+        .code=${FLOW_CODE}
+      ></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const stage = el.shadowRoot!.querySelector<HTMLElement>('.viewport-stage')!;
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+    expect(stage.hasAttribute('data-pannable')).to.equal(true);
+
+    // Mock pointer capture so synthetic PointerEvents in headless engines exercise the full drag path
+    let captured = false;
+    stage.setPointerCapture = () => { captured = true; };
+    stage.hasPointerCapture = () => captured;
+    stage.releasePointerCapture = () => { captured = false; };
+
+    stage.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 120,
+      clientY: 100,
+      bubbles: true,
+    }));
+    expect(stage.hasAttribute('data-panning')).to.equal(true);
+
+    stage.dispatchEvent(new PointerEvent('pointermove', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 80,
+      clientY: 60,
+      bubbles: true,
+    }));
+    expect(viewport.scrollLeft >= 0).to.equal(true);
+
+    stage.dispatchEvent(new PointerEvent('pointercancel', {
+      pointerId: 1,
+      pointerType: 'mouse',
+      bubbles: true,
+    }));
+    expect(stage.hasAttribute('data-panning')).to.equal(false);
+
+    // Non-mouse pointerdown is ignored
+    stage.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 2,
+      pointerType: 'touch',
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+      bubbles: true,
+    }));
+    expect(stage.hasAttribute('data-panning')).to.equal(false);
+
+    // Failed pointer capture and mismatched pointerId move/end are safe no-ops
+    stage.setPointerCapture = () => { throw new DOMException('NotFound', 'NotFoundError'); };
+    stage.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 3,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+      bubbles: true,
+    }));
+    expect(stage.hasAttribute('data-panning')).to.equal(false);
+    stage.dispatchEvent(new PointerEvent('pointermove', { pointerId: 99, clientX: 10, clientY: 10, bubbles: true }));
+    stage.dispatchEvent(new PointerEvent('pointerup', { pointerId: 99, bubbles: true }));
+
+    // Non-overflowing viewport ignores pointerdown
+    const smallEl = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer style="inline-size: 900px;" .code=${'flowchart TD\n  A[Hi] --> B[Ok]'}></lr-diagram-viewer>
+    `);
+    await waitLoaded(smallEl);
+    const smallStage = smallEl.shadowRoot!.querySelector<HTMLElement>('.viewport-stage')!;
+    smallStage.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: 4,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      bubbles: true,
+    }));
+    expect(smallStage.hasAttribute('data-panning')).to.equal(false);
+  });
+
+  it('toggles between SVG and raw source cleanly and respects show-toolbar="false"', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-toggle"]')!;
+    expect(toggle.getAttribute('aria-pressed')).to.equal('false');
+    expect(toggle.textContent?.trim()).to.equal('Source');
+
+    toggle.click();
+    await el.updateComplete;
+    expect(el.showSource).to.equal(true);
+    expect(toggle.getAttribute('aria-pressed')).to.equal('true');
+    expect(toggle.textContent?.trim()).to.equal('Diagram');
+    expect(el.shadowRoot!.querySelector('[part="source"]')?.textContent).to.equal(FLOW_CODE);
+    expect(el.shadowRoot!.querySelector('[part="svg"]') === null).to.equal(true);
+    await expect(el).to.be.accessible();
+
+    // Toggling back restores the sanitized SVG
+    toggle.click();
+    await el.updateComplete;
+    expect(el.showSource).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="svg"] svg') !== null).to.equal(true);
+
+    // Hide toolbar
+    el.showToolbar = false;
+    await el.updateComplete;
+    expect(el.getAttribute('show-toolbar')).to.equal('false');
+    expect(el.shadowRoot!.querySelector('[part="toolbar"]') === null).to.equal(true);
+  });
+
+  it('copies diagram source and reports both clipboard success and clipboard failure outcomes', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      let copiedText = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            copiedText = text;
+          },
+        },
+      });
+
+      const copyPromise = oneEvent(el, 'lr-copy');
+      const copyBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      copyBtn.click();
+      const copyEv = (await copyPromise) as CustomEvent<{ readonly ok: boolean; readonly text: string }>;
+      await el.updateComplete;
+
+      expect(copiedText).to.equal(FLOW_CODE);
+      expect(copyEv.detail.ok).to.equal(true);
+      expect(copyBtn.textContent?.trim()).to.include('Copied!');
+
+      // Failure path
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async () => {
+            throw new DOMException('Denied', 'NotAllowedError');
+          },
+        },
+      });
+
+      let errorFired = false;
+      el.addEventListener('lr-error', () => { errorFired = true; }, { once: true });
+      const outcome = await el.copySource();
+      await el.updateComplete;
+
+      expect(errorFired).to.equal(true);
+      expect(outcome?.ok).to.equal(false);
+      expect(copyBtn.textContent?.trim()).to.include('Copy failed');
+
+      // Empty source returns undefined
+      el.code = '';
+      await el.updateComplete;
+      expect(await el.copySource()).to.equal(undefined);
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      } else {
+        delete (navigator as unknown as Record<string, unknown>)['clipboard'];
+      }
+    }
+  });
+
+  it('navigates toolbar controls with roving tabindex in both LTR and RTL', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+    const buttons = Array.from(toolbar.querySelectorAll<HTMLButtonElement>('button'));
+    expect(buttons.length).to.equal(5);
+    expect(buttons[0]!.getAttribute('tabindex')).to.equal('0');
+
+    buttons[0]!.focus();
+    buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[1]).to.equal(true);
+
+    // Focus zoom-in (2) and source-toggle (3), plus non-navigation key and toolbar-root keydown
+    buttons[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[2]).to.equal(true);
+
+    buttons[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[3]).to.equal(true);
+
+    buttons[3]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    toolbar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    // Empty viewer toolbar keydown when all buttons are disabled is a safe no-op
+    const emptyEl = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer></lr-diagram-viewer>`);
+    await emptyEl.updateComplete;
+    emptyEl.shadowRoot!
+      .querySelector<HTMLElement>('[part="toolbar"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    buttons[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[4]).to.equal(true);
+
+    buttons[4]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[0]).to.equal(true);
+
+    buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[4]).to.equal(true);
+
+    // RTL reverses horizontal arrows AND mirrors flowchart/sequence layouts
+    const rtlWrap = await fixture<HTMLDivElement>(html`
+      <div dir="rtl">
+        <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
+      </div>
+    `);
+    const rtlEl = rtlWrap.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+    await waitLoaded(rtlEl);
+
+    const rtlButtons = Array.from(rtlEl.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="toolbar"] button'));
+    rtlButtons[0]!.focus();
+    rtlButtons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await rtlEl.updateComplete;
+    expect(rtlEl.shadowRoot!.activeElement === rtlButtons[1]).to.equal(true);
+
+    rtlButtons[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await rtlEl.updateComplete;
+    expect(rtlEl.shadowRoot!.activeElement === rtlButtons[0]).to.equal(true);
+
+    // RTL sequence diagram renders cleanly
+    const rtlSeqLoad = oneEvent(rtlEl, 'lr-load');
+    rtlEl.code = 'sequenceDiagram\n  Alice->>Bob: Marhaba';
+    await rtlSeqLoad;
+    expect(rtlEl.getSanitizedSvg()?.includes('Marhaba')).to.equal(true);
+    await expect(rtlEl).to.be.accessible();
+  });
+
+  it('syncs dark/light/accent theme tokens live, honors reduced motion, and fits 320px containers', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div class="lr-light" style="max-inline-size: 320px;">
+        <lr-diagram-viewer
+          aria-label="Architecture host name"
+          data-lr-motion="reduce"
+          .code=${FLOW_CODE}
+        ></lr-diagram-viewer>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+    await waitLoaded(el);
+
+    // Host aria-label wins over internal label without duplicate aria-label on [part="base"]
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.getAttribute('aria-label')).to.equal(null);
+
+    // 320px zero horizontal overflow
+    expect(base.getBoundingClientRect().width).to.be.at.most(320.5);
+
+    // Reduced motion disables SVG transform transition
+    const svgWrap = el.shadowRoot!.querySelector<HTMLElement>('[part="svg"]')!;
+    expect(getComputedStyle(svgWrap).transitionDuration).to.equal('0s');
+    el.zoom = 1.5;
+    await el.updateComplete;
+    el.resetZoom();
+    expect(el.zoom).to.equal(1);
+
+    // Live dark theme switch updates rendered SVG colors and remains axe-accessible in dark mode
+    const lightSvg = el.getSanitizedSvg() ?? '';
+    const darkReload = oneEvent(el, 'lr-load');
+    wrapper.classList.remove('lr-light');
+    wrapper.classList.add('lr-dark');
+    wrapper.setAttribute('data-lr-mode', 'dark');
+    await darkReload;
+    await el.updateComplete;
+
+    const darkSvg = el.getSanitizedSvg() ?? '';
+    expect(darkSvg).to.not.equal(lightSvg);
+    await expect(el).to.be.accessible();
+
+    // Theme mutation that does not alter resolved tokens does not fail or clear SVG
+    wrapper.setAttribute('data-unrelated', 'noop');
+    await el.updateComplete;
+    expect(el.getSanitizedSvg()).to.equal(darkSvg);
+  });
+
+  it('supports unregistered English fallback, .strings overrides, and registerLyraLocale()', async () => {
+    const sharedKeys = [
+      'copy',
+      'copied',
+      'copiedToClipboard',
+      'copyFailed',
+      'loading',
+      'pdfViewerCurrentZoom',
+      'resetZoom',
+      'scrollerLabel',
+      'zoomControls',
+      'zoomIn',
+      'zoomOut',
+      'diagramViewerLabel',
+      'diagramViewerEmpty',
+      'diagramViewerShowSource',
+      'diagramViewerShowDiagram',
+      'diagramViewerRenderError',
+      'diagramViewerSyntaxError',
+      'diagramViewerTooLarge',
+      'diagramViewerToolbarLabel',
+      'diagramViewerSourceLabel',
+    ];
+    expectLocaleFallback('x-unregistered-diagram-test', sharedKeys);
+    expectLocaleFallback('x-diagram-custom', sharedKeys);
+
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer lang="x-unregistered-diagram-test"></lr-diagram-viewer>
+    `);
+    await el.updateComplete;
+
+    // Unregistered locale falls back to English
+    expect(el.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal(
+      'No diagram to display.',
+    );
+    expect(el.shadowRoot!.querySelector('[part="zoom-in"]')?.getAttribute('aria-label')).to.equal('Zoom in');
+
+    // .strings overrides reach the DOM for both shared and component keys
+    el.strings = {
+      zoomIn: 'Agrandir',
+      zoomOut: 'Reduire',
+      resetZoom: 'Reinitialiser',
+      copy: 'Copier',
+      zoomControls: 'Commandes zoom',
+      diagramViewerLabel: 'Visionneuse',
+      diagramViewerEmpty: 'Aucun schema.',
+      diagramViewerToolbarLabel: 'Barre schema',
+      diagramViewerShowSource: 'Code source',
+      diagramViewerShowDiagram: 'Voir schema',
+      diagramViewerSourceLabel: 'Source brute',
+      diagramViewerSyntaxError: 'Format invalide.',
+    } as Record<string, string>;
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Visionneuse');
+    expect(el.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('Aucun schema.');
+    expect(el.shadowRoot!.querySelector('[part="toolbar"]')?.getAttribute('aria-label')).to.equal('Barre schema');
+    expect(el.shadowRoot!.querySelector('[part="zoom-in"]')?.getAttribute('aria-label')).to.equal('Agrandir');
+    expect(el.shadowRoot!.querySelector('[part="zoom-out"]')?.getAttribute('aria-label')).to.equal('Reduire');
+    expect(el.shadowRoot!.querySelector('[part="source-toggle"]')?.textContent?.trim()).to.equal('Code source');
+    expect(el.shadowRoot!.querySelector('[part="copy-button"]')?.textContent?.trim()).to.include('Copier');
+
+    el.showSource = true;
+    el.code = FLOW_CODE;
+    await waitLoaded(el);
+    expect(el.shadowRoot!.querySelector('[part="source-toggle"]')?.textContent?.trim()).to.equal('Voir schema');
+    expect(el.shadowRoot!.querySelector('[part="source"]')?.getAttribute('aria-label')).to.equal('Source brute');
+
+    el.showSource = false;
+    const errEv = oneEvent(el, 'lr-render-error');
+    el.code = 'invalid syntax $$$';
+    await errEv;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Format invalide.');
+
+    // Registered locale catalog reaches the DOM
+    registerLyraLocale('x-diagram-custom', { zoomIn: 'Catalog Zoom In' });
+    const localeEl = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer lang="x-diagram-custom" .code=${FLOW_CODE}></lr-diagram-viewer>
+    `);
+    await waitLoaded(localeEl);
+    expect(localeEl.shadowRoot!.querySelector('[part="zoom-in"]')?.getAttribute('aria-label')).to.equal(
+      'Catalog Zoom In',
+    );
+  });
+
+  it('survives same-task DOM moves, full disconnect/reconnect, and iframe adoption', async () => {
+    const container = await fixture<HTMLDivElement>(html`
+      <div>
+        <div id="slot-a"><lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer></div>
+        <div id="slot-b"></div>
+      </div>
+    `);
+    const el = container.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+    const slotB = container.querySelector<HTMLDivElement>('#slot-b')!;
+    await waitLoaded(el);
+    const beforeSvg = el.getSanitizedSvg();
+
+    // Same-task move preserves state
+    slotB.append(el);
+    await el.updateComplete;
+    expect(el.getSanitizedSvg()).to.equal(beforeSvg);
+
+    // Genuine disconnect resets after microtask, then reconnect re-renders
+    el.remove();
+    await Promise.resolve();
+    expect(el.getSanitizedSvg()).to.equal(null);
+
+    const reload = oneEvent(el, 'lr-load');
+    slotB.append(el);
+    await reload;
+    expect(el.getSanitizedSvg()?.includes('Start')).to.equal(true);
+
+    // Adopt into an iframe document
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const adoptedLoad = oneEvent(el, 'lr-load');
+      frameDoc.body.append(el);
+      await adoptedLoad;
+      expect(el.ownerDocument === frameDoc).to.equal(true);
+      expect(el.getSanitizedSvg()?.includes('Start')).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
+});

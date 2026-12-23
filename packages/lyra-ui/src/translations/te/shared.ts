@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'ఏ సరిపోలికలూ లేవు',
   viewerSearchActiveMatch: '{total}లో {current}వ సరిపోలిక',
   tableLoadFailed: 'డేటాను లోడ్ చేయలేకపోయాం',
+  zoomControls: 'జూమ్ నియంత్రణలు',
   zoomOut: 'చిన్నగా చూపించండి',
   zoomIn: 'పెద్దగా చూపించండి',
   scrollerLabel: 'స్క్రోల్ చేయగల విషయం',

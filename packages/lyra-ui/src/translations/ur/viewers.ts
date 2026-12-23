@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'اوپر گھمائیں',
   modelViewerRotateDown: 'نیچے گھمائیں',
   modelViewerViewport: 'انٹرایکٹو ماڈل',
+  diagramViewerLabel: 'خاکہ ناظر',
+  diagramViewerEmpty: 'دکھانے کے لیے کوئی خاکہ نہیں۔',
+  diagramViewerShowSource: 'ماخذ',
+  diagramViewerShowDiagram: 'خاکہ',
+  diagramViewerRenderError: 'یہ خاکہ رینڈر نہیں کیا جا سکا۔',
+  diagramViewerSyntaxError: 'خاکے کی نحو کا تجزیہ نہیں ہو سکا۔',
+  diagramViewerTooLarge: 'یہ خاکہ رینڈر کرنے کے لیے بہت بڑا ہے۔',
+  diagramViewerToolbarLabel: 'خاکے کے کنٹرول',
+  diagramViewerSourceLabel: 'خاکے کا ماخذ',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

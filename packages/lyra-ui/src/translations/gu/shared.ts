@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'કોઈ મેળ મળ્યો નથી',
   viewerSearchActiveMatch: '{total}માંથી મેળ {current}',
   tableLoadFailed: 'ડેટા લોડ કરી શકાયો નથી',
+  zoomControls: 'ઝૂમ નિયંત્રણો',
   zoomOut: 'નાનું કરો',
   zoomIn: 'મોટું કરો',
   scrollerLabel: 'સ્ક્રોલ કરી શકાય તેવી સામગ્રી',

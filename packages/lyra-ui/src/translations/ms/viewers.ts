@@ -185,6 +185,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Putar ke atas',
   modelViewerRotateDown: 'Putar ke bawah',
   modelViewerViewport: 'Model interaktif',
+  diagramViewerLabel: 'Pemapar gambar rajah',
+  diagramViewerEmpty: 'Tiada gambar rajah untuk dipaparkan.',
+  diagramViewerShowSource: 'Sumber',
+  diagramViewerShowDiagram: 'Gambar rajah',
+  diagramViewerRenderError: 'Tidak dapat memaparkan gambar rajah ini.',
+  diagramViewerSyntaxError: 'Sintaks gambar rajah tidak dapat dihuraikan.',
+  diagramViewerTooLarge: 'Gambar rajah ini terlalu besar untuk dipaparkan.',
+  diagramViewerToolbarLabel: 'Kawalan gambar rajah',
+  diagramViewerSourceLabel: 'Sumber gambar rajah',
 };
 
 registerLyraLocale('ms', strings);

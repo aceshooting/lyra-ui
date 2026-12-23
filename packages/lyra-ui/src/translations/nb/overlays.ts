@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Tilvalg',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Utvalgshandlinger',
+  actionBarSelectedCount: '{count} valgt',
+  actionBarClearSelection: 'Fjern utvalg',
+  actionBarSelectionCleared: 'Utvalget er fjernet',
 };
 
 registerLyraLocale('nb', strings);

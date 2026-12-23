@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Sorotan',
   imageComparerLabel: 'Bandhingan gambar',
   zoomableFrameLabel: 'Konten sing bisa dizoom',
-  zoomControls: 'Kontrol zoom',
   lightboxLabel: 'Pamawas gambar',
   lightboxImagePosition: 'Gambar {index} saka {total}',
   playWithContext: 'Puter {name}',

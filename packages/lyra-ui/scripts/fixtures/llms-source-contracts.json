@@ -1030,7 +1030,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "324c22fa9ccd742b58fd",
+      "fingerprint": "9013a11ab55b70ec5b76",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1046,7 +1046,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "cd88e94d45cc6749fd03",
+      "fingerprint": "6b6e9c70390400273084",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1094,7 +1094,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "3b182a5c3d677526ff4d",
+      "fingerprint": "a514c057852ce234a1b8",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1110,7 +1110,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "4080cf4e4b38e7e48fde",
+      "fingerprint": "2173e3f74fb526dfe941",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -7120,6 +7120,111 @@
       }
     },
     {
+      "module": "src/components/data/flame-graph/flame-graph-model.ts",
+      "exportName": "LyraFlameFrameDetail",
+      "kind": "interface",
+      "fingerprint": "a85eb9ce22338cb5d018",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/flame-graph/flame-graph.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-flame-graph.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-flame-graph",
+        "declaration": "LyraFlameFrameDetail"
+      }
+    },
+    {
+      "module": "src/components/data/flame-graph/flame-graph-model.ts",
+      "exportName": "LyraFlameHoverDetail",
+      "kind": "interface",
+      "fingerprint": "756086749b922c21f81b",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/flame-graph/flame-graph.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-flame-graph.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-flame-graph",
+        "declaration": "LyraFlameHoverDetail"
+      }
+    },
+    {
+      "module": "src/components/data/flame-graph/flame-graph-model.ts",
+      "exportName": "LyraFlameNode",
+      "kind": "interface",
+      "fingerprint": "53bac039b139a57f2532",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/flame-graph/flame-graph.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-flame-graph.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-flame-graph",
+        "declaration": "LyraFlameNode"
+      }
+    },
+    {
+      "module": "src/components/data/flame-graph/flame-graph-model.ts",
+      "exportName": "LyraFlameZoomDetail",
+      "kind": "interface",
+      "fingerprint": "3627919b858c7768191c",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/flame-graph/flame-graph.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-flame-graph.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-flame-graph",
+        "declaration": "LyraFlameZoomDetail"
+      }
+    },
+    {
+      "module": "src/components/data/flame-graph/flame-graph-painter.ts",
+      "exportName": "LyraFlamePaintStats",
+      "kind": "interface",
+      "fingerprint": "2eb64908f8caadd0022c",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/flame-graph/flame-graph.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-flame-graph.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-flame-graph",
+        "declaration": "LyraFlamePaintStats"
+      }
+    },
+    {
       "module": "src/components/data/flow-canvas/flow-types.ts",
       "exportName": "FlowEdge",
       "kind": "interface",
@@ -9069,6 +9174,69 @@
       }
     },
     {
+      "module": "src/components/data/waterfall-chart/waterfall-chart-model.ts",
+      "exportName": "LyraWaterfallHoverEventDetail",
+      "kind": "interface",
+      "fingerprint": "196154d96ab584dc5070",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/waterfall-chart/waterfall-chart.class.ts",
+        "src/components/lr-waterfall-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-waterfall-chart",
+        "declaration": "LyraWaterfallHoverEventDetail"
+      }
+    },
+    {
+      "module": "src/components/data/waterfall-chart/waterfall-chart-model.ts",
+      "exportName": "LyraWaterfallStepEventDetail",
+      "kind": "interface",
+      "fingerprint": "ec4e5ec652071160c4f4",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/waterfall-chart/waterfall-chart.class.ts",
+        "src/components/lr-waterfall-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-waterfall-chart",
+        "declaration": "LyraWaterfallStepEventDetail"
+      }
+    },
+    {
+      "module": "src/components/data/waterfall-chart/waterfall-chart-model.ts",
+      "exportName": "LyraWaterfallStep",
+      "kind": "interface",
+      "fingerprint": "2e03374324ef861500d5",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/waterfall-chart/waterfall-chart.class.ts",
+        "src/components/lr-waterfall-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-waterfall-chart",
+        "declaration": "LyraWaterfallStep"
+      }
+    },
+    {
       "module": "src/components/data/word-cloud/word-cloud-layout.ts",
       "exportName": "WordCloudWord",
       "kind": "interface",
@@ -9590,6 +9758,48 @@
       }
     },
     {
+      "module": "src/components/forms/editable/editable.class.ts",
+      "exportName": "LyraEditableCommitDetail",
+      "kind": "interface",
+      "fingerprint": "1a82076ff3ff741b0cac",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/editable/editable.class.ts",
+        "src/components/forms/index.ts",
+        "src/components/lr-editable.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-editable",
+        "declaration": "LyraEditableCommitDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/editable/editable.class.ts",
+      "exportName": "LyraEditableValueDetail",
+      "kind": "interface",
+      "fingerprint": "17883c0acbd0d08eba20",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/editable/editable.class.ts",
+        "src/components/forms/index.ts",
+        "src/components/lr-editable.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-editable",
+        "declaration": "LyraEditableValueDetail"
+      }
+    },
+    {
       "module": "src/components/forms/emoji-picker/emoji-types.ts",
       "exportName": "EmojiPickerGroup",
       "kind": "interface",
@@ -9686,6 +9896,69 @@
       "locator": {
         "kind": "declaration",
         "name": "describeRecurrence"
+      }
+    },
+    {
+      "module": "src/components/forms/key-value-input/key-value-model.ts",
+      "exportName": "LyraKeyValueChangeDetail",
+      "kind": "interface",
+      "fingerprint": "5fc3492153f5b8c102ad",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/key-value-input/key-value-input.class.ts",
+        "src/components/lr-key-value-input.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-key-value-input",
+        "declaration": "LyraKeyValueChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/key-value-input/key-value-model.ts",
+      "exportName": "LyraKeyValueEntryEventDetail",
+      "kind": "interface",
+      "fingerprint": "d0d4c06e6cb3296a8e58",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/key-value-input/key-value-input.class.ts",
+        "src/components/lr-key-value-input.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-key-value-input",
+        "declaration": "LyraKeyValueEntryEventDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/key-value-input/key-value-model.ts",
+      "exportName": "LyraKeyValueEntry",
+      "kind": "interface",
+      "fingerprint": "bb7f47f22959ced22225",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/key-value-input/key-value-input.class.ts",
+        "src/components/lr-key-value-input.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-key-value-input",
+        "declaration": "LyraKeyValueEntry"
       }
     },
     {
@@ -10342,6 +10615,69 @@
         "kind": "component",
         "tag": "lr-toggle",
         "declaration": "LyraToggleChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/transfer-list/transfer-list-model.ts",
+      "exportName": "LyraTransferEventDetail",
+      "kind": "interface",
+      "fingerprint": "bdd9deb23f41212f0f9a",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/transfer-list/transfer-list.class.ts",
+        "src/components/lr-transfer-list.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-transfer-list",
+        "declaration": "LyraTransferEventDetail"
+      }
+    },
+    {
+      "module": "src/components/forms/transfer-list/transfer-list-model.ts",
+      "exportName": "LyraTransferItem",
+      "kind": "interface",
+      "fingerprint": "5931d65339e89a3a6e24",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/transfer-list/transfer-list.class.ts",
+        "src/components/lr-transfer-list.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-transfer-list",
+        "declaration": "LyraTransferItem"
+      }
+    },
+    {
+      "module": "src/components/forms/transfer-list/transfer-list-model.ts",
+      "exportName": "LyraTransferValueDetail",
+      "kind": "interface",
+      "fingerprint": "9fba7ca55d9f74b21be2",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/transfer-list/transfer-list.class.ts",
+        "src/components/lr-transfer-list.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-transfer-list",
+        "declaration": "LyraTransferValueDetail"
       }
     },
     {
@@ -15625,6 +15961,27 @@
       }
     },
     {
+      "module": "src/components/overlays/action-bar/action-bar.class.ts",
+      "exportName": "LyraActionBarClearDetail",
+      "kind": "interface",
+      "fingerprint": "bdd5f4680e744926fba9",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-action-bar.ts",
+        "src/components/overlays/action-bar/action-bar.class.ts",
+        "src/components/overlays/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/overlays.md",
+      "family": "overlays",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-action-bar",
+        "declaration": "LyraActionBarClearDetail"
+      }
+    },
+    {
       "module": "src/components/overlays/callout/callout.class.ts",
       "exportName": "LyraCalloutCloseDetail",
       "kind": "interface",
@@ -18346,6 +18703,141 @@
       }
     },
     {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "createMermaidDiagramRenderer",
+      "kind": "function",
+      "fingerprint": "3deed8744a79755c5122",
+      "routes": [
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "createMermaidDiagramRenderer"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "getDiagramRenderer",
+      "kind": "function",
+      "fingerprint": "649a2ebd6e8f59764794",
+      "routes": [
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "getDiagramRenderer"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "LyraDiagramRenderContext",
+      "kind": "interface",
+      "fingerprint": "1571034155d1d7790212",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "LyraDiagramRenderContext"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "LyraDiagramTheme",
+      "kind": "interface",
+      "fingerprint": "3ef4062ff666fdeebd04",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "LyraDiagramTheme"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "LyraMermaidLike",
+      "kind": "interface",
+      "fingerprint": "1c27ffa56844fa2f18bb",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "LyraMermaidLike"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "registerDiagramRenderer",
+      "kind": "function",
+      "fingerprint": "99c5809a29f358f696e2",
+      "routes": [
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "registerDiagramRenderer"
+      }
+    },
+    {
+      "module": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
+      "exportName": "unregisterDiagramRenderer",
+      "kind": "function",
+      "fingerprint": "3a827069ee3597791242",
+      "routes": [
+        "src/components/lr-diagram-viewer.ts",
+        "src/components/viewers/diagram-viewer/diagram-viewer.class.ts",
+        "src/components/viewers/index.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-diagram-viewer",
+        "declaration": "unregisterDiagramRenderer"
+      }
+    },
+    {
       "module": "src/components/viewers/document-compare/document-compare.class.ts",
       "exportName": "DocumentCompareVersion",
       "kind": "interface",
@@ -19547,7 +20039,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "c60f193ff855c8b5dc9d",
+      "fingerprint": "fce16f9056731634ca1a",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20267,7 +20759,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "c0644859232ee69c8783",
+      "fingerprint": "bf15a2df300374699d39",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -22446,7 +22938,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "1e09b61513038b4ed4f2",
+      "fingerprint": "c3d33e5c1f3ecc9fff5c",
       "routes": [
         "src/localization.ts"
       ],
@@ -22462,7 +22954,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "8bc8fccf815c619940b7",
+      "fingerprint": "45b423c51e5ad48ba4b6",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -22596,7 +23088,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "5d419067df10ee6bfb8b",
+      "fingerprint": "b0fce1412dff85948543",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -24264,7 +24756,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "74c4c25c90702483940b",
+      "fingerprint": "fcd469355ffe3c0bd18e",
       "routes": [
         "src/localization.ts"
       ],
@@ -24300,7 +24792,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "7426309690df0c2b9ec9",
+      "fingerprint": "0320a71092c25e2d6301",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -24674,7 +25166,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "1102150c1a0ad2104e1e",
+      "fingerprint": "313cf522e76bd666bffe",
       "routes": [
         "src/svelte.ts"
       ],
@@ -24691,7 +25183,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "76a7539a226d1256c93f",
+      "fingerprint": "b1afcc3f6e174fe5aa9a",
       "routes": [
         "src/svelte.ts"
       ],
@@ -24708,7 +25200,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "1ba27362ea9f0436b1f5",
+      "fingerprint": "bfe3bc78de3072b0a64e",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -25675,7 +26167,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "f1933383c8bc2946466e",
+      "fingerprint": "1727c423f2bd73e7a73f",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -27558,7 +28050,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "379baaa60fc4784d9e79",
+      "fingerprint": "36e211fb081160763160",
       "routes": [
         "src/vue.ts"
       ],

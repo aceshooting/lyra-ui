@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Ora ana asil sing cocog',
   viewerSearchActiveMatch: 'Asil cocog {current} saka {total}',
   tableLoadFailed: 'Data ora bisa dimuat',
+  zoomControls: 'Kontrol zoom',
   zoomOut: 'Cilikake',
   zoomIn: 'Gedhekake',
   scrollerLabel: 'Konten sing bisa digulung',

@@ -46,5 +46,7 @@
   "lr-kanban",
   "lr-scheduler",
   "lr-gantt",
-  "lr-log-viewer"
+  "lr-log-viewer",
+  "lr-waterfall-chart",
+  "lr-flame-graph"
 ]

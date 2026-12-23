@@ -21,6 +21,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Akukho okufanayo',
   viewerSearchActiveMatch: 'Okufanayo {current} kokungu-{total}',
   tableLoadFailed: 'Idatha ayilayisekanga',
+  zoomControls: 'Izilawuli zokusondeza',
   zoomOut: 'Nciphisa ukusondeza',
   zoomIn: 'Khulisa ukusondeza',
   scrollerLabel: 'Okuqukethwe okushelelekayo',

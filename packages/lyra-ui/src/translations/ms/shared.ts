@@ -20,6 +20,7 @@ const strings: LyraLocaleStrings = {
   viewerSearchNoMatches: 'Tiada padanan',
   viewerSearchActiveMatch: 'Padanan {current} daripada {total}',
   tableLoadFailed: 'Data tidak dapat dimuatkan',
+  zoomControls: 'Kawalan zum',
   zoomOut: 'Zum keluar',
   zoomIn: 'Zum masuk',
   scrollerLabel: 'Kandungan boleh tatal',

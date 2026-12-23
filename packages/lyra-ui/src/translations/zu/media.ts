@@ -9,7 +9,6 @@ const strings: LyraLocaleStrings = {
   viewerHighlightLabel: 'Gqamisa',
   imageComparerLabel: 'Ukuqhathanisa izithombe',
   zoomableFrameLabel: 'Okuqukethwe okungasondezwa',
-  zoomControls: 'Izilawuli zokusondeza',
   lightboxLabel: 'Isibukeli sesithombe',
   lightboxImagePosition: 'Isithombe {index} kokungu-{total}',
   playWithContext: 'Dlala u-{name}',

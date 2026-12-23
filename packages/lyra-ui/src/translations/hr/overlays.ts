@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Radnje odabira',
+  actionBarSelectedCount: 'Odabrano: {count}',
+  actionBarClearSelection: 'Poništi odabir',
+  actionBarSelectionCleared: 'Odabir poništen',
 };
 
 registerLyraLocale('hr', strings);

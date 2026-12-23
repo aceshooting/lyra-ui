@@ -41,6 +41,10 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
+  actionBarLabel: 'Таңдау әрекеттері',
+  actionBarSelectedCount: 'Таңдалды: {count}',
+  actionBarClearSelection: 'Таңдауды тазалау',
+  actionBarSelectionCleared: 'Таңдау тазартылды',
 };
 
 registerLyraLocale('kk', strings);

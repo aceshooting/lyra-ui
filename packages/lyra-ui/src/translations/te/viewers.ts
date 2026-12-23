@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'పైకి తిప్పండి',
   modelViewerRotateDown: 'కిందకు తిప్పండి',
   modelViewerViewport: 'ఇంటరాక్టివ్ మోడల్',
+  diagramViewerLabel: 'రేఖాచిత్ర వీక్షకి',
+  diagramViewerEmpty: 'చూపించడానికి రేఖాచిత్రం ఏదీ లేదు.',
+  diagramViewerShowSource: 'మూలం',
+  diagramViewerShowDiagram: 'రేఖాచిత్రం',
+  diagramViewerRenderError: 'ఈ రేఖాచిత్రాన్ని చూపించలేకపోయాము.',
+  diagramViewerSyntaxError: 'రేఖాచిత్ర వాక్యనిర్మాణాన్ని విశ్లేషించలేకపోయాము.',
+  diagramViewerTooLarge: 'ఈ రేఖాచిత్రం చూపించడానికి చాలా పెద్దది.',
+  diagramViewerToolbarLabel: 'రేఖాచిత్ర నియంత్రణలు',
+  diagramViewerSourceLabel: 'రేఖాచిత్ర మూలం',
 };
 
 registerLyraLocale('te', strings);

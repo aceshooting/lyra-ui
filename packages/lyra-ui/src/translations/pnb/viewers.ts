@@ -188,6 +188,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'اتے گھماؤ',
   modelViewerRotateDown: 'تھلے گھماؤ',
   modelViewerViewport: 'انٹرایکٹو ماڈل',
+  diagramViewerLabel: 'خاکہ ویکھن والا',
+  diagramViewerEmpty: 'وکھان لئی کوئی خاکہ نئیں۔',
+  diagramViewerShowSource: 'ذریعہ',
+  diagramViewerShowDiagram: 'خاکہ',
+  diagramViewerRenderError: 'ایہہ خاکہ رینڈر نئیں ہو سکیا۔',
+  diagramViewerSyntaxError: 'خاکے دی نحو پڑھی نئیں جا سکی۔',
+  diagramViewerTooLarge: 'ایہہ خاکہ رینڈر کرن لئی بہت وڈا اے۔',
+  diagramViewerToolbarLabel: 'خاکے دے کنٹرول',
+  diagramViewerSourceLabel: 'خاکے دا ذریعہ',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

@@ -2,24 +2,24 @@
   "locale": "lb",
   "direction": "ltr",
   "source": {
-    "keyCount": 2154,
-    "sha256": "sha256:25ec0f4ed2e56e584ce6eb87111e5755598e6bec911d6699cde804114ad38fb2"
+    "keyCount": 2297,
+    "sha256": "sha256:ae89210adeb77a8cdb69979fff2d246f982dd572b9fbc648aee52c061355e3a0"
   },
   "catalog": {
-    "keyCount": 2154,
-    "sha256": "sha256:34d1a3ba09d7a9755d3e9e5a1c026627853c30d3e74a05a96b99925e883e49a2"
+    "keyCount": 2297,
+    "sha256": "sha256:daba5d6ce0e0a04d8b80e64c05f63cae84e2b56fcc978f24a49c06ed5e7bf54d"
   },
   "translator": {
     "status": "complete-original",
     "role": "project localization contributor",
-    "completedAt": "2026-12-18",
-    "evidence": "Original Luxembourgish catalog drafted with AI assistance from DEFAULT_STRINGS in source order across all 2,087 messages, in the current official orthography (2019 reform) including the n-rule, with a neutral formal register: infinitives for commands and the formal Dir imperative for instructions. Terminology was kept consistent across families through a shared glossary, and the exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other) were preserved. No upstream translated text was copied. This is AI-assisted project localization; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the subagent panel note shown when a display limit omitted every run (subagentPanelLimitAllOmitted) using AI-assisted localization, reusing this catalog’s existing subagent-run and display-limit terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the source picker read-only description (sourcePickerReadonlyDescription) using AI-assisted localization, reusing this catalog’s existing read-only wording and source-picker selection terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-15: Added four first-{count} display-limit notices (entityCardPropertiesLimit, groundingSummaryWarningsLimit, ragAnswerSourcesLimit, ragEvalDashboardMetricsLimit) and reworded researchProgressLimit, which now says that some earlier research steps are not shown and no longer has a count, using AI-assisted localization. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-16: Added sentencePair, the template that joins two complete, already localized sentences into one description or announcement, using AI-assisted localization. The single space between the sentences matches this locale's sentence spacing, so the message is identical to the English template. No upstream translated text was copied; no human or native-speaker translator claim is made. 2026-12-18 — Localized nine input validation messages and the presentation link label."
+    "completedAt": "2026-12-23",
+    "evidence": "Original Luxembourgish catalog drafted with AI assistance from DEFAULT_STRINGS in source order across all 2,087 messages, in the current official orthography (2019 reform) including the n-rule, with a neutral formal register: infinitives for commands and the formal Dir imperative for instructions. Terminology was kept consistent across families through a shared glossary, and the exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other) were preserved. No upstream translated text was copied. This is AI-assisted project localization; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the subagent panel note shown when a display limit omitted every run (subagentPanelLimitAllOmitted) using AI-assisted localization, reusing this catalog’s existing subagent-run and display-limit terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the source picker read-only description (sourcePickerReadonlyDescription) using AI-assisted localization, reusing this catalog’s existing read-only wording and source-picker selection terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-15: Added four first-{count} display-limit notices (entityCardPropertiesLimit, groundingSummaryWarningsLimit, ragAnswerSourcesLimit, ragEvalDashboardMetricsLimit) and reworded researchProgressLimit, which now says that some earlier research steps are not shown and no longer has a count, using AI-assisted localization. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-16: Added sentencePair, the template that joins two complete, already localized sentences into one description or announcement, using AI-assisted localization. The single space between the sentences matches this locale's sentence spacing, so the message is identical to the English template. No upstream translated text was copied; no human or native-speaker translator claim is made. 2026-12-18 — Localized nine input validation messages and the presentation link label.\n\n2026-12-23: Added 143 original AI-assisted UI messages across eleven new components (log viewer, comment thread, tree select, search query input, diagram viewer, key-value input, waterfall chart, transfer list, action bar, editable, and flame graph), preserving all placeholders and pinned CLDR plural categories; regional catalogs inherit from their parents and pt-PT resolves its authored overrides against pt-BR. No upstream translated text was copied and no human or native-speaker authorship is claimed."
   },
   "reviewer": {
     "status": "approved",
     "role": "independent localization reviewer",
-    "reviewedAt": "2026-12-18",
-    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review.\n\n2026-12-15: Checked all 17 rich-text editor messages (formatting actions, link dialog, filtered content, unavailable fallback, and state announcements) in the resolved catalog, including placeholders and regional inheritance. Linguistic review is pending; this remains AI-assisted and claims no human or native-speaker review.\n\n2026-12-15: Bounded independent AI-assisted review of the new subagentPanelLimitAllOmitted message against the English meaning “Subagent runs were omitted because a display limit was reached.” Checked meaning (runs omitted because a display limit was reached), neutral UI register, consistency with this catalog’s subagentPanelLimit and subagentPanelEmpty terminology for subagent runs, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-15: Bounded independent AI-assisted review of the new sourcePickerReadonlyDescription message against the English meaning “Read-only. Selection cannot be changed.” Checked meaning (the picker is read-only and its selected rows cannot be checked or unchecked), neutral UI register, consistency with this catalog’s docxEditorReasonReadOnly read-only wording and its sourcePickerSelection and selectAllSources selection terminology, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-15: Bounded independent AI-assisted review of the new entityCardPropertiesLimit, groundingSummaryWarningsLimit, ragAnswerSourcesLimit, ragEvalDashboardMetricsLimit messages and the reworded researchProgressLimit message against the English source. Checked meaning, grammar and agreement, the {count} placeholder in the four notices and its absence from researchProgressLimit, the plain-string form used by the neighbouring groundingSummaryCitationsLimit notice, terminology, script, direction and punctuation; no message is left in English. Corrected before this snapshot: entityCardPropertiesLimit and ragAnswerSourcesLimit now drop the final n before “ginn” (“Eegeschafte ginn”, “Quelle ginn”), as this catalog does elsewhere. This covers only these five messages and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-16: Bounded independent AI-assisted review of the new sentencePair template against the English source. Checked that both {first} and {second} placeholders are kept in reading order and that the separator matches this locale's sentence spacing; the English-identical result is recorded in the allowlist as a formatting template. Approved without correction. This covers only this message and remains AI-assisted; no human or native-speaker review is claimed. 2026-12-18 — AI-assisted review covered constraint wording, placeholders and the slide link label."
+    "reviewedAt": "2026-12-23",
+    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review.\n\n2026-12-15: Checked all 17 rich-text editor messages (formatting actions, link dialog, filtered content, unavailable fallback, and state announcements) in the resolved catalog, including placeholders and regional inheritance. Linguistic review is pending; this remains AI-assisted and claims no human or native-speaker review.\n\n2026-12-15: Bounded independent AI-assisted review of the new subagentPanelLimitAllOmitted message against the English meaning “Subagent runs were omitted because a display limit was reached.” Checked meaning (runs omitted because a display limit was reached), neutral UI register, consistency with this catalog’s subagentPanelLimit and subagentPanelEmpty terminology for subagent runs, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-15: Bounded independent AI-assisted review of the new sourcePickerReadonlyDescription message against the English meaning “Read-only. Selection cannot be changed.” Checked meaning (the picker is read-only and its selected rows cannot be checked or unchecked), neutral UI register, consistency with this catalog’s docxEditorReasonReadOnly read-only wording and its sourcePickerSelection and selectAllSources selection terminology, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-15: Bounded independent AI-assisted review of the new entityCardPropertiesLimit, groundingSummaryWarningsLimit, ragAnswerSourcesLimit, ragEvalDashboardMetricsLimit messages and the reworded researchProgressLimit message against the English source. Checked meaning, grammar and agreement, the {count} placeholder in the four notices and its absence from researchProgressLimit, the plain-string form used by the neighbouring groundingSummaryCitationsLimit notice, terminology, script, direction and punctuation; no message is left in English. Corrected before this snapshot: entityCardPropertiesLimit and ragAnswerSourcesLimit now drop the final n before “ginn” (“Eegeschafte ginn”, “Quelle ginn”), as this catalog does elsewhere. This covers only these five messages and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-16: Bounded independent AI-assisted review of the new sentencePair template against the English source. Checked that both {first} and {second} placeholders are kept in reading order and that the separator matches this locale's sentence spacing; the English-identical result is recorded in the allowlist as a formatting template. Approved without correction. This covers only this message and remains AI-assisted; no human or native-speaker review is claimed. 2026-12-18 — AI-assisted review covered constraint wording, placeholders and the slide link label.\n\n2026-12-23 bounded AI-assisted verification: checked all 143 added messages across all 81 resolved catalogs for key coverage, source order, placeholder preservation, pinned CLDR plural categories, regional inheritance, and entry-specific rationales for any English-identical formatting templates or established technical cognates. Earlier catalog messages match their prior snapshots. Independent fluent-speaker review of the new wording is pending; no human or native-speaker certification is claimed."
   },
   "englishIdenticalAllowlist": [
     {
@@ -135,6 +135,10 @@
       "rationale": "Code is the Luxembourgish noun for source code; the rest is an index placeholder."
     },
     {
+      "messagePath": "commentThreadReactionLabel",
+      "rationale": "Formatting-only template in Luxembourgish: joins the reaction label ({label}) and localized count ({count}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "commitCardLabel",
       "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
     },
@@ -229,6 +233,10 @@
     {
       "messagePath": "fileTypeWithSize",
       "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+    },
+    {
+      "messagePath": "flameGraphColumnDiff",
+      "rationale": "'Diff' is the established compact Luxembourgish developer-tool column heading for differential flame-graph values, matching existing diff labels in this catalog."
     },
     {
       "messagePath": "flowRunStatusCount",
@@ -437,6 +445,18 @@
     {
       "messagePath": "liteChartBarLabel",
       "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', : ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+    },
+    {
+      "messagePath": "logViewerLevelDebug",
+      "rationale": "'Debug' is the established Luxembourgish developer-tool loanword for the debug log severity badge, used unmodified in compact severity filters."
+    },
+    {
+      "messagePath": "logViewerLevelInfo",
+      "rationale": "'Info' is the established compact Luxembourgish abbreviation for informational log entries, matching existing informational badge wording in this catalog."
+    },
+    {
+      "messagePath": "logViewerLevelTrace",
+      "rationale": "'Trace' is the established Luxembourgish software logging severity level term for fine-grained trace records, intentionally keeping the shared spelling."
     },
     {
       "messagePath": "mapScaleFeet",
@@ -651,6 +671,10 @@
       "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' — ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
     },
     {
+      "messagePath": "transferListCountSelected",
+      "rationale": "Formatting-only ratio template in Luxembourgish: formats selected count ({selected}) and total count ({total}) around a slash separator with no natural-language words."
+    },
+    {
       "messagePath": "transferManagerItemAction",
       "rationale": "Punctuation-only template joining an already localized action and an application-supplied transfer name. No English words are present."
     },
@@ -665,6 +689,10 @@
     {
       "messagePath": "videoTimeReadout",
       "rationale": "Formatting template only: interpolates {placeholder} tokens around a slash, with no natural-language words."
+    },
+    {
+      "messagePath": "waterfallStepTotalSummary",
+      "rationale": "Formatting-only template in Luxembourgish: joins the waterfall step label ({label}), localized step kind ({kind}), and formatted total ({total}) with comma separators and no natural-language words."
     },
     {
       "messagePath": "wordCloudWordAnnouncement",

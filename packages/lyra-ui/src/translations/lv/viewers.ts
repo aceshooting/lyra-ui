@@ -191,6 +191,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Pagriezt augšup',
   modelViewerRotateDown: 'Pagriezt lejup',
   modelViewerViewport: 'Interaktīvs modelis',
+  diagramViewerLabel: 'Diagrammu skatītājs',
+  diagramViewerEmpty: 'Nav diagrammas, ko parādīt.',
+  diagramViewerShowSource: 'Avots',
+  diagramViewerShowDiagram: 'Diagramma',
+  diagramViewerRenderError: 'Šo diagrammu nevar attēlot.',
+  diagramViewerSyntaxError: 'Diagrammas sintaksi neizdevās parsēt.',
+  diagramViewerTooLarge: 'Šī diagramma ir pārāk liela, lai to attēlotu.',
+  diagramViewerToolbarLabel: 'Diagrammas vadīklas',
+  diagramViewerSourceLabel: 'Diagrammas pirmkods',
 };
 
 registerLyraLocale('lv', strings);

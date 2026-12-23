@@ -191,6 +191,15 @@ const strings: LyraLocaleStrings = {
   modelViewerRotateUp: 'Gira amunt',
   modelViewerRotateDown: 'Gira avall',
   modelViewerViewport: 'Model interactiu',
+  diagramViewerLabel: 'Visualitzador de diagrames',
+  diagramViewerEmpty: 'No hi ha cap diagrama per mostrar.',
+  diagramViewerShowSource: 'Codi font',
+  diagramViewerShowDiagram: 'Diagrama',
+  diagramViewerRenderError: 'No s’ha pogut renderitzar aquest diagrama.',
+  diagramViewerSyntaxError: 'No s’ha pogut analitzar la sintaxi del diagrama.',
+  diagramViewerTooLarge: 'Aquest diagrama és massa gran per renderitzar-lo.',
+  diagramViewerToolbarLabel: 'Controls del diagrama',
+  diagramViewerSourceLabel: 'Codi font del diagrama',
 };
 
 registerLyraLocale('ca', strings);
