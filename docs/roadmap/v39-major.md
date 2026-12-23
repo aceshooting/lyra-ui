@@ -266,6 +266,20 @@ in the public stress suite.
    relationship bridge and cross-document stylesheet adoption, each loaded only by the components
    and documents that need it. Accessible names and relationships must stay available in the first
    render, so none of them may become a deferred correction.
+4. **Row reuse in every `lr-table`.** Rows entering the page or window take over the DOM of rows
+   leaving it, as `lr-document-library` already does. A trial on 25,000 rows cut the interaction
+   workload from about 750 to 496 ms and DOM nodes from about 107,000 to 8,000.
+   Breaking because a row element then outlives its record: a custom cell template that does not bind
+   all of its state would show the previous row's, and code holding a row element would see it change.
+   Focused rows and rows in another selected state keep their own DOM.
+5. **One layout read per frame while resizing `lr-table` columns by keyboard.** Pointer resizing
+   already works this way. Breaking because `aria-valuenow` and the resize events would follow a frame
+   later than the key press. The gain is not measured yet; drop the item if it is small.
+6. **Leaner grid and chart entries.** In the public bundle comparison `lr-data-grid` measures about
+   221 KiB gzipped and `lr-lite-chart` about 136 KiB, two to six times the smallest full-featured
+   alternatives. Editing, grouping, export and column menus in the grid, and zoom, streaming and the
+   data table in the chart, are candidates for separately registered features. Breaking because a
+   single import no longer enables everything; the `lyra-v38` profile must add the feature imports.
 
 Each default ships first as an opt-in in a `38.x` minor where both behaviours can coexist. It becomes
 the default only with a `lyra-v38` review entry, unchanged keyboard, selection, find and screen-reader

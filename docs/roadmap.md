@@ -93,8 +93,9 @@ release exit gates live in **[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)
    preference safety.
 
 5. **[Large-data rendering defaults](roadmap/v39-major.md#5-large-data-rendering-defaults):**
-   windowed rows by default for data-driven trees, progressive Markdown while streaming, and a
-   leaner first load, each offered as an opt-in minor first.
+   windowed rows by default for data-driven trees, row reuse in every table, progressive Markdown
+   while streaming, and leaner first-load, grid and chart entries, each offered as an opt-in minor
+   first where both behaviours can coexist.
 
 ### Independent companion programs
 
