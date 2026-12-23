@@ -557,3 +557,8 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
     await expect(el).to.be.accessible();
   });
 });
+
+it('builds an empty model from steps whose length cannot be read', () => {
+  const hostile = new Proxy([], { getOwnPropertyDescriptor() { throw new Error('unreadable'); } });
+  expect(buildWaterfallModel(hostile)).to.deep.equal(buildWaterfallModel([]));
+});

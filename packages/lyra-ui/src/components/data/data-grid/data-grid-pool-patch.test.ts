@@ -827,3 +827,38 @@ it('reports patched rows through selectedRows, copies and facets after an in-pla
   expect(grid.updateCells([{ rowKey: 2, columnId: 'team', value: 'Delta' }])).to.equal(1);
   expect([...grid.getColumnFacets('team').uniqueValues.keys()]).to.include('Delta');
 });
+
+it('patches array rows, missing nested records and rows outside the current page', async () => {
+  const arrays = await fixture<LyraDataGrid<string[]>>(html`<lr-data-grid label="Arrays" .rowKey=${(row: string[]) => row[0]!}
+    .columns=${[{ id: 'key', field: '0' }, { id: 'text', field: '1' }]} .data=${[['a', 'one'], ['b', 'two']]}></lr-data-grid>`);
+  await arrays.updateComplete;
+  expect(arrays.updateCells([{ rowKey: 'b', columnId: 'text', value: 'patched' }])).to.equal(1);
+  expect(arrays.data).to.deep.equal([['a', 'one'], ['b', 'patched']]);
+
+  const columns: DataGridColumn<PoolRow>[] = [
+    { id: 'name', field: 'name', label: 'Name', cellTitle: () => undefined },
+    { id: 'team', field: 'team', label: 'Team' },
+    { id: 'tag', field: 'extra.tag', label: 'Tag' },
+  ];
+  const grid = await fixture<LyraDataGrid<PoolRow>>(html`<lr-data-grid label="Pages" row-key="id" paginate page-size="2"
+    .columns=${columns} .data=${makePoolRows(4)}></lr-data-grid>`);
+  await grid.updateComplete;
+  const text = (): string => grid.shadowRoot!.querySelector('[part="body"]')!.textContent!;
+  expect(grid.updateCells([
+    { rowKey: 1, columnId: 'name', value: 'Shown' },
+    { rowKey: 1, columnId: 'tag', value: 'Nested' },
+    { rowKey: 4, columnId: 'name', value: 'Next page' },
+  ])).to.equal(3);
+  await grid.updateComplete;
+  expect(text()).to.contain('Shown').and.to.contain('Nested').and.not.to.contain('Next page');
+  expect(grid.data[3]!.name).to.equal('Next page');
+
+  grid.filters = [{ id: 'team', value: 'Alpha' }];
+  await grid.updateComplete;
+  expect(grid.updateCells([{ rowKey: 1, columnId: 'name', value: 'Kept' }])).to.equal(1);
+  await grid.updateComplete;
+  expect(text()).to.contain('Kept');
+  expect(grid.updateCells([{ rowKey: 1, columnId: 'team', value: 'Beta' }])).to.equal(1);
+  await grid.updateComplete;
+  expect(text()).not.to.contain('Kept');
+});

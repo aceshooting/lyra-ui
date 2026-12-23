@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraKanban, LyraKanbanCard, LyraKanbanLane, LyraKanbanMoveDetail } from './kanban.class.js';
@@ -210,5 +210,120 @@ describe('lr-kanban input that is not for the card', () => {
     pointer(el, 'pointermove', leaving);
     await el.updateComplete;
     expect(grabbed(el)).to.deep.equal([]);
+  });
+
+  it('names the old place when focus ends a keyboard move after the columns or lanes changed', async () => {
+    const el = await board();
+    await pickUp(el, 'a');
+    el.columns = [columns[1]!];
+    await focusByKeyboard(card(el, 'c'));
+    expect(lastAnnouncement()).to.contain('todo').and.to.contain('1 of 1');
+    await el.updateComplete;
+    expect(grabbed(el)).to.deep.equal([]);
+
+    const plain = await board();
+    await pickUp(plain, 'a');
+    plain.lanes = [{ id: 'east', label: 'East' }];
+    await focusByKeyboard(card(plain, 'c'));
+    expect(lastAnnouncement()).to.contain('To do');
+    expect(grabbed(plain).length).to.be.lessThan(2);
+
+    const laned = await board(
+      [{ id: 'east', label: 'East' }],
+      baseCards().map((entry) => ({ ...entry, lane: 'east' })),
+    );
+    await pickUp(laned, 'a');
+    laned.lanes = [{ id: 'west', label: 'West' }];
+    await focusByKeyboard(card(laned, 'c'));
+    expect(lastAnnouncement()).to.contain('east');
+  });
+
+  it('announces a committed move whose listener removed the target column', async () => {
+    const el = await board();
+    await pickUp(el, 'a');
+    keydown(card(el, 'a'), 'ArrowRight');
+    await el.updateComplete;
+    el.addEventListener('lr-card-move', () => { el.columns = [columns[0]!]; });
+    keydown(card(el, 'a'), 'Enter');
+    expect(lastAnnouncement()).to.contain('doing').and.to.contain('of 1');
+  });
+
+  it('finds no drop spot in cells rendered before the lanes arrived', async () => {
+    const el = await board();
+    el.lanes = [{ id: 'east', label: 'East' }];
+    el.cards = baseCards().map((entry) => ({ ...entry, lane: 'east' }));
+    const start = point(card(el, 'a'));
+    pointer(card(el, 'a'), 'pointerdown', start);
+    const over = point(card(el, 'c'));
+    pointer(el, 'pointermove', over);
+    await el.updateComplete;
+    expect(card(el, 'a').closest<HTMLElement>('[data-cell]')!.dataset['column']).to.equal('todo');
+    pointer(el, 'pointercancel', over);
+  });
+
+  it('keeps windowing after a windowed column is emptied, removed or scrolled while stale', async () => {
+    const many = ['todo', 'doing'].flatMap((column) =>
+      Array.from({ length: 120 }, (_, index) => ({ id: `${column}-${index}`, column, label: `${column} ${index}` })));
+    const el = await board([], many);
+    const lists = () => [...root(el).querySelectorAll<HTMLElement>('ul.windowed')];
+    const stale = lists()[0]!;
+    el.columns = [columns[1]!];
+    stale.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+    expect(lists().length).to.equal(1);
+    el.renderCard = (entry) => html`<b>${entry.label}</b>`;
+    await el.updateComplete;
+    expect(lists()[0]!.querySelectorAll('b').length).to.be.greaterThan(0);
+
+    // With every windowed column gone or emptied, a new renderer has no card to measure.
+    el.renderCard = undefined;
+    el.cards = [];
+    await el.updateComplete;
+    expect(lists().length).to.equal(0);
+    expect(root(el).querySelectorAll('[part="empty"]').length).to.equal(1);
+
+    const emptied = await board([], many);
+    emptied.cards = many.filter((entry) => entry.column === 'doing');
+    emptied.renderCard = (entry) => html`<i>${entry.label}</i>`;
+    await emptied.updateComplete;
+    expect(root(emptied).querySelectorAll('ul.windowed').length).to.equal(1);
+    expect(root(emptied).querySelectorAll('i').length).to.be.greaterThan(0);
+  });
+
+  it('windows a long cell without ResizeObserver, or with one that reports only contentRect', async () => {
+    const many = Array.from({ length: 150 }, (_, index) => ({ id: `n${index}`, column: 'todo', label: `Card ${index}` }));
+    const native = window.ResizeObserver;
+    const rendered = (el: LyraKanban) => root(el).querySelectorAll('[data-card-id]').length;
+    const targets: Element[] = [];
+    let deliver = (_height: number): void => {};
+    class RectOnlyObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        deliver = (height) => callback(targets.map((target) => (
+          { target, contentRect: new DOMRect(0, 0, 100, height) } as unknown as ResizeObserverEntry)), this);
+      }
+      observe(target: Element): void { targets.push(target); }
+      unobserve(target: Element): void { targets.splice(targets.indexOf(target), 1); }
+      disconnect(): void { targets.length = 0; }
+    }
+    try {
+      Reflect.set(window, 'ResizeObserver', undefined);
+      const plain = await board([], many);
+      expect(rendered(plain)).to.be.greaterThan(0).and.to.be.lessThan(150);
+      plain.remove();
+      window.ResizeObserver = RectOnlyObserver;
+      const el = await board([], many);
+      const before = rendered(el);
+      deliver(20);
+      deliver(2000);
+      await waitUntil(() => rendered(el) > before, 'the taller viewport renders more cards');
+      // A measurement of a column the host just removed is harmless.
+      el.columns = [columns[1]!];
+      deliver(3000);
+      await el.updateComplete;
+      expect(rendered(el)).to.equal(0);
+      el.remove();
+    } finally {
+      window.ResizeObserver = native;
+    }
   });
 });

@@ -262,3 +262,17 @@ describe('lr-graph-query-builder hostile inputs', () => {
     expect([el.value.minHops, el.value.maxHops]).to.deep.equal([2, 3]);
   });
 });
+
+it('clears a custom error when the message is null', async () => {
+  const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${query()}></lr-graph-query-builder>`);
+  el.setCustomValidity('Taken');
+  expect(el.checkValidity()).to.equal(false);
+  el.setCustomValidity(null as unknown as string);
+  expect(el.checkValidity()).to.equal(true);
+});
+
+it('keeps an explicitly empty host name instead of the localized fallback', async () => {
+  const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder aria-label="" .value=${query()}></lr-graph-query-builder>`);
+  expect(part(el, 'base').getAttribute('aria-label')).to.equal('');
+  expect(part(el, 'base').hasAttribute('aria-labelledby')).to.equal(false);
+});

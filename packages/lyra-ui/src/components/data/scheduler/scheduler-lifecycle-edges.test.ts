@@ -5,6 +5,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraScheduler, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent } from './scheduler.class.js';
+import { formatSchedulerItemTime, schedulerPointAt, type SchedulerItem } from './scheduler-model.js';
 import '../../lr-scheduler.js';
 
 // 2026-03-09 is a Monday; every fixture pins the zone and the week start.
@@ -372,4 +373,46 @@ it('keeps its events in a document without a window and draws them again on retu
   home.append(document.adoptNode(el));
   await el.updateComplete;
   expect(eventButton(el, 'id:moved').getBoundingClientRect().height).to.be.greaterThan(0);
+});
+
+it('falls back to defaults for null date and zone properties and for inverted business hours', async () => {
+  const el = await mount({ businessHoursStart: 9, businessHoursEnd: 17 });
+  Object.assign(el, { timeZone: null });
+  await el.updateComplete;
+  expect(eventButton(el, 'id:tue').textContent).to.contain('9:00');
+  expect(root(el).querySelectorAll('[part="off-hours"]')).to.have.length(14);
+  Object.assign(el, { businessHoursStart: 17, businessHoursEnd: 9, viewDate: null });
+  await el.updateComplete;
+  expect(root(el).querySelectorAll('[part="off-hours"]')).to.have.length(0);
+  const shown = [...root(el).querySelectorAll<HTMLElement>('[part~="day-header"]')].map(header => Number(header.dataset['day']));
+  expect(shown).to.have.length(7);
+  expect(Math.min(...shown.map(value => Math.abs(value - Date.now() / DAY_MS)))).to.be.lessThan(2);
+});
+
+it('paints an event’s own text color with or without a fill', async () => {
+  const at = { date: '2026-03-10T09:00', end: '2026-03-10T10:00' };
+  const el = await mount({ events: [
+    { ...at, id: 'ink', title: 'Ink', textColor: 'rgb(200, 0, 0)' },
+    { ...at, id: 'both', title: 'Both', color: 'rgb(0, 0, 90)', textColor: 'rgb(255, 255, 0)' },
+  ] });
+  const styles = ['id:ink', 'id:both'].map(key => {
+    const { style } = eventButton(el, key);
+    return [style.getPropertyValue('--_lr-scheduler-event-fill'), style.getPropertyValue('--_lr-scheduler-event-ink')];
+  });
+  expect(styles).to.deep.equal([['', 'rgb(200, 0, 0)'], ['rgb(0, 0, 90)', 'rgb(255, 255, 0)']]);
+});
+
+it('formats a span across midnight in the runtime zone and keeps doing so past the cache limit', () => {
+  const start = new Date(2026, 2, 10, 23, 30).getTime();
+  const item = (from: number): SchedulerItem => ({ allDay: false, start: from, end: from + 3_600_000 }) as SchedulerItem;
+  const offset = (instant: number) => -new Date(instant).getTimezoneOffset() * 60_000;
+  const text = () => formatSchedulerItemTime(item(start), false, 'en', undefined, 30, offset);
+  const first = text();
+  expect(first).to.contain('11:30');
+  for (let index = 1; index <= 4096; index += 1) formatSchedulerItemTime(item(start + index * 60_000), true, 'en', undefined, 30);
+  expect(text()).to.equal(first);
+});
+
+it('maps a point over a column without height to the start of the range', () => {
+  expect(schedulerPointAt([{ day: 3, left: 0, right: 10, top: 0, height: 0 }], 5, 5, [60, 120])).to.deep.equal({ day: 3, minute: 60 });
 });

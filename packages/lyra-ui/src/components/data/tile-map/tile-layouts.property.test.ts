@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { customPosition, TILE_MAP_LAYOUTS, tileMapFraction } from './tile-layouts.js';
+import { customPosition, TILE_MAP_LAYOUTS, tileMapFraction, tileMapStateName } from './tile-layouts.js';
 
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
 
@@ -37,4 +37,8 @@ it('gives every built-in region a distinct square inside the public coordinate b
     expect(occupied.size).to.equal(layout.size);
   }
   expect(TILE_MAP_LAYOUTS['us-states'].size).to.equal(51);
+});
+
+it('names a state by its code and falls back to an unknown code', () => {
+  expect([tileMapStateName('CA'), tileMapStateName('ZZ')]).to.deep.equal(['California', 'ZZ']);
 });

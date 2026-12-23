@@ -50,3 +50,50 @@ it('discloses an events input limit in year view too', async () => {
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
 });
+
+it('applies bounds set in the same turn to a control that is still drawn enabled', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2026-07-01" locale="en-US"></lr-calendar>`);
+  const root = el.shadowRoot!;
+  const click = (selector: string): void => root.querySelector<HTMLElement>(selector)!.click();
+  el.min = '2026-01-01';
+  click('[part~="previous-button"]');
+  el.min = '';
+  el.max = '2026-12-31';
+  click('[part~="next-button"]');
+  expect(el.viewDate).to.equal('2026-07-01');
+
+  el.max = '2026-03-31';
+  root.querySelectorAll<HTMLElement>('[part="month-select"]')[11]!.click();
+  day(el, '2026-07-15').click();
+  expect([el.view, el.value]).to.deep.equal(['year', '']);
+
+  // No day of 2026 is enabled any more, so an arrow key has nowhere to go.
+  el.max = '2025-01-01';
+  const key = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+  day(el, '2026-07-15').dispatchEvent(key);
+  await el.updateComplete;
+  expect(key.defaultPrevented).to.equal(true);
+  expect(el.viewDate).to.equal('2026-07-01');
+});
+
+it('ignores contradictory bounds when opening a month', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2026-07-01" min="2026-07-20" max="2026-07-10"></lr-calendar>`);
+  el.shadowRoot!.querySelectorAll<HTMLElement>('[part="month-select"]')[6]!.click();
+  await el.updateComplete;
+  expect([el.view, el.viewDate]).to.deep.equal(['month', '2026-07-01']);
+  expect(day(el, '2026-07-01').tabIndex).to.equal(0);
+});
+
+it('replaces the month and day a server rendered with this browser’s own', async () => {
+  const { captureDevWarnings } = await import('../../../../test/expected-dev-warnings.js');
+  const container = await fixture<HTMLDivElement>(html`<div></div>`);
+  await captureDevWarnings(async () => {
+    container.setHTMLUnsafe(`<lr-calendar><template shadowrootmode="open"><section data-clock-month="2020-03-01"
+      data-clock-day="2020-03-11"></section></template></lr-calendar>`);
+    await container.querySelector('lr-calendar')!.updateComplete;
+  }, ['lyra-hydration:']);
+  const el = container.querySelector('lr-calendar')!;
+  const month = (): string | undefined => el.shadowRoot!.querySelector<HTMLElement>('section[data-clock-month]')?.dataset['clockMonth'];
+  await waitUntil(() => month() !== undefined && month() !== '2020-03-01', 'the server month is replaced');
+  expect(Math.abs(Date.parse(month()!) - Date.now())).to.be.lessThan(33 * 86_400_000);
+});

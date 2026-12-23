@@ -261,3 +261,50 @@ it('renders a single grand total without any row or column field', async () => {
   expect(toggles(el)).to.have.length(0);
   expect([...root(el).querySelectorAll('tbody td, tfoot td')].map((cell) => cell.textContent!.trim())).to.include('55');
 });
+
+it('ignores keys and aggregation changes on parts the host removed in the same task', async () => {
+  const el = await mount();
+  const seen = requests(el);
+  const city = chip(el, 'r:city');
+  await focusByKeyboard(city);
+  el.rows = ['region'];
+  expect(key(city, { key: 'ArrowLeft' }).defaultPrevented).to.equal(false);
+  await el.updateComplete;
+  expect(focusedId(el)).to.equal('f:city');
+
+  const select = root(el).querySelector<HTMLSelectElement>('select')!;
+  el.measures = [];
+  select.value = 'avg';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(seen).to.deep.equal([]);
+
+  el.rows = ['region', 'city'];
+  await el.updateComplete;
+  let toggled = 0;
+  el.addEventListener('lr-pivot-toggle', () => { toggled += 1; });
+  const toggle = toggles(el)[0]!;
+  await focusByKeyboard(toggle);
+  el.data = [];
+  key(toggle, { key: 'ArrowLeft' });
+  expect(toggled).to.equal(0);
+  await el.updateComplete;
+});
+
+it('keeps the sort on a measure whose aggregation changes, and falls back when a member formatter throws', async () => {
+  const fail = (): string => { throw new Error('no format'); };
+  const el = await mount({ sort: { measure: 'rev', direction: 'desc' } });
+  const select = root(el).querySelector<HTMLSelectElement>('select')!;
+  select.value = 'avg';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.measures[0]!.aggregation).to.equal('avg');
+  expect(el.sort?.measure).to.equal('rev');
+
+  el.fields = [{ id: 'region', format: fail }, { id: 'city', type: 'date', format: fail }, ...fields.slice(2)];
+  el.data = [{ region: 'North', city: '2024-05-06', year: 2024, revenue: 1 }];
+  await el.updateComplete;
+  const headers = [...root(el).querySelectorAll('[part="row-header"]')].map((node) => node.textContent ?? '');
+  expect(headers[0]).to.contain('North');
+  expect(headers[1]).to.contain('2024');
+});

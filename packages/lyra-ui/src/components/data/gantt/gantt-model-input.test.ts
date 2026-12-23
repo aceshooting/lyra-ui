@@ -109,4 +109,75 @@ describe('gantt geometry and keyboard edges', () => {
     for (let index = 0; index < 70; index += 1) text(`en-x-l${index}`);
     expect(text('en')).to.contain('; ');
   });
+
+  it('unschedules walls past the last day, roots a cycle entered from outside and skips unreadable dependencies', () => {
+    const late = normalizeTasks([
+      { id: 'timed', title: 'Timed', start: 8.64e15, end: 8.64e15 },
+      { id: 'day', title: 'Day', start: '+275760-09-14', end: '+275760-09-15' },
+    ], () => DAY_MS);
+    expect([...late.nodes.values()].map((entry) => entry.start)).to.deep.equal([undefined, undefined]);
+    const { roots } = normalizeTasks([
+      { id: 'x', title: 'X', parent: 'c' }, { id: 'a', title: 'A', parent: 'c' },
+      { id: 'b', title: 'B', parent: 'a' }, { id: 'c', title: 'C', parent: 'b' },
+    ], utc);
+    expect(roots).to.deep.equal(['a']);
+    expect(normalizeDependencies('ab' as unknown as [], model)).to.deep.equal([]);
+    const sparse: unknown[] = [];
+    sparse[2] = { from: 'a', to: 'u' };
+    expect(normalizeDependencies(sparse, model)).to.have.length(1);
+  });
+
+  it('falls back from a current time past the last day and keeps a unit when a bound excludes every task', () => {
+    const shifted = (): number => DAY_MS;
+    const empty = normalizeTasks([], utc);
+    expect(ganttTimeline(empty, 'day', 0, '', '', 8.64e15, shifted)).to.deep.equal(ganttTimeline(empty, 'day', 0, '', '', undefined, utc));
+    const last = normalizeTasks([{ id: 'z', title: 'Z', start: 8.64e15 }], utc);
+    const ending = ganttTimeline(last, 'day', 0, '', '2026-01-01', undefined, utc);
+    expect([ending.origin, ending.end]).to.deep.equal([8.64e15 - DAY_MS, 8.64e15]);
+    // A start after every task still shows one unit.
+    const after = ganttTimeline(model, 'day', 0, '2030-01-01', '', undefined, utc);
+    expect([after.origin, after.end]).to.deep.equal([Date.UTC(2030, 0, 1), Date.UTC(2030, 0, 2)]);
+  });
+
+  it('formats the same text after more dates than the format cache keeps', () => {
+    const first = [wallText('en', 0, true), rangeText('en', 0, DAY_MS, true)];
+    for (let day = 0; day <= 4100; day += 1) {
+      wallText('en', day * DAY_MS, true);
+      rangeText('en', 0, day * DAY_MS, true);
+    }
+    expect([wallText('en', 0, true), rangeText('en', 0, DAY_MS, true)]).to.deep.equal(first);
+  });
+
+  it('steps a grabbed bar back, resizes at the end by default and separates clauses by locale', () => {
+    const back = stepGanttGrabbedPlacement({ key: 'ArrowLeft', shiftKey: false, isRtl: false, scale: 'day', firstDay: 0,
+      view: 'tasks', node, placement: base, resourceRows: [] });
+    expect(back.handled && back.placement.start).to.equal(base.start - DAY_MS);
+    const resized = buildGanttChangeProposal({ kind: 'resize', node, next: base, locale: 'en', localize,
+      instant: (wall) => new Date(wall), resourceNames: new Map() });
+    expect(resized.eventName === 'lr-task-resize' && resized.detail.edge).to.equal('end');
+
+    const linked = normalizeTasks([{ id: 'x', title: 'X' }, { id: 'y', title: 'Y' }, { id: 'z', title: 'Z' }], utc);
+    const byTask = new Map([['y', normalizeDependencies([{ from: 'x', to: 'y' }, { from: 'z', to: 'y' }], linked)]]);
+    const text = (locale: string, id = 'y'): string =>
+      formatGanttDependencyText(locale, (key) => key, linked, byTask, id, false, () => base);
+    expect(text('en', 'x')).to.equal('');
+    const native = Intl.ListFormat;
+    const literals: Record<string, string | undefined> = { 'en-x-none': undefined, 'en-x-cjk': '\u3001', 'en-x-word': ' and ' };
+    class ScriptedListFormat extends native {
+      constructor(private readonly tag: string, options?: Intl.ListFormatOptions) { super('en', options); }
+      override formatToParts(): ReturnType<Intl.ListFormat['formatToParts']> {
+        const value = literals[this.tag];
+        return value === undefined ? [] : [{ type: 'literal', value }];
+      }
+    }
+    Reflect.set(Intl, 'ListFormat', ScriptedListFormat);
+    try {
+      expect(text('en-x-none')).to.equal('ganttDependsOn; ganttDependsOn');
+      expect(text('en-x-cjk')).to.equal('ganttDependsOn\uff1bganttDependsOn');
+      expect(text('en-x-word')).to.equal('ganttDependsOn, ganttDependsOn');
+    } finally {
+      Reflect.set(Intl, 'ListFormat', native);
+    }
+    expect(text('en')).to.contain('; ');
+  });
 });

@@ -520,4 +520,30 @@ describe('<lr-gantt> stray input', () => {
     await el.updateComplete;
     expect(rowIds(el)).to.deep.equal([]);
   });
+
+  it('ends a splitter drag with the first pointer released', async () => {
+    const el = await mountGantt(chart());
+    const log = record(el);
+    const splitter = splitterOf(el);
+    const from = center(splitter);
+    pointer(splitter, 'pointerdown', from.x, from.y, { pointerId: 21 });
+    pointer(splitter, 'pointerdown', from.x, from.y, { pointerId: 22 });
+    pointer(splitter, 'pointermove', from.x + 40, from.y, { pointerId: 21 });
+    pointer(splitter, 'pointerup', from.x + 40, from.y, { pointerId: 21 });
+    const width = el.tableInlineSize;
+    pointer(splitter, 'pointermove', from.x + 90, from.y, { pointerId: 22 });
+    pointer(splitter, 'pointerup', from.x + 90, from.y, { pointerId: 22 });
+    expect(el.tableInlineSize).to.equal(width);
+    expect(log).to.deep.equal(['lr-table-resize']);
+  });
+
+  it('drops a focused resource bar when the host clears the chart', async () => {
+    const el = await mountGantt(chart({ view: 'resources' }));
+    await focusByKeyboard(bar(el, 'spec')!);
+    await el.updateComplete;
+    el.tasks = [];
+    el.resources = [];
+    await key(el, 'Enter');
+    expect(root(el).querySelectorAll('[part="empty"]').length).to.equal(1);
+  });
 });

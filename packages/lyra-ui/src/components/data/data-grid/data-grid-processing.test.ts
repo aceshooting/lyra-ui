@@ -896,3 +896,43 @@ it('ranks invalid Date values as missing according to sortUndefined', () => {
     'early',
   ]);
 });
+
+it('reads path fields of rows that are not objects as missing', () => {
+  const read = processing.makePathReader('name');
+  expect([read(null), read(3), read({ name: 'Ada' })]).to.deep.equal([undefined, undefined, 'Ada']);
+  const mixed = [null, 'x', { name: 'Ada' }] as unknown as Person[];
+  expect(searchRows(mixed, [{ field: 'name' }], 'ada', 'en', null)).to.deep.equal([{ name: 'Ada' }]);
+});
+
+it('filters and sorts through an index indirection without reordering equal rows', () => {
+  const picked = new Uint32Array([2, 0, 1]);
+  const twoFilters = [{ id: 'team', value: 'Compiler' }, { id: 'score', value: '7' }];
+  expect([...processing.filterRowIndices(rows, picked, columns, twoFilters, 'en')])
+    .to.deep.equal([...processing.filterRowIndices(rows, undefined, columns, twoFilters, 'en')]);
+  const sort = (indices: Uint32Array | undefined, ...sorting: { id: string; desc: boolean }[]) =>
+    [...processing.sortRowIndices(rows, indices, columns, sorting, 'en')];
+  expect(sort(picked)).to.deep.equal([2, 0, 1]);
+  expect(sort(undefined)).to.deep.equal([0, 1, 2]);
+  expect(sort(picked, { id: 'missing', desc: false })).to.deep.equal([2, 0, 1]);
+  expect(sort(new Uint32Array([1]), { id: 'name', desc: false })).to.deep.equal([1]);
+  expect(sort(picked, { id: 'team', desc: false }, { id: 'score', desc: true })).to.deep.equal([2, 0, 1]);
+});
+
+it('sorts long columns the same way as the general comparator, with duplicates, prefixes and accents', () => {
+  const names = (text: (index: number) => string) => Array.from({ length: 300 }, (_, index) => ({ name: text(index) }));
+  const mostlyUnique = names((index) => `${index < 150 ? 'Item' : 'item'}${index % 150}${index % 4 === 0 ? 'x' : ''}`);
+  const accented = names((index) => ['Zoé', 'élan', 'Eli', 'zoe'][index % 4]!);
+  for (const [data, sortFn] of [[mostlyUnique], [accented], [accented, 'textCaseSensitive'], [mostlyUnique, 'datetime']] as const) {
+    for (const desc of [false, true]) {
+      const general: DataGridColumn<{ name: string }>[] = [{ field: 'name', sortFn }, { id: 'none', value: () => 0 }];
+      const fast = processing.sortRowIndices(data, undefined, general, [{ id: 'name', desc }], 'en');
+      const slow = processing.sortRowIndices(data, undefined, general, [{ id: 'name', desc }, { id: 'none', desc: false }], 'en');
+      expect([...fast]).to.deep.equal([...slow]);
+    }
+  }
+});
+
+it('leaves text that is not a number out of numeric aggregates', () => {
+  expect(aggregateValues('sum', rows, ['abc', '2', 3])).to.equal(5);
+  expect(aggregateValues('median', rows, ['abc'])).to.equal(undefined);
+});

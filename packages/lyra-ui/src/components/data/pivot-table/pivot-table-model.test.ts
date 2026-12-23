@@ -403,3 +403,65 @@ it('matches aggregateValues across leaf-only margin rollups, large sums, distinc
   expect(slice2.value(slice2.rows[0]!, slice2.columns[1]!, 0)).to.equal(null);
   expect(slice2.value(slice2.rows[0]!, slice2.columns.at(-1)!, 4)).to.equal(1);
 });
+
+describe('pivot-table model input edges', () => {
+  type Node = ReturnType<typeof model>['rowRoot'];
+  const walk = (node: Node): Node[] => [node, ...node.children.flatMap(walk)];
+
+  it('reads own, inherited and prototype-named record values without following methods', () => {
+    class Row {
+      constructor(readonly region: string) {}
+      get city(): string { throw new Error('unreadable'); }
+      method(): string { return 'inherited'; }
+    }
+    const built = model({
+      data: [new Row('North'), Object.assign(new Row('South'), { method: 'own' })],
+      fields: [{ id: 'region' }, { id: 'city' }, { id: 'method' }],
+      rows: ['region', 'method', 'city'], columns: [], measures: [],
+    });
+    expect(labels(walk(built.rowRoot))).to.deep.equal(['undefined', 'North', '(blank)', '(blank)', 'South', 'own', '(blank)']);
+
+    const proto = model({
+      data: [JSON.parse('{"__proto__":"own"}') as object, {}], fields: [{ id: '__proto__' }], rows: ['__proto__'], columns: [], measures: [],
+    });
+    expect(labels(walk(proto.rowRoot)).slice(1)).to.have.members(['own', '(blank)']);
+  });
+
+  it('treats a day outside the date range as blank and unreadable data as empty', () => {
+    const built = model({
+      data: [{ at: new Date(-8.64e15) }], fields: [{ id: 'at', type: 'date', timeZone: 'America/New_York' }],
+      rows: ['at'], columns: [], measures: [],
+    });
+    expect(labels(walk(built.rowRoot)).slice(1)).to.deep.equal(['(blank)']);
+    const unreadable = new Proxy([{ region: 'North' }], { getOwnPropertyDescriptor() { throw new Error('unreadable'); } });
+    expect(model({ data: unreadable }).recordCount).to.equal(0);
+  });
+
+  it('counts distinct dates per group beyond the first allocation and leaves groups without values empty', () => {
+    const rows = Array.from({ length: 200 }, (_, index) => ({ group: `g${index % 100}`, sub: `s${index}`, at: new Date(Date.UTC(2024, 0, 1 + index)) }));
+    const built = model({
+      data: [...rows, { group: 'empty', sub: 's', at: null }],
+      fields: [{ id: 'group' }, { id: 'sub' }, { id: 'at', type: 'date' }],
+      rows: ['group', 'sub'], columns: [], measures: [{ id: 'days', field: 'at', aggregation: 'distinct' }],
+    });
+    const cells = pivotMatrix(built, buildPivotGrid(built, new Set(), caps), {
+      member: (node) => String(node.value), measure: () => 'days', field: (field) => field.id,
+      grandTotal: 'Total', subtotal: (label) => label,
+    });
+    expect(JSON.stringify(cells)).to.contain('200');
+    expect(walk(built.rowRoot).filter((node) => node.depth === 1).length).to.equal(101);
+  });
+
+  it('keeps equally collated members in source order and orders missing totals last from any position', () => {
+    const composed = model({ data: [{ region: '\u00e9' }, { region: 'e\u0301' }], rows: ['region'], columns: [], measures: [] });
+    expect(labels(walk(composed.rowRoot)).slice(1)).to.deep.equal(['\u00e9', 'e\u0301']);
+    const mixed = model({
+      data: ['a', 'b', 'c', 'd', 'e'].map((region, index) => ({ region, revenue: index % 2 ? null : index })),
+      rows: ['region'], columns: [],
+    });
+    const sorted = sortPivotModel(mixed, { measure: 'rev', direction: 'desc' }, 'en');
+    expect(labels(sorted.rowRoot.children)).to.deep.equal(['e', 'c', 'a', 'b', 'd']);
+    const cleared = sortPivotModel(sorted, null, 'en');
+    expect(cleared.sort).to.equal(null);
+  });
+});

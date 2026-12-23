@@ -67,4 +67,9 @@ describe('treemap layout limits', () => {
     expect(layoutTreemap([{ id: 'a', label: 'a', value: 1 }], 0, 10)).to.deep.equal([]);
     expect(layoutTreemap('x' as unknown as LyraTreemapNode[], 10, 10)).to.deep.equal([]);
   });
+
+  it('treats a list whose length cannot be read as empty', () => {
+    const hostile = new Proxy<LyraTreemapNode[]>([], { getOwnPropertyDescriptor() { throw new Error('unreadable'); } });
+    expect(layoutTreemap(hostile, 10, 10)).to.deep.equal([]);
+  });
 });

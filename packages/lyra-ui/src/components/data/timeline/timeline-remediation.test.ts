@@ -116,3 +116,36 @@ it('places time items and responds to a timestamp edit without ResizeObserver', 
     Object.defineProperty(window, 'ResizeObserver', descriptor);
   }
 });
+
+it('settles time items from observer entries that report only contentRect', async () => {
+  const native = window.ResizeObserver;
+  const callbacks = new Map<Element, () => void>();
+  class RectOnlyObserver implements ResizeObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element): void {
+      const contentRect = target.getBoundingClientRect();
+      callbacks.set(target, () => this.callback([{ target, contentRect } as unknown as ResizeObserverEntry], this));
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  window.ResizeObserver = RectOnlyObserver;
+  try {
+    const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time">
+      <lr-timeline-item .timestamp=${0}>First</lr-timeline-item>
+      <lr-timeline-item .timestamp=${1000}>Last</lr-timeline-item>
+    </lr-timeline>`);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const offsets = () => Array.from(el.querySelectorAll<HTMLElement>('lr-timeline-item'), (item) =>
+      Number.parseFloat(item.style.getPropertyValue('--_lr-timeline-item-offset')));
+    const before = offsets();
+    expect(before[0]).to.be.lessThan(before[1]!);
+    expect(callbacks.size).to.be.greaterThan(0);
+    for (const deliver of callbacks.values()) deliver();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(offsets()).to.deep.equal(before);
+    el.remove();
+  } finally {
+    window.ResizeObserver = native;
+  }
+});

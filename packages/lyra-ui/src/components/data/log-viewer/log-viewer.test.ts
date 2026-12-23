@@ -609,4 +609,29 @@ describe('<lr-log-viewer>', () => {
     const noTs = normalizeLogEntry({ message: 'hi' }, 1)!;
     expect(formatLogTimestamp(noTs, 'en')).to.equal('');
   });
+
+  it('matches a regular expression, formats with the shared formatter and keeps unserializable array slots', () => {
+    const matcher = compileLogMatcher('sock.t', true);
+    expect(textMatchesQuery('Socket opened', matcher)).to.equal(true);
+    expect(textMatchesQuery('Closed', matcher)).to.equal(false);
+    const entry = normalizeLogEntry({ timestamp: 1768471201000, message: 'x', fields: { list: [undefined, 1] } }, 1)!;
+    const expected = new Intl.DateTimeFormat('en', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false,
+    }).format(1768471201000);
+    expect(formatLogTimestamp(entry, 'en')).to.equal(expected);
+    expect(exportRecordsToJsonl([entry])).to.include('[null,1]');
+  });
+
+  it('marks every level pill active when its level is selected', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${BASE_ENTRIES}></lr-log-viewer>`);
+    const activePills = (): number => el.shadowRoot!.querySelectorAll('[part~="level-filter-active"]').length;
+    const parts = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
+    el.levels = parts;
+    await elementUpdated(el);
+    expect(activePills()).to.equal(6);
+    el.levels = ['info'];
+    await elementUpdated(el);
+    expect(activePills()).to.equal(1);
+    expect(el.shadowRoot!.querySelector('[part~="level-filter-trace"]')!.part.contains('level-filter-active')).to.equal(false);
+  });
 });

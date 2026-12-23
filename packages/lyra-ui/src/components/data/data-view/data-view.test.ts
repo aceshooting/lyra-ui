@@ -1138,4 +1138,15 @@ describe('<lr-data-view> events from inside its own controls', () => {
     }
     expect(chart(el) !== null).to.equal(true);
   });
+
+  it('labels bars through the column format and leaves missing or non-finite labels blank', async () => {
+    const rows = ['North', null, Number.NaN, 7].map((region) => ({ region, sales: 5 }));
+    const columns: LyraDataViewColumn[] = [{ id: 'region', type: 'text' }, { id: 'sales', type: 'number' }];
+    const el = await mount(html`<lr-data-view label="Labels" .columns=${columns} .rows=${rows}></lr-data-view>`);
+    await showView(el, 'bar');
+    expect(chart(el)!.labels).to.deep.equal(['North', '', '', '7']);
+    el.columns = [{ id: 'region', type: 'text', format: (value: unknown) => `<${String(value)}>` }, columns[1]!];
+    await el.updateComplete;
+    expect(chart(el)!.labels!.slice(0, 2)).to.deep.equal(['<North>', '']);
+  });
 });

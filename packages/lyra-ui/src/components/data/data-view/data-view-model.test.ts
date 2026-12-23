@@ -195,4 +195,10 @@ describe('data-view model', () => {
       expect(calls).to.equal(2);
     });
   });
+
+  it('reads a non-string view list as none and skips null rows while resolving columns', () => {
+    expect(parseDataViewKinds(null)).to.deep.equal([]);
+    const rows = [null as unknown as LyraDataViewRow, { region: 'North', sales: 10 }];
+    expect(resolveDataViewModel(rows, [{ id: 'region' }, { id: 'sales' }], {}).applicableViews).to.include('bar');
+  });
 });
