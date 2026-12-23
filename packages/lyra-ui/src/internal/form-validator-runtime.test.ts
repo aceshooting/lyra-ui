@@ -181,3 +181,8 @@ describe('StructuredFormValidityController', () => {
     expect(snapshots).to.deep.equal([{ valid: false, errors }]);
   });
 });
+
+it('uses the generic message when a validator message function returns nothing', () => {
+  const validator = { checkValidity: () => ({ isValid: false, invalidKeys: ['patternMismatch'], message: '' }), message: () => null };
+  expect(runFormValidators([validator], '', null, 'Generic')).to.deep.equal({ flags: { patternMismatch: true }, message: 'Generic' });
+});

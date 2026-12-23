@@ -37,3 +37,7 @@ describe('loadProseMirror', () => {
     expect(await loadProseMirror(() => Promise.resolve({ ...modules, keymap: {} }))).to.equal(null);
   });
 });
+
+it('accepts only a complete kit', () => {
+  for (const value of [null, undefined, 'kit', {}, { model: null }]) expect(isProseMirrorKit(value)).to.equal(false);
+});

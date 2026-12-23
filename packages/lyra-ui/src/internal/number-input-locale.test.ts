@@ -33,3 +33,21 @@ it('reads the two group sizes of Indian grouping', () => {
   const symbols = localeNumberSymbols('en-IN');
   expect([symbols.primaryGroup, symbols.secondaryGroup]).to.deep.equal([3, 2]);
 });
+
+it('falls back to plain symbols when the runtime formats a locale without them', () => {
+  const prototype = Intl.NumberFormat.prototype;
+  const original = prototype.formatToParts;
+  try {
+    prototype.formatToParts = () => [{ type: 'integer', value: '1' }];
+    const bare = localeNumberSymbols('mi-NZ');
+    expect([bare.decimal, [...bare.groups], bare.primaryGroup, bare.secondaryGroup, bare.negativePrefix])
+      .to.deep.equal(['.', [','], 3, 3, '-']);
+    prototype.formatToParts = () => [
+      { type: 'integer', value: '12' }, { type: 'group', value: ',' }, { type: 'integer', value: '3456' },
+    ];
+    const myriad = localeNumberSymbols('sm-WS');
+    expect([myriad.primaryGroup, myriad.secondaryGroup]).to.deep.equal([4, 4]);
+  } finally {
+    prototype.formatToParts = original;
+  }
+});

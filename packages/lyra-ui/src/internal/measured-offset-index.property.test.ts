@@ -203,3 +203,10 @@ describe('measured offset index properties', () => {
     expect(huge.total).to.equal(15);
   });
 });
+
+it('recovers exact offsets after growing with an estimate whose sum leaves the safe range', () => {
+  const index = new MeasuredOffsetIndex(Number.MAX_SAFE_INTEGER, 3);
+  expect(index.total).to.equal(Number.MAX_SAFE_INTEGER);
+  for (let position = 0; position < 3; position += 1) index.set(position, 10);
+  expect([index.offsetOf(1), index.offsetOf(2), index.total]).to.deep.equal([10, 20, 30]);
+});

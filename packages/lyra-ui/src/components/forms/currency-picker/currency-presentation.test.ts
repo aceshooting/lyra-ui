@@ -62,3 +62,11 @@ describe('currency presentation cache keys', () => {
     }
   });
 });
+
+it('keeps resolving codes after the memo reaches its limit', () => {
+  const letters = 'ABCDEFGHIJK'.split('');
+  const codes = letters.flatMap(a => letters.flatMap(b => letters.map(c => ({ code: a + b + c }))));
+  const rows = resolveCurrencyPresentation(codes, 'en');
+  expect(rows.length).to.equal(codes.length);
+  expect(resolveCurrencyPresentation([{ code: 'AAA' }], 'en')[0]!.symbol).to.equal(rows[0]!.symbol);
+});

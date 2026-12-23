@@ -67,3 +67,40 @@ it('does not accept a pending selected-row response after the control disconnect
   expect(el.selectedRows).to.deep.equal([]);
   expect(el.open).to.equal(false);
 });
+
+it('labels committed values from preselected options, keeping the first of duplicates and skipping malformed rows', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox multiple></lr-combobox>`);
+  el.source = () => new Promise<ComboboxSourceRow[]>(() => {});
+  el.selectedOptions = [
+    null, 'text', { label: 'No value' },
+    { value: 'a', label: 'Apple', sub: 'Fruit', data: { id: 1 } }, { value: 'a', label: 'Again' },
+    { value: 'b', label: ' ' },
+  ] as unknown as ComboboxSourceRow[];
+  el.value = ['a', 'b'];
+  await el.updateComplete;
+  const rows = el.selectedOptions;
+  expect(rows.map(row => row.value)).to.deep.equal(['a', 'b']);
+  expect(rows[0]).to.deep.include({ label: 'Apple', sub: 'Fruit' });
+  expect(rows[1]!.label).to.equal('b');
+  el.selectedOptions = null;
+  el.value = [];
+  await el.updateComplete;
+  expect(el.selectedOptions).to.deep.equal([]);
+});
+
+it('resolves selected options from the slotted rows they name', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox multiple .value=${['b', 'a']}>
+    <lr-option value="a">Apple</lr-option><lr-option value="b">Banana</lr-option></lr-combobox>`);
+  await el.updateComplete;
+  expect(el.selectedOptions.map(row => row.label)).to.deep.equal(['Banana', 'Apple']);
+});
+
+it('falls back to the preselected label when the label hook throws', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox multiple></lr-combobox>`);
+  el.source = () => new Promise<ComboboxSourceRow[]>(() => {});
+  el.selectedOptions = [{ value: 'a', label: 'Apple' }];
+  el.resolveSelectedLabel = () => { throw new Error('unavailable'); };
+  el.value = ['a'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).to.include('Apple');
+});

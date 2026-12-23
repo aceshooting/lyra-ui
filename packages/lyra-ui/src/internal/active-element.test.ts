@@ -199,3 +199,7 @@ it('rejects invalid nested focus answers instead of treating a structural lookal
   }
   expect(safeDeepActiveElement(document) === button).to.equal(true);
 });
+
+it('recognizes an element of a document without a window', () => {
+  expect(isUsableActiveElement(document.implementation.createHTMLDocument('').body)).to.equal(true);
+});

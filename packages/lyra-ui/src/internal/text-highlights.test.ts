@@ -1103,3 +1103,10 @@ describe('resolved highlight painting', () => {
     });
   });
 });
+
+it('unwraps a mark that holds an element without merging text into it', () => {
+  const paragraph = document.createElement('p');
+  paragraph.innerHTML = '<mark><b>bold</b></mark> tail';
+  unwrapTextMark(paragraph.querySelector('mark')!);
+  expect(paragraph.innerHTML).to.equal('<b>bold</b> tail');
+});

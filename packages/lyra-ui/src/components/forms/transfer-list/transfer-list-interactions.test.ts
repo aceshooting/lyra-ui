@@ -566,3 +566,26 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
     expect(findNextEnabledIndex(catalog.items, 5, -1)).to.equal(2);
   });
 });
+
+it('ranges, jumps and reveals rows by keyboard in the selected pane, even while it has no layout', async () => {
+  const items = Array.from({ length: 300 }, (_, index) => ({ value: `v${index}`, label: `Item ${index}` }));
+  const el = await fixture<LyraTransferList>(html`<lr-transfer-list label="Large" .items=${items}
+    .value=${items.map(item => item.value)}></lr-transfer-list>`);
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+  const press = async (key: string, shiftKey = false) => {
+    list.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+    await el.updateComplete;
+  };
+  await press('Home');
+  await press(' ');
+  await press('ArrowDown');
+  await press('ArrowDown');
+  await press(' ', true);
+  expect(list.querySelectorAll('[part="item"][aria-selected="true"]').length).to.equal(3);
+  el.style.display = 'none';
+  await press('End');
+  el.style.display = '';
+  await el.updateComplete;
+  const positions = [...list.querySelectorAll('[part="item"]')].map(row => Number(row.getAttribute('aria-posinset')));
+  expect(positions.includes(300)).to.equal(true);
+});

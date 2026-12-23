@@ -8,6 +8,7 @@ import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
 import '../../lr-locale-picker.js';
 import '../../../translations/fr/forms.js';
 import '../../../translations/fr/shared.js';
+import { LocalePickerCatalogCache, snapshotLocaleCatalog } from './locale-picker-catalog.js';
 import type { LyraLocalePicker } from './locale-picker.class.js';
 
 const trigger = (el: LyraLocalePicker) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
@@ -126,4 +127,13 @@ describe('lr-locale-picker hardening', () => {
       await setForcedColors('none');
     }
   });
+});
+
+it('admits no row from a list of unreadable length and searches a tag no runtime can name', () => {
+  const endless = new Proxy(['en'], {
+    get: (target, key, receiver) => key === 'length' ? Number.NaN : Reflect.get(target, key, receiver) as unknown,
+  });
+  expect(snapshotLocaleCatalog(endless).rows).to.deep.equal([]);
+  const entries = [{ tag: 'not_a_locale!', label: 'House style' }, { tag: 'fr', label: 'French' }];
+  expect(new LocalePickerCatalogCache().visibleEntries(entries, true, 'house', 'en')).to.deep.equal([entries[0]]);
 });

@@ -181,3 +181,37 @@ describe('tree-select-model properties', () => {
     expect(replaced.values).to.deep.equal(['c1']);
   });
 });
+
+describe('tree-select selection edges', () => {
+  const index = normalizeTreeSelectNodes([
+    { id: 'root', label: 'Root', children: [
+      { id: 'off', label: 'Off', disabled: true, children: [{ id: 'x', label: 'X' }, { id: 'y', label: 'Y' }] },
+      { id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'b2', label: 'B again', value: 'b' },
+    ] },
+  ]);
+  const toggle = (id: string, values: readonly string[], cascade: LyraTreeSelectCascade) =>
+    toggleTreeSelectNode(index, id, values, { multiple: true, cascade, leafOnly: false });
+
+  it('toggles only the node itself without a cascade', () => {
+    expect(toggle('a', ['b'], 'none').values).to.deep.equal(['b', 'a']);
+    expect(toggle('a', ['b', 'a'], 'none').values).to.deep.equal(['b']);
+  });
+
+  it('completes a parent from its enabled children and shows a parent of disabled children as mixed', () => {
+    expect([...toggle('b', ['a'], 'both').values].sort()).to.deep.equal(['a', 'b', 'root']);
+    expect(toggle('x', ['a'], 'both').changed).to.equal(false);
+    const states = computeTreeSelectCheckStates(index, ['x'], 'both', true);
+    expect([states.get('off'), states.get('root')]).to.deep.equal(['mixed', 'mixed']);
+    expect(computeTreeSelectCheckStates(index, ['off'], 'both', true).get('off')).to.equal('true');
+    expect(computeTreeSelectCheckStates(index, [], 'both', true).get('off')).to.equal('false');
+  });
+
+  it('shares one value between two options', () => {
+    expect(index.byValue.get('b')!.map((node) => node.id)).to.deep.equal(['b', 'b2']);
+    expect(index.primaryByValue.get('b')!.id).to.equal('b');
+  });
+
+  it('treats values that are not an array as an empty selection', () => {
+    expect([...normalizeTreeSelectValues(null as never)]).to.deep.equal([]);
+  });
+});

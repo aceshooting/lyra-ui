@@ -274,3 +274,20 @@ describe('BoundedResourceCache', () => {
     pendingLease.release();
   });
 });
+
+it('forgets a settled or shared load without disturbing its subscribers', async () => {
+  const cache = new BoundedResourceCache<string>(4);
+  const signals: (AbortSignal | undefined)[] = [];
+  const load = (value: string) => async (signal?: AbortSignal) => { signals.push(signal); return value; };
+  const settled = cache.acquire('settled', load('a'));
+  expect(await settled.promise).to.equal('a');
+  settled.release();
+  cache.invalidate('settled');
+  const active = cache.acquire('active', load('b'));
+  cache.invalidate('active');
+  const cleared = cache.acquire('cleared', load('c'));
+  cache.clear();
+  expect(cache.size).to.equal(0);
+  expect([await active.promise, await cleared.promise]).to.deep.equal(['b', 'c']);
+  expect(signals.every((signal) => signal?.aborted === false)).to.equal(true);
+});

@@ -32,3 +32,22 @@ it('charges nothing for references and passed paint whose target is absent', () 
   const markup = '<svg><defs><g id="g"><line x2="4"/></g></defs><use href="#absent"/><use href="#g" fill="url(#gone)" marker="url(#gone)"/><rect fill="url(#absent)"/></svg>';
   expect(clean(markup)).to.not.throw();
 });
+
+it('refuses every reference cycle, whichever element closes it', () => {
+  const cycles = [
+    // The clone reaches its own container through a nested id.
+    '<svg><defs><g id="outer"><g id="inner"><use href="#outer"/></g></g></defs><use href="#outer"/></svg>',
+    // Measured from the inner id, the container it clones holds the element being measured.
+    '<svg><defs><g id="outer"><g id="inner"><use href="#outer"/></g></g></defs><use href="#inner"/></svg>',
+    '<svg><defs><g id="outer"><g id="inner"><use href="#inner"/></g></g></defs><use href="#outer"/></svg>',
+    // Two ids that clone each other, and a clone of itself.
+    '<svg><defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/></svg>',
+    '<svg><defs><use id="self" href="#self"/></defs><use href="#self"/></svg>',
+  ];
+  for (const markup of cycles) expect(clean(markup), markup).to.throw(LyraResourceLimitError);
+});
+
+it('measures a nested definition once when it is reached through its own id and its container', () => {
+  const shared = '<svg><defs><g id="outer"><g id="inner"><rect/></g></g></defs><use href="#inner"/><use href="#outer"/><use href="#inner"/></svg>';
+  expect(clean(shared)().querySelectorAll('use').length).to.equal(3);
+});

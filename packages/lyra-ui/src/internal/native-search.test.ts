@@ -207,3 +207,24 @@ describe('renderNativeSearch', () => {
     ]);
   });
 });
+
+it('ignores its clear button once the field stops being editable', () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  try {
+    let disabled = false;
+    const values: string[] = [];
+    render(renderNativeSearch({
+      host: container, part: 'search', value: 'query', label: 'Search', placeholder: '', clearLabel: 'Clear',
+      disabled: () => disabled, onValue: (value: string) => values.push(value),
+    }), container);
+    disabled = true;
+    container.querySelector('button')!.click();
+    expect(values).to.deep.equal([]);
+    disabled = false;
+    container.querySelector('button')!.click();
+    expect(values).to.deep.equal(['']);
+  } finally {
+    render(undefined, container);
+    container.remove();
+  }
+});

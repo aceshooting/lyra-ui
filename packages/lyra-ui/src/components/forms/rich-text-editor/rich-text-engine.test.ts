@@ -5,6 +5,9 @@ import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
 import { createRichTextEngine, type RichTextEngine } from './rich-text-engine.js';
 import { createRichTextSchema, createRichTextValueSerializer, serializeRichTextDoc } from './rich-text-schema.js';
+import {
+  focusToolbarStop, isToolbarStopAvailable, richTextShortcutAction, richTextToolbarButtonMeta, slottedToolbarRoots,
+} from './rich-text-toolbar.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import '../../lr-rich-text-editor.js';
 
@@ -544,4 +547,61 @@ describe('createRichTextEngine', () => {
     expect(disabledHtml).to.not.include('<img');
     expect(disabledHtml).to.include('Keep');
   });
+});
+
+it('serializes documents whose attributes and content were never normalized', async () => {
+  const kit = (await loadProseMirror())!;
+  const settings = {
+    headingLevels: () => [2, 3], images: () => 'remote' as const, linkSchemes: () => null,
+    linkTarget: () => '', linkRel: () => '', taskList: () => true, table: () => true,
+  };
+  const schema = createRichTextSchema(kit, settings);
+  const nodes = schema.nodes;
+  const text = nodes['paragraph']!.create(null, schema.text('a'));
+  const out = (...children: (typeof text)[]): string =>
+    serializeRichTextDoc(nodes['doc']!.create(null, children), settings);
+  expect(out(text, text)).to.equal('<p>a</p><p>a</p>');
+  expect(out(nodes['blockquote']!.create())).to.equal('<blockquote></blockquote>');
+  expect(out(nodes['paragraph']!.create(null, nodes['image']!.create({ src: null, alt: null }))))
+    .to.equal('<p><img src="" alt=""></p>');
+  expect(out(nodes['paragraph']!.create(null, schema.text('x', [schema.marks['link']!.create({ href: null })]))))
+    .to.equal('<p><a href="">x</a></p>');
+});
+
+it('keeps the value when the browser asks for its own formatting or runs native undo', async () => {
+  const el = await mounted(html`<lr-rich-text-editor label="Notes" actions="italic" value="<p>hello</p>"></lr-rich-text-editor>`);
+  el.focus();
+  await sendKeys({ press: `${MOD}+a` });
+  await sendKeys({ press: `${MOD}+b` });
+  await sendKeys({ press: `${MOD}+u` });
+  expect(el.value).to.equal('<p>hello</p>');
+  el.readonly = true;
+  await el.updateComplete;
+  document.execCommand('undo');
+  expect(el.value).to.equal('<p>hello</p>');
+  el.readonly = false;
+  await el.updateComplete;
+  // Task lists and tables are off, so their chords leave the document alone.
+  el.focus();
+  await sendKeys({ press: `${MOD}+Enter` });
+  await sendKeys({ press: 'Shift+Tab' });
+  expect(el.value).to.equal('<p>hello</p>');
+});
+
+it('names shortcuts for both platforms and ignores missing toolbar stops', () => {
+  const words = () => ({ control: 'Ctrl', alt: 'Alt', shift: 'Shift' });
+  expect(richTextToolbarButtonMeta('bold', true, words)).to.include({ title: '⌘B' });
+  expect(richTextToolbarButtonMeta('bold', false, words)).to.include({ title: 'Ctrl+B' });
+  const mac = richTextToolbarButtonMeta('task-list', true, words);
+  expect(mac.title).to.equal('⇧⌘9');
+  expect(mac.shortcut).to.equal('Meta+Shift+9');
+  expect(richTextToolbarButtonMeta('table', true, words).title).to.equal(undefined);
+  const nine = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { key: '(', code: 'Digit9', shiftKey: true, ...init });
+  expect(richTextShortcutAction(nine({ ctrlKey: true }), ['task-list'], false)).to.equal('task-list');
+  expect(richTextShortcutAction(nine({ metaKey: true }), ['task-list'], true)).to.equal('task-list');
+  expect(richTextShortcutAction(nine({ metaKey: true, ctrlKey: true }), ['task-list'], true)).to.equal(undefined);
+  expect(richTextShortcutAction(nine({ ctrlKey: true, altKey: true }), ['task-list'], false)).to.equal(undefined);
+  expect(isToolbarStopAvailable(undefined)).to.equal(false);
+  expect(() => focusToolbarStop(undefined)).not.to.throw();
+  expect(slottedToolbarRoots(document.createElement('div'), 'toolbar-end').length).to.equal(0);
 });

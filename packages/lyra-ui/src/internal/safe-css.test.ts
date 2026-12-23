@@ -391,3 +391,9 @@ describe('sanitizePercentRect inputs that are not plain records', () => {
     expect(sanitizePercentRect(proxy)).to.equal(undefined);
   });
 });
+
+it('rejects a sizing value that opens with a bare parenthesis or calls an unnamed function', () => {
+  for (const value of ['(1px)', '(1px) 2px', 'calc(1px) (2px)', 'calc(1px)(2px)']) {
+    expect(sanitizeCssLength(value), value).to.equal(undefined);
+  }
+});

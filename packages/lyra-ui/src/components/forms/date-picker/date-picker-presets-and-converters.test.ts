@@ -228,3 +228,28 @@ describe('lr-date-input open-bound presets, live input sync, range validation me
     expect(el.presetCommit).to.equal('immediate');
   });
 });
+
+it('refuses an open-bound preset on a disabled day, before or while it is being requested', async () => {
+  const presets: LyraDateRangePreset[] = [
+    { label: 'From', start: '2026-01-05', openBounds: true }, { label: 'Until', end: '2026-01-20', openBounds: true },
+  ];
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" value="2026-01-10/2026-01-12"
+    .presets=${presets}></lr-date-picker>`);
+  const buttons = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="preset-button"]')];
+  const reactions: Array<() => void> = [
+    () => { el.disabledDates = ['2026-01-05', '2026-01-20']; },
+    () => { el.min = '2026-02-01'; el.max = '2026-01-01'; },
+  ];
+  for (const react of reactions) {
+    for (const index of [0, 1]) {
+      el.addEventListener('lr-change-request', react, { once: true });
+      buttons()[index]!.click();
+      expect(el.value).to.equal('2026-01-10/2026-01-12');
+      await el.updateComplete;
+      expect(buttons().map((button) => button.disabled)).to.deep.equal([true, true]);
+      el.disabledDates = [];
+      el.min = el.max = '';
+      await el.updateComplete;
+    }
+  }
+});

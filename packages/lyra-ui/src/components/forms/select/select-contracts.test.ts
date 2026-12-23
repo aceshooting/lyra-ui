@@ -235,3 +235,7 @@ describe('select catalog helpers', () => {
     expect(computeVirtualScrollTopForEntry(500, 0, 0, 0)).to.be.greaterThan(0);
   });
 });
+
+it('starts the virtual window at the top for an unreadable scroll offset', () => {
+  expect(computeVirtualSelectWindow(100, Number.NaN, 200, 40)).to.deep.equal(computeVirtualSelectWindow(100, 0, 200, 40));
+});

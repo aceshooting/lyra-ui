@@ -61,3 +61,17 @@ it('treats records whose reflection throws as changed', () => {
   const guarded = () => new Proxy({ a: 1 }, { getOwnPropertyDescriptor: () => { throw new Error('descriptor'); } });
   for (const make of [opaque, guarded]) expect(sameSnapshot(make(), make())).to.equal(false);
 });
+
+it('treats a record that stops answering as changed', () => {
+  for (let answered = 0; answered < 6; answered += 1) {
+    let reads = 0;
+    const record = new Proxy({ a: 1 }, {
+      getOwnPropertyDescriptor(target, key) {
+        if (reads++ >= answered) throw new Error('hostile');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    // Whether every read was answered decides the result; it never throws.
+    expect(sameSnapshot(record, { a: 1 }), String(answered)).to.equal(reads <= answered);
+  }
+});

@@ -18,3 +18,8 @@ it('admits the same bounded series for a sparkline and a chart without gap separ
     if (count > 0) expect(() => prepareSparklineSeries(input, count - 1)).to.throw(RangeError);
   }), propertyRuns());
 });
+
+it('refuses a sparkline source of another kind or without an exact reader', () => {
+  expect(() => prepareSparklineSeries({ kind: 'model' }, 10)).to.throw(TypeError, 'Invalid sparkline summary');
+  expect(() => prepareSparklineSeries({ kind: 'series', revision: 1, getPoint: undefined }, 10)).to.throw(TypeError, 'Missing exact reader');
+});

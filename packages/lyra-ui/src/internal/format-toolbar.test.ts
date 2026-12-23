@@ -19,3 +19,22 @@ it('names chords per platform and leaves an unpressable button without a pressed
     host.remove();
   }
 });
+
+it('names every kind of chord for both platforms', () => {
+  const host = document.createElement('div');
+  const chord = (action: FormatButtonOptions['action'], isMac: boolean): (string | null)[] => {
+    render(renderFormatButton({
+      action, label: action, tabStop: false, disabled: false, isMac,
+      words: () => ({ control: 'Ctrl', shift: 'Shift', alt: 'Alt' }), onMouseDown: () => {}, onClick: () => {},
+    }), host);
+    const button = host.querySelector('button')!;
+    return [button.getAttribute('title'), button.getAttribute('aria-keyshortcuts')];
+  };
+  expect(chord('code-block', true)[0]).to.equal('⌥⌘C');
+  expect(chord('code-block', false)[0]).to.equal('Ctrl+Alt+C');
+  expect(chord('redo', true)[0]).to.equal('⇧⌘Z');
+  expect(chord('redo', false)[0]).to.equal('Ctrl+Shift+Z');
+  expect(chord('quote', true)).to.deep.equal(['⇧⌘.', 'Meta+Shift+.']);
+  expect(chord('quote', false)).to.deep.equal(['Ctrl+Shift+.', 'Control+Shift+.']);
+  expect(chord('heading', true)).to.deep.equal([null, null]);
+});

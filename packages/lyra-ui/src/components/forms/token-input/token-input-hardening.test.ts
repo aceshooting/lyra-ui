@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-token-input.js';
+import { stringArrayConverter } from './token-input-model.js';
 import type { LyraTokenInput } from '../../lr-token-input.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { dispatchEnterKeyAndSettle } from '../../../../test/contracts/enter-submit.js';
@@ -147,4 +148,8 @@ describe('lr-token-input native text after a commit', () => {
     await el.updateComplete;
     expect([field.getAttribute('inputmode'), field.value]).to.deep.equal(['numeric', 'alpha']);
   });
+});
+
+it('reflects no attribute for a missing list and JSON for a present one', () => {
+  expect([stringArrayConverter.toAttribute(null), stringArrayConverter.toAttribute(['a'])]).to.deep.equal([null, '["a"]']);
 });

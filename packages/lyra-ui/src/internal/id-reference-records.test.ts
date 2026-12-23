@@ -35,3 +35,11 @@ describe('idReferenceRecordsMatter', () => {
     expect(idReferenceRecordsMatter(records.filter(record => !record.removedNodes[0] || record.removedNodes[0] !== light), new Set(), new Set([light]), document)).to.equal(true);
   });
 });
+
+it('counts an added subtree past the scan budget as a change', async () => {
+  const root = document.createElement('div');
+  const added = document.createElement('div');
+  added.innerHTML = '<i></i>'.repeat(600);
+  const records = await recordsOf(root, () => root.append(added));
+  expect(idReferenceRecordsMatter(records, new Set(['absent']), new Set())).to.equal(true);
+});

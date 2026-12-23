@@ -86,3 +86,9 @@ describe('time scale properties', () => {
     expect(wallTicks(-max, -max + 20 * DAY_MS, 'month', 0)[0]!.end).to.equal(-max + 11 * DAY_MS);
   });
 });
+
+it('draws no ticks for a range that is not finite or starts at the last representable date', () => {
+  expect(wallTicks(Number.NaN, 0, 'day', 1)).to.deep.equal([]);
+  expect(wallTicks(0, Number.POSITIVE_INFINITY, 'day', 1)).to.deep.equal([]);
+  expect(wallTicks(8.64e15, 8.64e15, 'day', 1)).to.deep.equal([]);
+});

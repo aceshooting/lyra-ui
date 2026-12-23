@@ -78,3 +78,8 @@ describe('av-metadata snapshots', () => {
     expect(cues.every((cue) => Object.isFrozen(cue))).to.equal(true);
   });
 });
+
+it('finds searchable text in a speaker name alone', () => {
+  const cue = { cueId: 'c', start: 0, end: 1, text: ' ' };
+  expect([hasSearchableLyraAvCues([cue]), hasSearchableLyraAvCues([{ ...cue, speaker: 'Ada' }])]).to.deep.equal([false, true]);
+});

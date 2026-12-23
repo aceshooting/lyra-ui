@@ -62,3 +62,7 @@ it('rejects year 0000 and 9999 UTC crossovers that would emit 6-digit-year ISO s
   expect(end?.value.length).to.equal(24);
   expect(readDateTime(end!.value, 'America/New_York')?.milliseconds).to.equal(end!.milliseconds);
 });
+
+it('reads nothing when the zone moves an instant past the last four-digit year', () => {
+  expect(readDateTime('9999-12-31T23:30:00Z', 'Asia/Tokyo')).to.equal(undefined);
+});

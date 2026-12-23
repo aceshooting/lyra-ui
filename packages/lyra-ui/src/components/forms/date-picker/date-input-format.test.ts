@@ -168,3 +168,7 @@ describe('lr-date-input open range typing', () => {
     }
   });
 });
+
+it('keeps a week source whose rebased anchor falls after the last supported year', () => {
+  expect(rebaseWeekSourceValue('9999-12-31', 5)).to.equal('9999-12-31');
+});

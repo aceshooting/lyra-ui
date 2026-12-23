@@ -110,3 +110,13 @@ it('keeps the internal scroll position of a height-capped textarea', async () =>
   fitTextareaToContent(textarea);
   expect(textarea.scrollTop).to.equal(before);
 });
+
+it('leaves a textarea without layout unsized and its container as it was', () => {
+  const doc = document.implementation.createHTMLDocument('');
+  const textarea = doc.body.appendChild(doc.createElement('div')).appendChild(doc.createElement('textarea'));
+  textarea.value = 'text';
+  textarea.parentElement!.style.minBlockSize = '7px';
+  fitTextareaToContent(textarea);
+  expect(textarea.style.blockSize).to.equal('auto');
+  expect(textarea.parentElement!.style.minBlockSize).to.equal('7px');
+});

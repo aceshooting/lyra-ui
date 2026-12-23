@@ -130,3 +130,15 @@ it('skips shadow hosts with a negative tabindex without blocking light-DOM conta
   </div>`);
   expect(firstFormControlFocusTarget(lightHost)?.id).to.equal('light-child');
 });
+
+it('reaches only the summary of a closed disclosure, and nothing in one without a summary', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  try {
+    host.innerHTML = '<details><button>hidden</button></details><button id="after">after</button>';
+    expect(firstFormControlFocusTarget(host)?.id).to.equal('after');
+    host.innerHTML = '<details><button>hidden</button><summary id="toggle">More</summary></details><button>after</button>';
+    expect(firstFormControlFocusTarget(host)?.id).to.equal('toggle');
+  } finally {
+    host.remove();
+  }
+});

@@ -415,3 +415,9 @@ describe('parseColor document scoping', () => {
     }
   });
 });
+
+it('rejects a channel or an angle whose digits overflow a number', () => {
+  const huge = '9'.repeat(400);
+  expect(parseColor(`hsv(0, ${huge}, 50%)`)).to.equal(null);
+  expect(parseColor(`hsv(${huge}deg, 50%, 50%)`)).to.equal(null);
+});

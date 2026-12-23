@@ -248,3 +248,8 @@ describe('resolveEngineStyle', () => {
     expect(resolveEngineStyle(frameHost) === live).to.equal(true);
   });
 });
+
+it('falls back to the chart palette for a host in a document without a window', () => {
+  const host = document.implementation.createHTMLDocument('').createElement('div');
+  expect(resolveEngineStyle(host).palette.length).to.equal(ENGINE_CHART_PALETTE.length);
+});

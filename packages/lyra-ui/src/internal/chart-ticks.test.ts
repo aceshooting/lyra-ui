@@ -50,3 +50,8 @@ describe('chart-ticks', () => {
     }
   });
 });
+
+it('uses one interval and the default tick cap when the requested counts are not finite', () => {
+  expect(niceStep(10, Number.NaN)).to.equal(10);
+  expect(boundedTicks(0, 3, 1, Number.NaN)).to.deep.equal([0, 1, 2, 3]);
+});

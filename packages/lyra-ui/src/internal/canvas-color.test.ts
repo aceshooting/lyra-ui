@@ -272,3 +272,15 @@ describe('readCanvasRgba', () => {
     expect(toRgbaString([300, -4, NaN, 2])).to.equal('rgb(255, 0, 0)');
   });
 });
+
+it('treats a missing alpha as opaque and a missing canvas context as no colour', () => {
+  expect(toRgbaString([1, 2, 3, Number.NaN])).to.equal('rgb(1, 2, 3)');
+  const doc = document.implementation.createHTMLDocument('');
+  const create = doc.createElementNS.bind(doc);
+  doc.createElementNS = ((namespace: string, name: string) => {
+    const element = create(namespace, name);
+    if (name === 'canvas') (element as HTMLCanvasElement).getContext = () => null;
+    return element;
+  }) as typeof doc.createElementNS;
+  expect(readCanvasRgba(doc, 'red')).to.equal(undefined);
+});

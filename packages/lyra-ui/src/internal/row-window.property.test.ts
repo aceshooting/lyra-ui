@@ -45,3 +45,7 @@ describe('row window properties', () => {
     expect(rowWindow({ scrollTop: Number.NaN, viewport: 100, rowSize: 10, count: 50, overscan: 2 })).to.deep.equal({ start: 0, endExclusive: 12 });
   });
 });
+
+it('keeps five rows on each side by default', () => {
+  expect(rowWindow({ count: 100, rowSize: 10, viewport: 100, scrollTop: 500 })).to.include({ start: 45, endExclusive: 65 });
+});

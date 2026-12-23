@@ -389,3 +389,10 @@ describe('lr-duration-input readonly and size attributes', () => {
     expect([field.size, field.labelPlacement]).to.deep.equal(['m', 'top']);
   });
 });
+
+it('forwards editing hints and an intentionally empty accessible name', async () => {
+  const el = await fixture<HTMLElement & { updateComplete: Promise<unknown> }>(html`<lr-duration-input aria-label=""
+    autocapitalize="words" autocomplete="on"></lr-duration-input>`);
+  const input = el.shadowRoot!.querySelector('[part="input"]')!;
+  expect(['autocapitalize', 'autocomplete', 'aria-label'].map((name) => input.getAttribute(name))).to.deep.equal(['words', 'on', '']);
+});

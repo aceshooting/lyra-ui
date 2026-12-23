@@ -278,3 +278,8 @@ it('locks a document without a browsing context without measuring a scrollbar', 
   release();
   expect(ownerless.documentElement.style.overflow).to.equal('');
 });
+
+it('locks nothing in a document without a root element', () => {
+  const release = lockScroll(document.implementation.createDocument(null, ''));
+  expect(() => release()).not.to.throw();
+});

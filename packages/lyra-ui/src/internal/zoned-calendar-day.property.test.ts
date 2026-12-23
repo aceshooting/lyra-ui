@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { instantToZonedDate, offsetReader, zonedDateToInstant } from './zoned-calendar-day.js';
+import { calendarAnchor, instantToZonedDate, offsetReader, zonedDateToInstant } from './zoned-calendar-day.js';
 
 it('contains the original instant and changes calendar day immediately outside both bounds', () => {
   fc.assert(fc.property(
@@ -72,4 +72,9 @@ it('still refuses an instant outside the supported dates', () => {
   expect(() => read(Number.NaN)).to.throw(RangeError);
   expect(() => read(8.64e15 + 1)).to.throw(RangeError);
   expect(Number.isFinite(read(8.64e15))).to.equal(true);
+});
+
+it('returns an instant it cannot place in the zone unchanged', () => {
+  const invalid = new Date(Number.NaN);
+  expect(calendarAnchor(invalid, 'Europe/Paris') === invalid).to.equal(true);
 });

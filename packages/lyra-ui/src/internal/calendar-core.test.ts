@@ -157,3 +157,7 @@ describe('calendar-core', () => {
     }
   });
 });
+
+it('uses the English weekend when no locale is given', () => {
+  expect([localeWeekend(), localeWeekend(' ')]).to.deep.equal([localeWeekend('en'), localeWeekend('en')]);
+});

@@ -4,7 +4,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-date-picker.js';
 import type { LyraDatePicker } from '../../lr-date-picker.js';
 import { localDate } from '../../../internal/calendar-date.js';
-import { parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
+import { dateRangeValue, parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
 import { selectionWeekEnd, selectionWeekStart } from './date-selection-period.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -293,4 +293,11 @@ it('ignores delegated events from text nodes, unreadable dates and disabled pres
   await el.updateComplete;
   root.querySelector('[part="preset-button"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(el.value).to.equal(before);
+});
+
+it('skips the holes of a sparse weekday list and reads no range from a value that is not an object', () => {
+  const sparse: unknown[] = [];
+  sparse[2] = 'mon';
+  expect([...parseDisabledWeekdays(sparse)]).to.deep.equal([1]);
+  expect([dateRangeValue(null, ''), dateRangeValue('2024-01-01', '')]).to.deep.equal(['', '']);
 });

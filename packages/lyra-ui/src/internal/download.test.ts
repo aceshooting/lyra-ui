@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { downloadBlob } from './download.js';
+import { downloadBlob, downloadUrl } from './download.js';
 import { MAX_TIMEOUT_MS } from './numbers.js';
 
 describe('downloadBlob revokeDelayMs', () => {
@@ -87,4 +87,8 @@ describe('downloadBlob revokeDelayMs', () => {
     expect(() => downloadBlob('x', 'x.txt', 'text/plain', detached, { revokeDelayMs: 1000 }))
       .to.throw('browsing context');
   });
+});
+
+it('refuses a download from a document without a browsing context', () => {
+  expect(() => downloadUrl('data:,x', 'x.txt', document.implementation.createHTMLDocument(''))).to.throw('without a browsing context');
 });

@@ -1,5 +1,6 @@
 import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import { LyraEmojiPicker, type EmojiPickerGroup } from '../../lr-emoji-picker.js';
+import { EmojiVirtualRowPool, findVirtualRowIndex, scheduleEmojiVirtualBatch, sharedUnfilteredVirtualRows } from './emoji-virtual-pool.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 const groups = [{key:'test',label:'Test',emojis:Array.from({length:1000}, (_, i) => ({emoji:'😀',name:`Smile ${i}`}))}];
@@ -94,4 +95,53 @@ it('keeps virtualized DOM compact with recycled buttons and fast-paths disabled/
   await el.updateComplete;
   const recycled = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!;
   expect(recycled.hasAttribute('aria-label')).to.equal(false);
+});
+
+describe('emoji virtual row pool', () => {
+  const groups: EmojiPickerGroup[] = [
+    { key: 'one', label: 'One', emojis: [{ emoji: '😀', name: 'a' }, { emoji: '😁', name: 'b' }] },
+    { key: 'two', label: 'Two', emojis: [{ emoji: '😂', name: 'c' }] },
+  ];
+
+  it('finds the row of an option and reports options outside every row', () => {
+    const rows = sharedUnfilteredVirtualRows(groups, 1);
+    expect(rows.length).to.equal(3);
+    expect(findVirtualRowIndex(rows, 1)).to.equal(1);
+    expect(findVirtualRowIndex(rows, 3)).to.equal(-1);
+    expect(findVirtualRowIndex(rows, -1)).to.equal(-1);
+  });
+
+  it('runs reads before writes, skips a cancelled entry and needs a window', async () => {
+    const log: string[] = [];
+    const entry = (name: string) => ({ read: () => log.push(`read ${name}`), write: () => log.push(`write ${name}`) });
+    const host = document.createElement('div');
+    scheduleEmojiVirtualBatch(host, entry('a'));
+    const cancel = scheduleEmojiVirtualBatch(host, entry('b'));
+    scheduleEmojiVirtualBatch(host, entry('c'));
+    cancel!();
+    await Promise.resolve();
+    expect(log).to.deep.equal(['read a', 'read c', 'write a', 'write c']);
+    expect(() => cancel!()).not.to.throw();
+    const viewless = document.implementation.createHTMLDocument('').createElement('div');
+    expect(scheduleEmojiVirtualBatch(viewless, entry('d'))).to.equal(undefined);
+  });
+
+  it('updates selection and disabled state of rows that stay mounted', () => {
+    const pool = new EmojiVirtualRowPool();
+    const spacer = document.createElement('div');
+    const sync = (selectedIndex: number, disabled: boolean): void => {
+      pool.sync(spacer, {
+        rows: sharedUnfilteredVirtualRows(groups, 1), rowHeight: 10, scrollTop: 0, viewportHeight: 30, total: 3,
+        activeIndex: 0, selectedIndex, disabled, gridId: 'g', groupLabel: (group) => group.label,
+      });
+    };
+    const selected = (): string[] => [...spacer.querySelectorAll('button')].map((button) => button.getAttribute('aria-selected')!);
+    sync(0, false);
+    const first = spacer.querySelector('button');
+    expect(selected()).to.deep.equal(['true', 'false', 'false']);
+    sync(2, true);
+    expect(spacer.querySelector('button') === first).to.equal(true);
+    expect(selected()).to.deep.equal(['false', 'false', 'true']);
+    expect([...spacer.querySelectorAll('button')].every((button) => button.disabled)).to.equal(true);
+  });
 });

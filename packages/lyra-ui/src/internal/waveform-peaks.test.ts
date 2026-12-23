@@ -51,3 +51,10 @@ describe('paintWaveformBars', () => {
     expect(calls).to.deep.equal([[0, 9.5, 4, 1], [5, 0, 4, 20]]);
   });
 });
+
+it('paints nothing without peaks', () => {
+  const context = document.createElement('canvas').getContext('2d')!;
+  context.fillStyle = '#f00';
+  paintWaveformBars(context, [], 10, 10, 1);
+  expect([...context.getImageData(0, 0, 10, 10).data].some((channel) => channel !== 0)).to.equal(false);
+});

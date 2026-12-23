@@ -23,3 +23,7 @@ describe('calendar selection periods', () => {
     ), propertyRuns());
   });
 });
+
+it('reads no period from a month outside the calendar', () => {
+  expect([parseCoarsePeriod('2024-00'), parseCoarsePeriod('2024-13')]).to.deep.equal([null, null]);
+});

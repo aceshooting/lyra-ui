@@ -606,3 +606,16 @@ describe('createAnsiParser', () => {
     });
   });
 });
+
+it('treats an SGR sequence without parameters as a reset', () => {
+  const segments = createAnsiParser().push('\u001b[1mbold\u001b[mplain');
+  expect(segments.map((segment) => segment.text)).to.deep.equal(['bold', 'plain']);
+  expect(segments[0]!.styles.bold).to.equal(true);
+  expect(Boolean(segments[1]!.styles.bold)).to.equal(false);
+});
+
+it('drops an overlong unfinished escape and parses the next text afresh', () => {
+  const parser = createAnsiParser();
+  const text = parser.push(`\u001b${' '.repeat(10_000)}`).concat(parser.push('after')).map((segment) => segment.text).join('');
+  expect(text).to.equal('after');
+});

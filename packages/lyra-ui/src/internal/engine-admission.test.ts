@@ -280,3 +280,12 @@ describe('watchEngineStyle', () => {
     }
   });
 });
+
+it('watches no ancestor of an element in a document without a window', () => {
+  let changes = 0;
+  const start = document.implementation.createHTMLDocument('').body;
+  const stop = observeAncestorFences(start, () => { changes++; });
+  start.setAttribute('inert', '');
+  expect(() => stop()).not.to.throw();
+  expect(changes).to.equal(0);
+});

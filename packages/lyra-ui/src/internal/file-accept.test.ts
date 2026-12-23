@@ -98,3 +98,9 @@ it('handles arbitrary file metadata and accept strings without throwing', () => 
     expect(result).to.be.a('boolean');
   }));
 });
+
+it('matches by extension when a file reports a type that is not text', () => {
+  const file = new File([''], 'a.png');
+  Object.defineProperty(file, 'type', { value: 7 });
+  expect([matchesAccept(file, '.png'), matchesAccept(file, 'image/jpeg')]).to.deep.equal([true, false]);
+});

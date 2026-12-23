@@ -57,3 +57,18 @@ it('revalidates as soon as readonly changes, before the next render', async () =
   await el.updateComplete;
   expect(el.input!.getAttribute('aria-invalid')).to.equal('true');
 });
+
+it('treats text as invalid while the adapter has no parser', async () => {
+  const el = await fixture<LyraPhoneInput>(html`<lr-phone-input label="Phone"></lr-phone-input>`);
+  el.adapter = { countries: adapter.countries } as unknown as LyraPhoneNumberAdapter;
+  el.value = '123';
+  await settle(el);
+  expect(el.checkValidity()).to.equal(false);
+});
+
+it('omits an emptied input mode', async () => {
+  const el = await fixture<LyraPhoneInput>(html`<lr-phone-input label="Phone"></lr-phone-input>`);
+  el.inputMode = '';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="input"]')!.hasAttribute('inputmode')).to.equal(false);
+});

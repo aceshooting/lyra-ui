@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { boundedAccessibleContext, labelWithVisibleText, normalizeLabel, resolveAccessibleName } from './accessible-name.js';
+import { boundedAccessibleContext, contextualActionName, labelWithVisibleText, normalizeLabel, resolveAccessibleName } from './accessible-name.js';
 
 describe('accessible name helpers', () => {
   it('treats blank, whitespace and non-string values as absent', () => {
@@ -35,4 +35,8 @@ describe('boundedAccessibleContext', () => {
     expect(Array.from(long)).to.have.length(11);
     expect(long.endsWith('\u2026')).to.equal(true);
   });
+});
+
+it('names an action without visible text or context with an empty name', () => {
+  expect([contextualActionName(' ', ' '), contextualActionName('Copy', 'Copy row')]).to.deep.equal(['', 'Copy row']);
 });

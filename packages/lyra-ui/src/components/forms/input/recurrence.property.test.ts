@@ -57,3 +57,7 @@ it('stops cleanly at the representable date limits', () => {
     expect(nextRecurrences('* * * * *', 'UTC', new Date(timestamp), 2)).to.deep.equal([]);
   }
 });
+
+it('rejects names in fields that have none', () => {
+  expect(parseRecurrence('MON 9 * * *')).to.equal(undefined);
+});

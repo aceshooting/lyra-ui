@@ -3,7 +3,9 @@ import * as quote from './text-quote.js';
 import {
   TEXT_SELECTION_RECT_LIMIT,
   boundedSelectionRects,
+  boundedRangeText,
   boundedSelectionText,
+  rangeTraversalBounds,
   normalizeQuoteText,
 } from './text-selection.js';
 
@@ -85,4 +87,12 @@ describe('text-selection', () => {
     collapsed.setEnd(root, 1);
     expect(boundedSelectionText(collapsed)).to.equal('');
   });
+});
+
+it('gives a collapsed range no traversal bounds', () => {
+  const range = document.createRange();
+  range.selectNodeContents(document.body);
+  range.collapse(true);
+  expect(rangeTraversalBounds(range).start === null && rangeTraversalBounds(range).stop === null).to.equal(true);
+  expect(boundedRangeText(range, 10)).to.equal('');
 });
