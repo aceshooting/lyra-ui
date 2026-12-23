@@ -75,9 +75,12 @@ it('announces only the normalized message when toast() supplies icon and action 
       'adding a control after show must not re-announce the message subtree',
     ).to.deep.equal(['File deleted']);
 
-    el.shadowRoot?.querySelector<HTMLElement>('[part="toast-item"]')?.getAnimations().forEach((animation) => {
-      animation.finish();
-    });
+    const chrome = el.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+    // The entrance fade can start after this point on a busy machine, and axe reads blended colours.
+    await waitUntil(() => {
+      chrome.getAnimations().forEach((animation) => animation.finish());
+      return getComputedStyle(chrome).opacity === '1';
+    }, 'the toast should be fully opaque');
     await expect(el).to.be.accessible();
   } finally {
     el.remove();
@@ -1255,4 +1258,20 @@ it('pauses every dismissal timer when pointer devices leave in succession and ho
   pointer('pointerleave', 'mouse', 1);
   await hidden;
   expect(item.isConnected).to.equal(false);
+});
+
+it('refuses foreign entries and repairs membership for stale or duplicate enqueue requests', async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+  const stranger = document.createElement('div');
+  region[TOAST_REGION_ENQUEUE](stranger);
+  region[TOAST_REGION_REJECT](stranger);
+  expect(stranger.parentElement === null).to.equal(true);
+  const item = document.createElement('lr-toast-item') as LyraToastItem;
+  item.duration = 0;
+  item.textContent = 'one';
+  region[TOAST_REGION_REJECT](item);
+  region[TOAST_REGION_ENQUEUE](item);
+  region[TOAST_REGION_ENQUEUE](item);
+  await item.updateComplete;
+  expect(region.querySelectorAll('lr-toast-item').length).to.equal(1);
 });
