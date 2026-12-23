@@ -133,18 +133,14 @@ function resolveSchemaReference(
   if (!root || typeof schema.$ref !== 'string' || (schema.$ref !== '#' && !schema.$ref.startsWith('#/'))) {
     return { circular: false, visited: [] };
   }
-  const seenRefs = new Set<string>();
   const visited: JsonSchemaNode[] = [];
   let current: JsonSchemaNode = schema;
   while (
     typeof current.$ref === 'string' &&
     (current.$ref === '#' || current.$ref.startsWith('#/')) &&
-    seenRefs.size < MAX_REF_HOPS
+    visited.length < MAX_REF_HOPS
   ) {
-    const ref = current.$ref;
-    if (seenRefs.has(ref)) return { circular: true, visited };
-    seenRefs.add(ref);
-    const next = resolveLocalRefPointer(root, ref);
+    const next = resolveLocalRefPointer(root, current.$ref);
     if (!next) return { target: visited.at(-1), circular: false, visited };
     if (next === schema || ancestors.has(next) || visited.includes(next)) {
       return { circular: true, visited };
@@ -247,7 +243,7 @@ function formatConstraintList(items: readonly unknown[]): string {
     constraintValue
   );
   return `[${values.join(', ')}${
-    truncated ? (values.length > 0 ? ', …' : '…') : ''
+    truncated ? ', …' : ''
   }]`;
 }
 
@@ -255,7 +251,7 @@ function constraintValue(value: unknown): string {
   const seen = new Set<object>();
   let remaining = MAX_CONSTRAINT_OBJECT_NODES;
   const visit = (candidate: unknown, depth: number): string => {
-    if (remaining-- <= 0) return '…';
+    remaining--;
     if (candidate === null) return 'null';
     if (typeof candidate === 'string')
       return JSON.stringify(
@@ -646,7 +642,8 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       depth += 1;
       index += consumed;
     }
-    return path === selectedPath ? chain : new Set();
+    // Every step appended exactly the segments it consumed, so `path` now spells the selection.
+    return chain;
   }
 
   private constraints(schema: JsonSchemaNode, resolved?: JsonSchemaNode): string[] {

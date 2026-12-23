@@ -64,7 +64,8 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
     expect(rowIds()).to.include('s0');
 
     // Focus the first row, then scroll the ancestor far down so the focused row stays pinned above the viewport.
-    rows()[0]!.focus();
+    // WebKit reveals a focused element a frame later, which would undo the scroll below.
+    rows()[0]!.focus({ preventScroll: true });
     scroller.scrollTop = 18_000;
     scroller.dispatchEvent(new Event('scroll'));
     scroller.dispatchEvent(new Event('scroll'));

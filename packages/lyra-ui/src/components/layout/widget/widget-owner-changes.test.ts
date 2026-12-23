@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { LyraWidget } from './widget.class.js';
 import '../../lr-widget.js';
 
@@ -59,5 +59,42 @@ describe('lr-widget owner changes', () => {
     expect([el.collapsed, toggles]).to.deep.equal([false, 0]);
     button().click();
     expect([el.collapsed, toggles]).to.deep.equal([true, 1]);
+  });
+
+  it('keeps header rows and label current while actions, views and the document change', async () => {
+    const views = [{ viewId: 'a', label: 'A' }, { viewId: 'b', label: 'B' }];
+    const el = await fixture<LyraWidget>(html`<lr-widget expandable collapsible .views=${views}>
+      <span slot="label">Revenue</span><button slot="actions">One</button><button slot="actions">Two</button></lr-widget>`);
+    const action = () => el.querySelector<HTMLElement>('[slot="actions"]');
+    const button = (part: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    el.querySelector('[slot="label"]')!.textContent = 'Costs';
+    await waitUntil(() => button('collapse-button').getAttribute('aria-label')!.includes('Costs'));
+    action()!.remove();
+    await nextFrame();
+    action()!.remove();
+    el.views = [];
+    await el.updateComplete;
+    await nextFrame();
+    // A change withdrawn before its queued measurement runs.
+    el.views = views;
+    el.append(Object.assign(document.createElement('button'), { slot: 'actions', textContent: 'Three' }));
+    await el.updateComplete;
+    el.views = [];
+    action()!.remove();
+    await el.updateComplete;
+    el.views = views;
+    await el.updateComplete;
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Destination"></iframe>`);
+    el.append(Object.assign(document.createElement('button'), { slot: 'actions', textContent: 'Four' }));
+    await el.updateComplete;
+    expect(el.views.length, 'before adoption').to.equal(2);
+    frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(el));
+    await el.updateComplete;
+    expect(el.views.map((view) => view.viewId)).to.deep.equal(['a', 'b']);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="view-toggle"]').length === 2);
+    el.collapsed = true;
+    await nextFrame();
+    expect(el.collapsed).to.equal(true);
+    el.remove();
   });
 });

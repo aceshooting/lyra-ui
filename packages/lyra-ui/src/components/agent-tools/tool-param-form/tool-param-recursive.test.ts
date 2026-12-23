@@ -105,3 +105,49 @@ describe('tool parameter nested values', () => {
     expect(collectMissingRequiredKeys(undeclared, { ghost: 'x', 'o.gone': 'x', 'o.v': 'x' })).to.deep.equal(['ghost', 'o.gone']);
   });
 });
+
+describe('tool parameter recursion bounds', () => {
+  const deep = (depth: number, leaf: unknown): unknown =>
+    depth === 0 ? leaf : { type: 'object', properties: { next: deep(depth - 1, leaf) } };
+  const value = (depth: number): unknown => (depth === 0 ? {} : { next: value(depth - 1) });
+
+  it('rejects a reference to a non-schema value and stops at the node budget', () => {
+    expect(resolveToolParamSchema(schema({ a: { $ref: '#/$defs/text' } }, { $defs: { text: 'plain' } })).refError).to.equal('invalid');
+    const many = Object.fromEntries(Array.from({ length: 450 }, (_, i) => [`k${i}`, { type: 'string' }]));
+    expect(resolveToolParamSchema(schema(many)).exceededLimits).to.equal(true);
+  });
+
+  it('materializes array rows and stops filling defaults past the depth limit', () => {
+    const rows = schema({ rows: { type: 'array', items: { type: 'object', properties: { n: { type: 'integer', default: 2 } } } } });
+    expect(resolveEffectiveSchemaValue(rows, { rows: [{}, 'bad'] } as never)).to.deep.equal({ rows: [{ n: 2 }, 'bad'] });
+    const fallback = schema({ rows: { type: 'array', default: [{}, 'bad'], items: { type: 'object', properties: { n: { type: 'integer', default: 2 } } } } });
+    expect(resolveEffectiveSchemaValue(fallback, {})).to.deep.equal({ rows: [{ n: 2 }, 'bad'] });
+    const nested = schema({ next: deep(9, { type: 'string', default: 'x' }) });
+    expect(() => resolveEffectiveSchemaValue(nested, { next: value(9) } as never)).to.not.throw();
+  });
+
+  it('builds new rows for constants, integer minimums and very deep objects', () => {
+    const row = (itemProp: unknown) => appendRepeatableArrayItem({}, {}, ['rows'], prop(itemProp))['rows'];
+    expect(row({ type: 'string', const: 'fixed' })).to.deep.equal(['fixed']);
+    expect(row({ type: 'integer', minimum: 1.5 })).to.deep.equal([2]);
+    expect(row({ type: 'integer' })).to.deep.equal([0]);
+    expect(row(deep(9, { type: 'string' }))).to.have.lengthOf(1);
+  });
+
+  it('copies the effective record when a nested write has no current record', () => {
+    expect(setValueAtSegments({}, { a: { kept: 1 } }, ['a', 'b'], 2)).to.deep.equal({ a: { kept: 1, b: 2 } });
+    expect(setValueAtSegments({}, {}, ['a', 'b'], 2)).to.deep.equal({ a: { b: 2 } });
+  });
+
+  it('flags invalid constraints inside absent and deeply repeated item schemas', () => {
+    const badItems = { type: 'array', items: { type: 'object', properties: { s: { type: 'string', minLength: -1 } } } };
+    const absent = validate(schema({ outer: { type: 'object', properties: { rows: badItems } } }), {});
+    expect(Object.values(absent.errors)).to.deep.equal(['toolParamInvalidConstraint']);
+    let list: unknown = { type: 'string' };
+    for (let i = 0; i < 9; i += 1) list = { type: 'array', items: list };
+    expect(() => validate(schema({ list }), {})).to.not.throw();
+    expect(() => validate(schema({ next: deep(9, { type: 'string' }) }), {})).to.not.throw();
+    expect(() => validate(schema({ next: deep(9, { type: 'string' }) }), { next: value(9) })).to.not.throw();
+    expect(Object.keys(validate(schema({ rows: { type: 'array', items: { type: 'string', minLength: -1 } } }), {}).errors)).to.have.lengthOf(1);
+  });
+});

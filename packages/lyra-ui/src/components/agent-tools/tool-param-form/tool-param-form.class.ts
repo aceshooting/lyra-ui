@@ -577,7 +577,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     }
     if (changed.length === 0) return;
     for (const key of changed) this.numberDrafts.delete(key);
-    if (!this.renderRoot) return;
     for (const fieldEl of this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]')) {
       const key = fieldEl.dataset['key'];
       if (key === undefined || !changed.includes(key)) continue;
@@ -591,7 +590,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private clearNumberDrafts(resetControls = false): void {
     if (this.numberDrafts.size === 0) return;
     this.numberDrafts.clear();
-    if (!resetControls || !this.renderRoot) return;
+    if (!resetControls) return;
     for (const control of this.renderRoot.querySelectorAll<LyraNumberInput>(tag('number-input'))) {
       control.value = control.value;
     }
@@ -751,6 +750,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   private syncNestedControlValues(): void {
+    // `formResetCallback()` reaches this before the first render of a detached form.
     if (!this.renderRoot) return;
     const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]');
     for (const fieldEl of fields) {

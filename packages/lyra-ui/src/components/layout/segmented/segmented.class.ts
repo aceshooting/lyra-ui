@@ -806,13 +806,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   };
 
   override adoptedCallback(): void {
+    // Adoption always follows a disconnect, which already released the scroll measurement.
     super.adoptedCallback();
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = undefined;
-    if (this.scrollOverflowActive) {
-      this.scrollOverflow.hostDisconnected();
-      this.scrollOverflowActive = false;
-    }
     this.hostDescription.adopted();
     if (this.isConnected && this.hasUpdated && this.layout === 'scroll' && this.items.length > 0) {
       this.scheduleScrollOverflow();

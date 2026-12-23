@@ -966,10 +966,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     settlement: PendingSubmissionSettlement,
   ): void {
     if (!this.isCurrentPendingSubmission(transaction)) return;
+    // Never the dispatching transaction: settlements arriving during dispatch are only recorded,
+    // and both request paths release it before committing.
     this.pendingSubmission = undefined;
-    if (this.dispatchingSubmission === transaction) {
-      this.dispatchingSubmission = undefined;
-    }
     this.setPending(false);
     if (settlement === 'finalize') {
       if (transaction.kind === 'withdraw') {

@@ -297,3 +297,22 @@ describe('lr-pdf-viewer forms', () => {
   }
 
 });
+
+it('drops the signature prompt opened from a field when forms are unavailable', async () => {
+  const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer forms></lr-pdf-viewer>`);
+  try {
+    await open(el, fakeDocument(() => Promise.resolve(widgets())));
+    const controls = await fields(el);
+    const sign = controls.at(-1) as HTMLButtonElement;
+    sign.click();
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-signature-pad'), 'signature pad');
+    const pad = el.shadowRoot!.querySelector('lr-signature-pad')!;
+    pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    el.forms = false;
+    await el.updateComplete;
+    expect(el.formValues === undefined).to.equal(false);
+  } finally {
+    restoreFetch?.();
+    restoreFetch = undefined;
+  }
+});

@@ -98,13 +98,12 @@ function scheduleWidgetMicrotask(host: HTMLElement, task: () => void): (() => vo
   if (!view) return undefined;
   let tasks = widgetHeaderOverflowMicrotasks.get(view);
   if (!tasks) {
-    tasks = new Set();
-    widgetHeaderOverflowMicrotasks.set(view, tasks);
+    const queued = (tasks = new Set());
+    widgetHeaderOverflowMicrotasks.set(view, queued);
     view.queueMicrotask(() => {
-      const pending = widgetHeaderOverflowMicrotasks.get(view);
+      // Only this callback removes the entry, so `queued` is still the view's current set.
       widgetHeaderOverflowMicrotasks.delete(view);
-      if (!pending) return;
-      for (const run of pending) run();
+      for (const run of queued) run();
     });
   }
   tasks.add(task);
@@ -119,13 +118,12 @@ function scheduleWidgetFrame(host: HTMLElement, task: () => void): (() => void) 
   if (!view) return undefined;
   let tasks = widgetScrollRegionFrames.get(view);
   if (!tasks) {
-    tasks = new Set();
-    widgetScrollRegionFrames.set(view, tasks);
+    const queued = (tasks = new Set());
+    widgetScrollRegionFrames.set(view, queued);
     view.requestAnimationFrame(() => {
-      const pending = widgetScrollRegionFrames.get(view);
+      // Only this callback removes the entry, so `queued` is still the view's current set.
       widgetScrollRegionFrames.delete(view);
-      if (!pending) return;
-      for (const run of pending) run();
+      for (const run of queued) run();
     });
   }
   tasks.add(task);

@@ -113,3 +113,75 @@ it('omits unsupported nested keyword values while preserving sparse positions an
   expect(element.schema?.properties?.['safe']?.type).to.equal('string');
   expect(element.schema?.anyOf?.[0]?.properties).to.equal(undefined);
 });
+
+const text = (el: LyraJsonSchemaViewer): string => el.shadowRoot!.textContent ?? '';
+const pressed = (el: LyraJsonSchemaViewer): string[] =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[aria-pressed="true"]')].map((node) => node.dataset['path']!);
+const mount = (schema: unknown, selectedPath: string | null = null): Promise<LyraJsonSchemaViewer> =>
+  fixture<LyraJsonSchemaViewer>(html`<lr-json-schema-viewer .schema=${schema as JsonSchemaNode} .selectedPath=${selectedPath}></lr-json-schema-viewer>`);
+
+it('selects nodes that only exist on the target of a local reference', async () => {
+  const schema = {
+    $defs: {
+      shape: {
+        properties: { q: { type: 'string' } }, patternProperties: { '^x': { type: 'number' } },
+        allOf: [{ type: 'object' }], items: { type: 'boolean' }, additionalProperties: { type: 'null' },
+        enum: ['from-target'],
+      },
+      chain: { allOf: [{ $ref: '#/$defs/shape' }] },
+    },
+    properties: { p: { $ref: '#/$defs/shape' }, first: { $ref: '#/$defs/chain/allOf/0' } },
+  };
+  for (const tail of ['properties/q', 'patternProperties/^x', 'allOf/0', 'items', 'additionalProperties']) {
+    const el = await mount(schema, `/properties/p/${tail}`);
+    expect(pressed(el), tail).to.deep.equal([`/properties/p/${tail}`]);
+    expect(text(el)).to.contain('enum: ["from-target"]');
+  }
+});
+
+it('marks a root self-reference as circular and ignores a selection that passes through it', async () => {
+  const schema = { properties: { again: { $ref: '#' }, bad: { $ref: '#/properties/again/x' } } };
+  const el = await mount(schema, '/properties/again/properties/again');
+  expect(pressed(el)).to.deep.equal([]);
+  expect(text(el)).to.contain('$ref: #');
+  const missed = await mount({ anyOf: [{ type: 'string' }] }, '/anyOf/not-an-index');
+  expect(pressed(missed)).to.deep.equal([]);
+  const array = await mount({ $defs: { list: { enum: ['a'] } }, properties: { p: { $ref: '#/$defs/list/enum/nope' } } });
+  expect(text(array)).not.to.contain('enum: ["a"]\n$ref');
+});
+
+it('skips non-schema members, inherited names and unsupported keyword shapes', async () => {
+  const proto = Object.prototype as unknown as Record<string, unknown>;
+  const schema = {
+    additionalProperties: 'loose', not: 5, extra: undefined,
+    properties: { a: 1, b: { type: 'string' } }, patternProperties: { a: 1 },
+    anyOf: [2], items: [3, { type: 'string' }], $defs: { a: 4 }, default: { kept: 1 },
+  };
+  proto['lrInherited'] = { type: 'string' };
+  let el: LyraJsonSchemaViewer;
+  try {
+    el = await mount(schema);
+  } finally {
+    delete proto['lrInherited'];
+  }
+  expect([...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-path]')].map((node) => node.dataset['path']))
+    .to.deep.equal(['', '/properties/b', '/items/1']);
+  expect(text(el)).to.contain('additionalProperties').and.to.contain('not');
+  expect(text(el)).not.to.contain('lrInherited');
+});
+
+it('stops listing pattern properties and definitions at the render budget', async () => {
+  const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`k${i}`, { type: 'string' }]));
+  for (const schema of [{ patternProperties: many }, { $defs: many }]) {
+    const el = await mount(schema);
+    expect(el.shadowRoot!.querySelectorAll('[part~="node"]').length).to.equal(500);
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.contain('500');
+  }
+});
+
+it('elides nested constraint values once the value budget is spent', async () => {
+  const wide = (width: number) => Array.from({ length: width }, () => Array.from({ length: width }, (_, i) => i));
+  const el = await mount({ default: wide(20), const: Object.fromEntries(wide(20).map((row, i) => [`r${i}`, row])), examples: wide(60) });
+  expect(text(el)).to.contain('…');
+  expect(text(el)).to.contain('examples: [[0, 1');
+});
