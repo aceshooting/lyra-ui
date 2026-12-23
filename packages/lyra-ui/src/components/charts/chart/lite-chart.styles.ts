@@ -88,18 +88,6 @@ export const styles = css`
   [part='canvas-crosshair'][hidden] {
     display: none;
   }
-  /* Override LyraElement's universal box-sizing: inherit on SVG graphics and title nodes so
-     presentation-attribute updates on bars/points do not trigger explicit-inheritance child
-     style recalculations across every mark title. */
-  svg g,
-  svg rect,
-  svg circle,
-  svg path,
-  svg line,
-  svg text,
-  svg title {
-    box-sizing: content-box;
-  }
   [part='category-band'] {
     pointer-events: none;
   }

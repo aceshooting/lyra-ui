@@ -299,6 +299,13 @@ export const styles = css`
     max-block-size: var(--lr-positioner-available-block-size, none);
     overflow: auto;
   }
+  /* Every size token inside the panel (handles, preview, swatches) names the area inside the
+     element's own edge, like the grid-width token above. */
+  [part~="panel"] *,
+  [part~="panel"] ::before,
+  [part~="panel"] ::after {
+    box-sizing: content-box;
+  }
   [part~="panel"][hidden] {
     display: none;
   }

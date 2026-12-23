@@ -73,7 +73,8 @@ export function getNativeModalMountTarget(modal: HTMLDialogElement): HTMLElement
   return contexts.get(modal)?.mountTarget ?? modal;
 }
 
-function modalAncestor(element: Element | null): HTMLDialogElement | null {
+/** The open native modal whose composed content holds `element`, without any geometry read. */
+export function modalAncestor(element: Element | null): HTMLDialogElement | null {
   for (let current = element; current; current = composedParentElement(current)) {
     if (current.localName !== 'dialog') continue;
     try {

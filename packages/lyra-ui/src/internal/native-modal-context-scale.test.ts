@@ -1,5 +1,6 @@
 import { recordScaleMeasurement } from '../../test/scale-budgets.js';
 import { expect, fixture, html } from '@open-wc/testing';
+import { acquireAnnouncementSink } from './announcer.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
 
 /** Counts `elementFromPoint` hit tests on `doc` while `run` executes synchronously. */
@@ -111,5 +112,31 @@ it('bounds discovery without allocating every descendant of a 10000-item shadow 
     root.querySelectorAll = query;
     root.querySelector = firstQuery;
     TreeWalker.prototype.nextNode = next;
+  }
+});
+
+it('joins an existing page region without hit testing, and still finds the modal around a source', async () => {
+  const root = await fixture<HTMLElement>(html`
+    <div><button>Outside</button><dialog><button>Inside</button></dialog></div>
+  `);
+  const dialog = root.querySelector('dialog')!;
+  const outside = root.querySelector('button')!;
+  const first = acquireAnnouncementSink('polite', { source: outside });
+  dialog.showModal();
+  const sinks = [first];
+  try {
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const hitTests = countHitTests(document, () => {
+      sinks.push(acquireAnnouncementSink('polite', { source: outside }));
+    });
+    expect(hitTests).to.equal(0);
+    expect(sinks[1]!.element.parentElement === document.body).to.equal(true);
+    expect(sinks[1]!.announce('Behind the modal'), 'a source behind the modal stays silent').to.equal(false);
+    const inside = acquireAnnouncementSink('polite', { source: dialog.querySelector('button')! });
+    sinks.push(inside);
+    expect(inside.element.parentElement === dialog).to.equal(true);
+  } finally {
+    for (const sink of sinks) sink.release();
+    dialog.close();
   }
 });

@@ -31,6 +31,10 @@ const readonlySnapshotWrappers = new WeakMap<object,
   | { readonly kind: 'set'; readonly backing: ReadonlySet<unknown> }
 >();
 
+/** Entry counts of the frozen records created here whose values are all primitives or functions.
+ * Assigning one again (`el.items = [...el.items, next]`) can keep it instead of copying it. */
+const flatRecordSizes = new WeakMap<object, number>();
+
 /** Keep the last host-owned source when a component writes a normalized public value back through
  * the collection boundary. The write still snapshots and updates the public property; only the
  * unchanged host source remains eligible for the next declarative rebind no-op. */
@@ -370,6 +374,7 @@ function snapshotDataRecord(
         : new budget.realm.Object()
   ) as Record<PropertyKey, unknown>;
   rememberSnapshot(budget, value, output);
+  let flatSize = nullPrototype ? -1 : 0;
   try {
     for (const key in value) {
       if (!consumeSnapshotWork(budget)) return EXHAUSTED_COLLECTION_VALUE;
@@ -402,12 +407,14 @@ function snapshotDataRecord(
         else budget.truncated = true;
         return entry;
       }
+      if (flatSize >= 0) flatSize = typeof entry === 'object' && entry !== null ? -1 : flatSize + 1;
       if (nullPrototype) output[key] = entry;
       else setRealmRecordEntry(output, key, entry, objectPrototype);
     }
   } catch {
     return OMIT_COLLECTION_VALUE;
   }
+  if (flatSize >= 0) flatRecordSizes.set(output, flatSize);
   return Object.freeze(output);
 }
 
@@ -511,6 +518,20 @@ function snapshotCollectionValue(
     if (allowPrefixTruncation && depth === 0)
       recordRootLoss(budget, newest ? 'newest' : 'oldest', sourceLength, walked - dropped);
     return Object.freeze(output);
+  }
+
+  // An owned flat record is already detached and frozen. It still spends its budget, and any policy
+  // or realm that would produce a different copy takes the full path.
+  const flatSize = flatRecordSizes.get(value);
+  if (
+    flatSize !== undefined &&
+    !budget.recordKey && !preserveRecordKeys && !preserveCollectionItemKeys &&
+    flatSize <= budget.remaining && flatSize <= budget.remainingWork &&
+    Object.getPrototypeOf(value) === budget.realm.Object.prototype
+  ) {
+    budget.remaining -= flatSize;
+    budget.remainingWork -= flatSize;
+    return value;
   }
 
   // Plain records dominate this hot path. Classify them before Map/Set brand probes so a normal

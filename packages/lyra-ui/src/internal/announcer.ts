@@ -3,6 +3,7 @@ import {
   getActiveNativeModal,
   getNativeModalMountTarget,
   isInNativeModalContext,
+  modalAncestor,
   SHARED_LIVE_REGION_ATTRIBUTE,
 } from './native-modal-context.js';
 import { finiteDuration } from './numbers.js';
@@ -564,7 +565,12 @@ export function acquireAnnouncementSink(
     const modal = getActiveNativeModal(doc);
     return modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
   };
-  const initialParent = mountParent();
+  // Finding the active modal walks the page and can force a layout. A source outside every open modal
+  // needs only the page-level region: `announce()` still looks for the modal and drops its message.
+  const shared = options.source && !modalAncestor(options.source) ? doc.body : null;
+  const initialParent = shared && sinksByParent.get(shared)?.get(politeness)?.element.parentNode === shared
+    ? shared
+    : mountParent();
   // An empty document has nowhere to mount a region.
   if (!initialParent) return inertSink(politeness);
   let record = sinkRecord(doc, politeness, initialParent);

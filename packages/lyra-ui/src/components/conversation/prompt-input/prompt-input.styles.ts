@@ -45,6 +45,8 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     list-style: none;
+    /* The minimum target size excludes the padding, so the row keeps its full height. */
+    box-sizing: content-box;
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-xs) var(--lr-space-s);
     text-align: start;

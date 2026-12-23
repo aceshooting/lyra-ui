@@ -13,7 +13,9 @@ import { HOST_TOKEN_CSS } from './document-tokens.generated.js';
 //   output derived from them, so an unlayered application override on :root or a wrapper cannot
 //   defeat the preference inside a component. Those arms cost nothing while the preference is off.
 // - The rules below: inherited text defaults, the heading face, the per-element reduced-motion
-//   safety net, [hidden] and box sizing.
+//   safety net, [hidden] and box sizing. Box sizing is a literal value: an explicit `inherit` of a
+//   property that does not inherit takes every element in every shadow tree off the browser's
+//   matched-style cache, and restyles its children on each change.
 //
 // The per-mode token record (tokens.styles.ts, tokens/palette.styles.ts) is not adopted here; it
 // is the human-readable mirror that the palette and contrast tooling read.
@@ -48,6 +50,6 @@ export const hostTokens = css`
   *,
   *::before,
   *::after {
-    box-sizing: inherit;
+    box-sizing: border-box;
   }
 `;
