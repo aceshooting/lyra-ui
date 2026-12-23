@@ -467,7 +467,7 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   command/tool surfaces, lightbox/tour, and responsive/floating/fullscreen panels. Components and
   utility imports must use [one application-owned runtime per document](./imports-and-registration.md#one-runtime-per-document),
   including lazy chunks; equal versions do not make separate package copies coordinate.
-  `[lr-runtime-duplicate]` detects unsupported split-runtime use without merging its state.
+  In development builds, `[lr-runtime-duplicate]` detects unsupported split-runtime use without merging its state.
   All entries in the supported runtime share
   one topmost stack: only the top entry handles Escape, Tab
   trapping, and backdrop dismissal. Content outside the active modal's composed path is inert,

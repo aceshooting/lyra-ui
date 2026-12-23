@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { serveMapWorker } from '../../../lyra-ui/test/map-worker.js';
 import { setReducedMotion } from '../../../lyra-ui/test/wtr-media.js';
 // The grid-format case renders under de-DE; the German catalog supplies the view's own strings there.
 import '@aceshooting/lyra-translations/de.js';
@@ -408,14 +409,10 @@ describe('dashboard overlay rendered qualification', () => {
     await expect(host).to.be.accessible();
   });
 
-  /** CI does not build the optional map engine peer; its single load warning is expected here and nowhere else. */
-  async function withoutMapPeerWarning(run: () => Promise<void>): Promise<void> {
-    const original = console.warn;
-    console.warn = (...args: unknown[]) => { if (!String(args[0]).includes('could not load the optional peer dependency')) original(...args); };
-    try { await run(); } finally { console.warn = original; }
-  }
+  // The engine loads on demand and may start before a case ends. Never restored: a late start must still find its worker.
+  before(serveMapWorker);
 
-  it('renders a generated map with host-owned style and bounded markers', () => withoutMapPeerWarning(async () => {
+  it('renders a generated map with host-owned style and bounded markers', async () => {
     const mapStyle = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dde4ea' } }] };
     const mapStyleDark = { version: 8, sources: {}, layers: [{ id: 'night', type: 'background' }] };
     const catalog = mapCatalog(overlay, { mapStyle, mapStyleDark });
@@ -427,9 +424,9 @@ describe('dashboard overlay rendered qualification', () => {
     expect((Reflect.get(subject, 'markers') as readonly { label: string }[]).map(marker => marker.label)).to.deep.equal(['Berlin', 'Madrid']);
     expect(Reflect.get(subject, 'label')).to.equal('Regional offices');
     await expect(host).to.be.accessible();
-  }));
+  });
 
-  it('colours host-declared regions from generated choropleth values', () => withoutMapPeerWarning(async () => {
+  it('colours host-declared regions from generated choropleth values', async () => {
     const mapStyle = { version: 8, sources: {}, layers: [] };
     const square = (code: string, x: number) => ({ type: 'Feature' as const, properties: { code }, geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 4, 0], [x + 4, 4], [x, 4], [x, 0]]] } });
     const catalog = mapCatalog(overlay, { mapStyle, regions: { geojson: { type: 'FeatureCollection', features: [square('west', 0), square('east', 5)] }, idProperty: 'code' } });
@@ -439,5 +436,5 @@ describe('dashboard overlay rendered qualification', () => {
     expect(layer.geojson.features.map(feature => feature.properties[layer.field])).to.deep.equal([12, 30]);
     expect(Reflect.get(subject, 'choroplethLegend')).to.equal(true);
     await expect(host).to.be.accessible();
-  }));
+  });
 });

@@ -87,7 +87,7 @@ const sourcePoint = (text, offset) => {
   return { line, column: offset - (before.lastIndexOf('\n') + 1) };
 };
 function tokenInitializer(source) {
-  const matches = [...source.matchAll(/\bruntimeToken\s*=\s*Symbol\s*\(\s*\)/gu)];
+  const matches = [...source.matchAll(/\bruntimeToken\s*\?\?=\s*Symbol\s*\(\s*\)/gu)];
   assert.equal(matches.length, 1, 'The verified diagnostic source needs one recognized runtime token initializer');
   return {
     identifier: sourcePoint(source, matches[0].index),
@@ -127,7 +127,7 @@ export function runtimeDiagnosticCarriers({ url, file, code, map, mapFile, verif
   }
   const mapping = new SourceMap({ ...map, sourceRoot: '', sources: resolvedSources });
   const carriers = [], seen = new Set();
-  for (const match of code.matchAll(/^(?:var|let|const) ([A-Za-z_$][\w$]*) = Symbol\(\);$/gmu)) {
+  for (const match of code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*) \?\?= Symbol\(\)/gu)) {
     const identifier = sourcePoint(code, match.index + match[0].indexOf(match[1]));
     const symbol = sourcePoint(code, match.index + match[0].indexOf('Symbol'));
     const left = mapping.findEntry(identifier.line, identifier.column);
@@ -241,8 +241,8 @@ export function classifyConsole(messages, { development = false } = {}) {
 export function assertConsoleContract(messages, { mode, development = false, active = true, topology = mode === 'raw' ? 'split' : 'single' }) {
   const { diagnostics, unexpected } = classifyConsole(messages, { development });
   assert.deepEqual(unexpected, [], 'Unexpected browser warnings or errors');
-  assert.equal(diagnostics.length, active && topology === 'split' ? 1 : 0,
-    'Unsupported split-runtime use must emit one observable diagnostic; passive imports and canonical use stay silent');
+  assert.equal(diagnostics.length, development && active && topology === 'split' ? 1 : 0,
+    'Unsupported split-runtime use must emit one observable diagnostic in development; production, passive imports and canonical use stay silent');
   if (diagnostics.length) {
     assert.match(diagnostics[0], /application|public imports/u, 'The diagnostic must explain the supported repair');
     assert.match(diagnostics[0], /version/u, 'The diagnostic must distinguish runtime identity from version equality');

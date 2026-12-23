@@ -89,13 +89,16 @@ test('runtime identity and bundled provenance must each prove the selected mode'
 });
 
 test('the raw baseline fails specifically when the observable duplicate diagnostic is missing', () => {
-  assert.throws(() => assertConsoleContract([], { mode: 'raw' }), /one observable diagnostic/u);
-  assertConsoleContract([diagnostic], { mode: 'raw' });
-  assert.throws(() => assertConsoleContract([diagnostic, diagnostic], { mode: 'raw' }), /one observable diagnostic/u);
-  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'app' }));
-  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw', active: false }));
-  assertConsoleContract([], { mode: 'raw', active: false });
-  assertConsoleContract([], { mode: 'shared' });
+  assert.throws(() => assertConsoleContract([], { mode: 'raw', development: true }), /one observable diagnostic/u);
+  assertConsoleContract([diagnostic], { mode: 'raw', development: true });
+  assert.throws(() => assertConsoleContract([diagnostic, diagnostic], { mode: 'raw', development: true }), /one observable diagnostic/u);
+  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'app', development: true }));
+  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw', development: true, active: false }));
+  assertConsoleContract([], { mode: 'raw', development: true, active: false });
+  assertConsoleContract([], { mode: 'shared', development: true });
+  // Production builds compile the diagnostic away, so a split runtime there must stay silent.
+  assertConsoleContract([], { mode: 'raw' });
+  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw' }), /one observable diagnostic/u);
   assertConsoleContract([], { mode: 'raw', development: true, topology: 'single' });
   assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw', development: true, topology: 'single' }));
 });
@@ -106,10 +109,10 @@ test('strict console classification does not hide unrelated warnings or logger b
   assert.throws(() => assertConsoleContract([dev], { mode: 'app' }), /Unexpected browser/u);
   const other = { type: 'warning', text: 'Multiple versions of another dependency are loaded.' };
   assert.deepEqual(classifyConsole([diagnostic, other]), { diagnostics: [diagnostic.text], unexpected: [other] });
-  assert.throws(() => assertConsoleContract([diagnostic, { type: 'error', text: 'Failed module import' }], { mode: 'raw' }), /Unexpected browser/u);
+  assert.throws(() => assertConsoleContract([diagnostic, { type: 'error', text: 'Failed module import' }], { mode: 'raw', development: true }), /Unexpected browser/u);
   // A swallowed logger exception is not an uncaught error. The warning still needs an observable record.
-  assertConsoleContract([diagnostic], { mode: 'raw' });
-  assert.throws(() => assertConsoleContract([{ type: 'warning', text: '[lr-runtime-duplicate] Duplicate.' }], { mode: 'raw' }), /supported repair/u);
+  assertConsoleContract([diagnostic], { mode: 'raw', development: true });
+  assert.throws(() => assertConsoleContract([{ type: 'warning', text: '[lr-runtime-duplicate] Duplicate.' }], { mode: 'raw', development: true }), /supported repair/u);
 });
 
 async function archiveFixture(t) {
@@ -250,7 +253,7 @@ test('default optimizer utility identity cannot hide two proven runtime carriers
 });
 
 const tokenSource = (root = '/fixture/a') => {
-  const content = 'const runtimeToken=Symbol();';
+  const content = 'token=runtimeToken??=Symbol();';
   const sha256 = createHash('sha256').update(content).digest('hex');
   return { file: `${root}/dist/internal/runtime-diagnostics.js`, packageRoot: root, content, sha256, packedSha256: sha256 };
 };
@@ -260,7 +263,7 @@ const base64Vlq = value => {
   return output;
 };
 const mappedToken = (source = tokenSource(), { url = 'http://fixture/chunk.js?v=one', name = 'token', offset = 0, sourceColumn = source.content.indexOf('runtimeToken'), previousColumn = 0 } = {}) => {
-  const line = `var ${name} = Symbol();`, symbol = line.indexOf('Symbol');
+  const line = `t = ${name} ??= Symbol();`, symbol = line.indexOf('Symbol');
   const originalSymbol = source.content.indexOf('Symbol');
   const mapping = [[4, 0, 0, sourceColumn - previousColumn], [symbol - 4, 0, 0, originalSymbol - sourceColumn]]
     .map(fields => fields.map(base64Vlq).join('')).join(',');
@@ -276,7 +279,7 @@ test('runtime carriers require exact mapped token initializer ownership, not sou
   assert.equal(carriers[0].sourceSha256, source.sha256);
   assert.equal(carriers[0].generatedColumn, 4);
   assert.throws(() => runtimeDiagnosticCarriers({ ...input, map: { ...input.map, mappings: '' } }), /unambiguous executable/u);
-  assert.throws(() => runtimeDiagnosticCarriers({ ...input, code: 'var token=Symbol();' }), /unambiguous executable/u);
+  assert.throws(() => runtimeDiagnosticCarriers({ ...input, code: 't = token = Symbol();' }), /unambiguous executable/u);
   assert.throws(() => runtimeDiagnosticCarriers({ ...input, map: { ...input.map, sourcesContent: ['changed'] } }), /match the archive/u);
   assert.throws(() => runtimeDiagnosticCarriers(mappedToken(source, { sourceColumn: 0 })), /verified source span/u);
   const late = mappedToken(source, { offset: 1 });
@@ -310,8 +313,8 @@ test('canonical ownership and diagnostic expectations cannot be selected by a wa
   }), /exactly one actual UI root/u);
   assert.throws(() => assertRuntimeIdentity(true, 'raw', 'development', { carriers: [] }), /affirmative executable/u);
   assert.throws(() => assertRuntimeIdentity(false, 'raw', 'development', { carriers: one, actualRoots: ['/fixture/a'] }), /affirmative split-runtime/u);
-  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw', topology: 'single' }));
-  assert.throws(() => assertConsoleContract([], { mode: 'raw', topology: 'split' }));
+  assert.throws(() => assertConsoleContract([diagnostic], { mode: 'raw', development: true, topology: 'single' }));
+  assert.throws(() => assertConsoleContract([], { mode: 'raw', development: true, topology: 'split' }));
 });
 
 test('failure graph capture preserves the primary behavioral failure', async () => {

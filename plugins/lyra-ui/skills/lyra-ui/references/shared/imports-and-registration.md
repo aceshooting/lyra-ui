@@ -243,8 +243,9 @@ without bundling a separate copy. Verify actually served development dependencie
 module graphs, including lazy imports: development optimization can collapse copies that remain
 split in production. Alias the whole package, never an internal owner or diagnostic module.
 
-Active use of a second instrumented runtime emits one `[lr-runtime-duplicate]` warning per
-document, including when versions match. It detects an unsupported split runtime; it does not
+In development builds, active use of a second instrumented runtime emits one
+`[lr-runtime-duplicate]` warning per document, including when versions match; production builds
+omit this warning and the one below. It detects an unsupported split runtime; it does not
 merge or repair overlay state. Passive imports and SSR do not claim a document. If the document's
 diagnostic marker cannot be used, `[lr-runtime-diagnostic-unavailable]` is bounded to once per
 runtime per document; components continue to operate. A throwing console logger does not abort
