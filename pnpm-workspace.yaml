@@ -237,8 +237,8 @@ minimumReleaseAgeExclude:
   - '@stryker-mutator/instrumenter@10.2.0'
   - '@stryker-mutator/tap-runner@10.2.0'
   - '@stryker-mutator/util@10.2.0'
-  - '@ai-sdk/gateway@4.0.179'
-  - '@ai-sdk/provider-utils@5.0.98'
+  - '@ai-sdk/gateway@4.0.180'
+  - '@ai-sdk/provider-utils@5.0.99'
   - '@oxlint/binding-android-arm-eabi@1.99.0'
   - '@oxlint/binding-android-arm64@1.99.0'
   - '@oxlint/binding-darwin-arm64@1.99.0'
@@ -258,7 +258,7 @@ minimumReleaseAgeExclude:
   - '@oxlint/binding-win32-arm64-msvc@1.99.0'
   - '@oxlint/binding-win32-ia32-msvc@1.99.0'
   - '@oxlint/binding-win32-x64-msvc@1.99.0'
-  - ai@7.1.18
+  - ai@7.1.20
   - oxlint@1.99.0
   - dependency-cruiser@18.9.1
   - d3-drag@3.0.1
