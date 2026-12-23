@@ -185,7 +185,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-intersection-observer"></a>`lr-intersection-observer` | utility | `import '@aceshooting/lyra-ui/components/lr-intersection-observer.js';` | none | none | none | 34.2 KiB |
 | <a id="lr-json-schema-viewer"></a>`lr-json-schema-viewer` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-json-schema-viewer.js';` | none | `lr-badge`, `lr-empty` | none | 60.9 KiB |
 | <a id="lr-json-viewer"></a>`lr-json-viewer` | utility | `import '@aceshooting/lyra-ui/components/lr-json-viewer.js';` | none | `lr-virtual-list` | none | 88.3 KiB |
-| <a id="lr-kanban"></a>`lr-kanban` | data | `import '@aceshooting/lyra-ui/components/lr-kanban.js';` | none | none | none | 47.7 KiB |
+| <a id="lr-kanban"></a>`lr-kanban` | data | `import '@aceshooting/lyra-ui/components/lr-kanban.js';` | none | none | none | 47.9 KiB |
 | <a id="lr-kbd"></a>`lr-kbd` | overlays | `import '@aceshooting/lyra-ui/components/lr-kbd.js';` | none | none | none | 30.7 KiB |
 | <a id="lr-key-value-input"></a>`lr-key-value-input` | forms | `import '@aceshooting/lyra-ui/components/lr-key-value-input.js';` | none | none | none | 65.7 KiB |
 | <a id="lr-knowledge-base"></a>`lr-knowledge-base` | retrieval | `import '@aceshooting/lyra-ui/components/lr-knowledge-base.js';` | none | `lr-badge`, `lr-button`, `lr-dropdown`, `lr-menu`, `lr-menu-item`, `lr-stat`, `lr-table` | `lr-empty`, `lr-number-input`, `lr-pagination`, `lr-skeleton`, `lr-spinner` | 205.8 KiB |

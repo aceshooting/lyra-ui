@@ -493,7 +493,7 @@
         "projections": 0
       },
       "1000000 allocated records End source navigation": {
-        "keyReads": 516,
+        "keyReads": 440,
         "mountedRows": 16,
         "reads": 31
       },
@@ -1550,7 +1550,7 @@
     },
     "lr-tree": {
       "1000000 allocated records End source navigation": {
-        "keyReads": 552,
+        "keyReads": 440,
         "mountedRows": 16,
         "reads": 31
       },

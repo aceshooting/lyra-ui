@@ -62,9 +62,8 @@ describe('lr-kanban edge cases', () => {
 
     // Resizing the windowed cell max block size updates cell height and recomputes the viewport window.
     el.style.setProperty('--lr-kanban-cell-max-block-size', '420px');
-    await twoFrames();
+    await waitUntil(() => list.querySelectorAll('[data-card-id]').length > 4, 'window expanded after cell resize');
     await el.updateComplete;
-    expect(list.querySelectorAll('[data-card-id]').length).to.be.greaterThan(4);
 
     // Changing only inline size keeps cell height unchanged; a 2px block-size nudge keeps the same window slice;
     // hiding the board reports 0 block-size without crashing.

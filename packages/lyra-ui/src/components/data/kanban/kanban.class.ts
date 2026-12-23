@@ -14,6 +14,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
@@ -257,6 +258,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private observedCells = new Set<HTMLElement>();
   private observedStrideCard?: HTMLElement;
   private cellResizeObserver?: ResizeObserver;
+  private readonly cellResizeFrame = new OwnedFrame(this);
   private stride = 0;
 
   /** The admitted board, rebuilt only when a collection reference changes. */
@@ -299,6 +301,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     // A gesture never survives a disconnect; reconnecting starts from the committed board.
     this.grab = null;
     this.pendingFocusId = null;
+    this.cellResizeFrame.cancel();
     this.cellResizeObserver?.disconnect();
     this.cellResizeObserver = undefined;
     this.observedCells.clear();
@@ -887,7 +890,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
         const rendered = this.renderedWindows.get(key);
         if (!rendered || rendered.start !== next.start || rendered.end !== next.end) changed = true;
       }
-      if (changed && this.isConnected) this.requestUpdate();
+      if (changed && this.isConnected) {
+        this.cellResizeFrame.schedule(() => this.requestUpdate());
+      }
     });
     return this.cellResizeObserver;
   }

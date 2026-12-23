@@ -36601,7 +36601,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 556,
+              "line": 559,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

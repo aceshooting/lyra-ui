@@ -9,3 +9,4 @@
 - `lr-image-viewer` schedules TIFF loading after `updated()` so an unfetchable relative `.tif` URL never triggers a synchronous reactive state write during update.
 - `lr-rich-text-editor` preserves the caret inside the active table cell after table insertion, row/column edits, and header toggles, and keeps selection inside the list after task/bullet/ordered list conversions.
 - `lr-map` marks feature-state routing unavailable when route configuration fails so the localized feature-state error notice is preserved until a valid configuration restores it.
+- `lr-kanban` defers ResizeObserver-driven windowed cell updates to the next animation frame so resizing windowed columns never triggers a synchronous `ResizeObserver` loop error.
