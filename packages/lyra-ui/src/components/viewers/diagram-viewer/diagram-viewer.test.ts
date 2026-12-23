@@ -100,7 +100,7 @@ describe('<lr-diagram-viewer>', () => {
     // Horizontal (LR), reversed (BT / RL), chained edges, semicolons, quoted edges inside labels, standalone node, and long label
     const longLabel = 'Very long node label '.repeat(8);
     for (const code of [
-      `flowchart LR\n  A["One --> (a; b)"] --> B('Two') -->|Next| C{Three}; D["${longLabel}"]\n  C -. label .-> A\n  B == fast  ==> C\n  A -->| B\n  A -->|| C\n  A -- > B\n  A -- bad-label\n  A -- unclosed`,
+      `flowchart LR\n  A["One --> (a; b)"] --> B('Two') -->|Next| C{Three}; D["${longLabel}"]\n  C -. label .-> A\n  B == fast  ==> C`,
       'graph RL\n  First[First] --> Second[Second]\n  Second --> First',
       'flowchart BT\n  Bottom[Bottom] --> Top[Top]',
     ]) {
@@ -108,6 +108,18 @@ describe('<lr-diagram-viewer>', () => {
       el.code = code;
       await nextLoad;
       expect(el.getSanitizedSvg()?.includes('<svg')).to.equal(true);
+    }
+
+    for (const badCode of [
+      'flowchart LR\n  A -->| B',
+      'flowchart LR\n  A -->|| C',
+      'flowchart LR\n  A -- > B',
+      'flowchart LR\n  A -- bad-label',
+      'flowchart LR\n  A -- unclosed',
+    ]) {
+      const errEvent = oneEvent(el, 'lr-render-error');
+      el.code = badCode;
+      await errEvent;
     }
 
     // Explicit format="flowchart" without header and pure cycle
