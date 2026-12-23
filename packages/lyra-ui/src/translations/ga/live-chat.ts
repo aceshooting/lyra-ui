@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Comhrá faoin deais',
   liveConversation: 'Comhrá',
-  liveCanvas: 'Limistéar taispeána sonraí',
+  liveCanvas: 'Deais bheo',
   liveCanvasEmpty: 'Cuir ceist agus beidh an deais le feiceáil anseo.',
   liveCanvasToolsEmpty: 'Rith uirlis agus beidh an toradh le feiceáil anseo.',
   liveComposerPlaceholder: 'Iarr deais…',

@@ -80,6 +80,13 @@ describe('zip-resource-guard XML encoding and archive boundary checks', () => {
       ['UTF-32BE with BOM', encodeUtf32(xml, true, true)],
       ['BOM-less UTF-32LE', encodeUtf32(xml, false, false)],
       ['BOM-less UTF-32BE', encodeUtf32(xml, true, false)],
+      ['UTF-16LE BOM followed by U+0100 (zero low byte) then tag', encodeUtf16('\u0100' + xml, false, true)],
+      ['BOM-less UTF-16LE single leading space before tag', encodeUtf16(' ' + xml, false, false)],
+      ['UTF-32LE BOM with leading whitespace before tag', encodeUtf32('  ' + xml, false, true)],
+      ['UTF-32BE BOM with leading whitespace before tag', encodeUtf32('  ' + xml, true, true)],
+      ['BOM-less UTF-32LE with leading whitespace', encodeUtf32(' \n' + xml, false, false)],
+      ['BOM-less UTF-32BE with leading whitespace', encodeUtf32(' \t' + xml, true, false)],
+      ['Truncated 2-byte UTF-16LE tag open', new Uint8Array([0x3c, 0x00])],
     ];
 
     for (const [label, payload] of cases) {
@@ -99,6 +106,36 @@ describe('zip-resource-guard XML encoding and archive boundary checks', () => {
           }
           inspector.close();
         }, `${label} (chunkSize=${chunkSize})`).to.throw(LyraResourceLimitError);
+      }
+    }
+
+    // Non-XML payloads with leading whitespace/BOM/NUL patterns settle cleanly to done without throwing.
+    const benignCases: Array<[string, Uint8Array]> = [
+      ['UTF-16LE BOM + U+0100 plain text', encodeUtf16('\u0100plain', false, true)],
+      ['BOM-less UTF-16LE single space + plain text', encodeUtf16(' A', false, false)],
+      ['BOM-less UTF-16LE leading spaces + plain text', encodeUtf16('  plain', false, false)],
+      ['BOM-less UTF-16BE leading spaces + plain text', encodeUtf16('  plain', true, false)],
+      ['BOM-less UTF-32LE leading spaces + plain text', encodeUtf32('  plain', false, false)],
+      ['BOM-less UTF-32BE leading spaces + plain text', encodeUtf32('  plain', true, false)],
+      ['Two leading NULs followed by non-UTF32 bytes', new Uint8Array([0x00, 0x00, 0x01, 0x02, 0x03])],
+    ];
+    for (const [label, payload] of benignCases) {
+      for (const chunkSize of [payload.length, 1]) {
+        const factory = createXmlComplexityInspectorFactory({
+          includeEntry: () => true,
+          maxNodes: 20,
+        });
+        const inspector = factory({
+          name: 'ppt/slides/slide1.xml',
+          compressedBytes: payload.length,
+          uncompressedBytes: payload.length,
+        })!;
+        expect(() => {
+          for (let offset = 0; offset < payload.length; offset += chunkSize) {
+            inspector.write(payload.subarray(offset, offset + chunkSize));
+          }
+          inspector.close();
+        }, `${label} (chunkSize=${chunkSize})`).to.not.throw();
       }
     }
   });
@@ -203,5 +240,63 @@ describe('zip-resource-guard XML encoding and archive boundary checks', () => {
       maxEntryBytes: 10,
       verifiedEntries: forgedEntries,
     }));
+  });
+
+  it('enforces maxEntryBytes on DEFLATE entries, rejects corrupt DEFLATE payloads, and cleans up when aborted before inflation starts', async () => {
+    const zip = new JSZip();
+    zip.file('doc.xml', 'a'.repeat(500));
+    const deflated = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    const view = new DataView(deflated);
+    const nameLen = view.getUint16(26, true);
+    const extraLen = view.getUint16(28, true);
+    const compBytes = view.getUint32(18, true);
+    const crc = view.getUint32(14, true);
+    const dataOffset = 30 + nameLen + extraLen;
+
+    // Forged small uncompressedBytes in verifiedEntries still hits maxEntryBytes during inflation.
+    const forgedDeflate: VerifiedZipEntry[] = [{
+      name: 'doc.xml',
+      compressedBytes: compBytes,
+      uncompressedBytes: 10,
+      compression: 8,
+      crc,
+      localOffset: 0,
+      dataOffset,
+    }];
+    await expectResourceLimit(() => assertZipArchiveWithinLimits(deflated, {
+      description: 'DOCX',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+      maxEntryBytes: 50,
+      verifiedEntries: forgedDeflate,
+    }));
+
+    // Corrupt DEFLATE bytes throw LyraResourceLimitError.
+    const corrupted = deflated.slice(0);
+    new Uint8Array(corrupted, dataOffset, compBytes).fill(0xff);
+    await expectResourceLimit(() => assertZipArchiveWithinLimits(corrupted, {
+      description: 'DOCX',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+    }));
+
+    // Aborting inside createInspector right before measureDeflateOutput acquires a reader aborts cleanly.
+    const controller = new AbortController();
+    let caught: unknown;
+    try {
+      await assertZipArchiveWithinLimits(deflated, {
+        description: 'DOCX',
+        maxEntries: 10,
+        maxUncompressedBytes: 10_000,
+        signal: controller.signal,
+        createInspector: () => {
+          controller.abort();
+          return undefined;
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect((caught as DOMException | undefined)?.name).to.equal('AbortError');
   });
 });

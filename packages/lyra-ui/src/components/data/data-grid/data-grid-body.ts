@@ -2,7 +2,7 @@ import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { css, html, isServer, noChange, nothing, type TemplateResult } from 'lit';
 import { Directive, directive, type ChildPart } from 'lit/directive.js';
 import { live } from 'lit/directives/live.js';
-import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -31,16 +31,8 @@ import type { DataGridSelectionAccess } from './data-grid-io.js';
 import type { DataGridCells } from './data-grid-cells.js';
 import type { GroupRowPoolPosition, GroupRowUtils, renderGroupRow as renderGroupRowFn } from './data-grid-grouping.js';
 import type { adoptErrorStateStyles as adoptErrorStateStylesFn, renderErrorRow as renderErrorRowFn } from './data-grid-error-state.js';
-import type { PagerUtils, renderPager as renderPagerFn } from './data-grid-pager.js';
+import { renderPager } from './data-grid-pager.js';
 import { DataGridFastPool } from './data-grid-fast-pool.js';
-
-const PAGER_UTILS: PagerUtils = Object.freeze({
-  html,
-  booleanProperty,
-  stopChildEvent,
-  chevronIcon,
-  getNumberFormat,
-});
 
 const GROUP_ROW_UTILS: GroupRowUtils = Object.freeze({
   html,
@@ -144,23 +136,19 @@ export class DataGridBody<Row> {
   #renderErrorRowImpl?: typeof renderErrorRowFn;
   #adoptErrorStylesImpl?: typeof adoptErrorStateStylesFn;
   pendingErrorLoad?: Promise<void>;
-  #renderPagerImpl?: typeof renderPagerFn;
-  pendingPagerLoad?: Promise<void>;
   #fastPool?: DataGridFastPool<Row>;
   #usingFastPool = false;
 
-  /** Lazily loads grouping, error-row, or pager chunks when their features are active. */
+  /** Lazily loads grouping or error-row chunks when their features are active. */
   ensureChunks(): void {
     this.ensureGrouping();
     this.ensureErrorState();
-    this.ensurePager();
   }
 
   get pendingLoads(): readonly Promise<void>[] {
     const loads: Promise<void>[] = [];
     if (this.pendingGroupingLoad) loads.push(this.pendingGroupingLoad);
     if (this.pendingErrorLoad) loads.push(this.pendingErrorLoad);
-    if (this.pendingPagerLoad) loads.push(this.pendingPagerLoad);
     return loads;
   }
 
@@ -168,23 +156,6 @@ export class DataGridBody<Row> {
     if (this.host.error && this.#adoptErrorStylesImpl) {
       this.#adoptErrorStylesImpl(css, this.host);
     }
-  }
-
-  /** Lazily loads the pager template and page-size options only when `paginate` is enabled. */
-  ensurePager(): void {
-    if (!this.host.paginate || this.#renderPagerImpl || this.pendingPagerLoad || !this.host.isConnected) return;
-    const load: Promise<void> = import('./data-grid-pager.js')
-      .then(
-        ({ renderPager }) => {
-          this.#renderPagerImpl = renderPager;
-          if (this.host.isConnected && this.host.paginate) this.services.requestRender();
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        if (this.pendingPagerLoad === load) this.pendingPagerLoad = undefined;
-      });
-    this.pendingPagerLoad = load;
   }
 
   /** Lazily loads the error-row renderer only when `error` is set. */
@@ -822,11 +793,6 @@ export class DataGridBody<Row> {
   };
 
   renderPager(): TemplateResult | typeof nothing {
-    if (!this.host.paginate) return nothing;
-    if (!this.#renderPagerImpl) {
-      this.ensurePager();
-      return nothing;
-    }
-    return this.#renderPagerImpl(PAGER_UTILS, this);
+    return this.host.paginate ? renderPager(this) : nothing;
   }
 }

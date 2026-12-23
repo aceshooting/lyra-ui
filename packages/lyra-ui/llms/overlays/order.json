@@ -22,5 +22,6 @@
   "exported-typescript-contracts",
   "lr-help",
   "lr-notification-list",
-  "lr-action-bar"
+  "lr-action-bar",
+  "lr-sheet"
 ]

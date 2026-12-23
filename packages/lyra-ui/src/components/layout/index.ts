@@ -50,5 +50,6 @@ export * from '../lr-tab-panel.js';
 export * from '../lr-tab.js';
 export * from '../lr-virtual-list.js';
 export * from '../lr-widget.js';
+export * from '../lr-masonry.js';
 export * from '../lr-menubar.js';
 export * from '../lr-menubar-item.js';

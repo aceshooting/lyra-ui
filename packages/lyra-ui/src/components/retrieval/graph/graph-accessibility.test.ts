@@ -440,12 +440,16 @@ describe('coverage: private-helper direct branches', () => {
   });
 
   it('tweenCamera resolves false without animating when d3/zoomedEl/zoomBehavior are unavailable', async () => {
-    // Public callers precheck d3. Exercise the tween's own guard on an unconnected graph.
-    const el = asTestGraph(document.createElement('lr-graph'));
-    const resolved = await (
-      el as unknown as { viewport: { tweenCamera: (fn: () => unknown) => Promise<boolean> }; }
-    ).viewport.tweenCamera(() => ({ k: 1, x: 0, y: 0 }));
-    expect(resolved).to.be.false;
+    // Public callers precheck d3. Exercise the tween's own guard on a loaded graph without it.
+    const el = asTestGraph(await fixture(html`<lr-graph .nodes=${[{ id: 'a' }]}></lr-graph>`));
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="node"]') !== null, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const { viewport } = el as unknown as {
+      viewport: { d3?: unknown; tweenCamera: (fn: () => unknown) => Promise<boolean> };
+    };
+    viewport.d3 = undefined;
+    expect(await viewport.tweenCamera(() => ({ k: 1, x: 0, y: 0 }))).to.be.false;
   });
 
   it('linkKey/linkAccessibleText/onLinkClick fall back to String(source/target) for a raw (unresolved) id pair', async () => {

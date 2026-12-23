@@ -373,31 +373,26 @@ it('falls back to the search label when the placeholder is blank', async () => {
   expect(searchInput.placeholder, 'blank property').to.equal('Rechercher des emojis');
 });
 
-it('does not reacquire external-description observers from a queued update after disconnect', async () => {
-  const Original = window.MutationObserver;
-  const active = new Map<MutationObserver, Node>();
-  window.MutationObserver = class extends Original {
-    override observe(target: Node, options?: MutationObserverInit) {
-      super.observe(target, options);
-      if (options?.attributeFilter?.length === 1 && options.attributeFilter[0] === 'aria-describedby') active.set(this, target);
-    }
-    override disconnect() { super.disconnect(); active.delete(this); }
-  };
-  try {
-    const el = await fixture<LyraEmojiPicker>(html`<lr-emoji-picker aria-describedby="outside-guidance"></lr-emoji-picker>`);
-    const count = () => [...active.values()].filter((target) => target === el).length;
-    expect(count()).to.equal(1);
-    el.hint = 'Queued render';
-    el.remove();
-    expect(count()).to.equal(0);
-    await el.updateComplete;
-    expect(count()).to.equal(0);
-    document.body.append(el);
-    await el.updateComplete;
-    expect(count()).to.equal(1);
-    el.remove();
-    expect(count()).to.equal(0);
-  } finally { window.MutationObserver = Original; }
+it('does not reacquire external descriptions from a queued update after disconnect', async () => {
+  if (!('ariaDescribedByElements' in Element.prototype)) return;
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <span id="outside-guidance">First</span><span id="other-guidance">Second</span>
+    <lr-emoji-picker aria-describedby="outside-guidance"></lr-emoji-picker>
+  </div>`);
+  const el = wrapper.querySelector('lr-emoji-picker') as LyraEmojiPicker;
+  const first = wrapper.querySelector('#outside-guidance')!;
+  const second = wrapper.querySelector('#other-guidance')!;
+  const describes = (source: Element) => [...el.shadowRoot!.querySelectorAll('*')]
+    .some((node) => node.ariaDescribedByElements?.includes(source));
+  await waitUntil(() => describes(first), 'the authored description is projected');
+  el.hint = 'Queued render';
+  el.remove();
+  await el.updateComplete;
+  el.setAttribute('aria-describedby', 'other-guidance');
+  await el.updateComplete;
+  expect(describes(first) || describes(second)).to.equal(false);
+  wrapper.append(el);
+  await waitUntil(() => describes(second), 'the reconnected picker follows its description');
 });
 
 for (const count of [150, 300]) {

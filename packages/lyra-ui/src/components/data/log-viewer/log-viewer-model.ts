@@ -88,6 +88,7 @@ export interface CompiledLogMatcher {
   readonly regex: boolean;
   readonly regexError: boolean;
   readonly pattern: RegExp | null;
+  readonly testPattern: RegExp | null;
   readonly literalLower: string;
   readonly active: boolean;
 }
@@ -191,7 +192,7 @@ export function normalizeLogLevels(raw: unknown): readonly LyraLogLevel[] {
 }
 
 function hasOwnEnumerableDataProperty(record: object): boolean {
-  for (const key of Object.keys(record)) {
+  for (const key in record) {
     const desc = getOwnDataDescriptor(record, key);
     if (desc !== MISSING_OWN_DATA_DESCRIPTOR && desc !== UNSAFE_OWN_DATA_DESCRIPTOR && desc.enumerable) {
       return true;
@@ -445,6 +446,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       regex: useRegex,
       regexError: false,
       pattern: null,
+      testPattern: null,
       literalLower: '',
       active: false,
     });
@@ -456,6 +458,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       regex: false,
       regexError: false,
       pattern: null,
+      testPattern: null,
       literalLower,
       active: true,
     });
@@ -466,17 +469,20 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       regex: true,
       regexError: true,
       pattern: null,
+      testPattern: null,
       literalLower,
       active: true,
     });
   }
   try {
     const pattern = new RegExp(search, 'gi');
+    const testPattern = new RegExp(search, 'i');
     return Object.freeze({
       query: search,
       regex: true,
       regexError: false,
       pattern,
+      testPattern,
       literalLower,
       active: true,
     });
@@ -486,6 +492,7 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
       regex: true,
       regexError: true,
       pattern: null,
+      testPattern: null,
       literalLower,
       active: true,
     });
@@ -526,14 +533,35 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
   return ranges;
 }
 
+interface RecordDerivedCache {
+  messageLower?: string;
+  sourceLower?: string;
+  formattedLocale?: string;
+  formattedTimestamp?: string;
+}
+
+const recordDerivedCache = new WeakMap<NormalizedLogRecord, RecordDerivedCache>();
+
+function getDerivedCache(record: NormalizedLogRecord): RecordDerivedCache {
+  let cache = recordDerivedCache.get(record);
+  if (!cache) {
+    cache = {};
+    recordDerivedCache.set(record, cache);
+  }
+  return cache;
+}
+
+function boundedSearchSlice(text: string): string {
+  return text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
+}
+
 /** Whether `text` matches `matcher`. */
 export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boolean {
   if (!matcher.active) return true;
   if (!text) return false;
-  const bounded = text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
-  if (matcher.pattern) {
-    matcher.pattern.lastIndex = 0;
-    return matcher.pattern.test(bounded);
+  const bounded = boundedSearchSlice(text);
+  if (matcher.testPattern) {
+    return matcher.testPattern.test(bounded);
   }
   return bounded.toLowerCase().includes(matcher.literalLower);
 }
@@ -546,23 +574,52 @@ export function matchesLogRecord(
 ): boolean {
   if (activeLevels.size > 0 && !activeLevels.has(record.level)) return false;
   if (!matcher.active) return true;
-  return (
-    textMatchesQuery(record.message, matcher) ||
-    (record.source !== undefined && textMatchesQuery(record.source, matcher))
-  );
+  if (matcher.testPattern) {
+    const regex = matcher.testPattern;
+    if (record.message && regex.test(boundedSearchSlice(record.message))) return true;
+    return record.source !== undefined && regex.test(boundedSearchSlice(record.source));
+  }
+  const needle = matcher.literalLower;
+  const cache = getDerivedCache(record);
+  if (record.message) {
+    const messageLower = (cache.messageLower ??= boundedSearchSlice(record.message).toLowerCase());
+    if (messageLower.includes(needle)) return true;
+  }
+  if (record.source !== undefined) {
+    const sourceLower = (cache.sourceLower ??= boundedSearchSlice(record.source).toLowerCase());
+    return sourceLower.includes(needle);
+  }
+  return false;
+}
+
+const LOG_TIMESTAMP_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  fractionalSecondDigits: 3,
+  hour12: false,
+});
+
+/** Resolves the shared memoized log timestamp formatter for `locale`. */
+export function getLogTimestampFormatter(locale: string): Intl.DateTimeFormat {
+  return getDateTimeFormat(locale, LOG_TIMESTAMP_FORMAT_OPTIONS);
 }
 
 /** Formats a log entry's timestamp using the shared memoized Intl formatter cache. */
-export function formatLogTimestamp(record: NormalizedLogRecord, locale: string): string {
+export function formatLogTimestamp(
+  record: NormalizedLogRecord,
+  locale: string,
+  formatter?: Intl.DateTimeFormat,
+): string {
   if (record.timestampMs !== undefined) {
-    const formatter = getDateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      fractionalSecondDigits: 3,
-      hour12: false,
-    });
-    return formatter.format(record.timestampMs);
+    const cache = getDerivedCache(record);
+    if (cache.formattedLocale === locale && cache.formattedTimestamp !== undefined) {
+      return cache.formattedTimestamp;
+    }
+    const formatted = (formatter ?? getLogTimestampFormatter(locale)).format(record.timestampMs);
+    cache.formattedLocale = locale;
+    cache.formattedTimestamp = formatted;
+    return formatted;
   }
   return record.rawTimestamp ?? '';
 }

@@ -1,5 +1,5 @@
 import type { Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
-import type { Command, EditorState, Plugin } from 'prosemirror-state';
+import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
@@ -364,7 +364,10 @@ export function createTaskListCommand(kit: ProseMirrorKit, nodes: Record<string,
           items.push(nodes['task_item']!.create({ checked: false }, child.content));
         });
         const replacement = nodes['task_list']!.create(null, items);
-        dispatch(state.tr.replaceWith(found.pos, found.pos + found.node.nodeSize, replacement));
+        const tr = state.tr.replaceWith(found.pos, found.pos + found.node.nodeSize, replacement);
+        const relOffset = Math.max(1, Math.min(state.selection.from - found.pos, replacement.nodeSize - 1));
+        tr.setSelection(kit.state.TextSelection.near(tr.doc.resolve(found.pos + relOffset), 1));
+        dispatch(tr);
       }
       return true;
     }
@@ -420,6 +423,24 @@ function createRow(schema: Schema, nodes: Record<string, NodeType>, cols: number
   return nodes['table_row']!.create(null, cells);
 }
 
+function selectTableCell(
+  kit: ProseMirrorKit,
+  tr: Transaction,
+  tablePos: number,
+  rowIndex: number,
+  colIndex: number,
+): Transaction {
+  const table = tr.doc.nodeAt(tablePos)!;
+  const clampedRow = Math.max(0, Math.min(rowIndex, table.childCount - 1));
+  let pos = tablePos + 1;
+  for (let i = 0; i < clampedRow; i++) pos += table.child(i).nodeSize;
+  const row = table.child(clampedRow);
+  const clampedCol = Math.max(0, Math.min(colIndex, row.childCount - 1));
+  pos += 1;
+  for (let i = 0; i < clampedCol; i++) pos += row.child(i).nodeSize;
+  return tr.setSelection(kit.state.TextSelection.near(tr.doc.resolve(pos + 1), 1));
+}
+
 /** Inserts a semantic table at the selection (refusing to nest inside an existing table). */
 function createInsertTableCommand(
   kit: ProseMirrorKit,
@@ -446,9 +467,17 @@ function createInsertTableCommand(
     if (!can) return false;
     if (dispatch) {
       const tr = state.tr.replaceSelectionWith(tableNode);
-      const insertedAt = tr.mapping.map(state.selection.from, -1);
+      let searchFrom = tr.doc.content.size;
+      let searchTo = 0;
+      for (let i = 0; i < tr.mapping.maps.length; i++) {
+        const rest = tr.mapping.slice(i + 1);
+        tr.mapping.maps[i]!.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+          searchFrom = Math.min(searchFrom, rest.map(newStart, -1));
+          searchTo = Math.max(searchTo, rest.map(newEnd, 1));
+        });
+      }
       let firstCellPos = -1;
-      tr.doc.nodesBetween(Math.max(0, insertedAt - 2), tr.doc.content.size, (node, pos) => {
+      tr.doc.nodesBetween(Math.max(0, searchFrom), Math.min(tr.doc.content.size, searchTo), (node, pos) => {
         if (firstCellPos >= 0) return false;
         if (node.type === nodes['table_header'] || node.type === nodes['table_cell']) {
           firstCellPos = pos + 2;
@@ -498,8 +527,8 @@ export function createTableCommand(
         const newRow = createRow(schema, nodes, ctx.row.childCount, false);
         const insertPos = operation === 'add-row-before' ? ctx.rowPos : ctx.rowPos + ctx.row.nodeSize;
         const tr = state.tr.insert(insertPos, newRow);
-        const targetPos = Math.min(insertPos + 3, tr.doc.content.size);
-        dispatch(tr.setSelection(kit.state.TextSelection.create(tr.doc, targetPos)).scrollIntoView());
+        const targetRow = operation === 'add-row-before' ? ctx.rowIndex : ctx.rowIndex + 1;
+        dispatch(selectTableCell(kit, tr, ctx.tablePos, targetRow, 0).scrollIntoView());
       }
       return true;
     }
@@ -511,7 +540,8 @@ export function createTableCommand(
           if (tr.doc.childCount === 0) tr.insert(0, nodes['paragraph']!.create());
           dispatch(tr.scrollIntoView());
         } else {
-          dispatch(state.tr.delete(ctx.rowPos, ctx.rowPos + ctx.row.nodeSize).scrollIntoView());
+          const tr = state.tr.delete(ctx.rowPos, ctx.rowPos + ctx.row.nodeSize);
+          dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
         }
       }
       return true;
@@ -536,7 +566,9 @@ export function createTableCommand(
           rows.push(nodes['table_row']!.create(null, cells));
         });
         const replacement = nodes['table']!.create(null, rows);
-        dispatch(state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement).scrollIntoView());
+        const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
+        const targetCol = operation === 'add-column-before' ? ctx.colIndex : ctx.colIndex + 1;
+        dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, targetCol).scrollIntoView());
       }
       return true;
     }
@@ -560,7 +592,8 @@ export function createTableCommand(
             dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
           } else {
             const replacement = nodes['table']!.create(null, rows);
-            dispatch(state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement).scrollIntoView());
+            const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
+            dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
           }
         }
       }
@@ -580,7 +613,8 @@ export function createTableCommand(
         });
         const newRow = nodes['table_row']!.create(null, cells);
         const firstRowPos = ctx.tablePos + 1;
-        dispatch(state.tr.replaceWith(firstRowPos, firstRowPos + firstRow.nodeSize, newRow).scrollIntoView());
+        const tr = state.tr.replaceWith(firstRowPos, firstRowPos + firstRow.nodeSize, newRow);
+        dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
       }
       return true;
     }

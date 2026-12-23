@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} 件選択中',
   actionBarClearSelection: '選択を解除',
   actionBarSelectionCleared: '選択を解除しました',
+  sheetLabel: 'パネル',
+  sheetResizeHandle: 'パネルのサイズを変更',
+  sheetSnapped: 'パネルのサイズを {size} に変更しました',
 };
 
 registerLyraLocale('ja', strings);

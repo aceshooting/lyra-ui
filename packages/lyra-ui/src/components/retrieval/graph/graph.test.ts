@@ -23,7 +23,7 @@ it('discloses both collection limits while the peer loads and after a load failu
   console.warn = () => undefined;
   try {
     el.nodes = Array.from({ length: 10_001 }, () => ({ id: '' }));
-    el.edges = Array.from({ length: 10_002 }, () => ({ source: '', target: '' }));
+    el.edges = Array.from({ length: 20_002 }, () => ({ source: '', target: '' }));
   } finally {
     console.warn = previousWarn;
   }
@@ -32,10 +32,10 @@ it('discloses both collection limits while the peer loads and after a load failu
     await el.updateComplete;
     const notices = () => [...el.shadowRoot!.querySelectorAll('[part="limit"]')].map((notice) => notice.textContent);
     expect(el.getAttribute('aria-busy')).to.equal('true');
-    expect(notices()).to.deep.equal(['Showing 10,000 of 10,001 nodes.', 'Showing 10,000 of 10,002 links.']);
+    expect(notices()).to.deep.equal(['Showing 10,000 of 10,001 nodes.', 'Showing 20,000 of 20,002 links.']);
     finishLoading(null);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
-    expect(notices()).to.deep.equal(['Showing 10,000 of 10,001 nodes.', 'Showing 10,000 of 10,002 links.']);
+    expect(notices()).to.deep.equal(['Showing 10,000 of 10,001 nodes.', 'Showing 20,000 of 20,002 links.']);
     el.nodes = [];
     el.edges = [];
     await el.updateComplete;
@@ -1517,7 +1517,7 @@ it('sizes the loading skeleton and fills typed nodes without inline style attrib
       await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 3, undefined, { timeout: NODE_COUNT_TIMEOUT });
     });
     expect(writes).to.deep.equal([]);
-    expect(skeletonSize).to.deep.equal(['320px', '200px']);
+    expect(skeletonSize).to.deep.equal(['min(100%, 320px)', '200px']);
     const fills = [...el.shadowRoot!.querySelectorAll<SVGElement>('[part="node"]')]
       .map((node) => `${node.localName} ${node.style.getPropertyValue('--lr-graph-node-fill')} ${node.hasAttribute('style')}`);
     expect(fills).to.deep.equal(['path rgb(1, 2, 3) true', 'circle rgb(4, 5, 6) true', 'circle  false']);

@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
 import type { LyraFormValidator } from '../form-validator.js';
@@ -394,8 +394,12 @@ export class LyraInput extends LyraInputShared {
     super.formDisabledCallback(disabled);
   }
 
-  override render(): TemplateResult {
-    return html`${super.render()}${this.keypad ? this.renderKeypad() : nothing}`;
+  protected override get rendersValueInTemplate(): boolean {
+    return this.keypad && this._keypadCommit === 'staged';
+  }
+
+  protected override renderAfterControl(): unknown {
+    return this.keypad ? this.renderKeypad() : nothing;
   }
 
   /** @internal The keypad group's accessible name: the field's own name sources in the order the

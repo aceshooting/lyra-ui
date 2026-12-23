@@ -112,7 +112,7 @@ is superseded.
 Spatial rendering and layered layout load only when selected. After changing `view` to a spatial
 view or selecting `layout="layered"`, await `updateComplete` to include that module's loading;
 the existing asynchronous d3 data-readiness contract is unchanged. Node and edge snapshots retain
-the existing 10,000-entry and 50,000-nested-value safety ceilings, so richer records can reach the
+at most 10,000 nodes and 20,000 edges, and 160,000 nested values each, so richer records can reach the
 nested-value ceiling earlier. The visible limit notice reports retained and source counts. Narrow
 or aggregate data before binding when the complete graph exceeds admission.
 

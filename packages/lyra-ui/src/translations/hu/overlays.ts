@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} kijelölve',
   actionBarClearSelection: 'Kijelölés törlése',
   actionBarSelectionCleared: 'Kijelölés törölve',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Panel átméretezése',
+  sheetSnapped: 'A panel új mérete: {size}',
 };
 
 registerLyraLocale('hu', strings);

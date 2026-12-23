@@ -114,9 +114,11 @@ const SPARKLINE_CURVE = literalSetConverter<LyraSparklineCurve>(['linear', 'natu
 const SPARKLINE_TREND = optionalLiteralSetConverter<LyraSparklineTrend>(['positive', 'negative', 'neutral']);
 
 interface SparklineSample {
-  readonly values: number[];
-  readonly positions: number[];
+  readonly values: readonly number[];
+  readonly positions: readonly number[] | undefined;
   readonly count: number;
+  readonly min: number;
+  readonly max: number;
 }
 
 /** Keeps endpoints and each source bucket's extrema, with no full filtered input copy. */
@@ -125,6 +127,63 @@ function sampleValues(data: string, values: unknown): SparklineSample {
   const typed = !text && isNumericTypedArray(values) ? values : undefined;
   const array = !text && !typed && isRuntimeArray(values) ? values : undefined;
   const length = text ? text.length : typed ? typed.length : array ? readOwnArrayLength(array) ?? 0 : 0;
+  if (!text && length <= MAX_POINTS) {
+    if (typed) {
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      let allFinite = true;
+      for (let i = 0; i < length; i++) {
+        const value = typed[i]!;
+        if (!Number.isFinite(value)) {
+          allFinite = false;
+          break;
+        }
+        if (value < min) min = value;
+        if (value > max) max = value;
+      }
+      if (allFinite) {
+        return {
+          values: typed as unknown as readonly number[],
+          positions: undefined,
+          count: length,
+          min: length ? min : 0,
+          max: length ? max : 0,
+        };
+      }
+    } else if (array) {
+      let plainProto = false;
+      try { plainProto = Array.isArray(array) && Object.getPrototypeOf(array) === Array.prototype; }
+      catch { plainProto = false; }
+      if (plainProto) {
+        const arr = array as readonly unknown[];
+        let min = Number.POSITIVE_INFINITY;
+        let max = Number.NEGATIVE_INFINITY;
+        let allFinite = true;
+        try {
+          for (let i = 0; i < length; i++) {
+            const entry = arr[i];
+            if (typeof entry !== 'number' || !Number.isFinite(entry)) {
+              allFinite = false;
+              break;
+            }
+            if (entry < min) min = entry;
+            if (entry > max) max = entry;
+          }
+        } catch {
+          allFinite = false;
+        }
+        if (allFinite) {
+          return {
+            values: arr as readonly number[],
+            positions: undefined,
+            count: length,
+            min: length ? min : 0,
+            max: length ? max : 0,
+          };
+        }
+      }
+    }
+  }
   const bucketCount = (MAX_POINTS - 2) / 2;
   const denom = Math.max(1, length);
   const scale = bucketCount / denom;
@@ -137,12 +196,16 @@ function sampleValues(data: string, values: unknown): SparklineSample {
   const bucketMaxVal = mayDecimate ? new Float64Array(bucketCount) : undefined;
   const bucketMaxIdx = mayDecimate ? new Int32Array(bucketCount) : undefined;
   let count = 0;
+  let minVal = Number.POSITIVE_INFINITY;
+  let maxVal = Number.NEGATIVE_INFINITY;
   let firstVal = 0;
   let firstIdx = -1;
   let lastVal = 0;
   let lastIdx = -1;
   const accept = (value: number, offset: number): void => {
     if (!Number.isFinite(value)) return;
+    if (value < minVal) minVal = value;
+    if (value > maxVal) maxVal = value;
     const index = count++;
     if (firstIdx < 0) { firstVal = value; firstIdx = index; }
     lastVal = value;
@@ -178,14 +241,20 @@ function sampleValues(data: string, values: unknown): SparklineSample {
     const tokens = /\S+/gu;
     for (let token = tokens.exec(text); token; token = tokens.exec(text))
       accept(Number(token[0]), token.index);
-    if (count < 2) return { values: [], positions: [], count: 0 };
+    if (count < 2) return { values: [], positions: undefined, count: 0, min: 0, max: 0 };
   } else if (typed) {
     scanValues(typed, length, accept);
   } else if (array) {
     scanValues(array, length, accept);
   }
   if (count <= MAX_POINTS) {
-    return { values: smallValues, positions: smallPositions, count };
+    return {
+      values: smallValues,
+      positions: smallPositions,
+      count,
+      min: count ? minVal : 0,
+      max: count ? maxVal : 0,
+    };
   }
   const retained: { value: number; index: number }[] = [
     { value: firstVal, index: firstIdx },
@@ -209,7 +278,84 @@ function sampleValues(data: string, values: unknown): SparklineSample {
     outValues.push(sample.value);
     outPositions.push(sample.index);
   }
-  return { values: outValues, positions: outPositions, count };
+  return { values: outValues, positions: outPositions, count, min: minVal, max: maxVal };
+}
+
+/** Builds SVG line and optional area fill paths directly from sampled numeric values without tuple allocations. */
+function buildSampledLinePaths(
+  values: readonly number[],
+  positions: readonly number[] | undefined,
+  count: number,
+  lo: number,
+  hi: number,
+  rtl: boolean,
+  curve: LyraSparklineCurve,
+  showFill: boolean,
+): { path: string; fillPath: string } {
+  const len = values.length;
+  if (len === 0) return { path: '', fillPath: '' };
+  const denom = count > 1 ? count - 1 : 0;
+  const span = hi - lo;
+  const directY = lo < hi && Number.isFinite(span) && span > 0;
+  const xAt = (index: number): number => {
+    const pos = positions ? positions[index]! : index;
+    const forwardX = denom > 0 ? (pos / denom) * VIEW : VIEW / 2;
+    return rtl ? VIEW - forwardX : forwardX;
+  };
+  const yAt = (index: number): number => {
+    if (lo === hi) return VIEW / 2;
+    const value = values[index]!;
+    if (directY) {
+      if (value <= lo) return VIEW;
+      if (value >= hi) return 0;
+      return VIEW - ((value - lo) / span) * VIEW;
+    }
+    return VIEW - finiteRatio(value, lo, hi) * VIEW;
+  };
+  const firstX = xAt(0);
+  const firstY = yAt(0);
+  if (len === 1) {
+    const path = `M${firstX},${firstY} L${firstX},${firstY}`;
+    return { path, fillPath: showFill ? `${path} L${firstX},${VIEW} L${firstX},${VIEW} Z` : '' };
+  }
+  let path = `M${firstX},${firstY}`;
+  let lastX = firstX;
+  if (curve === 'step') {
+    for (let i = 1; i < len; i++) {
+      lastX = xAt(i);
+      path += ` H${lastX} V${yAt(i)}`;
+    }
+  } else if (curve === 'natural') {
+    let bx = firstX;
+    let by = firstY;
+    let sx = firstX;
+    let sy = firstY;
+    let ex = xAt(1);
+    let ey = yAt(1);
+    for (let i = 0; i < len - 1; i++) {
+      const nextIdx = i + 2 < len ? i + 2 : len - 1;
+      const ax = i + 2 < len ? xAt(nextIdx) : ex;
+      const ay = i + 2 < len ? yAt(nextIdx) : ey;
+      const c1x = sx + (ex - bx) / 6;
+      const c1y = sy + (ey - by) / 6;
+      const c2x = ex - (ax - sx) / 6;
+      const c2y = ey - (ay - sy) / 6;
+      path += ` C${c1x},${c1y} ${c2x},${c2y} ${ex},${ey}`;
+      bx = sx;
+      by = sy;
+      sx = ex;
+      sy = ey;
+      ex = ax;
+      ey = ay;
+    }
+    lastX = sx;
+  } else {
+    for (let i = 1; i < len; i++) {
+      lastX = xAt(i);
+      path += ` L${lastX},${yAt(i)}`;
+    }
+  }
+  return { path, fillPath: showFill ? `${path} L${lastX},${VIEW} L${firstX},${VIEW} Z` : '' };
 }
 
 function normalizeAppearance(value: unknown): LyraSparklineAppearance {
@@ -353,8 +499,11 @@ export class LyraSparkline extends LyraElement {
   private preparedInvalid = false;
   private preparedSeries?: PreparedChartSeries;
   private preparedValues: number[] = [];
-  private readonly announcements = new AnnouncementSinkController(this);
-  private readonly internals = attachInternalsSafely(this);
+  #announcements?: AnnouncementSinkController;
+  #internals?: ElementInternals;
+  #wasUnavailable = false;
+  #preparedMountObserved = false;
+  #lastPreparedInvalid = false;
 
   private refreshPrepared(): void {
     if (!this.preparedDirty) return;
@@ -365,6 +514,7 @@ export class LyraSparkline extends LyraElement {
     this.preparedValues = [];
     this.pointsMemo = undefined;
     this.pathMemo = undefined;
+    this.directPathMemo = undefined;
     if (!this.preparedActive) return;
     try {
       this.preparedSeries = prepareSparklineSeries(this.preparedData, MAX_POINTS);
@@ -374,15 +524,22 @@ export class LyraSparkline extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    setCustomState(this.internals, 'unavailable', this.preparedInvalid);
+    if (this.preparedInvalid || this.#wasUnavailable) {
+      this.#wasUnavailable = this.preparedInvalid;
+      this.#internals ??= attachInternalsSafely(this);
+      setCustomState(this.#internals, 'unavailable', this.preparedInvalid);
+    }
     // The first observation after each connect is silent; becoming invalid later is announced once.
-    this.announcements.transition(
-      'prepared',
-      this.preparedInvalid ? 'error' : 'ready',
-      this.preparedInvalid ? this.localize('chartPreparedUnavailable') : '',
-      undefined,
-      true,
-    );
+    if (!this.#preparedMountObserved) {
+      this.#preparedMountObserved = true;
+      this.#lastPreparedInvalid = this.preparedInvalid;
+    } else if (this.preparedInvalid !== this.#lastPreparedInvalid) {
+      this.#lastPreparedInvalid = this.preparedInvalid;
+      if (this.preparedInvalid) {
+        this.#announcements ??= new AnnouncementSinkController(this);
+        this.#announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
+      }
+    }
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -391,8 +548,11 @@ export class LyraSparkline extends LyraElement {
     this.valuesMemo = undefined;
     this.pointsMemo = undefined;
     this.pathMemo = undefined;
+    this.directPathMemo = undefined;
     this.barPathMemo = undefined;
     this.directionCache = undefined;
+    this.#preparedMountObserved = false;
+    this.#lastPreparedInvalid = false;
     this.preparedDirty = true;
   }
   override connectedCallback(): void {
@@ -403,7 +563,7 @@ export class LyraSparkline extends LyraElement {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.directionCache = undefined;
-    this.announcements.adopted();
+    this.#announcements?.adopted();
     this.requestUpdate();
   }
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -418,11 +578,28 @@ export class LyraSparkline extends LyraElement {
     return (this.directionCache ??= this.effectiveDirection);
   }
 
-  private readonly gradientId = nextId('sparkline-gradient');
+  #gradientId?: string;
+  #gradientFillStyle?: Readonly<Record<string, string>>;
+  #resolvedGradientId(): string {
+    return (this.#gradientId ??= nextId('sparkline-gradient'));
+  }
+  #resolvedGradientStyle(): Readonly<Record<string, string>> {
+    return (this.#gradientFillStyle ??= { fill: `url(#${this.#resolvedGradientId()})` });
+  }
 
-  private valuesMemo?: { data: string; values: readonly number[]; result: number[]; positions: number[]; count: number };
+  private valuesMemo?: { data: string; values: readonly number[]; result: readonly number[]; positions: readonly number[] | undefined; count: number; min: number; max: number };
   private pointsMemo?: { values: readonly number[]; min: number | undefined; max: number | undefined; direction: string; result: ReadonlyArray<readonly [number, number]> };
   private barPathMemo?: { points: ReadonlyArray<readonly [number, number]>; d: string };
+  private directPathMemo?: {
+    values: readonly number[];
+    min: number | undefined;
+    max: number | undefined;
+    direction: string;
+    curve: LyraSparklineCurve;
+    showFill: boolean;
+    path: string;
+    fillPath: string;
+  };
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
     if (name === undefined || name === 'preparedData') this.preparedDirty = true;
@@ -432,17 +609,18 @@ export class LyraSparkline extends LyraElement {
     if (name === undefined || name === 'preparedData' || name === 'values' || name === 'data') {
       this.valuesMemo = undefined;
       this.pointsMemo = undefined;
+      this.directPathMemo = undefined;
       this.barPathMemo = undefined;
     }
     super.requestUpdate(name, oldValue, options);
   }
 
-  private plotValues(): number[] {
+  private plotValues(): readonly number[] {
     if (this.preparedActive) return this.preparedValues;
     const data = typeof this.data === 'string' ? this.data : '';
     if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) return this.valuesMemo.result;
     const sample = sampleValues(data, this.values);
-    this.valuesMemo = { data, values: this.values, result: sample.values, positions: sample.positions, count: sample.count };
+    this.valuesMemo = { data, values: this.values, result: sample.values, positions: sample.positions, count: sample.count, min: sample.min, max: sample.max };
     return sample.values;
   }
 
@@ -452,9 +630,10 @@ export class LyraSparkline extends LyraElement {
     const direction = this.resolvedDirection();
     const memo = this.pointsMemo;
     if (memo && memo.values === values && Object.is(memo.min, this.min) && Object.is(memo.max, this.max) && memo.direction === direction) return memo.result;
-    let autoLo = this.preparedSeries?.yDomain?.min ?? values[0] ?? 0;
-    let autoHi = this.preparedSeries?.yDomain?.max ?? values[0] ?? 0;
-    if (!this.preparedActive && (!Number.isFinite(this.min) || !Number.isFinite(this.max))) {
+    const sample = this.valuesMemo?.result === values ? this.valuesMemo : undefined;
+    let autoLo = this.preparedSeries?.yDomain?.min ?? sample?.min ?? values[0] ?? 0;
+    let autoHi = this.preparedSeries?.yDomain?.max ?? sample?.max ?? values[0] ?? 0;
+    if (!this.preparedActive && !sample && (!Number.isFinite(this.min) || !Number.isFinite(this.max))) {
       for (const value of values) {
         if (value < autoLo) autoLo = value;
         if (value > autoHi) autoHi = value;
@@ -463,10 +642,12 @@ export class LyraSparkline extends LyraElement {
     let lo = finiteNumber(this.min ?? autoLo, autoLo);
     let hi = finiteNumber(this.max ?? autoHi, autoHi);
     if (lo > hi) [lo, hi] = [hi, lo];
-    const sample = this.valuesMemo?.result === values ? this.valuesMemo : undefined;
     const count = sample?.count ?? values.length;
-    const result = values.map((value, index) => {
-      const position = sample?.positions[index] ?? index;
+    const positions = sample?.positions;
+    const result = new Array<readonly [number, number]>(values.length);
+    for (let index = 0; index < values.length; index++) {
+      const value = values[index]!;
+      const position = positions ? positions[index]! : index;
       const source = this.preparedSeries;
       const domain = source?.xDomain;
       const forwardX = domain && source
@@ -474,8 +655,8 @@ export class LyraSparkline extends LyraElement {
         : count > 1 ? (position / (count - 1)) * VIEW : VIEW / 2;
       const x = direction === 'rtl' ? VIEW - forwardX : forwardX;
       const y = lo === hi ? VIEW / 2 : VIEW - finiteRatio(value, lo, hi) * VIEW;
-      return [x, y] as const;
-    });
+      result[index] = [x, y] as const;
+    }
     this.pointsMemo = { values, min: this.min, max: this.max, direction, result };
     return result;
   }
@@ -564,7 +745,7 @@ export class LyraSparkline extends LyraElement {
       });
       return [domain, summary].join(this.localize('chartSummarySeparator'));
     }
-    const sample = values.at(-1);
+    const sample = values[values.length - 1];
     if (sample === undefined) return this.localize('noData');
     // Negative zero reads as zero, never "-0".
     const last = sample === 0 ? 0 : sample;
@@ -599,6 +780,50 @@ export class LyraSparkline extends LyraElement {
     return d;
   }
 
+  private directPaths(values: readonly number[], showFill: boolean): { path: string; fillPath: string } {
+    const direction = this.resolvedDirection();
+    const curve = normalizeCurve(this.curve);
+    const memo = this.directPathMemo;
+    if (
+      memo &&
+      memo.values === values &&
+      Object.is(memo.min, this.min) &&
+      Object.is(memo.max, this.max) &&
+      memo.direction === direction &&
+      memo.curve === curve &&
+      memo.showFill === showFill
+    ) {
+      return memo;
+    }
+    const sample = this.valuesMemo?.result === values ? this.valuesMemo : undefined;
+    const autoLo = sample?.min ?? values[0] ?? 0;
+    const autoHi = sample?.max ?? values[0] ?? 0;
+    let lo = finiteNumber(this.min ?? autoLo, autoLo);
+    let hi = finiteNumber(this.max ?? autoHi, autoHi);
+    if (lo > hi) [lo, hi] = [hi, lo];
+    const built = buildSampledLinePaths(
+      values,
+      sample?.positions,
+      sample?.count ?? values.length,
+      lo,
+      hi,
+      direction === 'rtl',
+      curve,
+      showFill,
+    );
+    this.directPathMemo = {
+      values,
+      min: this.min,
+      max: this.max,
+      direction,
+      curve,
+      showFill,
+      path: built.path,
+      fillPath: built.fillPath,
+    };
+    return built;
+  }
+
   private renderBars(
     points: ReadonlyArray<readonly [number, number]>
   ): TemplateResult | typeof nothing {
@@ -610,13 +835,7 @@ export class LyraSparkline extends LyraElement {
     const barWidth = Math.min(4, Math.max(1, slot * 0.7));
     return svg`${points.map(([x, y]) => {
       const barY = Math.min(VIEW, Math.max(0, y));
-      return svg`<rect
-        part="bar"
-        x="${x - barWidth / 2}"
-        y="${barY}"
-        width="${barWidth}"
-        height="${VIEW - barY}"
-      ></rect>`;
+      return svg`<rect part="bar" x="${x - barWidth / 2}" y="${barY}" width="${barWidth}" height="${VIEW - barY}"></rect>`;
     })}`;
   }
 
@@ -624,43 +843,27 @@ export class LyraSparkline extends LyraElement {
     this.refreshPrepared();
     if (this.preparedInvalid) return html`<span part="status">${this.localize('chartPreparedUnavailable')}</span>`;
     const values = this.plotValues();
-    const points = this.points(values);
     const name = this.accessibleName(values);
+    if (this.mark === 'bar') {
+      const points = this.points(values);
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}>${this.renderBars(points)}</svg>`;
+    }
     const appearance = normalizeAppearance(this.appearance);
-    const showFill =
-      this.mark !== 'bar' && appearance !== 'line' && points.length > 0;
-    const paths = this.mark === 'bar' ? undefined : this.paths(points, showFill);
-
-    return html`<svg
-      part="sparkline"
-      viewBox="0 0 ${VIEW} ${VIEW}"
-      preserveAspectRatio="none"
-      role=${name ? 'img' : nothing}
-      aria-label=${name || nothing}
-    >
-      ${showFill && appearance === 'gradient'
-        ? svg`<defs>
-            <linearGradient id=${this.gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop class="gradient-start" offset="0%"></stop>
-              <stop class="gradient-end" offset="100%"></stop>
-            </linearGradient>
-          </defs>`
-        : nothing}
-      ${this.mark === 'bar'
-        ? this.renderBars(points)
-        : svg`
-            ${paths?.fillPath
-              ? svg`<path
-                  part="fill"
-                  d=${paths.fillPath}
-                  style=${
-                    styleMap(appearance === 'gradient' ? { fill: `url(#${this.gradientId})` } : {})
-                  }
-                ></path>`
-              : nothing}
-            ${paths?.path ? svg`<path part="line" d=${paths.path}></path>` : nothing}
-          `}
-    </svg>`;
+    const showFill = appearance !== 'line' && values.length > 0;
+    const paths = this.preparedActive
+      ? this.paths(this.points(values), showFill)
+      : this.directPaths(values, showFill);
+    if (!paths.path) {
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}></svg>`;
+    }
+    if (showFill && appearance === 'gradient') {
+      const id = this.#resolvedGradientId();
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient></defs><path part="fill" d=${paths.fillPath} style=${styleMap(this.#resolvedGradientStyle())}></path><path part="line" d=${paths.path}></path></svg>`;
+    }
+    if (showFill) {
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><path part="fill" d=${paths.fillPath}></path><path part="line" d=${paths.path}></path></svg>`;
+    }
+    return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><path part="line" d=${paths.path}></path></svg>`;
   }
 }
 

@@ -360,3 +360,4 @@ export class MapOwnedFeatures {
 }
 
 export { buildMapExternalLayers } from './map-external-layer-builder.js';
+export { mapLayerEngine as layerEngine } from './map-resource-engine.js';

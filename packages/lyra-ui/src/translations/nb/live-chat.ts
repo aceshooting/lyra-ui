@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chat om kontrollpanelet',
   liveConversation: 'Samtale',
-  liveCanvas: 'Visningsområde for data',
+  liveCanvas: 'Direkte kontrollpanel',
   liveCanvasEmpty: 'Still et spørsmål, så vises kontrollpanelet her.',
   liveCanvasToolsEmpty: 'Kjør et verktøy, så vises resultatet her.',
   liveComposerPlaceholder: 'Be om et kontrollpanel …',

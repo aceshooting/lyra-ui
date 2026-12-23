@@ -391,8 +391,8 @@ describe('chart synchronization', () => {
       },
     });
     const present = (label: string, sourceIndex?: number) =>
-      (chart as unknown as { syncPresentation(label: string, sourceIndex?: number): unknown })
-        .syncPresentation(label, sourceIndex);
+      (chart as unknown as { plot: { syncPresentation(label: string, sourceIndex?: number): unknown } })
+        .plot.syncPresentation(label, sourceIndex);
     const originalSort = Array.prototype.sort;
     let sorts = 0;
     try {

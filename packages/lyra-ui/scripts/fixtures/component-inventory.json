@@ -9971,6 +9971,16 @@
             "default": ""
           },
           {
+            "name": "max-bytes",
+            "property": "maxBytes",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
             "name": "max-height",
             "property": "maxHeight",
             "type": "string",
@@ -10051,6 +10061,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "maxBytes",
+            "attribute": "max-bytes",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
           },
           {
             "name": "maxHeight",
@@ -16556,6 +16576,454 @@
         "form": {
           "associated": false,
           "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-barcode",
+      "family": "media",
+      "classModule": "src/components/media/barcode/barcode.class.ts",
+      "registrationModule": "src/components/lr-barcode.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "background",
+            "property": "background",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "bearer-bars",
+            "property": "bearerBars",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "check-digit",
+            "property": "checkDigit",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "decorative",
+            "property": "decorative",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "display-value",
+            "property": "displayValue",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "fill",
+            "property": "fill",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "format",
+            "property": "format",
+            "type": "BarcodeFormat",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "code128"
+          },
+          {
+            "name": "height",
+            "property": "height",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 80
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "margin",
+            "property": "margin",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 10
+          },
+          {
+            "name": "value",
+            "property": "value",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "width",
+            "property": "width",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 2
+          }
+        ],
+        "properties": [
+          {
+            "name": "background",
+            "attribute": "background",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "bearerBars",
+            "attribute": "bearer-bars",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "checkDigit",
+            "attribute": "check-digit",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "decorative",
+            "attribute": "decorative",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "displayValue",
+            "attribute": "display-value",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "format",
+            "attribute": "format",
+            "type": "BarcodeFormat",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "code128"
+          },
+          {
+            "name": "height",
+            "attribute": "height",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 80
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "margin",
+            "attribute": "margin",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 10
+          },
+          {
+            "name": "value",
+            "attribute": "value",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "width",
+            "attribute": "width",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 2
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-error",
+            "type": "CustomEvent<LyraBarcodeErrorEventDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "bars",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "svg",
+            "deprecated": null
+          },
+          {
+            "name": "text",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-barcode-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-barcode-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [
+          {
+            "module": "src/components/media/barcode/barcode.class.ts",
+            "name": "BARCODE_FORMATS",
+            "kind": "variable",
+            "type": "[ 'code128', 'ean13', 'ean8', 'upca', 'code39', 'itf14', 'codabar', ]",
+            "readonly": false,
+            "deprecated": null
+          },
+          {
+            "module": "src/components/media/barcode/barcode.class.ts",
+            "name": "computeCode39CheckChar",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "value",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "string"
+              }
+            ]
+          },
+          {
+            "module": "src/components/media/barcode/barcode.class.ts",
+            "name": "computeGs1CheckDigit",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "dataDigits",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "number"
+              }
+            ]
+          },
+          {
+            "module": "src/components/media/barcode/barcode.class.ts",
+            "name": "encodeBarcode",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "value",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "format",
+                    "type": "BarcodeFormat",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "code128"
+                  },
+                  {
+                    "name": "options",
+                    "type": "BarcodeEncodeOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "BarcodeEncodeResult"
+              }
+            ]
+          },
+          {
+            "module": "src/components/media/barcode/barcode.class.ts",
+            "name": "MAX_BARCODE_VALUE_LENGTH",
+            "kind": "variable",
+            "type": "number",
+            "readonly": false,
+            "deprecated": null
+          }
+        ],
+        "form": {
+          "associated": false,
+          "properties": [
+            "value"
+          ],
           "methods": []
         },
         "native": {
@@ -63006,6 +63474,25 @@
             "hasDefault": false
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "fit",
+            "property": "fit",
+            "type": "LyraPdfViewerFit | undefined",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "inline",
             "property": "inline",
             "type": "boolean",
@@ -63085,6 +63572,15 @@
             "default": false
           },
           {
+            "name": "toolbar",
+            "property": "toolbar",
+            "type": "LyraPdfViewerToolbar | undefined",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "worker-src",
             "property": "workerSrc",
             "type": "string",
@@ -63134,6 +63630,25 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "fit",
+            "attribute": "fit",
+            "type": "LyraPdfViewerFit | undefined",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "highlights",
@@ -63240,6 +63755,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "toolbar",
+            "attribute": "toolbar",
+            "type": "LyraPdfViewerToolbar | undefined",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "workerSrc",
@@ -95401,6 +95925,14 @@
             "deprecated": null
           },
           {
+            "name": "next-page",
+            "deprecated": null
+          },
+          {
+            "name": "page-count",
+            "deprecated": null
+          },
+          {
             "name": "panorama",
             "deprecated": null
           },
@@ -95422,6 +95954,10 @@
           },
           {
             "name": "panorama-page",
+            "deprecated": null
+          },
+          {
+            "name": "previous-page",
             "deprecated": null
           },
           {
@@ -118169,6 +118705,406 @@
             "setRangeText",
             "setSelectionRange"
           ]
+        }
+      }
+    },
+    {
+      "tag": "lr-masonry",
+      "family": "layout",
+      "classModule": "src/components/layout/masonry/masonry.class.ts",
+      "registrationModule": "src/components/lr-masonry.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "columns",
+            "property": "columns",
+            "type": "MasonryColumns",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "gap",
+            "property": "gap",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "min-column-width",
+            "property": "minColumnWidth",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 240
+          },
+          {
+            "name": "packing",
+            "property": "packing",
+            "type": "MasonryPacking",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "balanced"
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "columns",
+            "attribute": "columns",
+            "type": "MasonryColumns",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "gap",
+            "attribute": "gap",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "minColumnWidth",
+            "attribute": "min-column-width",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 240
+          },
+          {
+            "name": "packing",
+            "attribute": "packing",
+            "type": "MasonryPacking",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "balanced"
+          }
+        ],
+        "slots": [
+          {
+            "name": "",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-layout",
+            "type": "CustomEvent<LyraMasonryLayoutDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-masonry-column-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-masonry-gap, var(--lr-space-m))"
+          },
+          {
+            "name": "--lr-masonry-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          },
+          {
+            "name": "--lr-masonry-min-column-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-15rem)"
+          },
+          {
+            "name": "--lr-masonry-row-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-masonry-gap, var(--lr-space-m))"
+          },
+          {
+            "name": "--lr-masonry-transition-duration",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-duration-base)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "relayout",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "computeMasonryLayout",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "input",
+                    "type": "MasonryLayoutInput",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "MasonryLayoutResult"
+              }
+            ]
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "DEFAULT_MASONRY_MIN_COLUMN_WIDTH",
+            "kind": "variable",
+            "type": "number",
+            "readonly": false,
+            "deprecated": null
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "MAX_MASONRY_COLUMNS",
+            "kind": "variable",
+            "type": "number",
+            "readonly": false,
+            "deprecated": null
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "MIN_MASONRY_COLUMNS",
+            "kind": "variable",
+            "type": "number",
+            "readonly": false,
+            "deprecated": null
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "normalizeMasonryColumns",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "value",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "MasonryColumns"
+              }
+            ]
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "normalizeMasonryPacking",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "value",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "MasonryPacking"
+              }
+            ]
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "resolveMasonryColumnCount",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "containerWidth",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "columns",
+                    "type": "MasonryColumns",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "minColumnWidth",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "columnGap",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "number"
+              }
+            ]
+          },
+          {
+            "module": "src/components/layout/masonry/masonry.class.ts",
+            "name": "resolveMasonryColumnWidth",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "containerWidth",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "columnCount",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "columnGap",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "number"
+              }
+            ]
+          }
+        ],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
         }
       }
     },
@@ -146733,6 +147669,16 @@
             "default": ""
           },
           {
+            "name": "max-bytes",
+            "property": "maxBytes",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
             "name": "max-height",
             "property": "maxHeight",
             "type": "string",
@@ -146892,6 +147838,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "maxBytes",
+            "attribute": "max-bytes",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
           },
           {
             "name": "maxHeight",
@@ -173758,6 +174714,535 @@
                   }
                 ],
                 "returnType": "Promise<boolean>"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-sheet",
+      "family": "overlays",
+      "classModule": "src/components/overlays/sheet/sheet.class.ts",
+      "registrationModule": "src/components/lr-sheet.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "active-detent",
+            "property": "activeDetent",
+            "type": "number",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "detents",
+            "property": "detents",
+            "type": "readonly number[]",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[0.5, 0.9]"
+          },
+          {
+            "name": "dismissible",
+            "property": "dismissible",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "modal",
+            "property": "modal",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "open",
+            "property": "open",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "placement",
+            "property": "placement",
+            "type": "LyraSheetPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "bottom"
+          },
+          {
+            "name": "show-handle",
+            "property": "showHandle",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "without-header",
+            "property": "withoutHeader",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "activeDetent",
+            "attribute": "active-detent",
+            "type": "number",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "detents",
+            "attribute": "detents",
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[0.5, 0.9]"
+          },
+          {
+            "name": "dismissible",
+            "attribute": "dismissible",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "modal",
+            "attribute": "modal",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "open",
+            "attribute": "open",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "placement",
+            "attribute": "placement",
+            "type": "LyraSheetPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "bottom"
+          },
+          {
+            "name": "showHandle",
+            "attribute": "show-handle",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "withoutHeader",
+            "attribute": "without-header",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [
+          {
+            "name": "",
+            "deprecated": null
+          },
+          {
+            "name": "footer",
+            "deprecated": null
+          },
+          {
+            "name": "header-actions",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-after-hide",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-after-show",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-hide",
+            "type": "CustomEvent<null>",
+            "cancelable": "conditional",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-request-close",
+            "type": "CustomEvent<LyraSheetRequestCloseDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-show",
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-snap-change",
+            "type": "CustomEvent<LyraSheetSnapChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "backdrop",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "body",
+            "deprecated": null
+          },
+          {
+            "name": "close-button",
+            "deprecated": null
+          },
+          {
+            "name": "footer",
+            "deprecated": null
+          },
+          {
+            "name": "handle",
+            "deprecated": null
+          },
+          {
+            "name": "handle-bar",
+            "deprecated": null
+          },
+          {
+            "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "header-actions",
+            "deprecated": null
+          },
+          {
+            "name": "panel",
+            "deprecated": null
+          },
+          {
+            "name": "title",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-overlay-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
+          },
+          {
+            "name": "--lr-overlay-surface",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container-highest)"
+          },
+          {
+            "name": "--lr-sheet-backdrop-duration",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-duration-fast)"
+          },
+          {
+            "name": "--lr-sheet-backdrop-filter",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "--lr-sheet-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-surface)"
+          },
+          {
+            "name": "--lr-sheet-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-border)"
+          },
+          {
+            "name": "--lr-sheet-close-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-sheet-close-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
+          {
+            "name": "--lr-sheet-close-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-sheet-close-hover-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-sheet-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-color, inherit)"
+          },
+          {
+            "name": "--lr-sheet-duration",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-duration-base)"
+          },
+          {
+            "name": "--lr-sheet-handle-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-sheet-handle-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-strong)"
+          },
+          {
+            "name": "--lr-sheet-handle-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-4px)"
+          },
+          {
+            "name": "--lr-sheet-handle-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-sheet-handle-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-2-5rem)"
+          },
+          {
+            "name": "--lr-sheet-overlay-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-overlay)"
+          },
+          {
+            "name": "--lr-sheet-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius)"
+          },
+          {
+            "name": "--lr-sheet-shadow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-shadow-modal)"
+          },
+          {
+            "name": "--lr-sheet-spacing",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-l)"
+          },
+          {
+            "name": "--lr-sheet-spacing-block",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "hide",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "Promise<void>"
+              }
+            ]
+          },
+          {
+            "name": "show",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "detentIndex",
+                    "type": "number",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "Promise<void>"
+              }
+            ]
+          },
+          {
+            "name": "snapTo",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "detentIndex",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
               }
             ]
           }

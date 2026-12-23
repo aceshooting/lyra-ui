@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chat fir Dashboarden ze erstellen',
   liveConversation: 'Gespréich',
-  liveCanvas: 'Beräich fir d\'Daten ze weisen',
+  liveCanvas: 'Live-Dashboard',
   liveCanvasEmpty: 'Stellt eng Fro, da gëtt den Dashboard hei ugewisen.',
   liveCanvasToolsEmpty: 'Féiert en Tool aus, da gëtt d\'Resultat hei ugewisen.',
   liveComposerPlaceholder: 'Frot no engem Dashboard…',

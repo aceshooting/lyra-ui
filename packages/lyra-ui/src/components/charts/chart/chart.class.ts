@@ -415,8 +415,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         get effectiveDirection() { return host.effectiveDirection; },
         get effectiveLocale() { return host.effectiveLocale; },
         get usesChartJs() { return host.usesChartJs; },
+        get loading() { return host.loading; },
         get loadFailed() { return host.loadFailed; },
         get withoutTooltip() { return host.withoutTooltip; },
+        get withoutLegend() { return host.withoutLegend; },
+        get legendDisplay() { return host.legendDisplay; },
+        get hasLegendFormat() { return host.formatter !== undefined || host.valueFormatter !== undefined || host.y2ValueFormatter !== undefined; },
         get zoomable() { return host.zoomable; },
         get syncGroup() { return host.syncGroup; },
         get dataTableToggle() { return host.dataTableToggle; },
@@ -430,6 +434,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         set canvasUnavailable(value) { host.canvasUnavailable = value; },
         get chart() { return host.chart; },
         set chart(value) { host.chart = value; },
+        preparedDataInput: () => host.preparedDataInput(),
         setZoomed: (value) => { host.zoomed = value; },
         emitZoom: (zoomed) => { host.emit('lr-zoom', { zoomed }); },
         canvasElement: () => host.canvasEl,
@@ -1135,6 +1140,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** @internal A genuine disconnect's release, deferred a microtask so a same-task DOM move can cancel it. */
   protected teardownConnection(): void {
+    this.canvasRenderer.clearPreparedSettle();
     this.#materializeAndClearStreamBuffer(true, true);
     this.prepared.teardown();
     this.chartSync.disconnect();
@@ -1166,6 +1172,21 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.requestUpdate();
     this.reducedMotionWatch.disarm();
     if (this.isConnected && this.#chartJsObserversArmed) this.reducedMotionWatch.arm();
+  }
+
+  protected override shouldUpdate(changed: PropertyValues): boolean {
+    const should = super.shouldUpdate(changed);
+    if (!should) return false;
+    const directEligible =
+      this.visible &&
+      !this.#isMounting &&
+      this.#lastDrawnDirection === this.effectiveDirection &&
+      this.#lastDrawnLocale === this.effectiveLocale;
+    if (changed.size === 1 && changed.has('preparedData') && this.canvasRenderer.tryDirectPreparedUpdate(directEligible)) {
+      return false;
+    }
+    this.canvasRenderer.clearPreparedSettle();
+    return true;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1254,7 +1275,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       }
     }
 
-    this.setAttribute('aria-busy', String(this.loading || this.model.pending));
+    const busy = String(this.loading || this.model.pending);
+    if (this.getAttribute('aria-busy') !== busy) this.setAttribute('aria-busy', busy);
     if (changed.has('height')) syncChartHeight(this, this.height);
     if (this.loading || !this.usesChartJs) return;
 

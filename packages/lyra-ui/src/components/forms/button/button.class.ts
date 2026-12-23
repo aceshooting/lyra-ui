@@ -1,6 +1,6 @@
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import {
   FORM_CONTROL_LABEL_FACTORY,
   LyraElement,
@@ -113,6 +113,8 @@ const BUTTON_APPEARANCE = literalSetConverter<ButtonAppearance>(
   ['accent', 'filled', 'outlined', 'filled-outlined', 'plain', 'quiet', 'link'],
   'accent',
 );
+const PRESSED_TOKENS: ReadonlySet<string> = new Set(['true', 'false', 'mixed']);
+const CURRENT_TOKENS: ReadonlySet<string> = new Set(['page', 'step', 'location', 'date', 'time', 'true', 'false']);
 export interface LyraButtonEventMap {
   focus: FocusEvent;
   blur: FocusEvent;
@@ -436,8 +438,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private _appearance: ButtonAppearance = 'accent';
   private _size: LyraSize = 'm';
   private _type: ButtonType = 'button';
-  private lastButtonStateKey?: string;
-  private lastValidityKey?: string;
+  private lastButtonStateKey = -1;
+  private lastValidityKey = -1;
+  private _baseEl?: HTMLButtonElement | HTMLAnchorElement;
+  private _labelEl?: HTMLElement;
   private loadingFocus?: 'authored' | 'temporary';
   private implicitForm: HTMLFormElement | null = null;
   private externalDescriptionLease?: NativeControlDescriptionLease;
@@ -457,8 +461,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
   set disabled(next: boolean) {
     const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
+    const normalized = Boolean(next);
+    const hasAttr = this.hasAttribute('disabled');
+    if (normalized === old && hasAttr === normalized) return;
+    this._disabled = normalized;
+    if (hasAttr !== normalized) this.toggleAttribute('disabled', normalized);
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
     this.requestUpdate('disabled', old);
@@ -842,11 +849,12 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private armIconOnlyObserver(): void {
-    if (!this.isConnected || !this.labelEl) return;
+    if (!this.isConnected) return;
     if (!hasDefaultSlotElementChild(this)) {
       this.iconOnlyObserver?.disarm();
       return;
     }
+    if (!this.labelEl) return;
     if (buttonExtras) {
       this.ensureIconOnlyObserver(buttonExtras).arm();
       return;
@@ -855,14 +863,21 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   // Matches either root: the native `<button>` (default) or the `<a>` rendered in anchor mode, so
-  // `click()`/`focus()`/`blur()` work in both.
-  @query('[part~="base"]') private baseEl?:
-    | HTMLButtonElement
-    | HTMLAnchorElement;
+  // `click()`/`focus()`/`blur()` work in both. Cached and revalidated via `renderRoot.contains()`
+  // when link mode swaps `<button>` and `<a>`.
+  private get baseEl(): HTMLButtonElement | HTMLAnchorElement | undefined {
+    const cached = this._baseEl;
+    if (cached && this.renderRoot?.contains(cached)) return cached;
+    return (this._baseEl = this.renderRoot?.querySelector<HTMLButtonElement | HTMLAnchorElement>('[part~="base"]') ?? undefined);
+  }
 
   // The default-slot label wrapper -- see IconOnlyLabelObserver for why this, and not baseEl
   // or the host itself, is the element the resize observer watches.
-  @query('[part="label"]') private labelEl?: HTMLElement;
+  private get labelEl(): HTMLElement | undefined {
+    const cached = this._labelEl;
+    if (cached && this.renderRoot?.contains(cached)) return cached;
+    return (this._labelEl = this.renderRoot?.querySelector<HTMLElement>('[part="label"]') ?? undefined);
+  }
 
   /** Activates the internal base element. In `<button>` mode this also runs the component's
    *  submit/reset behavior (via the button's own `@click`); in anchor mode it triggers native
@@ -914,7 +929,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   setCustomValidity(message: string): void {
     const next = message ?? '';
     this.customValidityMessage = next;
-    this.lastValidityKey = undefined;
+    this.lastValidityKey = -1;
     this.validityController.setCustomValidity(
       this.isValidationBarred ? '' : next
     );
@@ -924,7 +939,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** Clears consumer custom validity and republishes the current intrinsic constraint. */
   resetValidity(): void {
     this.customValidityMessage = '';
-    this.lastValidityKey = undefined;
+    this.lastValidityKey = -1;
     this.validityController.setCustomValidity('');
     this.syncValidityAndStates();
   }
@@ -1252,8 +1267,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     if (slot.name) {
       this.syncAdornmentSlots();
     } else {
+      const previous = this.isIconButton;
       this.syncIconOnlyState(true);
-      this.syncButtonStates();
+      if (this.isIconButton !== previous) this.syncButtonStates();
     }
   };
 
@@ -1293,7 +1309,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   private syncValidityAndStates(): void {
     const disabled = this.actionBarred;
-    const link = Boolean(this.resolvedHref);
+    const link = Boolean(this.href && this.resolvedHref);
     const barred = disabled || link;
     this.updateValidity(barred);
     this.syncButtonStates(disabled, link, barred);
@@ -1304,11 +1320,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     const missing = !barred && this.required && !this.value;
     const custom = barred ? '' : this.customValidityMessage;
     if (!missing && !custom) {
-      const key = barred ? '1:valid' : '0:valid';
+      const key = barred ? 1 : 0;
       if (key === this.lastValidityKey) return;
       this.lastValidityKey = key;
     } else {
-      this.lastValidityKey = undefined;
+      this.lastValidityKey = -1;
     }
     if (barred) {
       // Retain consumer state in `customValidityMessage` while clearing both controller layers;
@@ -1330,7 +1346,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   /** Disabled/loading controls and a link-rendering button are not form actions. */
   private get isValidationBarred(): boolean {
-    return this.actionBarred || Boolean(this.resolvedHref);
+    return this.actionBarred || Boolean(this.href && this.resolvedHref);
   }
 
   /** Set once the user activates the button or its validity is reported; gates the `user-*` states. */
@@ -1343,14 +1359,20 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   private syncButtonStates(
     disabled = this.actionBarred,
-    link = Boolean(this.resolvedHref),
+    link = Boolean(this.href && this.resolvedHref),
     barred = disabled || link,
   ): void {
     if (!this.internals) return;
     const valid = this.internals.validity?.valid !== false;
     const key =
-      `${disabled ? 1 : 0}:${this.isIconButton ? 1 : 0}:${link ? 1 : 0}:${this.loading ? 1 : 0}:` +
-      `${this.required ? 1 : 0}:${this.validityInteracted ? 1 : 0}:${barred ? 1 : 0}:${valid ? 1 : 0}`;
+      (disabled ? 1 : 0) |
+      (this.isIconButton ? 2 : 0) |
+      (link ? 4 : 0) |
+      (this.loading ? 8 : 0) |
+      (this.required ? 16 : 0) |
+      (this.validityInteracted ? 32 : 0) |
+      (barred ? 64 : 0) |
+      (valid ? 128 : 0);
     if (key === this.lastButtonStateKey) return;
     this.lastButtonStateKey = key;
     setCustomState(this.internals, 'disabled', disabled);
@@ -1372,7 +1394,12 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   private syncDescribedByElements(): void {
     void this.triggerDescribedBy;
-    const target = this.isConnected ? this.baseEl : undefined;
+    if (!this.isConnected) {
+      this.releaseExternalDescription();
+      return;
+    }
+    if (!this.externalDescriptionLease && !this.needsExternalDescription()) return;
+    const target = this.baseEl;
     if (!target) {
       this.releaseExternalDescription();
       return;
@@ -1381,7 +1408,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       this.externalDescriptionLease.update(target);
       return;
     }
-    if (!this.needsExternalDescription()) return;
     if (buttonExtras) {
       this.externalDescriptionLease = buttonExtras[0](this, target, () => '');
       return;
@@ -1407,10 +1433,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   override render(): TemplateResult {
     const pressed = this.pressed !== null
       ? String(this.pressed)
-      : ['true', 'false', 'mixed'].includes(this.triggerPressed ?? '')
+      : this.triggerPressed !== null && PRESSED_TOKENS.has(this.triggerPressed)
         ? this.triggerPressed
         : nothing;
-    const current = ['page', 'step', 'location', 'date', 'time', 'true', 'false'].includes(this.triggerCurrent ?? '')
+    const current = this.triggerCurrent !== null && CURRENT_TOKENS.has(this.triggerCurrent)
       ? this.triggerCurrent : nothing;
     const hideStart = !(this.startAdornment || this.withStart);
     const hideEnd = !(this.endAdornment || this.withEnd);
@@ -1420,7 +1446,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       ? html`${this.withCaret ? html`<span part="caret" aria-hidden="true">${chevronIcon()}</span>` : nothing}${this.loading ? html`<span part="spinner" aria-hidden="true">${spinnerIcon()}</span>` : nothing}`
       : nothing;
 
-    const href = this.resolvedHref;
+    const href = this.href ? this.resolvedHref : null;
     if (href) {
       const disabled = this.effectiveDisabled || this.loading;
       return html`<a

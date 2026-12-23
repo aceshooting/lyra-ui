@@ -2,8 +2,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeGraphCurvature } from './graph-curvature.js';
 import { graphWebglCamera } from './graph-spatial-model.js';
 import { admittedLinkDash, graphLinkIdentity, type LyraGraphEdge } from './graph-model.js';
-import type { SpatialWorldNode } from './graph-spatial.js';
-import type { GraphBuiltin3dPaint } from './graph-builtin-3d-engine.js';
+import type { GraphBuiltin3dPaint, SpatialWorldNode } from './graph-spatial-camera.js';
 
 export { graphWebglCamera };
 

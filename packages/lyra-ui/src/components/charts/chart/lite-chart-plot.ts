@@ -1,8 +1,8 @@
-import { calendarTicks, resolveChartTimeZone } from './lite-chart-calendar-ticks.js';
 import { polarSector } from './lite-chart-polar.js';
 import { categoryBandName, resolveCategoryBands } from './lite-chart-category-bands.js';
 import { isSvgElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import type { ChartSyncPresentation } from './chart-sync.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { svg, nothing, noChange } from 'lit';
@@ -17,8 +17,41 @@ import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
 import { visibleCategoryLabelIndexes, widestEstimatedCategoryLabel, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
-import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
+import {
+  BAR_CORNER_RADIUS,
+  VALUE_AXIS_TICK_OFFSET,
+  pointerSvgPosition,
+  type FormattedValueAxisTick,
+  type LineHitPoint,
+  type LiteChartModel,
+  MAX_SCROLL_CONTENT_WIDTH,
+  type InteractiveMark,
+} from './lite-chart-model.js';
+export {
+  BAR_CORNER_RADIUS,
+  pointerSvgPosition,
+  type FormattedValueAxisTick,
+  type LineHitPoint,
+};
 import type { LiteChartZoom } from './lite-chart-zoom.js';
+import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
+
+export type LiteChartPreparedModule = typeof import('./lite-chart-prepared.js');
+interface LiteChartScatterModule {
+  readonly renderScatterPlot: (
+    plot: LiteChartPlot,
+    measuredWidth: number,
+    h: number,
+    awaitingFitMeasurement: boolean,
+    suppressMarks?: boolean,
+  ) => { width: number; canvasGeometry: LiteChartCanvasGeometry | undefined; content: unknown };
+}
+type LiteChartAnnotationsModule = typeof import('./lite-chart-annotations.js');
+
+let cachedScatterModule: LiteChartScatterModule | undefined;
+let scatterModuleLoad: Promise<LiteChartScatterModule> | undefined;
+let cachedAnnotationsModule: LiteChartAnnotationsModule | undefined;
+let annotationsModuleLoad: Promise<LiteChartAnnotationsModule> | undefined;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -68,30 +101,15 @@ class SvgTitleDirective extends Directive {
 
 const svgTitle = directive(SvgTitleDirective);
 
-export const BAR_CORNER_RADIUS = 4; // px, used only when roundedBars is true
 export const APPROX_LABEL_CHARACTER_WIDTH = 7;
 /** Breathing room included when automatic x-axis density estimates a label's required lane. */
 const AUTO_CATEGORY_LABEL_INSET = 10;
-/** A value tick sits six pixels off the plot; the remaining inset absorbs font-width variance. */
-export const VALUE_AXIS_TICK_OFFSET = 6;
 const CATEGORY_LABEL_SELECTION_BOUNDS: CategoryLabelSelectionBounds = Object.freeze({
   characterWidth: APPROX_LABEL_CHARACTER_WIDTH,
   laneInset: AUTO_CATEGORY_LABEL_INSET,
   maxContentWidth: MAX_SCROLL_CONTENT_WIDTH,
   maxRenderedRecords: MAX_RENDERED_CHART_RECORDS,
 });
-
-export interface FormattedValueAxisTick {
-  value: number;
-  label: string;
-}
-
-export interface LineHitPoint {
-  datasetIndex: number;
-  index: number;
-  x: number;
-  y: number;
-}
 
 function formatTick(v: number, locale: string): string {
   // Remove step rounding noise without imposing fixed precision.
@@ -107,8 +125,9 @@ export class LiteChartPlot {
   constructor(
     readonly host: LiteChartHost,
     readonly model: LiteChartModel,
-    readonly zoom: LiteChartZoom,
     readonly controls: {
+      zoom(): LiteChartZoom | undefined;
+      preparedModule(): LiteChartPreparedModule | undefined;
       selectedMark(): number;
       activate(dataset: number, index: number): void;
       activateCategory(mark: InteractiveMark): void;
@@ -126,6 +145,79 @@ export class LiteChartPlot {
     },
   ) {}
 
+  get zoom(): LiteChartZoom | undefined {
+    return this.controls.zoom();
+  }
+
+  preparedModule(): LiteChartPreparedModule | undefined {
+    return this.controls.preparedModule();
+  }
+
+  get annotationsModule(): LiteChartAnnotationsModule | undefined {
+    return cachedAnnotationsModule;
+  }
+
+  pendingScatterLoad?: Promise<void>;
+  pendingAnnotationsLoad?: Promise<void>;
+  plotBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+  setZoomGeometry(
+    hitRows: readonly (readonly [index: number, x: number])[],
+    bounds: { x: number; y: number; width: number; height: number },
+  ): void {
+    this.plotBounds = bounds;
+    const zoom = this.controls.zoom();
+    if (!zoom) return;
+    zoom.hitRows = hitRows;
+    zoom.bounds = bounds;
+  }
+
+  ensureScatter(onReady: () => void): void {
+    if (cachedScatterModule || this.pendingScatterLoad) return;
+    scatterModuleLoad ??= import('./lite-chart-scatter.js').then(
+      (mod) => (cachedScatterModule = mod),
+      (error) => {
+        scatterModuleLoad = undefined;
+        throw error;
+      },
+    );
+    const pending = scatterModuleLoad
+      .then(() => { onReady(); }, () => undefined)
+      .finally(() => {
+        if (this.pendingScatterLoad === pending) this.pendingScatterLoad = undefined;
+      });
+    this.pendingScatterLoad = pending;
+  }
+
+  ensureAnnotations(onReady: () => void): void {
+    if (cachedAnnotationsModule || this.pendingAnnotationsLoad) return;
+    annotationsModuleLoad ??= import('./lite-chart-annotations.js').then(
+      (mod) => (cachedAnnotationsModule = mod),
+      (error) => {
+        annotationsModuleLoad = undefined;
+        throw error;
+      },
+    );
+    const pending = annotationsModuleLoad
+      .then(() => { onReady(); }, () => undefined)
+      .finally(() => {
+        if (this.pendingAnnotationsLoad === pending) this.pendingAnnotationsLoad = undefined;
+      });
+    this.pendingAnnotationsLoad = pending;
+  }
+
+  renderScatterPlot(
+    measuredWidth: number,
+    h: number,
+    awaitingFitMeasurement: boolean,
+    suppressMarks = false,
+  ): { width: number; canvasGeometry: LiteChartCanvasGeometry | undefined; content: unknown } {
+    if (!cachedScatterModule) {
+      return { width: measuredWidth, canvasGeometry: undefined, content: nothing };
+    }
+    return cachedScatterModule.renderScatterPlot(this, measuredWidth, h, awaitingFitMeasurement, suppressMarks);
+  }
+
   comparisonBounds?: { left: number; width: number; min: number; max: number };
   comparisonOutputId = nextId('lite-chart-time-readout');
   lineHitPoints: readonly LineHitPoint[] = [];
@@ -135,13 +227,14 @@ export class LiteChartPlot {
 
   renderCalendarTicks(plotX: number, plotW: number, y: number) {
     const unit = this.host.timeAxis;
-    if (this.model.type !== 'line' || this.model.prepared?.kind !== 'series' || (unit !== 'hour' && unit !== 'day' && unit !== 'month')) return nothing;
+    const preparedMod = this.controls.preparedModule();
+    if (!preparedMod || this.model.type !== 'line' || this.model.prepared?.kind !== 'series' || (unit !== 'hour' && unit !== 'day' && unit !== 'month')) return nothing;
     const domains = this.model.prepared.series.flatMap(series => series.xDomain ? [series.xDomain] : []);
     if (!domains.length) return nothing;
     const min = Math.min(...domains.map(domain => domain.min));
     const max = Math.max(...domains.map(domain => domain.max));
     const limit = Math.max(1, Math.min(20, Math.floor(plotW / 85), typeof this.host.maxLabels === 'number' ? finiteCount(this.host.maxLabels, 1) : 20));
-    return calendarTicks(min, max, unit, limit, this.model.view.locale(), resolveChartTimeZone(this.host.timeZone)).map(({ value, label }) => {
+    return preparedMod.calendarTicks(min, max, unit, limit, this.model.view.locale(), preparedMod.resolveChartTimeZone(this.host.timeZone)).map(({ value, label }) => {
       const fraction = min === max ? 0.5 : domainFraction(value, min, max);
       const x = plotX + (this.model.view.direction() === 'rtl' ? 1 - fraction : fraction) * plotW;
       const anchor = fraction < 0.1 ? 'start' : fraction > 0.9 ? 'end' : 'middle';
@@ -473,6 +566,64 @@ export class LiteChartPlot {
     if (label.length <= maxCharacters) return label;
     if (maxCharacters === 1) return '…';
     return `${label.slice(0, maxCharacters - 1)}…`;
+  }
+
+  syncPresentation(label: string, sourceIndex?: number): ChartSyncPresentation | undefined {
+    const { host, model } = this;
+    const svgEl = this.controls.svg();
+    const marks = model.interactiveMarks();
+    let index = sourceIndex ?? undefined;
+    if (index === undefined) {
+      for (const mark of marks) {
+        if (mark.label === label && (index === undefined || mark.index < index)) index = mark.index;
+      }
+    }
+    if (!svgEl) return undefined;
+    const gapMarks = svgEl.querySelectorAll<SVGRectElement>('[part="gap-mark"]');
+    if (sourceIndex === undefined) {
+      for (const gap of gapMarks) {
+        const candidate = Number(gap.dataset['index']);
+        if (model.labels[candidate] === label && (index === undefined || candidate < index)) index = candidate;
+      }
+    }
+    if (sourceIndex === undefined && this.bandRanges.length) {
+      for (const candidate of this.syncCategoryPositions.keys()) {
+        if ((index === undefined || candidate < index) && model.labels[candidate] === label &&
+          this.bandRanges.some(range => range.start <= candidate && candidate <= range.end)) index = candidate;
+      }
+    }
+    if (index === undefined || model.labels[index] !== label) return undefined;
+    const matched = marks.filter((mark): mark is InteractiveMark & { value: number } =>
+      mark.index === index && mark.value !== null);
+    const context = this.bandContext(index);
+    const categoryGap = svgEl.querySelector<SVGRectElement>(`[part="category-gap"][data-index="${index}"]`);
+    const gaps = Array.from(gapMarks).filter(gap => Number(gap.dataset['index']) === index);
+    const target = categoryGap ?? gaps[0] ?? (matched.length ? svgEl.querySelector<SVGGraphicsElement>(
+      `[data-dataset-index="${matched[0]!.datasetIndex}"][data-index="${index}"]`,
+    ) : context.length && this.syncCategoryPositions.has(index) ? svgEl : undefined);
+    const container = host.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    if (!target || !container || !target.getClientRects().length) return undefined;
+    const bounds = container.getBoundingClientRect();
+    const matrix = svgEl.getScreenCTM();
+    if (!matrix) return undefined;
+    const presentation = {
+      container,
+      x: matrix.a * (this.syncCategoryPositions.get(index) ?? 0) + matrix.e - bounds.left + container.scrollLeft,
+      top: matrix.d * this.syncPlot.y + matrix.f - bounds.top + container.scrollTop,
+      height: Math.abs(matrix.d * this.syncPlot.height),
+    };
+    if (host.withoutTooltip) return presentation;
+    const rows = matched.map((mark) => {
+      const series = model.datasets[mark.datasetIndex]?.label ?? '';
+      return model.resolvePointText(mark.label, mark.value, mark.datasetIndex, mark.index) ??
+        model.view.localize('liteChartBarLabel', undefined, {
+          series, label: mark.label, value: formatChartValue(mark.value, model.view.locale()),
+        });
+    });
+    for (const gap of gaps) rows.push(model.gapLabel(Number(gap.dataset['datasetIndex']), index));
+    if (categoryGap) rows.push(model.view.localize('noData'));
+    rows.push(...context);
+    return { ...presentation, tooltip: { title: label, rows } };
   }
 
   renderPolarPlot(width: number, height: number) {

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} seleccionats',
   actionBarClearSelection: 'Esborra la selecció',
   actionBarSelectionCleared: 'S’ha esborrat la selecció',
+  sheetLabel: 'Tauler',
+  sheetResizeHandle: 'Redimensiona el tauler',
+  sheetSnapped: 'S’ha redimensionat el tauler a {size}',
 };
 
 registerLyraLocale('ca', strings);

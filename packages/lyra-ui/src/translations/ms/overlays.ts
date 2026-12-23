@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} dipilih',
   actionBarClearSelection: 'Kosongkan pilihan',
   actionBarSelectionCleared: 'Pilihan dikosongkan',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Ubah saiz panel',
+  sheetSnapped: 'Saiz panel diubah kepada {size}',
 };
 
 registerLyraLocale('ms', strings);

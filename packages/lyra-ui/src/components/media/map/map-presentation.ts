@@ -1,19 +1,84 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { styleMap } from '../../../internal/style-map.js';
-import { keyed } from 'lit/directives/keyed.js';
-import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { normalizeMapControlOptions } from './map-control-options.js';
-import { wrapLongitude } from './map-fit.js';
+import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+
+type MapDrawingController = InstanceType<NonNullable<typeof loadMapDrawingRuntime.loaded>['MapDrawingController']>;
+
+type CoordinateMenuModule = typeof import('./map-coordinate-menu.js');
+let coordinateMenuModule: CoordinateMenuModule | undefined;
+let coordinateMenuPromise: Promise<CoordinateMenuModule | undefined> | undefined;
+
+type HoverReadoutModule = typeof import('./map-hover-readout.js');
+let hoverReadoutModule: HoverReadoutModule | undefined;
+let hoverReadoutPromise: Promise<HoverReadoutModule | undefined> | undefined;
+
+type LayersControlModule = typeof import('./map-layers-control.js');
+let layersControlModule: LayersControlModule | undefined;
+let layersControlPromise: Promise<LayersControlModule | undefined> | undefined;
+
+type DrawingUiModule = typeof import('./map-drawing-ui.js');
+let drawingUiModule: DrawingUiModule | undefined;
+let drawingUiPromise: Promise<DrawingUiModule | undefined> | undefined;
+
+export function loadCoordinateMenuModule(): Promise<CoordinateMenuModule | undefined> {
+  if (coordinateMenuModule) return Promise.resolve(coordinateMenuModule);
+  if (!coordinateMenuPromise) {
+    coordinateMenuPromise = import('./map-coordinate-menu.js').then(
+      mod => { coordinateMenuModule = mod; return mod; },
+      () => { coordinateMenuPromise = undefined; return undefined; },
+    );
+  }
+  return coordinateMenuPromise;
+}
+
+export function loadedHoverReadoutModule(): HoverReadoutModule | undefined {
+  return hoverReadoutModule;
+}
+
+export function loadHoverReadoutModule(): Promise<HoverReadoutModule | undefined> {
+  if (hoverReadoutModule) return Promise.resolve(hoverReadoutModule);
+  if (!hoverReadoutPromise) {
+    hoverReadoutPromise = import('./map-hover-readout.js').then(
+      mod => { hoverReadoutModule = mod; return mod; },
+      () => { hoverReadoutPromise = undefined; return undefined; },
+    );
+  }
+  return hoverReadoutPromise;
+}
+
+export function loadedLayersControlModule(): LayersControlModule | undefined {
+  return layersControlModule;
+}
+
+export function loadLayersControlModule(): Promise<LayersControlModule | undefined> {
+  if (layersControlModule) return Promise.resolve(layersControlModule);
+  if (!layersControlPromise) {
+    layersControlPromise = import('./map-layers-control.js').then(
+      mod => { layersControlModule = mod; return mod; },
+      () => { layersControlPromise = undefined; return undefined; },
+    );
+  }
+  return layersControlPromise;
+}
+
+function loadDrawingUiModule(): Promise<DrawingUiModule | undefined> {
+  if (drawingUiModule) return Promise.resolve(drawingUiModule);
+  if (!drawingUiPromise) {
+    drawingUiPromise = import('./map-drawing-ui.js').then(
+      mod => { drawingUiModule = mod; return mod; },
+      () => { drawingUiPromise = undefined; return undefined; },
+    );
+  }
+  return drawingUiPromise;
+}
 
 declare module './map-session-context.js' {
   interface MapServices { readonly presentation: MapPresentation; }
 }
 
 type Session = Pick<MapServices, 'map' | 'anchors' | 'controls' | 'drawing' | 'engine' | 'legend'
-  | 'playback' | 'pointer' | 'scene' | 'view'>;
+  | 'playback' | 'pointer' | 'scene' | 'trackUiLoad' | 'view'>;
 
 export class MapPresentation {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -24,12 +89,9 @@ export class MapPresentation {
     const drawing = session.drawing.controller;
     const summary = host.drawingMeasurements ? session.drawing.summary(drawing?.snapshot) : undefined;
     const placeholder = !view.failure && !view.loading && !session.map;
-    // Before construction every requested control is outlined; afterwards only pending installations.
     const initializationControls = placeholder
-      ? [...normalizeMapControlOptions(host.controls).controls.values()].sort((a, b) => a.order - b.order)
+      ? session.controls.placeholderOutlines()
       : !view.failure && !view.loading && session.map ? view.controlOutlines : [];
-    // Flush template: no formatting text sits between rendered nodes, so an inherited
-    // `white-space: pre*` cannot turn indentation into blank lines or shift the chrome.
     const outlines = html`<div class="initialization-controls" part="initialization-controls controls" aria-hidden="true" inert>${
       (['top', 'bottom'] as const).map(row => html`<div class="initialization-row initialization-row-${row}" part=${row === 'top' ? 'controls-top' : 'controls-bottom'}>${
         (['left', 'right'] as const).map(side => html`<div class="initialization-corner initialization-corner-${side}" part=${{
@@ -52,38 +114,10 @@ export class MapPresentation {
     const hasLegendStack =
       anchors.slotPresence.hasResolved('legend-before') ||
       anchors.slotPresence.hasResolved('legend-after');
-    const legendCard = hasLegendCard
-      ? html`<div
-          part="legend"
-          id="map-legend"
-          role="group"
-          aria-label=${legend.legendLabel()}
-          aria-controls=${view.failure || view.loading ? nothing : 'map-container'}
-          data-truncated=${String(host.legendProjection.truncated)}
-          data-placement=${host.legendPlacement}
-          data-clearance=${host.legendClearance}
-        ><slot name="legend-start"></slot><div class="glass-scroll-layer" aria-hidden="true"></div>${
-          legend.renderDisclosure()}${
-          legend.renderLegendGradient()}<div
-            class="legend-list"
-            role=${host.legend.length > 0 && !legend.grouped ? 'list' : nothing}
-            id=${host.legendCollapsible ? 'map-legend-list' : nothing}
-            ?hidden=${legend.collapsed}
-          >${legend.renderRows()}</div>${
-          legend.renderDerivedRows()}${
-          host.legendProjection.truncated
-            ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${legend.collapsed}>${legend.limitText()}</div>`
-            : nothing}<slot name="legend" ?hidden=${legend.collapsed}></slot></div>`
+    const legendRegion = legend.renderRegion(hasLegendCard, hasLegendStack);
+    const drawingOverlays = drawing && (drawing.labels.length > 0 || drawing.handles.length > 0)
+      ? this.#renderDrawingOverlays(drawing)
       : nothing;
-    const legendRegion = hasLegendStack
-      ? html`<div
-          part="legend-stack"
-          data-placement=${host.legendPlacement}
-          data-clearance=${host.legendClearance}
-        ><slot name="legend-before"></slot>${legendCard}<slot name="legend-after"></slot></div>`
-      : legendCard;
-    // Omit empty legends explicitly because Lit template nodes defeat :empty. Drop aria-controls
-    // whenever loading or failure removes the map container.
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
         view.failure
           ? html`<div part="error">${engine.failureMessage()}</div>`
@@ -111,48 +145,49 @@ export class MapPresentation {
           type="button" part="drawing-cancel" ?disabled=${view.interactionBlocked} @click=${() => host.cancelDrawing()}>${view.localize('mapCancelDrawing')}</button><span
           part="drawing-status">${view.localize('mapDrawingVertices', undefined, { count: view.formatLocaleNumber(drawing?.snapshot?.vertices.length ?? 0) })}</span>${
           summary ? html`<span part="drawing-summary">${summary}</span>` : nothing}</div>` : nothing}${
-        host.drawingMeasurements && drawing?.labels.length ? html`<div part="drawing-measurements" aria-hidden="true">${drawing.labels.map(label => html`<span
-          part="drawing-measurement" data-kind=${label.kind} style=${styleMap({ left: `${label.x}px`, top: `${label.y}px` })}
-          >${session.drawing.labelText(label.kind, label.value)}</span>`)}</div>` : nothing}${
-        drawing?.handles.length ? html`<span id="drawing-edit-instructions" class="sr-only">${view.localize('mapDrawingEditInstructions')}</span><div
-          part="drawing-handles">${drawing.handles.map(handle => html`<button type="button" part="drawing-vertex"
-            style=${styleMap({ left: `${handle.x}px`, top: `${handle.y}px` })} tabindex=${handle.index === drawing.selected ? '0' : '-1'}
-            aria-label=${view.localize('mapDrawingVertex', undefined, { index: view.formatLocaleNumber(handle.index + 1) })} aria-describedby="drawing-edit-instructions"
-            ?disabled=${view.interactionBlocked} @focus=${() => { drawing.select(handle.index); }}
-            @pointerdown=${(event: PointerEvent) => { session.drawing.suppressDrawingClick = false; drawing.begin(event, handle.index); }}
-            @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
-            @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span class="drawing-vertex-dot" aria-hidden="true"></span></button>`)}</div>` : nothing}${
-        host.coordinateMenu && view.coordinateTarget ? keyed(view.coordinateTarget, this.#renderCoordinateMenu(view.coordinateTarget)) : nothing}${
-        host.hoverReadoutFormatter ? view.hoverReadout.render(view.containerEl, () => view.effectiveDirection) : nothing}<div
+        drawingOverlays}${
+        host.coordinateMenu && view.coordinateTarget ? this.#renderCoordinateMenu(view.coordinateTarget) : nothing}${
+        host.hoverReadoutFormatter ? (view.hoverReadout?.render(view.containerEl, () => view.effectiveDirection) ?? nothing) : nothing}<div
         class="anchor-boundary" aria-hidden="true"></div><div part="anchor" hidden @focusin=${anchors.onFocus}><div part="anchor-body"><slot
           name="anchor" @slotchange=${anchors.onSlotChange}></slot></div>${host.anchorClosable ? anchors.renderClose() : nothing}</div>${
         anchors.slotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${anchors.onChildrenChange}></slot>` : nothing}${
         legendRegion}</div>${host.playbackControls ? session.playback.renderPlaybackControls() : nothing}`;
   }
 
-  /** The private coordinate menu's lifecycle events are internal to the map. */
-  readonly #stopCoordinateMenuEvent = (event: Event): void => { event.stopPropagation(); };
+  #renderDrawingOverlays(drawing: MapDrawingController): TemplateResult | typeof nothing {
+    const renderer = loadMapDrawingRuntime.loaded?.renderDrawingOverlays ?? drawingUiModule?.renderDrawingOverlays;
+    if (renderer) return renderer(this.session, this.host, drawing);
+    this.session.trackUiLoad(loadDrawingUiModule().then(mod => {
+      if (mod && this.host.isConnected) this.host.requestUpdate('drawingRevision', null);
+    }));
+    return nothing;
+  }
 
-  #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
-    const { host } = this;
+  #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult | typeof nothing {
+    const mod = coordinateMenuModule;
+    if (!mod) {
+      const load = loadCoordinateMenuModule().then(loaded => {
+        if (loaded && this.host.isConnected && this.session.view.coordinateTarget === target) {
+          this.host.requestUpdate('coordinateMenuRevision', null);
+        }
+      });
+      this.session.trackUiLoad(load);
+      return nothing;
+    }
     const { pointer, view } = this.session;
-    const lng = wrapLongitude(target.lngLat[0]), lat = target.lngLat[1];
-    const url = typeof host.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(host.mapsUrlTemplate
-      .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
-    const format = getNumberFormat(view.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
-    const stop = this.#stopCoordinateMenuEvent;
-    return html`<lr-context-menu data-coordinate-menu top-layer exportparts="popup:coordinate-menu-popup" .strings=${host.strings}
-      @lr-show=${stop} @lr-after-show=${stop} @lr-hide=${stop}
+    const { copyLabel, url } = mod.prepareCoordinateMenuData(view, this.host, target);
+    return mod.keyed(target, html`<lr-context-menu data-coordinate-menu top-layer exportparts="popup:coordinate-menu-popup" .strings=${this.host.strings}
+      @lr-show=${mod.stopCoordinateMenuEvent} @lr-after-show=${mod.stopCoordinateMenuEvent} @lr-hide=${mod.stopCoordinateMenuEvent}
       @lr-after-hide=${(event: Event) => { event.stopPropagation(); if (view.coordinateTarget === target) pointer.dismissCoordinateMenu(); }}
       @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
         event.stopPropagation();
         if (event.detail.item.hasAttribute('data-copy-coordinates')) {
           event.preventDefault();
-          void pointer.copyMapCoordinates(target);
+          void mod.copyMapCoordinates(this.session, this.host, target);
         }
       }}>
-      <lr-menu-item data-copy-coordinates>${view.coordinateFeedback || view.localize('mapCopyCoordinates', undefined, { lat: format.format(lat), lng: format.format(lng) })}</lr-menu-item>
+      <lr-menu-item data-copy-coordinates>${view.coordinateFeedback || copyLabel}</lr-menu-item>
       ${url ? html`<lr-menu-item href=${url} target="_blank" rel="noopener noreferrer">${view.localize('mapOpenInMaps')}</lr-menu-item>` : nothing}
-    </lr-context-menu>`;
+    </lr-context-menu>`) as TemplateResult;
   }
 }

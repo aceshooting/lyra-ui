@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Dem select {count}',
   actionBarClearSelection: 'Clear di selection',
   actionBarSelectionCleared: 'Dem clear di selection',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Change di panel size',
+  sheetSnapped: 'Dem don change di panel size to {size}',
 };
 
 registerLyraLocale('pcm', strings);

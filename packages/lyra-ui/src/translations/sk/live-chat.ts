@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Čet o prehľadovom paneli',
   liveConversation: 'Konverzácia',
-  liveCanvas: 'Plocha na zobrazenie údajov',
+  liveCanvas: 'Živý prehľadový panel',
   liveCanvasEmpty: 'Položte otázku a tu sa zobrazí prehľadový panel.',
   liveCanvasToolsEmpty: 'Spustite nástroj a tu sa zobrazí jeho výsledok.',
   liveComposerPlaceholder: 'Požiadajte o vytvorenie prehľadového panela…',

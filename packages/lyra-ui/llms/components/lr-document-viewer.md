@@ -51,6 +51,17 @@ Escape leaves inline content in place. The body becomes a separately named tab s
 - `workerSrc: string = ''` (attribute `worker-src`) — PDF.js worker URL forwarded to the PDF
   renderer. Supply the worker URL emitted by your bundler. A nonempty shell value takes
   precedence over `payload.file.workerSrc`.
+- `fit?: LyraPdfViewerFit` (reflected; `'none' | 'width' | 'page'`) — page fitting mode forwarded
+  to fit-capable renderers such as `<lr-pdf-viewer>`. When set, takes precedence over
+  `payload.file.fit`; when unset, `payload.file.fit` or the renderer's own default applies.
+  Unsupported values normalize to unset.
+- `toolbar?: LyraPdfViewerToolbar` (reflected; `'standard' | 'compact'`) — toolbar layout forwarded
+  to `<lr-pdf-viewer>`. When set, takes precedence over `payload.file.toolbar`; when unset,
+  `payload.file.toolbar` or the renderer's own default applies. Unsupported values normalize to
+  unset.
+- `fill: boolean = false` (reflected) — fills a definite-height container when `inline` is set and
+  forwards fill layout to fill-capable renderers such as `<lr-pdf-viewer>`. When `true`, takes
+  precedence over `payload.file.fill`; when `false`, `payload.file.fill` applies if set.
 - `payload` (property only) — accepts `LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined` and reads
   back as `LyraDocumentRendererPayload | undefined`.
   Assignment immediately clones, validates, bounds, and freezes the payload. While set,
@@ -160,9 +171,11 @@ for the native download action's hover and pressed backgrounds.
 
 **Renderer registry exports:**
 
-- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, anchor?, highlights?, alt? }`
+- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, fit?, toolbar?, fill?, anchor?, highlights?, alt? }`
   passed to renderer matching and wrapped by discriminated payloads. Adapter and legacy-render
-  boundaries snapshot it; highlights use the shared trimmed, nonempty, first-wins identity projection.
+  boundaries snapshot it; `fit` (`'none' | 'width' | 'page'`), `toolbar` (`'standard' | 'compact'`),
+  and `fill` (`boolean`) are validated at snapshot boundaries and forwarded to `<lr-pdf-viewer>`;
+  highlights use the shared trimmed, nonempty, first-wins identity projection.
   `data` is an immutable Blob when present. For local inputs, callbacks receive the Blob and a
   viewer-owned object URL in the string `src` field when the browser can create one. Use the Blob
   for byte-aware rendering and keep the object URL scoped to the viewer's active source. Custom
@@ -252,10 +265,17 @@ import { html } from 'lit';
 function previewPdf(file: File) {
   const payload = {
     kind: 'document',
-    file: { name: file.name, mimeType: 'application/pdf', data: file },
+    file: {
+      name: file.name,
+      mimeType: 'application/pdf',
+      data: file,
+      fit: 'width',
+      toolbar: 'compact',
+      fill: true,
+    },
   } satisfies LyraDocumentRendererPayloadInput;
 
-  return html`<lr-document-viewer inline .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
+  return html`<lr-document-viewer inline fill .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
 }
 ```
 

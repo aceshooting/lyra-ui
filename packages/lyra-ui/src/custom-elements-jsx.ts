@@ -96,6 +96,8 @@ export type LyraBarChartReactProps = LyraReactElementProps<'lr-bar-chart'>;
 
 export type LyraBarListReactProps = LyraReactElementProps<'lr-bar-list'>;
 
+export type LyraBarcodeReactProps = LyraReactElementProps<'lr-barcode'>;
+
 export type LyraBoxPlotReactProps = LyraReactElementProps<'lr-box-plot'>;
 
 export type LyraBranchPickerReactProps = LyraReactElementProps<'lr-branch-picker'>;
@@ -412,6 +414,8 @@ export type LyraMarkdownCoreReactProps = LyraReactElementProps<'lr-markdown-core
 
 export type LyraMarkdownEditorReactProps = LyraReactElementProps<'lr-markdown-editor'>;
 
+export type LyraMasonryReactProps = LyraReactElementProps<'lr-masonry'>;
+
 export type LyraMcpAppReactProps = LyraReactElementProps<'lr-mcp-app'>;
 
 export type LyraMediaCardReactProps = LyraReactElementProps<'lr-media-card'>;
@@ -595,6 +599,8 @@ export type LyraSelectionToolbarReactProps = LyraReactElementProps<'lr-selection
 export type LyraSequencePlaybackReactProps = LyraReactElementProps<'lr-sequence-playback'>;
 
 export type LyraSequenceStripReactProps = LyraReactElementProps<'lr-sequence-strip'>;
+
+export type LyraSheetReactProps = LyraReactElementProps<'lr-sheet'>;
 
 export type LyraSignaturePadReactProps = LyraReactElementProps<'lr-signature-pad'>;
 
@@ -786,6 +792,7 @@ export interface LyraReactIntrinsicElements {
   'lr-badge': LyraBadgeReactProps;
   'lr-bar-chart': LyraBarChartReactProps;
   'lr-bar-list': LyraBarListReactProps;
+  'lr-barcode': LyraBarcodeReactProps;
   'lr-box-plot': LyraBoxPlotReactProps;
   'lr-branch-picker': LyraBranchPickerReactProps;
   'lr-breadcrumb': LyraBreadcrumbReactProps;
@@ -944,6 +951,7 @@ export interface LyraReactIntrinsicElements {
   'lr-markdown': LyraMarkdownReactProps;
   'lr-markdown-core': LyraMarkdownCoreReactProps;
   'lr-markdown-editor': LyraMarkdownEditorReactProps;
+  'lr-masonry': LyraMasonryReactProps;
   'lr-mcp-app': LyraMcpAppReactProps;
   'lr-media-card': LyraMediaCardReactProps;
   'lr-memory-panel': LyraMemoryPanelReactProps;
@@ -1036,6 +1044,7 @@ export interface LyraReactIntrinsicElements {
   'lr-selection-toolbar': LyraSelectionToolbarReactProps;
   'lr-sequence-playback': LyraSequencePlaybackReactProps;
   'lr-sequence-strip': LyraSequenceStripReactProps;
+  'lr-sheet': LyraSheetReactProps;
   'lr-signature-pad': LyraSignaturePadReactProps;
   'lr-skeleton': LyraSkeletonReactProps;
   'lr-slider': LyraSliderReactProps;

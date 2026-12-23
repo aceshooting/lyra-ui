@@ -1,5 +1,9 @@
-import { MapCanvasAllocationController, type MapCanvasAllocation } from './map-canvas-target.js';
+import type { MapCanvasAllocationController, MapCanvasAllocation } from './map-canvas-target.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+
+type CanvasTargetModule = typeof import('./map-canvas-target.js');
+let canvasTargetModule: CanvasTargetModule | undefined;
+let canvasTargetPromise: Promise<CanvasTargetModule | undefined> | undefined;
 import type { PropertyValues } from 'lit';
 import type { Feature } from 'geojson';
 import {
@@ -11,14 +15,14 @@ import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribu
 import { finiteRange } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import type { MapLibreMapCapability } from './map-loader.js';
-import { mapCoordinates, mapOwnValue } from './map-readers.js';
+import { mapCoordinates, mapOwnValue, ownerWindow } from './map-readers.js';
 import type { MapHashOwner } from './map-hash-owner.js';
 import { MAP_HASH_UNNAMED } from './map-hash-option.js';
 import { loadMapHashRuntime } from './map-feature-loader.js';
+import { loadedLayerEngine } from './map-layer-inputs.js';
 import {
   emptyExtent,
   extendExtent,
-  extendExtentWithGeoJson,
   extentToBounds,
   normalizeCameraOptions,
   type LyraMapCameraOptions,
@@ -35,7 +39,6 @@ import {
   type MapCamera,
   readPeerCamera,
 } from './map-fit.js';
-import { ownerWindow } from './map-paint-color.js';
 import type {
   LyraMapBounds,
   LyraMapPadding,
@@ -115,7 +118,7 @@ declare module './map-session-context.js' {
 
 type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'anchors' | 'controls' | 'drawing' | 'engine' | 'layers' | 'lease' | 'updating' | 'model'
-  | 'pointer' | 'readiness' | 'scene' | 'trackFeatureLoad' | 'view'>;
+  | 'pointer' | 'readiness' | 'scene' | 'trackFeatureLoad' | 'trackUiLoad' | 'view'>;
 
 export class MapCameraController {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -133,7 +136,20 @@ export class MapCameraController {
     const { host, session } = this;
     if (!host.isConnected) return;
     if (!this.canvasAllocationController && host.canvasTarget === undefined) return;
-    this.canvasAllocationController ??= new MapCanvasAllocationController({
+    if (!this.canvasAllocationController && !canvasTargetModule) {
+      if (!canvasTargetPromise) {
+        canvasTargetPromise = import('./map-canvas-target.js').then(
+          mod => { canvasTargetModule = mod; return mod; },
+          () => { canvasTargetPromise = undefined; return undefined; },
+        );
+      }
+      const connection = session.connection;
+      session.trackUiLoad(canvasTargetPromise.then(mod => {
+        if (mod && host.isConnected && session.connection === connection) this.syncCanvasAllocation();
+      }));
+      return;
+    }
+    this.canvasAllocationController ??= new canvasTargetModule!.MapCanvasAllocationController({
       element: host,
       base: () => host.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? undefined,
       target: () => host.canvasTarget,
@@ -211,7 +227,7 @@ export class MapCameraController {
   hashOwner?: MapHashOwner;
   #hashRuntimePending = false;
   hashRuntimeFailed = false;
-  #applyingHash = false;
+  applyingHash = false;
 
   #pendingHashIssue?: MapHashIssue;
 
@@ -260,42 +276,13 @@ export class MapCameraController {
   }
 
   applyHash(): void {
-    const session = this.session;
-    if (session.updating) {
-      session.view.scheduleAfterUpdate(() => this.applyHash(), 'map-apply-hash');
-      return;
-    }
-    const map = session.map, connection = session.connection, option = this.hashOption;
-    const current = () => this.host.isConnected && session.map === map && session.connection === connection && this.hashOption === option;
-    const owner = this.hashOwner;
-    if (!owner) return;
-    const result = owner.read();
-    if (!map || !current() || this.#applyingHash) return;
-    if (result.status === 'none') { this.writeHash(map); return; }
-    if (result.status !== 'camera') return;
-    const camera = result.camera;
-    try {
-      const shown = readPeerCamera(map); if (!current()) return;
-      const bearing = map.getBearing?.() ?? 0; if (!current()) return;
-      const pitch = map.getPitch?.() ?? 0; if (!current()) return;
-      if (shown && shown.zoom === camera.zoom && shown.center[0] === camera.center[0] &&
-        shown.center[1] === camera.center[1] && bearing === camera.bearing && pitch === camera.pitch) return;
-      this.#applyingHash = true;
-      try { this.#applyCommand(map, 'jumpTo', { ...camera, center: [...camera.center] }, false); }
-      finally { this.#applyingHash = false; }
-    } catch { /* A partial peer cannot apply this URL camera. */ }
+    if (!this.hashOwner) return;
+    loadMapHashRuntime.loaded?.applyMapHash(this, this.session, this.host);
   }
 
   writeHash(map: MapLibreMapCapability): void {
-    const connection = this.session.connection, option = this.hashOption;
-    const current = () => this.host.isConnected && this.session.map === map && this.session.connection === connection && this.hashOption === option;
-    if (!current() || this.#applyingHash) return;
-    try {
-      const camera = readPeerCamera(map); if (!camera || !current()) return;
-      const bearing = map.getBearing?.() ?? 0; if (!current()) return;
-      const pitch = map.getPitch?.() ?? 0; if (!current()) return;
-      this.hashOwner?.write({ ...camera, bearing, pitch });
-    } catch { /* Unavailable camera state cannot replace an existing URL field. */ }
+    if (!this.hashOwner) return;
+    loadMapHashRuntime.loaded?.writeMapHash(this, this.session, this.host, map);
   }
 
   /** Normalized `maxBounds`, or `null` when unset or unusable. Rejects rather than clamps a
@@ -524,10 +511,10 @@ export class MapCameraController {
       });
       return true;
     }
-    return this.#applyCommand(map, kind, target, kind !== 'jumpTo' && !prefersReducedMotion(this.host));
+    return this.applyCommand(map, kind, target, kind !== 'jumpTo' && !prefersReducedMotion(this.host));
   }
 
-  #applyCommand(
+  applyCommand(
     map: MapLibreMapCapability,
     kind: MapCommandKind,
     target: MapCameraTarget,
@@ -557,16 +544,19 @@ export class MapCameraController {
     this.pendingCommand = undefined;
     // A camera assigned a different value after the call is the newer intent.
     if (!sameCenterValue(this.host.center, pending.center) || !Object.is(this.host.zoom, pending.zoom)) return;
-    this.#applyCommand(map, pending.kind, pending.target, false);
+    this.applyCommand(map, pending.kind, pending.target, false);
   }
 
   fitToData(options: LyraMapFitBoundsOptions = {}): boolean {
     const { model } = this.session;
     const extent = emptyExtent();
     for (const marker of model.canonicalMarkers) extendExtent(extent, marker.lngLat[0], marker.lngLat[1]);
-    for (const layer of model.canonicalDataLayers) extendExtentWithGeoJson(extent, layer.geojson);
-    const choropleth = model.canonicalChoropleth;
-    if (choropleth) extendExtentWithGeoJson(extent, choropleth.geojson);
+    const extendGeoJson = loadedLayerEngine()?.extendExtentWithGeoJson;
+    if (extendGeoJson) {
+      for (const layer of model.canonicalDataLayers) extendGeoJson(extent, layer.geojson);
+      const choropleth = model.canonicalChoropleth;
+      if (choropleth) extendGeoJson(extent, choropleth.geojson);
+    }
     const bounds = extentToBounds(extent);
     if (!bounds) return false;
     // Read as own data properties, like `fitBounds()`; an explicit `undefined` still lifts the ceiling.
@@ -613,44 +603,7 @@ export class MapCameraController {
    * cluster that has vanished, or a click that a newer one superseded leaves the camera alone.
    */
   zoomIntoCluster(publicSourceId: string, hit: Feature | undefined): void {
-    const session = this.session;
-    const { model, layers } = session;
-    const map = session.map;
-    const layer = model.canonicalDataLayers.find((entry) => entry.sourceId === publicSourceId);
-    if (!map || !layer?.cluster?.zoomOnClick) return;
-    const clusterId = hit?.properties?.['cluster_id'];
-    const geometry = hit?.geometry;
-    if (typeof clusterId !== 'number' || geometry?.type !== 'Point') return;
-    const [lng, lat] = geometry.coordinates;
-    const resolvedId = layers.sourceIds.get(publicSourceId);
-    const source = resolvedId === undefined ? undefined : map.getSource(resolvedId);
-    if (!source || typeof source.getClusterExpansionZoom !== 'function') return;
-    const token = ++this.clusterZoomToken;
-    const connection = session.connection, style = session.styleGeneration;
-    let eased = false;
-    const ease = (zoom: unknown): void => {
-      if (eased || token !== this.clusterZoomToken || session.map !== map || !isFiniteCoordinate(zoom)) return;
-      // The lookup resolves later: the map must still be connected, on the same style, and
-      // interactive, since this zoom stands in for the user's click.
-      if (!this.host.isConnected || session.connection !== connection || session.styleGeneration !== style ||
-        !session.styleLoaded || session.pointer.blocked()) return;
-      // The source and its admitted configuration must still be the ones that were clicked.
-      // A pending lookup must not move the camera after its overlay was replaced or disabled.
-      if (model.canonicalDataLayers.find((entry) => entry.sourceId === publicSourceId) !== layer ||
-        layers.sourceIds.get(publicSourceId) !== resolvedId || map.getSource(resolvedId!) !== source) return;
-      eased = true;
-      this.host.easeTo({ center: [lng!, lat!], zoom });
-    };
-    try {
-      const pending = source.getClusterExpansionZoom(clusterId, (error, zoom) => {
-        if (!error) ease(zoom);
-      });
-      if (pending && typeof (pending as Promise<number>).then === 'function') {
-        (pending as Promise<number>).then(ease, () => undefined);
-      }
-    } catch {
-      // A cluster that disappeared between the hit test and the lookup is not an error to surface.
-    }
+    loadedLayerEngine()?.zoomIntoCluster(this, this.session, this.host, publicSourceId, hit);
   }
 
   /** Supersedes an earlier cluster zoom still waiting for its expansion zoom. */
@@ -694,25 +647,23 @@ export class MapCameraController {
     this.syncCanvasAllocation();
     if (!current() || padded && this.#canvasAllocation && !this.#canvasPaddingUsable) return undefined;
     try {
-      const { top, right, bottom, left } = padded ? this.appliedPadding : { top: 0, right: 0, bottom: 0, left: 0 };
-      const container = this.session.view.containerEl;
+      const { top, right, bottom, left } = padded ? this.appliedPadding : ZERO_CAMERA_PADDING;
       let west: number;
       let south: number;
       let east: number;
       let north: number;
+      const unproject = (top || right || bottom || left) && typeof map.unproject === 'function' ? map.unproject.bind(map) : undefined;
+      const container = unproject ? this.session.view.containerEl : undefined;
       const width = container?.clientWidth ?? 0;
       const height = container?.clientHeight ?? 0;
-      if (
-        (top || right || bottom || left) && typeof map.unproject === 'function' &&
-        width - right > left && height - bottom > top
-      ) {
+      if (unproject && width - right > left && height - bottom > top) {
         const corners = [
           [left, top], [width - right, top], [width - right, height - bottom], [left, height - bottom],
         ] as const;
         west = south = Infinity;
         east = north = -Infinity;
         for (const [x, y] of corners) {
-          const { lng, lat } = map.unproject([x, y]);
+          const { lng, lat } = unproject([x, y]);
           if (!current()) return undefined;
           west = Math.min(west, lng);
           east = Math.max(east, lng);

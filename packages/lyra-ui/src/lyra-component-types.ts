@@ -611,3 +611,16 @@ export type {
   LyraTransferCustomAction, LyraTransferCustomActionDetail, LyraTransferManagerEventMap,
   LyraTransferPlacement, LyraTransferStatus,
 } from './components/utility/transfer-manager/transfer-manager.class.js';
+export type {
+  BarcodeBarRun, BarcodeEncodeError, BarcodeEncodeOptions, BarcodeEncodeResult,
+  BarcodeEncodeSuccess, BarcodeErrorReason, BarcodeFormat,
+  LyraBarcodeErrorEventDetail, LyraBarcodeEventMap,
+} from './components/media/barcode/barcode.class.js';
+export type {
+  LyraMasonryEventMap, LyraMasonryLayoutDetail,
+  MasonryColumns, MasonryItemPlacement, MasonryLayoutInput, MasonryLayoutResult, MasonryPacking,
+} from './components/layout/masonry/masonry.class.js';
+export type {
+  LyraSheetCloseSource, LyraSheetEventMap, LyraSheetPlacement,
+  LyraSheetRequestCloseDetail, LyraSheetSnapChangeDetail,
+} from './components/overlays/sheet/sheet.class.js';

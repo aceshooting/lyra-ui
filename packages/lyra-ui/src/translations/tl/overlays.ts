@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ang napili',
   actionBarClearSelection: 'I-clear ang pinili',
   actionBarSelectionCleared: 'Inalis ang pinili',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Baguhin ang laki ng panel',
+  sheetSnapped: 'Binago ang laki ng panel sa {size}',
 };
 
 registerLyraLocale('tl', strings);

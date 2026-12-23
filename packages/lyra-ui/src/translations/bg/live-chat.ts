@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Чат за таблото',
   liveConversation: 'Разговор',
-  liveCanvas: 'Област за показване на данни',
+  liveCanvas: 'Табло на живо',
   liveCanvasEmpty: 'Задайте въпрос и таблото ще се появи тук.',
   liveCanvasToolsEmpty: 'Стартирайте инструмент и резултатът му ще се появи тук.',
   liveComposerPlaceholder: 'Поискайте табло…',

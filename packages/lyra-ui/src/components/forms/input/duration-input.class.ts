@@ -265,7 +265,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   private draft: string | undefined;
   // The locale the shown text was last rendered in, so a draft is re-formatted when it changes.
   private draftLocale?: string;
-  private readonly slots = new SlotPresenceController(this);
+  private readonly slots = new SlotPresenceController(this, { namedOnly: true });
   private externalLabel?: ResolvedAriaRelationshipLease;
   private readonly descriptions = new HostDescriptionController(this, () => this.input);
 

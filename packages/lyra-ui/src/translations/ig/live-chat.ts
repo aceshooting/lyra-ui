@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Mkparịta ụka maka bọọdụ nchịkọta data',
   liveConversation: 'Mkparịta ụka',
-  liveCanvas: 'Mpaghara ngosi data',
+  liveCanvas: 'Bọọdụ nchịkọta data ozugbo',
   liveCanvasEmpty: 'Jụọ ajụjụ ka bọọdụ nchịkọta data pụta ebe a.',
   liveCanvasToolsEmpty: 'Jiri ngwaọrụ rụọ ọrụ, ihe si na ya pụta ga-apụta ebe a.',
   liveComposerPlaceholder: 'Rịọ ka e meere gị bọọdụ nchịkọta data…',

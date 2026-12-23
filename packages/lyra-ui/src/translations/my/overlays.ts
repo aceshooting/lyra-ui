@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ခု ရွေးထားသည်',
   actionBarClearSelection: 'ရွေးချယ်မှု ရှင်းလင်းရန်',
   actionBarSelectionCleared: 'ရွေးချယ်မှု ရှင်းလင်းပြီးပါပြီ',
+  sheetLabel: 'ဘောင်',
+  sheetResizeHandle: 'ဘောင် အရွယ်အစားပြောင်းရန်',
+  sheetSnapped: 'ဘောင်အရွယ်အစားကို {size} သို့ ပြောင်းလိုက်သည်',
 };
 
 registerLyraLocale('my', strings);

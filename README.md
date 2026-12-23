@@ -36,7 +36,7 @@ actually proves for each:
 Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
 interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-The core package, `@aceshooting/lyra-ui`, provides 359 MIT-licensed custom elements that you import
+The core package, `@aceshooting/lyra-ui`, provides 362 MIT-licensed custom elements that you import
 one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
 AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
 range, and the chart and table refresh from your application's data. Your application keeps control
@@ -66,7 +66,7 @@ Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI table with Name and Score columns" /></a>
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart of sessions and errors from January to May" /></a>
 </p>
-<p align="center"><sub>Three of 359 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
+<p align="center"><sub>Three of 362 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
 
 ## Table of Contents
 
@@ -321,7 +321,7 @@ and [archive](./docs/changelog) for the full release history.
 
 ## Components
 
-359 custom elements across eleven component families. Every tag has a live, interactive example on the
+362 custom elements across eleven component families. Every tag has a live, interactive example on the
 [docs site](https://aceshooting.github.io/lyra-ui/); for the full per-tag reference (Web Awesome
 mirror, props, events, slots, parts) see
 [`packages/lyra-ui/README.md#components`](./packages/lyra-ui/README.md#components).
@@ -346,7 +346,7 @@ the entry stays valid if the component's internal family changes. Import
 
 ## Theming, internationalization & RTL
 
-All 359 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
+All 362 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
 re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md#theme-scopes); a light/dark base in `theme.css`, optional looks, and an independent style API for look, surface, density, mode and accent;
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`

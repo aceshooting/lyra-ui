@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Valitud: {count}',
   actionBarClearSelection: 'Tühjenda valik',
   actionBarSelectionCleared: 'Valik tühjendatud',
+  sheetLabel: 'Paneel',
+  sheetResizeHandle: 'Muuda paneeli suurust',
+  sheetSnapped: 'Paneeli uus suurus: {size}',
 };
 
 registerLyraLocale('et', strings);

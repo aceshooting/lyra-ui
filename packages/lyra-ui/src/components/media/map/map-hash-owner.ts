@@ -1,4 +1,7 @@
 import { admitMapHashOption, readMapHash, replaceMapHash, type MapHashReadResult } from './map-hash.js';
+import type { MapLibreMapCapability } from './map-loader.js';
+import { readPeerCamera } from './map-fit.js';
+import type { MapHost, MapServices } from './map-session-context.js';
 
 export interface MapHashWindow {
   readonly location: { hash: string; readonly pathname: string; readonly search: string };
@@ -76,4 +79,62 @@ export class MapHashOwner {
     this.view = undefined; this.option = undefined; this.status = 'disabled'; this.onNavigation = undefined;
     cleanup?.();
   }
+}
+
+type HashSession = Pick<MapServices, 'connection' | 'map' | 'updating' | 'view'>;
+
+interface MapHashCameraHost {
+  readonly hashOption: unknown;
+  readonly hashOwner?: MapHashOwner;
+  applyingHash: boolean;
+  applyHash(): void;
+  applyCommand(
+    map: MapLibreMapCapability,
+    kind: 'jumpTo',
+    target: { readonly center: [number, number]; readonly zoom: number; readonly bearing: number; readonly pitch: number },
+    animate: boolean,
+  ): boolean;
+}
+
+export function applyMapHash(camera: MapHashCameraHost, session: HashSession, host: MapHost): void {
+  if (session.updating) {
+    session.view.scheduleAfterUpdate(() => camera.applyHash(), 'map-apply-hash');
+    return;
+  }
+  const map = session.map, connection = session.connection, option = camera.hashOption;
+  const current = () => host.isConnected && session.map === map && session.connection === connection && camera.hashOption === option;
+  const owner = camera.hashOwner;
+  if (!owner) return;
+  const result = owner.read();
+  if (!map || !current() || camera.applyingHash) return;
+  if (result.status === 'none') { writeMapHash(camera, session, host, map); return; }
+  if (result.status !== 'camera') return;
+  const hashCamera = result.camera;
+  try {
+    const shown = readPeerCamera(map); if (!current()) return;
+    const bearing = map.getBearing?.() ?? 0; if (!current()) return;
+    const pitch = map.getPitch?.() ?? 0; if (!current()) return;
+    if (shown && shown.zoom === hashCamera.zoom && shown.center[0] === hashCamera.center[0] &&
+      shown.center[1] === hashCamera.center[1] && bearing === hashCamera.bearing && pitch === hashCamera.pitch) return;
+    camera.applyingHash = true;
+    try { camera.applyCommand(map, 'jumpTo', { ...hashCamera, center: [...hashCamera.center] }, false); }
+    finally { camera.applyingHash = false; }
+  } catch { /* A partial peer cannot apply this URL camera. */ }
+}
+
+export function writeMapHash(
+  camera: MapHashCameraHost,
+  session: HashSession,
+  host: MapHost,
+  map: MapLibreMapCapability,
+): void {
+  const connection = session.connection, option = camera.hashOption;
+  const current = () => host.isConnected && session.map === map && session.connection === connection && camera.hashOption === option;
+  if (!current() || camera.applyingHash) return;
+  try {
+    const shown = readPeerCamera(map); if (!shown || !current()) return;
+    const bearing = map.getBearing?.() ?? 0; if (!current()) return;
+    const pitch = map.getPitch?.() ?? 0; if (!current()) return;
+    camera.hashOwner?.write({ ...shown, bearing, pitch });
+  } catch { /* Unavailable camera state cannot replace an existing URL field. */ }
 }

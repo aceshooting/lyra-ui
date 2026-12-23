@@ -8,7 +8,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LyraLiteChartZoomDetail } from './lite-chart-host.js';
-import type { LiteChartModel, ZoomSpan, InteractiveMark } from './lite-chart-model.js';
+import { pointerSvgPosition, type LiteChartModel, type InteractiveMark } from './lite-chart-model.js';
 
 /** Horizontal pointer travel, in CSS pixels, before a press on the plot becomes a zoom selection. */
 const ZOOM_DRAG_THRESHOLD = 4;
@@ -37,16 +37,7 @@ export class LiteChartZoom {
   set selection(value: Selection) { this.controls.select(value); }
 
   pointerSvgPosition(event: PointerEvent | MouseEvent): DOMPoint | undefined {
-    const matrix = this.controls.svg()?.getScreenCTM();
-    if (!matrix) return undefined;
-    let inverse: DOMMatrix;
-    try {
-      inverse = matrix.inverse();
-    } catch {
-      return undefined;
-    }
-    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
-    return Number.isFinite(position.x) && Number.isFinite(position.y) ? position : undefined;
+    return pointerSvgPosition(this.controls.svg(), event);
   }
   drag?: {
     pointerId: number; clientX: number; anchor: number; active: boolean;
@@ -142,24 +133,6 @@ export class LiteChartZoom {
     const middle = centre ?? (current.start + current.end) / 2;
     const start = Math.min(count - next, Math.max(0, Math.round(middle - (next - 1) / 2)));
     this.#proposeWindow(start, start + next - 1, true);
-  }
-
-  /** Follows appended categories: a following window that ended on the newest category keeps its
-   *  width at the new end, and a window losing `dropped` leading categories moves with them. */
-  followData(priorCount: number, count: number, dropped: number): void {
-    const { host } = this;
-    const shown = host.xRange && typeof host.xRange === 'object' ? this.model.clampZoomRange(host.xRange, priorCount) : null;
-    if (!shown || count < 1) return;
-    let next: ZoomSpan | null;
-    if (host.followLatest && shown.end === priorCount - 1 && count !== priorCount) {
-      const width = shown.end - shown.start;
-      next = shown.start === 0 ? { start: 0, end: count - 1 } : { start: Math.max(0, count - 1 - width), end: count - 1 };
-    } else if (dropped > 0 && !(host.followLatest && shown.end === priorCount - 1)) {
-      next = shown.end < dropped ? null : { start: Math.max(0, shown.start - dropped), end: shown.end - dropped };
-    } else {
-      return;
-    }
-    host.xRange = next ? Object.freeze({ startIndex: next.start, endIndex: next.end }) : null;
   }
 
   #setSelection(anchor: number, focus: number): void {

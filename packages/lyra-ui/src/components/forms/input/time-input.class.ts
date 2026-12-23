@@ -478,7 +478,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   @state() private activeSegment: SegmentName = 'hour';
   @state() private touched = false;
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
   private get hasStartSlot(): boolean { return this.slotPresence.has('start'); }
   private get hasEndSlot(): boolean { return this.slotPresence.has('end'); }

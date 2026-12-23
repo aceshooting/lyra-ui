@@ -586,10 +586,10 @@ describe('lr-map coverage backfill', () => {
     // Trigger zoomIntoCluster edge guards (non-number cluster_id, non-Point geometry, missing source).
     const seam = element['session'] as unknown as {
       camera: { zoomIntoCluster(id: string, hit: unknown): void; syncHash(): void; applyPendingCommand(): void; applyPendingFit(): void; };
-      layers: { removeDataLayer(id: string): void; applyDataLayers(): void; applyDataLayerOrder(groups: unknown, current: () => boolean): void; };
+      layers: { applyDataLayers(): void; applyDataLayerOrder(groups: unknown, current: () => boolean): void; };
       pointer: { refreshKeyboardReadout(map: unknown): void; pickMapCenter(): void; activateMapCenter(): void; };
       paint: { refreshThemePaintBatch(): void; };
-      state: { flushFeatureState(): void; mapStateDefinitions(owned: unknown): unknown[]; };
+      state: { flushFeatureState(): void; prepareStateRetirement(owned: unknown): void; };
       fill: { applyChoropleth(): void; syncNoDataOutline(ch: unknown, id: string): void; };
       symbols: { applyClusterLayers(id: string, layer: unknown, cluster: unknown): void; paintClusterLayers(id: string, layer: unknown, cluster: unknown): void; applyHeatmapLayer(id: string, layer: unknown): void; paintHeatmapLayer(id: string, layer: unknown): void; };
       markers: { apply(): void; };
@@ -598,7 +598,6 @@ describe('lr-map coverage backfill', () => {
     };
     seam.camera.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 'bad' }, geometry: { type: 'Point', coordinates: [0, 0] } });
     seam.camera.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 1 }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } });
-    seam.layers.removeDataLayer('unknown-source-id');
 
     // 2. Choropleth with invalid noData strokeColor, feature state, then sourceId swap (lines 8750-8751, 8859, 8914).
     element.choropleth = {
@@ -673,13 +672,12 @@ describe('lr-map coverage backfill', () => {
     bareSeam.symbols.paintClusterLayers('x', {}, {});
     bareSeam.symbols.applyHeatmapLayer('x', {});
     bareSeam.symbols.paintHeatmapLayer('x', {});
-    bareSeam.layers.removeDataLayer('x');
     bareSeam.markers.apply();
     bareSeam.pointer.pickMapCenter();
     bareSeam.pointer.activateMapCenter();
     bareSeam.pointer.refreshKeyboardReadout(peer);
     bareSeam.layers.applyDataLayerOrder([], () => true);
-    expect(bareSeam.state.mapStateDefinitions({ sources: [], layers: [] })).to.deep.equal([]);
+    bareSeam.state.prepareStateRetirement({ sources: [], layers: [] });
   });
 
   it('covers basemap order rollback, external canvas redrawRevision, overlay ID collision, style swap pointImages cleanup, and zoom-limit guards', async () => {

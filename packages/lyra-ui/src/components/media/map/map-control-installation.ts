@@ -1,4 +1,3 @@
-import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
@@ -8,19 +7,69 @@ import {
   readOwnDataValue,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { loadMapControl, type MapLibreMapCapability } from './map-loader.js';
-import {
-  normalizeMapControlOptions,
-  type NormalizedMapControlOptions,
-  type LyraMapControlPosition,
+import type { MapLibreMapCapability } from './map-loader.js';
+import type {
+  NormalizedMapControlOptions,
+  LyraMapControlPosition,
 } from './map-control-options.js';
 import type { MapControlLifecyclePeer, MapControlsLifecycle } from './map-controls-lifecycle.js';
-import { MapSceneConfigurationController } from './map-scene-configuration-controller.js';
+import type { MapSceneConfigurationController } from './map-scene-configuration-controller.js';
 import { loadMapControlRuntime } from './map-feature-loader.js';
-import { MapLayersControl, projectMapLayers } from './map-layers-control.js';
-import type { LyraMapGeolocateDetail, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail } from './map-types.js';
+import type { MapLayersControl } from './map-layers-control.js';
+import { loadedLayersControlModule, loadLayersControlModule } from './map-presentation.js';
 import type { MapControlIssue, MapHashIssue } from './map-view-state.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+
+type LayersControlModule = typeof import('./map-layers-control.js');
+
+type SceneConfigModule = typeof import('./map-scene-configuration-controller.js');
+let sceneConfigModule: SceneConfigModule | undefined;
+let sceneConfigPromise: Promise<SceneConfigModule | undefined> | undefined;
+
+type ControlOptionsModule = typeof import('./map-control-options.js');
+let controlOptionsModule: ControlOptionsModule | undefined;
+let controlOptionsPromise: Promise<ControlOptionsModule | undefined> | undefined;
+
+const DEFAULT_ATTRIBUTION_OPTION: NormalizedMapControlOptions = Object.freeze({
+  kind: 'attribution',
+  position: 'bottom-right',
+  order: 0,
+  unit: undefined,
+  options: Object.freeze({}),
+  key: 'bottom-right:0:{}',
+});
+
+/** True when `controls` is unset, an empty plain object, or `{ attribution: false }` — cases that
+ *  need no control-option normalization module. */
+function isTrivialControlsInput(input: unknown): { readonly trivial: true; readonly defaultAttribution: boolean } | { readonly trivial: false } {
+  if (input === undefined) return { trivial: true, defaultAttribution: true };
+  if (!isSafeNonArrayObject(input)) return { trivial: false };
+  try {
+    const keys = Reflect.ownKeys(input);
+    if (keys.length === 0) return { trivial: true, defaultAttribution: true };
+    if (keys.length === 1 && keys[0] === 'attribution') {
+      const desc = getOwnDataDescriptor(input, 'attribution');
+      if (desc !== MISSING_OWN_DATA_DESCRIPTOR && desc !== UNSAFE_OWN_DATA_DESCRIPTOR) {
+        if (desc.value === false) return { trivial: true, defaultAttribution: false };
+        if (desc.value === undefined) return { trivial: true, defaultAttribution: true };
+      }
+    }
+    return { trivial: false };
+  } catch {
+    return { trivial: false };
+  }
+}
+
+function loadControlOptions(): Promise<ControlOptionsModule | undefined> {
+  if (controlOptionsModule) return Promise.resolve(controlOptionsModule);
+  if (!controlOptionsPromise) {
+    controlOptionsPromise = import('./map-control-options.js').then(
+      mod => { controlOptionsModule = mod; return mod; },
+      () => { controlOptionsPromise = undefined; return undefined; },
+    );
+  }
+  return controlOptionsPromise;
+}
 
 declare module './map-session-context.js' {
   interface MapServices { readonly controls: MapControlInstallation; }
@@ -28,7 +77,7 @@ declare module './map-session-context.js' {
 
 type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'pendingLoads' | 'styleGeneration'
   | 'styleLoaded' | 'chrome' | 'controlsReadiness' | 'engine' | 'updating' | 'pointer'
-  | 'readiness' | 'trackFeatureLoad' | 'view'>;
+  | 'readiness' | 'trackFeatureLoad' | 'trackUiLoad' | 'view'>;
 
 export class MapControlInstallation {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -40,22 +89,39 @@ export class MapControlInstallation {
   sceneConfiguration?: MapSceneConfigurationController;
   sceneRequest = 0;
   sceneControlsRequestPending = false;
+
   syncSceneConfiguration(): void {
     const { host, session } = this;
     const { view, engine } = session;
     const map = session.map;
     if (!map || !session.styleLoaded || view.failure) return;
     if (!this.sceneConfiguration && host.projection === undefined && host.terrain === undefined && !this.terrainInvalid) return;
-    this.sceneConfiguration ??= new MapSceneConfigurationController({
-      changed: () => { session.readiness.check(); engine.flushMapLoad(); this.controlLifecycle?.refreshSceneControls(); },
-      failed: () => { engine.failInitialization('initialization-failed'); },
-    });
-    const generation = session.styleGeneration, connection = session.connection, style = view.activeMapStyle, request = this.sceneRequest;
-    this.sceneConfiguration.sync(map, generation,
-      () => host.isConnected && session.map === map && session.styleGeneration === generation &&
-        session.connection === connection && view.activeMapStyle === style && this.sceneRequest === request,
-      host.projection, this.terrainInvalid ? {} : host.terrain);
+    const apply = (mod: SceneConfigModule): void => {
+      if (!host.isConnected || session.map !== map || !session.styleLoaded || view.failure) return;
+      this.sceneConfiguration ??= new mod.MapSceneConfigurationController({
+        changed: () => { session.readiness.check(); engine.flushMapLoad(); this.controlLifecycle?.refreshSceneControls(); },
+        failed: () => { engine.failInitialization('initialization-failed'); },
+      });
+      const generation = session.styleGeneration, connection = session.connection, style = view.activeMapStyle, request = this.sceneRequest;
+      this.sceneConfiguration.sync(map, generation,
+        () => host.isConnected && session.map === map && session.styleGeneration === generation &&
+          session.connection === connection && view.activeMapStyle === style && this.sceneRequest === request,
+        host.projection, this.terrainInvalid ? {} : host.terrain);
+    };
+    if (sceneConfigModule) { apply(sceneConfigModule); return; }
+    if (!sceneConfigPromise) {
+      sceneConfigPromise = import('./map-scene-configuration-controller.js').then(
+        mod => { sceneConfigModule = mod; return mod; },
+        () => { sceneConfigPromise = undefined; return undefined; },
+      );
+    }
+    const generation = session.styleGeneration, connection = session.connection;
+    session.trackFeatureLoad(sceneConfigPromise.then(mod => {
+      if (!mod || !host.isConnected || session.map !== map || session.styleGeneration !== generation || session.connection !== connection) return;
+      apply(mod);
+    }));
   }
+
   #pendingSceneControlIssue = false;
   setSceneControlIssue(unavailable: boolean): void {
     const { view } = this.session;
@@ -64,15 +130,29 @@ export class MapControlInstallation {
     if (this.session.updating) view.scheduleAfterUpdate(() => { view.sceneControlIssue = this.#pendingSceneControlIssue; }, 'map-scene-control-feedback');
     else view.sceneControlIssue = unavailable;
   }
-  #pendingControlIssue?: MapControlIssue;
-  #pendingControlOutlines: readonly NormalizedMapControlOptions[] = [];
+  pendingControlIssue?: MapControlIssue;
+  pendingControlOutlines: readonly NormalizedMapControlOptions[] = [];
 
   setControlOutlines(outlines: readonly NormalizedMapControlOptions[]): void {
     const { view } = this.session;
-    if (outlines.length === 0 && this.#pendingControlOutlines.length === 0) return;
-    this.#pendingControlOutlines = outlines;
-    if (this.session.updating) view.scheduleAfterUpdate(() => { view.controlOutlines = this.#pendingControlOutlines; }, 'map-control-outlines');
+    if (outlines.length === 0 && this.pendingControlOutlines.length === 0) return;
+    this.pendingControlOutlines = outlines;
+    if (this.session.updating) view.scheduleAfterUpdate(() => { view.controlOutlines = this.pendingControlOutlines; }, 'map-control-outlines');
     else view.controlOutlines = outlines;
+  }
+
+  /** Outlines shown while deferred construction waits for activation or visibility. */
+  placeholderOutlines(): readonly NormalizedMapControlOptions[] {
+    const input = this.host.controls;
+    if (isTrivialControlsInput(input).trivial) return [];
+    if (controlOptionsModule) {
+      return [...controlOptionsModule.normalizeMapControlOptions(input).controls.values()].sort((a, b) => a.order - b.order);
+    }
+    const load = loadControlOptions().then(mod => {
+      if (mod && this.host.isConnected) this.host.requestUpdate('controlOutlinesRevision', null);
+    });
+    this.session.trackUiLoad(load);
+    return [];
   }
 
   configurationMessage(issue: MapControlIssue | MapHashIssue): string {
@@ -91,12 +171,11 @@ export class MapControlInstallation {
 
   setControlIssue(issue: MapControlIssue | undefined): void {
     const { view } = this.session;
-    this.#pendingControlIssue = issue;
-    if (this.session.updating) view.scheduleAfterUpdate(() => { view.controlIssue = this.#pendingControlIssue; }, 'map-control-feedback');
+    this.pendingControlIssue = issue;
+    if (this.session.updating) view.scheduleAfterUpdate(() => { view.controlIssue = this.pendingControlIssue; }, 'map-control-feedback');
     else view.controlIssue = issue;
   }
 
-  /** Native control ownership, loaded once the engine first needs a control (attribution by default). */
   controlLifecycle?: MapControlsLifecycle;
   controlPeer?: { readonly map: MapLibreMapCapability; readonly adapter: MapControlLifecyclePeer };
   #layersControl?: { readonly control: MapLayersControl; readonly position: LyraMapControlPosition };
@@ -115,37 +194,52 @@ export class MapControlInstallation {
     installed.control.onRemove();
   }
 
-  syncLayersControl(): void {
+  syncLayersControl(): Promise<void> | undefined {
     const { view } = this.session;
     const map = this.session.map;
-    if (!map?.addControl || !map.removeControl) return;
+    if (!map?.addControl || !map.removeControl) return undefined;
     const source = isSafeNonArrayObject(this.host.controls)
       ? readOwnDataValue(this.host.controls, 'layers')
       : undefined;
-    if (!source && !this.#layersControl) return;
-    const label = view.localize('mapLayers'), basemapLabel = view.localize('mapBasemap');
-    const disabled = view.interactionBlocked;
-    const previous = this.layersConfig;
-    if (previous && previous.source === source && previous.label === label && previous.basemapLabel === basemapLabel &&
-        previous.disabled === disabled) return;
-    this.layersConfig = { source, label, basemapLabel, disabled };
-    const options = projectMapLayers(source, label, basemapLabel, disabled);
-    if (!options || this.#layersControl?.position !== options.position) this.removeLayersControl();
-    if (!options) return;
-    const installed = this.#layersControl;
-    if (installed) {
-      installed.control.update(options);
-      return;
-    }
-    const control = view.createLayersControl(detail => {
-      if (this.host.isConnected && !this.session.pointer.blocked() && this.session.map === map && this.#layersControl?.control === control) {
-        view.emit('lr-map-layer-change', detail);
+    if (!source && !this.#layersControl) return undefined;
+    const apply = (mod: LayersControlModule): void => {
+      if (!this.host.isConnected || this.session.map !== map) return;
+      const latestSource = isSafeNonArrayObject(this.host.controls)
+        ? readOwnDataValue(this.host.controls, 'layers')
+        : undefined;
+      if (!latestSource && !this.#layersControl) return;
+      const label = view.localize('mapLayers'), basemapLabel = view.localize('mapBasemap');
+      const disabled = view.interactionBlocked;
+      const previous = this.layersConfig;
+      if (previous && previous.source === latestSource && previous.label === label && previous.basemapLabel === basemapLabel &&
+          previous.disabled === disabled) return;
+      this.layersConfig = { source: latestSource, label, basemapLabel, disabled };
+      const options = mod.projectMapLayers(latestSource, label, basemapLabel, disabled);
+      if (!options || this.#layersControl?.position !== options.position) this.removeLayersControl();
+      if (!options) return;
+      const installed = this.#layersControl;
+      if (installed) {
+        installed.control.update(options);
+        return;
       }
+      const control = new mod.MapLayersControl(this.host, detail => {
+        if (this.host.isConnected && !this.session.pointer.blocked() && this.session.map === map && this.#layersControl?.control === control) {
+          view.emit('lr-map-layer-change', detail);
+        }
+      });
+      control.update(options);
+      this.#layersControl = { control, position: options.position };
+      try { map.addControl!(control, options.position); }
+      catch { this.removeLayersControl(); }
+    };
+    const loadedLayers = loadedLayersControlModule();
+    if (loadedLayers) { apply(loadedLayers); return undefined; }
+    const connection = this.session.connection;
+    const load = loadLayersControlModule().then(mod => {
+      if (mod && this.host.isConnected && this.session.map === map && this.session.connection === connection) apply(mod);
     });
-    control.update(options);
-    this.#layersControl = { control, position: options.position };
-    try { map.addControl(control, options.position); }
-    catch { this.removeLayersControl(); }
+    this.session.trackUiLoad(load);
+    return load;
   }
 
   readonly scaleLabels = new Map<string, 'ft' | 'm' | 'km' | 'mi' | 'nm'>();
@@ -177,22 +271,50 @@ export class MapControlInstallation {
   /** Owns default attribution as well as explicit controls, so live configuration cannot duplicate it. */
   syncControls(): void {
     const { host, session } = this;
-    const { view, pointer, chrome } = session;
     const map = session.map;
     if (!map) return;
-    this.syncLayersControl();
+    const layersLoad = this.syncLayersControl();
+    const input = host.controls;
+    const trivial = isTrivialControlsInput(input);
+    if (!trivial.trivial && !controlOptionsModule) {
+      const ready = session.controlsReadiness.begin();
+      const connection = session.connection;
+      const current = () => ready.isCurrent() && host.isConnected && session.map === map && host.controls === input && session.connection === connection;
+      const load = loadControlOptions().then(mod => {
+        if (!current()) return;
+        if (mod) this.#syncControlsWithProjected(map, input, connection, ready, layersLoad, mod.normalizeMapControlOptions(input));
+        else ready.fail();
+      });
+      session.trackUiLoad(load);
+      session.trackFeatureLoad(Promise.race([ready.cancelled, load]));
+      return;
+    }
     const ready = session.controlsReadiness.begin();
-    const input = host.controls, connection = session.connection;
-    const projected = normalizeMapControlOptions(input);
+    const connection = session.connection;
+    const projected = trivial.trivial
+      ? { controls: new Map<NormalizedMapControlOptions['kind'], NormalizedMapControlOptions>(), diagnostics: [] as readonly { readonly kind: NormalizedMapControlOptions['kind'] }[] }
+      : controlOptionsModule!.normalizeMapControlOptions(input);
+    this.#syncControlsWithProjected(map, input, connection, ready, layersLoad, projected);
+  }
+
+  #syncControlsWithProjected(
+    map: MapLibreMapCapability,
+    input: unknown,
+    connection: number,
+    ready: ReturnType<Session['controlsReadiness']['begin']>,
+    layersLoad: Promise<void> | undefined,
+    projected: { readonly controls: ReadonlyMap<NormalizedMapControlOptions['kind'], NormalizedMapControlOptions>; readonly diagnostics: readonly { readonly kind: NormalizedMapControlOptions['kind'] }[] },
+  ): void {
+    const { host, session } = this;
+    const { view, chrome } = session;
     this.setSceneControlIssue(false);
     const wanted = new Map(projected.controls);
     const attribution = isSafeNonArrayObject(input) ? getOwnDataDescriptor(input, 'attribution') : MISSING_OWN_DATA_DESCRIPTOR;
     const defaultAttribution = attribution === MISSING_OWN_DATA_DESCRIPTOR ||
       (attribution !== UNSAFE_OWN_DATA_DESCRIPTOR && attribution.value === undefined);
-    if (defaultAttribution || projected.diagnostics.some(issue => issue.kind === 'attribution')) wanted.set('attribution', normalizeMapControlOptions({ attribution: true }).controls.get('attribution')!);
+    if (defaultAttribution || projected.diagnostics.some(issue => issue.kind === 'attribution')) wanted.set('attribution', DEFAULT_ATTRIBUTION_OPTION);
     this.setControlIssue(projected.diagnostics.length ? 'mapControlUnavailable' : undefined);
     const current = () => ready.isCurrent() && host.isConnected && session.map === map && host.controls === input && session.connection === connection;
-    // Explicitly requested controls keep their decorative outlines until installation settles.
     const requested = [...projected.controls.values()].sort((a, b) => a.order - b.order);
     this.setControlOutlines(this.controlLifecycle ? [] : requested);
     if (projected.diagnostics.length) ready.fail();
@@ -208,85 +330,10 @@ export class MapControlInstallation {
       controlContainer: position => view.containerEl?.querySelector<HTMLElement>(`.maplibregl-ctrl-${position}`) ?? undefined,
     } };
     const peer = this.controlPeer.adapter;
-    const run = ({ MapControlsLifecycle }: NonNullable<typeof loadMapControlRuntime.loaded>): Promise<void> => {
-      if (!current()) return Promise.resolve();
-      const lifecycle = this.controlLifecycle ??= new MapControlsLifecycle(kind => loadMapControl(kind, host.engine, session.library));
-      const synchronized = lifecycle.sync(peer, wanted, {
-      isCurrent: current,
-      attribution: { map, document: host.ownerDocument },
-      scene: {
-        isCurrent: current,
-        state: kind => ({ ready: session.styleLoaded && !view.failure,
-          busy: !session.styleLoaded || this.sceneControlsRequestPending || this.sceneConfiguration?.pending === true,
-          label: view.localize(kind === 'globe' ? 'mapGlobe' : 'mapTerrain') }),
-        unavailable: (kind, unavailable) => { if (current() && kind === 'terrain') this.setSceneControlIssue(unavailable); },
-      },
-      onEvent: event => {
-        if (!current()) return;
-        if (event.kind === 'scene-action') {
-          if (event.action.kind === 'globe') {
-            const projection = event.action.pressed === true ? 'mercator' : 'globe';
-            const detail = Object.freeze({ projection, source: 'control' } satisfies LyraMapProjectionChangeDetail);
-            requestThenCommit({
-              guard: this.projectionGuard, requestDetail: detail,
-              emitRequest: (proposal, init: { cancelable: true }) => view.emit('lr-map-projection-change-request', proposal, init),
-              commit: () => {
-                if (!current() || pointer.blocked()) return;
-                host.projection = projection;
-                view.emit('lr-map-projection-change', detail);
-              },
-            });
-          } else {
-            const terrain = event.action.pressed === true ? null : event.action.terrain;
-            if (terrain === undefined) return;
-            const detail = Object.freeze({ terrain, source: 'control' } satisfies LyraMapTerrainChangeDetail);
-            requestThenCommit({
-              guard: this.terrainGuard, requestDetail: detail,
-              emitRequest: (proposal, init: { cancelable: true }) => view.emit('lr-map-terrain-change-request', proposal, init),
-              commit: () => {
-                if (!current() || pointer.blocked()) return;
-                host.terrain = terrain;
-                view.emit('lr-map-terrain-change', detail);
-              },
-            });
-          }
-          return;
-        }
-        if (event.kind === 'geolocate-success') {
-          if (this.#pendingControlIssue !== 'mapControlUnavailable') this.setControlIssue(undefined);
-          if (event.lngLat && event.accuracy !== undefined) {
-            view.emit('lr-map-geolocate', { lngLat: event.lngLat, accuracy: event.accuracy } satisfies LyraMapGeolocateDetail);
-          }
-          return;
-        }
-        const issue = event.kind === 'geolocate-out-of-bounds' ? 'mapGeolocateOutOfBounds'
-          : event.code === 'permission-denied' ? 'mapGeolocatePermissionDenied'
-          : event.code === 'position-unavailable' ? 'mapGeolocatePositionUnavailable'
-          : event.code === 'timeout' ? 'mapGeolocateTimeout' : 'mapGeolocateError';
-        this.setControlIssue(issue);
-        view.announcements.announceAssertive(this.configurationMessage(issue));
-        if (event.kind === 'geolocate-out-of-bounds') view.emit('lr-map-geolocate-out-of-bounds', { code: event.code });
-        else view.emit('lr-map-geolocate-error', { code: event.code });
-      },
-      onFailure: failure => {
-        if (!current()) return;
-        ready.fail();
-        this.setControlOutlines(this.#pendingControlOutlines.filter(outline => outline.kind !== failure.kind));
-        if (defaultAttribution && failure.kind === 'attribution') return;
-        this.setControlIssue('mapControlUnavailable');
-        view.announcements.announceAssertive(view.localize('mapControlUnavailable'));
-      },
-      });
-      // Retention and new pending entries are settled synchronously, before the first import resolves.
-      if (current()) {
-        const pending = lifecycle.pendingKinds();
-        this.setControlOutlines(requested.filter(outline => pending.has(outline.kind)));
-      }
-      return synchronized;
-    };
+    const run = (loaded: NonNullable<typeof loadMapControlRuntime.loaded>): Promise<void> =>
+      loaded.syncInstalledControls(this, session, host, peer, wanted, requested, defaultAttribution, current, () => { ready.fail(); });
     const runtime = loadMapControlRuntime.loaded;
-    // Without a previously owned control, an empty request needs no control runtime at all.
-    const sync = !this.controlLifecycle && wanted.size === 0
+    const baseSync = !this.controlLifecycle && wanted.size === 0
       ? Promise.resolve()
       : runtime
         ? run(runtime)
@@ -295,7 +342,6 @@ export class MapControlInstallation {
               loadMapControlRuntime(),
               (loaded) => { void run(loaded).then(resolve, reject); },
               () => {
-                // Fail closed exactly like a control whose own code cannot load; default attribution stays silent.
                 if (!current()) { resolve(); return; }
                 ready.fail();
                 if (![...wanted.keys()].some(kind => !defaultAttribution || kind !== 'attribution')) { resolve(); return; }
@@ -306,6 +352,7 @@ export class MapControlInstallation {
               () => { resolve(); },
             );
           });
+    const sync = layersLoad ? Promise.all([baseSync, layersLoad]).then(() => undefined) : baseSync;
     session.trackFeatureLoad(Promise.race([ready.cancelled, sync.then(() => {
       if (!current()) return;
       chrome.syncPeerChromeParts();

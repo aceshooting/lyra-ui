@@ -1,7 +1,21 @@
 import { css, html, nothing } from 'lit';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { isFiniteCoordinate, wrapLongitude } from './map-fit.js';
+import type { MapLibreMapCapability } from './map-loader.js';
+import { mapCoordinates, mapOwnValue } from './map-readers.js';
+import type { LyraMapFeatureHit } from './map-types.js';
+import type { MapHost, MapServices } from './map-session-context.js';
+
+interface MapHoverPointerOwner {
+  keyboardReadoutCanvas?: HTMLCanvasElement;
+  handleMapInteraction(kind: 'inspect', event: { readonly point: unknown; readonly lngLat: unknown }): void;
+}
 
 export const mapHoverReadoutStyles = css`
   .hover-readout-bounds {
@@ -60,8 +74,9 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
 
   private readonly frame: OwnedFrame;
 
-  constructor(host: HTMLElement, private readonly requestUpdate: () => void) {
+  constructor(private readonly host: HTMLElement, private readonly requestUpdate: () => void) {
     this.frame = new OwnedFrame(host);
+    if (host.shadowRoot) adoptStyles(host.shadowRoot, mapHoverReadoutStyles.cssText);
   }
 
   get keyboardActive(): boolean { return this.reading?.keyboard === true; }
@@ -144,6 +159,7 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
 
   render(container: HTMLElement | undefined, direction: 'ltr' | 'rtl' | (() => 'ltr' | 'rtl')) {
     if (!this.reading || !container) return nothing;
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, mapHoverReadoutStyles.cssText);
     const resolvedDirection = typeof direction === 'function' ? direction() : direction;
     const { point, text } = this.reading;
     const width = container.clientWidth, height = container.clientHeight;
@@ -163,4 +179,76 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
     return html`<div class="hover-readout-bounds"><div id="map-hover-readout" part="hover-readout" role="tooltip"
       style=${styleMap(position)}>${text}</div></div>`;
   }
+}
+
+type ReadoutSession = Pick<MapServices, 'map' | 'view'>;
+
+export function handleHoverReadoutFocus(
+  pointer: MapHoverPointerOwner,
+  session: ReadoutSession,
+  host: MapHost,
+  map: MapLibreMapCapability,
+  canvas: HTMLCanvasElement,
+  event: FocusEvent,
+): void {
+  if (!isKeyboardFocusEvent(event)) return;
+  pointer.keyboardReadoutCanvas = canvas;
+  refreshKeyboardReadout(pointer, session, host, map);
+}
+
+export function handleHoverReadoutKeydown(
+  event: KeyboardEvent,
+  onDismiss: () => void,
+): void {
+  if (event.key === 'Escape' && !shouldIgnoreNavigationKey(event)) onDismiss();
+}
+
+export function refreshKeyboardReadout(
+  pointer: MapHoverPointerOwner,
+  session: ReadoutSession,
+  host: MapHost,
+  map: MapLibreMapCapability,
+): void {
+  const { view } = session;
+  const canvas = pointer.keyboardReadoutCanvas;
+  const formatter = host.hoverReadoutFormatter;
+  if (!canvas || !formatter) return;
+  view.hoverReadout?.clear();
+  void host.updateComplete.then(() => {
+    if (session.map !== map || host.hoverReadoutFormatter !== formatter || pointer.keyboardReadoutCanvas !== canvas ||
+      host.shadowRoot !== null && view.renderRoot === host.shadowRoot && shadowFocusTarget(host) !== canvas) return;
+    try {
+      const lngLat = mapCoordinates(map.getCenter());
+      const point = lngLat && host.project(lngLat);
+      if (point && lngLat) pointer.handleMapInteraction('inspect', {
+        point: { x: point[0], y: point[1] }, lngLat: { lng: lngLat[0], lat: lngLat[1] },
+      });
+    } catch { /* The peer could not report a view center. */ }
+  });
+}
+
+export function sampleHoverReadout(
+  session: ReadoutSession,
+  host: MapHost,
+  kind: 'mousemove' | 'inspect',
+  eventPoint: unknown,
+  lngLat: readonly [number, number],
+  hit: LyraMapFeatureHit | undefined,
+  current: () => boolean,
+): void {
+  const { view } = session;
+  const formatter = host.hoverReadoutFormatter, container = view.containerEl;
+  if (!formatter || !container) return;
+  const x = mapOwnValue(eventPoint, 'x'), y = mapOwnValue(eventPoint, 'y');
+  if (!isFiniteCoordinate(x) || !isFiniteCoordinate(y)) { view.hoverReadout?.clear(); return; }
+  const detail = Object.freeze({
+    lngLat: Object.freeze([wrapLongitude(lngLat[0]), lngLat[1]] as const),
+    point: Object.freeze([x, y] as const),
+    ...(hit ? { hit } : {}),
+  });
+  const readingCurrent = (): boolean => current() && host.hoverReadoutFormatter === formatter && view.containerEl === container;
+  const readout = view.hoverReadout;
+  if (!readout) return;
+  if (kind === 'inspect') readout.sample(container, formatter, detail, readingCurrent, true);
+  else readout.queue(container, formatter, detail, readingCurrent);
 }

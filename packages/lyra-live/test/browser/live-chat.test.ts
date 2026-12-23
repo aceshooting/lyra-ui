@@ -167,7 +167,7 @@ describe('lr-live-chat', () => {
     expect(transport.requests.length).to.equal(1);
   });
 
-  it('runTool shows a tabular result in the data canvas', async () => {
+  it('runTool shows a tabular result in the live dashboard', async () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat></lr-live-chat>`);
     element.tools = [defineTool({ name: 'lookup', description: 'Lookup', inputSchema: { type: 'object', properties: {} }, run: async () => ({ columns: ['city', 'people'], rows: [['Byblos', 40000]] }) })];
     const result = await element.runTool('lookup', {});

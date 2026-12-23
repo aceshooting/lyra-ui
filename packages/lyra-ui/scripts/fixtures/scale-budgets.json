@@ -359,7 +359,7 @@
         "childrenReads": 0
       },
       "n=10000 variable height scroll": {
-        "heightLookups": 88
+        "heightLookups": 39
       },
       "n=1000000 page=0": {
         "allocated": 22,
@@ -638,7 +638,7 @@
       },
       "n=10000 spatial dash reuse": {
         "copies": 0,
-        "retained": 7857
+        "retained": 11000
       },
       "n=10000 spatial indexed hit": {
         "retained": 11000,
@@ -834,7 +834,7 @@
         "values": 332
       },
       "source-wide@1000000": {
-        "keys": 1306,
+        "keys": 524,
         "logical": 1100000,
         "lookups": 0,
         "mounted": 11,
@@ -906,7 +906,7 @@
         "projections": 3
       },
       "1000 retained points append": {
-        "descriptorReads": 0
+        "descriptorReads": 1
       },
       "100000 points focus move": {
         "renders": 0
@@ -1246,7 +1246,7 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 953,
+        "keyReads": 420,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
@@ -1393,7 +1393,7 @@
         "retainedRows": 442
       },
       "million generated indexed tasks": {
-        "keyReads": 953,
+        "keyReads": 420,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,
@@ -1520,7 +1520,7 @@
         "retainedRows": 442
       },
       "million generated indexed spans": {
-        "keyReads": 953,
+        "keyReads": 420,
         "largestRead": 0,
         "mountedRows": 14,
         "peakPhysicalReads": 0,

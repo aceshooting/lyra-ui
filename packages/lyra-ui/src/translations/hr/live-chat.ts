@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Razgovor za izradu nadzorne ploče',
   liveConversation: 'Razgovor',
-  liveCanvas: 'Područje prikaza podataka',
+  liveCanvas: 'Nadzorna ploča uživo',
   liveCanvasEmpty: 'Postavite pitanje i ovdje će se pojaviti nadzorna ploča.',
   liveCanvasToolsEmpty: 'Pokrenite alat i ovdje će se prikazati rezultat.',
   liveComposerPlaceholder: 'Zatražite nadzornu ploču…',

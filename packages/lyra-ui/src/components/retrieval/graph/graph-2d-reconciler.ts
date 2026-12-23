@@ -4,10 +4,12 @@ import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import { hasD3Force } from './graph-loader.js';
+import { Graph2dActions } from './graph-2d-actions.js';
+import { Graph2dCamera } from './graph-2d-camera.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphCanvasSurface } from './graph-canvas-surface.js';
-import type { GraphHost, GraphMessages } from './graph-host.js';
-import { HULL_PADDING, type GraphScene, type SimNode } from './graph-scene.js';
+import type { GraphHost, GraphMessages, SimNode } from './graph-host.js';
+import { HULL_PADDING, type GraphScene } from './graph-scene.js';
 import type { GraphSourceNavigator } from './graph-source-navigator.js';
 import type { GraphSvgSurface } from './graph-svg-surface.js';
 import type { GraphViewport } from './graph-viewport.js';
@@ -27,6 +29,33 @@ export interface Graph2dReconcilerHooks {
   readonly lastAppliedFocusNodeId: () => string | null;
   readonly setLastAppliedFocusNodeId: (id: string | null) => void;
   readonly focusNode: (id: string) => void;
+}
+
+/** Instantiates and wires the lazily loaded 2D camera, roving actions, and reconciler in one chunk. */
+export function createGraph2dReconciler(
+  host: GraphHost,
+  viewport: GraphViewport,
+  scene: GraphScene,
+  actions: GraphActions,
+  catalog: GraphSourceNavigator,
+  canvasSurface: GraphCanvasSurface,
+  svgSurface: GraphSvgSurface,
+  messages: GraphMessages,
+  hooks: Graph2dReconcilerHooks,
+): Graph2dReconciler {
+  viewport.attach2d(new Graph2dCamera(host, viewport, messages, viewport.camera2dOptions()));
+  actions.attach2d(new Graph2dActions(host, viewport, scene, messages, actions.actions2dOptions()));
+  return new Graph2dReconciler(
+    host,
+    viewport,
+    scene,
+    actions,
+    catalog,
+    canvasSurface,
+    svgSurface,
+    messages,
+    hooks,
+  );
 }
 
 /** Handles 2D graph `willUpdate`/`updated` structural diffing, hover eviction, roving cursor repair, and force retuning. */

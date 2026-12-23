@@ -374,6 +374,7 @@ describe('coverage: canvas surface setup edge cases', () => {
 
   it('edgeLabelWidth falls back to a sans-serif font family when --lr-font resolves empty (disconnected element, no cascade)', async () => {
     const el = asTestGraph(document.createElement('lr-graph'));
+    await graphSupport.graphWork(el).scene.ensure2dLoaded();
     const width = graphSupport.graphWork(el).scene.edgeLabelWidth('probe');
     expect(Number.isFinite(width)).to.be.true;
     const ctx = graphSupport.graphWork(el).scene.edgeLabelMeasureCtx;

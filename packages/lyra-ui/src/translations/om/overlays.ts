@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} filataman',
   actionBarClearSelection: 'Filannoo haqii',
   actionBarSelectionCleared: 'Filannoon haqameera',
+  sheetLabel: 'Paanaalii',
+  sheetResizeHandle: 'Hammamtaa paanaalii jijjiiri',
+  sheetSnapped: 'Hammamtaan paanaalii gara {size}tti jijjiirame',
 };
 
 registerLyraLocale('om', strings);

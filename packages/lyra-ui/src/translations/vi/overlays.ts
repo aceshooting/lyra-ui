@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Đã chọn {count}',
   actionBarClearSelection: 'Bỏ chọn',
   actionBarSelectionCleared: 'Đã xóa lựa chọn',
+  sheetLabel: 'Bảng',
+  sheetResizeHandle: 'Đổi kích thước bảng',
+  sheetSnapped: 'Đã đổi kích thước bảng thành {size}',
 };
 
 registerLyraLocale('vi', strings);

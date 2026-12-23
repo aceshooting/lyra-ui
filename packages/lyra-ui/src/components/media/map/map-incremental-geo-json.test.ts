@@ -7,7 +7,7 @@ import { loadMapDataLayerRuntime } from './map-feature-loader.js';
 import { projectGeoJson } from './map-geojson-diff.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
-import { type LyraMap, LOCAL_STYLE, dataLayerResourceId, choroplethResourceId } from '../../../../test/map-fixtures.js';
+import { type LyraMap, LOCAL_STYLE, dataLayerResourceId, choroplethResourceId, connectedMapWithoutMaplibre } from '../../../../test/map-fixtures.js';
 
 // The private paint seams below run synchronously, so the on-demand projection runtime loads first.
 before(() => loadMapDataLayerRuntime());
@@ -729,7 +729,7 @@ describe('descriptor-safe map data projections', () => {
   });
 
   it('retains a valid marker after a hostile duplicate and keeps unsafeHtml opaque for peer and activation paths', async () => {
-    const el = (await fixture(html`<lr-map engine="maplibre"></lr-map>`)) as LyraMap;
+    const { el } = await connectedMapWithoutMaplibre();
     const htmlValues: unknown[] = [];
     class FakePopup {
       setHTML(value: unknown): this {

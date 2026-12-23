@@ -1,8 +1,9 @@
 import { aTimeout, fixture, fixtureCleanup, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
-import { type LyraMapMarker, type LyraMapMarkerActivationDetail, type LyraMapStyleSpecification } from '../../lr-map.js';
+import { type LyraMapMarkerActivationDetail, type LyraMapStyleSpecification } from '../../lr-map.js';
 import { loadMaplibre } from './map-loader.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
+import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { setMapCanvasReadyCallback } from '../../../internal/map-canvas-ready.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../../translations/ar.js';
@@ -612,12 +613,7 @@ it('exposes every declarative marker as a named button and emits one immutable a
     events.push(event);
     details.push(event.detail);
   });
-  const privateMap = el['session'].markers as unknown as {
-    configureMarkerInteraction(
-      element: HTMLElement,
-      activation: { id?: string; lngLat: readonly [number, number]; marker: LyraMapMarker },
-    ): void;
-  };
+  const privateMap = new MapMarkerRuntime(el['session'].markers, el['session'], el);
   privateMap.configureMarkerInteraction(markerElement, {
     id: 'station-a',
     lngLat: [6.13, 49.61],

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '已选择{count}项',
   actionBarClearSelection: '清除选择',
   actionBarSelectionCleared: '已清除选择',
+  sheetLabel: '面板',
+  sheetResizeHandle: '调整面板大小',
+  sheetSnapped: '面板大小已调整为{size}',
 };
 
 registerLyraLocale('zh-CN', strings);

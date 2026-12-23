@@ -84,6 +84,12 @@ export function loadEmailDeps(): Promise<EmailDeps> {
   return pending;
 }
 
+/** Loads only the optional DOMPurify sanitizer (used by the built-in `.msg` parser without requiring `postal-mime`). */
+export async function loadEmailSanitizer(): Promise<HtmlSanitizer | undefined> {
+  if (resolvedDeps?.DOMPurify) return resolvedDeps.DOMPurify;
+  return (await loadDompurify()) ?? undefined;
+}
+
 export function getEmailDepsIfLoaded(): EmailDeps | undefined {
   return resolvedDeps;
 }

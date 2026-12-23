@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
-- **Themeable via** 24 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 27 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `annotate-toggle`: `--lr-image-viewer-annotate-active-bg`, `--lr-image-viewer-annotate-active-border-color`; `annotation-box`: `--lr-image-viewer-annotation-box-border`, `--lr-image-viewer-annotation-box-bg`; `highlight`: `--lr-image-viewer-highlight-active-color`, `--lr-image-viewer-highlight-active-border-width`, `--lr-image-viewer-highlight-active-outline-width`, `--lr-image-viewer-highlight-active-outline-offset`, `--lr-image-viewer-annotation-box-border`, `--lr-image-viewer-highlight-fill`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -17,8 +17,12 @@
 
 ## `lr-image-viewer`
 
-A full pan/zoom raster-image viewer with labeled region highlights and opt-in region annotation, the
-landing surface for `region`-anchored citations. Distinct from `<lr-svg-viewer>` (rendered SVG
+A full pan/zoom raster-image viewer with labeled region highlights, opt-in region annotation, and
+built-in lazy decoding for single- and multi-page `.tiff`/`.tif` images (supporting baseline
+uncompressed, PackBits, LZW, and Deflate compression, grayscale/bilevel/RGB/RGBA/palette/CMYK,
+strips and tiles, and little-/big-endian IFDs under 25 MiB / 200-page / 32-megapixel ceilings),
+the landing surface for `region`-anchored citations. Standard web formats (PNG, JPEG, WebP, GIF,
+AVIF, BMP) never load the TIFF decoder. Distinct from `<lr-svg-viewer>` (rendered SVG
 documents) and `<lr-image-comparer>` (before/after slotted surfaces). Adopts `DocumentAnchorTarget`
 with `anchorKinds: ['region']` only — no text selection is bound.
 
@@ -112,7 +116,9 @@ keyboard change), `lr-panorama-hotspot-select` (`detail: { hotspot, id, index }`
 `lr-text-select` is not part of this raster viewer's event contract because it binds no selectable
 text.
 
-**CSS parts:** `base`, `toolbar`, `fit-control`, `rotate-button`, `annotate-toggle`, `frame` (the
+**CSS parts:** `base`, `toolbar`, `fit-control`, `rotate-button`, `annotate-toggle`,
+`previous-page`, `page-count`, `next-page` (the multi-page TIFF navigation controls, rendered only
+when a decoded TIFF has more than one page; chevrons mirror under RTL), `frame` (the
 embedded `lr-pan-zoom`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `rotation-frame` (the axis-swapped 90°/270° layout footprint), `image-wrapper`, `image`,
 `highlight-layer`, `highlight` (carries `data-tone`/`data-active`), `highlight-label`,

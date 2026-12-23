@@ -146,6 +146,8 @@ export class TabGroupOverflowController {
   private scrollOverflowActive = false;
   private cancelScheduledSync?: () => void;
   private menuRemeasurePending = false;
+  /** The collapsed set changed since the strip's overflow state was last measured. */
+  private stripContentChanged = false;
 
   constructor(host: TabGroupOverflowHost, deps: TabGroupOverflowDeps) {
     this.host = host;
@@ -328,17 +330,23 @@ export class TabGroupOverflowController {
     const geometryRelevant =
       !this.scrollOverflowActive ||
       [...changed.keys()].some((key) => TAB_OVERFLOW_GEOMETRY_PROPS.has(key));
+    const stripContentChanged = this.stripContentChanged;
+    this.stripContentChanged = false;
     if (this.pendingReveal || this.menuRemeasurePending) {
-      const remesuringMenu = this.menuRemeasurePending;
+      const remeasuringMenu = this.menuRemeasurePending;
       this.menuRemeasurePending = false;
       this.cancelScheduledSync?.();
       this.cancelScheduledSync = undefined;
       // The scroll controls this render laid out, before the measurement below can change them.
       const renderedControls = [this._scrollStartAvailable, this._scrollEndAvailable] as const;
       this.syncOverflowNow();
-      if (!remesuringMenu || this.pendingReveal) this.flushPendingReveal(renderedControls);
+      if (!remeasuringMenu || this.pendingReveal) this.flushPendingReveal(renderedControls);
     } else if (geometryRelevant) {
       this.scheduleOverflowSync();
+    } else if (stripContentChanged) {
+      // Folding or restoring tabs changes the strip's content width but not its own box, so no
+      // ResizeObserver callback would refresh the overflow state measured before this render.
+      this.scrollOverflow.measure();
     }
     if (this._menuOpen && (!this.menuMode || !this._collapsedTabs.size)) {
       this.closeOverflow(false);
@@ -761,6 +769,7 @@ export class TabGroupOverflowController {
     const focusedName = focused?.getAttribute('data-slot');
     const inMenu = !!focused && this.menuPanel()?.contains(focused);
     this._collapsedTabs = next;
+    this.stripContentChanged = true;
     // Showing More for the first time gives it a non-zero width, so re-partition after render.
     if (before.size === 0 && next.size > 0) this.menuRemeasurePending = true;
     this.host.requestUpdate();

@@ -126,6 +126,25 @@ describe('map external layer admission boundaries', () => {
     );
     expect(badPlacement.ok).to.equal(false);
 
+    // A hostile row proxy that hides placement keys on the first read and exposes an inverted
+    // zoom range on the second read is still dropped by GeoJSON layer projection.
+    let minZoomReads = 0;
+    const shiftingRow = new Proxy({ sourceId: 'shifting-zoom', geojson: fc }, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'minZoom') {
+          minZoomReads += 1;
+          return minZoomReads === 1 ? undefined : { value: 18, writable: true, enumerable: true, configurable: true };
+        }
+        if (key === 'maxZoom') {
+          return minZoomReads >= 2 ? { value: 4, writable: true, enumerable: true, configurable: true } : undefined;
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const shifted = projectMapDataLayers([shiftingRow], baseUrl, 'https://example.test');
+    expect(shifted.ok).to.equal(true);
+    if (shifted.ok) expect(shifted.geojson).to.deep.equal([]);
+
     // Heatmap with malformed weightRange endpoints yields weightRange: undefined.
     const badRange = projectMapDataLayers(
       [

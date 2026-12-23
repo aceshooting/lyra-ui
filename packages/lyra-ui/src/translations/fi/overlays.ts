@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} valittu',
   actionBarClearSelection: 'Tyhjennä valinta',
   actionBarSelectionCleared: 'Valinta tyhjennetty',
+  sheetLabel: 'Paneeli',
+  sheetResizeHandle: 'Muuta paneelin kokoa',
+  sheetSnapped: 'Paneelin koko muutettu: {size}',
 };
 
 registerLyraLocale('fi', strings);

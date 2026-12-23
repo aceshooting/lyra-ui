@@ -1022,6 +1022,21 @@ describe('ZIP layout agrees with sequential and descriptor-reading peers', () =>
     expect(metadata!.entries.map((item) => item.name)).to.deep.equal(['a.txt']);
   });
 
+  it('lists a CP437 name from an archive without the UTF-8 flag, and only in a listing', async () => {
+    const source = await buildZip();
+    const { central } = offsets(source);
+    const bytes = new Uint8Array(source);
+    const local = new DataView(source).getUint32(central + 42, true);
+    bytes[central + 46] = bytes[local + 30] = 0x82;
+    const flags = new DataView(source);
+    const listed = assertZipArchiveMetadataWithinLimits(source, { ...options, permissiveLayout: true });
+    expect(listed!.entries[0]!.name.startsWith('é')).to.equal(true);
+    await expectLimit(source, /invalid entry name/);
+    for (const offset of [central + 8, local + 6]) flags.setUint16(offset, flags.getUint16(offset, true) | 0x800, true);
+    expect(() => assertZipArchiveMetadataWithinLimits(source, { ...options, permissiveLayout: true }))
+      .to.throw(LyraResourceLimitError, /invalid entry name/);
+  });
+
   it('decodes a name without the UTF-8 flag as JSZip does', async () => {
     const entry = await zipEntry('café.xml', 'first');
     const source = assembleZip([entry]);

@@ -66,6 +66,8 @@ const regionalOverrideKeys = [
   'queryBuilderOperatorGreaterThan',
   'queryBuilderOperatorGreaterThanOrEqual',
   'resizeNavigation',
+  'sheetResizeHandle',
+  'sheetSnapped',
   'timeStripSummary',
   'toolParamMissingProperty',
   'toolTimelineInputLimit',

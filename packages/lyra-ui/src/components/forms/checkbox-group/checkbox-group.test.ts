@@ -317,36 +317,11 @@ it('keeps checkbox-group host descriptions live across late resolution and recon
 
 for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
   it(`${adoptionPath}: releases and reacquires host descriptions through the adopted owner realm`, async () => {
-    const originalSourceMutationObserver = window.MutationObserver;
-    let sourceRelationshipObserver: SourceMutationObserver | undefined;
-    const disconnectedSourceRelationshipObservers = new Set<MutationObserver>();
-    class SourceMutationObserver extends originalSourceMutationObserver {
-      private observesHostRelationship = false;
-
-      override observe(target: Node, options: MutationObserverInit): void {
-        super.observe(target, options);
-        if (
-          target instanceof HTMLElement &&
-          target.localName === 'lr-checkbox-group' &&
-          options.attributeFilter?.includes('aria-describedby')
-        ) {
-          this.observesHostRelationship = true;
-          sourceRelationshipObserver = this;
-        }
-      }
-
-      override disconnect(): void {
-        if (this.observesHostRelationship) disconnectedSourceRelationshipObservers.add(this);
-        super.disconnect();
-      }
-    }
-    window.MutationObserver = SourceMutationObserver;
     let wrapper: HTMLDivElement | undefined;
     let el: LyraCheckboxGroup | undefined;
     let frame: HTMLIFrameElement | undefined;
     let frameWindow: Window | null | undefined;
     let originalDestinationMutationObserver: typeof MutationObserver | undefined;
-    let relationshipObservations = 0;
     let destinationRootObservations = 0;
 
     try {
@@ -369,15 +344,6 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
       }
 
       expect(fieldset.ariaDescribedByElements?.[0] === source).to.equal(true);
-      const activeSourceRelationshipObserver = sourceRelationshipObserver;
-      expect(activeSourceRelationshipObserver !== undefined).to.equal(true);
-      if (!activeSourceRelationshipObserver) {
-        throw new Error('The source resolved-description observer was not identified.');
-      }
-      expect(
-        disconnectedSourceRelationshipObservers.has(activeSourceRelationshipObserver),
-      ).to.equal(false);
-
       frame = document.createElement('iframe');
       document.body.append(frame);
       const frameDocument = frame.contentDocument;
@@ -392,9 +358,6 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
       originalDestinationMutationObserver = frameWindow.MutationObserver;
       class OwnerMutationObserver extends originalDestinationMutationObserver {
         override observe(target: Node, options: MutationObserverInit): void {
-          if (target === el && options.attributeFilter?.includes('aria-describedby')) {
-            relationshipObservations += 1;
-          }
           if (
             (target === frameDocument || target === frameDocument?.documentElement) &&
             options.childList &&
@@ -410,9 +373,6 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
 
       if (adoptionPath === 'explicit-adopt') {
         frameDocument.adoptNode(el);
-        expect(
-          disconnectedSourceRelationshipObservers.has(activeSourceRelationshipObserver),
-        ).to.equal(true);
         expect(describedByIds(fieldset)).to.deep.equal([hint.id]);
       }
 
@@ -421,7 +381,6 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
         () => fieldset.ariaDescribedByElements?.[0] === destinationSource,
         'the adopted description was not reacquired from the destination document',
       );
-      expect(relationshipObservations).to.be.greaterThan(0);
       expect(destinationRootObservations).to.be.greaterThan(0);
 
       const replacement = frameDocument.createElement('span');
@@ -434,8 +393,12 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
         () => fieldset.ariaDescribedByElements?.[0] === replacement,
         'the destination relationship observer did not refresh the replaced source',
       );
+      el.removeAttribute('aria-describedby');
+      await waitUntil(
+        () => describedByIds(fieldset).join() === hint.id && !fieldset.ariaDescribedByElements?.includes(replacement),
+        'removing the authored description did not release it in the destination document',
+      );
     } finally {
-      window.MutationObserver = originalSourceMutationObserver;
       if (frameWindow && originalDestinationMutationObserver) {
         frameWindow.MutationObserver = originalDestinationMutationObserver;
       }

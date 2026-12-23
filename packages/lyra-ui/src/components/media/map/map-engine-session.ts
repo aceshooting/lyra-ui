@@ -13,10 +13,8 @@ import { MapEngineConnection } from './map-engine-connection.js';
 import { MapLegendPanel } from './map-legend-panel.js';
 import { MapTrackPlayer } from './map-track-player.js';
 import { MapLayerInputs } from './map-layer-inputs.js';
-import { MapGeneratedLayers } from './map-generated-layers.js';
+import { MapGeneratedLayers, MapChoropleth, MapGeometryLayers } from './map-generated-layers.js';
 import { MapLayerPaint } from './map-layer-paint.js';
-import { MapChoropleth } from './map-choropleth.js';
-import { MapGeometryLayers } from './map-geometry-layers.js';
 import { MapMarkerCollection } from './map-marker-collection.js';
 import { MapEngineChrome } from './map-engine-chrome.js';
 import { MapDrawingSession } from './map-drawing-session.js';
@@ -47,6 +45,7 @@ export class MapSession implements MapServices {
 
   // @renderController MapGeographicScene
   readonly scene = new MapGeographicScene(this, this.host);
+  // @renderController MapControlInstallation
   readonly controls = new MapControlInstallation(this, this.host);
   readonly camera = new MapCameraController(this, this.host);
   readonly lease = new MapCameraOwnership(this, this.host);
@@ -77,11 +76,19 @@ export class MapSession implements MapServices {
 
   /** Optional runtimes still loading, together with the work their arrival resumes. */
   featureLoads = 0;
+  /** On-demand UI modules loading for the current update cycle; awaited by `updateComplete`. */
+  readonly uiLoads = new Set<Promise<unknown>>();
 
   /** Readiness waits for an on-demand runtime and the continuation it resumes. */
   trackFeatureLoad(work: Promise<void>): void {
     this.featureLoads += 1;
     this.readiness.invalidate();
     void work.finally(() => { this.featureLoads -= 1; this.readiness.check(); });
+  }
+
+  /** Tracks a lazy UI module load so `getUpdateComplete()` resolves after its render commits. */
+  trackUiLoad(work: Promise<unknown>): void {
+    const tracked = Promise.resolve(work).finally(() => { this.uiLoads.delete(tracked); });
+    this.uiLoads.add(tracked);
   }
 }

@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chat para sa dashboard',
   liveConversation: 'Pag-uusap',
-  liveCanvas: 'Lugar ng pagpapakita ng data',
+  liveCanvas: 'Live na dashboard',
   liveCanvasEmpty: 'Magtanong at lalabas dito ang dashboard.',
   liveCanvasToolsEmpty: 'Magpatakbo ng tool at lalabas dito ang resulta nito.',
   liveComposerPlaceholder: 'Magpagawa ng dashboard…',

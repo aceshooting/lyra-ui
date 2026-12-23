@@ -1,7 +1,6 @@
 import { renderCartesianPlot } from './lite-chart-cartesian.js';
-import { renderScatterPlot } from './lite-chart-scatter.js';
-import { nearestTimeSample, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
-import { resolveChartTimeZone, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
+import type { LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
+import type { LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
 import type { LyraChartAnnotation } from './chart-types.js';
 import type { LyraChartCategoryRange } from './chart-category-zoom.js';
@@ -11,12 +10,11 @@ import { tag } from '../../../internal/prefix.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { syncChartHeight } from './chart-surface-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { SourceRequestController } from '../../../internal/source-request-controller.js';
-import { formatPreparedSeriesSummary, prepareChartModel, revealSeriesPoint, type LyraChartPreparedData } from './chart-prepared-data.js';
+import type { SourceRequestController } from '../../../internal/source-request-controller.js';
+import { formatPreparedSeriesSummary, prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from '../../../internal/context-update.js';
-import type { ChartSyncPresentation } from './chart-sync.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-table.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
@@ -30,11 +28,11 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
-import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
+import { getListFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import type { LyraCsvTextOptions } from '../../../internal/csv.js';
-import { PngSnapshotController, type LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
+import type { PngSnapshotController, LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
@@ -51,12 +49,12 @@ import {
 import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart.class.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LiteChartModel, normalizeLiteChartAxisScale, normalizeLiteChartScale, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
-import { LiteChartZoom } from './lite-chart-zoom.js';
-import { LiteChartPlot } from './lite-chart-plot.js';
+import type { LiteChartZoom } from './lite-chart-zoom.js';
+import { LiteChartPlot, pointerSvgPosition, type LiteChartPreparedModule } from './lite-chart-plot.js';
 import { LiteChartInputs } from './lite-chart-inputs.js';
 import { LiteChartLabelFit } from './lite-chart-label-fit.js';
 import { LiteChartTable } from './lite-chart-table.js';
-import { captureLiteChartPngSnapshot, exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
+import { exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
 import { renderLiteChartLegend } from './lite-chart-legend.js';
 import { LiteChartObserver, resolvedValueAxisGutter } from './lite-chart-observer.js';
 import { canDirectStreamLiteCanvas, isLiteChartCanvasEligible, resolveStreamCanvasGeometry } from './lite-chart-stream-buffer.js';
@@ -135,6 +133,9 @@ const LITE_CHART_LEGEND_DISPLAY = literalSetConverter<LyraChartLegendDisplay>(['
 
 let canvasFastCtor: (typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast'] | undefined;
 let canvasFastLoad: Promise<(typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast']> | undefined;
+let zoomCtor: typeof LiteChartZoom | undefined;
+let preparedModule: LiteChartPreparedModule | undefined;
+let preparedModuleLoad: Promise<LiteChartPreparedModule> | undefined;
 const EMPTY_MARKS: readonly InteractiveMark[] = Object.freeze([]);
 
 const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined> = {
@@ -332,7 +333,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   // @renderController LazyChartSyncController
   private readonly chartSync = new LazyChartSyncController(
     this,
-    (label, index) => this.syncPresentation(label, index),
+    (label, index) => this.plot.syncPresentation(label, index),
     undefined,
     (target) => target.nodeType === 1 && (target as Element).hasAttribute('data-mark-index'),
     () => this.requestUpdate(),
@@ -373,17 +374,62 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   });
 
   // @renderController LiteChartZoom
-  private readonly zoom = new LiteChartZoom(this, this.model, {
-    svg: () => this.svgEl,
-    selection: () => this.pendingZoom,
-    select: selection => { this.pendingZoom = selection; },
-    refocus: () => { this.#refocusMarkAfterUpdate = true; },
-    announce: text => this.announcements.announcePolite(text),
-    propose: detail => this.emit('lr-zoom', detail, { cancelable: true }),
-  });
+  private zoom?: LiteChartZoom;
+  #zoomPendingLoad?: Promise<void>;
+  #zoomRecordCount = -1;
+
+  #loadZoom() {
+    return import('./lite-chart-zoom.js');
+  }
+
+  #createZoom(ZoomCtor: typeof LiteChartZoom): LiteChartZoom {
+    const instance = new ZoomCtor(this, this.model, {
+      svg: () => this.svgEl,
+      selection: () => this.pendingZoom,
+      select: selection => { this.pendingZoom = selection; },
+      refocus: () => { this.#refocusMarkAfterUpdate = true; },
+      announce: text => this.announcements.announcePolite(text),
+      propose: detail => this.emit('lr-zoom', detail, { cancelable: true }),
+    });
+    instance.recordCount = this.#zoomRecordCount;
+    instance.bounds = this.plot.plotBounds;
+    return instance;
+  }
+
+  #needsZoom(): boolean {
+    return this.zoomable || this.withOverview || this.xRange !== null || this.defaultWindow !== null;
+  }
+
+  #ensureZoom(onReady?: () => void): void {
+    if (this.zoom) {
+      onReady?.();
+      return;
+    }
+    if (zoomCtor) {
+      this.zoom = this.#createZoom(zoomCtor);
+      onReady?.();
+      return;
+    }
+    if (this.#zoomPendingLoad) {
+      if (onReady) void this.#zoomPendingLoad.then(() => { if (this.isConnected) onReady(); });
+      return;
+    }
+    const pending = this.#loadZoom().then(({ LiteChartZoom: Loaded }) => {
+      zoomCtor = Loaded;
+      if (!this.isConnected) return;
+      this.zoom ??= this.#createZoom(Loaded);
+      onReady?.();
+      this.requestUpdate();
+    }, () => undefined).finally(() => {
+      if (this.#zoomPendingLoad === pending) this.#zoomPendingLoad = undefined;
+    });
+    this.#zoomPendingLoad = pending;
+  }
 
   // @renderController LiteChartPlot
-  private readonly plot = new LiteChartPlot(this, this.model, this.zoom, {
+  private readonly plot = new LiteChartPlot(this, this.model, {
+    zoom: () => this.zoom,
+    preparedModule: () => preparedModule,
     selectedMark: () => this.activeMarkIndex,
     activate: (dataset, index) => this.emitPoint(dataset, index),
     activateCategory: mark => this.#emitCategory(mark),
@@ -412,9 +458,30 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   #preparedInvalid = false;
   #announcedPreparedInvalid = false;
-  private readonly preparedRequests = new SourceRequestController(this, {
-    channels: ['point'] as const, onReset: () => { this.model.pending = false; }, deferDisconnect: true,
-  });
+  #preparedRequests?: SourceRequestController<'point'>;
+  #preparedPendingLoad?: Promise<void>;
+
+  #ensurePreparedModule(rerender: boolean): Promise<LiteChartPreparedModule | undefined> {
+    if (preparedModule) return Promise.resolve(preparedModule);
+    preparedModuleLoad ??= import('./lite-chart-prepared.js').then(
+      (mod) => (preparedModule = mod),
+      (error) => {
+        preparedModuleLoad = undefined;
+        throw error;
+      },
+    );
+    const load = preparedModuleLoad.then((mod) => {
+      if (rerender && this.isConnected) this.requestUpdate();
+      return mod;
+    }, () => undefined);
+    if (rerender && !this.#preparedPendingLoad) {
+      const pending = load.then(() => undefined).finally(() => {
+        if (this.#preparedPendingLoad === pending) this.#preparedPendingLoad = undefined;
+      });
+      this.#preparedPendingLoad = pending;
+    }
+    return load;
+  }
 
   #refreshPreparedModel(): void {
     if (!this.model.dirty) return;
@@ -433,17 +500,30 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           { tableCells: Number.POSITIVE_INFINITY });
         if (model.kind === 'series' && this.stacked) throw new TypeError('Ordered series cannot be stacked');
         this.model.baseModel = this.model.prepared = model;
-        this.preparedRequests.setSource(input, model.revision);
-      } else this.preparedRequests.setSource(undefined, undefined);
+        this.#preparedRequests?.setSource(input, model.revision);
+      } else this.#preparedRequests?.setSource(undefined, undefined);
     } catch {
       this.#preparedInvalid = true;
-      this.preparedRequests.setSource(undefined, undefined);
+      this.#preparedRequests?.setSource(undefined, undefined);
     }
   }
 
   /** Resolves one original source position and adds a bounded isolated overlay. */
-  revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean> {
-    return revealSeriesPoint(this, this.model, this.preparedRequests, ref, () => {
+  async revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean> {
+    if (!this.isConnected || !ref || typeof ref.seriesId !== 'string') return false;
+    const mod = preparedModule ?? await this.#ensurePreparedModule(false);
+    if (!mod || !this.isConnected) return false;
+    if (this.model.dirty) await this.updateComplete;
+    if (!this.isConnected) return false;
+    if (!this.#preparedRequests) {
+      this.#preparedRequests = new mod.SourceRequestController(this, {
+        channels: ['point'] as const, onReset: () => { this.model.pending = false; }, deferDisconnect: true,
+      });
+      if (this.model.baseModel && this.preparedData !== null) {
+        this.#preparedRequests.setSource(this.preparedData, this.model.baseModel.revision);
+      }
+    }
+    return mod.revealSeriesPoint(this, this.model, this.#preparedRequests, ref, () => {
       this.model.preparedCache = undefined;
       this.model.recordSampleMemo = undefined;
       this.model.tableSampleMemo = undefined;
@@ -461,34 +541,18 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   #showTimeReading(time?: number): void {
     const output = this.renderRoot.querySelector<HTMLElement>('[part="time-readout"]');
     if (!output) return;
-    const series = this.model.prepared?.series;
-    if (time === undefined || !series || !this.timeComparison || this.withoutTooltip) {
+    if (time === undefined || !this.model.prepared?.series || !this.timeComparison || this.withoutTooltip || !preparedModule) {
       output.textContent = '';
       return;
     }
-    const rows = this.model.recordSample().seriesIndexes.filter(index => !this.model.boundOnly(index)).map(index => {
-      const item = series[index]!;
-      const tolerance = this.timeComparison?.series?.[item.id]?.tolerance;
-      const nearest = nearestTimeSample(item, time, typeof tolerance === 'number' && Number.isFinite(tolerance) ? Math.max(0, tolerance) : Infinity);
-      return { id: item.id, label: item.label, sampleTime: nearest?.x ?? null, value: nearest?.y ?? null };
-    });
-    const formatted = callerFormatterText(this.timeComparison.format, time, rows);
-    const dateLabel = formatted === undefined && Number.isFinite(new Date(time).getTime())
-      ? getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium', timeStyle: 'short', timeZone: resolveChartTimeZone(this.timeZone) }).format(time)
-      : '';
-    const text = formatted ?? rows.map(row =>
-      this.localize('liteChartBarLabel', undefined, {
-        series: row.label,
-        label: dateLabel || formatChartValue(time, this.effectiveLocale),
-        value: row.value === null ? this.localize('noData') : formatChartValue(row.value, this.effectiveLocale),
-      })).join(this.localize('chartSummarySeparator'));
+    const text = preparedModule.formatTimeComparisonReading(this.model, this.timeComparison, this.timeZone, time, this.effectiveLocale);
     if (output.textContent !== text) output.textContent = text;
   }
 
   #comparisonPointer(event: PointerEvent): void {
     const bounds = this.plot.comparisonBounds;
     if (!bounds || !bounds.width) return;
-    const position = this.zoom.pointerSvgPosition(event);
+    const position = pointerSvgPosition(this.svgEl, event);
     if (!position) return;
     const fraction = (position.x - bounds.left) / bounds.width;
     if (fraction < 0 || fraction > 1 || position.y < this.plot.syncPlot.y || position.y > this.plot.syncPlot.y + this.plot.syncPlot.height) {
@@ -758,7 +822,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   /** Returns to the resting x window and emits cancelable `lr-zoom` when the window changes. */
   resetZoom(): void {
-    this.zoom.reset();
+    if (this.zoom) {
+      this.zoom.reset();
+      return;
+    }
+    if (zoomCtor) {
+      this.zoom = this.#createZoom(zoomCtor);
+      this.zoom.reset();
+      return;
+    }
+    if (this.model.zoomResettable) this.#ensureZoom(() => { this.zoom?.reset(); });
   }
 
   @state() private plotWidth = 0;
@@ -884,8 +957,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         maxPoints,
         () => this.table.deferRows(),
       );
-      if (this.xRange !== null) this.zoom.followData(priorCount, retained, dropped);
-      this.zoom.recordCount = retained;
+      if (this.xRange !== null) this.model.followZoomData(priorCount, retained, dropped);
+      this.#zoomRecordCount = retained;
+      if (this.zoom) this.zoom.recordCount = retained;
       if (usedStream && this.#canDirectCanvasStream()) {
         if (!this.#streamFrame.pending) this.#streamFrame.schedule(() => this.#flushCanvasStream());
         this.#scheduleStreamSettle();
@@ -900,10 +974,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
   }
 
-  readonly #snapshots = new PngSnapshotController();
+  #snapshots?: PngSnapshotController;
+  #snapshotDisconnectGeneration = 0;
 
   /** Renders the current plot and theme to a PNG data URL on a detached canvas. */
-  snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+  async snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    if (!this.isConnected) {
+      throw new DOMException('The chart must be connected to capture a snapshot.', 'InvalidStateError');
+    }
+    const disconnectGeneration = this.#snapshotDisconnectGeneration;
+    const { createLiteChartSnapshotController, captureLiteChartPngSnapshot } = await import('./lite-chart-snapshot.js');
+    if (disconnectGeneration !== this.#snapshotDisconnectGeneration || !this.isConnected) {
+      throw new DOMException('The chart was disconnected before the snapshot completed.', 'InvalidStateError');
+    }
+    this.#snapshots ??= createLiteChartSnapshotController();
     if (this.#streamFrame.pending) this.#flushCanvasStream();
     return captureLiteChartPngSnapshot(this, this.model, this.#snapshots, options, {
       svgEl: () => this.svgEl,
@@ -964,7 +1048,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#snapshots.disconnect();
+    this.#snapshotDisconnectGeneration += 1;
+    this.#snapshots?.disconnect();
     this.#detached.schedule();
   }
 
@@ -972,15 +1057,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.#cancelStreamRepaint();
     this.inputs.materializeStreamBuffer(true, true);
     if (this.plot.comparisonBounds) this.#showTimeReading();
-    this.zoom.clearClickGuard();
-    this.zoom.drag = undefined;
-    this.zoom.overviewDrag = undefined;
-    this.zoom.focusTarget = undefined;
+    if (this.zoom) {
+      this.zoom.clearClickGuard();
+      this.zoom.drag = undefined;
+      this.zoom.overviewDrag = undefined;
+      this.zoom.focusTarget = undefined;
+      this.zoom.refocusAfterReset = false;
+    }
     this.#refocusMarkAfterUpdate = false;
     this.#refocusChartAfterUpdate = false;
-    this.zoom.refocusAfterReset = false;
     this.pendingZoom = null;
-    this.preparedRequests.refresh();
+    this.#preparedRequests?.refresh();
     this.model.prepared = this.model.baseModel = undefined;
     this.model.preparedCache = undefined;
     this.model.dirty = true;
@@ -1001,7 +1088,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override adoptedCallback(): void {
     this.#detached.flush();
-    this.preparedRequests.adopted();
+    this.#preparedRequests?.adopted();
     this.table.clearDeferred();
     this.chartSync.disconnect();
     super.adoptedCallback();
@@ -1021,10 +1108,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const { model, zoom } = this;
+    const { model } = this;
     super.willUpdate(changed);
     if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest') || changed.has('timeAxis')) this.inputs.readmit();
     this.#refreshPreparedModel();
+    if (this.#needsZoom()) this.#ensureZoom();
+    if (model.type === 'scatter') this.plot.ensureScatter(() => { if (this.isConnected) this.requestUpdate(); });
+    if (this.annotations.length > 0) this.plot.ensureAnnotations(() => { if (this.isConnected) this.requestUpdate(); });
+    if (this.preparedData !== null || this.timeAxis !== undefined || this.timeComparison !== undefined) void this.#ensurePreparedModule(true);
     const shouldSync = !this.loading && !this.#preparedInvalid && model.prepared?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     if (this.chartSync.enabled !== shouldSync) this.chartSync.update(this.syncGroup, shouldSync);
     if (!this.hasUpdated) this.#keepHydratedFitGeometry = this.renderSlotPresence(false);
@@ -1041,13 +1132,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       void canvasFastLoad.catch(() => {});
     }
     const recordCount = model.recordCount();
-    if (marksChanged && !changed.has('xRange') && zoom.recordCount > 0 && recordCount !== zoom.recordCount) {
-      zoom.followData(zoom.recordCount, recordCount, 0);
+    if (marksChanged && !changed.has('xRange') && this.#zoomRecordCount > 0 && recordCount !== this.#zoomRecordCount) {
+      this.model.followZoomData(this.#zoomRecordCount, recordCount, 0);
     }
-    zoom.recordCount = recordCount;
+    this.#zoomRecordCount = recordCount;
+    if (this.zoom) this.zoom.recordCount = recordCount;
     if ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom') && this.pendingZoom) this.pendingZoom = null;
-    if (!this.zoomable || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) zoom.drag = undefined;
-    if (!this.withOverview || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) zoom.overviewDrag = undefined;
+    if (this.zoom) {
+      if (!this.zoomable || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) this.zoom.drag = undefined;
+      if (!this.withOverview || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) this.zoom.overviewDrag = undefined;
+    }
     if (!marksChanged) return;
     const active = shadowFocusTarget(this) ?? null;
     const hadFocusedMark = active?.hasAttribute('data-mark-index') ?? false;
@@ -1099,8 +1193,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.#refocusChartAfterUpdate = false;
       this.svgEl?.focus();
     }
-    const panTarget = this.zoom.focusTarget;
-    if (panTarget) {
+    const panTarget = this.zoom?.focusTarget;
+    if (panTarget && this.zoom) {
       this.zoom.focusTarget = undefined;
       const marks = this.model.navigationMarks();
       let position = -1;
@@ -1112,7 +1206,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       });
       if (position >= 0) this.focusMark(position);
     }
-    if (this.zoom.refocusAfterReset) {
+    if (this.zoom?.refocusAfterReset) {
       this.zoom.refocusAfterReset = false;
       const mark = this.renderRoot.querySelector<SVGGraphicsElement>(`[data-mark-index="${this.plot.normalizedMarkIndex()}"]`);
       if (mark) mark.focus();
@@ -1139,8 +1233,23 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    if (this.#canvasPendingPaint) await this.#canvasPendingPaint;
+    let complete = await super.getUpdateComplete();
+    while (
+      this.#zoomPendingLoad ||
+      this.#preparedPendingLoad ||
+      this.plot.pendingScatterLoad ||
+      this.plot.pendingAnnotationsLoad ||
+      this.#canvasPendingPaint
+    ) {
+      await Promise.all([
+        this.#zoomPendingLoad,
+        this.#preparedPendingLoad,
+        this.plot.pendingScatterLoad,
+        this.plot.pendingAnnotationsLoad,
+        this.#canvasPendingPaint,
+      ]);
+      complete = await super.getUpdateComplete();
+    }
     return complete;
   }
 
@@ -1191,9 +1300,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.#canvasFast ??= new Ctor(this);
       this.#paintCanvas();
     }, () => {});
-    this.#canvasPendingPaint = pending.finally(() => {
-      if (this.#canvasPendingPaint === pending) this.#canvasPendingPaint = undefined;
+    const settled = pending.finally(() => {
+      if (this.#canvasPendingPaint === settled) this.#canvasPendingPaint = undefined;
     });
+    this.#canvasPendingPaint = settled;
   }
 
   readonly #onSvgFocusIn = (event: FocusEvent): void => {
@@ -1207,12 +1317,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       return;
     }
     if (this.plot.comparisonBounds) this.#comparisonPointer(event);
-    if (this.zoomable && this.model.zoomSupported) this.zoom.onPointerMove(event);
+    if (this.zoomable && this.model.zoomSupported) this.zoom?.onPointerMove(event);
     this.plot.handleSvgMarkPointerMove(event);
   };
 
   readonly #onSvgClick = (event: MouseEvent): void => {
-    if (this.zoomable && this.model.zoomSupported && this.zoom.consumeSuppressedClick(event)) return;
+    if (this.zoomable && this.model.zoomSupported && this.zoom?.consumeSuppressedClick(event)) return;
     if (this.#canvasGeometry) {
       this.#onCanvasClick(event);
       return;
@@ -1232,9 +1342,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.#streamFrame.pending) this.#flushCanvasStream();
     const geom = this.#canvasGeometry;
     if (!geom || !this.#canvasFast) return;
-    if (this.zoomable && this.model.zoomSupported) this.zoom.onPointerMove(event);
-    if (this.zoom.drag) return;
-    const pos = this.zoom.pointerSvgPosition(event);
+    if (this.zoomable && this.model.zoomSupported) this.zoom?.onPointerMove(event);
+    if (this.zoom?.drag) return;
+    const pos = pointerSvgPosition(this.svgEl, event);
     if (!pos) return;
     this.#canvasLastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.crosshairEl);
   };
@@ -1248,7 +1358,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.#streamFrame.pending) this.#flushCanvasStream();
     const geom = this.#canvasGeometry;
     if (!geom || !this.#canvasFast) return;
-    const pos = this.zoom.pointerSvgPosition(event as PointerEvent);
+    const pos = pointerSvgPosition(this.svgEl, event);
     const hit = pos
       ? this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.crosshairEl)
       : this.#canvasLastHit;
@@ -1336,7 +1446,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!this.model) return super.requestUpdate(...args);
     if (args[0] === undefined || preparedDataKeys.has(args[0])) {
       this.model.dirty = true;
-      this.preparedRequests?.refresh();
+      this.#preparedRequests?.refresh();
     }
     if (args[0] === undefined || args[0] === LYRA_CONTEXT_UPDATE || args[0] === 'locale' || args[0] === 'lang' || args[0] === 'dir' || args[0] === 'axes' || args[0] === 'type') {
       if (args[0] !== 'axes' && args[0] !== 'type') this.#directionCache = undefined;
@@ -1421,66 +1531,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.emit('lr-point-activate', { datasetIndex, index, label, value });
   }
 
-  private syncPresentation(label: string, sourceIndex?: number): ChartSyncPresentation | undefined {
-    const { model, plot } = this;
-    const marks = model.interactiveMarks();
-    let index = sourceIndex ?? undefined;
-    if (index === undefined) {
-      for (const mark of marks) {
-        if (mark.label === label && (index === undefined || mark.index < index)) index = mark.index;
-      }
-    }
-    if (!this.svgEl) return undefined;
-    const gapMarks = this.svgEl.querySelectorAll<SVGRectElement>('[part="gap-mark"]');
-    if (sourceIndex === undefined) {
-      for (const gap of gapMarks) {
-        const candidate = Number(gap.dataset['index']);
-        if (model.labels[candidate] === label && (index === undefined || candidate < index)) index = candidate;
-      }
-    }
-    if (sourceIndex === undefined && plot.bandRanges.length) {
-      for (const candidate of plot.syncCategoryPositions.keys()) {
-        if ((index === undefined || candidate < index) && model.labels[candidate] === label &&
-          plot.bandRanges.some(range => range.start <= candidate && candidate <= range.end)) index = candidate;
-      }
-    }
-    if (index === undefined || model.labels[index] !== label) return undefined;
-    const matched = marks.filter((mark): mark is InteractiveMark & { value: number } =>
-      mark.index === index && mark.value !== null);
-    const context = plot.bandContext(index);
-    const categoryGap = this.svgEl.querySelector<SVGRectElement>(`[part="category-gap"][data-index="${index}"]`);
-    const gaps = Array.from(gapMarks).filter(gap => Number(gap.dataset['index']) === index);
-    const target = categoryGap ?? gaps[0] ?? (matched.length ? this.svgEl.querySelector<SVGGraphicsElement>(
-      `[data-dataset-index="${matched[0]!.datasetIndex}"][data-index="${index}"]`,
-    ) : context.length && plot.syncCategoryPositions.has(index) ? this.svgEl : undefined);
-    const container = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    if (!target || !container || !target.getClientRects().length) return undefined;
-    const bounds = container.getBoundingClientRect();
-    const matrix = this.svgEl.getScreenCTM();
-    if (!matrix) return undefined;
-    const presentation = {
-      container,
-      x: matrix.a * (plot.syncCategoryPositions.get(index) ?? 0) + matrix.e - bounds.left + container.scrollLeft,
-      top: matrix.d * plot.syncPlot.y + matrix.f - bounds.top + container.scrollTop,
-      height: Math.abs(matrix.d * plot.syncPlot.height),
-    };
-    if (this.withoutTooltip) return presentation;
-    const rows = matched.map((mark) => {
-      const series = model.datasets[mark.datasetIndex]?.label ?? '';
-      return model.resolvePointText(mark.label, mark.value, mark.datasetIndex, mark.index) ??
-        this.localize('liteChartBarLabel', undefined, {
-          series, label: mark.label, value: formatChartValue(mark.value, this.effectiveLocale),
-        });
-    });
-    for (const gap of gaps) rows.push(model.gapLabel(Number(gap.dataset['datasetIndex']), index));
-    if (categoryGap) rows.push(this.localize('noData'));
-    rows.push(...context);
-    return { ...presentation, tooltip: { title: label, rows } };
-  }
-
   private onPointKeyDown(e: KeyboardEvent, datasetIndex: number, index: number, markIndex: number, category?: InteractiveMark): void {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-    if (this.zoom.extendSelection(e, category?.index ?? index)) return;
+    if (this.zoom?.extendSelection(e, category?.index ?? index)) return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -1503,7 +1556,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = marks.length - 1;
     else return;
-    if (next === markIndex && e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && this.zoom.pan(e, marks[markIndex])) return;
+    if (next === markIndex && e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && this.zoom?.pan(e, marks[markIndex])) return;
     e.preventDefault();
     this.focusMark(next);
   }
@@ -1537,7 +1590,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const plot = model.polar
       ? { width: measuredWidth, canvasGeometry: undefined, content: awaitingFitMeasurement ? nothing : this.plot.renderPolarPlot(measuredWidth, h) }
       : model.type === 'scatter'
-        ? renderScatterPlot(this.plot, measuredWidth, h, awaitingFitMeasurement, canvasActive)
+        ? this.plot.renderScatterPlot(measuredWidth, h, awaitingFitMeasurement, canvasActive)
         : renderCartesianPlot(this.plot, measuredWidth, h, awaitingFitMeasurement, canvasActive);
     this.#canvasGeometry = canvasActive ? plot.canvasGeometry : undefined;
     const showCanvas = canvasEligible && (awaitingFitMeasurement || plot.canvasGeometry !== undefined);
@@ -1562,7 +1615,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const description = this.#preparedDescription();
     const zoomEnabled = this.zoomable && model.zoomSupported;
     const resettable = (this.zoomable || this.withOverview) && model.zoomSupported && model.zoomResettable;
-    const overview = model.polar ? nothing : zoom.renderOverview(model.recordCount(), zoom.bounds.x, zoom.bounds.width);
+    const overview = model.polar || !zoom ? nothing : zoom.renderOverview(model.recordCount(), zoom.bounds.x, zoom.bounds.width);
     const zoomRange = model.zoomWindow();
 
     return html`
@@ -1572,16 +1625,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ?data-table-toggle=${this.dataTableToggle}
         ?data-overview=${overview !== nothing}
         ?data-zoom-chrome=${(this.zoomable || this.withOverview) && model.zoomSupported}
-        @keydown=${zoom.onKeyDown}
+        @keydown=${zoom ? zoom.onKeyDown : nothing}
       >
         <svg
           @focusin=${this.#onSvgFocusIn}
-          @pointerdown=${zoomEnabled ? zoom.onPointerDown : nothing}
+          @pointerdown=${zoomEnabled && zoom ? zoom.onPointerDown : nothing}
           @pointermove=${this.#onSvgPointerMove}
-          @pointerup=${zoomEnabled ? zoom.onPointerUp : nothing}
-          @pointercancel=${zoomEnabled ? zoom.onPointerCancel : nothing}
+          @pointerup=${zoomEnabled && zoom ? zoom.onPointerUp : nothing}
+          @pointercancel=${zoomEnabled && zoom ? zoom.onPointerCancel : nothing}
           @click=${this.#onSvgClick}
-          @dblclick=${zoomEnabled ? zoom.onDoubleClick : nothing}
+          @dblclick=${zoomEnabled && zoom ? zoom.onDoubleClick : nothing}
           @pointerleave=${showCanvas ? this.#onCanvasPointerLeave : this.plot.comparisonBounds ? () => this.#showTimeReading() : nothing}
           @keydown=${this.#onSvgKeyDown}
           @focusout=${() => {
@@ -1621,7 +1674,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ?data-visually-hidden=${!this.dataTableVisible}
         >
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
-          ${zoomRange && !hasCustomDataTable ? html`<p part="zoom-range" class=${this.dataTableVisible ? nothing : 'sr-only'}
+          ${zoomRange && !hasCustomDataTable && zoom ? html`<p part="zoom-range" class=${this.dataTableVisible ? nothing : 'sr-only'}
             >${zoom.rangeText(zoomRange.start, zoomRange.end)}</p>` : nothing}
           ${hasCustomDataTable ? nothing : model.prepared?.kind !== 'series' && model.type !== 'scatter' &&
               (model.polar || tableSample!.missing.size > 0 || seriesList.length > 1 || seriesList.some(series => model.displaysGaps(series)))

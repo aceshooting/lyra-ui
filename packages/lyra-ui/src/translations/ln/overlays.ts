@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} eponami',
   actionBarClearSelection: 'Longola poná',
   actionBarSelectionCleared: 'Poná elongolami',
+  sheetLabel: 'Panneau',
+  sheetResizeHandle: 'Bongola bonene ya panneau',
+  sheetSnapped: 'Bonene ya panneau ebongwani na {size}',
 };
 
 registerLyraLocale('ln', strings);

@@ -250,6 +250,9 @@ These named interfaces and helper signatures are available to typed integrations
     readonly src: string;
     readonly data?: Blob;
     readonly workerSrc?: string;
+    readonly fit?: LyraPdfViewerFit;
+    readonly toolbar?: LyraPdfViewerToolbar;
+    readonly fill?: boolean;
     readonly anchor?: LyraAnchor | string;
     readonly highlights?: readonly LyraHighlight[];
     readonly alt?: string;

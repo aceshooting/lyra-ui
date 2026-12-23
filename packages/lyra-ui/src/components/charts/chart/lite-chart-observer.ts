@@ -2,12 +2,11 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { LiteChartLabelFit } from './lite-chart-label-fit.js';
-import { MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
-import { VALUE_AXIS_TICK_OFFSET, type FormattedValueAxisTick } from './lite-chart-plot.js';
+import { MAX_SCROLL_CONTENT_WIDTH, PAD_RIGHT, VALUE_AXIS_TICK_OFFSET, type FormattedValueAxisTick } from './lite-chart-model.js';
+export { PAD_RIGHT };
 import type { LyraLiteChartLayout } from './lite-chart-host.js';
 
 const PAD_LEFT = 36;
-export const PAD_RIGHT = 8;
 const AUTO_VALUE_AXIS_SAFETY_INSET = 8;
 const MAX_AUTO_VALUE_AXIS_GUTTER = 240;
 const MAX_AUTO_VALUE_AXIS_GUTTER_FRACTION = 0.4;

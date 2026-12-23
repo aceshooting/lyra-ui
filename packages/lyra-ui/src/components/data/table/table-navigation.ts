@@ -556,10 +556,11 @@ export class TableNavigation<T> {
       target?.focus({ preventScroll: true });
     }
     const gridFocus = shadowFocusTarget(this.host);
-    this.#gridFocusBeforeUpdate = this.view.rowsChanged(changed) && gridFocus?.closest('[role="grid"]')
-      ? gridFocus : null;
     const moreButton = this.host.renderRoot.querySelector<HTMLElement>('[part="more-button"]');
     const moreButtonFocused = moreButton !== null && gridFocus === moreButton;
+    this.#gridFocusBeforeUpdate =
+      this.view.rowsChanged(changed) && (gridFocus?.closest('[role="grid"]') || moreButtonFocused)
+        ? gridFocus : null;
     if (moreButtonFocused && this.view.rowsChanged(changed) && this.host.hasMore) {
       this.#morePreAppendTokens ??= new Set(this.view.rowsByKey.keys());
     } else if (!moreButtonFocused && !changed.has('hasMore')) {

@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_FIELDS, snapshotSchema } from './tool-param-snapshot.js';
+import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_DEPTH, MAX_SCHEMA_FIELDS, snapshotSchema } from './tool-param-snapshot.js';
 import type { LyraToolParamForm } from '../../lr-tool-param-form.js';
 import '../../lr-tool-param-form.js';
 
@@ -162,5 +162,113 @@ describe('tool param schema snapshot', () => {
     el.schema = schemaOf({ type: 'string' }) as LyraToolParamForm['schema'];
     await el.updateComplete;
     expect([el.formError, Object.keys(el.schema!.properties).join()]).to.deep.equal(['', 'field,safe']);
+  });
+
+  it('validates choice item keywords, revoked object items, and deep recursive array items', () => {
+    // Non-enumerable keyword on choice items is ignored while enumerable choices survive.
+    const itemsWithHidden = Object.defineProperty({ type: 'string', enum: ['a'] }, 'hiddenNote', {
+      enumerable: false,
+      value: 'ignored',
+    });
+    const cleanChoice = snapshotSchema({
+      type: 'object',
+      properties: { tags: { type: 'array', items: itemsWithHidden } },
+    });
+    expect([cleanChoice.shapeError, cleanChoice.exceededLimits]).to.deep.equal(['', false]);
+    expect((cleanChoice.schema.properties['tags'] as { items?: unknown }).items).to.deep.equal({
+      type: 'string',
+      enum: ['a'],
+    });
+
+    // Accessor and function keywords on choice items are rejected.
+    const choiceWithAccessor = getter('title', { enum: ['a'] });
+    const choiceWithFn = { type: () => 'string', enum: ['a'] };
+    const revokedObject = (() => {
+      const { proxy, revoke } = Proxy.revocable({}, {});
+      revoke();
+      return proxy;
+    })();
+    for (const badItems of [choiceWithAccessor, choiceWithFn, revokedObject]) {
+      const result = snapshotSchema(schemaOf({ type: 'array', items: badItems }));
+      expect([result.shapeError, result.exceededLimits]).to.deep.equal(['properties', false]);
+      expect(Object.keys(result.schema.properties)).to.deep.equal(['safe']);
+    }
+
+    // Recursive array items exceeding MAX_SCHEMA_DEPTH are capped cleanly.
+    let deep: Record<string, unknown> = { type: 'string' };
+    for (let level = 0; level <= MAX_SCHEMA_DEPTH; level += 1) {
+      deep = { type: 'array', items: deep };
+    }
+    const capped = snapshotSchema({ type: 'object', properties: { nested: deep } });
+    expect([capped.shapeError, capped.exceededLimits]).to.deep.equal(['', true]);
+  });
+
+  it('rejects malformed nested properties and required lists and reports nested required limits', () => {
+    const tooManyRequired = Array.from({ length: MAX_SCHEMA_FIELDS + 1 }, (_, i) => `k${i}`);
+    for (const badNested of [
+      getter('properties', { type: 'object' }),
+      { type: 'object', properties: [] },
+      { type: 'object', properties: null },
+      { type: 'object', properties: { inner: 123 } },
+      getter('required', { type: 'object', properties: { a: { type: 'string' } } }),
+      { type: 'object', properties: { a: { type: 'string' } }, required: [1] },
+    ]) {
+      const result = snapshotSchema(schemaOf(badNested));
+      expect(result.shapeError).to.equal('properties');
+      expect(Object.keys(result.schema.properties)).to.deep.equal(['safe']);
+    }
+
+    const overRequired = snapshotSchema({
+      type: 'object',
+      properties: {
+        group: {
+          type: 'object',
+          properties: { a: { type: 'string' } },
+          required: tooManyRequired,
+        },
+      },
+    });
+    expect([overRequired.shapeError, overRequired.exceededLimits]).to.deep.equal(['', true]);
+  });
+
+  it('validates root $defs and definitions accessors, undefined values, malformed maps, and limits', () => {
+    const baseProps = { a: { type: 'string' } };
+
+    // Enumerable accessor on $defs flags shapeError; non-enumerable accessor is ignored cleanly.
+    const enumAccessor = snapshotSchema(getter('$defs', { type: 'object', properties: baseProps }));
+    expect([enumAccessor.shapeError, enumAccessor.schema.$defs]).to.deep.equal(['properties', undefined]);
+
+    const nonEnumAccessor = Object.defineProperty(
+      { type: 'object', properties: baseProps },
+      '$defs',
+      { enumerable: false, get: () => ({ x: { type: 'string' } }) },
+    );
+    const nonEnumResult = snapshotSchema(nonEnumAccessor);
+    expect([nonEnumResult.shapeError, nonEnumResult.schema.$defs]).to.deep.equal(['', undefined]);
+
+    // Undefined $defs is skipped cleanly.
+    const undefDefs = snapshotSchema({ type: 'object', properties: baseProps, $defs: undefined });
+    expect([undefDefs.shapeError, undefDefs.schema.$defs]).to.deep.equal(['', undefined]);
+
+    // Malformed $defs (non-plain or bad entry) reports shapeError.
+    const badDefsArray = snapshotSchema({ type: 'object', properties: baseProps, $defs: [] });
+    expect(badDefsArray.shapeError).to.equal('properties');
+    const badDefsEntry = snapshotSchema({ type: 'object', properties: baseProps, $defs: { broken: 42 } });
+    expect(badDefsEntry.shapeError).to.equal('properties');
+
+    // Valid definitions are snapshotted, and oversized definitions report exceededLimits.
+    const validDefs = snapshotSchema({
+      type: 'object',
+      properties: baseProps,
+      definitions: { item: { type: 'string' } },
+    });
+    expect([validDefs.shapeError, validDefs.exceededLimits]).to.deep.equal(['', false]);
+    expect(Object.keys(validDefs.schema.definitions ?? {})).to.deep.equal(['item']);
+
+    const hugeDefs: Record<string, unknown> = {};
+    for (let i = 0; i <= MAX_SCHEMA_FIELDS; i += 1) hugeDefs[`d${i}`] = { type: 'string' };
+    const overDefs = snapshotSchema({ type: 'object', properties: baseProps, definitions: hugeDefs });
+    expect(overDefs.exceededLimits).to.equal(true);
+    expect(Object.keys(overDefs.schema.definitions ?? {})).to.have.length(MAX_SCHEMA_FIELDS);
   });
 });

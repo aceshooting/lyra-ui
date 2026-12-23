@@ -108,7 +108,7 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
                 ? data.slice(offset, offset + kept)
                 : Array.from({ length: kept }, (_, entry) => readOwnDataValue(data, String(entry + offset)))
               // Per-category colours stay aligned with the values that remain.
-              : key === 'colors' && offset > 0 && Array.isArray(descriptor.value)
+              : key === 'colors' && Array.isArray(descriptor.value) && (offset > 0 || (readOwnArrayLength(descriptor.value) ?? 0) > kept)
                 ? alignedTail(descriptor.value, offset, kept)
                 : descriptor.value,
             enumerable: true,

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} seleccionados',
   actionBarClearSelection: 'Borrar la selección',
   actionBarSelectionCleared: 'Selección borrada',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Redimensionar el panel',
+  sheetSnapped: 'Se ha redimensionado el panel a {size}',
 };
 
 registerLyraLocale('es', strings);

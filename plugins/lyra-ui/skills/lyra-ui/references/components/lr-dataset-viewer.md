@@ -22,10 +22,13 @@ requires `connect-src blob:`.
 
 Set `--lr-dataset-viewer-bg`, `--lr-dataset-viewer-border` and `--lr-dataset-viewer-radius` on the frame. `--lr-dataset-viewer-header-row-bg` sets the column heading background.
 
-Fetches tab-, pipe-, or delimiter-separated text, or reads a host-owned `dataSource`, and renders a
-virtualized, accessible table (a `role="table"` container with a sticky `role="row"` header, composed with `<lr-virtual-list
-item-role="row">` for the body) using the optional `papaparse` peer. The document registry matches
-`.tsv`, `.psv`, and `.dat` filenames.
+Fetches tab-, pipe-, or delimiter-separated text (using the optional `papaparse` peer), Apache
+Parquet datasets (`.parquet` / `application/vnd.apache.parquet`, using a built-in lazy Parquet
+reader that supports uncompressed, Snappy, and gzip pages without requiring `papaparse`), or reads
+a host-owned `dataSource`, and renders a virtualized, accessible table (a `role="table"` container
+with a sticky `role="row"` header, composed with `<lr-virtual-list item-role="row">` for the
+body). The document registry matches `application/vnd.apache.parquet`, `lyra:dataset`, and `.tsv`,
+`.psv`, `.dat`, and `.parquet` filenames.
 
 With the default `scroll-mode="self"`, the capped `body` becomes a named keyboard scroll region
 (named by the localized `datasetViewerLabel`, "Dataset", so it never repeats the region's `name`)
@@ -193,7 +196,9 @@ authoritative across that boundary.
 `--lr-dataset-viewer-header-row-bg` (default `var(--lr-color-brand-quiet)`) — background of the
 sticky header row, independent of the highlight outline above.
 
-**Optional peer dependency:** `papaparse`.
+**Optional peer dependency:** `papaparse` (for delimited text formats; `.parquet` uses a built-in
+lazy-loaded reader supporting uncompressed, Snappy, and gzip pages and fails closed with the
+localized error state on unsupported codecs such as ZSTD or on malformed/over-limit files).
 
 Remote resources use `maxBytes`. By default, a quote-aware scan stops before PapaParse at 10,000
 data rows and 1,000 fields in any row; `maxRows` and `maxColumns` configure those limits. The

@@ -73,10 +73,17 @@ function validTaskItems(value: unknown): TaskItem[] {
   return value && typeof value === 'object' && canonicalTaskArrays.has(value) ? value as TaskItem[] : [];
 }
 
+interface TaskEntryLocation {
+  readonly item: TaskItem;
+  readonly parentId: string | null;
+}
+
 interface TaskProjection {
   source: readonly TaskItem[];
   items: TaskItem[];
   flat: TaskItem[];
+  parentById: ReadonlyMap<string, TaskItem>;
+  entryById: ReadonlyMap<string, TaskEntryLocation>;
   valid: boolean;
   unique: boolean;
   completed: number;
@@ -95,51 +102,86 @@ function projectTaskItems(source: readonly TaskItem[]): TaskProjection {
   let valid = true;
   let deep = false;
   let truncated = false;
-  const copy = (values: unknown, depth: number): TaskItem[] => {
+  let completed = 0;
+  let unique = true;
+  const flat: TaskItem[] = [];
+  const ids = new Set<string>();
+  const parentById = new Map<string, TaskItem>();
+  const entryById = new Map<string, TaskEntryLocation>();
+
+  const copyChildren = (values: unknown, parentId: string): TaskItem[] => {
     const result: TaskItem[] = [];
-    // Every read below goes through a trap-safe guard or own-descriptor read, so a hostile row is
-    // skipped as invalid rather than thrown.
-    if (!isRuntimeArray(values)) return result;
-    const length = taskArrayLength(values);
-    const count = Math.min(length, depth === 0 ? 10_000 : childBudget);
+    const length = taskArrayLength(values as object);
+    const count = Math.min(length, childBudget);
     if (count < length) { truncated = true; valid = false; }
-    if (depth > 0) childBudget -= count;
-    for (let index = 0; index < count; index++) {
-      const value = readOwnDataValue(values, String(index));
+    childBudget -= count;
+    for (let index = 0; index < count; index += 1) {
+      const value = readOwnDataValue(values as object, String(index));
       if (!isSafeNonArrayObject(value)) { valid = false; continue; }
       const id = readOwnDataValue(value, 'id');
       if (typeof id !== 'string' || !id.trim()) { valid = false; continue; }
       const label = readOwnDataValue(value, 'label');
       const detail = readOwnDataValue(value, 'detail');
-      const children = readOwnDataValue(value, 'children');
-      if (depth > 0 && isRuntimeArray(children) && taskArrayLength(children) > 0) deep = true;
+      const grandChildren = readOwnDataValue(value, 'children');
+      if (isRuntimeArray(grandChildren) && taskArrayLength(grandChildren) > 0) deep = true;
       const item: TaskItem = {
         id,
         label: typeof label === 'string' ? label : '',
         status: normalizeTaskStatus(readOwnDataValue(value, 'status')),
-        ...(typeof detail === 'string' ? { detail } : {}),
-        ...(depth === 0 && isRuntimeArray(children) ? { children: copy(children, 1) } : {}),
       };
-      result.push(Object.freeze(item));
+      if (typeof detail === 'string') item.detail = detail;
+      Object.freeze(item);
+      result.push(item);
+      flat.push(item);
+      if (ids.has(id)) unique = false;
+      else {
+        ids.add(id);
+        entryById.set(id, { item, parentId });
+      }
     }
     canonicalTaskArrays.add(result);
     Object.freeze(result);
     return result;
   };
-  const items = copy(source, 0);
-  const flat: TaskItem[] = [];
-  let completed = 0;
-  let unique = true;
-  const ids = new Set<string>();
-  for (const item of items) {
-    if (item.status === 'success') completed++;
-    flat.push(item, ...(item.children ?? []));
+
+  const items: TaskItem[] = [];
+  if (isRuntimeArray(source)) {
+    const length = taskArrayLength(source);
+    const count = Math.min(length, 10_000);
+    if (count < length) { truncated = true; valid = false; }
+    for (let index = 0; index < count; index += 1) {
+      const value = readOwnDataValue(source, String(index));
+      if (!isSafeNonArrayObject(value)) { valid = false; continue; }
+      const id = readOwnDataValue(value, 'id');
+      if (typeof id !== 'string' || !id.trim()) { valid = false; continue; }
+      const label = readOwnDataValue(value, 'label');
+      const detail = readOwnDataValue(value, 'detail');
+      const rawChildren = readOwnDataValue(value, 'children');
+      const status = normalizeTaskStatus(readOwnDataValue(value, 'status'));
+      const item: TaskItem = {
+        id,
+        label: typeof label === 'string' ? label : '',
+        status,
+      };
+      if (typeof detail === 'string') item.detail = detail;
+      if (status === 'success') completed += 1;
+      flat.push(item);
+      if (ids.has(id)) unique = false;
+      else {
+        ids.add(id);
+        parentById.set(id, item);
+        entryById.set(id, { item, parentId: null });
+      }
+      if (isRuntimeArray(rawChildren)) {
+        item.children = copyChildren(rawChildren, id);
+      }
+      Object.freeze(item);
+      items.push(item);
+    }
   }
-  for (const item of flat) {
-    if (ids.has(item.id)) unique = false;
-    ids.add(item.id);
-  }
-  return { source, items, flat, valid, unique, completed, deep, truncated };
+  canonicalTaskArrays.add(items);
+  Object.freeze(items);
+  return { source, items, flat, parentById, entryById, valid, unique, completed, deep, truncated };
 }
 
 /** Visual chrome for `<lr-task-list>`'s root — the library's shared container-frame vocabulary. */
@@ -463,7 +505,14 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   @property({ converter: blankNumberConverter(500), attribute: 'max-nodes' }) maxNodes = 500;
 
   private taskProjection?: TaskProjection;
-  private renderedProjection?: { model: TaskProjection; limit: number; items: TaskItem[]; totalNodes: number; truncated: boolean };
+  private renderedProjection?: {
+    model: TaskProjection;
+    limit: number;
+    items: TaskItem[];
+    totalNodes: number;
+    visibleIds: ReadonlySet<string>;
+    truncated: boolean;
+  };
   private get effectiveMaxNodes(): number { return Math.max(1, Math.min(5_000, finiteCount(this.maxNodes, MAX_RENDERED_TASKS))); }
   private taskModel(): TaskProjection {
     if (this.taskProjection?.source !== this.items) this.taskProjection = projectTaskItems(this.items);
@@ -475,8 +524,18 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     if (this.renderedProjection?.model !== model || this.renderedProjection.limit !== limit) {
       const items = this.renderedTaskItems(model.items);
       let totalNodes = 0;
-      for (const item of items) totalNodes += 1 + validTaskItems(item.children).length;
-      this.renderedProjection = { model, limit, items, totalNodes, truncated: this.renderedTasksTruncated };
+      const visibleIds = new Set<string>();
+      for (let index = 0; index < items.length; index += 1) {
+        const item = items[index]!;
+        visibleIds.add(item.id);
+        totalNodes += 1;
+        const children = validTaskItems(item.children);
+        totalNodes += children.length;
+        for (let childIndex = 0; childIndex < children.length; childIndex += 1) {
+          visibleIds.add(children[childIndex]!.id);
+        }
+      }
+      this.renderedProjection = { model, limit, items, totalNodes, visibleIds, truncated: this.renderedTasksTruncated };
     }
     this.renderedTasksTruncated = this.renderedProjection.truncated || model.truncated || !!publicCollectionTruncation(this, 'items');
     return this.renderedProjection.items;
@@ -665,7 +724,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     }
     if (this.reorderable && (changed.has('items') || changed.has('maxNodes') || changed.has('reorderable') || changed.has('treeSource'))) {
       const items = this.visibleTaskItems();
-      if (!items.some(item => item.id === this.rovingItemId || item.children?.some(child => child.id === this.rovingItemId))) {
+      if (this.rovingItemId === undefined || !this.renderedProjection!.visibleIds.has(this.rovingItemId)) {
         this.rovingItemId = items[0]?.id;
       }
     }
@@ -686,7 +745,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       this.attachVirtualScroll();
       if (this.virtualItemHeight <= 0) {
         const first = this.renderRoot.querySelector<HTMLElement>('[part="item"][data-depth="0"]');
-        if (first && first.offsetHeight > 0) this.virtualItemHeight = first.offsetHeight;
+        if (first && first.offsetHeight > 0) {
+          this.virtualItemHeight = first.offsetHeight;
+          // The spacers were sized with an estimate; correct the scroll range at once.
+          void this.updateComplete.then(() => { this.requestUpdate(); });
+        }
       }
     } else if (this.virtualScrollTarget) {
       this.detachVirtualScroll();
@@ -738,15 +801,25 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const rendered: TaskItem[] = [];
     let remaining = this.effectiveMaxNodes;
     let truncated = false;
-    for (const item of items) {
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index]!;
       if (remaining === 0) { truncated = true; break; }
-      remaining--;
+      remaining -= 1;
       const children = validTaskItems(item.children);
+      if (children.length === 0) {
+        rendered.push(item);
+        continue;
+      }
+      if (children.length <= remaining) {
+        remaining -= children.length;
+        rendered.push(item);
+        continue;
+      }
       const visibleChildren = children.slice(0, remaining);
       canonicalTaskArrays.add(visibleChildren);
-      remaining -= visibleChildren.length;
-      if (visibleChildren.length < children.length) truncated = true;
-      rendered.push(visibleChildren.length === children.length ? item : { ...item, children: visibleChildren });
+      remaining = 0;
+      truncated = true;
+      rendered.push({ ...item, children: visibleChildren });
     }
     this.renderedTasksTruncated = truncated;
     return rendered;
@@ -758,8 +831,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const nextMap = new Map<string, TaskStatus>();
     let lastPolite: { readonly status: 'running' | 'success' | 'incomplete'; readonly label: string } | undefined;
     let lastAssertiveLabel: string | undefined;
-    for (const item of this.taskModel().flat) {
-      const status = normalizeTaskStatus(item.status);
+    const flat = this.taskModel().flat;
+    for (let index = 0; index < flat.length; index += 1) {
+      const item = flat[index]!;
+      const status = item.status;
       nextMap.set(item.id, status);
       if (!firstSight) {
         const previous = this.previousStatusById.get(item.id);
@@ -821,8 +896,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private siblingItems(parentId: string | null): readonly TaskItem[] | undefined {
-    if (parentId === null) return this.taskModel().items;
-    return this.taskModel().items.find((item) => item.id === parentId)?.children;
+    const model = this.taskModel();
+    return parentId === null ? model.items : model.parentById.get(parentId)?.children;
   }
 
   private requestReorder(item: TaskItem, parentId: string | null, delta: 1 | -1): void {
@@ -849,14 +924,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     });
   }
 
-  private findTaskEntryById(id: string): { readonly item: TaskItem; readonly parentId: string | null } | undefined {
-    for (const parent of this.visibleTaskItems()) {
-      if (parent.id === id) return { item: parent, parentId: null };
-      for (const child of validTaskItems(parent.children)) {
-        if (child.id === id) return { item: child, parentId: parent.id };
-      }
-    }
-    return undefined;
+  private findTaskEntryById(id: string): TaskEntryLocation | undefined {
+    this.visibleTaskItems();
+    return this.renderedProjection!.visibleIds.has(id) ? this.taskModel().entryById.get(id) : undefined;
   }
 
   /** Only direct row key presses can request a move. This leaves Ctrl/Cmd+Arrow on slotted detail
@@ -932,9 +1002,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private focusItem(id: string): void {
-    const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(
-      (candidate) => candidate.dataset['id'] === id,
-    );
+    const ownerCss = this.ownerDocument.defaultView?.CSS;
+    const row = typeof ownerCss?.escape === 'function'
+      ? this.renderRoot.querySelector<HTMLElement>(`[part="item"][data-id="${ownerCss.escape(id)}"]`)
+      : [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(
+          (candidate) => candidate.dataset['id'] === id,
+        );
     row?.focus();
   }
 
@@ -1046,7 +1119,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     canReorder: boolean,
     statusLabels: Partial<Record<TaskStatus, string>>,
   ): TemplateResult {
-    const status = normalizeTaskStatus(item.status);
+    const status = item.status;
     const statusLabel = (statusLabels[status] ??= this.localize(STATUS_LABEL_KEY[status]));
     const children = depth === 0 ? validTaskItems(item.children) : [];
     const hasChildren = children.length > 0;

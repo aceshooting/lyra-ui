@@ -33,6 +33,10 @@ export const styles = css`
     [part='interim-area'] {
       margin-block-start: var(--lr-space-xs);
     }
+    .virtual-spacer {
+      flex: 0 0 auto;
+      pointer-events: none;
+    }
     [part~='entry'] {
       display: flex;
       flex-wrap: wrap;

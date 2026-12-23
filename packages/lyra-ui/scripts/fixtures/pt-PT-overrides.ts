@@ -696,6 +696,7 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Ocorrência anterior',
   docxEditorNext: 'Ocorrência seguinte',
   docxEditorReplaced: 'Ocorrência substituída',
+  liveCanvas: 'Painel em direto',
   liveSaveDashboard: 'Guardar painel',
   liveWorking: 'A processar…',
   liveToolStatus: 'A executar {tool}…',

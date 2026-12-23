@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} magħżula',
   actionBarClearSelection: 'Neħħi l-għażla',
   actionBarSelectionCleared: 'L-għażla tħassret',
+  sheetLabel: 'Pannell',
+  sheetResizeHandle: 'Ibdel id-daqs tal-pannell',
+  sheetSnapped: 'Id-daqs tal-pannell inbidel għal {size}',
 };
 
 registerLyraLocale('mt', strings);

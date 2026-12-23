@@ -96,9 +96,9 @@ export function emptyExtent(): CoordinateExtent {
 /** Adds one `[longitude, latitude]` to the extent. A non-finite coordinate is skipped; an
  *  out-of-range one is clamped, because the fit validates its box and rejects what a clamp keeps. */
 export function extendExtent(extent: CoordinateExtent, longitude: unknown, latitude: unknown): void {
-  if (!isFiniteNumber(longitude) || !isFiniteNumber(latitude)) return;
-  const lng = finiteRange(longitude, 0, -180, 180);
-  const lat = finiteRange(latitude, 0, -90, 90);
+  if (typeof longitude !== 'number' || typeof latitude !== 'number' || !Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
+  const lng = longitude < -180 ? -180 : longitude > 180 ? 180 : longitude;
+  const lat = latitude < -90 ? -90 : latitude > 90 ? 90 : latitude;
   if (lng < extent.west) extent.west = lng;
   if (lng > extent.east) extent.east = lng;
   if (lat < extent.south) extent.south = lat;
@@ -161,6 +161,45 @@ function firstVisit(walk: FitWalk, node: unknown): node is object {
   return true;
 }
 
+/** Directly scans a coordinate array tree without per-ring cursor allocation for standard depths,
+ *  spending the same budget and preserving cycle protection on container arrays. */
+function scanCoordinates(extent: CoordinateExtent, coordinates: unknown, walk: FitWalk, depth: number): void {
+  if (walk.remaining <= 0 || !Array.isArray(coordinates)) return;
+  let length: number;
+  try {
+    length = coordinates.length;
+  } catch {
+    return;
+  }
+  if (!Number.isSafeInteger(length) || length <= 0) return;
+  if (walk.seen.has(coordinates)) return;
+  let first: unknown;
+  try {
+    first = coordinates[0];
+  } catch {
+    return;
+  }
+  if (typeof first === 'number') {
+    // Leaf coordinate tuple: reading two numbers cannot cycle.
+    walk.seen.add(coordinates);
+    let second: unknown;
+    try { second = coordinates[1]; } catch { return; }
+    extendExtent(extent, first, second);
+    return;
+  }
+  if (depth >= 4) {
+    extendExtentWithCoordinates(extent, coordinates, walk);
+    return;
+  }
+  walk.seen.add(coordinates);
+  for (let index = 0; index < length && walk.remaining > 0; index += 1) {
+    walk.remaining -= 1;
+    let entry: unknown;
+    try { entry = coordinates[index]; } catch { continue; }
+    if (Array.isArray(entry)) scanCoordinates(extent, entry, walk, depth + 1);
+  }
+}
+
 /**
  * Extends `extent` with every position of a GeoJSON `Feature` or `FeatureCollection`. Iterative,
  * so deeply nested input cannot exhaust the call stack. Every array slot and nested geometry spends
@@ -181,14 +220,30 @@ export function extendExtentWithGeoJson(extent: CoordinateExtent, geojson: unkno
           walk.remaining -= 1;
           node = readField(node, 'geometry');
           continue;
-        case 'Point':
+        case 'Point': {
+          walk.remaining -= 1;
+          const coords = readField(node, 'coordinates');
+          if (isRuntimeArray(coords)) {
+            let lng: unknown;
+            let lat: unknown;
+            try {
+              if (coords.length > 0) {
+                lng = coords[0];
+                if (typeof lng === 'number') lat = coords[1];
+                else { scanCoordinates(extent, coords, walk, 0); return undefined; }
+              }
+            } catch { return undefined; }
+            if (typeof lng === 'number') extendExtent(extent, lng, lat);
+          }
+          return undefined;
+        }
         case 'MultiPoint':
         case 'LineString':
         case 'MultiLineString':
         case 'Polygon':
         case 'MultiPolygon':
           walk.remaining -= 1;
-          extendExtentWithCoordinates(extent, readField(node, 'coordinates'), walk);
+          scanCoordinates(extent, readField(node, 'coordinates'), walk, 0);
           return undefined;
         default:
           return undefined;

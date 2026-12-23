@@ -23,7 +23,7 @@ async function mount(turns: LiveWireEvent[][], config: LiveTransportConfig = ser
 
 describe('lr-live-chat hooks', () => {
   before(loadDeferredParts);
-  it('fires lr-live-tool and renders a toolResultView template in the data canvas', async () => {
+  it('fires lr-live-tool and renders a toolResultView template in the live dashboard', async () => {
     const result = { temperature: 9 };
     const { element } = await mount([[toolDone(result), doneEvent('Weather?', 'Mild.')]], undefined, {
       toolResultView: step => (step.name === 'get_weather' ? html`<p class="weather">${String((step.result as { temperature: number }).temperature)} °C</p>` : undefined),

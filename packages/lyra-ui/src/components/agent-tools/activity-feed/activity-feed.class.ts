@@ -23,7 +23,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { formatTimeOfDay, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -34,7 +34,6 @@ import {
   trueDefaultBooleanConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
-import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { resolveDateSource } from '../../../internal/locale-date.js';
@@ -80,7 +79,18 @@ export interface LyraActivityFeedEventMap {
   'lr-follow-change': CustomEvent<ActivityFeedFollowChangeDetail>;
 }
 
-const entryId = (entry: ActivityEntry): unknown => entry.id;
+const ACTIVITY_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+function isNonBlankString(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const len = value.length;
+  if (len === 0) return false;
+  if (value.charCodeAt(0) > 32 && value.charCodeAt(len - 1) > 32) return true;
+  return value.trim().length > 0;
+}
 
 /** The variant dot's `part` list: the shared `variant-dot` name plus a variant-specific one. Shadow
  *  Parts forbids an attribute selector after `::part()`, so
@@ -352,7 +362,15 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   private virtualAnchorRequest = 0;
   private externalLabelledByLease?: ResolvedAriaRelationshipLease;
   private externalDescribedByLease?: ResolvedAriaRelationshipLease;
+  private syncedRelationshipTarget: HTMLElement | null = null;
+  private syncedVirtualList: LyraVirtualList | null = null;
   private relationshipSyncRequest = 0;
+  private normalizedSource?: readonly ActivityEntry[];
+  private normalizedList: readonly ActivityEntry[] = [];
+  private normalizedSeen?: Set<string>;
+  private normalizedAllClean = false;
+  private timeFormatLocale?: string;
+  private timeFormatter?: Intl.DateTimeFormat;
   /** Captured in `willUpdate()` before an `entries` change re-renders, settled in `updated()`
    *  once it's clear whether the specific row that held focus actually disappeared. The snapshot
    *  already records that row as its `activeElement`, so no parallel node field is kept. */
@@ -394,7 +412,90 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   }
 
   private get normalizedEntries(): readonly ActivityEntry[] {
-    return firstByIdentityMemo(Array.isArray(this.entries) ? this.entries : [], entryId);
+    const source = this.entries;
+    if (!Array.isArray(source)) {
+      this.normalizedSource = undefined;
+      this.normalizedList = [];
+      this.normalizedSeen = undefined;
+      this.normalizedAllClean = false;
+      return this.normalizedList;
+    }
+    if (source === this.normalizedSource) return this.normalizedList;
+
+    const prevSource = this.normalizedSource;
+    const prevList = this.normalizedList;
+    const prevSeen = this.normalizedSeen;
+    if (
+      prevSource &&
+      prevSeen &&
+      this.normalizedAllClean &&
+      prevSource.length > 0 &&
+      source.length > prevSource.length &&
+      source[0] === prevSource[0] &&
+      source[prevSource.length - 1] === prevSource[prevSource.length - 1]
+    ) {
+      let prefixMatches = true;
+      try {
+        for (let index = 0; index < prevSource.length; index += 1) {
+          const item = source[index]!;
+          if (item !== prevSource[index] || item.id !== prevList[index]!.id) {
+            prefixMatches = false;
+            break;
+          }
+        }
+      } catch {
+        prefixMatches = false;
+      }
+      if (prefixMatches) {
+        const next = prevList.slice();
+        let allClean = true;
+        for (let index = prevSource.length; index < source.length; index += 1) {
+          const item = source[index]!;
+          let key: unknown;
+          try {
+            key = item.id;
+          } catch {
+            allClean = false;
+            continue;
+          }
+          if (!isNonBlankString(key) || prevSeen.has(key)) {
+            allClean = false;
+            continue;
+          }
+          prevSeen.add(key);
+          next.push(item);
+        }
+        this.normalizedSource = source;
+        this.normalizedList = next;
+        this.normalizedAllClean = allClean;
+        return next;
+      }
+    }
+
+    const projected: ActivityEntry[] = [];
+    const seen = new Set<string>();
+    let allClean = true;
+    for (let index = 0; index < source.length; index += 1) {
+      const item = source[index]!;
+      let key: unknown;
+      try {
+        key = item.id;
+      } catch {
+        allClean = false;
+        continue;
+      }
+      if (!isNonBlankString(key) || seen.has(key)) {
+        allClean = false;
+        continue;
+      }
+      seen.add(key);
+      projected.push(item);
+    }
+    this.normalizedSource = source;
+    this.normalizedList = projected;
+    this.normalizedSeen = seen;
+    this.normalizedAllClean = allClean;
+    return projected;
   }
 
   private get isVirtualized(): boolean {
@@ -451,7 +552,12 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     this.explicitRowRefresh = false;
     if (
       explicitRefresh ||
-      ['withTimestamps', 'formatTimestamp', 'renderText', 'locale', 'strings', LYRA_CONTEXT_UPDATE].some(name => changed.has(name))
+      changed.has('withTimestamps') ||
+      changed.has('formatTimestamp') ||
+      changed.has('renderText') ||
+      changed.has('locale') ||
+      changed.has('strings') ||
+      changed.has(LYRA_CONTEXT_UPDATE)
     ) {
       this.virtualListEl?.requestUpdate?.();
     }
@@ -537,6 +643,13 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     this.pendingEntryFocusRepair = captureComposedFocusRepair(this, this.headerElement) ?? undefined;
   }
 
+  private virtualListReady(list: LyraVirtualList): Promise<unknown> {
+    return list.updateComplete
+      ?? (loadLazyChildren('activity-feed', this.renderRoot) ?? Promise.resolve()).then(
+        () => this.virtualListEl?.updateComplete,
+      );
+  }
+
   /** Settles a capture from `captureEntryFocusRepair()`. Guarded by `entryFocusRepairRequest` (a
    *  newer capture supersedes an older, still-pending one) and `ownerRealmGeneration` (a
    *  disconnect/adopt in between invalidates it) so a stale check can never steal focus that has
@@ -563,11 +676,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     };
     const list = this.virtualListEl;
     if (list) {
-      const ready = list.updateComplete
-        ?? (loadLazyChildren('activity-feed', this.renderRoot) ?? Promise.resolve()).then(
-          () => this.virtualListEl?.updateComplete,
-        );
-      void ready.then(settle);
+      void this.virtualListReady(list).then(settle);
     } else {
       settle();
     }
@@ -644,6 +753,11 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       this.releaseListRelationships();
       return;
     }
+    if (target === this.syncedRelationshipTarget && this.externalLabelledByLease && this.externalDescribedByLease) {
+      return;
+    }
+    this.syncedRelationshipTarget = target;
+    this.syncedVirtualList = this.isVirtualized ? (this.virtualListEl ?? null) : null;
     if (!this.externalLabelledByLease) {
       this.externalLabelledByLease = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
     } else {
@@ -663,14 +777,13 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       this.relationshipSyncRequest += 1;
       return;
     }
+    if (list === this.syncedVirtualList && this.syncedRelationshipTarget !== null && this.syncedRelationshipTarget === list.scrollContainer) {
+      return;
+    }
     const request = ++this.relationshipSyncRequest;
     const ownerDocument = this.ownerDocument;
     const generation = this.ownerRealmGeneration;
-    const ready = list.updateComplete
-      ?? (loadLazyChildren('activity-feed', this.renderRoot) ?? Promise.resolve()).then(
-        () => this.virtualListEl?.updateComplete,
-      );
-    void ready.then(() => {
+    void this.virtualListReady(list).then(() => {
       if (
         request !== this.relationshipSyncRequest ||
         generation !== this.ownerRealmGeneration ||
@@ -690,6 +803,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     this.externalLabelledByLease = undefined;
     this.externalDescribedByLease?.release();
     this.externalDescribedByLease = undefined;
+    this.syncedRelationshipTarget = null;
+    this.syncedVirtualList = null;
   }
 
   private toggle = (): void => {
@@ -732,20 +847,32 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     return resolveDateSource(value);
   }
 
+  private formatDefaultTimestamp(date: Date): string {
+    const locale = this.effectiveLocale;
+    if (this.timeFormatLocale !== locale || !this.timeFormatter) {
+      this.timeFormatLocale = locale;
+      this.timeFormatter = getDateTimeFormat(locale, ACTIVITY_TIME_FORMAT_OPTIONS);
+    }
+    return this.timeFormatter.format(date);
+  }
+
   private readonly renderEntry = (item: unknown): TemplateResult => this.entryTemplate(item as ActivityEntry, false);
 
   private entryTemplate(entry: ActivityEntry, ownRole: boolean): TemplateResult {
-    const ts = this.normalizedTimestamp(entry.timestamp);
+    const ts = this.withTimestamps ? this.normalizedTimestamp(entry.timestamp) : undefined;
     const variant = entry.variant ?? 'neutral';
     const dotPart = variantDotPart(variant);
+    const content = this.renderText ? callerFormatted(this.renderText, [entry], () => entry.text) : entry.text;
     return html`
       <div part="entry" role=${ownRole ? 'listitem' : nothing} data-variant=${variant}>
         <span part="entry-icon" aria-hidden="true"
           >${entry.icon ? entry.icon : html`<span part=${dotPart} data-variant=${variant}></span>`}</span
         >
-        <span part="entry-text" data-lr-virtual-list-link>${callerFormatted(this.renderText, [entry], () => entry.text)}</span>
-        ${this.withTimestamps && ts
-          ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>`
+        <span part="entry-text" data-lr-virtual-list-link>${content}</span>
+        ${ts
+          ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${this.formatTimestamp
+              ? callerFormattedText(this.formatTimestamp, [ts], () => this.formatDefaultTimestamp(ts))
+              : this.formatDefaultTimestamp(ts)}</time>`
           : nothing}
       </div>
     `;

@@ -91,6 +91,8 @@ export type LyraBarChartVueProps = LyraVueCustomElement<'lr-bar-chart'>;
 
 export type LyraBarListVueProps = LyraVueCustomElement<'lr-bar-list'>;
 
+export type LyraBarcodeVueProps = LyraVueCustomElement<'lr-barcode'>;
+
 export type LyraBoxPlotVueProps = LyraVueCustomElement<'lr-box-plot'>;
 
 export type LyraBranchPickerVueProps = LyraVueCustomElement<'lr-branch-picker'>;
@@ -407,6 +409,8 @@ export type LyraMarkdownCoreVueProps = LyraVueCustomElement<'lr-markdown-core'>;
 
 export type LyraMarkdownEditorVueProps = LyraVueCustomElement<'lr-markdown-editor'>;
 
+export type LyraMasonryVueProps = LyraVueCustomElement<'lr-masonry'>;
+
 export type LyraMcpAppVueProps = LyraVueCustomElement<'lr-mcp-app'>;
 
 export type LyraMediaCardVueProps = LyraVueCustomElement<'lr-media-card'>;
@@ -590,6 +594,8 @@ export type LyraSelectionToolbarVueProps = LyraVueCustomElement<'lr-selection-to
 export type LyraSequencePlaybackVueProps = LyraVueCustomElement<'lr-sequence-playback'>;
 
 export type LyraSequenceStripVueProps = LyraVueCustomElement<'lr-sequence-strip'>;
+
+export type LyraSheetVueProps = LyraVueCustomElement<'lr-sheet'>;
 
 export type LyraSignaturePadVueProps = LyraVueCustomElement<'lr-signature-pad'>;
 
@@ -781,6 +787,7 @@ export interface LyraVueGlobalComponents {
   'lr-badge': LyraBadgeVueProps;
   'lr-bar-chart': LyraBarChartVueProps;
   'lr-bar-list': LyraBarListVueProps;
+  'lr-barcode': LyraBarcodeVueProps;
   'lr-box-plot': LyraBoxPlotVueProps;
   'lr-branch-picker': LyraBranchPickerVueProps;
   'lr-breadcrumb': LyraBreadcrumbVueProps;
@@ -939,6 +946,7 @@ export interface LyraVueGlobalComponents {
   'lr-markdown': LyraMarkdownVueProps;
   'lr-markdown-core': LyraMarkdownCoreVueProps;
   'lr-markdown-editor': LyraMarkdownEditorVueProps;
+  'lr-masonry': LyraMasonryVueProps;
   'lr-mcp-app': LyraMcpAppVueProps;
   'lr-media-card': LyraMediaCardVueProps;
   'lr-memory-panel': LyraMemoryPanelVueProps;
@@ -1031,6 +1039,7 @@ export interface LyraVueGlobalComponents {
   'lr-selection-toolbar': LyraSelectionToolbarVueProps;
   'lr-sequence-playback': LyraSequencePlaybackVueProps;
   'lr-sequence-strip': LyraSequenceStripVueProps;
+  'lr-sheet': LyraSheetVueProps;
   'lr-signature-pad': LyraSignaturePadVueProps;
   'lr-skeleton': LyraSkeletonVueProps;
   'lr-slider': LyraSliderVueProps;

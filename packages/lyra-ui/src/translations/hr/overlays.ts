@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Odabrano: {count}',
   actionBarClearSelection: 'Poništi odabir',
   actionBarSelectionCleared: 'Odabir poništen',
+  sheetLabel: 'Ploča',
+  sheetResizeHandle: 'Promijeni veličinu ploče',
+  sheetSnapped: 'Veličina ploče promijenjena na {size}',
 };
 
 registerLyraLocale('hr', strings);

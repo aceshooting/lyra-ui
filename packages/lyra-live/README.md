@@ -267,7 +267,7 @@ transcript takes the free space and the composer stays at the bottom.
 | `fetch` | the fetch the built transports, the server history store and `runTool()` use |
 | `liveView` (read-only) | the canvas `lr-gen-view` of the current dashboard, or `null` |
 | `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; send the prompt again, with the reader's edits, after a failure or login |
-| `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas. It resolves with the code `aborted` when a new conversation, a mode switch or removal ended the run, and with `timeout` when a server did not answer within 65 seconds |
+| `runTool(name, input)` | run one host tool without a model; a tabular result shows in the live dashboard. It resolves with the code `aborted` when a new conversation, a mode switch or removal ended the run, and with `timeout` when a server did not answer within 65 seconds |
 
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,

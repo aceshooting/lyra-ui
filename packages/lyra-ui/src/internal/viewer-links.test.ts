@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
-import { ViewerLinks, type LyraViewerLinks } from './viewer-links.js';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { disableThumbnailLinks, ViewerLinks, type LyraViewerLinks } from './viewer-links.js';
+
+let vlTagSeq = 0;
 
 interface TestHost extends HTMLElement {
   links: LyraViewerLinks;
@@ -164,6 +167,286 @@ describe('ViewerLinks cross-realm and stable-binding contracts', () => {
     } finally {
       MutationObserver.prototype.observe = origObserve;
       MutationObserver.prototype.disconnect = origDisconnect;
+      host.remove();
+    }
+  });
+
+  it('follows delayed shadow roots, updateComplete promises, light-DOM upgrades, and late shadow attachment on markdown surfaces', async () => {
+    const host = makeHost(document, 'event');
+    document.body.append(host);
+    const source = {};
+    const activated: string[] = [];
+    const gate = new ViewerLinks(host, () => source, (href) => {
+      activated.push(href);
+      return true;
+    });
+    const mount = document.createElement('div');
+    host.append(mount);
+
+    try {
+      const seq = ++vlTagSeq;
+      // 1. Element upgrades without immediate shadowRoot, then attaches shadowRoot in a microtask.
+      const microTag = `test-vl-md-micro-shadow-${seq}`;
+      // 2. Element upgrades with updateComplete that resolves after attaching shadowRoot.
+      const updateShadowTag = `test-vl-md-update-shadow-${seq}`;
+      // 3. Element upgrades with updateComplete (light DOM only, no shadowRoot) and another with rejected updateComplete.
+      const updateLightTag = `test-vl-md-update-light-${seq}`;
+      const updateRejectTag = `test-vl-md-update-reject-${seq}`;
+      // 4. Element upgrades as light-DOM-only without updateComplete.
+      const plainLightTag = `test-vl-md-plain-light-${seq}`;
+      // 5. Element disposed before microtask resolves.
+      const disposedTag = `test-vl-md-disposed-${seq}`;
+
+      const paintAll = (): void => {
+        render(
+          staticHtml`
+            <${unsafeStatic(microTag)} ${gate.surface('markdown')}></${unsafeStatic(microTag)}>
+            <${unsafeStatic(updateShadowTag)} ${gate.surface('markdown')}></${unsafeStatic(updateShadowTag)}>
+            <${unsafeStatic(updateLightTag)} ${gate.surface('markdown')}><a href="https://example.com/light-u">LU</a></${unsafeStatic(updateLightTag)}>
+            <${unsafeStatic(updateRejectTag)} ${gate.surface('markdown')}></${unsafeStatic(updateRejectTag)}>
+            <${unsafeStatic(plainLightTag)} ${gate.surface('markdown')}></${unsafeStatic(plainLightTag)}>
+          `,
+          mount,
+        );
+      };
+      paintAll();
+
+      let resolveShadowUpdate!: () => void;
+      const shadowUpdatePromise = new Promise<void>((resolve) => { resolveShadowUpdate = resolve; });
+      let resolveLightUpdate!: () => void;
+      const lightUpdatePromise = new Promise<void>((resolve) => { resolveLightUpdate = resolve; });
+      let rejectBrokenUpdate!: (err: Error) => void;
+      const brokenUpdatePromise = new Promise<void>((_resolve, reject) => { rejectBrokenUpdate = reject; });
+
+      customElements.define(microTag, class extends HTMLElement {
+        connectedCallback() {
+          queueMicrotask(() => {
+            if (!this.shadowRoot) {
+              this.attachShadow({ mode: 'open' }).innerHTML = '<a href="https://example.com/micro">M</a>';
+            }
+          });
+        }
+      });
+      customElements.define(updateShadowTag, class extends HTMLElement {
+        updateComplete = shadowUpdatePromise;
+      });
+      customElements.define(updateLightTag, class extends HTMLElement {
+        updateComplete = lightUpdatePromise;
+      });
+      customElements.define(updateRejectTag, class extends HTMLElement {
+        updateComplete = brokenUpdatePromise;
+      });
+      customElements.define(plainLightTag, class extends HTMLElement {});
+
+      // Wait a tick so resolveUpgradedRoot attaches its rejection handler before rejecting.
+      await new Promise((r) => setTimeout(r, 10));
+      rejectBrokenUpdate(new Error('render failed'));
+
+      const microEl = mount.querySelector(microTag)!;
+      await waitUntil(
+        () => microEl.shadowRoot?.querySelector('a')?.hasAttribute('href') === false,
+        'microtask-attached shadowRoot neutralized',
+      );
+
+      // Attach shadowRoot right before updateComplete resolves.
+      const updateShadowEl = mount.querySelector(updateShadowTag)!;
+      updateShadowEl.attachShadow({ mode: 'open' }).innerHTML = '<a href="https://example.com/update-shadow">US</a>';
+      resolveShadowUpdate();
+      await waitUntil(
+        () => updateShadowEl.shadowRoot?.querySelector('a')?.hasAttribute('href') === false,
+        'updateComplete shadowRoot neutralized',
+      );
+
+      // Resolve light-DOM updateComplete and verify subsequent light-DOM mutations are observed.
+      const updateLightEl = mount.querySelector(updateLightTag)!;
+      resolveLightUpdate();
+      await new Promise((r) => setTimeout(r, 15));
+      const lateLight = document.createElement('a');
+      lateLight.setAttribute('href', 'https://example.com/late-light-u');
+      lateLight.textContent = 'Late LU';
+      updateLightEl.append(lateLight);
+      await waitUntil(() => !lateLight.hasAttribute('href'), 'light-DOM updateComplete element observed');
+
+      // Plain light-DOM upgrade observes subsequent mutations, and late shadow attachment rebinds observer on refresh.
+      const plainLightEl = mount.querySelector(plainLightTag)!;
+      const latePlain = document.createElement('a');
+      latePlain.setAttribute('href', 'https://example.com/plain-light');
+      latePlain.textContent = 'PL';
+      plainLightEl.append(latePlain);
+      await waitUntil(() => !latePlain.hasAttribute('href'), 'plain light-DOM upgrade observed');
+
+      // Attach a shadowRoot AFTER light-DOM observation is active, then trigger refresh via re-render.
+      plainLightEl.attachShadow({ mode: 'open' }).innerHTML = '<a href="https://example.com/late-shadow">LS</a>';
+      host.links = 'native';
+      paintAll();
+      expect(plainLightEl.shadowRoot!.querySelector('a')!.hasAttribute('href')).to.equal(false);
+      expect(plainLightEl.shadowRoot!.querySelector('a')!.getAttribute('role')).to.equal('link');
+
+      // Unmount immediately after defining a delayed element so resolveUpgradedRoot sees disposed=true.
+      const tempMount = document.createElement('div');
+      host.append(tempMount);
+      render(staticHtml`<${unsafeStatic(disposedTag)} ${gate.surface('markdown')}></${unsafeStatic(disposedTag)}>`, tempMount);
+      customElements.define(disposedTag, class extends HTMLElement {});
+      render(html``, tempMount);
+      await new Promise((r) => setTimeout(r, 15));
+      tempMount.remove();
+
+      render(html``, mount);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('guards PPTX shape clicks, handles surface switches, cross-realm adoption, windowless/srcdoc links, Space key, and disableThumbnailLinks', async () => {
+    const host = makeHost(document, 'event');
+    document.body.append(host);
+    const source = {};
+    const activated: string[] = [];
+    const gate = new ViewerLinks(host, () => source, (href) => {
+      activated.push(href);
+      return true;
+    });
+    const mount = document.createElement('div');
+    host.append(mount);
+
+    try {
+      // 1. guardPresentation with incompatible frozen peer fails closed.
+      const frozenPeer = Object.freeze({ handleNavigate: () => {} });
+      gate.guardPresentation(frozenPeer, () => {});
+
+      const navigated: number[] = [];
+      let nextTarget: { slideIndex?: number; url?: string } = { slideIndex: 2 };
+      const peer = {
+        handleNavigate(_target: { slideIndex?: number; url?: string }): void {},
+      };
+      gate.guardPresentation(peer, (idx) => navigated.push(idx));
+
+      render(
+        html`
+          <div class="slide" ${gate.surface('slides', 'Slide shape link')}>
+            <a id="slide-a" href="https://example.com/a">A</a>
+            <div id="passive-tip" title="Tooltip only">Tip</div>
+          </div>
+        `,
+        mount,
+      );
+
+      // Insert a peer-styled shape with pointer cursor and title (triggers MutationObserver refresh).
+      const slideRoot = mount.querySelector<HTMLDivElement>('.slide')!;
+      const shape = document.createElement('div');
+      shape.id = 'shape-btn';
+      shape.setAttribute('title', 'Go');
+      shape.style.cursor = 'pointer';
+      slideRoot.append(shape);
+      const passiveTip = mount.querySelector<HTMLDivElement>('#passive-tip')!;
+      await waitUntil(() => shape.getAttribute('role') === 'link', 'shape promoted to link');
+      expect(shape.getAttribute('role')).to.equal('link');
+      expect(shape.getAttribute('aria-label')).to.equal('Slide shape link');
+      expect(passiveTip.hasAttribute('role')).to.equal(false);
+
+      // Out-of-band handleNavigate without a live click is ignored.
+      peer.handleNavigate({ slideIndex: 9, url: 'https://example.com/spoof' });
+      expect(navigated).to.deep.equal([]);
+      expect(activated).to.deep.equal([]);
+
+      // Wire shape click to invoke the peer's guarded handleNavigate synchronously during click.
+      shape.addEventListener('click', () => { peer.handleNavigate(nextTarget); });
+      shape.click();
+      expect(navigated).to.deep.equal([2]);
+
+      // Shape navigating to safe URL activates via Space key and middle-click auxclick.
+      nextTarget = { url: 'https://example.com/shape-url' };
+      shape.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+      expect(activated).to.deep.equal(['https://example.com/shape-url']);
+
+      // Shape navigating to unsafe URL gets rejected and loses affordance.
+      nextTarget = { url: 'javascript:alert(1)' };
+      shape.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+      expect(shape.hasAttribute('role')).to.equal(false);
+      expect(activated).to.deep.equal(['https://example.com/shape-url']);
+
+      // Space key on a regular link is ignored (only Enter activates links).
+      const slideLink = mount.querySelector<HTMLAnchorElement>('#slide-a')!;
+      const spaceEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      slideLink.dispatchEvent(spaceEvent);
+      expect(spaceEvent.defaultPrevented).to.equal(false);
+      expect(activated).to.deep.equal(['https://example.com/shape-url']);
+
+      // Switching host.links to 'off' mid-click prevents handleNavigate from running.
+      const shape2 = document.createElement('div');
+      shape2.setAttribute('title', 'Second');
+      shape2.style.cursor = 'pointer';
+      mount.querySelector('.slide')!.append(shape2);
+      await waitUntil(() => shape2.getAttribute('role') === 'link', 'shape2 promoted');
+      shape2.addEventListener('click', () => {
+        host.links = 'off';
+        peer.handleNavigate({ slideIndex: 5 });
+      });
+      shape2.click();
+      expect(navigated).to.deep.equal([2]);
+      host.links = 'event';
+
+      // resetPresentation disables shape affordances.
+      gate.resetPresentation();
+      expect(shape2.hasAttribute('role')).to.equal(false);
+
+      // 2. Switching surface kind on the same element disposes the prior binding cleanly.
+      const switchMount = document.createElement('div');
+      host.append(switchMount);
+      const paintSwitch = (surface: 'output' | 'markdown'): void => {
+        render(
+          html`<div id="sw" ${gate.surface(surface)}><a data-viewer-href="https://example.com/sw" href="https://example.com/sw">SW</a></div>`,
+          switchMount,
+        );
+      };
+      paintSwitch('output');
+      await Promise.resolve();
+      const swDiv = switchMount.querySelector('#sw')!;
+      expect(switchMount.querySelector('a')!.getAttribute('role')).to.equal('link');
+      paintSwitch('markdown');
+      expect(switchMount.querySelector('#sw') === swDiv).to.equal(true);
+      expect(switchMount.querySelector('a')!.getAttribute('role')).to.equal('link');
+
+      // 3. Cross-realm adoption into an iframe with about:blank base rebinds observer on sync.
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);
+      await waitUntil(() => iframe.contentDocument?.body !== null, 'iframe ready');
+      const iframeDoc = iframe.contentDocument!;
+      iframeDoc.body.append(iframeDoc.adoptNode(host));
+      const relAnchor = iframeDoc.createElement('a');
+      relAnchor.setAttribute('href', 'relative-bad.html');
+      relAnchor.textContent = 'Rel';
+      swDiv.append(relAnchor);
+      paintSwitch('markdown');
+      // Relative link inside about:blank base throws in new URL(safe, baseURI) -> passive (no role=link).
+      expect(relAnchor.hasAttribute('role')).to.equal(false);
+
+      // 4. Windowless document (defaultView === null) falls back to global URL and skips MutationObserver.
+      const detachedDoc = document.implementation.createHTMLDocument('windowless');
+      const detachedHost = makeHost(detachedDoc, 'event');
+      detachedDoc.body.append(detachedHost);
+      const detachedGate = new ViewerLinks(detachedHost, () => source, () => true);
+      const detachedMount = detachedDoc.createElement('div');
+      detachedHost.append(detachedMount);
+      render(
+        html`<div ${detachedGate.surface('output')}><a data-viewer-href="https://example.com/detached">Detached</a></div>`,
+        detachedMount,
+        { creationScope: detachedDoc },
+      );
+      await Promise.resolve();
+      expect(detachedMount.querySelector('a')!.getAttribute('role')).to.equal('link');
+      render(html``, detachedMount);
+
+      // 5. disableThumbnailLinks marks container inert and strips links & titled shapes.
+      const thumb = document.createElement('div');
+      thumb.innerHTML = '<a href="https://example.com/t">T</a><div title="Shape"></div>';
+      disableThumbnailLinks(thumb);
+      expect(thumb.inert).to.equal(true);
+      expect(thumb.querySelector('a')!.hasAttribute('href')).to.equal(false);
+      expect(thumb.querySelector('div')!.hasAttribute('title')).to.equal(false);
+
+      render(html``, switchMount);
+      render(html``, mount);
+    } finally {
       host.remove();
     }
   });

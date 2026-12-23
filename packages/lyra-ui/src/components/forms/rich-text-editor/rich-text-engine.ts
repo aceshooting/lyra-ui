@@ -570,7 +570,10 @@ export function createRichTextEngine(
             items.push(nodes['list_item']!.create(null, child.content));
           });
           const replacement = type.create(type === nodes['ordered_list'] ? { start: 1 } : null, items);
-          dispatch(state.tr.replaceWith(pos, pos + found.node.nodeSize, replacement));
+          const tr = state.tr.replaceWith(pos, pos + found.node.nodeSize, replacement);
+          const relOffset = Math.max(1, Math.min(state.selection.from - pos, replacement.nodeSize - 1));
+          tr.setSelection(kit.state.TextSelection.near(tr.doc.resolve(pos + relOffset), 1));
+          dispatch(tr);
         } else {
           dispatch(state.tr.setNodeMarkup(pos, type, type === nodes['ordered_list'] ? { start: 1 } : null));
         }

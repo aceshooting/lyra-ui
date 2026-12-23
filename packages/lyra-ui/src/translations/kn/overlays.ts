@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ',
   actionBarClearSelection: 'ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ',
   actionBarSelectionCleared: 'ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಲಾಗಿದೆ',
+  sheetLabel: 'ಪ್ಯಾನೆಲ್',
+  sheetResizeHandle: 'ಪ್ಯಾನೆಲ್ ಗಾತ್ರ ಬದಲಿಸಿ',
+  sheetSnapped: 'ಪ್ಯಾನೆಲ್ ಗಾತ್ರವನ್ನು {size}ಗೆ ಬದಲಿಸಲಾಗಿದೆ',
 };
 
 registerLyraLocale('kn', strings);

@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Irányítópult létrehozása csevegéssel',
   liveConversation: 'Beszélgetés',
-  liveCanvas: 'Adatmegjelenítési terület',
+  liveCanvas: 'Élő irányítópult',
   liveCanvasEmpty: 'Tegyen fel egy kérdést, és itt megjelenik az irányítópult.',
   liveCanvasToolsEmpty: 'Futtasson egy eszközt, és itt megjelenik az eredmény.',
   liveComposerPlaceholder: 'Kérjen egy irányítópultot…',

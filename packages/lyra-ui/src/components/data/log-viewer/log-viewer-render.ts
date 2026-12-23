@@ -62,17 +62,15 @@ export interface LogViewerRowContext {
   readonly showSources: boolean;
   readonly matcher: CompiledLogMatcher;
   readonly locale: string;
+  readonly timestampFormatter?: Intl.DateTimeFormat;
+  readonly levelLabel: string;
   readonly copyState: 'success' | 'error' | null;
   readonly copyLabel: string;
   readonly detailId: string;
   readonly localize: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
-  readonly onRowActivate: (index: number) => void;
-  readonly onRowFocus: (index: number) => void;
-  readonly onRowKeyDown: (event: KeyboardEvent, index: number) => void;
-  readonly onCopyClick: (event: Event, record: NormalizedLogRecord) => void;
 }
 
-function localizedLevelLabel(
+export function localizedLevelLabel(
   level: LyraLogLevel,
   localize: (key: LogViewerStringKey) => string,
 ): string {
@@ -326,8 +324,7 @@ function renderFieldInspector(
 export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
   const { record, index, isFocused, isSelected, isExpanded, isMatch, isActiveMatch } = ctx;
   const level = record.level;
-  const levelLabel = localizedLevelLabel(level, ctx.localize);
-  const timestamp = ctx.showTimestamps ? formatLogTimestamp(record, ctx.locale) : '';
+  const timestamp = ctx.showTimestamps ? formatLogTimestamp(record, ctx.locale, ctx.timestampFormatter) : '';
   const rowParts = buildRowPartNames(level, isSelected, isMatch, isActiveMatch, record.hasFields);
 
   return html`
@@ -345,9 +342,6 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
           aria-expanded=${ifDefined(record.hasFields ? (isExpanded ? 'true' : 'false') : undefined)}
           aria-controls=${ifDefined(record.hasFields && isExpanded ? ctx.detailId : undefined)}
           data-row-index=${index}
-          @click=${() => ctx.onRowActivate(index)}
-          @focus=${() => ctx.onRowFocus(index)}
-          @keydown=${(event: KeyboardEvent) => ctx.onRowKeyDown(event, index)}
         >
           ${record.hasFields
             ? html`<span part="expand-icon" class=${isExpanded ? 'expanded' : ''} aria-hidden="true">${chevronIcon()}</span>`
@@ -355,7 +349,7 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
           ${ctx.showTimestamps && timestamp
             ? html`<span part="timestamp">${timestamp}</span>`
             : nothing}
-          <span part=${badgeLevelPart(level)}>${levelLabel}</span>
+          <span part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>
           ${ctx.showSources && record.source
             ? html`<span part="source" dir="auto">${renderHighlightedText(record.source, ctx.matcher, isActiveMatch)}</span>`
             : nothing}
@@ -365,10 +359,9 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
           part="copy-button"
           type="button"
           tabindex=${isFocused ? '0' : '-1'}
+          data-row-index=${index}
           aria-label=${ctx.copyLabel}
           data-copy-state=${ifDefined(ctx.copyState ?? undefined)}
-          @click=${(event: Event) => ctx.onCopyClick(event, record)}
-          @keydown=${(event: KeyboardEvent) => ctx.onRowKeyDown(event, index)}
         >${ctx.copyState === 'success' ? checkIcon() : copyIcon()}</button>
       </div>
       ${record.hasFields && isExpanded && record.fields

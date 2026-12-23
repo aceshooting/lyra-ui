@@ -88,13 +88,29 @@ function cellText(row: Record<string, string>, field: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** True when a response header, source URL pathname, or display name identifies a Parquet file. */
+function isParquetSource(response: Response, src: string, name: string): boolean {
+  const headers = (response as Response & { headers?: Headers }).headers;
+  const contentType = headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  if (contentType === 'application/vnd.apache.parquet' || contentType === 'application/x-parquet' || contentType === 'application/parquet') {
+    return true;
+  }
+  if (/\.parquet$/i.test(name.trim())) return true;
+  const trimmed = src.trim();
+  if (!trimmed || /^data:/i.test(trimmed)) return /^data:application\/(?:vnd\.apache\.|x-)?parquet(?:[;,]|$)/i.test(trimmed);
+  const withoutQuery = trimmed.split(/[?#]/, 1)[0] ?? '';
+  return /\.parquet$/i.test(withoutQuery);
+}
+
 class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
 
 /**
- * Fetches delimited text and renders a virtualized, accessible data table: a `role="table"`
- * container with a sticky `role="row"` header, composed with `<lr-virtual-list item-role="row">`
- * for the body so files far larger than a real synchronous `<table>` can render without locking the
- * main thread.
+ * Fetches delimited text or Apache Parquet datasets and renders a virtualized, accessible data
+ * table: a `role="table"` container with a sticky `role="row"` header, composed with
+ * `<lr-virtual-list item-role="row">` for the body so files far larger than a real synchronous
+ * `<table>` can render without locking the main thread. Delimited text uses the optional
+ * `papaparse` peer; `.parquet` datasets load a built-in lazy Parquet reader (supporting
+ * uncompressed, Snappy, and gzip pages) without requiring `papaparse`.
  *
  * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses the raw file grid, 1-based, with
  * the header row always occupying row 1 (this component always parses with PapaParse's `header:
@@ -559,6 +575,25 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
+    if (isParquetSource(response, this.src, this.name)) {
+      const buffer = await this.transport.readArrayBuffer(response, this.limits.bytes);
+      if (this.transport.isStale(token)) return;
+      const { parseParquetBuffer } = await import('./parquet-reader.js');
+      if (this.transport.isStale(token)) return;
+      const { fields, rows } = await parseParquetBuffer(
+        buffer,
+        { maxRows: this.limits.rows, maxColumns: this.limits.columns, maxBytes: this.limits.bytes },
+        () => yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)),
+      );
+      if (this.transport.isStale(token)) return;
+      this.fetchState = fields.length && rows.length ? { kind: 'loaded', table: { fields, rows } } : { kind: 'empty' };
+      if (this.fetchState.kind === 'loaded' && this.tableController.search.query) {
+        await this.updateComplete;
+        if (this.transport.isStale(token)) return;
+        await this.search(this.tableController.search.query);
+      }
+      return;
+    }
     const papa = await loadPapaParseCached();
     if (this.transport.isStale(token)) return;
     if (!papa) throw new LyraUserFacingError(this.localize('datasetViewerMissingParser'), localize => localize('datasetViewerMissingParser'));

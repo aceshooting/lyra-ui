@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} επιλεγμένα',
   actionBarClearSelection: 'Εκκαθάριση επιλογής',
   actionBarSelectionCleared: 'Η επιλογή εκκαθαρίστηκε',
+  sheetLabel: 'Πλαίσιο',
+  sheetResizeHandle: 'Αλλαγή μεγέθους πλαισίου',
+  sheetSnapped: 'Το μέγεθος του πλαισίου άλλαξε σε {size}',
 };
 
 registerLyraLocale('el', strings);

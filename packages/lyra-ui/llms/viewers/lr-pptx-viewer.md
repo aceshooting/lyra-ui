@@ -8,8 +8,8 @@ localized fidelity notice is always visible because animations, equations, embed
 and several advanced effects are not rendered.
 
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
-ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
-validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+ArrayBuffer up to `maxBytes` (default 25 MiB, configurable up to 250 MiB via `max-bytes`). A
+supplied value takes precedence over `src` and uses the same validation and parsing as a URL source. Clear it with `null` to resume the current URL.
 The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
 to capture the bytes before then. A replacement source supersedes the pending load.
 `<lr-document-viewer>` forwards its local `data` to this viewer.
@@ -74,6 +74,7 @@ URL in `detail: { href: string }`. The renderer can discard relative references 
 No mode navigates the containing page. Links respond to click, middle click and Enter.
 
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
+`maxBytes: number = 26214400` (attribute `max-bytes`, default 25 MiB, effective range 1–250 MiB),
 `zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
 `show-notes`, reflected), `name: string = ''`, `label?: string`,
 `page: number = 1` (reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
@@ -196,8 +197,10 @@ wants that deferred too can instead import
 same registration lazily and exports `PPTX_VIEWER_TAG` (`'lr-pptx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Before the renderer opens an archive, remote resources are capped at 25 MiB, the archive at 4,000
-ZIP entries, measured ZIP expansion at 256 MiB, and the parsed XML parts at 1,000,000 nodes.
+Before the renderer opens an archive, remote and local resources are capped at `maxBytes` (default
+25 MiB, configurable up to 250 MiB), the archive at 4,000 ZIP entries, measured ZIP expansion at
+256 MiB, and the parsed XML parts at 1,000,000 nodes. The renderer opens with `lazyMedia: true` so
+embedded media under `ppt/media/` decodes on demand as slides render rather than upfront on open.
 Exceeding any of them replaces the presentation with the localized
 `documentPreviewResourceTooLarge` message. The optional peer must expose complete recommended
 ZIP limits within Lyra's safety ceilings; missing, malformed, or more-permissive limits make it

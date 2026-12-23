@@ -265,7 +265,8 @@ describe('lr-pptx-viewer zoom and fit', () => {
     const loaded = oneEvent(el, 'lr-load');
     el.data = zip();
     await loaded;
-    expect(Object.keys(calls.options[0]!).sort()).to.deep.equal(['externalMedia', 'listOptions', 'zipLimits']);
+    expect(Object.keys(calls.options[0]!).sort()).to.deep.equal(['externalMedia', 'lazyMedia', 'listOptions', 'zipLimits']);
+    expect(calls.options[0]!['lazyMedia']).to.equal(true);
     expect(calls.zoom).to.deep.equal([]);
     expect(calls.fit).to.deep.equal([]);
   });
@@ -451,4 +452,20 @@ it('keeps linked shapes passive if the peer has no navigation guard', async () =
   expect(clicks).to.equal(0);
   expect(shape.matches('[role="link"],[tabindex]')).to.equal(false);
   expect(getComputedStyle(shape).cursor).not.to.equal('pointer');
+});
+
+it('enforces configurable max-bytes on local data and remote sources while enabling lazy media decoding', async () => {
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer max-bytes="16"></lr-pptx-viewer>`);
+  const calls = install(el);
+  const failed = oneEvent(el, 'lr-render-error');
+  el.data = zip();
+  await failed;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
+  expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('This document is too large to preview.');
+
+  el.maxBytes = 100_000;
+  const loaded = oneEvent(el, 'lr-load');
+  el.data = zip(0x63);
+  await loaded;
+  expect(calls.options[0]!['lazyMedia']).to.equal(true);
 });

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ausgewählt',
   actionBarClearSelection: 'Auswahl aufheben',
   actionBarSelectionCleared: 'Auswahl aufgehoben',
+  sheetLabel: 'Bereich',
+  sheetResizeHandle: 'Bereichsgröße ändern',
+  sheetSnapped: 'Bereichsgröße auf {size} geändert',
 };
 
 registerLyraLocale('de', strings);

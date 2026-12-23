@@ -78,13 +78,29 @@ function admitChildBounds(role: string, component: LyraGenComponent): void {
   }
 }
 
+/**
+ * A host that spreads a packaged role and reserves one of its properties keeps that property to
+ * itself: it leaves the generated schema, so a role that later gains the property does not break the
+ * host's catalog. Required, bound and URL properties stay declared, and the overlap check rejects them.
+ */
+function reserveHostProperties(component: LyraGenComponent): LyraGenComponent {
+  const { hostProperties, properties } = component;
+  if (!Array.isArray(hostProperties) || !component.prepareProperties) return component;
+  const boundTo = new Set(Object.entries(component.bindings ?? {}).flatMap(([key, binding]) => [key, binding.property]));
+  const reserved = new Set((hostProperties as readonly unknown[]).filter((key): key is string => typeof key === 'string'
+    && Object.hasOwn(properties, key) && !component.required?.includes(key) && !boundTo.has(key) && !isContentUrlProperty(key, component)));
+  if (!reserved.size) return component;
+  return { ...component, properties: Object.fromEntries(Object.entries(properties).filter(([key]) => !reserved.has(key))) };
+}
+
 /** Create a trusted host catalog. Generated content must never construct this definition. */
 export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
   if (!definition.id.trim() || !definition.version.trim()) throw new TypeError('Catalog id and version are required.');
   if (Object.keys(definition.components).length === 0) throw new TypeError('A catalog must contain at least one reviewed role.');
   const fieldPolicy = snapshotFieldPolicy(definition);
   const components: Record<string, LyraGenComponent> = Object.create(null) as Record<string, LyraGenComponent>;
-  for (const [role, component] of Object.entries(definition.components)) {
+  for (const [role, declared] of Object.entries(definition.components)) {
+    const component = reserveHostProperties(declared);
     assertComponentContentPolicy(component);
     if (!/^[a-z][a-z0-9-]*$/.test(role)) throw new TypeError(`Invalid catalog role: ${role}`);
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(component.tag)) throw new TypeError(`Invalid trusted tag: ${component.tag}`);

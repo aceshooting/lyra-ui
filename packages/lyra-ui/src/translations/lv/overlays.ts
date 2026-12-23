@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Atlasīti: {count}',
   actionBarClearSelection: 'Notīrīt atlasi',
   actionBarSelectionCleared: 'Atlase notīrīta',
+  sheetLabel: 'Panelis',
+  sheetResizeHandle: 'Mainīt paneļa izmēru',
+  sheetSnapped: 'Paneļa izmērs mainīts: {size}',
 };
 
 registerLyraLocale('lv', strings);

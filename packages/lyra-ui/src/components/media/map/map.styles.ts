@@ -1,10 +1,9 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, focusRingShorthandInward, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
+import { mapAnchorClosePlacement, mapOverlayPanel, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
 export const styles = css`
   :host {
@@ -13,52 +12,6 @@ export const styles = css`
     inline-size: 100%;
     block-size: var(--lr-map-height, var(--lr-size-24rem));
   }
-  [part='scene-panel'] {
-    ${mapOverlayPanel}
-    position: absolute;
-    grid-row: 2;
-    justify-self: start;
-    inline-size: fit-content;
-    max-inline-size: calc(100% - var(--lr-space-s) - var(--lr-space-s));
-    inset-inline-start: var(--lr-space-s);
-    inset-block-end: var(--lr-space-s);
-    z-index: var(--lr-layer-content);
-    max-block-size: 60%;
-    min-inline-size: 0;
-    overflow: auto;
-    padding: var(--lr-space-s);
-  }
-  [part='scene-list'] { list-style: none; margin: var(--lr-space-s) 0; padding: 0; min-inline-size: 0; }
-  [part='scene-list'] > li { min-inline-size: 0; margin-block: var(--lr-space-xs); }
-  [part='scene-item'] { display: block; inline-size: 100%; text-align: start; }
-  .scene-kind { display: block; color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
-  [part='scene-status'] { margin-block-start: var(--lr-space-xs); }
-  [part='scene-pagination'] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lr-space-xs); }
-  [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button {
-    ${iconHitTarget}
-    position: relative;
-    max-inline-size: 100%;
-    padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius-button);
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-    font: inherit;
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  [part='scene-toggle']:where(:not(:disabled):hover), button[part='scene-item']:where(:not(:disabled):hover), [part='scene-pagination'] button:where(:not(:disabled):hover) {
-    --_lr-map-action-fill: var(--lr-map-action-hover-bg, var(--lr-color-surface-raised));
-  }
-  [part='scene-toggle']:where(:not(:disabled):active), button[part='scene-item']:where(:not(:disabled):active), [part='scene-pagination'] button:where(:not(:disabled):active) {
-    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-action-hover-bg, var(--lr-color-surface-raised))')});
-  }
-  [part='scene-toggle']:focus-visible, button[part='scene-item']:focus-visible, [part='scene-pagination'] button:focus-visible {
-    ${focusRing}
-  }
-  :is([part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:disabled) { ${disabledControl} }
   [part='initialization-placeholder'] { position: absolute; inset: 0; pointer-events: none; background: var(--lr-map-initialization-placeholder-bg, transparent); }
   /* lr-skeleton's own host display is inline-block; the token only takes it out of the layout. */
   .initialization-skeleton { display: var(--lr-map-initialization-skeleton-display, inline-block); inline-size: 100%; block-size: 100%; }
@@ -132,8 +85,9 @@ export const styles = css`
     pointer-events: none;
   }
   /* no-transition-needed: the drawing and pick controls are the one map surface that stays free of animation under every motion preference. */
-  [part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'] {
+  [part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button {
     ${iconHitTarget}
+    position: relative;
     pointer-events: auto;
     max-inline-size: 100%;
     white-space: normal;
@@ -146,39 +100,21 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
   }
-  [part='pick-controls'] button, [part='drawing-controls'] button, [part='anchor-close'] { position: relative; }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):where(:not(:disabled):hover) {
+  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:not(:disabled):hover) {
     --_lr-map-action-fill: var(--lr-map-action-hover-bg, var(--lr-color-surface-raised));
   }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):where(:not(:disabled):active) {
+  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:not(:disabled):active) {
     --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-action-hover-bg, var(--lr-color-surface-raised))')});
   }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):focus-visible { ${focusRing} }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):where(:disabled) { ${disabledControl} }
-  [part='drawing-handles'] { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  [part='drawing-vertex'] {
-    ${iconHitTarget}
-    position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
-    display: grid; place-items: center; touch-action: none; padding: 0; border: 0; background: transparent; color: var(--lr-color-text); cursor: grab;
-  }
-  [part='drawing-vertex'] > span.drawing-vertex-dot { inline-size: var(--lr-space-s); block-size: var(--lr-space-s); border-radius: var(--lr-radius-pill); background: var(--lr-map-drawing-color, var(--lr-color-brand)); border: var(--lr-border-width-thin) solid var(--lr-color-surface); }
-  [part='drawing-vertex']:where(:not(:disabled):hover) > span.drawing-vertex-dot { background: var(--lr-map-drawing-vertex-hover-bg, ${hoverFill('var(--lr-map-drawing-color, var(--lr-color-brand))')}); }
-  [part='drawing-vertex']:where(:not(:disabled):active) { cursor: grabbing; }
-  [part='drawing-vertex']:where(:not(:disabled):active) > span.drawing-vertex-dot { background: var(--lr-map-drawing-vertex-active-bg, ${activeFill('var(--lr-map-drawing-vertex-hover-bg, var(--lr-map-drawing-color, var(--lr-color-brand)))')}); }
-  [part='drawing-measurements'] { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: var(--lr-layer-content); }
-  [part='drawing-measurement'] {
-    position: absolute; transform: translate(-50%, -50%); white-space: nowrap; unicode-bidi: plaintext;
-    padding: 0 var(--lr-space-2xs); border-radius: var(--lr-radius-xs);
-    background: var(--lr-color-surface); color: var(--lr-color-text); font-size: var(--lr-font-size-sm);
+  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):focus-visible { ${focusRing} }
+  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:disabled) { ${disabledControl} }
+  [part='drawing-summary'], [part='drawing-status'], [part='drawing-measurement'] {
+    color: var(--lr-color-text);
+    background: var(--lr-color-surface);
     font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-    box-shadow: var(--lr-shadow-s);
   }
-  [part='drawing-measurement'][data-kind='length'] { transform: translate(-50%, calc(var(--lr-space-s) + 50%)); }
-  [part='drawing-measurement'][data-kind='area'] { font-weight: var(--lr-font-weight-semibold); }
-  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); color: var(--lr-color-text); font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
-  [part='drawing-vertex']:focus-visible { ${focusRing} }
-  [part='drawing-vertex']:where(:disabled) { ${disabledControl} }
-  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); color: var(--lr-color-text); background: var(--lr-color-surface); padding: var(--lr-space-xs); overflow-wrap: anywhere; font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
+  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); }
+  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); padding: var(--lr-space-xs); overflow-wrap: anywhere; }
   [part='base'] {
     position: relative;
     inline-size: 100%;
@@ -335,50 +271,19 @@ export const styles = css`
     border: var(--lr-size-0-625rem) solid transparent;
     z-index: var(--lr-layer-content);
   }
-  .maplibregl-popup-anchor-top .maplibregl-popup-tip {
-    align-self: center;
+  :is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right) .maplibregl-popup-tip {
     border-block-start: none;
     border-block-end-color: var(--lr-color-surface-overlay);
   }
-  .maplibregl-popup-anchor-top-left .maplibregl-popup-tip {
-    align-self: self-start;
-    border-block-start: none;
-    border-inline-start: none;
-    border-block-end-color: var(--lr-color-surface-overlay);
-  }
-  .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-    align-self: self-end;
-    border-block-start: none;
-    border-inline-end: none;
-    border-block-end-color: var(--lr-color-surface-overlay);
-  }
-  .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
-    align-self: center;
+  :is(.maplibregl-popup-anchor-bottom, .maplibregl-popup-anchor-bottom-left, .maplibregl-popup-anchor-bottom-right) .maplibregl-popup-tip {
     border-block-end: none;
     border-block-start-color: var(--lr-color-surface-overlay);
   }
-  .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip {
-    align-self: self-start;
-    border-block-end: none;
-    border-inline-start: none;
-    border-block-start-color: var(--lr-color-surface-overlay);
-  }
-  .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-    align-self: self-end;
-    border-block-end: none;
-    border-inline-end: none;
-    border-block-start-color: var(--lr-color-surface-overlay);
-  }
-  .maplibregl-popup-anchor-left .maplibregl-popup-tip {
-    align-self: center;
-    border-inline-start: none;
-    border-inline-end-color: var(--lr-color-surface-overlay);
-  }
-  .maplibregl-popup-anchor-right .maplibregl-popup-tip {
-    align-self: center;
-    border-inline-end: none;
-    border-inline-start-color: var(--lr-color-surface-overlay);
-  }
+  :is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-bottom, .maplibregl-popup-anchor-left, .maplibregl-popup-anchor-right) .maplibregl-popup-tip { align-self: center; }
+  :is(.maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-bottom-left) .maplibregl-popup-tip { align-self: self-start; border-inline-start: none; }
+  :is(.maplibregl-popup-anchor-top-right, .maplibregl-popup-anchor-bottom-right) .maplibregl-popup-tip { align-self: self-end; border-inline-end: none; }
+  .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-inline-start: none; border-inline-end-color: var(--lr-color-surface-overlay); }
+  .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-inline-end: none; border-inline-start-color: var(--lr-color-surface-overlay); }
   .maplibregl-popup-content {
     ${mapOverlayPanel}
     position: relative;
@@ -452,454 +357,8 @@ export const styles = css`
     margin-inline: var(--lr-map-anchor-close-margin, auto 0);
     margin-block: var(--lr-map-anchor-close-margin, var(--lr-space-xs) 0);
   }
-  [part='anchor'] {
-    ${mapOverlayPanelLayer}
-    ${mapOverlayPanel}
-    ${mapAnchorSurface}
-    display: flex;
-    flex-direction: column;
-    overflow: var(--lr-map-anchor-overflow, hidden);
-    padding: var(--lr-map-anchor-padding, var(--lr-space-m));
-  }
-  /* The body scrolls inside the panel, so the close action below it never scrolls away. */
-  [part='anchor-body'] {
-    flex: 1 1 auto;
-    min-block-size: 0;
-    min-inline-size: 0;
-    overflow: var(--lr-map-anchor-body-overflow, auto);
-    overscroll-behavior: contain;
-    padding-inline-end: var(--lr-map-anchor-close-reservation, 0);
-  }
-  /* anchorFill: the body stops scrolling and shrinks the slotted content to the panel, so a card
-     owns its own scroll region; the close reservation is left to the card's header. */
-  :host([anchor-fill]) [part='anchor-body'] {
-    display: flex;
-    flex-direction: column;
-    overflow: var(--lr-map-anchor-body-overflow, clip);
-    padding-inline-end: 0;
-  }
-  :host([anchor-fill]) [part='anchor-body'] ::slotted(*) {
-    flex: 1 1 auto;
-    min-block-size: 0;
-  }
   /* Placement and close state must survive consumer display rules on the public part. */
   [part='anchor']:where([hidden]) { display: none !important; }
-  [part='legend'],
-  [part='legend-stack'] {
-    /* Each edge offset folds the panel inset, the measured native control rows, the authored
-       control insets, and any observed legend obstacles together, so the panel clears them in every
-       placement. */
-    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-top, var(--_lr-map-controls-top, 0px)) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)) + var(--_lr-map-legend-avoid-block-start, 0px));
-    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-bottom, var(--_lr-map-controls-bottom, 0px)) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)) + var(--_lr-map-legend-avoid-block-end, 0px));
-    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)) + var(--_lr-map-legend-avoid-inline-start, 0px));
-    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)) + var(--_lr-map-legend-avoid-inline-end, 0px));
-    position: absolute;
-    grid-row: 1;
-    justify-self: start;
-    inset-block-end: var(--_lr-map-legend-block-end);
-    inset-inline-start: var(--_lr-map-legend-inline-start);
-    z-index: var(--lr-layer-content);
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 0;
-    inline-size: var(--lr-map-legend-inline-size, auto);
-    max-inline-size: var(--lr-map-legend-max-inline-size, calc(100% - var(--_lr-map-legend-inline-start) - var(--_lr-map-legend-inline-end)));
-    max-block-size: var(--lr-map-legend-max-block-size, calc(100% - var(--_lr-map-legend-block-start) - var(--_lr-map-legend-block-end)));
-    box-sizing: border-box;
-  }
-  [part='legend'] {
-    overflow: auto;
-    /* Reserve the scrollbar gutter so this scrolling overlay does not punch a transparent
-       rectangle into the composited WebGL canvas in Chromium. */
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, stable);
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-    gap: var(--lr-map-legend-gap, var(--lr-space-xs));
-    padding: var(--lr-map-legend-padding, var(--lr-space-xs) var(--lr-space-s));
-    background: var(--lr-map-legend-bg, var(--lr-color-surface));
-    color: var(--lr-map-legend-color, var(--lr-color-text));
-    border: var(--lr-map-legend-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
-    border-radius: var(--lr-map-legend-radius, var(--lr-radius));
-    /* The legend is pinned over the tiles, so it reads as a layer above the map, not a panel
-       beside it. */
-    box-shadow: var(--lr-map-legend-shadow, var(--lr-shadow-m));
-    backdrop-filter: var(--lr-map-legend-backdrop-filter, none);
-    font-family: var(--lr-map-legend-font-family, inherit);
-    font-size: var(--lr-map-legend-font-size, var(--lr-font-size-xs));
-  }
-  /* legendClearance='corner': a corner or side placement clears only the control corners in its
-     own logical column (the left corners are the start corners, mirrored under RTL); the centred
-     top and bottom placements keep clearing the whole row. */
-  :is([part='legend'], [part='legend-stack']):where([data-clearance='corner']):where([data-placement$='start']) {
-    --_lr-map-legend-controls-top: calc(var(--_lr-map-controls-top-left, 0px) + var(--lr-map-controls-top-left-inset-block, 0px));
-    --_lr-map-legend-controls-bottom: calc(var(--_lr-map-controls-bottom-left, 0px) + var(--lr-map-controls-bottom-left-inset-block, 0px));
-  }
-  :is([part='legend'], [part='legend-stack']):where([data-clearance='corner']):where([data-placement$='end']) {
-    --_lr-map-legend-controls-top: calc(var(--_lr-map-controls-top-right, 0px) + var(--lr-map-controls-top-right-inset-block, 0px));
-    --_lr-map-legend-controls-bottom: calc(var(--_lr-map-controls-bottom-right, 0px) + var(--lr-map-controls-bottom-right-inset-block, 0px));
-  }
-  /* legendClearance='none': the legend insets and explicit legendAvoidElements place the panel
-     from the map edge, with no measured control rows and no authored control insets folded in. */
-  :is([part='legend'], [part='legend-stack']):where([data-clearance='none']) {
-    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-start, 0px));
-    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-end, 0px));
-    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-start, 0px));
-    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-end, 0px));
-  }
-  :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { inset-block-start: var(--_lr-map-legend-block-start); inset-block-end: auto; }
-  :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { inset-inline-start: auto; inset-inline-end: var(--_lr-map-legend-inline-end); }
-  :is([part='legend'], [part='legend-stack']):where([data-placement='top'], [data-placement='bottom']) {
-    inset-inline: var(--_lr-map-legend-inline-start) var(--_lr-map-legend-inline-end); margin-inline: auto; inline-size: var(--lr-map-legend-inline-size, fit-content);
-  }
-  :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) {
-    inset-block: var(--_lr-map-legend-block-start) var(--_lr-map-legend-block-end); margin-block: auto; block-size: fit-content;
-  }
-  /* Multi-card legend column: sibling cards slotted in legend-before/legend-after share the same
-     corner clearance and obstacle avoidance as the legend card without intercepting map pointers
-     between cards. */
-  [part='legend-stack'] {
-    gap: var(--lr-map-legend-stack-gap, var(--lr-space-xs));
-    align-items: flex-start;
-    pointer-events: none;
-  }
-  [part='legend-stack']:where([data-placement$='-end'], [data-placement='end']) {
-    align-items: flex-end;
-  }
-  [part='legend-stack']:where([data-placement='top'], [data-placement='bottom']) {
-    align-items: center;
-  }
-  [part='legend-stack'] > [part='legend'],
-  [part='legend-stack'] > slot::slotted(*) {
-    pointer-events: auto;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-  [part='legend-stack'] > [part='legend'] {
-    position: relative;
-    inset: auto;
-    margin-inline: 0;
-    margin-block: 0;
-    flex: 0 1 auto;
-    min-block-size: 0;
-    max-block-size: 100%;
-  }
-  /* Further cards slotted into legend-start or legend stack in the panel's own column. */
-  [part='legend'] ::slotted(*) { min-inline-size: 0; max-inline-size: 100%; }
-  .legend-list {
-    display: grid;
-    grid-template-columns: repeat(var(--lr-map-legend-columns, 1), minmax(0, 1fr));
-    gap: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs))) var(--lr-map-legend-gap, var(--lr-space-xs));
-    min-inline-size: 0;
-  }
-  /* A collapsed panel hides its gradient, rows, limit summary and trailing slot with the plain
-     hidden attribute -- but every one of those carries an author display declaration above,
-     which outranks the UA sheet's own [hidden] rule. This descendant selector restores the
-     platform meaning at author specificity, so hidden keeps removing the subtree from layout,
-     from the accessibility tree and from the tab order rather than being silently ignored. */
-  [part='legend'] [hidden] {
-    display: none;
-  }
-  /* The whole-panel disclosure rendered by legendCollapsible. A native button, so Enter/Space
-     are the platform's own activation; its visible localized text is its accessible name and
-     aria-expanded carries the state, so the chevron stays decorative. */
-  button[part='legend-disclosure'] {
-    display: flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: var(--lr-space-xs);
-    box-sizing: border-box;
-    /* WCAG 2.5.8, matching the interactive legend rows above, in both axes. */
-    ${iconHitTarget}
-    min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-disclosure-min-height, var(--lr-icon-button-size)));
-    max-inline-size: 100%;
-    border: none;
-    border-radius: var(--lr-radius-xs);
-    padding: var(--lr-map-legend-disclosure-padding, var(--lr-size-2px) var(--lr-space-xs));
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: var(--lr-map-legend-disclosure-font-weight, var(--lr-font-weight-semibold));
-    text-align: start;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: var(--lr-transition-interactive);
-  }
-  button[part='legend-disclosure'] > span:last-child {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-  button[part='legend-disclosure']:where(:not(:disabled):hover) {
-    background: ${hoverFill('transparent')};
-  }
-  button[part='legend-disclosure']:where(:not(:disabled):active) {
-    background: ${activeFill('transparent')};
-  }
-  button[part='legend-disclosure']:where(:focus-visible) {
-    ${focusRing}
-  }
-  button[part='legend-disclosure']:where(:disabled) {
-    ${disabledControl}
-  }
-  /* The shared icon set ships one right-pointing chevron and asks callers to rotate the WRAPPING
-     part, never the svg. Collapsed points along the reading direction; expanded points down in
-     both directions. --lr-transition-fast collapses to ~0ms under prefers-reduced-motion in
-     tokens.styles.ts, so the rotation needs no separate media query here. */
-  [part='legend-disclosure-icon'] {
-    display: inline-flex;
-    flex: 0 0 auto;
-    transition: transform var(--lr-transition-fast);
-  }
-  :host(:dir(rtl)) [part='legend-disclosure-icon'] {
-    transform: rotate(180deg);
-  }
-  button[part='legend-disclosure'][aria-expanded='true'] [part='legend-disclosure-icon'],
-  :host(:dir(rtl)) button[part='legend-disclosure'][aria-expanded='true'] [part='legend-disclosure-icon'] {
-    transform: rotate(90deg);
-  }
-  /* Continuous choropleth key: low caption, ramp bar, high caption on one row -- the same shape
-     lr-heatmap's gradient legend uses, so the two components read alike. */
-  .legend-gradient {
-    display: flex;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-  }
-  .legend-gradient .gradient-bar {
-    flex: 1 1 var(--lr-size-6rem);
-    inline-size: var(--lr-size-6rem);
-    min-inline-size: 0;
-    block-size: var(--lr-size-0-5rem);
-    border-radius: var(--lr-size-2px);
-  }
-  [part='legend-lo'],
-  [part='legend-hi'] {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    max-inline-size: 35%;
-    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  /* The bar and its tick row share one track so a tick lines up with the exact point of the ramp it
-     names, whatever width the two captions leave the bar. */
-  .legend-gradient .gradient-track {
-    display: flex;
-    flex: 1 1 var(--lr-size-6rem);
-    inline-size: var(--lr-size-6rem);
-    flex-direction: column;
-    gap: var(--lr-size-2px);
-    min-inline-size: 0;
-  }
-  .gradient-track .gradient-bar {
-    flex: none;
-    inline-size: 100%;
-  }
-  .gradient-ticks {
-    position: relative;
-    block-size: calc(var(--lr-space-m) + var(--lr-space-xs));
-    min-inline-size: 0;
-  }
-  /* Positioned from the inline start, so under RTL the ticks mirror together with the flipped bar. */
-  [part='legend-tick'] {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: var(--_lr-map-tick-position, 0%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    translate: -50% 0;
-    color: var(--lr-color-text-quiet);
-    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-    white-space: nowrap;
-  }
-  :host(:dir(rtl)) [part='legend-tick'] {
-    translate: 50% 0;
-  }
-  [part='legend-tick']::before {
-    content: '';
-    inline-size: var(--lr-size-1px);
-    block-size: calc(var(--lr-size-2px) * 2);
-    background: currentColor;
-  }
-  /* Flex row order already follows inherited direction, putting the low caption at inline-start, so
-     the physical gradient mirrors to keep its colors aligned -- same fix as lr-heatmap's RTL rule.
-     */
-  :host(:dir(rtl)) .legend-gradient .gradient-bar {
-    transform: scaleX(-1);
-  }
-  /* One consecutive run of rows sharing a group. Stacked like the list itself so a section reads
-     as a slice of the same key rather than a separate panel; the heading carries the name. */
-  .legend-group,
-  .legend-section-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lr-map-legend-gap, var(--lr-space-xs));
-    min-inline-size: 0;
-  }
-  /* Rows inside one section follow the row gap and flow into the group columns; the
-     heading-to-rows gap stays on the panel gap. */
-  .legend-section-list {
-    display: grid;
-    grid-template-columns: repeat(var(--lr-map-legend-group-columns, 1), minmax(0, 1fr));
-    gap: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs))) var(--lr-map-legend-gap, var(--lr-space-xs));
-  }
-  [part='legend-group-heading'] {
-    min-inline-size: 0;
-    padding: var(--lr-map-legend-group-heading-padding, 0);
-    color: var(--lr-map-legend-group-heading-color, var(--lr-color-text-quiet));
-    font-weight: var(--lr-font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
-  .legend-row {
-    display: flex;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-  }
-  .legend-row > span:last-child {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-  /* Each list balances its own columns. The group heading stays in normal flow above the
-     list, so its box and the buttons below it never cross a column spanner. */
-  :host([legend-flow='column']) .legend-list:not([role='list']) {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
-  }
-  :host([legend-flow='column']) :is(.legend-list[role='list']:not([hidden]), .legend-section-list) {
-    display: block;
-    columns: var(--lr-map-legend-columns, 1);
-    column-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
-  }
-  :host([legend-flow='column']) .legend-row {
-    break-inside: avoid;
-    margin-block-end: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs)));
-  }
-  /* The opt-in interactive legend row. A native button, so Enter/Space are the platform's own
-     activation and no roving tabindex is involved. Every declaration is logical, so the row keeps
-     its swatch at the inline start under RTL. */
-  button[part~='legend-toggle'] {
-    display: flex;
-    align-items: center;
-    gap: var(--lr-map-legend-toggle-gap, var(--lr-space-xs));
-    box-sizing: border-box;
-    /* WCAG 2.5.8: a legend row is ~18px tall on its own, so the toggle carries the shared
-       icon-button floor in both axes. The panel's own max-block-size + overflow:auto above
-       contains the taller list. */
-    ${iconHitTarget}
-    min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-toggle-min-height, var(--lr-icon-button-size)));
-    inline-size: var(--lr-map-legend-toggle-inline-size, auto);
-    max-inline-size: 100%;
-    border: none;
-    border-radius: var(--lr-map-legend-toggle-radius, var(--lr-radius-xs));
-    padding: var(--lr-map-legend-toggle-padding, var(--lr-size-2px) var(--lr-space-xs));
-    background: transparent;
-    color: var(--lr-map-legend-toggle-color, inherit);
-    font: inherit;
-    font-weight: var(--lr-map-legend-toggle-font-weight, inherit);
-    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-    text-align: start;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: var(--lr-transition-interactive);
-  }
-  button[part~='legend-toggle'] > span:last-child {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-  button[part~='legend-toggle']:where(:not(:disabled):hover) {
-    background: var(--lr-map-legend-toggle-hover-bg, ${hoverFill('transparent')});
-  }
-  button[part~='legend-toggle']:where(:not(:disabled):active) {
-    background: var(--lr-map-legend-toggle-active-bg, ${activeFill('var(--lr-map-legend-toggle-hover-bg, transparent)')});
-  }
-  button[part~='legend-toggle']:where(:focus-visible) {
-    ${focusRing}
-  }
-  button[part~='legend-toggle']:where(:disabled) {
-    ${disabledControl}
-  }
-  /* Opacity dims only the decorative, aria-hidden swatch; the label re-colors through the quiet
-     text token instead. Opacity on the whole button would drop the label below 4.5:1. */
-  button[part~='legend-toggle-hidden'] [part='legend-swatch'] {
-    opacity: var(--lr-map-legend-hidden-swatch-opacity, 0.5);
-  }
-  button[part~='legend-toggle-hidden'] > span:last-child {
-    color: var(--lr-color-text-quiet);
-  }
-  [part='legend-swatch'] {
-    position: relative;
-    overflow: hidden;
-    inline-size: var(--lr-map-legend-swatch-size, var(--lr-size-0-75rem));
-    block-size: var(--lr-map-legend-swatch-size, var(--lr-size-0-75rem));
-    box-sizing: border-box;
-    border: var(--lr-border-width-thin) solid currentColor;
-    border-radius: var(--lr-size-2px);
-    flex: 0 0 auto;
-  }
-  [part='legend-swatch'][data-pattern='diagonal'] {
-    border-style: dashed;
-  }
-  [part='legend-swatch'][data-pattern='dots'] {
-    border-style: dotted;
-    border-radius: 50%;
-  }
-  [part='legend-swatch'][data-pattern='crosshatch'] {
-    border-style: double;
-    border-radius: 0;
-  }
-  [part='legend-swatch'][data-pattern='diagonal']::before,
-  [part='legend-swatch'][data-pattern='crosshatch']::before,
-  [part='legend-swatch'][data-pattern='crosshatch']::after,
-  [part='legend-swatch'][data-pattern='dots']::before {
-    content: '';
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    inline-size: 150%;
-    block-size: var(--lr-border-width-thin);
-    background: currentColor;
-    transform: translate(-50%, -50%) rotate(-45deg);
-  }
-  [part='legend-swatch'][data-pattern='crosshatch']::after {
-    transform: translate(-50%, -50%) rotate(45deg);
-  }
-  [part='legend-swatch'][data-pattern='dots']::before {
-    inline-size: var(--lr-size-2px);
-    block-size: var(--lr-size-2px);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-  }
-  /* A row carrying a glyph paints the shape itself in the entry color, so the solid block, border
-     and pattern overlay would frame or cover the thing they identify. The glyph silhouette is the
-     non-color cue for this row, including in forced colors where the entry color is collapsed.
-     The square, unclipped box also keeps a dotted pattern's circular radius from shaving the
-     glyph's corners. The extra [data-pattern] qualifier wins over [data-pattern='dots'] rather
-     than relying on source order. */
-  [part='legend-swatch'][data-pattern][data-icon='true'] {
-    inline-size: var(--lr-size-1rem);
-    block-size: var(--lr-size-1rem);
-    border: none;
-    border-radius: 0;
-    background: none;
-  }
-  [part='legend-swatch'][data-icon='true']::before,
-  [part='legend-swatch'][data-icon='true']::after {
-    content: none;
-  }
-  .legend-icon {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-  }
-  [part='legend-limit'] {
-    min-inline-size: 0;
-    padding-block-start: var(--lr-space-xs);
-    border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    color: var(--lr-color-text-quiet);
-    overflow-wrap: anywhere;
-  }
 
   /* MapLibre's attribution control is generated in the same shadow-local container: anchored over
      the map, on Lyra's own surface, typography, and interaction tokens. */
@@ -978,141 +437,6 @@ export const styles = css`
     pointer-events: auto;
     transform: translate(0);
   }
-  .map-layers-control {
-    position: relative;
-    min-inline-size: 0;
-    max-inline-size: min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l)));
-    border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));
-    border-radius: var(--lr-map-control-radius, var(--lr-radius));
-    color: var(--lr-map-control-color, var(--lr-color-text));
-    box-shadow: var(--lr-map-control-shadow, var(--lr-shadow));
-    backdrop-filter: var(--lr-map-control-backdrop-filter, none);
-    font-size: var(--lr-font-size-sm);
-  }
-  [part='layers-trigger'], .map-layers-picker > summary {
-    min-inline-size: var(--lr-map-control-size, var(--lr-icon-button-size));
-    min-block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
-    align-content: center;
-    padding-inline: var(--lr-space-s);
-    cursor: pointer;
-    overflow-wrap: anywhere;
-    ${interactiveTransition}
-  }
-  [part='layers-trigger'] {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--lr-space-xs);
-    box-sizing: border-box;
-    padding-inline: var(--lr-map-layers-trigger-padding-inline, var(--lr-space-s));
-    border-radius: inherit;
-    list-style: none;
-    appearance: none;
-    -webkit-appearance: none;
-  }
-  [part='layers-trigger']::-webkit-details-marker {
-    display: none;
-  }
-  [part='layers-trigger']::marker {
-    content: '';
-  }
-  .map-layers-trigger-icon {
-    display: var(--lr-map-layers-trigger-icon-display, block);
-    flex: 0 0 auto;
-    inline-size: var(--lr-size-1rem);
-    block-size: var(--lr-size-1rem);
-    background: currentColor;
-    mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/%3E%3C/svg%3E') center / contain no-repeat;
-  }
-  .map-layers-trigger-label {
-    display: var(--lr-map-layers-trigger-label-display, inline);
-  }
-  @container (max-inline-size: 30rem) {
-    [part='layers-trigger'] {
-      padding-inline: var(--lr-map-layers-trigger-padding-inline, 0);
-      gap: 0;
-    }
-    .map-layers-trigger-label {
-      display: var(--lr-map-layers-trigger-label-display, none);
-    }
-  }
-  details:where(:not([inert])) > [part='layers-trigger']:hover, .map-layers-picker:where(:not([data-disabled])) > summary:hover,
-  .map-layers-option:where(:not(:has(input:disabled))):hover {
-    background: var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  details:where(:not([inert])) > [part='layers-trigger']:active, .map-layers-picker:where(:not([data-disabled])) > summary:active,
-  .map-layers-option:where(:not(:has(input:disabled))):active {
-    background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
-  [part='layers-trigger']:focus-visible, .map-layers-picker > summary:focus-visible {
-    ${focusRingInset}
-  }
-  /* A disabled control is an inert disclosure: its trigger shows the shared disabled affordance. */
-  details:where([inert]) > [part='layers-trigger'] {
-    ${disabledControl}
-  }
-  [part='layers-panel'] {
-    display: grid;
-    position: var(--lr-map-layers-panel-position, static);
-    box-sizing: border-box;
-    min-inline-size: 100%;
-    inline-size: var(--lr-map-layers-panel-inline-size, max-content);
-    max-inline-size: var(--lr-map-layers-panel-max-inline-size, min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l) - var(--lr-border-width-thin) - var(--lr-border-width-thin))));
-    max-block-size: var(--lr-map-layers-panel-max-block-size, 45cqb);
-    overscroll-behavior: contain;
-    overflow: auto;
-    padding: var(--lr-space-xs);
-    gap: var(--lr-space-xs);
-    border: var(--lr-map-layers-panel-border, none);
-    border-radius: var(--lr-map-layers-panel-radius, inherit);
-    background: var(--lr-map-layers-panel-bg, transparent);
-    box-shadow: var(--lr-map-layers-panel-shadow, none);
-    backdrop-filter: var(--lr-map-layers-panel-backdrop-filter, none);
-  }
-  /* Corner-aware popover anchors when --lr-map-layers-panel-position opts into absolute; ignored while static. */
-  .maplibregl-ctrl-top-left [part='layers-panel'] { inset-block-start: calc(100% + var(--lr-space-xs)); inset-inline-start: 0; }
-  .maplibregl-ctrl-top-right [part='layers-panel'] { inset-block-start: calc(100% + var(--lr-space-xs)); inset-inline-end: 0; }
-  .maplibregl-ctrl-bottom-left [part='layers-panel'] { inset-block-end: calc(100% + var(--lr-space-xs)); inset-inline-start: 0; }
-  .maplibregl-ctrl-bottom-right [part='layers-panel'] { inset-block-end: calc(100% + var(--lr-space-xs)); inset-inline-end: 0; }
-  [part='layers-panel'] fieldset {
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-  [part='layers-panel'] legend {
-    padding-inline: var(--lr-space-xs);
-    font-weight: var(--lr-font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
-  .map-layers-option {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--lr-icon-button-size);
-    padding-inline: var(--lr-space-xs);
-    gap: var(--lr-space-xs);
-    overflow-wrap: anywhere;
-    ${interactiveTransition}
-  }
-  .map-layers-option input { margin: 0; accent-color: var(--lr-color-brand); }
-  .map-layers-picker { margin-inline-start: var(--lr-space-m); }
-  .map-layers-picker[data-standalone] { margin-inline-start: 0; }
-  .map-layers-picker-value {
-    margin-inline-start: var(--lr-space-xs);
-    color: var(--lr-color-text-quiet);
-  }
-  .map-layers-picker[data-disabled] > summary { color: var(--lr-color-text-quiet); cursor: not-allowed; }
-  .map-layers-option:where(:has(input:disabled)) {
-    ${disabledControl}
-  }
-  .map-layers-swatch, .map-layers-icon { flex: 0 0 auto; }
-  .map-layers-swatch {
-    inline-size: var(--lr-size-0-75rem);
-    block-size: var(--lr-size-0-75rem);
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .map-layers-icon { inline-size: var(--lr-size-1rem); block-size: var(--lr-size-1rem); }
   .maplibregl-ctrl-attrib {
     position: relative;
     padding: var(--lr-map-attribution-padding, 0 var(--lr-space-xs));
@@ -1470,13 +794,6 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
-  ${glassScrollLayerStyles}
-  [part='legend'] > .glass-scroll-layer {
-    /* The zero-size anchor must not add a flex gap before the visible legend content. */
-    margin-block-end: calc(-1 * var(--lr-map-legend-gap, var(--lr-space-xs)));
-  }
-  ${glassSurface('[part="legend"]', css`var(--lr-map-legend-bg, var(--lr-color-surface))`, css`var(--lr-map-legend-bg, var(--lr-color-surface))`, true)}
-
   @media (forced-colors: active) {
     .maplibregl-marker:where([aria-current='location'])::after {
       border-color: Highlight;
@@ -1485,49 +802,11 @@ export const styles = css`
     .maplibregl-ctrl-attrib-button {
       color: ButtonText;
     }
-    .maplibregl-ctrl-attrib-button::before,
-    .map-layers-trigger-icon {
+    .maplibregl-ctrl-attrib-button::before {
       forced-color-adjust: none;
-    }
-    [part='legend-swatch'] {
-      background: Canvas !important;
-      border-color: CanvasText;
-      color: CanvasText;
-    }
-    [part='legend-swatch'][data-pattern='solid'] {
-      background: CanvasText !important;
-    }
-    /* A glyph row keeps its shape readable: the system text color reaches the path through
-       currentColor, so the swatch must not be filled with that same color behind it. The extra
-       [data-pattern] qualifier OUTRANKS the solid-pattern fill above instead of merely following
-       it, so no later edit to this block can leave a solid-pattern glyph row painting CanvasText
-       on CanvasText, which would erase the symbol entirely. Its border is already removed by the
-       base icon rule; the glyph silhouette remains the non-color cue. */
-    [part='legend-swatch'][data-pattern][data-icon='true'] {
-      background: Canvas !important;
-    }
-    /* Forced colors collapse the quiet-text recolor and the swatch opacity above into the same
-       system colors as a visible row, so the hidden toggle needs a cue that survives that
-       collapse. Line-through is the one lr-chart's hidden legend item already uses. */
-    button[part~='legend-toggle-hidden'] {
-      text-decoration-line: line-through;
-      text-decoration-thickness: var(--lr-border-width-medium);
-    }
-    /* Author fills are replaced here, so hover and press on native controls, overlay buttons and
-       legend actions get a system-colour edge, and draggable vertex dots keep a visible system fill. */
-    [part='drawing-vertex'] > span.drawing-vertex-dot {
-      forced-color-adjust: none;
-      background: CanvasText;
-      border-color: Canvas;
-    }
-    [part='drawing-vertex']:where(:not(:disabled)):is(:hover, :active) > span.drawing-vertex-dot {
-      background: Highlight;
     }
     .maplibregl-ctrl-group button:where(:not(:disabled):not(:focus-visible)):is(:hover, :active),
     .maplibregl-ctrl-attrib-button:where(:not(:focus-visible)):is(:hover, :active),
-    details:where(:not([inert])) > [part='layers-trigger']:where(:not(:focus-visible)):is(:hover, :active),
-    .map-layers-picker:where(:not([data-disabled])) > summary:where(:not(:focus-visible)):is(:hover, :active),
-    .map-layers-option:where(:not(:has(input:disabled)):not(:focus-within)):is(:hover, :active),
     :is(
       [part='scene-toggle'],
       button[part='scene-item'],
@@ -1539,9 +818,7 @@ export const styles = css`
       [part='drawing-undo'],
       [part='drawing-complete'],
       [part='drawing-cancel'],
-      [part='anchor-close']:not([data-appearance='icon']),
-      button[part='legend-disclosure'],
-      button[part~='legend-toggle']
+      [part='anchor-close']:not([data-appearance='icon'])
     ):where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));

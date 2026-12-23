@@ -1,7 +1,7 @@
 import { zipWithDeclaredSizes, forgedExpansionZip, expectResourceLimit } from '../../../../test/zip-fixtures.js';
 import { expect } from '@open-wc/testing';
 import JSZip from 'jszip';
-import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
+import { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } from './xlsx-resource-guard.js';
 
 
 
@@ -19,6 +19,30 @@ describe('xlsx resource guard', () => {
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(zipWithDeclaredSizes([1, 1]), 1, 100));
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0x50, 0x4b, 0x03, 0x04]).buffer));
     await assertXlsxArchiveWithinLimits(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer);
+  });
+
+  it('admits a legacy workbook whose theme record embeds a complete package', async () => {
+    const theme = new Uint8Array(await new JSZip().file('theme/theme/theme1.xml', '<a/>').generateAsync({ type: 'arraybuffer' }));
+    const legacy = new Uint8Array(512 + theme.length);
+    legacy.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    legacy.set(theme, 512);
+    await assertXlsxArchiveWithinLimits(legacy.buffer);
+    expect(requiresSheetJsZipReader(legacy.buffer)).to.equal(false);
+    legacy[7] = 0;
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(legacy.buffer));
+  });
+
+  it('admits data-model and printer parts but still counts markup hidden in them', async () => {
+    const utf16 = (text: string): Uint8Array => new Uint8Array([0xff, 0xfe, ...[...text].flatMap(char => [char.charCodeAt(0), 0])]);
+    const pack = (name: string, content: Uint8Array): Promise<ArrayBuffer> =>
+      new JSZip().file(name, content).generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    const markup = utf16('STREAM<a/><b/><c/>');
+    await assertXlsxArchiveWithinLimits(await pack('xl/model/item.data', markup), 10, 10_000);
+    await assertXlsxArchiveWithinLimits(await pack('xl/printerSettings/printerSettings1.bin', new Uint8Array([0, 0, 0, 0x3c, 0])), 10, 10_000);
+    await expectResourceLimit(async () =>
+      assertXlsxArchiveWithinLimits(await pack('xl/model/item.data', markup), 10, 10_000, { maxXmlNodes: 2 }));
+    await expectResourceLimit(async () => assertXlsxArchiveWithinLimits(await pack('xl/worksheets/sheet1.xml', markup), 10, 10_000));
+    await expectResourceLimit(async () => assertXlsxArchiveWithinLimits(await pack('xl/model/../worksheets/sheet1.xml', markup), 10, 10_000));
   });
 
   it('measures deflate output instead of trusting forged uncompressed-size fields', async () => {
@@ -87,5 +111,50 @@ describe('xlsx resource guard', () => {
     const utf8 = await new JSZip().file('xl/worksheets/sheet1.xml', rows)
       .generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
     await assertXlsxArchiveWithinLimits(utf8);
+  });
+
+  it('admits valid OpenDocument Spreadsheets while bounding table-row and table-cell counts and rejecting non-ODS ODF archives', async () => {
+    const buildOds = (contentXml: string, mimetype = 'application/vnd.oasis.opendocument.spreadsheet', extra?: Record<string, string>) => {
+      const archive = new JSZip();
+      archive.file('mimetype', mimetype, { compression: 'STORE' });
+      archive.file('META-INF/manifest.xml', '<manifest:manifest/>');
+      archive.file('content.xml', contentXml);
+      if (extra) {
+        for (const [entryName, data] of Object.entries(extra)) archive.file(entryName, data);
+      }
+      return archive.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    };
+
+    const validOds = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:covered-table-cell/></table:table-row>'
+      + '<TABLE:TABLE-ROW><TABLE:TABLE-CELL><text:p>B</text:p></TABLE:TABLE-CELL></TABLE:TABLE-ROW>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await assertXlsxArchiveWithinLimits(validOds, 10, 10_000, { maxRows: 2, maxCells: 3 });
+    expect(requiresSheetJsZipReader(validOds)).to.equal(true);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(validOds, 10, 10_000, { maxRows: 1 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(validOds, 10, 10_000, { maxCells: 2 }));
+
+    // Trailing unclosed tag name and colon-leading tag name exercise close() and colon reset cleanly.
+    const trailingTagOds = await buildOds('<:x/><table:table-row');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(trailingTagOds, 10, 10_000, { maxRows: 0 }));
+
+    // Non-ODS OpenDocument (.odt), oversized mimetype, and OOXML+manifest polyglots remain refused.
+    const odt = await buildOds('<office:document-content/>', 'application/vnd.oasis.opendocument.text');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(odt));
+    const oversizedMime = await buildOds('<office:document-content/>', 'x'.repeat(300));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(oversizedMime));
+    const polyglot = await buildOds('<office:document-content/>', 'application/vnd.oasis.opendocument.spreadsheet', {
+      'xl/workbook.xml': '<workbook/>',
+    });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(polyglot));
+
+    // SheetJS-only ZIP detection distinguishes XLSB/ODS from XML workbooks and legacy non-ZIP XLS.
+    const xlsb = await new JSZip().file('xl/workbook.bin', new Uint8Array([1, 2, 3])).generateAsync({ type: 'arraybuffer' });
+    const xlsx = await new JSZip().file('xl/workbook.xml', '<workbook/>').generateAsync({ type: 'arraybuffer' });
+    expect(requiresSheetJsZipReader(xlsb)).to.equal(true);
+    expect(requiresSheetJsZipReader(xlsx)).to.equal(false);
+    expect(requiresSheetJsZipReader(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer)).to.equal(false);
   });
 });

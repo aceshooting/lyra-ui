@@ -1,14 +1,10 @@
 import { isPlainDataRecord, readOwnDataValueOr } from '../../../internal/data-descriptors.js';
 import type { LyraMapFeatureRequirements } from './map-loader.js';
+import { admitMapTerrain, normalizeMapProjection, type LyraMapProjection, type LyraMapTerrain } from './map-readers.js';
 import { safeValue, type LyraMapStyleValue } from './map-style-value.js';
 
-/** Declarative shorthand projection override. */
-export type LyraMapProjection = 'mercator' | 'globe';
-/** A current-style raster elevation source and its nonnegative vertical scale. */
-export interface LyraMapTerrain {
-  readonly source: string;
-  readonly exaggeration?: number | undefined;
-}
+export { admitMapTerrain, normalizeMapProjection };
+export type { LyraMapProjection, LyraMapTerrain };
 /** Complete detached native projection specification, retained for replay. */
 export type LyraMapSceneProjection = { readonly [key: string]: LyraMapStyleValue };
 export interface LyraMapSceneBaseline {
@@ -16,25 +12,8 @@ export interface LyraMapSceneBaseline {
   readonly terrain: LyraMapTerrain | null;
 }
 
-export function normalizeMapProjection(value: unknown): LyraMapProjection | undefined {
-  return value === 'mercator' || value === 'globe' ? value : undefined;
-}
-
 function own(record: object, key: string): unknown {
   return readOwnDataValueOr(record, key, () => { throw new TypeError('Invalid map scene descriptor'); });
-}
-
-/** Admit a detached bounded terrain value without executing caller accessors. */
-export function admitMapTerrain(input: unknown): LyraMapTerrain | null | undefined {
-  if (input === undefined || input === null) return input;
-  if (!isPlainDataRecord(input)) throw new TypeError('Invalid map terrain');
-  const source = own(input, 'source');
-  const scale = own(input, 'exaggeration');
-  if (typeof source !== 'string' || source.trim().length === 0 || source.length > 4096 ||
-    (scale !== undefined && (typeof scale !== 'number' || !Number.isFinite(scale) || scale < 0))) {
-    throw new TypeError('Invalid map terrain');
-  }
-  return Object.freeze({ source, exaggeration: scale === undefined ? 1 : scale as number });
 }
 
 /** Snapshot complete replay data independently of modular preparation requirements. */

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} निवडले',
   actionBarClearSelection: 'निवड पुसा',
   actionBarSelectionCleared: 'निवड पुसली',
+  sheetLabel: 'पॅनेल',
+  sheetResizeHandle: 'पॅनेलचा आकार बदला',
+  sheetSnapped: 'पॅनेलचा आकार {size} केला',
 };
 
 registerLyraLocale('mr', strings);

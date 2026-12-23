@@ -353,6 +353,9 @@
     "transfer-list": "forms",
     "action-bar": "overlays",
     "editable": "forms",
-    "flame-graph": "data"
+    "flame-graph": "data",
+    "barcode": "media",
+    "sheet": "overlays",
+    "masonry": "layout"
   }
 }

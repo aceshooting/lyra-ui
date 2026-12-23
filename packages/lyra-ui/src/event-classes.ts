@@ -2263,6 +2263,17 @@ export class LyraItemChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
+ * Class of every `lr-layout` event; `event instanceof LyraLayoutEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraLayoutEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-layout']>> {
+  static override get eventName(): 'lr-layout' { return 'lr-layout'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-layout']>, options?: LyraEventOptions) {
+    super('lr-layout', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-layout-change` event; `event instanceof LyraLayoutChangeEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -4852,6 +4863,17 @@ export class LyraSlideChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
   static override get eventName(): 'lr-slide-change' { return 'lr-slide-change'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-slide-change']>, options?: LyraEventOptions) {
     super('lr-slide-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-snap-change` event; `event instanceof LyraSnapChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraSnapChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-snap-change']>> {
+  static override get eventName(): 'lr-snap-change' { return 'lr-snap-change'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-snap-change']>, options?: LyraEventOptions) {
+    super('lr-snap-change', detail, options);
   }
 }
 

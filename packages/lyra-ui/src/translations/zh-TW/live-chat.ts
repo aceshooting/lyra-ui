@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: '儀表板對話',
   liveConversation: '對話',
-  liveCanvas: '資料顯示區',
+  liveCanvas: '即時儀表板',
   liveCanvasEmpty: '提出問題後，儀表板就會顯示在這裡。',
   liveCanvasToolsEmpty: '執行工具後，結果就會顯示在這裡。',
   liveComposerPlaceholder: '描述你想要的儀表板…',

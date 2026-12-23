@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Выбрано: {count}',
   actionBarClearSelection: 'Снять выделение',
   actionBarSelectionCleared: 'Выделение снято',
+  sheetLabel: 'Панель',
+  sheetResizeHandle: 'Изменить размер панели',
+  sheetSnapped: 'Размер панели изменён: {size}',
 };
 
 registerLyraLocale('ru', strings);

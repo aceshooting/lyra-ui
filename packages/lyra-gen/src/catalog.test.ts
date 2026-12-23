@@ -135,13 +135,28 @@ test('host-only properties stay out of prompts, artifacts and exported schemas a
   assert.ok(rejected.diagnostics.some(item => item.code === 'props.unknown'));
   const base = { tag: 'lr-stat', properties: { label: { type: 'string' as const } }, prepareProperties: (props: Record<string, unknown>) => props };
   for (const component of [
-    { ...base, hostProperties: ['label'] },
+    { ...base, required: ['label'], hostProperties: ['label'] },
+    { ...base, properties: { ...base.properties, value: { type: 'string' as const } }, bindings: { label: { property: 'value', event: 'input' } }, hostProperties: ['label'] },
     { ...base, hostProperties: ['imageUrl'] },
     { ...base, hostProperties: ['href'] },
     { ...base, hostProperties: ['onclick'] },
     { ...base, hostProperties: ['a', 'a'] },
     { tag: 'lr-stat', properties: {}, hostProperties: ['valueFormatter'] },
   ]) assert.throws(() => createCatalog({ id: 'bad', version: '1', components: { metric: component } }), TypeError);
+});
+
+test('a host reservation takes a property out of the generated schema of the role it spreads', () => {
+  const packaged = { tag: 'lr-stat', properties: { label: { type: 'string' as const, maxLength: 64 }, legendDisplay: { type: 'string' as const, enum: ['auto', 'label'] } } };
+  const catalog = createCatalog({ id: 'host', version: '1', components: { metric: {
+    ...packaged, hostProperties: ['legendDisplay'], prepareProperties: (props: Record<string, unknown>) => ({ ...props, legendDisplay: 'label' }),
+  } } });
+  assert.deepEqual(Object.keys(catalog.components['metric']!.properties), ['label']);
+  assert.ok(!buildCatalogPrompt(catalog).includes('legendDisplay'));
+  assert.deepEqual(Object.keys(packaged.properties), ['label', 'legendDisplay'], 'the packaged role is not changed');
+  const view = (props: Record<string, string>) => validateView({ version: '1' as const, surfaceId: 's', revision: 0,
+    catalog: { id: 'host', version: '1' }, root: { id: 'r', type: 'metric', props } }, catalog);
+  assert.equal(view({ label: 'Revenue' }).ok, true);
+  assert.ok(view({ label: 'Revenue', legendDisplay: 'auto' }).diagnostics.some(item => item.code === 'props.unknown'));
 });
 
 test('initial properties name generated or host properties, stay out of artifacts, and are bounded', () => {

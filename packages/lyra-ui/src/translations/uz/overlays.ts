@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ta tanlandi',
   actionBarClearSelection: 'Tanlovni tozalash',
   actionBarSelectionCleared: 'Tanlov bekor qilindi',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Panel oʻlchamini oʻzgartirish',
+  sheetSnapped: 'Panel oʻlchami {size} ga oʻzgartirildi',
 };
 
 registerLyraLocale('uz', strings);

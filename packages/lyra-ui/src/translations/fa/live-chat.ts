@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'گفت‌وگوی داشبورد',
   liveConversation: 'گفت‌وگو',
-  liveCanvas: 'فضای نمایش داده‌ها',
+  liveCanvas: 'داشبورد زنده',
   liveCanvasEmpty: 'سؤالی بپرسید تا داشبورد اینجا نمایش داده شود.',
   liveCanvasToolsEmpty: 'ابزاری را اجرا کنید تا نتیجه‌اش اینجا نمایش داده شود.',
   liveComposerPlaceholder: 'درخواست ساخت داشبورد کنید…',

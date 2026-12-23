@@ -5,7 +5,9 @@ requires `connect-src blob:`.
 
 Action backgrounds accept `--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and `--lr-email-viewer-action-active-bg`.
 
-Fetches and parses `.eml` messages with the optional `postal-mime` peer. HTML message bodies are
+Fetches and parses `.eml` messages with the optional `postal-mime` peer and Outlook `.msg`
+(OLE2/CFBF) messages with a built-in, zero-dependency, lazy-loaded parser (enforcing hard byte,
+sector, directory, cycle, and attachment ceilings). HTML message bodies are
 sanitized through the existing optional `dompurify` peer before rendering; plain-text messages
 remain available without DOMPurify. Header values, attachment filenames and plain-text bodies use
 `dir="auto"`, so caller text keeps its own direction under an RTL host. Attachments are listed as filename and size only (the parsed
@@ -102,15 +104,17 @@ of `[part="body"]`; also settable via the `max-height` property, which writes th
 actions (attachment buttons and quote toggles).
 
 **Granular registration:** `lr-email-viewer.js` registers the element and its document-viewer
-renderer. To let `<lr-document-viewer>` open `.eml` files without loading this element eagerly,
-import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js` once; it
-installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as a stable
-reference to the tag it eventually registers.
+renderer. To let `<lr-document-viewer>` open `.eml` and `.msg` files without loading this element
+eagerly, import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js`
+once; it installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as
+a stable reference to the tag it eventually registers.
 
-**Optional peer dependencies:** install `postal-mime` and `dompurify` with
-`pnpm add postal-mime dompurify`. The component registers `message/rfc822` and falls back to
-matching `.eml` filenames in `<lr-document-viewer>`. Fail-closed behavior is explicit: an absent
+**Optional peer dependencies:** install `postal-mime` (for `.eml`) and `dompurify` (for HTML
+bodies in `.eml` and `.msg`) with `pnpm add postal-mime dompurify`. The component registers
+`message/rfc822` and `application/vnd.ms-outlook`, and falls back to matching `.eml` and `.msg`
+filenames in `<lr-document-viewer>`. `.msg` files are parsed by the built-in lazy OLE2/CFBF parser
+without requiring `postal-mime`. Fail-closed behavior is explicit: an absent
 `postal-mime` renders `[part="error"]` with the localized
-`emailViewerMissingParser` message (nothing is parseable without it), and an HTML-only message
-(no `text/plain` alternative) with `dompurify` absent renders the localized
+`emailViewerMissingParser` message for `.eml` files, and an HTML-only `.eml` or `.msg` message
+(no plain-text alternative) with `dompurify` absent renders the localized
 `documentViewerMissingSanitizer` message rather than silently showing an empty body.

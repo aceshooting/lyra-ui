@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Sembang untuk membina papan pemuka',
   liveConversation: 'Perbualan',
-  liveCanvas: 'Ruang paparan data',
+  liveCanvas: 'Papan pemuka langsung',
   liveCanvasEmpty: 'Ajukan soalan dan papan pemuka akan dipaparkan di sini.',
   liveCanvasToolsEmpty: 'Jalankan alat dan hasilnya akan dipaparkan di sini.',
   liveComposerPlaceholder: 'Minta papan pemuka dibina…',

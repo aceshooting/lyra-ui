@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Haasawa daashboordii',
   liveConversation: 'Haasawa',
-  liveCanvas: 'Iddoo agarsiisa deetaa',
+  liveCanvas: 'Daashboordii kallattii',
   liveCanvasEmpty: 'Gaaffii gaafadhu. Daashboordiin asitti mul\'ata.',
   liveCanvasToolsEmpty: 'Meeshaa tokko hojii irra oolchi. Bu\'aan isaa asitti mul\'ata.',
   liveComposerPlaceholder: 'Daashboordii akka siif qophaa\'u gaafadhu…',

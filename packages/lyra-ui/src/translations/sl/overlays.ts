@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Izbrano: {count}',
   actionBarClearSelection: 'Počisti izbor',
   actionBarSelectionCleared: 'Izbor je počiščen',
+  sheetLabel: 'Podokno',
+  sheetResizeHandle: 'Spremeni velikost podokna',
+  sheetSnapped: 'Velikost podokna spremenjena na {size}',
 };
 
 registerLyraLocale('sl', strings);

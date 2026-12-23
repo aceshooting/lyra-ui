@@ -98,6 +98,8 @@ export type LyraBarChartSvelteProps = LyraSvelteElementProps<'lr-bar-chart'>;
 
 export type LyraBarListSvelteProps = LyraSvelteElementProps<'lr-bar-list'>;
 
+export type LyraBarcodeSvelteProps = LyraSvelteElementProps<'lr-barcode'>;
+
 export type LyraBoxPlotSvelteProps = LyraSvelteElementProps<'lr-box-plot'>;
 
 export type LyraBranchPickerSvelteProps = LyraSvelteElementProps<'lr-branch-picker'>;
@@ -414,6 +416,8 @@ export type LyraMarkdownCoreSvelteProps = LyraSvelteElementProps<'lr-markdown-co
 
 export type LyraMarkdownEditorSvelteProps = LyraSvelteElementProps<'lr-markdown-editor'>;
 
+export type LyraMasonrySvelteProps = LyraSvelteElementProps<'lr-masonry'>;
+
 export type LyraMcpAppSvelteProps = LyraSvelteElementProps<'lr-mcp-app'>;
 
 export type LyraMediaCardSvelteProps = LyraSvelteElementProps<'lr-media-card'>;
@@ -597,6 +601,8 @@ export type LyraSelectionToolbarSvelteProps = LyraSvelteElementProps<'lr-selecti
 export type LyraSequencePlaybackSvelteProps = LyraSvelteElementProps<'lr-sequence-playback'>;
 
 export type LyraSequenceStripSvelteProps = LyraSvelteElementProps<'lr-sequence-strip'>;
+
+export type LyraSheetSvelteProps = LyraSvelteElementProps<'lr-sheet'>;
 
 export type LyraSignaturePadSvelteProps = LyraSvelteElementProps<'lr-signature-pad'>;
 
@@ -788,6 +794,7 @@ export interface LyraSvelteElements {
   'lr-badge': LyraBadgeSvelteProps;
   'lr-bar-chart': LyraBarChartSvelteProps;
   'lr-bar-list': LyraBarListSvelteProps;
+  'lr-barcode': LyraBarcodeSvelteProps;
   'lr-box-plot': LyraBoxPlotSvelteProps;
   'lr-branch-picker': LyraBranchPickerSvelteProps;
   'lr-breadcrumb': LyraBreadcrumbSvelteProps;
@@ -946,6 +953,7 @@ export interface LyraSvelteElements {
   'lr-markdown': LyraMarkdownSvelteProps;
   'lr-markdown-core': LyraMarkdownCoreSvelteProps;
   'lr-markdown-editor': LyraMarkdownEditorSvelteProps;
+  'lr-masonry': LyraMasonrySvelteProps;
   'lr-mcp-app': LyraMcpAppSvelteProps;
   'lr-media-card': LyraMediaCardSvelteProps;
   'lr-memory-panel': LyraMemoryPanelSvelteProps;
@@ -1038,6 +1046,7 @@ export interface LyraSvelteElements {
   'lr-selection-toolbar': LyraSelectionToolbarSvelteProps;
   'lr-sequence-playback': LyraSequencePlaybackSvelteProps;
   'lr-sequence-strip': LyraSequenceStripSvelteProps;
+  'lr-sheet': LyraSheetSvelteProps;
   'lr-signature-pad': LyraSignaturePadSvelteProps;
   'lr-skeleton': LyraSkeletonSvelteProps;
   'lr-slider': LyraSliderSvelteProps;
@@ -1150,6 +1159,7 @@ export interface LyraElementTagNameMap {
   'lr-badge': LyraComponentTypeMap['lr-badge']['element'];
   'lr-bar-chart': LyraComponentTypeMap['lr-bar-chart']['element'];
   'lr-bar-list': LyraComponentTypeMap['lr-bar-list']['element'];
+  'lr-barcode': LyraComponentTypeMap['lr-barcode']['element'];
   'lr-box-plot': LyraComponentTypeMap['lr-box-plot']['element'];
   'lr-branch-picker': LyraComponentTypeMap['lr-branch-picker']['element'];
   'lr-breadcrumb': LyraComponentTypeMap['lr-breadcrumb']['element'];
@@ -1308,6 +1318,7 @@ export interface LyraElementTagNameMap {
   'lr-markdown': LyraComponentTypeMap['lr-markdown']['element'];
   'lr-markdown-core': LyraComponentTypeMap['lr-markdown-core']['element'];
   'lr-markdown-editor': LyraComponentTypeMap['lr-markdown-editor']['element'];
+  'lr-masonry': LyraComponentTypeMap['lr-masonry']['element'];
   'lr-mcp-app': LyraComponentTypeMap['lr-mcp-app']['element'];
   'lr-media-card': LyraComponentTypeMap['lr-media-card']['element'];
   'lr-memory-panel': LyraComponentTypeMap['lr-memory-panel']['element'];
@@ -1400,6 +1411,7 @@ export interface LyraElementTagNameMap {
   'lr-selection-toolbar': LyraComponentTypeMap['lr-selection-toolbar']['element'];
   'lr-sequence-playback': LyraComponentTypeMap['lr-sequence-playback']['element'];
   'lr-sequence-strip': LyraComponentTypeMap['lr-sequence-strip']['element'];
+  'lr-sheet': LyraComponentTypeMap['lr-sheet']['element'];
   'lr-signature-pad': LyraComponentTypeMap['lr-signature-pad']['element'];
   'lr-skeleton': LyraComponentTypeMap['lr-skeleton']['element'];
   'lr-slider': LyraComponentTypeMap['lr-slider']['element'];

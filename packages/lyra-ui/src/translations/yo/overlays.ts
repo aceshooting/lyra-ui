@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'A yan {count}',
   actionBarClearSelection: 'Pa yíyan rẹ́',
   actionBarSelectionCleared: 'A pa yíyan rẹ́',
+  sheetLabel: 'Pánẹ́lì',
+  sheetResizeHandle: 'Yí ìwọ̀n pánẹ́lì padà',
+  sheetSnapped: 'A yí ìwọ̀n pánẹ́lì padà sí {size}',
 };
 
 registerLyraLocale('yo', strings);

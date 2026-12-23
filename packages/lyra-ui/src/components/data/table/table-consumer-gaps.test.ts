@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-table.js';
 import type { LyraTable, TableCellInputDetail, TableColumn } from '../../lr-table.js';
 import { installTableTestHooks, type Row, rows } from '../../../../test/table.js';
@@ -80,6 +80,37 @@ describe('lr-table has-more focus relocation', () => {
     await el.updateComplete;
     expect([...seenKeys]).to.deep.equal(['c', 'd']);
     expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['rowKey']).to.equal('string:d');
+  });
+
+  it('recovers focus on the last row when the target throws, matches nothing or is an invalid selector', async () => {
+    const targets: LyraTable<Row>['moreFocusTarget'][] = [
+      () => { throw new Error('consumer'); }, () => null, '#nothing-here', '((', document.createElement('button'),
+    ];
+    for (const target of targets) {
+      const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Scores" has-more></lr-table>`);
+      el.columns = cols;
+      el.rowKey = (r) => r.id;
+      el.rows = rows;
+      el.moreFocusTarget = target;
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!.focus();
+      el.hasMore = false;
+      await el.updateComplete;
+      expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['rowKey']).to.equal(`string:${rows.at(-1)!.id}`);
+    }
+  });
+
+  it('keeps focus in the table when it lost every row', async () => {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Scores" has-more></lr-table>`);
+    el.columns = cols;
+    el.rowKey = (r) => r.id;
+    el.rows = rows;
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!.focus();
+    el.rows = [];
+    el.hasMore = false;
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement !== null, 'focus dropped to the body');
   });
 
   it('does not steal focus when more-button was not focused', async () => {

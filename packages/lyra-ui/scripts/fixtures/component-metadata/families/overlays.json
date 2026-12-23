@@ -4,7 +4,8 @@
     "new-component-experimental": [
       "lr-action-bar",
       "lr-help",
-      "lr-notification-list"
+      "lr-notification-list",
+      "lr-sheet"
     ],
     "published-stable": [
       "lr-badge",

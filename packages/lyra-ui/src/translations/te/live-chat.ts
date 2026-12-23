@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'డాష్‌బోర్డ్ చాట్',
   liveConversation: 'సంభాషణ',
-  liveCanvas: 'డేటా ప్రదర్శన ప్రాంతం',
+  liveCanvas: 'లైవ్ డాష్‌బోర్డ్',
   liveCanvasEmpty: 'ఒక ప్రశ్న అడగండి. డాష్‌బోర్డ్ ఇక్కడ కనిపిస్తుంది.',
   liveCanvasToolsEmpty: 'ఒక సాధనాన్ని అమలు చేయండి. దాని ఫలితం ఇక్కడ కనిపిస్తుంది.',
   liveComposerPlaceholder: 'డాష్‌బోర్డ్ సృష్టించమని అడగండి…',

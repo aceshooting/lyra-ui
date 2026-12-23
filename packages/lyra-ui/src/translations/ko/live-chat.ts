@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: '대시보드 생성 채팅',
   liveConversation: '대화',
-  liveCanvas: '데이터 표시 영역',
+  liveCanvas: '라이브 대시보드',
   liveCanvasEmpty: '질문하면 여기에 대시보드가 표시됩니다.',
   liveCanvasToolsEmpty: '도구를 실행하면 여기에 결과가 표시됩니다.',
   liveComposerPlaceholder: '만들고 싶은 대시보드를 설명하세요…',

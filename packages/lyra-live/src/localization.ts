@@ -9,7 +9,7 @@ import type { LiveErrorCode } from './types.js';
 export const LYRA_LIVE_STRINGS = Object.freeze({
   liveChatLabel: 'Dashboard chat',
   liveConversation: 'Conversation',
-  liveCanvas: 'Data canvas',
+  liveCanvas: 'Live Dashboard',
   liveCanvasEmpty: 'Ask a question and the dashboard appears here.',
   liveCanvasToolsEmpty: 'Run a tool and its result appears here.',
   liveComposerPlaceholder: 'Ask for a dashboard…',

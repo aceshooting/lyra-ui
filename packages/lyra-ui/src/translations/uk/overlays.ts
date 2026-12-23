@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Вибрано: {count}',
   actionBarClearSelection: 'Очистити вибір',
   actionBarSelectionCleared: 'Вибір скасовано',
+  sheetLabel: 'Панель',
+  sheetResizeHandle: 'Змінити розмір панелі',
+  sheetSnapped: 'Розмір панелі змінено: {size}',
 };
 
 registerLyraLocale('uk', strings);

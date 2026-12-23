@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Vybrané: {count}',
   actionBarClearSelection: 'Zrušiť výber',
   actionBarSelectionCleared: 'Výber zrušený',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Zmeniť veľkosť panela',
+  sheetSnapped: 'Veľkosť panela zmenená na {size}',
 };
 
 registerLyraLocale('sk', strings);

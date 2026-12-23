@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count}টি নির্বাচিত',
   actionBarClearSelection: 'নির্বাচন মুছুন',
   actionBarSelectionCleared: 'নির্বাচন মুছে ফেলা হয়েছে',
+  sheetLabel: 'প্যানেল',
+  sheetResizeHandle: 'প্যানেলের আকার বদলান',
+  sheetSnapped: 'প্যানেলের আকার {size} করা হয়েছে',
 };
 
 registerLyraLocale('bn', strings);

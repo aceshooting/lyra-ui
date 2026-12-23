@@ -22,6 +22,7 @@ import {
 } from './inherited-attribute-hub.js';
 import { requestContextUpdate } from './context-update.js';
 
+const LOCALE_CONTEXT_ATTRIBUTES = ['locale', 'lang'] as const;
 const INHERITED_CONTEXT_ATTRIBUTES = [
   'locale',
   'lang',
@@ -58,7 +59,6 @@ interface InheritedContextState {
 
 interface RootObservation {
   readonly root: Node;
-  readonly releaseObserver: InheritedAttributeRelease;
   readonly localeSubscribers: WeakMap<
     Element,
     Set<InheritedContextSubscription>
@@ -69,7 +69,11 @@ interface RootObservation {
   >;
   readonly styleSignatures: WeakMap<Element, string>;
   readonly directionSubscriptions: Set<InheritedContextSubscription>;
-  readonly slotchange?: EventListener;
+  localeRelease?: InheritedAttributeRelease;
+  directionRelease?: InheritedAttributeRelease;
+  slotchange?: EventListener;
+  localeCount: number;
+  directionCount: number;
   subscriberCount: number;
 }
 
@@ -161,38 +165,44 @@ function queueSubscription(
   queueMicrotask(flushInheritedContextChanges);
 }
 
-function createRootObservation(
-  root: Node,
-  Observer: typeof MutationObserver
-): RootObservation | undefined {
-  const target = observationTarget(root);
-  if (!target) return undefined;
-  const localeSubscribers = new WeakMap<
-    Element,
-    Set<InheritedContextSubscription>
-  >();
-  const directionSubscribers = new WeakMap<
-    Element,
-    Set<InheritedContextSubscription>
-  >();
-  const styleSignatures = new WeakMap<Element, string>();
-  const directionSubscriptions = new Set<InheritedContextSubscription>();
-  const queueSlotChanges = (): void => {
-    for (const subscription of [...directionSubscriptions]) queueSubscription(subscription, false, true, true);
+function createRootObservation(root: Node): RootObservation | undefined {
+  if (!observationTarget(root)) return undefined;
+  const observation: RootObservation = {
+    root,
+    localeSubscribers: new WeakMap(),
+    directionSubscribers: new WeakMap(),
+    styleSignatures: new WeakMap(),
+    directionSubscriptions: new Set(),
+    localeCount: 0,
+    directionCount: 0,
+    subscriberCount: 0,
   };
-  let releaseObserver: InheritedAttributeRelease | undefined;
+  rootObservations.set(root, observation);
+  return observation;
+}
+
+function ensureObservationChannel(
+  observation: RootObservation,
+  kind: InheritedContextKind,
+  Observer: typeof MutationObserver,
+): void {
+  const isDirection = kind === 'direction';
+  if (isDirection ? observation.directionRelease : observation.localeRelease) return;
+  const queueSlotChanges = (): void => {
+    for (const subscription of [...observation.directionSubscriptions]) {
+      queueSubscription(subscription, false, true, true);
+    }
+  };
+  let release: InheritedAttributeRelease | undefined;
   let slotchange: EventListener | undefined;
   try {
-    releaseObserver = subscribeInheritedAttributes(root, Observer, {
-      attributes: INHERITED_CONTEXT_ATTRIBUTES,
-      childList: root.nodeType === 11,
+    release = subscribeInheritedAttributes(observation.root, Observer, {
+      attributes: isDirection ? INHERITED_CONTEXT_ATTRIBUTES : LOCALE_CONTEXT_ATTRIBUTES,
+      childList: isDirection && observation.root.nodeType === 11,
       changed: (records) => {
         let flattenedTreeMoved = false;
         for (const record of records) {
           if (record.type === 'childList') {
-            // Only a slot can change a host's flattened ancestry without reconnecting it, and a
-            // removed slot's own slotchange fires outside this root. Ordinary template commits
-            // (rows inserted, moved, removed) re-derive nothing.
             flattenedTreeMoved ||=
               someListedNode(record.addedNodes, nodeContainsSlot) ||
               someListedNode(record.removedNodes, nodeContainsSlot);
@@ -202,33 +212,35 @@ function createRootObservation(
             record.type !== 'attributes' ||
             (record.target as { nodeType?: number }).nodeType !== 1 ||
             typeof (record.target as Element).getAttribute !== 'function'
-          )
+          ) {
             continue;
+          }
           const mutationTarget = record.target as Element;
-          const attribute = record.attributeName;
-          const localeChanged = attribute === 'locale' || attribute === 'lang';
-          if (localeChanged) {
-            for (const subscription of localeSubscribers.get(mutationTarget) ?? []) {
+          if (!isDirection) {
+            for (const subscription of observation.localeSubscribers.get(mutationTarget) ?? []) {
               queueSubscription(subscription, true, false);
             }
+            continue;
           }
+          const attribute = record.attributeName;
           if (attribute === 'style') {
-            const subs = directionSubscribers.get(mutationTarget);
+            const subs = observation.directionSubscribers.get(mutationTarget);
             const next = subs?.size ? readStyleSignature(mutationTarget) : '';
-            if (subs?.size && (next === undefined || styleSignatures.get(mutationTarget) !== next)) {
-              if (next !== undefined) styleSignatures.set(mutationTarget, next);
+            if (subs?.size && (next === undefined || observation.styleSignatures.get(mutationTarget) !== next)) {
+              if (next !== undefined) observation.styleSignatures.set(mutationTarget, next);
               for (const subscription of subs) queueSubscription(subscription, false, true, false);
             }
             continue;
           }
-          const directionRelevant =
+          const flattenedTreeChanged = attribute === 'slot' || attribute === 'name';
+          if (
+            flattenedTreeChanged ||
             attribute === 'dir' ||
             attribute === 'class' ||
-            localeChanged;
-          const flattenedTreeChanged =
-            attribute === 'slot' || attribute === 'name';
-          if (directionRelevant || flattenedTreeChanged) {
-            for (const subscription of directionSubscribers.get(mutationTarget) ?? []) {
+            attribute === 'locale' ||
+            attribute === 'lang'
+          ) {
+            for (const subscription of observation.directionSubscribers.get(mutationTarget) ?? []) {
               queueSubscription(subscription, false, true, flattenedTreeChanged);
             }
           }
@@ -236,40 +248,32 @@ function createRootObservation(
         if (flattenedTreeMoved) queueSlotChanges();
       },
     });
-    // A live target and observer constructor were already validated above. A failed subscription
-    // must abort the entire acquisition so earlier roots cannot remain partially bound.
-    if (!releaseObserver) throw new Error('Unable to subscribe to inherited attributes.');
-    if (root.nodeType === 11) {
+    if (!release) throw new Error('Unable to subscribe to inherited attributes.');
+    if (isDirection && observation.root.nodeType === 11) {
       slotchange = queueSlotChanges;
-      root.addEventListener('slotchange', slotchange);
+      observation.root.addEventListener('slotchange', slotchange);
     }
   } catch {
     try {
-      releaseObserver?.();
+      release?.();
     } catch {
       // Setup already failed; cleanup must not replace that failure or strand earlier roots.
     }
     if (slotchange) {
       try {
-        root.removeEventListener('slotchange', slotchange);
+        observation.root.removeEventListener('slotchange', slotchange);
       } catch {
         // A hostile root must not prevent transaction rollback.
       }
     }
     throw new Error('Unable to observe inherited context in the owner realm.');
   }
-  const observation: RootObservation = {
-    root,
-    releaseObserver,
-    localeSubscribers,
-    directionSubscribers,
-    styleSignatures,
-    directionSubscriptions,
-    slotchange,
-    subscriberCount: 0,
-  };
-  rootObservations.set(root, observation);
-  return observation;
+  if (isDirection) {
+    observation.directionRelease = release;
+    observation.slotchange = slotchange;
+  } else {
+    observation.localeRelease = release;
+  }
 }
 
 function openShadowRoot(element: Element | null): Node | null {
@@ -289,56 +293,53 @@ function groupedAncestors(
     if (group) group.push(ancestor);
     else byRoot.set(root, [ancestor]);
   };
+  let prospectiveRoots: Node[] | undefined;
   if (kind === 'direction') {
-    visitAncestorChain(flattenedParentElement(host), flattenedParentElement, visited, groupAncestor);
+    const recordProspective = (element: Element): void => {
+      if (assignedSlotOf(element)) return;
+      const prospectiveSlotRoot = openShadowRoot(element.parentElement);
+      if (prospectiveSlotRoot) (prospectiveRoots ??= []).push(prospectiveSlotRoot);
+    };
+    recordProspective(host);
+    visitAncestorChain(flattenedParentElement(host), flattenedParentElement, visited, (ancestor) => {
+      groupAncestor(ancestor);
+      recordProspective(ancestor);
+    });
   }
   // A slotted host inherits CSS through its slot, but `:lang()` still follows its DOM ancestry.
   visitAncestorChain(domParentElement(host), domParentElement, visited, groupAncestor);
-
-  // An unassigned light child cannot yet expose its eventual slot in the flattened-parent walk.
-  // When the parent has an open root, share one root-level slotchange listener so later slot
-  // insertion/name changes can rebind it. Closed roots deliberately expose no equivalent handle.
-  // Every unassigned element of the flattened chain counts, not only the host: a host inside a
-  // light-DOM wrapper reaches its slot through that wrapper's own later assignment.
-  if (kind === 'direction') {
-    const prospective = (element: Element): void => {
-      if (assignedSlotOf(element)) return;
-      const prospectiveSlotRoot = openShadowRoot(element.parentElement);
-      if (prospectiveSlotRoot && !byRoot.has(prospectiveSlotRoot))
-        byRoot.set(prospectiveSlotRoot, []);
-    };
-    prospective(host);
-    visitAncestorChain(flattenedParentElement(host), flattenedParentElement, new Set(), prospective);
+  if (prospectiveRoots) {
+    for (const root of prospectiveRoots) {
+      if (!byRoot.has(root)) byRoot.set(root, []);
+    }
   }
   return byRoot;
 }
 
-function releaseObservationReference(observation: RootObservation): void {
+function releaseObservationReference(observation: RootObservation, kind: InheritedContextKind): void {
+  const isDirection = kind === 'direction';
   observation.subscriberCount -= 1;
-  if (observation.subscriberCount !== 0) return;
-  if (rootObservations.get(observation.root) === observation) {
+  const remaining = isDirection ? (observation.directionCount -= 1) : (observation.localeCount -= 1);
+  if (observation.subscriberCount === 0 && rootObservations.get(observation.root) === observation) {
     rootObservations.delete(observation.root);
   }
-  if (observation.slotchange) {
-    try {
-      observation.root.removeEventListener(
-        'slotchange',
-        observation.slotchange
-      );
-    } catch {
-      // A hostile root must not prevent releasing the underlying observer.
+  if (remaining !== 0) return;
+  if (isDirection) {
+    const slotchange = observation.slotchange;
+    observation.slotchange = undefined;
+    if (slotchange) {
+      try { observation.root.removeEventListener('slotchange', slotchange); } catch { /* hostile root */ }
     }
   }
-  try {
-    observation.releaseObserver();
-  } catch {
-    // The registry has already retired an unusable hostile observer.
-  }
+  const release = isDirection ? observation.directionRelease : observation.localeRelease;
+  if (isDirection) observation.directionRelease = undefined;
+  else observation.localeRelease = undefined;
+  try { release?.(); } catch { /* hostile observer */ }
 }
 
-function releaseUnattachedBindings(bindings: readonly RootBinding[]): void {
+function releaseUnattachedBindings(bindings: readonly RootBinding[], kind: InheritedContextKind): void {
   for (const { observation } of bindings)
-    releaseObservationReference(observation);
+    releaseObservationReference(observation, kind);
 }
 
 function releaseOwnerLifecycle(
@@ -403,15 +404,25 @@ function acquireRootBindings(
   const bindings: RootBinding[] = [];
   try {
     for (const [root, ancestors] of groupedAncestors(host, kind)) {
-      const observation =
-        rootObservations.get(root) ?? createRootObservation(root, Observer);
+      const existing = rootObservations.get(root);
+      const observation = existing ?? createRootObservation(root);
       if (!observation) continue;
+      try {
+        ensureObservationChannel(observation, kind, Observer);
+      } catch (error) {
+        if (!existing && observation.subscriberCount === 0 && rootObservations.get(root) === observation) {
+          rootObservations.delete(root);
+        }
+        throw error;
+      }
       observation.subscriberCount += 1;
+      if (kind === 'locale') observation.localeCount += 1;
+      else observation.directionCount += 1;
       bindings.push({ observation, ancestors });
     }
     return bindings;
   } catch {
-    releaseUnattachedBindings(bindings);
+    releaseUnattachedBindings(bindings, kind);
     return undefined;
   }
 }
@@ -521,11 +532,11 @@ function rebind(
   if (sameBindings(previous, next)) {
     // Unchanged ancestry (the common case after an unrelated slot change): keep the attached
     // maps and just return the root references the probe acquired.
-    releaseUnattachedBindings(next);
+    releaseUnattachedBindings(next, kind);
     return true;
   }
   detachBindings(subscription, kind, previous);
-  releaseUnattachedBindings(previous);
+  releaseUnattachedBindings(previous, kind);
   attachBindings(subscription, kind, next);
   setCurrentBindings(subscription, kind, next);
   return true;
@@ -667,9 +678,9 @@ function stopInheritedContextObservation(
   subscription.active = false;
   pendingSubscriptions.delete(subscription);
   detachBindings(subscription, 'locale', subscription.localeBindings);
-  releaseUnattachedBindings(subscription.localeBindings);
+  releaseUnattachedBindings(subscription.localeBindings, 'locale');
   detachBindings(subscription, 'direction', subscription.directionBindings);
-  releaseUnattachedBindings(subscription.directionBindings);
+  releaseUnattachedBindings(subscription.directionBindings, 'direction');
   subscription.localeBindings = [];
   subscription.directionBindings = [];
   subscription.localeBound = false;
@@ -798,10 +809,10 @@ export function observedInheritedChannels(host: Element): number {
   const subscription = hostSubscriptions.get(host);
   if (!subscription?.active) return 0;
   for (let i = 0; i < subscription.localeBindings.length; i += 1) {
-    subscription.localeBindings[i]!.observation.releaseObserver.flush();
+    subscription.localeBindings[i]!.observation.localeRelease?.flush();
   }
   for (let i = 0; i < subscription.directionBindings.length; i += 1) {
-    subscription.directionBindings[i]!.observation.releaseObserver.flush();
+    subscription.directionBindings[i]!.observation.directionRelease?.flush();
   }
   return (
     (subscription.localeBound && !subscription.recheckLocale ? 1 : 0) |

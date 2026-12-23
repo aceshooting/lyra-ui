@@ -2,6 +2,17 @@ import type { ComplexAttributeConverter } from 'lit';
 import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
+
+export function sanitizeNodeColor(color: string | undefined): string | undefined {
+  return sanitizeCssColor(color);
+}
+
+/** Assigns a typed node with no explicit color a slot from the ordered categorical fallback
+ *  palette, cycling every 8 entries (`--lr-graph-cat-1`…`--lr-graph-cat-8`). */
+export function categoricalPaletteColor(index: number): string {
+  return `var(--lr-graph-cat-${(index % 8) + 1})`;
+}
 
 /** World px radius of the "+" expand badge, shared across SVG and canvas renderers. */
 export const EXPAND_BADGE_R = 5;

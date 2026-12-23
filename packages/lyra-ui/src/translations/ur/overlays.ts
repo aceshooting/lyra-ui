@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} منتخب کیے گئے',
   actionBarClearSelection: 'انتخاب صاف کریں',
   actionBarSelectionCleared: 'انتخاب صاف کر دیا گیا',
+  sheetLabel: 'پینل',
+  sheetResizeHandle: 'پینل کا سائز بدلیں',
+  sheetSnapped: 'پینل کا سائز {size} کر دیا گیا',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

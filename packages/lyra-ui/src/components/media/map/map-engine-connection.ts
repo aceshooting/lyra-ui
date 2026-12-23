@@ -3,9 +3,9 @@ import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
 import { registerMapCustomLayers } from '../../../internal/map-custom-layer-attachment.js';
 import { notifyMapCanvasReady } from '../../../internal/map-canvas-ready.js';
-import { loadMaplibre, type MapLibreMapCapability } from './map-loader.js';
+import type { loadMaplibre, MapLibreMapCapability } from './map-loader.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
-import { mapCoordinates, mapOwnValue, renderedSizeKey } from './map-readers.js';
+import { mapCoordinates, mapOwnValue, ownerWindow, renderedSizeKey } from './map-readers.js';
 import type { MapHashCamera } from './map-hash.js';
 import {
   createMapConstructionScheduler,
@@ -15,7 +15,6 @@ import {
 import type { LyraMapStyleSpecification } from './map-empty-style.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { readPeerCamera } from './map-fit.js';
-import { ownerWindow } from './map-paint-color.js';
 import type { LyraMapReadinessDetail, LyraMapViewChangeSource } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 import type { MapFailureReason } from './map-view-state.js';
@@ -336,7 +335,7 @@ export class MapEngineConnection {
     resources.committedInputs = undefined;
     pointer.cursor.clear(); pointer.hovered = undefined; pointer.endPointerReports(false);
     pointer.clearLookupCache();
-    state.routes?.dispose(); state.routes = undefined; state.router.configure([]);
+    state.routes?.dispose(); state.routes = undefined; state.router?.configure([]);
     if (state.load === 'failed') state.load = undefined;
     state.requested = false; state.stateRoutes = []; pointer.interactions = []; state.sourceIdentities.clear(); view.featureStateIssue = false;
     resources.preparedSignature = undefined;
@@ -503,7 +502,7 @@ export class MapEngineConnection {
       });
       peerEvents.subscribe(candidate, 'movestart', (event: Readonly<Record<string, unknown>> | undefined) => {
         if (this.session.map !== candidate) return;
-        pointer.dismissCoordinateMenu(); view.hoverReadout.clear();
+        pointer.dismissCoordinateMenu(); view.hoverReadout?.clear();
         if (event?.['originalEvent']) camera.clusterZoomToken += 1;
         lease.movement(event);
       });

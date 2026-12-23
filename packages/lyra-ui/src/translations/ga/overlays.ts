@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} roghnaithe',
   actionBarClearSelection: 'Glan an roghnúchán',
   actionBarSelectionCleared: 'Roghnúchán glanta',
+  sheetLabel: 'Painéal',
+  sheetResizeHandle: 'Athraigh méid an phainéil',
+  sheetSnapped: 'Athraíodh méid an phainéil go {size}',
 };
 
 registerLyraLocale('ga', strings);

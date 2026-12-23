@@ -5,7 +5,7 @@ import { forcedColorsActive } from './chart-forced-colors.js';
 import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
-import { BAR_CORNER_RADIUS } from './lite-chart-plot.js';
+import { BAR_CORNER_RADIUS } from './lite-chart-model.js';
 
 const DEFAULT_TICK_SIZE = 10;
 const DEFAULT_TITLE_SIZE = 12;

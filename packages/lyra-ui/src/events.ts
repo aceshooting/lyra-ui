@@ -160,6 +160,7 @@ import type { LyraDetailsEventMap } from './components/layout/details/details.cl
 import type { LyraDockPanelEventMap } from './components/layout/dock-panel/dock-panel.class.js';
 import type { LyraDrilldownPanelEventMap } from './components/layout/drilldown-panel/drilldown-panel.class.js';
 import type { LyraFilterBarEventMap } from './components/layout/filter-bar/filter-bar.class.js';
+import type { LyraMasonryEventMap } from './components/layout/masonry/masonry.class.js';
 import type { LyraMenuItemEventMap } from './components/layout/menu/menu-item.class.js';
 import type { LyraMenuEventMap } from './components/layout/menu/menu.class.js';
 import type { LyraMenubarItemEventMap } from './components/layout/menubar/menubar-item.class.js';
@@ -187,6 +188,7 @@ import type { LyraAudioWaveformEventMap } from './components/media/audio-wavefor
 import type { LyraAvPlayerEventMap } from './components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroupEventMap } from './components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatarEventMap } from './components/media/avatar/avatar.class.js';
+import type { LyraBarcodeEventMap } from './components/media/barcode/barcode.class.js';
 import type { LyraDropZoneEventMap } from './components/media/drop-zone/drop-zone.class.js';
 import type { LyraFileInputEventMap } from './components/media/file-input/file-input.class.js';
 import type { LyraImageComparerEventMap } from './components/media/image-comparer/image-comparer.class.js';
@@ -215,6 +217,7 @@ import type { LyraPopoverEventMap } from './components/overlays/overlay/popover.
 import type { LyraTooltipEventMap } from './components/overlays/overlay/tooltip.class.js';
 import type { LyraPopupEventMap } from './components/overlays/popup/popup.class.js';
 import type { LyraRatingEventMap } from './components/overlays/rating/rating.class.js';
+import type { LyraSheetEventMap } from './components/overlays/sheet/sheet.class.js';
 import type { LyraToastItemEventMap } from './components/overlays/toast/toast-item.class.js';
 import type { LyraToastEventMap } from './components/overlays/toast/toast.class.js';
 import type { LyraChunkInspectorEventMap } from './components/retrieval/chunk-inspector/chunk-inspector.class.js';
@@ -352,13 +355,13 @@ export type LyraAfterExpandEvent =
   | LyraTreeItemEventMap['lr-after-expand'];
 
 /**
- * `lr-after-hide` — dispatched by 24 components: `<lr-alert>`, `<lr-color-picker>`,
+ * `lr-after-hide` — dispatched by 25 components: `<lr-alert>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-command-palette>`, `<lr-context-menu>`, `<lr-country-picker>`,
  * `<lr-currency-picker>`, `<lr-date-input>`, `<lr-details>`, `<lr-dialog>`, `<lr-drawer>`,
  * `<lr-dropdown>`, `<lr-lightbox>`, `<lr-locale-picker>`, `<lr-model-select>`, `<lr-popover>`,
- * `<lr-select>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`, `<lr-tooltip>`,
- * `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 18, e.g.
- * `LyraAlertEventMap['lr-after-hide']`.
+ * `<lr-select>`, `<lr-sheet>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`,
+ * `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 19,
+ * e.g. `LyraAlertEventMap['lr-after-hide']`.
  */
 export type LyraAfterHideEvent =
   | LyraAlertEventMap['lr-after-hide']
@@ -374,6 +377,7 @@ export type LyraAfterHideEvent =
   | LyraModelSelectEventMap['lr-after-hide']
   | LyraPopoverEventMap['lr-after-hide']
   | LyraSelectEventMap['lr-after-hide']
+  | LyraSheetEventMap['lr-after-hide']
   | LyraTimeInputEventMap['lr-after-hide']
   | LyraToastItemEventMap['lr-after-hide']
   | LyraTooltipEventMap['lr-after-hide']
@@ -387,13 +391,13 @@ export type LyraAfterHideEvent =
 export type LyraAfterMaximizeChangeEvent = LyraToolResultDialogEventMap['lr-after-maximize-change'];
 
 /**
- * `lr-after-show` — dispatched by 24 components: `<lr-alert>`, `<lr-color-picker>`,
+ * `lr-after-show` — dispatched by 25 components: `<lr-alert>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-command-palette>`, `<lr-context-menu>`, `<lr-country-picker>`,
  * `<lr-currency-picker>`, `<lr-date-input>`, `<lr-details>`, `<lr-dialog>`, `<lr-drawer>`,
  * `<lr-dropdown>`, `<lr-lightbox>`, `<lr-locale-picker>`, `<lr-model-select>`, `<lr-popover>`,
- * `<lr-select>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`, `<lr-tooltip>`,
- * `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 18, e.g.
- * `LyraAlertEventMap['lr-after-show']`.
+ * `<lr-select>`, `<lr-sheet>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`,
+ * `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 19,
+ * e.g. `LyraAlertEventMap['lr-after-show']`.
  */
 export type LyraAfterShowEvent =
   | LyraAlertEventMap['lr-after-show']
@@ -409,6 +413,7 @@ export type LyraAfterShowEvent =
   | LyraModelSelectEventMap['lr-after-show']
   | LyraPopoverEventMap['lr-after-show']
   | LyraSelectEventMap['lr-after-show']
+  | LyraSheetEventMap['lr-after-show']
   | LyraTimeInputEventMap['lr-after-show']
   | LyraToastItemEventMap['lr-after-show']
   | LyraTooltipEventMap['lr-after-show']
@@ -1471,19 +1476,20 @@ export type LyraEntryAddEvent = LyraKeyValueInputEventMap['lr-entry-add'];
 export type LyraEntryRemoveEvent = LyraKeyValueInputEventMap['lr-entry-remove'];
 
 /**
- * `lr-error` — dispatched by 27 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
- * `<lr-avatar>`, `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`,
+ * `lr-error` — dispatched by 28 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
+ * `<lr-avatar>`, `<lr-barcode>`, `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`,
  * `<lr-context-inspector>`, `<lr-copy-button>`, `<lr-data-grid>`, `<lr-diagram-viewer>`,
  * `<lr-diff-view>`, `<lr-document-compare>`, `<lr-env-list>`, `<lr-icon>`, `<lr-image-editor>`,
  * `<lr-include>`, `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`,
  * `<lr-message-actions>`, `<lr-openapi-viewer>`, `<lr-pivot-table>`, `<lr-selection-toolbar>`,
  * `<lr-stack-trace>`, `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union of
- * 24, e.g. `LyraAnimatedImageEventMap['lr-error']`.
+ * 25, e.g. `LyraAnimatedImageEventMap['lr-error']`.
  */
 export type LyraErrorEvent =
   | LyraAnimatedImageEventMap['lr-error']
   | LyraArtifactPanelEventMap['lr-error']
   | LyraAvatarEventMap['lr-error']
+  | LyraBarcodeEventMap['lr-error']
   | LyraCodeBlockBaseEventMap['lr-error']
   | LyraCommitCardEventMap['lr-error']
   | LyraCopyButtonEventMap['lr-error']
@@ -1855,14 +1861,14 @@ export type LyraHiddenTypesChangeEvent = LyraKnowledgeGraphExplorerEventMap['lr-
 export type LyraHiddenTypesChangeRequestEvent = LyraKnowledgeGraphExplorerEventMap['lr-hidden-types-change-request'];
 
 /**
- * `lr-hide` — dispatched by 30 components: `<lr-action-bar>`, `<lr-alert>`, `<lr-color-picker>`,
+ * `lr-hide` — dispatched by 31 components: `<lr-action-bar>`, `<lr-alert>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-command-palette>`, `<lr-context-inspector>`, `<lr-context-menu>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`, `<lr-details>`, `<lr-dialog>`,
  * `<lr-drawer>`, `<lr-dropdown-item>`, `<lr-dropdown>`, `<lr-export-button>`, `<lr-lightbox>`,
  * `<lr-locale-picker>`, `<lr-menu-item>`, `<lr-menubar-item>`, `<lr-model-select>`,
- * `<lr-popover>`, `<lr-select>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`,
- * `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 22,
- * e.g. `LyraActionBarEventMap['lr-hide']`.
+ * `<lr-popover>`, `<lr-select>`, `<lr-sheet>`, `<lr-time-input>`, `<lr-time-zone-picker>`,
+ * `<lr-toast-item>`, `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`;
+ * detail union of 23, e.g. `LyraActionBarEventMap['lr-hide']`.
  */
 export type LyraHideEvent =
   | LyraActionBarEventMap['lr-hide']
@@ -1882,6 +1888,7 @@ export type LyraHideEvent =
   | LyraModelSelectEventMap['lr-hide']
   | LyraPopoverEventMap['lr-hide']
   | LyraSelectEventMap['lr-hide']
+  | LyraSheetEventMap['lr-hide']
   | LyraTimeInputEventMap['lr-hide']
   | LyraToastItemEventMap['lr-hide']
   | LyraTooltipEventMap['lr-hide']
@@ -2115,6 +2122,11 @@ export type LyraItemActivateEvent = LyraSequenceStripEventMap['lr-item-activate'
  * `LyraLightboxEventMap['lr-item-change']`.
  */
 export type LyraItemChangeEvent = LyraLightboxEventMap['lr-item-change'];
+
+/**
+ * `lr-layout` — dispatched by `<lr-masonry>`; detail `LyraMasonryEventMap['lr-layout']`.
+ */
+export type LyraLayoutEvent = LyraMasonryEventMap['lr-layout'];
 
 /**
  * `lr-layout-change` — dispatched by 2 components: `<lr-dashboard-grid>`, `<lr-flow-canvas>`;
@@ -3403,12 +3415,13 @@ export type LyraRepositionRequestEvent = LyraSplitPanelEventMap['lr-reposition-r
 export type LyraRequestEvent = LyraDataGridEventMap['lr-request'];
 
 /**
- * `lr-request-close` — dispatched by 5 components: `<lr-dialog>`, `<lr-drawer>`,
+ * `lr-request-close` — dispatched by 6 components: `<lr-dialog>`, `<lr-drawer>`, `<lr-sheet>`,
  * `<lr-tool-approval-dialog>`, `<lr-tool-result-dialog>`, `<lr-tool-select-dialog>`; detail union
- * of 4, e.g. `LyraDialogEventMap['lr-request-close']`.
+ * of 5, e.g. `LyraDialogEventMap['lr-request-close']`.
  */
 export type LyraRequestCloseEvent =
   | LyraDialogEventMap['lr-request-close']
+  | LyraSheetEventMap['lr-request-close']
   | LyraToolApprovalDialogEventMap['lr-request-close']
   | LyraToolResultDialogEventMap['lr-request-close']
   | LyraToolSelectDialogEventMap['lr-request-close'];
@@ -3793,14 +3806,14 @@ export type LyraSequenceSeekEvent = LyraSequencePlaybackEventMap['lr-sequence-se
 export type LyraSequenceStepEvent = LyraSequencePlaybackEventMap['lr-sequence-step'];
 
 /**
- * `lr-show` — dispatched by 30 components: `<lr-action-bar>`, `<lr-alert>`, `<lr-color-picker>`,
+ * `lr-show` — dispatched by 31 components: `<lr-action-bar>`, `<lr-alert>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-command-palette>`, `<lr-context-inspector>`, `<lr-context-menu>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`, `<lr-details>`, `<lr-dialog>`,
  * `<lr-drawer>`, `<lr-dropdown-item>`, `<lr-dropdown>`, `<lr-export-button>`, `<lr-lightbox>`,
  * `<lr-locale-picker>`, `<lr-menu-item>`, `<lr-menubar-item>`, `<lr-model-select>`,
- * `<lr-popover>`, `<lr-select>`, `<lr-time-input>`, `<lr-time-zone-picker>`, `<lr-toast-item>`,
- * `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 22,
- * e.g. `LyraActionBarEventMap['lr-show']`.
+ * `<lr-popover>`, `<lr-select>`, `<lr-sheet>`, `<lr-time-input>`, `<lr-time-zone-picker>`,
+ * `<lr-toast-item>`, `<lr-tooltip>`, `<lr-tree-select>`, `<lr-unit-picker>`, `<lr-voice-picker>`;
+ * detail union of 23, e.g. `LyraActionBarEventMap['lr-show']`.
  */
 export type LyraShowEvent =
   | LyraActionBarEventMap['lr-show']
@@ -3820,6 +3833,7 @@ export type LyraShowEvent =
   | LyraModelSelectEventMap['lr-show']
   | LyraPopoverEventMap['lr-show']
   | LyraSelectEventMap['lr-show']
+  | LyraSheetEventMap['lr-show']
   | LyraTimeInputEventMap['lr-show']
   | LyraToastItemEventMap['lr-show']
   | LyraTooltipEventMap['lr-show']
@@ -3845,6 +3859,11 @@ export type LyraSlideChangeEvent =
   | LyraCarouselEventMap['lr-slide-change']
   | LyraDocumentViewerEventMap['lr-slide-change']
   | LyraPptxViewerEventMap['lr-slide-change'];
+
+/**
+ * `lr-snap-change` — dispatched by `<lr-sheet>`; detail `LyraSheetEventMap['lr-snap-change']`.
+ */
+export type LyraSnapChangeEvent = LyraSheetEventMap['lr-snap-change'];
 
 /**
  * `lr-sort` — dispatched by 5 components: `<lr-document-library>`, `<lr-eval-dataset>`,
@@ -4898,6 +4917,7 @@ export interface LyraGlobalEventMap {
   'lr-item-action': LyraItemActionEvent;
   'lr-item-activate': LyraItemActivateEvent;
   'lr-item-change': LyraItemChangeEvent;
+  'lr-layout': LyraLayoutEvent;
   'lr-layout-change': LyraLayoutChangeEvent;
   'lr-lazy-change': LyraLazyChangeEvent;
   'lr-lazy-load': LyraLazyLoadEvent;
@@ -5132,6 +5152,7 @@ export interface LyraGlobalEventMap {
   'lr-skip': LyraSkipEvent;
   'lr-slice-change-request': LyraSliceChangeRequestEvent;
   'lr-slide-change': LyraSlideChangeEvent;
+  'lr-snap-change': LyraSnapChangeEvent;
   'lr-sort': LyraSortEvent;
   'lr-sort-change': LyraSortChangeEvent;
   'lr-sort-request': LyraSortRequestEvent;

@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'ഡാഷ്‌ബോർഡ് തയ്യാറാക്കാനുള്ള ചാറ്റ്',
   liveConversation: 'സംഭാഷണം',
-  liveCanvas: 'ഡാറ്റ പ്രദർശിപ്പിക്കുന്ന സ്ഥലം',
+  liveCanvas: 'തത്സമയ ഡാഷ്‌ബോർഡ്',
   liveCanvasEmpty: 'ഒരു ചോദ്യം ചോദിക്കൂ. ഡാഷ്‌ബോർഡ് ഇവിടെ ദൃശ്യമാകും.',
   liveCanvasToolsEmpty: 'ഒരു ഉപകരണം പ്രവർത്തിപ്പിക്കൂ. അതിന്റെ ഫലം ഇവിടെ ദൃശ്യമാകും.',
   liveComposerPlaceholder: 'ഒരു ഡാഷ്‌ബോർഡ് തയ്യാറാക്കാൻ ആവശ്യപ്പെടുക…',

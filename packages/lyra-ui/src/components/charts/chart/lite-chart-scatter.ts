@@ -6,12 +6,10 @@ import { callerFormatterText, formatChartValue } from '../../../internal/chart-n
 import { finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { normalizeChartGrid } from './chart-axis-options.js';
-import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
-import { MAX_SCROLL_CONTENT_WIDTH, type LiteChartModel } from './lite-chart-model.js';
+import { MAX_SCROLL_CONTENT_WIDTH, PAD_RIGHT, type LineHitPoint, type LiteChartModel } from './lite-chart-model.js';
 import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
-import { PAD_RIGHT } from './lite-chart-observer.js';
-import type { LiteChartPlot, LineHitPoint } from './lite-chart-plot.js';
+import type { LiteChartPlot } from './lite-chart-plot.js';
 import { decadeBelow, domainFraction, logDomainFraction, logarithmicTicks, niceDomain } from './lite-chart-scale.js';
 
 const PAD_TOP = 8;
@@ -171,12 +169,15 @@ export function renderScatterPlot(
     position: (value: number) => finiteRange(xPos(value), plotX, plotX, plotX + plotW),
   };
   const annotationsSource = awaitingFitMeasurement ? [] : model.resolvedAnnotations();
+  const annotationsMod = annotationsSource.length > 0 ? plot.annotationsModule : undefined;
   const annotationSize = titleSize;
   const labelRowHeight = Math.ceil(annotationSize * 1.25) + 4;
   const labelRowRoom = Math.max(0, h - padBottom - PAD_TOP) / 3;
-  const labelPlan = planLiteChartAnnotationLabels(annotationsSource, {
-    x: xAnnotationAxis, left: plotX, width: plotW, fontSize: annotationSize,
-  }, Math.min(MAX_ANNOTATION_LABEL_ROWS, Math.floor(labelRowRoom / labelRowHeight)));
+  const labelPlan = annotationsMod
+    ? annotationsMod.planLiteChartAnnotationLabels(annotationsSource, {
+        x: xAnnotationAxis, left: plotX, width: plotW, fontSize: annotationSize,
+      }, Math.min(MAX_ANNOTATION_LABEL_ROWS, Math.floor(labelRowRoom / labelRowHeight)))
+    : { rows: 0, placements: new Map() };
   const labelRowsHeight = labelPlan.rows * labelRowHeight;
   const plotY = PAD_TOP + labelRowsHeight;
   const plotH = Math.max(0, h - plotY - padBottom);
@@ -185,8 +186,7 @@ export function renderScatterPlot(
   plot.syncPlot = { y: plotY, height: plotH };
   plot.bandRanges = [];
   plot.syncCategoryPositions.clear();
-  plot.zoom.hitRows = [];
-  plot.zoom.bounds = { x: plotX, y: plotY, width: plotW, height: plotH };
+  plot.setZoomGeometry([], { x: plotX, y: plotY, width: plotW, height: plotH });
 
   const yGrid = formattedYTicks.map(({ value, label }) => {
     const y = yPos(value);
@@ -233,7 +233,7 @@ export function renderScatterPlot(
     >${label}</text>`;
   });
 
-  const annotations = !awaitingFitMeasurement ? renderLiteChartAnnotations(annotationsSource, {
+  const annotations = annotationsMod ? annotationsMod.renderLiteChartAnnotations(annotationsSource, {
     left: plotX, top: plotY, width: plotW, height: plotH,
     fontSize: annotationSize, locale: model.view.locale(),
     labelRows: labelPlan.rows ? { top: PAD_TOP, height: labelRowHeight, plan: labelPlan } : undefined,

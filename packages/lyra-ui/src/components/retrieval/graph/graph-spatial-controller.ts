@@ -3,28 +3,70 @@ import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { admitGraphNodeRenderer, GraphNodeRendererError, type LyraGraphNodeMesh, type LyraGraphNodeRenderer, type LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
+import type { admitGraphNodeRenderer, LyraGraphNodeMesh, LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
 import { yieldViewerTask } from '../../../internal/resource-loader.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { observeAncestorFences } from '../../../internal/engine-admission.js';
-import { Engine3dSelection, engine3dFallbackNotice, type Engine3dFallbackDetail, type Engine3dFallbackReason, type Engine3dMessageKey } from '../../../internal/engine-3d.js';
-import { GraphEngineAdapter, type GraphEngineAdapterServices, type GraphComponentEngine } from './graph-engine-adapter.js';
-import { graphEngineColumnScene, type GraphEngineColumns, type GraphEngineColumnScene } from './graph-engine-columns.js';
+import {
+  Engine3dSelection,
+  engine3dFallbackNotice,
+  type Engine3dFallbackDetail,
+  type Engine3dFallbackReason,
+} from '../../../internal/engine-3d.js';
+import { GraphEngineAdapter, type GraphComponentEngine } from './graph-engine-adapter.js';
+import type { GraphEngineColumns } from './graph-engine-columns.js';
+import {
+  createSpatialControllerOptions,
+  graphEngineColumnScene,
+  type GraphEngineColumnScene,
+  type GraphSpatialOptions,
+} from './graph-spatial-columns.js';
 import { graphWebglCamera, graphWebglData } from './graph-webgl-engine.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { finiteRange } from '../../../internal/numbers.js';
 import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
 import { nextId } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { graphLinkIdentity, ownGraphText, type LyraGraphCamera, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode, type LyraGraphPosition, type LyraGraphView, type NormalizedGraphModel } from './graph-model.js';
-import { fittedGraphCamera, graphCurvePoint, normalizeGraphCurvature, normalizeGraphCamera, panGraphCamera, projectSpatialPoint, spatialNodePosition,
-  type SpatialHit, type SpatialViewport, type SpatialWorldNode } from './graph-spatial.js';
-import { GraphBuiltin3dEngine, selectedIds, spatialCanvasAllocation, spatialSurfacePoint, type GraphBuiltin3dFrame, type GraphBuiltin3dPaint } from './graph-builtin-3d-engine.js';
+import {
+  graphLinkIdentity,
+  ownGraphText,
+  type LyraGraphCamera,
+  type LyraGraphCommunity,
+  type LyraGraphEdge,
+  type LyraGraphNode,
+  type LyraGraphPosition,
+  type LyraGraphView,
+  type NormalizedGraphModel,
+} from './graph-model.js';
+import { graphCurvePoint, normalizeGraphCurvature } from './graph-curvature.js';
+import { normalizeGraphCamera, spatialNodePosition, graphPositionValue } from './graph-spatial-model.js';
+import {
+  fittedGraphCamera,
+  panGraphCamera,
+  projectSpatialPoint,
+  selectedIds,
+  spatialCanvasAllocation,
+  spatialSurfacePoint,
+  type GraphBuiltin3dFrame,
+  type GraphBuiltin3dPaint,
+  type SpatialHit,
+  type SpatialViewport,
+  type SpatialWorldNode,
+} from './graph-spatial-camera.js';
+import type { GraphBuiltin3dEngine } from './graph-builtin-3d-engine.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { graphPositionValue } from './graph-spatial-model.js';
 import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
+
+function isNodeRendererError(error: unknown): error is Error & {
+  readonly reason: LyraGraphNodeRenderErrorDetail['reason'];
+  readonly nodeId?: string;
+} {
+  if (!(error instanceof Error) || error.name !== 'GraphNodeRendererError') return false;
+  const reason = (error as { reason?: unknown }).reason;
+  return reason === 'callback' || reason === 'invalid' || reason === 'budget';
+}
 
 /** The scheduler's pending promise retains only cancellation authority, never a graph scene. */
 function yieldGraphNodeRendererTask(view: Window | null, signal: AbortSignal): Promise<void> {
@@ -54,39 +96,7 @@ export interface GraphSpatialHost extends HTMLElement {
   readonly maxZoom: number;
 }
 
-export interface GraphSpatialOptions {
-  readonly repaint: () => void;
-  readonly columns?: () => GraphEngineColumns | undefined;
-  readonly sourceMode?: () => boolean;
-  readonly nodeRenderError?: (detail: LyraGraphNodeRenderErrorDetail) => void;
-  readonly effectNotice?: (key: 'graphCustomNodesUnavailable' | 'graphGlowUnavailable') => void;
-  readonly engineFallback?: (detail: Engine3dFallbackDetail) => void;
-  readonly engineMessage?: (key: Engine3dMessageKey) => string;
-  readonly engineServices?: GraphEngineAdapterServices;
-  readonly categoryColors: () => readonly string[];
-  readonly model: () => NormalizedGraphModel;
-  readonly locale: () => string;
-  readonly direction: () => 'ltr' | 'rtl';
-  readonly pageText: (values: Record<string, string | number>) => string;
-  readonly viewport: () => SpatialViewport;
-  readonly messages: () => Readonly<Record<string, string>>;
-  readonly communityText: (values: Record<string, string | number>) => string;
-  readonly nodeText: (node: LyraGraphNode) => string;
-  readonly edgeText: (edge: LyraGraphEdge) => string;
-  readonly nodeTooltip: (node: LyraGraphNode) => string;
-  readonly edgeTooltip: (edge: LyraGraphEdge) => string;
-  readonly nodeShape: (node: LyraGraphNode) => SpatialWorldNode['shape'];
-  readonly paint: (nodes: readonly SpatialWorldNode[], edges: readonly LyraGraphEdge[]) => GraphBuiltin3dPaint;
-  readonly activate: (hit: SpatialHit, event: MouseEvent | KeyboardEvent) => void;
-  readonly expand: (id: string) => void;
-  readonly hover: (phase: 'enter' | 'leave', hit: SpatialHit) => void;
-  readonly community: (community: LyraGraphCommunity) => void;
-  readonly cameraChanged: (camera: LyraGraphCamera) => void;
-  readonly viewChanged: () => void;
-  readonly unavailable: () => void;
-  readonly clearSelection: () => void;
-  readonly afterUpdate: (callback: () => void, key: string) => void;
-}
+export type { GraphSpatialOptions } from './graph-spatial-columns.js';
 
 type ListItem = { readonly kind: 'node'; readonly node: LyraGraphNode } |
   { readonly kind: 'link'; readonly edge: LyraGraphEdge } |
@@ -155,6 +165,9 @@ export class GraphSpatialController {
   private canvas?: HTMLCanvasElement;
   private context?: CanvasRenderingContext2D;
   private builtin?: GraphBuiltin3dEngine;
+  #builtinCtor?: typeof GraphBuiltin3dEngine;
+  #builtinLoad?: Promise<void>;
+  #builtinEpoch = 0;
   private readonly hoverFrame: OwnedFrame;
   private pendingHover?: { x: number; y: number };
 
@@ -179,6 +192,30 @@ export class GraphSpatialController {
     this.adapter = new GraphEngineAdapter(options.engineServices);
     this.frame = new OwnedFrame(host);
     this.hoverFrame = new OwnedFrame(host);
+  }
+
+  static readonly createOptions = createSpatialControllerOptions;
+
+  pendingLoad(): Promise<void> | undefined {
+    return this.host.view === '3d' && this.selection.renderer !== 'webgl' ? this.#builtinLoad : undefined;
+  }
+
+  #ensureBuiltinEngine(): void {
+    if (this.#builtinCtor || this.#builtinLoad || !this.host.isConnected || this.host.view !== '3d' || this.selection.renderer === 'webgl') {
+      return;
+    }
+    const epoch = ++this.#builtinEpoch;
+    const pending = import('./graph-builtin-3d-engine.js').then(({ GraphBuiltin3dEngine }) => {
+      this.#builtinCtor = GraphBuiltin3dEngine;
+      if (epoch !== this.#builtinEpoch || !this.host.isConnected || this.host.view !== '3d' || this.selection.renderer === 'webgl') return;
+      if (this.canvas && this.context && !this.builtin) {
+        this.builtin = new GraphBuiltin3dEngine(this.canvas, this.context);
+        this.schedule();
+      }
+    }).finally(() => {
+      if (this.#builtinLoad === pending) this.#builtinLoad = undefined;
+    });
+    this.#builtinLoad = pending;
   }
 
   private get itemCount(): number { return this.#columnScene?.itemCount ?? this.items.length; }
@@ -499,7 +536,10 @@ export class GraphSpatialController {
             if (!current()) return;
             if (descriptor && 'value' in descriptor && descriptor.value === 'budget') reason = 'budget';
           }
-          throw new GraphNodeRendererError(reason);
+          const refusal = new Error('Graph node renderer admission failed') as Error & { reason: 'invalid' | 'budget' };
+          refusal.name = 'GraphNodeRendererError';
+          refusal.reason = reason;
+          throw refusal;
         }
         if (!current()) return;
         this.options.repaint();
@@ -508,7 +548,7 @@ export class GraphSpatialController {
         this.#meshPending = false; this.meshes = undefined; this.#meshFailed = true;
         try { engine.setNodeMeshes!(undefined); } catch { /* Keep the current ordinary scene after refusal. */ }
         if (!current()) return;
-        const detail: LyraGraphNodeRenderErrorDetail = error instanceof GraphNodeRendererError ?
+        const detail: LyraGraphNodeRenderErrorDetail = isNodeRendererError(error) ?
           { reason: error.reason, ...(error.nodeId === undefined ? {} : { nodeId: error.nodeId }) } : { reason: 'invalid' };
         this.options.afterUpdate(() => { if (current()) this.options.nodeRenderError?.(detail); }, 'graph-node-render-error');
         this.options.repaint();
@@ -529,7 +569,9 @@ export class GraphSpatialController {
     });
   }
 
-  protected admitNodeRenderer(...args: Parameters<typeof admitGraphNodeRenderer>): ReturnType<typeof admitGraphNodeRenderer> { return admitGraphNodeRenderer(...args); }
+  protected admitNodeRenderer(...args: Parameters<typeof admitGraphNodeRenderer>): ReturnType<typeof admitGraphNodeRenderer> {
+    return import('./graph-node-renderer.js').then(({ admitGraphNodeRenderer }) => admitGraphNodeRenderer(...args));
+  }
 
   #syncGlow(engine: GraphComponentEngine): void {
     const preference = this.host.glow === true;
@@ -793,7 +835,10 @@ export class GraphSpatialController {
       this.#cancelGesture(); this.builtin?.dispose(); this.builtin = undefined; this.canvas = next;
       this.#fitInitialCanvas();
       try { this.context = next?.getContext('2d') ?? undefined; } catch { this.context = undefined; }
-      if (next && this.context) this.builtin = new GraphBuiltin3dEngine(next, this.context);
+      if (next && this.context) {
+        if (this.#builtinCtor) this.builtin = new this.#builtinCtor(next, this.context);
+        else this.#ensureBuiltinEngine();
+      }
       if (next && !this.context && !this.#contextFailed) {
         this.#contextFailed = true;
         this.options.afterUpdate(() => { if (!this.#contextFailed || this.host.view !== '3d') return; this.#failEngine('unsupported'); this.options.unavailable(); this.options.repaint(); }, 'graph-spatial-context');
@@ -830,7 +875,12 @@ export class GraphSpatialController {
         else this.visible = surface.clientWidth > 0 && surface.clientHeight > 0;
       }
     }
-    this.#ensureEngine(); this.schedule();
+    this.#ensureEngine();
+    if (this.canvas && this.context && !this.builtin && this.selection.renderer !== 'webgl') {
+      if (this.#builtinCtor) this.builtin = new this.#builtinCtor(this.canvas, this.context);
+      else this.#ensureBuiltinEngine();
+    }
+    this.schedule();
     if (this.#focusAfterViewChange) {
       this.#focusAfterViewChange = false;
       (this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-list-item"]') ?? this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-canvas"]') ?? this.host.renderRoot.querySelector<HTMLElement>('[data-spatial-action="3d"]'))?.focus();
@@ -844,6 +894,8 @@ export class GraphSpatialController {
     this.#engineSurface?.removeEventListener('wheel', this.wheel);
     this.closeEngine(); this.#pendingEngineFit = undefined; this.#stopDpr?.(); this.#stopDpr = undefined; this.meshes = undefined; this.#meshKey = undefined; this.#meshRenderer = undefined; this.#meshFailed = false; this.meshUnavailable = false; this.#noticeMounted = false; this.#customNoticeShown = false; this.#glowNoticeShown = false; this.preference = undefined; this.fallback = undefined; this.#engineSurface = undefined; this.#observedSurface = undefined;
     this.#cancelHover();
+    this.#builtinEpoch++;
+    this.#builtinLoad = undefined;
     this.builtin?.dispose(); this.builtin = undefined;
     this.#cancelGesture();
     this.frame.cancel();

@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'ダッシュボード作成チャット',
   liveConversation: '会話',
-  liveCanvas: 'データ表示領域',
+  liveCanvas: 'ライブダッシュボード',
   liveCanvasEmpty: '質問すると、ここにダッシュボードが表示されます。',
   liveCanvasToolsEmpty: 'ツールを実行すると、ここに結果が表示されます。',
   liveComposerPlaceholder: '作成したいダッシュボードを入力…',

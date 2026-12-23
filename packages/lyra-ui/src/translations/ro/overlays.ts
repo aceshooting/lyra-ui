@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} selectate',
   actionBarClearSelection: 'Șterge selecția',
   actionBarSelectionCleared: 'Selecție ștearsă',
+  sheetLabel: 'Panou',
+  sheetResizeHandle: 'Redimensionează panoul',
+  sheetSnapped: 'Panoul a fost redimensionat la {size}',
 };
 
 registerLyraLocale('ro', strings);

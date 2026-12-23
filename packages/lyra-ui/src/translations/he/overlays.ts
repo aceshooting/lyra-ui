@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'נבחרו: {count}',
   actionBarClearSelection: 'נקה בחירה',
   actionBarSelectionCleared: 'הבחירה נוקתה',
+  sheetLabel: 'חלונית',
+  sheetResizeHandle: 'שנה את גודל הלוח',
+  sheetSnapped: 'גודל החלונית השתנה ל-{size}',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

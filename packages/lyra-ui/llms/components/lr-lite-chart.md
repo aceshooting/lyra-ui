@@ -369,6 +369,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `withDataTable: boolean = false` (attribute `with-data-table`) — makes the generated accessible
   table visible rather than screen-reader-only. Same meaning as `lr-chart`'s property of the same
   name.
+  While it is hidden and a sampled chart holds more than 2,000 values, the table or data list carries
+  an evenly spread sample of 64 rows; a visible table shows every sampled row.
 - `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
   localized disclosure button (`part="data-table-toggle"`, with `aria-expanded` and
   `aria-controls`) above the table, so a *sighted* reader can reveal the numbers on demand;

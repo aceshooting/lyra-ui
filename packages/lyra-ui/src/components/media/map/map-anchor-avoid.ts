@@ -61,12 +61,21 @@ export function obstacleEdges(map: DOMRectReadOnly, obstacle: DOMRectReadOnly, s
   const top = Math.max(map.top, obstacle.top), bottom = Math.min(map.bottom, obstacle.bottom);
   const left = Math.max(map.left, obstacle.left), right = Math.min(map.right, obstacle.right);
   if (!(bottom > top && right > left)) return undefined;
-  const options: [keyof Edges, number][] = [['top', bottom - map.top], ['bottom', map.bottom - top], ['left', right - map.left], ['right', map.right - left]];
   const edge = reservedEdge(side, rtl);
-  let best = options[0]!;
-  if (edge) best = options.find(option => option[0] === edge)!;
-  else for (const option of options) if (option[1] < best[1]) best = option;
-  return { top: 0, right: 0, bottom: 0, left: 0, [best[0]]: best[1] };
+  if (edge === 'top') return { top: bottom - map.top, right: 0, bottom: 0, left: 0 };
+  if (edge === 'bottom') return { top: 0, right: 0, bottom: map.bottom - top, left: 0 };
+  if (edge === 'left') return { top: 0, right: 0, bottom: 0, left: right - map.left };
+  if (edge === 'right') return { top: 0, right: map.right - left, bottom: 0, left: 0 };
+  const topCost = bottom - map.top;
+  const bottomCost = map.bottom - top;
+  const leftCost = right - map.left;
+  const rightCost = map.right - left;
+  let bestKey: keyof Edges = 'top';
+  let bestCost = topCost;
+  if (bottomCost < bestCost) { bestKey = 'bottom'; bestCost = bottomCost; }
+  if (leftCost < bestCost) { bestKey = 'left'; bestCost = leftCost; }
+  if (rightCost < bestCost) { bestKey = 'right'; bestCost = rightCost; }
+  return { top: 0, right: 0, bottom: 0, left: 0, [bestKey]: bestCost };
 }
 
 /** The own data entries of a caller's array, read by index: its iterator and accessors never run,
@@ -266,11 +275,14 @@ export class MapAnchorAvoidance {
     // Rectangles are visual (viewport) pixels; the published insets are the map's layout pixels,
     // so an ancestor transform: scale() or CSS zoom is divided out once here.
     const scale = layoutScale(this.host.element);
-    const layout = (rect: DOMRectReadOnly): DOMRectReadOnly =>
-      new DOMRectReadOnly(rect.x / scale.x, rect.y / scale.y, rect.width / scale.x, rect.height / scale.y);
+    const scaled = scale.x !== 1 || scale.y !== 1;
+    const layout = (rect: DOMRectReadOnly): DOMRectReadOnly => scaled
+      ? new DOMRectReadOnly(rect.x / scale.x, rect.y / scale.y, rect.width / scale.x, rect.height / scale.y)
+      : rect;
     const map = layout(this.host.element.getBoundingClientRect());
     const rtl = this.host.direction() === 'rtl';
-    const edges: Edges = { top: 0, right: 0, bottom: 0, left: 0 }, document = this.host.element.ownerDocument;
+    let top = 0, right = 0, bottom = 0, left = 0;
+    const document = this.host.element.ownerDocument;
     for (const obstacle of this.elements) {
       let box: DOMRectReadOnly;
       if (obstacle.kind === 'element') {
@@ -281,13 +293,21 @@ export class MapAnchorAvoidance {
       }
       const overlap = obstacleEdges(map, layout(box), obstacle.side, rtl);
       if (!overlap) continue;
-      for (const key of ['top', 'right', 'bottom', 'left'] as const) edges[key] = Math.max(edges[key], overlap[key]);
+      if (overlap.top > top) top = overlap.top;
+      if (overlap.right > right) right = overlap.right;
+      if (overlap.bottom > bottom) bottom = overlap.bottom;
+      if (overlap.left > left) left = overlap.left;
     }
     const rawGap = this.host.gap?.() ?? 0;
     const gap = Number.isFinite(rawGap) && rawGap > 0 ? rawGap : 0;
-    if (gap) for (const key of ['top', 'right', 'bottom', 'left'] as const) if (edges[key] > 0) edges[key] += gap;
-    const area = edges.top || edges.right || edges.bottom || edges.left
-      ? Object.freeze({ blockStart: edges.top, blockEnd: edges.bottom, inlineStart: rtl ? edges.right : edges.left, inlineEnd: rtl ? edges.left : edges.right })
+    if (gap) {
+      if (top > 0) top += gap;
+      if (right > 0) right += gap;
+      if (bottom > 0) bottom += gap;
+      if (left > 0) left += gap;
+    }
+    const area = top || right || bottom || left
+      ? Object.freeze({ blockStart: top, blockEnd: bottom, inlineStart: rtl ? right : left, inlineEnd: rtl ? left : right })
       : undefined;
     this.publish(area);
   }
@@ -297,5 +317,38 @@ export class MapAnchorAvoidance {
     if (previous === area || previous && area && (['blockStart', 'blockEnd', 'inlineStart', 'inlineEnd'] as const).every(key => previous[key] === area[key])) return;
     this.current = area;
     this.host.changed();
+  }
+}
+
+const AVOID_EDGES = [
+  ['blockStart', 'block-start'],
+  ['blockEnd', 'block-end'],
+  ['inlineStart', 'inline-start'],
+  ['inlineEnd', 'inline-end'],
+] as const;
+
+export function applyControlsAvoid(host: HTMLElement, avoidance: MapAnchorAvoidance | undefined): void {
+  const base = host.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+  if (!base) return;
+  const area = avoidance?.area;
+  for (const [key, edge] of AVOID_EDGES) {
+    const name = `--_lr-map-controls-inset-${edge}`, value = area?.[key];
+    const next = value ? `calc(var(--lr-map-controls-inset-${edge}, 0px) + ${value}px)` : '';
+    if (base.style.getPropertyValue(name) === next) continue;
+    if (next) base.style.setProperty(name, next);
+    else base.style.removeProperty(name);
+  }
+}
+
+export function applyLegendAvoid(host: HTMLElement, avoidance: MapAnchorAvoidance | undefined): void {
+  const base = host.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+  if (!base) return;
+  const area = avoidance?.area;
+  for (const [key, edge] of AVOID_EDGES) {
+    const name = `--_lr-map-legend-avoid-${edge}`, value = area?.[key];
+    const next = value ? `${value}px` : '';
+    if (base.style.getPropertyValue(name) === next) continue;
+    if (next) base.style.setProperty(name, next);
+    else base.style.removeProperty(name);
   }
 }

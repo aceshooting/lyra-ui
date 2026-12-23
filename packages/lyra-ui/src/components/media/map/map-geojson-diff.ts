@@ -1,6 +1,7 @@
 import type { Feature, Geometry } from 'geojson';
 import {
   getOwnDataDescriptor,
+  isPlainDataRecord,
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
@@ -31,15 +32,20 @@ function geometryWorkLimit(features: number): number {
 }
 /** Maximum recursive nesting admitted into the descriptor-safe GeoJSON comparison projection. */
 const GEOJSON_PROJECTION_DEPTH_LIMIT = 100;
-const INVALID_GEOJSON_PROJECTION_VALUE = Symbol('invalid-geojson-projection-value');
-const GEOJSON_FUNCTION_TO_STRING = Function.prototype.toString;
-const GEOJSON_OBJECT_CONSTRUCTOR_SOURCE = GEOJSON_FUNCTION_TO_STRING.call(Object);
+const INVALID_GEOJSON_PROJECTION_VALUE = /* @__PURE__ */ Symbol('invalid-geojson-projection-value');
 
 interface GeoJsonProjectionBudget {
   remaining: number;
   readonly seen: WeakMap<object, unknown>;
   /** Values currently being projected; re-entry is a JSON-inexpressible cycle, not an alias. */
   readonly active: WeakSet<object>;
+  /** Per-geometry visit stamp to detect intra-geometry object aliasing in O(1). */
+  readonly visitStamp: WeakMap<object, number>;
+  /** Projected snapshots known to contain internal object aliases. */
+  readonly aliasedSnapshots: WeakSet<object>;
+  stamp: number;
+  aliased: boolean;
+  hasUntileableProperties: boolean;
 }
 
 interface CanonicalGeoJsonDiagnosticFeature {
@@ -57,6 +63,8 @@ interface CanonicalGeoJsonFeature extends CanonicalGeoJsonDiagnosticFeature {
   readonly bbox: unknown;
   readonly geometryIdentity: unknown;
   readonly bboxIdentity: unknown;
+  readonly geometryAliased: boolean;
+  readonly bboxAliased: boolean;
 }
 
 interface CanonicalGeoJsonCollection {
@@ -68,15 +76,21 @@ interface CanonicalGeoJsonCollection {
 export interface CanonicalGeoJsonProjection {
   readonly diagnostics: readonly CanonicalGeoJsonDiagnosticFeature[];
   readonly collection: CanonicalGeoJsonCollection | undefined;
+  /** True when any projected feature carries a finite numeric property exceeding MAX_SAFE_INTEGER. */
+  readonly hasUntileableProperties?: boolean;
   /** Set by an explicit mutable-source refresh: the peer may already hold the mutated objects. */
   readonly refreshed?: boolean;
 }
 
-const EMPTY_CANONICAL_GEOJSON_PROJECTION: CanonicalGeoJsonProjection = Object.freeze({
-  diagnostics: Object.freeze([]),
-  collection: undefined,
-});
-const EMPTY_CANONICAL_GEOJSON_PROPERTIES: ReadonlyMap<string, unknown> = new Map();
+const EMPTY_CANONICAL_GEOJSON_DIAGNOSTICS: readonly CanonicalGeoJsonDiagnosticFeature[] = /* @__PURE__ */ Object.freeze([]);
+const EMPTY_CANONICAL_GEOJSON_PROPERTIES: ReadonlyMap<string, unknown> = /* @__PURE__ */ new Map();
+
+function emptyCanonicalProjection(): CanonicalGeoJsonProjection {
+  return Object.freeze({
+    diagnostics: EMPTY_CANONICAL_GEOJSON_DIAGNOSTICS,
+    collection: undefined,
+  });
+}
 
 function spendGeoJsonProjectionWork(budget: GeoJsonProjectionBudget): boolean {
   if (budget.remaining <= 0) return false;
@@ -93,31 +107,6 @@ function projectedGeoJsonOwnValue(
   const descriptor = getOwnDataDescriptor(value, key);
   if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return INVALID_GEOJSON_PROJECTION_VALUE;
   return descriptor === MISSING_OWN_DATA_DESCRIPTOR ? descriptor : descriptor.value;
-}
-
-function isPlainGeoJsonRecord(value: object): boolean {
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype === null) return true;
-    if (Object.getPrototypeOf(prototype) !== null) return false;
-    const constructorDescriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
-    if (
-      !constructorDescriptor ||
-      !('value' in constructorDescriptor) ||
-      typeof constructorDescriptor.value !== 'function'
-    )
-      return false;
-    const constructor = constructorDescriptor.value;
-    const constructorPrototype = Object.getOwnPropertyDescriptor(constructor, 'prototype');
-    return Boolean(
-      constructorPrototype &&
-        'value' in constructorPrototype &&
-        constructorPrototype.value === prototype &&
-        GEOJSON_FUNCTION_TO_STRING.call(constructor) === GEOJSON_OBJECT_CONSTRUCTOR_SOURCE,
-    );
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -144,7 +133,14 @@ function projectGeoJsonComparableValue(
   if (typeof value !== 'object') return INVALID_GEOJSON_PROJECTION_VALUE;
   if (budget.active.has(value)) return INVALID_GEOJSON_PROJECTION_VALUE;
   const remembered = budget.seen.get(value);
-  if (remembered !== undefined) return remembered;
+  if (remembered !== undefined) {
+    if (budget.visitStamp.get(value) === budget.stamp || (typeof remembered === 'object' && remembered !== null && budget.aliasedSnapshots.has(remembered))) {
+      budget.aliased = true;
+    } else {
+      budget.visitStamp.set(value, budget.stamp);
+    }
+    return remembered;
+  }
 
   if (isRuntimeArray(value)) {
     const length = projectedGeoJsonOwnValue(value, 'length', budget);
@@ -158,54 +154,83 @@ function projectGeoJsonComparableValue(
     )
       return INVALID_GEOJSON_PROJECTION_VALUE;
     const output: unknown[] = new Array(length);
+    const prevAliased = budget.aliased;
     budget.seen.set(value, output);
-    budget.active.add(value);
+    budget.visitStamp.set(value, budget.stamp);
+    let enteredActive = false;
     let completed = false;
     try {
       for (let index = 0; index < length; index += 1) {
-        const entry = projectedGeoJsonOwnValue(value, String(index), budget);
+        const entry = projectedGeoJsonOwnValue(value, index, budget);
         if (entry === INVALID_GEOJSON_PROJECTION_VALUE) return entry;
         if (entry === MISSING_OWN_DATA_DESCRIPTOR) continue;
+        // Fast inline path for primitive coordinate elements (numbers/strings/booleans/null/undefined).
+        if (typeof entry === 'number') {
+          if (!spendGeoJsonProjectionWork(budget) || depth + 1 > GEOJSON_PROJECTION_DEPTH_LIMIT || !Number.isFinite(entry)) {
+            return INVALID_GEOJSON_PROJECTION_VALUE;
+          }
+          output[index] = entry;
+          continue;
+        }
+        if (entry === null || entry === undefined || typeof entry === 'boolean' || typeof entry === 'string') {
+          if (!spendGeoJsonProjectionWork(budget) || depth + 1 > GEOJSON_PROJECTION_DEPTH_LIMIT) {
+            return INVALID_GEOJSON_PROJECTION_VALUE;
+          }
+          output[index] = entry;
+          continue;
+        }
+        if (!enteredActive) {
+          budget.active.add(value);
+          enteredActive = true;
+        }
         const projected = projectGeoJsonComparableValue(entry, budget, depth + 1);
         if (projected === INVALID_GEOJSON_PROJECTION_VALUE) return projected;
-        Object.defineProperty(output, index, {
-          value: projected,
-          enumerable: true,
-          configurable: false,
-          writable: false,
-        });
+        output[index] = projected;
       }
-      const frozen = Object.freeze(output);
+      if (!prevAliased && budget.aliased) budget.aliasedSnapshots.add(output);
       completed = true;
-      return frozen;
+      return output;
     } finally {
-      budget.active.delete(value);
+      if (enteredActive) budget.active.delete(value);
       if (!completed) budget.seen.delete(value);
     }
   }
 
-  if (!isPlainGeoJsonRecord(value)) return INVALID_GEOJSON_PROJECTION_VALUE;
+  if (!isPlainDataRecord(value)) return INVALID_GEOJSON_PROJECTION_VALUE;
   const output = Object.create(null) as Record<string, unknown>;
+  const prevAliased = budget.aliased;
   budget.seen.set(value, output);
+  budget.visitStamp.set(value, budget.stamp);
   budget.active.add(value);
   let completed = false;
   try {
-    for (const key in value) {
+    const keys = Object.keys(value);
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]!;
       const entry = projectedGeoJsonOwnValue(value, key, budget);
       if (entry === INVALID_GEOJSON_PROJECTION_VALUE) return entry;
       if (entry === MISSING_OWN_DATA_DESCRIPTOR) continue;
+      if (typeof entry === 'string' || entry === null || entry === undefined || typeof entry === 'boolean') {
+        if (!spendGeoJsonProjectionWork(budget) || depth + 1 > GEOJSON_PROJECTION_DEPTH_LIMIT) {
+          return INVALID_GEOJSON_PROJECTION_VALUE;
+        }
+        output[key] = entry;
+        continue;
+      }
+      if (typeof entry === 'number') {
+        if (!spendGeoJsonProjectionWork(budget) || depth + 1 > GEOJSON_PROJECTION_DEPTH_LIMIT || !Number.isFinite(entry)) {
+          return INVALID_GEOJSON_PROJECTION_VALUE;
+        }
+        output[key] = entry;
+        continue;
+      }
       const projected = projectGeoJsonComparableValue(entry, budget, depth + 1);
       if (projected === INVALID_GEOJSON_PROJECTION_VALUE) return projected;
-      Object.defineProperty(output, key, {
-        value: projected,
-        enumerable: true,
-        configurable: false,
-        writable: false,
-      });
+      output[key] = projected;
     }
-    const frozen = Object.freeze(output);
+    if (!prevAliased && budget.aliased) budget.aliasedSnapshots.add(output);
     completed = true;
-    return frozen;
+    return output;
   } catch {
     return INVALID_GEOJSON_PROJECTION_VALUE;
   } finally {
@@ -220,18 +245,24 @@ function projectGeoJsonProperties(
 ): ReadonlyMap<string, unknown> | undefined {
   if (value === null || value === undefined) return EMPTY_CANONICAL_GEOJSON_PROPERTIES;
   if (!isSafeNonArrayObject(value)) return undefined;
-  const output = new Map<string, unknown>();
+  let output: Map<string, unknown> | undefined;
   try {
-    for (const key in value) {
+    const keys = Object.keys(value);
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index]!;
       const entry = projectedGeoJsonOwnValue(value, key, budget);
       if (entry === INVALID_GEOJSON_PROJECTION_VALUE) return undefined;
       if (entry === MISSING_OWN_DATA_DESCRIPTOR) continue;
+      if (typeof entry === 'number' && Number.isFinite(entry) && Math.abs(entry) > Number.MAX_SAFE_INTEGER) {
+        budget.hasUntileableProperties = true;
+      }
+      output ??= new Map();
       output.set(key, entry);
     }
   } catch {
     return undefined;
   }
-  return output;
+  return output ?? EMPTY_CANONICAL_GEOJSON_PROPERTIES;
 }
 
 function projectGeoJsonFeature(
@@ -254,7 +285,7 @@ function projectGeoJsonFeature(
     budget,
   );
   if (!projectedProperties) return undefined;
-  const diagnostic = Object.freeze({
+  const diagnostic: CanonicalGeoJsonDiagnosticFeature = Object.freeze({
     id: typeof id === 'string' || typeof id === 'number' ? id : undefined,
     index,
     properties: projectedProperties,
@@ -268,23 +299,32 @@ function projectGeoJsonFeature(
     id === MISSING_OWN_DATA_DESCRIPTOR ||
     (typeof id !== 'string' && typeof id !== 'number')
   )
-    return Object.freeze({ diagnostic, feature: undefined });
+    return { diagnostic, feature: undefined };
+  budget.stamp += 1;
+  budget.aliased = false;
   const comparableGeometry = projectGeoJsonComparableValue(
     geometry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : geometry,
     budget,
   );
-  const comparableBbox = projectGeoJsonComparableValue(
-    bbox === MISSING_OWN_DATA_DESCRIPTOR ? undefined : bbox,
-    budget,
-  );
-  if (
-    comparableGeometry === INVALID_GEOJSON_PROJECTION_VALUE ||
-    comparableBbox === INVALID_GEOJSON_PROJECTION_VALUE
-  )
-    return Object.freeze({ diagnostic, feature: undefined });
-  return Object.freeze({
+  const geometryAliased = budget.aliased;
+  if (comparableGeometry === INVALID_GEOJSON_PROJECTION_VALUE)
+    return { diagnostic, feature: undefined };
+  let comparableBbox: unknown;
+  let bboxAliased = false;
+  if (bbox === MISSING_OWN_DATA_DESCRIPTOR || bbox === undefined) {
+    if (!spendGeoJsonProjectionWork(budget)) return { diagnostic, feature: undefined };
+    comparableBbox = undefined;
+  } else {
+    budget.stamp += 1;
+    budget.aliased = false;
+    comparableBbox = projectGeoJsonComparableValue(bbox, budget);
+    bboxAliased = budget.aliased;
+    if (comparableBbox === INVALID_GEOJSON_PROJECTION_VALUE)
+      return { diagnostic, feature: undefined };
+  }
+  return {
     diagnostic,
-    feature: Object.freeze({
+    feature: {
       id,
       index,
       feature: value as unknown as Feature,
@@ -292,22 +332,33 @@ function projectGeoJsonFeature(
       bboxIdentity: bbox,
       geometry: comparableGeometry,
       bbox: comparableBbox,
+      geometryAliased,
+      bboxAliased,
       properties: projectedProperties,
-    }),
-  });
+    },
+  };
 }
 
 /**
  * Captures bounded descriptor metadata and comparable geometry snapshots. Raw geometry/bbox
  * identities are retained only for identity checks; caller data is never read through accessors.
  */
-export function projectGeoJson(value: unknown, comparableValues = new WeakMap<object, unknown>()): CanonicalGeoJsonProjection {
+export function projectGeoJson(
+  value: unknown,
+  comparableValues = new WeakMap<object, unknown>(),
+  aliasedSnapshots = new WeakSet<object>(),
+): CanonicalGeoJsonProjection {
   try {
-    if (!isSafeNonArrayObject(value)) return Object.freeze({ ...EMPTY_CANONICAL_GEOJSON_PROJECTION });
+    if (!isSafeNonArrayObject(value)) return emptyCanonicalProjection();
     const budget: GeoJsonProjectionBudget = {
       remaining: GEOJSON_DIFF_VALUE_LIMIT,
       seen: comparableValues,
       active: new WeakSet(),
+      visitStamp: new WeakMap(),
+      aliasedSnapshots,
+      stamp: 0,
+      aliased: false,
+      hasUntileableProperties: false,
     };
     const type = projectedGeoJsonOwnValue(value, 'type', budget);
     const features = projectedGeoJsonOwnValue(value, 'features', budget);
@@ -317,7 +368,7 @@ export function projectGeoJson(value: unknown, comparableValues = new WeakMap<ob
       features === MISSING_OWN_DATA_DESCRIPTOR ||
       !isRuntimeArray(features)
     )
-      return Object.freeze({ ...EMPTY_CANONICAL_GEOJSON_PROJECTION });
+      return emptyCanonicalProjection();
     const length = projectedGeoJsonOwnValue(features, 'length', budget);
     if (
       length === INVALID_GEOJSON_PROJECTION_VALUE ||
@@ -327,14 +378,14 @@ export function projectGeoJson(value: unknown, comparableValues = new WeakMap<ob
       length < 0 ||
       length > GEOJSON_DIFF_FEATURE_LIMIT
     )
-      return Object.freeze({ ...EMPTY_CANONICAL_GEOJSON_PROJECTION });
+      return emptyCanonicalProjection();
     budget.remaining = geometryWorkLimit(length);
     const diagnostics: CanonicalGeoJsonDiagnosticFeature[] = [];
     const ordered: CanonicalGeoJsonFeature[] = [];
     const byId = new Map<string | number, CanonicalGeoJsonFeature>();
     let collectionIsAddressable = true;
     for (let index = 0; index < length; index += 1) {
-      const candidate = projectedGeoJsonOwnValue(features, String(index), budget);
+      const candidate = projectedGeoJsonOwnValue(features, index, budget);
       if (
         candidate === INVALID_GEOJSON_PROJECTION_VALUE ||
         candidate === MISSING_OWN_DATA_DESCRIPTOR
@@ -358,13 +409,14 @@ export function projectGeoJson(value: unknown, comparableValues = new WeakMap<ob
     }
     return Object.freeze({
       diagnostics: Object.freeze(diagnostics),
+      ...(budget.hasUntileableProperties ? { hasUntileableProperties: true } : {}),
       collection:
         collectionIsAddressable && ordered.length === length
           ? Object.freeze({ ordered: Object.freeze(ordered), byId })
           : undefined,
     });
   } catch {
-    return Object.freeze({ ...EMPTY_CANONICAL_GEOJSON_PROJECTION });
+    return emptyCanonicalProjection();
   }
 }
 
@@ -372,17 +424,16 @@ interface GeoJsonValueComparison {
   remaining: number;
   /** Set once the shared work budget runs out, so an unproven result never reads as "changed". */
   exhausted: boolean;
-  readonly forward: WeakMap<object, object>;
-  readonly reverse: WeakMap<object, object>;
+  readonly forward?: WeakMap<object, object>;
+  readonly reverse?: WeakMap<object, object>;
 }
 
-/** Bounded equality for the JSON data model GeoJSON geometry/bbox values are allowed to contain.
- * It reads data descriptors only, preserves sparse-array and alias distinctions, and fails closed
- * for accessors, custom prototypes, exhausted work, or any reflective error. */
+/** Bounded equality for the trusted internal JSON snapshots created by `projectGeoJsonComparableValue`.
+ * Preserves sparse-array, member-order and alias distinctions without per-slot descriptor reflection. */
 function sameGeoJsonValue(
   previous: unknown,
   next: unknown,
-  comparison: GeoJsonValueComparison
+  comparison: GeoJsonValueComparison,
 ): boolean {
   if (comparison.remaining <= 0) {
     comparison.exhausted = true;
@@ -398,39 +449,56 @@ function sameGeoJsonValue(
   )
     return false;
 
-  const pairedNext = comparison.forward.get(previous);
-  if (pairedNext) return pairedNext === next;
-  const pairedPrevious = comparison.reverse.get(next);
-  if (pairedPrevious) return pairedPrevious === previous;
-  comparison.forward.set(previous, next);
-  comparison.reverse.set(next, previous);
+  const forward = comparison.forward;
+  if (forward) {
+    const reverse = comparison.reverse!;
+    const pairedNext = forward.get(previous);
+    if (pairedNext) return pairedNext === next;
+    const pairedPrevious = reverse.get(next);
+    if (pairedPrevious) return pairedPrevious === previous;
+    forward.set(previous, next);
+    reverse.set(next, previous);
+  }
 
   const previousIsArray = Array.isArray(previous);
   const nextIsArray = Array.isArray(next);
   if (previousIsArray || nextIsArray) {
     if (!previousIsArray || !nextIsArray || previous.length !== next.length) return false;
     for (let index = 0; index < previous.length; index += 1) {
-      const before = Object.getOwnPropertyDescriptor(previous, String(index));
-      const after = Object.getOwnPropertyDescriptor(next, String(index));
-      if (Boolean(before) !== Boolean(after)) return false;
-      if (!before || !after) continue;
-      if (!('value' in before) || !('value' in after)) return false;
-      if (!sameGeoJsonValue(before.value, after.value, comparison)) return false;
+      const hasBefore = index in previous;
+      const hasAfter = index in next;
+      if (hasBefore !== hasAfter) return false;
+      if (!hasBefore) continue;
+      const beforeVal = previous[index];
+      const afterVal = next[index];
+      if (typeof beforeVal !== 'object' || beforeVal === null) {
+        if (comparison.remaining <= 0) { comparison.exhausted = true; return false; }
+        comparison.remaining -= 1;
+        if (!Object.is(beforeVal, afterVal)) return false;
+      } else if (!sameGeoJsonValue(beforeVal, afterVal, comparison)) {
+        return false;
+      }
     }
     return true;
   }
 
-  if (!isPlainGeoJsonRecord(previous) || !isPlainGeoJsonRecord(next)) return false;
-  const previousKeys = Object.keys(previous);
-  const nextKeys = Object.keys(next);
+  const prevRecord = previous as Record<string, unknown>;
+  const nextRecord = next as Record<string, unknown>;
+  const previousKeys = Object.keys(prevRecord);
+  const nextKeys = Object.keys(nextRecord);
   if (previousKeys.length !== nextKeys.length) return false;
   for (let index = 0; index < previousKeys.length; index += 1) {
     const key = previousKeys[index]!;
     if (key !== nextKeys[index]) return false;
-    const before = Object.getOwnPropertyDescriptor(previous, key);
-    const after = Object.getOwnPropertyDescriptor(next, key);
-    if (!before || !after || !('value' in before) || !('value' in after)) return false;
-    if (!sameGeoJsonValue(before.value, after.value, comparison)) return false;
+    const beforeVal = prevRecord[key];
+    const afterVal = nextRecord[key];
+    if (typeof beforeVal !== 'object' || beforeVal === null) {
+      if (comparison.remaining <= 0) { comparison.exhausted = true; return false; }
+      comparison.remaining -= 1;
+      if (!Object.is(beforeVal, afterVal)) return false;
+    } else if (!sameGeoJsonValue(beforeVal, afterVal, comparison)) {
+      return false;
+    }
   }
   return true;
 }
@@ -486,17 +554,15 @@ export function buildProjectedGeoJsonPropertyDiff(
     previousIndex = before.index;
   }
 
-  // One work budget spans every compared feature; alias pairing stays per compared value pair.
+  // One work budget spans every compared feature; alias pairing stays per compared value pair and
+  // is allocated only when at least one side actually carries internal object aliasing.
   const budget = { remaining: geometryWorkLimit(nextCollection.ordered.length), exhausted: false };
-  const same = (before: unknown, after: unknown): boolean => {
+  const same = (before: unknown, after: unknown, aliased: boolean): boolean => {
     // Immutable inputs reuse the same snapshot; explicit mutable refresh creates a new one.
     if (Object.is(before, after)) return true;
-    const comparison: GeoJsonValueComparison = {
-      remaining: budget.remaining,
-      exhausted: false,
-      forward: new WeakMap(),
-      reverse: new WeakMap(),
-    };
+    const comparison: GeoJsonValueComparison = aliased
+      ? { remaining: budget.remaining, exhausted: false, forward: new WeakMap(), reverse: new WeakMap() }
+      : { remaining: budget.remaining, exhausted: false };
     const result = sameGeoJsonValue(before, after, comparison);
     budget.remaining = comparison.remaining;
     if (comparison.exhausted) budget.exhausted = true;
@@ -514,8 +580,8 @@ export function buildProjectedGeoJsonPropertyDiff(
     for (const after of nextCollection.ordered) {
       if (!retained.has(after.id)) continue;
       const before = previousCollection.byId.get(after.id)!;
-      if (!same(before.bbox, after.bbox)) return null;
-      const geometryChanged = !same(before.geometry, after.geometry);
+      if (!same(before.bbox, after.bbox, before.bboxAliased || after.bboxAliased)) return null;
+      const geometryChanged = !same(before.geometry, after.geometry, before.geometryAliased || after.geometryAliased);
       if (budget.exhausted) return null;
       // MapLibre invalidates the tiles under the geometry it already holds, so that geometry must
       // still be the previous one: an in-place mutation or a refresh keeps the full replacement.
@@ -527,53 +593,85 @@ export function buildProjectedGeoJsonPropertyDiff(
           before.geometryIdentity === after.geometryIdentity)
       )
         return null;
-      const addOrUpdateProperties: { key: string; value: unknown }[] = [];
-      for (const [key, value] of after.properties) {
-        if (!Object.is(before.properties.get(key), value)) {
-          addOrUpdateProperties.push({ key, value });
+      const beforeProps = before.properties;
+      const afterProps = after.properties;
+      let addOrUpdateProperties: { key: string; value: unknown }[] | undefined;
+      let removeProperties: string[] | undefined;
+      if (beforeProps !== afterProps) {
+        let matchedBefore = 0;
+        for (const [key, value] of afterProps) {
+          const had = beforeProps.has(key);
+          if (had) matchedBefore += 1;
+          if (!had || !Object.is(beforeProps.get(key), value)) {
+            (addOrUpdateProperties ??= []).push({ key, value });
+          }
+        }
+        if (matchedBefore < beforeProps.size) {
+          removeProperties = [];
+          for (const key of beforeProps.keys()) {
+            if (!afterProps.has(key)) removeProperties.push(key);
+          }
         }
       }
-      const removeProperties = [...before.properties.keys()].filter((key) => !after.properties.has(key));
-      if (!geometryChanged && addOrUpdateProperties.length === 0 && removeProperties.length === 0) continue;
+      if (!geometryChanged && !addOrUpdateProperties && !removeProperties) continue;
       update.push({
         id: after.id,
         ...(geometryChanged ? { newGeometry: after.geometryIdentity as Geometry } : {}),
-        addOrUpdateProperties,
-        removeProperties,
+        addOrUpdateProperties: addOrUpdateProperties ?? [],
+        removeProperties: removeProperties ?? [],
       });
     }
   } catch {
     return null;
   }
 
-  const remove = previousCollection.ordered
-    .filter((feature) => !retained.has(feature.id))
-    .map((feature) => feature.id);
-  const add = nextCollection.ordered
-    .filter((feature) => !retained.has(feature.id))
-    .map((feature) => feature.feature);
+  const allPreviousRetained = retained.size === previousCollection.ordered.length;
+  const allNextRetained = retained.size === nextCollection.ordered.length;
+  const remove = allPreviousRetained
+    ? undefined
+    : previousCollection.ordered
+        .filter((feature) => !retained.has(feature.id))
+        .map((feature) => feature.id);
+  const add = allNextRetained
+    ? undefined
+    : nextCollection.ordered
+        .filter((feature) => !retained.has(feature.id))
+        .map((feature) => feature.feature);
 
   return {
-    ...(remove.length ? { remove } : {}),
-    ...(add.length ? { add } : {}),
+    ...(remove?.length ? { remove } : {}),
+    ...(add?.length ? { add } : {}),
     update,
   };
 }
 
-let admittedComparableValues = new WeakMap<object, unknown>();
-const admittedGeoJson = new WeakMap<object, CanonicalGeoJsonProjection>();
+let admittedComparableValues: WeakMap<object, unknown> | undefined;
+let admittedAliasedSnapshots: WeakSet<object> | undefined;
+let admittedGeoJson: WeakMap<object, CanonicalGeoJsonProjection> | undefined;
 
 /** Reuse admitted immutable GeoJSON, or reproject it after an explicit mutable-source refresh. */
 export function projectAdmittedGeoJson(value: unknown, refresh = false): CanonicalGeoJsonProjection {
   if (!isSafeNonArrayObject(value)) return projectGeoJson(value);
+  admittedGeoJson ??= new WeakMap();
   if (refresh) {
     admittedComparableValues = new WeakMap();
-    const projection = Object.freeze({ ...projectGeoJson(value, admittedComparableValues), refreshed: true });
+    admittedAliasedSnapshots = new WeakSet();
+    const projection = Object.freeze({
+      ...projectGeoJson(value, admittedComparableValues, admittedAliasedSnapshots),
+      refreshed: true,
+    });
     admittedGeoJson.set(value, projection);
     return projection;
   }
   let projection = admittedGeoJson.get(value);
-  if (!projection) admittedGeoJson.set(value, (projection = projectGeoJson(value, admittedComparableValues)));
+  if (!projection) {
+    admittedComparableValues ??= new WeakMap();
+    admittedAliasedSnapshots ??= new WeakSet();
+    admittedGeoJson.set(
+      value,
+      (projection = projectGeoJson(value, admittedComparableValues, admittedAliasedSnapshots)),
+    );
+  }
   return projection;
 }
 
@@ -581,7 +679,11 @@ export function projectAdmittedGeoJson(value: unknown, refresh = false): Canonic
  * in the result type. */
 export function buildGeoJsonUpdateDiff(previous: unknown, next: unknown): GeoJsonUpdateDiff | null {
   const comparableValues = new WeakMap<object, unknown>();
-  return buildProjectedGeoJsonPropertyDiff(projectGeoJson(previous, comparableValues), projectGeoJson(next, comparableValues));
+  const aliasedSnapshots = new WeakSet<object>();
+  return buildProjectedGeoJsonPropertyDiff(
+    projectGeoJson(previous, comparableValues, aliasedSnapshots),
+    projectGeoJson(next, comparableValues, aliasedSnapshots),
+  );
 }
 
 /** Builds the automatic `updateData()` diff between two GeoJSON values, or `null` when the change

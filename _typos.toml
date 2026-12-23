@@ -64,6 +64,7 @@ CANCELABILITY = "CANCELABILITY"
 seeked = "seeked"                # HTMLMediaElement `seeked` event
 Seeked = "Seeked"
 intoto = "intoto"                # `.intoto.jsonl`, the in-toto provenance file suffix
+ODF = "ODF"                      # OpenDocument Format
 opf = "opf"                      # EPUB package document extension
 ser = "ser"                      # OOXML chart series element (`c:ser`)
 Nd = "Nd"                        # Unicode general category "decimal number" (`\p{Nd}`)

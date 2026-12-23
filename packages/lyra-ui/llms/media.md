@@ -39,3 +39,4 @@
 - [exported-typescript-contracts.md](./media/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-image-editor.md](./media/lr-image-editor.md) — `lr-image-editor`
 - [lr-audio-waveform.md](./media/lr-audio-waveform.md) — `lr-audio-waveform`
+- [lr-barcode.md](./media/lr-barcode.md) — `lr-barcode`

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} પસંદ કરેલ',
   actionBarClearSelection: 'પસંદગી સાફ કરો',
   actionBarSelectionCleared: 'પસંદગી સાફ થઈ',
+  sheetLabel: 'પૅનલ',
+  sheetResizeHandle: 'પૅનલનું કદ બદલો',
+  sheetSnapped: 'પૅનલનું કદ {size} કરવામાં આવ્યું',
 };
 
 registerLyraLocale('gu', strings);

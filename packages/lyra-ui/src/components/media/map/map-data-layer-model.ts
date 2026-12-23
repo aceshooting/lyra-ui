@@ -1,5 +1,11 @@
+import type { Feature, FeatureCollection } from 'geojson';
+import type { CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';
 import { projectMapVectorStyle, type CanonicalMapVectorStyle,
   type LyraMapVectorPaint, type LyraMapVectorLayout, type LyraMapVectorStyleExpression } from './map-vector-style.js';
+import type { CanonicalGeoJsonProjection } from './map-geojson-diff.js';
+import type { MapDataLayerPointRadius } from './map-data-layers.js';
+import type { CanonicalIconPaint } from './map-descriptor-values.js';
+import type { CanonicalPointImage } from './map-point-images.js';
 import { projectMapLocalImageUrl } from './map-local-image-url.js';
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, type OwnDataDescriptorResult, readOwnArrayLength, readOwnDataValueOr, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { projectMapInteractionOptions, type LyraMapInteractionOptions, type CanonicalMapInteraction } from './map-interaction-options.js';
@@ -8,6 +14,91 @@ import { isFetchableProtocolUrl, optionLocation, safeFetchUrl, type SafeUrlDocum
 import { invalidDataLayer as invalid, numeric, type CanonicalMapLabel, type LyraMapLabelAnchor, type LyraMapLabelValue } from './map-label-layer.js';
 export { buildMapLabelLayer } from './map-label-layer.js';
 export type { CanonicalMapLabel, LyraMapLabelAnchor, LyraMapLabelValue } from './map-label-layer.js';
+export type { CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';
+
+/** `LyraMapClusterOptions` with every value normalized to something MapLibre accepts. */
+export interface NormalizedClusterOptions {
+  readonly radius: number;
+  readonly maxZoom: number;
+  readonly radiusSteps: readonly (readonly [number, number])[];
+  readonly colorSteps: readonly (readonly [number, string])[];
+  readonly strokeColor: string | undefined;
+  readonly countFont: readonly string[] | undefined;
+  readonly countColor: string | undefined;
+  readonly countHaloColor: string | undefined;
+  readonly countHaloWidth: number;
+  readonly zoomOnClick: boolean;
+}
+
+export interface CanonicalLineOptions {
+  readonly colors: readonly (readonly [string, string])[];
+  readonly dash: readonly unknown[] | undefined;
+  readonly field: string | undefined;
+  readonly stops: readonly (readonly [number, string])[];
+  readonly width: number | readonly (readonly [number, number])[] | undefined;
+  readonly opacity: number;
+  readonly opacityField: string | undefined;
+  readonly categoryOpacities: readonly (readonly [string, number])[];
+}
+
+export interface CanonicalPointIcon extends CanonicalIconPaint {
+  readonly value: string;
+}
+
+export interface CanonicalPointOptions {
+  readonly image: CanonicalPointImage | undefined;
+  readonly field: string | undefined;
+  readonly colors: readonly (readonly [string, string])[];
+  readonly radius: number | MapDataLayerPointRadius;
+  readonly strokeWidth: number;
+  readonly strokeColor: string | undefined;
+  readonly iconField: string | undefined;
+  readonly icons: readonly CanonicalPointIcon[];
+  readonly iconColor: string | undefined;
+  readonly iconSize: number;
+}
+
+/** Immutable heatmap fields copied once from an admitted layer branch. */
+export interface CanonicalHeatmapOptions {
+  readonly weightField: string | undefined;
+  readonly weightRange: readonly [number, number] | undefined;
+  readonly stops: readonly (readonly [number, string])[];
+  readonly radius: number | readonly (readonly [number, number])[] | undefined;
+  readonly intensity: number | readonly (readonly [number, number])[] | undefined;
+  readonly opacity: number | undefined;
+}
+
+export interface CanonicalMapDataLayer extends CanonicalMapInteraction {
+  readonly before?: string;
+  readonly minZoom: number;
+  readonly maxZoom: number;
+  readonly placementRequested: boolean;
+  readonly sourceId: string;
+  readonly geojson: Feature | FeatureCollection;
+  readonly geojsonProjection: CanonicalGeoJsonProjection;
+  readonly label: CanonicalMapLabel | undefined;
+  readonly invalidLabel: boolean;
+  readonly tone: 'accent' | 'success' | 'warning' | 'danger' | 'neutral' | undefined;
+  readonly color: string | undefined;
+  readonly strokeColor: string | undefined;
+  readonly line: CanonicalLineOptions | undefined;
+  readonly point: CanonicalPointOptions | undefined;
+  readonly kind: 'auto' | 'heatmap';
+  readonly heatmap: CanonicalHeatmapOptions | undefined;
+  readonly cluster: NormalizedClusterOptions | undefined;
+}
+
+/** The accepted, one-read subset of a caller-owned choropleth record. */
+export interface CanonicalMapChoropleth extends CanonicalMapInteraction {
+  readonly sourceId: string;
+  readonly geojson: FeatureCollection;
+  readonly geojsonProjection: CanonicalGeoJsonProjection;
+  readonly field: string;
+  readonly stops: readonly (readonly [number, string])[];
+  readonly interpolation: 'linear' | 'logarithmic' | 'step';
+  readonly stepBaseColor: string | undefined;
+  readonly noData: CanonicalChoroplethNoData | undefined;
+}
 
 /** Four native corners, ordered top-left, top-right, bottom-right, bottom-left. */
 export type LyraMapSourceCoordinates = readonly [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]];

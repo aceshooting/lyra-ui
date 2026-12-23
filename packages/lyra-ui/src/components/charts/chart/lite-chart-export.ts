@@ -1,9 +1,7 @@
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { callerFormatterCell } from '../../../internal/chart-number-format.js';
 import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
-import { finiteNumber } from '../../../internal/numbers.js';
-import type { LyraChartSnapshotOptions, PngSnapshotController, SnapshotLegendCompositor } from '../../../internal/png-snapshot.js';
-import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox, svgRasterSupported } from '../../../internal/svg-raster.js';
+import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox } from '../../../internal/svg-raster.js';
 import { serializeStandaloneSvg } from '../../../internal/svg-standalone.js';
 import type { LiteChartHost, LyraLiteChartExportFormat } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
@@ -83,17 +81,28 @@ function collectCenterLines(
       pushText(element.textContent ?? '', element);
       return;
     }
-    // Check whether all child elements are inline phrasing nodes without <br> that form one visual line.
-    const isSingleInlineRun = children.every(child => {
-      if (child.nodeType === 3) return true;
-      if (child.nodeType !== 1) return false;
-      const el = child as Element;
-      if (el.localName === 'br') return false;
-      const display = view.getComputedStyle(el).display;
-      return display === 'inline' && !el.querySelector('br');
+    // Check whether all descendant elements are visible inline phrasing nodes without <br>
+    // sharing the container's computed typography so they form one visual line.
+    const descendants = Array.from(element.querySelectorAll('*'));
+    const isSingleInlineRun = descendants.every((el) => {
+      if (el.localName === 'br' || el.hasAttribute('hidden')) return false;
+      const elStyle = view.getComputedStyle(el);
+      return elStyle.display === 'inline' && elStyle.visibility !== 'hidden';
     });
     if (isSingleInlineRun) {
-      const sameStyling = children.every(child => child.nodeType !== 1 || child === element);
+      const base = readCenterLineStyle(view, ownerDocument, element);
+      const sameStyling = descendants.every((el) => {
+        const childStyle = readCenterLineStyle(view, ownerDocument, el);
+        return (
+          childStyle.fill === base.fill &&
+          childStyle.fillOpacity === base.fillOpacity &&
+          childStyle.fontFamily === base.fontFamily &&
+          childStyle.fontSize === base.fontSize &&
+          childStyle.fontWeight === base.fontWeight &&
+          childStyle.fontStyle === base.fontStyle &&
+          childStyle.letterSpacing === base.letterSpacing
+        );
+      });
       if (sameStyling) {
         pushText(element.textContent ?? '', element);
         return;
@@ -287,56 +296,4 @@ export function exportLiteChartData(
     ], csv),
   );
   return csvLines([header, ...rows], csv);
-}
-
-export function captureLiteChartPngSnapshot(
-  host: LiteChartHost & { readonly loading: boolean },
-  model: LiteChartModel,
-  snapshots: PngSnapshotController,
-  options: LyraChartSnapshotOptions,
-  context: {
-    svgEl(): SVGSVGElement | undefined;
-    canvasEl?(): HTMLCanvasElement | undefined;
-    awaitingFitMeasurement(): boolean;
-    preparedInvalid(): boolean;
-    setPlotSize(width: number, height: number): void;
-  },
-): Promise<string> {
-  return snapshots.capture(host, options, {
-    ready: async () => {
-      await host.updateComplete;
-      const svgEl = context.svgEl();
-      if (svgEl && context.awaitingFitMeasurement() && svgRasterBox(svgEl)) {
-        const style = host.ownerDocument.defaultView!.getComputedStyle(svgEl);
-        context.setPlotSize(
-          finiteNumber(Number.parseFloat(style.inlineSize), 0),
-          finiteNumber(Number.parseFloat(style.blockSize), 0),
-        );
-        await host.updateComplete;
-      }
-      const liveSvg = context.svgEl();
-      if (host.loading || context.preparedInvalid() || model.pending || model.failed || !liveSvg) {
-        throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
-      }
-      if (context.awaitingFitMeasurement() || !svgRasterBox(liveSvg)) {
-        throw new DOMException('The chart has no rendered plot to rasterize.', 'InvalidStateError');
-      }
-      return svgRasterSupported(liveSvg) ? liveSvg : undefined;
-    },
-    allocation: () => {
-      const svgEl = context.svgEl();
-      return svgEl && svgRasterBox(svgEl);
-    },
-    draw: (svg, canvas, encode) => {
-      const context2d = canvas.getContext('2d');
-      if (!context2d) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
-      paintSvgToCanvas(svg, context2d, canvas.width, canvas.height);
-      const overlay = context.canvasEl?.();
-      if (overlay && overlay.width > 0 && overlay.height > 0) {
-        context2d.drawImage(overlay, 0, 0, canvas.width, canvas.height);
-      }
-      return encode();
-    },
-    legend: async (): Promise<SnapshotLegendCompositor> => (await import('./chart-snapshot-legend.js')).appendSnapshotLegend,
-  });
 }

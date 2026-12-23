@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'ड्यासबोर्ड च्याट',
   liveConversation: 'कुराकानी',
-  liveCanvas: 'डेटा प्रदर्शन क्षेत्र',
+  liveCanvas: 'लाइभ ड्यासबोर्ड',
   liveCanvasEmpty: 'प्रश्न सोध्नुहोस् र ड्यासबोर्ड यहाँ देखिनेछ।',
   liveCanvasToolsEmpty: 'कुनै उपकरण चलाउनुहोस् र त्यसको नतिजा यहाँ देखिनेछ।',
   liveComposerPlaceholder: 'ड्यासबोर्ड बनाउन भन्नुहोस्…',

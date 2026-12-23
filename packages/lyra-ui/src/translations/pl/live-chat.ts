@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Czat o pulpicie',
   liveConversation: 'Rozmowa',
-  liveCanvas: 'Obszar wyświetlania danych',
+  liveCanvas: 'Pulpit na żywo',
   liveCanvasEmpty: 'Zadaj pytanie, a tutaj pojawi się pulpit.',
   liveCanvasToolsEmpty: 'Uruchom narzędzie, a tutaj pojawi się wynik.',
   liveComposerPlaceholder: 'Poproś o utworzenie pulpitu…',

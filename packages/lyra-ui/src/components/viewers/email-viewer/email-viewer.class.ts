@@ -21,7 +21,7 @@ import { resolveViewerSourceError } from '../../../internal/viewer-failure-messa
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { loadEmailDeps, type EmailDeps, type PostalMimeApi } from './email-loader.js';
+import { loadEmailDeps, loadEmailSanitizer, type EmailDeps, type PostalMessageApi } from './email-loader.js';
 import { styles } from './email-viewer.styles.js';
 import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -398,9 +398,32 @@ function isQuoteToggleElement(target: EventTarget): target is Element {
     && candidate.hasAttribute('data-quote-toggle');
 }
 
+const CFBF_HEADER_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
+
+function hasCfbfHeader(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < CFBF_HEADER_SIGNATURE.length) return false;
+  const head = new Uint8Array(buffer, 0, CFBF_HEADER_SIGNATURE.length);
+  for (let i = 0; i < CFBF_HEADER_SIGNATURE.length; i += 1) {
+    if (head[i] !== CFBF_HEADER_SIGNATURE[i]) return false;
+  }
+  return true;
+}
+
+function isMsgHint(response: Response, src: string, name: string): boolean {
+  const headers = (response as Response & { headers?: Headers }).headers;
+  const contentType = headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  if (contentType === 'application/vnd.ms-outlook' || contentType === 'application/x-msg') return true;
+  if (/\.msg$/i.test(name.trim())) return true;
+  const trimmed = src.trim();
+  if (!trimmed || /^data:/i.test(trimmed)) return /^data:application\/(?:vnd\.ms-outlook|x-msg)(?:[;,]|$)/i.test(trimmed);
+  const withoutQuery = trimmed.split(/[?#]/, 1)[0] ?? '';
+  return /\.msg$/i.test(withoutQuery);
+}
+
 /**
- * Parses `.eml` messages with the optional `postal-mime` peer and renders
- * their HTML body only after DOMPurify sanitization and inside a paint-contained surface.
+ * Parses `.eml` messages with the optional `postal-mime` peer and Outlook `.msg` (OLE2/CFBF)
+ * messages with a built-in lazy parser, rendering their HTML body only after DOMPurify
+ * sanitization and inside a paint-contained surface.
  * Sanitized HTML uses the passive-document profile: anchors, form controls, and custom elements
  * are unwrapped to ordinary text/children where safe, remote navigation/resource attributes are
  * removed, and an `<a>` itself never remains. Images render only inline base64 GIF, JPEG, PNG, or
@@ -704,6 +727,25 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
+    if (isMsgHint(response, this.src, this.name)) {
+      const DOMPurify = await loadEmailSanitizer();
+      if (this.transport.isStale(token)) return;
+      const buffer = await this.transport.readArrayBuffer(response);
+      if (this.transport.isStale(token)) return;
+      this.acquiringMessage = false;
+      const { parseMsgBuffer } = await import('./msg-parser.js');
+      if (this.transport.isStale(token)) return;
+      const msg = parseMsgBuffer(buffer);
+      const merged: PostalMessageApi = {
+        ...msg,
+        to: [...(msg.to ?? []), ...(msg.cc ?? [])],
+      };
+      const result = this.finalizeParsed(merged, token, DOMPurify);
+      if (result && !this.transport.isStale(token)) {
+        this.fetchState = { kind: 'loaded', ...result };
+      }
+      return;
+    }
     const { PostalMime, DOMPurify } = await loadEmailDeps();
     if (this.transport.isStale(token)) return;
     if (!PostalMime) {
@@ -715,20 +757,30 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     const buffer = await this.transport.readArrayBuffer(response);
     if (this.transport.isStale(token)) return;
     this.acquiringMessage = false;
-    const result = await this.parse(buffer, token, PostalMime, DOMPurify);
+    let rawParsed: unknown;
+    if (hasCfbfHeader(buffer)) {
+      const { parseMsgBuffer } = await import('./msg-parser.js');
+      if (this.transport.isStale(token)) return;
+      const msg = parseMsgBuffer(buffer);
+      rawParsed = {
+        ...msg,
+        to: [...(msg.to ?? []), ...(msg.cc ?? [])],
+      };
+    } else {
+      rawParsed = await PostalMime.parse(buffer);
+      if (this.transport.isStale(token)) return;
+    }
+    const result = this.finalizeParsed(rawParsed, token, DOMPurify);
     if (result && !this.transport.isStale(token)) {
       this.fetchState = { kind: 'loaded', ...result };
     }
   }
 
-  private async parse(
-    buffer: ArrayBuffer,
+  private finalizeParsed(
+    rawParsed: unknown,
     token: ViewerSourceToken,
-    PostalMime: PostalMimeApi,
     DOMPurify: EmailDeps['DOMPurify'],
-  ): Promise<{ email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses?: readonly Address[]; omittedRecipients?: number } | null> {
-    const rawParsed = await PostalMime.parse(buffer);
-    if (this.transport.isStale(token)) return null;
+  ): { email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses?: readonly Address[]; omittedRecipients?: number } | null {
     const parsed = normalizeParsedEmail(rawParsed);
     if (!parsed) {
       throw new LyraUserFacingError(

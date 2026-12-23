@@ -1,5 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
-import { repeat } from 'lit/directives/repeat.js';
+import { isServer, nothing, type TemplateResult } from 'lit';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { createGroundFollowScene } from '../../../internal/map-camera-ground-follow-scene.js';
 import { registerSceneAttachmentProvider } from '../../../internal/map-scene-session-registry.js';
@@ -12,18 +11,21 @@ import type {
 import { createMapSceneOwner, type SceneOwnerView } from './map-scene-owner.js';
 import type { MapSceneRenderController } from './map-scene-render-controller.js';
 import { countSceneMembers, summarizeSceneRender, type SceneDrawOutcome } from './map-scene-status.js';
-import type { AdmittedSceneObject } from './map-scene-admission.js';
 import type { LyraMapScene, LyraMapSceneActivateDetail } from './map-scene-types.js';
 import { loadMapSceneRenderRuntime, loadMapSceneBridge } from './map-feature-loader.js';
 import { activeElementIn } from '../../../internal/active-element.js';
-import { TONE_TOKEN } from './map-paint-color.js';
+import { TONE_TOKEN } from './map-readers.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+
+type ScenePanelModule = typeof import('./map-scene-panel.js');
+let scenePanelModule: ScenePanelModule | undefined;
+let scenePanelPromise: Promise<ScenePanelModule | undefined> | undefined;
 
 declare module './map-session-context.js' {
   interface MapServices { readonly scene: MapGeographicScene; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleLoaded' | 'pointer' | 'view'>;
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleLoaded' | 'pointer' | 'trackUiLoad' | 'view'>;
 
 export class MapGeographicScene {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -222,6 +224,7 @@ export class MapGeographicScene {
   }
 
   #statusMessage(status: NonNullable<SceneOwnerView['status']>): string {
+    if (scenePanelModule) return scenePanelModule.sceneStatusMessage(this.session, status);
     const { view } = this.session;
     if (status.state === 'empty') return view.localize('mapSceneEmpty');
     if (status.state === 'loading') return view.localize('loading');
@@ -231,55 +234,22 @@ export class MapGeographicScene {
     return view.localize('mapSceneUnavailable');
   }
 
-  #interactionAllowed(owner: ReturnType<typeof createMapSceneOwner>): boolean {
-    return this.host.isConnected && this.geographicSceneOwner === owner && !this.session.pointer.blocked();
-  }
-
-  #activateSceneObject(owner: ReturnType<typeof createMapSceneOwner>, revision: number,
-    object: AdmittedSceneObject, event: MouseEvent): void {
-    if (!this.#interactionAllowed(owner) || !object.interactive) return;
-    const accepted = owner.captureAccepted();
-    if (accepted.acceptedSceneRevision !== revision || !accepted.objects.includes(object)) return;
-    const detail: LyraMapSceneActivateDetail = Object.freeze({ id: object.id, kind: object.kind,
-      source: event.detail === 0 ? 'keyboard' : 'pointer',
-      ...((object.kind === 'marker' || object.kind === 'model') ? { position: object.position } : {}),
-    });
-    this.session.view.emit('lr-map-scene-activate', detail);
-  }
-
   render(): TemplateResult | typeof nothing {
-    const session = this.session;
+    if (isServer) return nothing;
     const owner = this.geographicSceneOwner, view = owner?.captureView();
     if (!owner || !view?.active) return nothing;
-    const { objects, acceptedSceneRevision } = view.accepted;
-    const blocked = session.view.interactionBlocked;
-    const pages = Math.max(1, Math.ceil(objects.length / 100)), page = Math.min(session.view.scenePage, pages - 1);
-    const kindLabel = (kind: AdmittedSceneObject['kind']): string => {
-      switch (kind) {
-        case 'marker': return session.view.localize('mapSceneMarker');
-        case 'path': return session.view.localize('mapScenePath');
-        case 'arc': return session.view.localize('mapSceneArc');
-        case 'model': return session.view.localize('mapSceneModel');
-      }
-    };
-    return html`<section part="scene-panel" aria-label=${session.view.localize('mapScene')}>
-      <button type="button" part="scene-toggle" aria-expanded=${String(session.view.scenePanelOpen)} aria-controls="scene-objects-list"
-        ?disabled=${blocked}
-        @click=${() => { if (this.#interactionAllowed(owner)) session.view.scenePanelOpen = !session.view.scenePanelOpen; }}>${session.view.localize('mapScene')}</button>
-      ${view.status && view.status.state !== 'ready' ? html`<div part="scene-status">${this.#statusMessage(view.status)}</div>` : nothing}
-      <div id="scene-objects-list" ?hidden=${!session.view.scenePanelOpen}>
-        <ul part="scene-list">${repeat(objects.slice(page * 100, (page + 1) * 100), object => object.id, object => html`<li>
-          ${object.interactive ? html`<button type="button" part="scene-item" data-scene-id=${object.id} ?disabled=${blocked}
-            @click=${(event: MouseEvent) => this.#activateSceneObject(owner, acceptedSceneRevision, object, event)}><span>${object.label}</span><span class="scene-kind">${kindLabel(object.kind)}</span></button>` :
-            html`<div part="scene-item"><span>${object.label}</span><span class="scene-kind">${kindLabel(object.kind)}</span></div>`}
-        </li>`)}</ul>
-        ${pages > 1 ? html`<div part="scene-pagination">
-          <button type="button" ?disabled=${blocked || page === 0} @click=${() => { if (this.#interactionAllowed(owner)) session.view.scenePage = Math.max(0, page - 1); }}>${session.view.localize('mapScenePrevious')}</button>
-          <span>${session.view.localize('mapScenePage', undefined, { page: session.view.formatLocaleNumber(page + 1), pages: session.view.formatLocaleNumber(pages) })}</span>
-          <button type="button" ?disabled=${blocked || page + 1 === pages} @click=${() => { if (this.#interactionAllowed(owner)) session.view.scenePage = Math.min(pages - 1, page + 1); }}>${session.view.localize('mapSceneNext')}</button>
-        </div>` : nothing}
-      </div>
-    </section>`;
+    if (scenePanelModule) return scenePanelModule.renderScenePanel(this, this.session, this.host);
+    if (!scenePanelPromise) {
+      scenePanelPromise = import('./map-scene-panel.js').then(
+        mod => { scenePanelModule = mod; return mod; },
+        () => { scenePanelPromise = undefined; return undefined; },
+      );
+    }
+    const load = scenePanelPromise.then(mod => {
+      if (mod && this.host.isConnected) this.host.requestUpdate('sceneStatusRevision', null);
+    });
+    this.session.trackUiLoad(load);
+    return nothing;
   }
   unregisterCustomLayers?: () => void;
   /** Custom layers added through `addMapCustomLayer()`, in insertion order. */

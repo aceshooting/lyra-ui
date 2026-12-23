@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Wybrano: {count}',
   actionBarClearSelection: 'Wyczyść zaznaczenie',
   actionBarSelectionCleared: 'Wyczyszczono zaznaczenie',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Zmień rozmiar panelu',
+  sheetSnapped: 'Zmieniono rozmiar panelu na {size}',
 };
 
 registerLyraLocale('pl', strings);

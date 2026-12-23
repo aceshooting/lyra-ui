@@ -7,10 +7,8 @@ import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
-import { mapPlaybackControlStyles } from './map-playback-control.styles.js';
-import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
+import type { MapHoverReadout } from './map-hover-readout.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -18,10 +16,9 @@ import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } fr
 import { loadMaplibre, loadModularMap } from './map-loader.js';
 import { styles } from './map.styles.js';
 import { projectTrackPlaybackPaint } from './map-track-playback.js';
-import { admitMapTerrain, normalizeMapProjection } from './map-scene-configuration.js';
-import { MapLayersControl, type LyraMapLayerChangeDetail } from './map-layers-control.js';
+import { admitMapTerrain, normalizeMapProjection } from './map-readers.js';
+import type { LyraMapLayerChangeDetail } from './map-layers-control.js';
 import { isRuntimeArray, normalizeMapLegendGradient } from './map-descriptor-values.js';
-import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import {
   normalizeMapLegendGradientTicks,
   normalizeMapLegend,
@@ -29,6 +26,7 @@ import {
   normalizeMapHiddenCategories,
 } from './map-legend-model.js';
 import { MapSession } from './map-engine-session.js';
+import { loadedHoverReadoutModule, loadHoverReadoutModule } from './map-presentation.js';
 import { snapshotCenter, sameCenterValue } from './map-camera-controller.js';
 import {
   ANCHOR_CLOSE_APPEARANCE,
@@ -632,17 +630,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     'mapStyle', 'mapStyleDark', 'choropleth', 'overlays',
   ]);
 
-  static override styles = [LyraElement.styles, styles, srOnly, mapPlaybackControlStyles, mapHoverReadoutStyles];
-
-  // @renderController MapLayersControl
-  private createLayersControl(change: (detail: LyraMapLayerChangeDetail) => void): MapLayersControl {
-    return new MapLayersControl(this, change);
-  }
+  static override styles = [LyraElement.styles, styles, srOnly];
 
   // oxlint-disable-next-line no-unused-private-class-members -- read via changed.has.
   @state() private hoverReadoutRevision = 0;
-  // @renderController MapHoverReadout
-  private readonly hoverReadout = new MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
+  private hoverReadout?: MapHoverReadout<LyraMapHoverReadoutDetail>;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
   private readonly hostDescription = new HostDescriptionController(
     this,
@@ -671,7 +663,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       getSafeZoom: () => this.session.camera.safeZoom, getZoomLimits: () => this.session.camera.zoomLimits,
       getZoomLimitsRequested: () => this.session.camera.zoomLimitsRequested,
       followTrackHead: () => this.session.playback.followTrackHead(),
-      createLayersControl: this.createLayersControl.bind(this), emit: this.emit.bind(this),
+      emit: this.emit.bind(this),
       localize: this.localize.bind(this), formatLocaleNumber: this.formatLocaleNumber.bind(this),
       scheduleAfterUpdate: this.scheduleAfterUpdate.bind(this),
     });
@@ -688,8 +680,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   constructor() {
     super();
     attachMapThemeWatcher(this, this.session);
-    new GlassScrollLayer(this, '[part="legend"]');
-    repairControlFocusOnUpdate(this);
   }
 
   private setReflected<T extends string>(
@@ -724,7 +714,18 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const formatter = typeof value === 'function' ? value : undefined;
     if (previous === formatter) return;
     this.hoverFormatter = formatter;
-    this.hoverReadout.clear();
+    this.hoverReadout?.clear();
+    if (formatter && !this.hoverReadout) {
+      const loaded = loadedHoverReadoutModule();
+      if (loaded) {
+        this.hoverReadout = new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
+      } else {
+        this.session.trackUiLoad(loadHoverReadoutModule().then(mod => {
+          if (!mod || !this.hoverFormatter || this.hoverReadout) return;
+          this.hoverReadout = new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
+        }));
+      }
+    }
     this.requestUpdate('hoverReadoutFormatter', previous);
   }
 
@@ -1042,10 +1043,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
-    const { model } = this.session;
+    const { model, uiLoads } = this.session;
     let complete = await awaitLazyChildren(this, super.getUpdateComplete());
-    while (model.load) {
-      await model.load;
+    while (model.load || uiLoads.size > 0) {
+      if (model.load) await model.load;
+      if (uiLoads.size > 0) await Promise.all([...uiLoads]);
       complete = await awaitLazyChildren(this, super.getUpdateComplete());
     }
     return complete;
@@ -1161,7 +1163,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   override disconnectedCallback(): void {
     this.session.pointer.dismissCoordinateMenu();
-    this.hoverReadout.clear();
+    this.hoverReadout?.clear();
     super.disconnectedCallback();
     this.session.engine.detached.schedule();
   }

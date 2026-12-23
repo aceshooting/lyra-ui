@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'ဒက်ရှ်ဘုတ်အတွက် ချတ်',
   liveConversation: 'စကားဝိုင်း',
-  liveCanvas: 'ဒေတာပြသရာနေရာ',
+  liveCanvas: 'တိုက်ရိုက် ဒက်ရှ်ဘုတ်',
   liveCanvasEmpty: 'မေးခွန်းတစ်ခုမေးလိုက်ပါ။ ဒက်ရှ်ဘုတ်ကို ဤနေရာတွင် မြင်ရပါမည်။',
   liveCanvasToolsEmpty: 'ကိရိယာတစ်ခုကို လုပ်ဆောင်ပါ။ ရလဒ်ကို ဤနေရာတွင် မြင်ရပါမည်။',
   liveComposerPlaceholder: 'ဒက်ရှ်ဘုတ်တစ်ခု ဖန်တီးခိုင်းပါ…',

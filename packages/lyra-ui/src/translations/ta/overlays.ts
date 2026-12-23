@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} தேர்ந்தெடுக்கப்பட்டது',
   actionBarClearSelection: 'தேர்வை அழி',
   actionBarSelectionCleared: 'தேர்வு அழிக்கப்பட்டது',
+  sheetLabel: 'பலகை',
+  sheetResizeHandle: 'பலகை அளவை மாற்று',
+  sheetSnapped: 'பலகையின் அளவு {size} ஆக மாற்றப்பட்டது',
 };
 
 registerLyraLocale('ta', strings);

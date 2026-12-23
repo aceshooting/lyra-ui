@@ -561,13 +561,30 @@ export class ChartCanvas {
     };
 
     if (prepared) {
-      const effective = model.effectiveData();
-      generated.data.labels = [...effective.labels];
-      generated.data.datasets.forEach((dataset, index) => {
-        const values = chartDatasetValues(effective.datasets[index]!);
-        dataset.data = values.map((value, row) => value ?? { x: prepared.series[index]!.samples[row + 1]?.x ?? 0, y: null });
-        if (prepared.kind === 'series') Reflect.set(dataset, 'spanGaps', false);
-      });
+      if (prepared.kind === 'series' && effectiveType === 'line') {
+        generated.data.labels = [];
+        generated.data.datasets.forEach((dataset, index) => {
+          const samples = prepared.series[index]!.samples;
+          const points = new Array<{ x: number; y: number | null; label?: string }>(samples.length);
+          for (let row = 0; row < samples.length; row += 1) {
+            const pt = samples[row];
+            points[row] = pt ? { x: pt.x, y: pt.y, label: String(pt.sourceIndex) } : { x: samples[row + 1]?.x ?? 0, y: null };
+          }
+          dataset.data = points;
+          Reflect.set(dataset, 'spanGaps', false);
+          if (host.scaleType === 'linear' && !model.view.config()) {
+            Reflect.set(dataset, 'parsing', false);
+          }
+        });
+      } else {
+        const effective = model.effectiveData();
+        generated.data.labels = [...effective.labels];
+        generated.data.datasets.forEach((dataset, index) => {
+          const values = chartDatasetValues(effective.datasets[index]!);
+          dataset.data = values.map((value, row) => value ?? { x: prepared.series[index]!.samples[row + 1]?.x ?? 0, y: null });
+          if (prepared.kind === 'series') Reflect.set(dataset, 'spanGaps', false);
+        });
+      }
     }
     const effectiveConfig = model.view.config();
     if (!effectiveConfig) return generated;

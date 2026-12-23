@@ -1,9 +1,15 @@
+import type { VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { MapSceneControlActivation, MapSceneControlContext } from './map-scene-controls.js';
 import { moveKeepingFocus } from './map-control-chrome.js';
 import { mapGeolocationErrorCode, type LyraMapGeolocationErrorCode, type MapOwnedControlKind, type LyraMapControlPosition,
   type NormalizedMapControlOptions } from './map-control-options.js';
 import { customAttributionList, declaredAttributionMarkup, readMapSourceAttributions } from './map-attribution-order.js';
+import { loadMapControl } from './map-loader.js';
 import { PendingLoadTracker } from './map-pending-load.js';
+import type { LyraMapGeolocateDetail, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail } from './map-types.js';
+import type { MapControlIssue } from './map-view-state.js';
+import type { MapHost, MapServices } from './map-session-context.js';
 
 export interface MapManagedControl {
   setSceneContext?(context: MapSceneControlContext): void;
@@ -314,4 +320,109 @@ export class MapControlsLifecycle {
     entry.removed = true;
     try { entry.map.removeControl(entry.control); } catch { /* Native partial installation may already be removed. */ }
   }
+}
+
+type ControlsSession = Pick<MapServices, 'map' | 'library' | 'styleLoaded' | 'pointer' | 'view'>;
+
+interface MapControlInstallationHost {
+  controlLifecycle?: MapControlsLifecycle;
+  readonly sceneControlsRequestPending: boolean;
+  readonly sceneConfiguration?: { readonly pending: boolean };
+  readonly projectionGuard: VetoWriteGuard;
+  readonly terrainGuard: VetoWriteGuard;
+  readonly pendingControlIssue?: MapControlIssue;
+  readonly pendingControlOutlines: readonly NormalizedMapControlOptions[];
+  setSceneControlIssue(unavailable: boolean): void;
+  setControlIssue(issue: MapControlIssue | undefined): void;
+  setControlOutlines(outlines: readonly NormalizedMapControlOptions[]): void;
+  configurationMessage(issue: MapControlIssue): string;
+}
+
+export function syncInstalledControls(
+  owner: MapControlInstallationHost,
+  session: ControlsSession,
+  host: MapHost,
+  peer: MapControlLifecyclePeer,
+  wanted: ReadonlyMap<MapOwnedControlKind, NormalizedMapControlOptions>,
+  requested: readonly NormalizedMapControlOptions[],
+  defaultAttribution: boolean,
+  current: () => boolean,
+  failReady: () => void,
+): Promise<void> {
+  if (!current()) return Promise.resolve();
+  const { view, pointer } = session;
+  const lifecycle = owner.controlLifecycle ??= new MapControlsLifecycle(kind => loadMapControl(kind, host.engine, session.library));
+  const synchronized = lifecycle.sync(peer, wanted, {
+    isCurrent: current,
+    attribution: { map: session.map!, document: host.ownerDocument },
+    scene: {
+      isCurrent: current,
+      state: kind => ({
+        ready: session.styleLoaded && !view.failure,
+        busy: !session.styleLoaded || owner.sceneControlsRequestPending || owner.sceneConfiguration?.pending === true,
+        label: view.localize(kind === 'globe' ? 'mapGlobe' : 'mapTerrain'),
+      }),
+      unavailable: (kind, unavailable) => { if (current() && kind === 'terrain') owner.setSceneControlIssue(unavailable); },
+    },
+    onEvent: event => {
+      if (!current()) return;
+      if (event.kind === 'scene-action') {
+        if (event.action.kind === 'globe') {
+          const projection = event.action.pressed === true ? 'mercator' : 'globe';
+          const detail = Object.freeze({ projection, source: 'control' } satisfies LyraMapProjectionChangeDetail);
+          requestThenCommit({
+            guard: owner.projectionGuard, requestDetail: detail,
+            emitRequest: (proposal, init: { cancelable: true }) => view.emit('lr-map-projection-change-request', proposal, init),
+            commit: () => {
+              if (!current() || pointer.blocked()) return;
+              host.projection = projection;
+              view.emit('lr-map-projection-change', detail);
+            },
+          });
+        } else {
+          const terrain = event.action.pressed === true ? null : event.action.terrain;
+          if (terrain === undefined) return;
+          const detail = Object.freeze({ terrain, source: 'control' } satisfies LyraMapTerrainChangeDetail);
+          requestThenCommit({
+            guard: owner.terrainGuard, requestDetail: detail,
+            emitRequest: (proposal, init: { cancelable: true }) => view.emit('lr-map-terrain-change-request', proposal, init),
+            commit: () => {
+              if (!current() || pointer.blocked()) return;
+              host.terrain = terrain;
+              view.emit('lr-map-terrain-change', detail);
+            },
+          });
+        }
+        return;
+      }
+      if (event.kind === 'geolocate-success') {
+        if (owner.pendingControlIssue !== 'mapControlUnavailable') owner.setControlIssue(undefined);
+        if (event.lngLat && event.accuracy !== undefined) {
+          view.emit('lr-map-geolocate', { lngLat: event.lngLat, accuracy: event.accuracy } satisfies LyraMapGeolocateDetail);
+        }
+        return;
+      }
+      const issue: MapControlIssue = event.kind === 'geolocate-out-of-bounds' ? 'mapGeolocateOutOfBounds'
+        : event.code === 'permission-denied' ? 'mapGeolocatePermissionDenied'
+        : event.code === 'position-unavailable' ? 'mapGeolocatePositionUnavailable'
+        : event.code === 'timeout' ? 'mapGeolocateTimeout' : 'mapGeolocateError';
+      owner.setControlIssue(issue);
+      view.announcements.announceAssertive(owner.configurationMessage(issue));
+      if (event.kind === 'geolocate-out-of-bounds') view.emit('lr-map-geolocate-out-of-bounds', { code: event.code });
+      else view.emit('lr-map-geolocate-error', { code: event.code });
+    },
+    onFailure: failure => {
+      if (!current()) return;
+      failReady();
+      owner.setControlOutlines(owner.pendingControlOutlines.filter(outline => outline.kind !== failure.kind));
+      if (defaultAttribution && failure.kind === 'attribution') return;
+      owner.setControlIssue('mapControlUnavailable');
+      view.announcements.announceAssertive(view.localize('mapControlUnavailable'));
+    },
+  });
+  if (current()) {
+    const pending = lifecycle.pendingKinds();
+    owner.setControlOutlines(requested.filter(outline => pending.has(outline.kind)));
+  }
+  return synchronized;
 }

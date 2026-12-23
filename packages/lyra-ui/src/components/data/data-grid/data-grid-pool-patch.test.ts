@@ -647,7 +647,7 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
     await grid.updateComplete;
     expect(grid.filteredCount).to.equal(100);
 
-    // Activating pagination loads data-grid-pager lazily and changes pages cleanly.
+    // Activating pagination shows the pager and changes pages cleanly.
     grid.paginate = true;
     grid.pageSize = 10;
     await grid.updateComplete;

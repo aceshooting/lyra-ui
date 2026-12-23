@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ausgewielt',
   actionBarClearSelection: 'Auswiel ophiewen',
   actionBarSelectionCleared: 'Auswiel opgehuewen',
+  sheetLabel: 'Beräich',
+  sheetResizeHandle: 'Gréisst vum Beräich änneren',
+  sheetSnapped: 'Gréisst vum Beräich op {size} geännert',
 };
 
 registerLyraLocale('lb', strings);

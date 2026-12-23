@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Izabrano: {count}',
   actionBarClearSelection: 'Poništi izbor',
   actionBarSelectionCleared: 'Izbor je poništen',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Promeni veličinu panela',
+  sheetSnapped: 'Veličina panela je promenjena na {size}',
 };
 
 registerLyraLocale('sr-Latn', strings);

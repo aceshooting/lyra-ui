@@ -1030,7 +1030,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "9013a11ab55b70ec5b76",
+      "fingerprint": "b3c14381ffc5a305a066",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1046,7 +1046,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "6b6e9c70390400273084",
+      "fingerprint": "5ed6f143fac69d1885cd",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1094,7 +1094,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "a514c057852ce234a1b8",
+      "fingerprint": "4940661ac7ffec0e1c49",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1110,7 +1110,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "2173e3f74fb526dfe941",
+      "fingerprint": "6c684e2449bd27769815",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -13616,7 +13616,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapTerrainControlOptions",
       "kind": "interface",
-      "fingerprint": "11c7e287c27a8ba38aec",
+      "fingerprint": "b4c770b1e8faff0fe9a6",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -14491,27 +14491,6 @@
       }
     },
     {
-      "module": "src/components/media/map/map-scene-configuration.ts",
-      "exportName": "LyraMapTerrain",
-      "kind": "interface",
-      "fingerprint": "bbfef537198ba89b9ee8",
-      "routes": [
-        "src/all.ts",
-        "src/components/lr-map.ts",
-        "src/components/media/index.ts",
-        "src/components/media/map/map.class.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-scene-configuration-contracts",
-        "declaration": "LyraMapTerrain"
-      }
-    },
-    {
       "module": "src/components/media/map/map-scene-types.ts",
       "exportName": "LyraMapPosition",
       "kind": "interface",
@@ -14914,7 +14893,7 @@
       "module": "src/components/media/map/map-types.ts",
       "exportName": "LyraMapControls",
       "kind": "interface",
-      "fingerprint": "2bc6d3a857e9b68a4674",
+      "fingerprint": "11085f8b46b37717ce3c",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -15586,7 +15565,7 @@
       "module": "src/components/media/map/map-types.ts",
       "exportName": "LyraMapProjectionChangeDetail",
       "kind": "interface",
-      "fingerprint": "4307d88dcdf26ead7be0",
+      "fingerprint": "210de1115c682c68bdd6",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -15628,7 +15607,7 @@
       "module": "src/components/media/map/map-types.ts",
       "exportName": "LyraMapTerrainChangeDetail",
       "kind": "interface",
-      "fingerprint": "b1829ec2c5f9bba61600",
+      "fingerprint": "8df1563f2dd4ee7faa50",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20039,7 +20018,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "fce16f9056731634ca1a",
+      "fingerprint": "31da1f02d276a0494757",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20759,7 +20738,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "bf15a2df300374699d39",
+      "fingerprint": "61fa863e79be480cc6bf",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -21537,7 +21516,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "adaptDocumentRenderer",
       "kind": "function",
-      "fingerprint": "722bd49977c62596561b",
+      "fingerprint": "1983565f31dac1517923",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21576,7 +21555,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "createDocumentRendererAdapter",
       "kind": "function",
-      "fingerprint": "a63658446cff940f4a8a",
+      "fingerprint": "6c2c5cc94be6883e2f21",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21597,7 +21576,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "createDocumentRendererRegistry",
       "kind": "function",
-      "fingerprint": "a6328689066789a8b15f",
+      "fingerprint": "0e721f8813b6aea4b89e",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21618,7 +21597,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "DirectDocumentRendererDefinition",
       "kind": "interface",
-      "fingerprint": "6d4f2dcb0c3203836db8",
+      "fingerprint": "25292de8fafb7d057348",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21639,7 +21618,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "findDocumentRenderer",
       "kind": "function",
-      "fingerprint": "2c407137b730898b4590",
+      "fingerprint": "f06ffac1f21d76438187",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21660,7 +21639,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "getDefaultDocumentRendererRegistry",
       "kind": "function",
-      "fingerprint": "01bb2409efe6d289479c",
+      "fingerprint": "076f0edd40deb0df18e4",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21681,7 +21660,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LazyAdaptedDocumentRendererDefinition",
       "kind": "interface",
-      "fingerprint": "f60369df2b373c78964f",
+      "fingerprint": "caa9640513f5a778aad0",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21702,7 +21681,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LazyDocumentRendererDefinition",
       "kind": "interface",
-      "fingerprint": "086cd79701b4b4eab02e",
+      "fingerprint": "9aa0189a1433354f7541",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21723,7 +21702,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "loadDocumentRenderer",
       "kind": "function",
-      "fingerprint": "b3017574b13a110e53e1",
+      "fingerprint": "ff7163d94d20de6cc9b0",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21744,7 +21723,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraAdaptedDocumentRendererDefinition",
       "kind": "interface",
-      "fingerprint": "96acd73b96e9745a68ed",
+      "fingerprint": "33a13e1644401148b699",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21765,7 +21744,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraAdaptedDocumentRenderer",
       "kind": "interface",
-      "fingerprint": "04626c7895864c6aad2e",
+      "fingerprint": "e728f30aa44dd92d3378",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21786,7 +21765,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraAvDocumentRendererPayload",
       "kind": "interface",
-      "fingerprint": "c31e2a9be471e003cd8c",
+      "fingerprint": "b2fe3171502a01d7b450",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21807,7 +21786,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraDocumentFile",
       "kind": "interface",
-      "fingerprint": "d1ab6be3c61f21dbc669",
+      "fingerprint": "263d40e9fb5f9905ac4f",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21828,7 +21807,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraDocumentRendererAdapterDefinition",
       "kind": "interface",
-      "fingerprint": "24ce5c282c2595ab4ab8",
+      "fingerprint": "94002aa9d836530bba67",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21849,7 +21828,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraDocumentRendererAdapter",
       "kind": "interface",
-      "fingerprint": "77b93a4a9ee1c0c5d752",
+      "fingerprint": "da2e3a946a3de59b1ca0",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21870,7 +21849,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraGenericDocumentRendererPayload",
       "kind": "interface",
-      "fingerprint": "1c3f35fa6979a795a40f",
+      "fingerprint": "c28c20c2c17fa4a46766",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21891,7 +21870,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "LyraModelDocumentRendererPayload",
       "kind": "interface",
-      "fingerprint": "d80391fc0c43d0fd904e",
+      "fingerprint": "e5f7d447ad5c9c8b35c7",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21912,7 +21891,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "registerDocumentRenderer",
       "kind": "function",
-      "fingerprint": "a888a4399ccfc4c5bce8",
+      "fingerprint": "a41b9da524b171d9a98e",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -21933,7 +21912,7 @@
       "module": "src/internal/document-renderer-registry.ts",
       "exportName": "snapshotLyraDocumentRendererPayload",
       "kind": "function",
-      "fingerprint": "efbea1166222ab66203a",
+      "fingerprint": "045a4a9bbdc2364c5c8b",
       "routes": [
         "src/all.ts",
         "src/components/lr-document-viewer.ts",
@@ -22938,7 +22917,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "c3d33e5c1f3ecc9fff5c",
+      "fingerprint": "d71ee5f622433a269599",
       "routes": [
         "src/localization.ts"
       ],
@@ -22954,7 +22933,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "45b423c51e5ad48ba4b6",
+      "fingerprint": "39c077d378940d2955c1",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23088,7 +23067,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "b0fce1412dff85948543",
+      "fingerprint": "fc3a9b3b43fee8f4c797",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -24756,7 +24735,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "fcd469355ffe3c0bd18e",
+      "fingerprint": "35d4ae6d6b29b596ce6e",
       "routes": [
         "src/localization.ts"
       ],
@@ -24792,7 +24771,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "0320a71092c25e2d6301",
+      "fingerprint": "4cb7729abc06507c7ae7",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -25166,7 +25145,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "313cf522e76bd666bffe",
+      "fingerprint": "87bbddc07cf0020bfa19",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25183,7 +25162,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "b1afcc3f6e174fe5aa9a",
+      "fingerprint": "0a1fd068c0c29f8e7aad",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25200,7 +25179,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "bfe3bc78de3072b0a64e",
+      "fingerprint": "9e5a46a9c70c5ce6cec5",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -26167,7 +26146,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "1727c423f2bd73e7a73f",
+      "fingerprint": "8e0db9b16a27964dfe8c",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -28050,7 +28029,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "36e211fb081160763160",
+      "fingerprint": "c2c7f48d3fc765149c1d",
       "routes": [
         "src/vue.ts"
       ],
@@ -28061,6 +28040,402 @@
         "name": "vue-contracts",
         "declaration": "LyraVueGlobalComponents",
         "specifier": "@aceshooting/lyra-ui/vue"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "computeMasonryLayout",
+      "kind": "function",
+      "fingerprint": "6f27e4c860444e0be862",
+      "routes": [
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "computeMasonryLayout"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "MasonryItemPlacement",
+      "kind": "interface",
+      "fingerprint": "f13820c3d5adf4713399",
+      "routes": [
+        "src/all.ts",
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "MasonryItemPlacement"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "MasonryLayoutInput",
+      "kind": "interface",
+      "fingerprint": "336958da27762d97adac",
+      "routes": [
+        "src/all.ts",
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "MasonryLayoutInput"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "MasonryLayoutResult",
+      "kind": "interface",
+      "fingerprint": "d3ee86f7448197577bce",
+      "routes": [
+        "src/all.ts",
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "MasonryLayoutResult"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "normalizeMasonryColumns",
+      "kind": "function",
+      "fingerprint": "55c2357fbe222925698c",
+      "routes": [
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "normalizeMasonryColumns"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "normalizeMasonryPacking",
+      "kind": "function",
+      "fingerprint": "983f259387aa79de24bd",
+      "routes": [
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "normalizeMasonryPacking"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "resolveMasonryColumnCount",
+      "kind": "function",
+      "fingerprint": "720a7aa4d175a6cd9b01",
+      "routes": [
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "resolveMasonryColumnCount"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry-layout.ts",
+      "exportName": "resolveMasonryColumnWidth",
+      "kind": "function",
+      "fingerprint": "0f328e48bed4d84d1dfe",
+      "routes": [
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "resolveMasonryColumnWidth"
+      }
+    },
+    {
+      "module": "src/components/layout/masonry/masonry.class.ts",
+      "exportName": "LyraMasonryLayoutDetail",
+      "kind": "interface",
+      "fingerprint": "b3c708b23850aa062010",
+      "routes": [
+        "src/all.ts",
+        "src/components/layout/index.ts",
+        "src/components/layout/masonry/masonry.class.ts",
+        "src/components/lr-masonry.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/layout.md",
+      "family": "layout",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-masonry",
+        "declaration": "LyraMasonryLayoutDetail"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "BarcodeBarRun",
+      "kind": "interface",
+      "fingerprint": "ea422dd252d5c4e67c5e",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "BarcodeBarRun"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "BarcodeEncodeError",
+      "kind": "interface",
+      "fingerprint": "f71c2dbff251a4ba8b7e",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "BarcodeEncodeError"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "BarcodeEncodeOptions",
+      "kind": "interface",
+      "fingerprint": "531333f4e790c8b7e288",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "BarcodeEncodeOptions"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "BarcodeEncodeSuccess",
+      "kind": "interface",
+      "fingerprint": "35ac650208b7ed7b6b2a",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "BarcodeEncodeSuccess"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "computeCode39CheckChar",
+      "kind": "function",
+      "fingerprint": "7f714915d73adac0d35c",
+      "routes": [
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "computeCode39CheckChar"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "computeGs1CheckDigit",
+      "kind": "function",
+      "fingerprint": "e3bd5709bf0e9eff15a2",
+      "routes": [
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "computeGs1CheckDigit"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode-encoders.ts",
+      "exportName": "encodeBarcode",
+      "kind": "function",
+      "fingerprint": "e5e3c5bc2b1e6ce0f34a",
+      "routes": [
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "encodeBarcode"
+      }
+    },
+    {
+      "module": "src/components/media/barcode/barcode.class.ts",
+      "exportName": "LyraBarcodeErrorEventDetail",
+      "kind": "interface",
+      "fingerprint": "2a14eb845e4be7a9cbdf",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-barcode.ts",
+        "src/components/media/barcode/barcode.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-barcode",
+        "declaration": "LyraBarcodeErrorEventDetail"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-readers.ts",
+      "exportName": "LyraMapTerrain",
+      "kind": "interface",
+      "fingerprint": "bbfef537198ba89b9ee8",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-map-scene-configuration-contracts",
+        "declaration": "LyraMapTerrain"
+      }
+    },
+    {
+      "module": "src/components/overlays/sheet/sheet-model.ts",
+      "exportName": "LyraSheetRequestCloseDetail",
+      "kind": "interface",
+      "fingerprint": "0366e9151dfcf1a785bc",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-sheet.ts",
+        "src/components/overlays/index.ts",
+        "src/components/overlays/sheet/sheet.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/overlays.md",
+      "family": "overlays",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-sheet",
+        "declaration": "LyraSheetRequestCloseDetail"
+      }
+    },
+    {
+      "module": "src/components/overlays/sheet/sheet-model.ts",
+      "exportName": "LyraSheetSnapChangeDetail",
+      "kind": "interface",
+      "fingerprint": "7f8fbb392316daa8e8c2",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-sheet.ts",
+        "src/components/overlays/index.ts",
+        "src/components/overlays/sheet/sheet.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/overlays.md",
+      "family": "overlays",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-sheet",
+        "declaration": "LyraSheetSnapChangeDetail"
       }
     }
   ],

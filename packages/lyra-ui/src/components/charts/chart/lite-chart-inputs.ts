@@ -243,10 +243,16 @@ export class LiteChartInputs {
           if (key === 'data') continue;
           const desc = getOwnDataDescriptor(series, key);
           if (typeof desc !== 'object') continue;
-          if (key === 'colors' && seriesOffset > 0 && Array.isArray(desc.value)) {
+          if (key === 'colors' && Array.isArray(desc.value)) {
             const rawColors = desc.value;
-            const colorsLen = Math.max(0, Math.min(kept, (readOwnArrayLength(rawColors) ?? 0) - seriesOffset));
-            meta[key] = Array.from({ length: colorsLen }, (_, idx) => readOwnDataValue(rawColors, String(idx + seriesOffset)));
+            const rawColorsLen = readOwnArrayLength(rawColors) ?? 0;
+            if (seriesOffset > 0 || rawColorsLen > kept) {
+              const colorsLen = Math.max(0, Math.min(kept, rawColorsLen - seriesOffset));
+              meta[key] = Array.from({ length: colorsLen }, (_, idx) => readOwnDataValue(rawColors, String(idx + seriesOffset)));
+              truncated = true;
+            } else {
+              meta[key] = rawColors;
+            }
           } else {
             meta[key] = desc.value;
           }

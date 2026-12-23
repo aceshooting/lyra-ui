@@ -984,17 +984,17 @@
     "live-chat": {
       "source": {
         "keyCount": 98,
-        "sha256": "sha256:d1c00d6c0100e7708333c8b1eb053201fd63e8776ccfbf79436bc334b03f59d4"
+        "sha256": "sha256:bcbc549a4ea8a12705f02f23d3d02c791c106fefad43b63baa4b10b6c314319d"
       },
       "locales": {
         "am": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:f9fe3c44d54828737894a9809b30a26a54d04ef9adac4d5ef75466ee3ecc460f"
+            "sha256": "sha256:146e7ad29477cb3f371ce7d1f9811300a011187a99a0217f4a6c773e42980923"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1002,11 +1002,11 @@
         "ar": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:f7bfd1367df7e0024a66fccbe0c7a70c427be907739b00039da012e47874985f"
+            "sha256": "sha256:d5ca7c80c50f8c3e92177cc48019f9df8dec77b4f591131a7b7dee48b6199ab0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1014,11 +1014,11 @@
         "bg": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:ee9e667e443d57cf50424fbcfee8cc33d0ac135581bc0d60a14abd1dd2c62634"
+            "sha256": "sha256:c6ec45d535a1b073804242572f0c1cb1083ab0590a792c72705147b76068f491"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1026,11 +1026,11 @@
         "bho": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:eaf46eaa274b4a5168165b535c759a8c2630d1d49626ed77409a65697a8476fe"
+            "sha256": "sha256:85b2c77500e4368f96c5d3c713cc76fea1874f973b07824b61456001f03c778d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1038,11 +1038,11 @@
         "bn": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:c6a05e77337bfd08f812ae8bb2cf7995e701ab53075c5d7fd2c097b260123bb8"
+            "sha256": "sha256:efe9e9de8b04ded745221d5abe2265ce830c6f460fd49c34a07bd419839a34d0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1050,11 +1050,11 @@
         "ca": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b8515759c962d601e765bf34474e0a1507cbc5fff36663c10d98000b9f6014a6"
+            "sha256": "sha256:193566acd6ea190d30fa7a425d7c5b9396cb08737813ff4f3e39344022621939"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1062,11 +1062,11 @@
         "cs": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:6a234d9cc0b9edb727660644a5d86fc765cfb787b38ddc6202cd34da85f241ac"
+            "sha256": "sha256:4463b8b33e9669a46ec7b62a6d05e36bd31f3e4c8764db26b92ebff0d0f5c834"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1074,11 +1074,11 @@
         "da": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b847d25232269deb30d260df03defb0d3039a2adeb3c8322849114b25266a2a9"
+            "sha256": "sha256:125427601531518398623d038f5fe6e28a30e6c032f5fc8f4bc9f4032ec7f117"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1086,11 +1086,11 @@
         "de": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:4ca8c6e86eff28e2dc312505a79e3472355dda5d78290f65220b72f69ef01cb6"
+            "sha256": "sha256:050bbf0c4806d843e6061a727f591264ebe34b6d3a4c211b93a64a13bd8c04a2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1098,11 +1098,11 @@
         "de-CH": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:f73dd67d123bb4ce741b92a1080f1b021b8e4ad46abe70c8ef760d35e4148555"
+            "sha256": "sha256:5f218c47f383e0ae8ebaa06c6789032e5c1120281656be75e09aba197f164094"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1110,11 +1110,11 @@
         "el": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:207504d116b4927926bb12e332aa8b39f19c094a39ab228fb33f97084cdd7534"
+            "sha256": "sha256:8d1ed0a60a78055fbf1ebf63fdf3b77fce5ae2e0796711128de2a5077ca98704"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1122,11 +1122,11 @@
         "en-GB": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d1c00d6c0100e7708333c8b1eb053201fd63e8776ccfbf79436bc334b03f59d4"
+            "sha256": "sha256:bcbc549a4ea8a12705f02f23d3d02c791c106fefad43b63baa4b10b6c314319d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1134,11 +1134,11 @@
         "es": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d06be64b92b3a0c2e1735749ccfb80764cfbccd51107e859b462bbee1fd7617d"
+            "sha256": "sha256:f78d2733fff2779b37e51153ddb9933bc2c9699a8d2dea55cca8b8a5a43d0406"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1146,11 +1146,11 @@
         "es-419": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d59be4d86e3d9dc32ccc1b447f9ee24ae2b775fcd65dc812383083baa1bff113"
+            "sha256": "sha256:7f659918e1ffc5034c4cc722091801838e3249f60d5d842d57aadf885c90f8c0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1158,11 +1158,11 @@
         "et": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:eff200cdc928de934ce4feb244b94863d23d4711c0fc4c48b6cbad821118fa8e"
+            "sha256": "sha256:84bd2db7802b94f8724d9c776d07a1c5ac19428a92f1b4aca5a5d09017f7a673"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1170,11 +1170,11 @@
         "fa": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:c7608ed16c344612a9db2f726b4f0669d00975ce1765f7d199503147f5b2eb45"
+            "sha256": "sha256:9c2ec2489dc8b3b3aa5c7c9066a5e31107c79edbc646b099e5fdf250fe7d3762"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1182,11 +1182,11 @@
         "fa-AF": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b4bfdf00b15c2cbc496a114862b22c441a728cc829794484e64b5daee7055028"
+            "sha256": "sha256:c9a45231d475f97dc6c3ccf117938d76c9e2a7c8a16efc8b928ddb590f486690"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1194,11 +1194,11 @@
         "fi": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:f39c157c48c81359f963d58b2d1a15008bb812d373cc6bd48ac584478124bc9a"
+            "sha256": "sha256:63f3cc1515c96a128d8b6e20b42321648c92fea564b49b82e4b7f3a0f85b1a2a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1206,11 +1206,11 @@
         "fr": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:37e6fa1540e2715380f8f9aa1e18dbeb27c35087ea0977a5ae9cf464823fc5fd"
+            "sha256": "sha256:dd0e75484653ca6440c72fd4deb1b7694352fca56132bb93249f3f2839bdf8d3"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1218,11 +1218,11 @@
         "fr-CA": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:37e6fa1540e2715380f8f9aa1e18dbeb27c35087ea0977a5ae9cf464823fc5fd"
+            "sha256": "sha256:dd0e75484653ca6440c72fd4deb1b7694352fca56132bb93249f3f2839bdf8d3"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1230,11 +1230,11 @@
         "ga": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:8952159f1c5143b9245c217e2a3c793df23907594d6719f48fdd7158d2f90073"
+            "sha256": "sha256:c60f4b1e030cea785374e4688a188394475cdbe075a4a9a83bb179cb2be21632"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1242,11 +1242,11 @@
         "gu": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:5e0c6615becdef39d0551f1cd55844d1a9546f0489fe754f6c03017e0830aef9"
+            "sha256": "sha256:a4669d714c6d50f0953c44a50932408b1473745beb537ce85c593529a5b5f1d2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1254,11 +1254,11 @@
         "ha": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:16f241e7f36eb0b1e33c07ebab0e694b5e16d9de0d1e4c7d4a615bf6dd14123b"
+            "sha256": "sha256:0babd33043545c3d0fdf8f3c0084683323b72ee751c3e5a2514dea968e5d98e6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1266,11 +1266,11 @@
         "he": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:06e0f9a9e586db8b155ce1828a55e779493b6930ceaa1e5d1b8fa84b45f5b47d"
+            "sha256": "sha256:10af85661d5cab69042b2a6f1199b928b38edc01f2594b3f6889c210a717921c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1278,11 +1278,11 @@
         "hi": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:a76f8e766c99a0a9bc90a1697f2ab001847bb12995bb4aa6ccb2270c7ef58fb1"
+            "sha256": "sha256:91139e2e03a8508c31ccbb62f9c3b979e8d627c82d3549c848b059c69845d7aa"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1290,11 +1290,11 @@
         "hr": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b04c0e54b036fb5560b465c46ad6b875e0bede4e598fca2bd3db0aefce59cbbe"
+            "sha256": "sha256:78e1e38c922744b996ef68928da063f2cc1604203e2f331334cae93077b5b4b2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1302,11 +1302,11 @@
         "hu": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:a87c6b30f8d075036280ad95b15560a6eab867720ffa1724dcdc2246c8804c40"
+            "sha256": "sha256:6b39ca232640f998b780f87abfdb2b959a75c515f9dfc56d14516a057dd541d6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1314,11 +1314,11 @@
         "id": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b6f2937f7a86f52973ee9a3e621ed210eb97066adf3306ee0a67ef7d80e7b7d3"
+            "sha256": "sha256:4301428e7c3cf7605bb4e3bf678eea94241548a738959527c860f643ad5d0d68"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1326,11 +1326,11 @@
         "ig": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:66640c71385eb8379fdfc6f844703ef200e77efc980b2a9cefe36c9f7a7bdcef"
+            "sha256": "sha256:28bbc4e25199514f03199597916f4444cc2dee046a8df85b353ab3fa32acdff6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1338,11 +1338,11 @@
         "it": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:258273d96a0754cc9929eee4a651d2c33cf8d4d489f2b0ce46283633ae58a5b2"
+            "sha256": "sha256:ab4f6bcf078328b041c5cf751c3ac117caa4f57901a5a343ff23c5192db3dcdd"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1350,11 +1350,11 @@
         "ja": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:35a8b53bf91e5e7d325c5d52ed3bdaf0662f553be1c56cc20dc31b3c3669e8d3"
+            "sha256": "sha256:65b510eedac7e0c790c767546fd32855720e90c23bdd0dcd4fd0ff188280a0c4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1362,11 +1362,11 @@
         "jv": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:6d0528dfb38581c5845943e346c9703e3f1deb2e4bc7041f62b7ce0552d16547"
+            "sha256": "sha256:fe9383af9cd05b477294928b5d633145260354ceb6ca3754d47c7e67f3a77791"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1374,11 +1374,11 @@
         "kk": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:e98cef5b41b158722c1bb603a4bd7babdfc5960fd6a049d5fc74789665fd3a68"
+            "sha256": "sha256:7114500d7ac73102b2529117e4233c36ce78f77fb6ba30df9642363d872dc768"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1386,11 +1386,11 @@
         "kn": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:de141b5305117857a6694e9f293aae0ae27d3da8aadba0b1314d224642af8459"
+            "sha256": "sha256:2945aefcca58648da9fb8b85c7b8009ef32266b6ef3679638252b537abb9e742"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1398,11 +1398,11 @@
         "ko": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:3e8770a514711bf7234c051d84b04656080468bb987f751ecf5df04fb3414027"
+            "sha256": "sha256:abfda8f752be4407663a0ee45f20af756067d0d061e4ae2a1c67485fb612e67e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1410,11 +1410,11 @@
         "lb": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:80c975fe4a1181cd36fade2f0b5888b7baedcc158155034dbd3f4792045ab04e"
+            "sha256": "sha256:fd0987c024526e1cf35a36c2b8b520a3267a36339344b08a9dbad68fc668234b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1422,11 +1422,11 @@
         "ln": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:488796629692715f55702b9fafca36415e52bc18093fe4eaeb250f66efcacc34"
+            "sha256": "sha256:49088102f8f423f0e3c4ab6006a18d0bf69f35c2bd06fc3f5d8b42d785ea8dd0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1434,11 +1434,11 @@
         "lt": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:c51db8c6790d0d2661a871562e976e185d1591676ec33bf89727d69699b896d5"
+            "sha256": "sha256:a5fa9014f5cb7bdd27b72d6ff207ae00b1660ee6ef5f2773383f5a87a379b6ba"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1446,11 +1446,11 @@
         "lv": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:9251cf44e8d4cc6ce7be9f78bde43699a44fce33fec0e7271ea9e011de138651"
+            "sha256": "sha256:41bfc23727442990dc2c74f24930a09ce7e6978f7e2b4a8f86de840b43c154d6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1458,11 +1458,11 @@
         "ml": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:64dc3f62ec54da839fba1bb65f52f53b33213135420318ff2b9bc424c4c795ac"
+            "sha256": "sha256:3461878b75c18efb96666b2d7f661b47d7fa87012e286ba45221d010fbf4a78c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1470,11 +1470,11 @@
         "mr": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:ca92a23e4d6ed26791d6a2918780c357e7bea33ee41be4918eff40704031f45d"
+            "sha256": "sha256:d79226a239507c379eeb6d63ceec7b0e11e7414f986239f49fe8c791acf82e74"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1482,11 +1482,11 @@
         "ms": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:f5b88a430e1194e2eb604ae6182c00939ce4bc1d89412eb6bae36062e102a086"
+            "sha256": "sha256:3073681b8e5327c6c3360dfb21fc1e2c053bd9fe2d5c57d142cc28b6a8fd0031"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1494,11 +1494,11 @@
         "mt": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:bcbdb0ec8e99369568e0728a4f25c53a576ae4d83ad9d28772b2d4f30ede9395"
+            "sha256": "sha256:045722078caaaddb881f5f721946bcb8556cb41e52449c3251310aed867fda10"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1506,11 +1506,11 @@
         "my": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d1378048c793a69af2e45ddd139d04195a2790f3953a4935fbaa6ad1178df5de"
+            "sha256": "sha256:a8433039c40239f7aea98bafff03be128486f28829cb27586d612a6e11acdbc2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1518,11 +1518,11 @@
         "nb": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:2280ce40cf4379c9dabb9c4e9a247c7c5dc01bce7a25b9c09dafacab633d4f30"
+            "sha256": "sha256:79a8cfb2c65e1b0266b98589c9593613d082d9f62da2426be4a02a65703127bf"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1530,11 +1530,11 @@
         "ne": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:3d96808f5bbd15ec01519f805b7e0131b53b7bb3094b11537fab17595743f3b3"
+            "sha256": "sha256:f417600b4d1fc30ea87a9e12b4d158faf5f15ce93c2875b59ca35b3f20007242"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1542,11 +1542,11 @@
         "nl": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:42566f60e6ac62916c0ae48a4c91aa6c57dac2e2e87441edaca30fffa105e7f6"
+            "sha256": "sha256:900c0b32b2ee1e801616cdda980280d7f25dd9ddceaa4dd40b908fbee7e3e4b6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1554,11 +1554,11 @@
         "nn": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:7627a33a91c373b23785e07a2f8ffcffbd164a8b8f637254d75d921902718f34"
+            "sha256": "sha256:10a73af42f9169336baac7440cd33f6bb0f53e8022230d866e0ed42a0416bb07"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1566,11 +1566,11 @@
         "om": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d5832bec17c773672c734d54b3ed52503e7a5e7cf04f5313b0b644f3507d4171"
+            "sha256": "sha256:c5a95b5fad0d37d6677f80c84b29541b4b1cdb12fd47a357015c5df328cf446a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1578,11 +1578,11 @@
         "or": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:ef2a22a7b822f9b3300e2515cfe90fef674a57a4fa1da1ace3bdf7db7f824604"
+            "sha256": "sha256:6eaacbc7606a3c0988a1570998967b21a0f57c2104caf5a7c18d7cef9a7e5a9b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1590,11 +1590,11 @@
         "pa": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:cb5ee5b10e16176dbc83da9de78f5e9fdb21ca10fef57683829db350dc12b9e2"
+            "sha256": "sha256:916da0bcf213b4cb63eb2fa88b9bc57e36bc4c22374c3cc3e80162f41e41c64d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1602,11 +1602,11 @@
         "pcm": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:da098cea8f03f2af5c22a13518d427ce95a99247005a9bc97b22c36f12af00de"
+            "sha256": "sha256:af4da6e70b93ab1c90c9091f77a375dc1e75a38af7a402ac04408e4d4a14594b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1614,11 +1614,11 @@
         "pl": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:c3cdcfd607aca0e1ebe7df7b88956db8c53c9960cb39d1939fe321f344151424"
+            "sha256": "sha256:8c21495fd5e26fff572873824f53e643e6c19731b64f5b5c045e60f883b49669"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1626,11 +1626,11 @@
         "pnb": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:ebd39c8ad587515ef91a40d4ec0f684e55369d029a39baeb9698050dfc84d124"
+            "sha256": "sha256:bea10b082700a90ee8f03e0c12f066804b5d2a86baf926eba8893df943212261"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1638,11 +1638,11 @@
         "ps": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:05d8d0fd2a26f02ccb9328a59d1d83a98dcbe9402a30e3613e19b3856f243553"
+            "sha256": "sha256:940b944833115221b567dd340b7b1ec650e22c3b1e26fd85b72db4da3557b35f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1650,11 +1650,11 @@
         "pt-BR": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:89e76bd30ccc367301f57ec15b42a98c5ffaa6949ea750e9230d04b89717e7b8"
+            "sha256": "sha256:06e8dbf498908017e51f9021e17d32e7a17e98301d40443eb798ac9f57cb9520"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1662,11 +1662,11 @@
         "pt-PT": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:afa6ec3d30af7f72c539473e85fccb4de2a1f0e219f5bbd0b58639d419919211"
+            "sha256": "sha256:50492f02a37f6d4f81b31dd23c54730762cbb301a60e738ad56076b5e2871ae4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1674,11 +1674,11 @@
         "ro": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:e78841b712858e2f4047c51e98edeefeaf28e9a35660f7900b08dbea984f6d2e"
+            "sha256": "sha256:5d017272b6edb1ba2668e1f6ec52f01130f6a9e886f7d56b13a1fde44e366424"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1686,11 +1686,11 @@
         "ru": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:72c1dc855686aafab3805c6201ed4bd0dacdb142fec131bdb49faf3cb93984b2"
+            "sha256": "sha256:61f32b5336e4918c04f5117a38e31191d0fa2e6228a7f49f3e03b8b618d6e343"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1698,11 +1698,11 @@
         "sd": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:67b2283cc8e2e703f877d2c14dc7cb52a5a06a6ed147f9f353c00fc7869f719c"
+            "sha256": "sha256:7bdcfd4da783da08d81b40ad0821c837d1d5f162adf665201570250425029073"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1710,11 +1710,11 @@
         "sk": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:01accf84ad787f2757488541664de1931c90bac379c76d5e73bcbf755730d547"
+            "sha256": "sha256:75938229bad9d81070cacbc0c71d9060742252d2deca932ced77063c15ef5d23"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1722,11 +1722,11 @@
         "sl": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:46be2d16fcab5a350d5c05ed65fd4f9febbb02eb7a182d50c18816fac45970d1"
+            "sha256": "sha256:c918b93b5d4a875ecd090a37d5b5be477b614042831c04640232cb0d92356f55"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1734,11 +1734,11 @@
         "sr": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:db6cf3196485eca1d665714697aafae9bee557ce01af91702148ac17b3f3d068"
+            "sha256": "sha256:9ceae158235248c2df973ce8e6664d8d5d8134799de5988e860ee6ac1badd9f9"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1746,11 +1746,11 @@
         "sr-Latn": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:bda6e41f4209febf273e0e963f823826e1ecb0f3f129f443dadf7ba6bc58d993"
+            "sha256": "sha256:0cace06ac636518bbb9bcfb04e56ea241f1e76bc9bd7279074d7fa2b459d3ba7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1758,11 +1758,11 @@
         "su": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b7556905af3fdf80d9a0457fc8db235959f882cedf86139060565a03689d7def"
+            "sha256": "sha256:594153622a10724f80c928eb1809552e05cc9073c28668e2ec7a205fb80092f8"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1770,11 +1770,11 @@
         "sv": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:d5f3646401e1e78217b0966ac72f7b21cb1ebb098a32c0e83437db29778132cc"
+            "sha256": "sha256:c984d93a59f0459afbbd0d801f10559847d592fbea21a604ed67fb1c64cf050b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1782,11 +1782,11 @@
         "sw": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:47ab731482d0c1810b0de3a3842775f48e2a9daf38ec55739f20d57b99adefb1"
+            "sha256": "sha256:d469c4fb5e333d892de714258d2f94bf4be47f6ff05bbe3111058063f8b2a828"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1794,11 +1794,11 @@
         "ta": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:ebe27c6c4044dd4c90fc6f6865ab0bd8c39f8a0f4596894f5059da79605e10a8"
+            "sha256": "sha256:77571f46dc56a2a34202c8867a69fea064bd405e0c65aad7e2ae8da44591b68b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1806,11 +1806,11 @@
         "te": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:9dc46e99d2cf6945672e8b7f5e65baf440d1f62e014b7836a7c82f4043ea4ceb"
+            "sha256": "sha256:03127da2b60069e73190ed8253bb67586743ccd8263ead328094ea15ca82da32"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1818,11 +1818,11 @@
         "th": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:212d3d0afe194e9c16ea54770dd64977ef3c36ceef752c8031c70b1dd492e178"
+            "sha256": "sha256:da3041d18307bfad1618301002617fbdd4755a881e6d828a94a897137ca82d40"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1830,11 +1830,11 @@
         "tl": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:8e1f197d509d0abaf9f04b28b4aa309a8dc33d0211ae9925bd57c632e691a192"
+            "sha256": "sha256:42ea241b60e776e82c1b5538d3b8709e22d8c4aad6501587aa7120b0ec9a5e25"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1842,11 +1842,11 @@
         "tr": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:1235f62d30e8880ccc497aaebb8865e6a82d925805a8b98b046ce5e12849526b"
+            "sha256": "sha256:bd0e8df0fc320019d3bc339c12cbf2cc8a9793b57400837d2a91f8869617af3a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1854,11 +1854,11 @@
         "uk": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:42c5f56d186f28dc0cb1b4b534f4f27cb07dd13dda1dda195ef871908eeb2aac"
+            "sha256": "sha256:28c5b225f4d5eaa18f83526df5aa4e2344158ab3aef32a8d0bd1c8fcea24d6fa"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1866,11 +1866,11 @@
         "ur": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:b29efd7dee01ad57ea9e8b22db7a9c63b7d2a7a182bcac2673508e8a095e1527"
+            "sha256": "sha256:87204add41e73faff6c67d1eec3c61b1819a5661da8c406e72fe6f12a57232a3"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1878,11 +1878,11 @@
         "uz": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:30fc28d9915b6b694840a23242c462a4bbad5f700c953203ffad6dc84c7779c5"
+            "sha256": "sha256:e54ad26d3dccc2f841440f5df0c8004eb698f9725f3e738f0399117d5dde2e54"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1890,11 +1890,11 @@
         "vi": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:871db70ce80b4cd8a085664e5800a87c408d6aaf0a4088c65b560f80839268b0"
+            "sha256": "sha256:164750730d0d913e101b065b552f9052a47f8b6bd327bfe7f79ea752eec61af2"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1902,11 +1902,11 @@
         "yo": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:332324b65ad838a99ccad20d5895b3bc16f7c1e2923cedd8851ef1f00e984c4e"
+            "sha256": "sha256:d9f3f5c11c2a3b6dc83e4b05fcf91f77d5bf63a835f23e6a66003b69dbf199d4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1914,11 +1914,11 @@
         "zh-CN": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:78a88874a3b891398330f0deb08afbdc22b0bf4ad68ac3ccc5f6f02e85ab4571"
+            "sha256": "sha256:c3f578de26805328ed2e848f00e8584ca813b8f736b1b075d6b3a14731665332"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1926,11 +1926,11 @@
         "zh-HK": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:78883b0578b56da71f24dee8df89161fab4defc6a0af35c24c6db4dc47e7f5dc"
+            "sha256": "sha256:d8171a25678b8ed44c9e56fee79fd8c3746609f75c5ea88c90dfaa95946826da"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 25 inherited live-chat messages in scope (API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1938,11 +1938,11 @@
         "zh-TW": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:6e775076512927b8530d56bf04630e144bc50f49cfac8e6e1966418d069ae0c0"
+            "sha256": "sha256:c92c5224c04ef070579f740e5c3d7d4dc48a54483d1a43dd499d88d51bcfcd50"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1950,11 +1950,11 @@
         "zu": {
           "catalog": {
             "keyCount": 98,
-            "sha256": "sha256:7a2359c0be6139b316d55d0f18386d82562816fa3a1ecc24079398c6837c6fec"
+            "sha256": "sha256:de536593032de55c62cf28bb2a646feec0d72be475844d5df21dbc6901540e9c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 25 live-chat messages with the source: the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"

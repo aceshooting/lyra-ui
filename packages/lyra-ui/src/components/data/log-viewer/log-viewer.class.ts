@@ -28,7 +28,8 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
 import { rowWindow } from '../../../internal/row-window.js';
-import { styleMap } from '../../../internal/style-map.js';import {
+import { styleMap } from '../../../internal/style-map.js';
+import {
   DEFAULT_MAX_ENTRIES,
   LOG_LEVELS,
   MAX_RETAINED_ENTRIES,
@@ -38,6 +39,7 @@ import { styleMap } from '../../../internal/style-map.js';import {
   createLevelCounts,
   exportRecordsToJsonl,
   formatLogEntryCopyText,
+  getLogTimestampFormatter,
   matchesLogRecord,
   normalizeLogEntry,
   normalizeLogLevels,
@@ -52,6 +54,7 @@ import { styleMap } from '../../../internal/style-map.js';import {
   type NormalizedLogRecord,
 } from './log-viewer-model.js';
 import {
+  localizedLevelLabel,
   renderLogRow,
   renderLogToolbar,
   renderRegexWarning,
@@ -289,8 +292,16 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private nextSequence = 1;
   private levelCounts: Record<LyraLogLevel, number> = createLevelCounts();
   private filteredRecords: NormalizedLogRecord[] = [];
+  private filteredHead = 0;
   private activeLevelsSet: ReadonlySet<LyraLogLevel> = new Set();
   private matcher: CompiledLogMatcher = compileLogMatcher('', false);
+  private dataVersion = 0;
+  private syncedSearch = '';
+  private syncedRegex = false;
+  private syncedLevelsRef: readonly LyraLogLevel[] = this.levels;
+  private syncedFilterDataVersion = -1;
+  private lastWindowStart = 0;
+  private lastWindowEnd = 0;
   private totalDroppedCount = 0;
   private entriesReadbackCache?: readonly LyraLogEntry[];
   private lastEntriesSource?: WeakRef<object>;
@@ -374,6 +385,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.records = nextRecords;
     this.recordHead = 0;
     this.levelCounts = nextCounts;
+    this.dataVersion += 1;
     this.totalDroppedCount = truncation ? Math.max(0, truncation.source - truncation.retained) : 0;
     this.entriesReadbackCache = undefined;
     this.expandedKeys.clear();
@@ -391,6 +403,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private get retainedCount(): number {
     return this.records.length - this.recordHead;
+  }
+
+  private get filteredCount(): number {
+    return this.filteredRecords.length - this.filteredHead;
+  }
+
+  private filteredAt(index: number): NormalizedLogRecord | undefined {
+    const offset = this.filteredHead + index;
+    return index >= 0 && offset < this.filteredRecords.length ? this.filteredRecords[offset] : undefined;
   }
 
   private get viewportElement(): HTMLElement | null {
@@ -466,10 +487,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     }
 
     const evicted = this.enforceRetentionCap(cap);
+    this.dataVersion += 1;
+    this.syncedFilterDataVersion = this.dataVersion;
     if (evicted > 0) {
       this.totalDroppedCount += evicted;
-      this.rebuildFilteredOnly();
-    } else if (appendedMatches > 0 && this.matcher.active && this.activeMatchIndex < 0) {
+      this.evictFilteredRecords();
+    }
+    if (appendedMatches > 0 && this.matcher.active && this.activeMatchIndex < 0 && this.filteredCount > 0) {
       this.activeMatchIndex = 0;
     }
 
@@ -486,6 +510,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.recordHead = 0;
     this.levelCounts = createLevelCounts();
     this.filteredRecords = [];
+    this.filteredHead = 0;
+    this.dataVersion += 1;
+    this.syncedFilterDataVersion = this.dataVersion;
     this.totalDroppedCount = 0;
     this.expandedKeys.clear();
     this.focusedIndex = 0;
@@ -513,7 +540,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   /** Serializes the currently filtered log entries into newline-delimited JSON (JSONL). */
   exportJsonl(): string {
-    return exportRecordsToJsonl(this.filteredRecords);
+    const slice = this.filteredHead === 0 ? this.filteredRecords : this.filteredRecords.slice(this.filteredHead);
+    return exportRecordsToJsonl(slice);
   }
 
   override connectedCallback(): void {
@@ -543,30 +571,35 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const capChanged = changed.has('maxEntries');
-    const levelsChanged = changed.has('levels');
-    const searchChanged = changed.has('search') || changed.has('regex');
+    const search = this.effectiveSearch;
+    const levelsChanged = changed.has('levels') && this.levels !== this.syncedLevelsRef;
+    const searchChanged =
+      (changed.has('search') || changed.has('regex')) &&
+      (search !== this.syncedSearch || this.regex !== this.syncedRegex);
 
+    let evicted = 0;
     if (capChanged) {
-      const evicted = this.enforceRetentionCap(this.effectiveMaxEntries);
+      evicted = this.enforceRetentionCap(this.effectiveMaxEntries);
       if (evicted > 0) {
         this.totalDroppedCount += evicted;
+        this.dataVersion += 1;
         this.entriesReadbackCache = undefined;
       }
     }
-    if (levelsChanged) {
-      this.activeLevelsSet = new Set(normalizeLogLevels(this.levels));
-    }
-    if (searchChanged) {
-      this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
-    }
-    if (capChanged || levelsChanged || searchChanged) {
-      this.rebuildFilterState();
+    if (levelsChanged || searchChanged) {
+      const nextLevels = levelsChanged ? new Set(normalizeLogLevels(this.levels)) : this.activeLevelsSet;
+      const nextMatcher = searchChanged ? compileLogMatcher(search, this.regex) : this.matcher;
+      this.applyFilterUpdate(nextLevels, nextMatcher, search, this.regex, this.levels);
+    } else if (evicted > 0) {
+      this.evictFilteredRecords();
+      this.syncedFilterDataVersion = this.dataVersion;
+      this.clampRowPointers();
     }
     if (changed.has('follow') && this.follow) {
       this.followPaused = false;
       const estimatedTop = Math.max(
         0,
-        this.filteredRecords.length * BASE_ROW_HEIGHT_PX - this.viewportHeight,
+        this.filteredCount * BASE_ROW_HEIGHT_PX - this.viewportHeight,
       );
       this.viewportScrollTop = estimatedTop;
       this.isAtBottom = true;
@@ -605,27 +638,94 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     return excess;
   }
 
-  private rebuildFilteredOnly(): void {
-    const next: NormalizedLogRecord[] = [];
-    for (let index = this.recordHead; index < this.records.length; index += 1) {
-      const record = this.records[index]!;
-      if (matchesLogRecord(record, this.activeLevelsSet, this.matcher)) next.push(record);
+  private evictFilteredRecords(): void {
+    const minSequence = this.records[this.recordHead]!.sequence;
+    while (
+      this.filteredHead < this.filteredRecords.length &&
+      this.filteredRecords[this.filteredHead]!.sequence < minSequence
+    ) {
+      this.filteredHead += 1;
     }
-    this.filteredRecords = next;
+    if (this.filteredHead >= this.filteredRecords.length) {
+      this.filteredRecords = [];
+      this.filteredHead = 0;
+    } else if (this.filteredHead > 256 && this.filteredHead * 2 >= this.filteredRecords.length) {
+      this.filteredRecords = this.filteredRecords.slice(this.filteredHead);
+      this.filteredHead = 0;
+    }
   }
 
-  private rebuildFilterState(): void {
-    this.rebuildFilteredOnly();
-    if (!this.matcher.active || this.filteredRecords.length === 0) {
+  private isFilterNarrowing(
+    prevLevels: ReadonlySet<LyraLogLevel>,
+    nextLevels: ReadonlySet<LyraLogLevel>,
+    prevMatcher: CompiledLogMatcher,
+    nextMatcher: CompiledLogMatcher,
+  ): boolean {
+    if (this.syncedFilterDataVersion !== this.dataVersion) return false;
+    if (prevLevels.size > 0) {
+      if (nextLevels.size === 0) return false;
+      for (const level of nextLevels) {
+        if (!prevLevels.has(level)) return false;
+      }
+    }
+    if (!prevMatcher.active) return true;
+    if (!nextMatcher.active) return false;
+    return (
+      prevMatcher.testPattern === null &&
+      nextMatcher.testPattern === null &&
+      nextMatcher.literalLower.includes(prevMatcher.literalLower)
+    );
+  }
+
+  private applyFilterUpdate(
+    nextLevels: ReadonlySet<LyraLogLevel>,
+    nextMatcher: CompiledLogMatcher,
+    search: string,
+    regex: boolean,
+    levelsRef: readonly LyraLogLevel[],
+  ): void {
+    const canNarrow = this.isFilterNarrowing(this.activeLevelsSet, nextLevels, this.matcher, nextMatcher);
+    this.activeLevelsSet = nextLevels;
+    this.matcher = nextMatcher;
+    this.syncedSearch = search;
+    this.syncedRegex = regex;
+    this.syncedLevelsRef = levelsRef;
+    this.rebuildFilterState(canNarrow);
+  }
+
+  private rebuildFilteredOnly(fromCurrentFiltered = false): void {
+    if (this.activeLevelsSet.size === 0 && !this.matcher.active) {
+      this.filteredRecords = this.records.slice(this.recordHead);
+      this.filteredHead = 0;
+      return;
+    }
+    const source = fromCurrentFiltered ? this.filteredRecords : this.records;
+    const start = fromCurrentFiltered ? this.filteredHead : this.recordHead;
+    const next: NormalizedLogRecord[] = [];
+    const activeLevels = this.activeLevelsSet;
+    const matcher = this.matcher;
+    for (let index = start; index < source.length; index += 1) {
+      const record = source[index]!;
+      if (matchesLogRecord(record, activeLevels, matcher)) next.push(record);
+    }
+    this.filteredRecords = next;
+    this.filteredHead = 0;
+  }
+
+  private rebuildFilterState(fromCurrentFiltered = false): void {
+    this.rebuildFilteredOnly(fromCurrentFiltered);
+    this.syncedFilterDataVersion = this.dataVersion;
+    const count = this.filteredCount;
+    if (!this.matcher.active || count === 0) {
       this.activeMatchIndex = -1;
-    } else if (this.activeMatchIndex < 0 || this.activeMatchIndex >= this.filteredRecords.length) {
+    } else if (this.activeMatchIndex < 0 || this.activeMatchIndex >= count) {
       this.activeMatchIndex = 0;
     }
     this.clampRowPointers();
   }
 
   private clampRowPointers(): void {
-    const count = this.filteredRecords.length;
+    const count = this.filteredCount;
     if (count === 0) {
       this.focusedIndex = 0;
       this.selectedIndex = -1;
@@ -677,7 +777,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private jumpToBottomImmediate(): void {
-    const count = this.filteredRecords.length;
+    const count = this.filteredCount;
     const targetTop = Math.max(0, count * BASE_ROW_HEIGHT_PX - this.viewportHeight);
     this.viewportScrollTop = targetTop;
     this.isAtBottom = true;
@@ -691,7 +791,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private scheduleTailJump(): void {
-    const count = this.filteredRecords.length;
+    const count = this.filteredCount;
     const estimatedTop = Math.max(0, count * BASE_ROW_HEIGHT_PX - this.viewportHeight);
     if (estimatedTop !== this.viewportScrollTop) this.viewportScrollTop = estimatedTop;
     this.isAtBottom = true;
@@ -757,21 +857,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.isAtBottom = atBottom;
     if (nextHeight > 0 && nextHeight !== this.viewportHeight) this.viewportHeight = nextHeight;
 
-    const currentSlice = rowWindow({
-      scrollTop: this.viewportScrollTop,
-      viewport: this.viewportHeight,
-      rowSize: BASE_ROW_HEIGHT_PX,
-      count: this.filteredRecords.length,
-      overscan: VIRTUAL_OVERSCAN,
-    });
     const nextSlice = rowWindow({
       scrollTop: nextTop,
       viewport: nextHeight,
       rowSize: BASE_ROW_HEIGHT_PX,
-      count: this.filteredRecords.length,
+      count: this.filteredCount,
       overscan: VIRTUAL_OVERSCAN,
     });
-    if (currentSlice.start !== nextSlice.start || currentSlice.endExclusive !== nextSlice.endExclusive) {
+    if (this.lastWindowStart !== nextSlice.start || this.lastWindowEnd !== nextSlice.endExclusive) {
       this.viewportScrollTop = nextTop;
     }
   };
@@ -789,7 +882,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (viewport) {
       const targetTop = Math.max(
         viewport.scrollHeight,
-        this.filteredRecords.length * BASE_ROW_HEIGHT_PX,
+        this.filteredCount * BASE_ROW_HEIGHT_PX,
       );
       if (this.prefersReducedMotion || typeof viewport.scrollTo !== 'function') {
         this.jumpToBottomImmediate();
@@ -808,13 +901,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private emitFilterChange(): void {
+    const count = this.filteredCount;
     const detail: LyraLogFilterChangeDetail = {
       levels: normalizeLogLevels(this.levels),
       search: this.effectiveSearch,
       regex: this.regex,
       regexError: this.matcher.regexError,
-      matchCount: this.matcher.active ? this.filteredRecords.length : 0,
-      filteredCount: this.filteredRecords.length,
+      matchCount: this.matcher.active ? count : 0,
+      filteredCount: count,
     };
     this.emit('lr-filter-change', detail);
   }
@@ -822,8 +916,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly onSearchInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     this.search = input.value;
-    this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
-    this.rebuildFilterState();
+    const search = this.effectiveSearch;
+    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher(search, this.regex), search, this.regex, this.levels);
     this.emitFilterChange();
   };
 
@@ -833,7 +927,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       event.preventDefault();
       event.stopPropagation();
       this.clearSearch();
-    } else if (event.key === 'Enter' && this.matcher.active && this.filteredRecords.length > 0) {
+    } else if (event.key === 'Enter' && this.matcher.active && this.filteredCount > 0) {
       event.preventDefault();
       this.stepSearchMatch(event.shiftKey ? -1 : 1);
     }
@@ -846,20 +940,19 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private clearSearch(): void {
     this.search = '';
-    this.matcher = compileLogMatcher('', this.regex);
-    this.rebuildFilterState();
+    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher('', this.regex), '', this.regex, this.levels);
     this.emitFilterChange();
   }
 
   private readonly onRegexToggle = (): void => {
     this.regex = !this.regex;
-    this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
-    this.rebuildFilterState();
+    const search = this.effectiveSearch;
+    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher(search, this.regex), search, this.regex, this.levels);
     this.emitFilterChange();
   };
 
   private stepSearchMatch(direction: 1 | -1): void {
-    const total = this.filteredRecords.length;
+    const total = this.filteredCount;
     const base = this.activeMatchIndex >= 0 ? this.activeMatchIndex : 0;
     const nextIndex = (base + direction + total) % total;
     this.activeMatchIndex = nextIndex;
@@ -887,8 +980,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     else nextSet.add(level);
     const nextLevels = LOG_LEVELS.filter((item) => nextSet.has(item));
     this.levels = nextLevels;
-    this.activeLevelsSet = new Set(nextLevels);
-    this.rebuildFilterState();
+    this.applyFilterUpdate(new Set(nextLevels), this.matcher, this.effectiveSearch, this.regex, this.levels);
     this.emitFilterChange();
   };
 
@@ -926,7 +1018,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const content = this.exportJsonl();
     const detail: LyraLogExportDetail = {
       format: 'jsonl',
-      count: this.filteredRecords.length,
+      count: this.filteredCount,
       content,
     };
     const event = this.emit('lr-log-export', detail, { cancelable: true });
@@ -949,7 +1041,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       return;
     }
     if (event.key === 'Escape' && !inInput) {
-      const focusedRecord = this.filteredRecords[this.focusedIndex];
+      const focusedRecord = this.filteredAt(this.focusedIndex);
       if (focusedRecord && this.expandedKeys.has(focusedRecord.key)) {
         event.preventDefault();
         this.setRowExpanded(this.focusedIndex, false);
@@ -970,7 +1062,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   };
 
   private setRowExpanded(index: number, expanded: boolean): void {
-    const record = this.filteredRecords[index];
+    const record = this.filteredAt(index);
     if (!record?.hasFields) return;
     if (this.expandedKeys.has(record.key) === expanded) return;
     if (expanded) this.expandedKeys.add(record.key);
@@ -984,8 +1076,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     );
   }
 
-  private readonly onRowActivate = (index: number): void => {
-    const record = this.filteredRecords[index]!;
+  private onRowActivate(index: number): void {
+    const record = this.filteredAt(index);
+    if (!record) return;
     this.focusedIndex = index;
     this.selectedIndex = index;
     if (record.hasFields) {
@@ -993,15 +1086,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       return;
     }
     this.emit('lr-log-select', { entry: record.entry, index, expanded: false });
-  };
+  }
 
-  private readonly onRowFocus = (index: number): void => {
-    this.focusedIndex = index;
-  };
-
-  private readonly onRowKeyDown = (event: KeyboardEvent, index: number): void => {
+  private onRowKeyDown(event: KeyboardEvent, index: number): void {
     if (shouldIgnoreNavigationKey(event)) return;
-    const count = this.filteredRecords.length;
+    const count = this.filteredCount;
 
     const pageStep = Math.max(1, Math.floor(this.viewportHeight / BASE_ROW_HEIGHT_PX));
     let targetIndex: number | null = null;
@@ -1019,7 +1108,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     } else if (event.key === 'PageUp') {
       targetIndex = Math.max(0, index - pageStep);
     } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      const record = this.filteredRecords[index];
+      const record = this.filteredAt(index);
       if (!record?.hasFields) return;
       const isRtl = this.effectiveDirection === 'rtl';
       const expandKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
@@ -1034,10 +1123,47 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
     event.preventDefault();
     this.moveFocusToRow(targetIndex);
+  }
+
+  private readonly onListClick = (event: MouseEvent): void => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const copyButton = target.closest<HTMLButtonElement>('[part="copy-button"]');
+    if (copyButton) {
+      event.stopPropagation();
+      const index = Number(copyButton.dataset['rowIndex']);
+      const record = this.filteredAt(index);
+      if (record) void this.copyRecord(record);
+      return;
+    }
+    const rowButton = target.closest<HTMLButtonElement>('[part~="row"]');
+    if (!rowButton) return;
+    const index = Number(rowButton.dataset['rowIndex']);
+    if (Number.isInteger(index)) this.onRowActivate(index);
+  };
+
+  private readonly onListFocusIn = (event: FocusEvent): void => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const rowButton = target.closest<HTMLButtonElement>('[part~="row"]');
+    if (!rowButton) return;
+    const index = Number(rowButton.dataset['rowIndex']);
+    if (Number.isInteger(index) && index >= 0 && index < this.filteredCount) {
+      this.focusedIndex = index;
+    }
+  };
+
+  private readonly onListKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const control = target.closest<HTMLElement>('[data-row-index]');
+    if (!control) return;
+    const index = Number(control.dataset['rowIndex']);
+    if (Number.isInteger(index)) this.onRowKeyDown(event, index);
   };
 
   private moveFocusToRow(index: number): void {
-    const target = clamp(index, 0, this.filteredRecords.length - 1);
+    const target = clamp(index, 0, this.filteredCount - 1);
     this.focusedIndex = target;
     this.scrollRowIntoView(target);
     void this.updateComplete.then(() => {
@@ -1070,11 +1196,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       });
     }
   }
-
-  private readonly onCopyClick = (event: Event, record: NormalizedLogRecord): void => {
-    event.stopPropagation();
-    void this.copyRecord(record);
-  };
 
   private async copyRecord(record: NormalizedLogRecord): Promise<void> {
     const generation = ++this.copyGeneration;
@@ -1110,8 +1231,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   override render(): TemplateResult {
     // Reference revision so incremental append/expand updates always re-render cleanly.
     void this.revision;
-    const filtered = this.filteredRecords;
-    const totalFiltered = filtered.length;
+    const totalFiltered = this.filteredCount;
     const regionLabel = resolveAccessibleName(
       this,
       typeof this.label === 'string' ? this.label : undefined,
@@ -1140,6 +1260,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       overscan: VIRTUAL_OVERSCAN,
       pinned: totalFiltered > 0 ? this.focusedIndex : undefined,
     });
+    this.lastWindowStart = slice.start;
+    this.lastWindowEnd = slice.endExclusive;
     const pinnedBefore = slice.pinned !== undefined && slice.pinned < slice.start ? slice.pinned : undefined;
     const pinnedAfter =
       slice.pinned !== undefined && slice.pinned >= slice.endExclusive ? slice.pinned : undefined;
@@ -1149,8 +1271,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       (totalFiltered - slice.endExclusive - (pinnedAfter !== undefined ? 1 : 0)) * BASE_ROW_HEIGHT_PX,
     );
 
+    const locale = this.effectiveLocale;
+    const timestampFormatter = this.showTimestamps && totalFiltered > 0 ? getLogTimestampFormatter(locale) : undefined;
+    const levelLabels: Partial<Record<LyraLogLevel, string>> = {};
+    let defaultCopyLabel: string | undefined;
     const renderRowAt = (index: number): TemplateResult => {
-      const record = filtered[index]!;
+      const record = this.filteredRecords[this.filteredHead + index]!;
       const feedback = this.copyFeedback.for(record.key);
       const copyState = feedback ? (feedback.ok ? 'success' : 'error') : null;
       const copyLabel =
@@ -1158,7 +1284,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           ? this.localize('copied')
           : copyState === 'error'
             ? this.localize('copyFailed')
-            : this.localize('logViewerCopyEntry');
+            : (defaultCopyLabel ??= this.localize('logViewerCopyEntry'));
+      const levelLabel = (levelLabels[record.level] ??= localizedLevelLabel(record.level, this.localizeLogKey));
       return renderLogRow({
         record,
         index,
@@ -1170,23 +1297,22 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         showTimestamps: this.showTimestamps,
         showSources: this.showSources,
         matcher: this.matcher,
-        locale: this.effectiveLocale,
+        locale,
+        timestampFormatter,
+        levelLabel,
         copyState,
         copyLabel,
         detailId: `detail-${record.key}`,
         localize: this.localizeLogKey,
-        onRowActivate: this.onRowActivate,
-        onRowFocus: this.onRowFocus,
-        onRowKeyDown: this.onRowKeyDown,
-        onCopyClick: this.onCopyClick,
       });
     };
 
-    const windowIndices: number[] = [];
-    for (let index = slice.start; index < slice.endExclusive; index += 1) {
-      windowIndices.push(index);
+    const windowLength = slice.endExclusive - slice.start;
+    const windowIndices = new Array<number>(windowLength);
+    for (let offset = 0; offset < windowLength; offset += 1) {
+      windowIndices[offset] = slice.start + offset;
     }
-    const windowRows = repeat(windowIndices, (index) => filtered[index]!.key, renderRowAt);
+    const windowRows = repeat(windowIndices, (index) => this.filteredRecords[this.filteredHead + index]!.key, renderRowAt);
 
     const searchText = this.effectiveSearch;
     const matchCount = this.matcher.active ? totalFiltered : 0;
@@ -1235,7 +1361,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
             ${totalFiltered === 0
               ? html`<div part="empty"><slot name="empty">${emptyText}</slot></div>`
               : html`
-                  <div part="list" role="list" aria-label=${this.localize('logViewerEntries')}>
+                  <div
+                    part="list"
+                    role="list"
+                    aria-label=${this.localize('logViewerEntries')}
+                    @click=${this.onListClick}
+                    @focusin=${this.onListFocusIn}
+                    @keydown=${this.onListKeyDown}
+                  >
                     ${pinnedBefore !== undefined ? renderRowAt(pinnedBefore) : nothing}
                     ${topSpacerPx > 0
                       ? html`<div class="spacer" aria-hidden="true" style=${styleMap({ blockSize: `${topSpacerPx}px` })}></div>`

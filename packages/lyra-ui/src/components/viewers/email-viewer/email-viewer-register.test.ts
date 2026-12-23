@@ -5,15 +5,19 @@ import { findDocumentRenderer, loadDocumentRenderer, type LyraDocumentFile } fro
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
 
 const eml: LyraDocumentFile = { name: 'Thread.EML', mimeType: 'application/octet-stream', src: 'https://example.test/thread.eml' };
+const msgByExt: LyraDocumentFile = { name: 'Notice.MSG', mimeType: 'application/octet-stream', src: 'https://example.test/notice.msg' };
+const msgByMime: LyraDocumentFile = { name: 'outlook-item', mimeType: 'application/vnd.ms-outlook', src: 'https://example.test/outlook-item' };
 
 describe('email-viewer-register', () => {
-  it('matches .eml files case-insensitively and declares its anchor capabilities', () => {
+  it('matches .eml and .msg files case-insensitively and by MIME type and declares its anchor capabilities', () => {
     expect(EMAIL_VIEWER_TAG).to.equal('lr-email-viewer');
-    expect(findDocumentRenderer(eml)!.capabilities).to.deep.equal({
-      anchors: ['text-quote', 'fragment'],
-      search: true,
-      textSelect: true,
-    });
+    for (const file of [eml, msgByExt, msgByMime]) {
+      expect(findDocumentRenderer(file)!.capabilities, file.name).to.deep.equal({
+        anchors: ['text-quote', 'fragment'],
+        search: true,
+        textSelect: true,
+      });
+    }
   });
 
   it('loads the element and forwards the file anchor and highlights', async () => {

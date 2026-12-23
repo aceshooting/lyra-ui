@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '선택된 항목 {count}개',
   actionBarClearSelection: '선택 취소',
   actionBarSelectionCleared: '선택이 해제되었습니다',
+  sheetLabel: '패널',
+  sheetResizeHandle: '패널 크기 조정',
+  sheetSnapped: '패널 크기가 {size}(으)로 조정됨',
 };
 
 registerLyraLocale('ko', strings);

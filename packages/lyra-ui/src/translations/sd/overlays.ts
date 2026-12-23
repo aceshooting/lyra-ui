@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} چونڊيل',
   actionBarClearSelection: 'چونڊ صاف ڪريو',
   actionBarSelectionCleared: 'چونڊ صاف ڪئي وئي',
+  sheetLabel: 'پينل',
+  sheetResizeHandle: 'پينل جو ماپ بدلايو',
+  sheetSnapped: 'پينل جو ماپ {size} ڪيو ويو',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

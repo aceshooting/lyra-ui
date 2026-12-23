@@ -22,6 +22,7 @@ export * from '../lr-rating.js';
 export * from '../lr-skeleton.js';
 export * from '../lr-spinner.js';
 export * from '../lr-toast-item.js';
+export * from '../lr-sheet.js';
 export * from '../lr-toast.js';
 export { toast } from './toast/toaster.js';
 export type { ToastHandle } from './toast/toaster.js';

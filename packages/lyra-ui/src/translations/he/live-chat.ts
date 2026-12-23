@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'צ׳אט ליצירת לוח מחוונים',
   liveConversation: 'שיחה',
-  liveCanvas: 'אזור תצוגת הנתונים',
+  liveCanvas: 'לוח מחוונים חי',
   liveCanvasEmpty: 'שאל שאלה ולוח המחוונים יופיע כאן.',
   liveCanvasToolsEmpty: 'הפעל כלי והתוצאה תופיע כאן.',
   liveComposerPlaceholder: 'בקש לוח מחוונים…',

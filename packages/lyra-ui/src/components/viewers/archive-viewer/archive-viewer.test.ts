@@ -1,6 +1,6 @@
 import { twoFrames } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../lr-archive-viewer.js';
 import type { LyraArchiveViewer } from '../../lr-archive-viewer.js';
@@ -538,6 +538,28 @@ describe('lr-archive-viewer source, scope and locale hardening', () => {
       expect(await (el as unknown as { applyAnchor(anchor: unknown): Promise<boolean> }).applyAnchor(throwing)).to.equal(false);
     } finally {
       restore();
+    }
+  });
+
+  it('enforces a configurable max-bytes ceiling clamped within the shared resource budget', async () => {
+    const bytes = await buildZip({ 'notes.txt': 'hello world' });
+    const original = window.fetch;
+    window.fetch = async () => new Response(bytes);
+    try {
+      const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer max-bytes="16"></lr-archive-viewer>`);
+      const failed = oneEvent(el, 'lr-render-error');
+      el.src = 'https://example.test/too-big.zip';
+      await failed;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
+      expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('This document is too large to preview.');
+
+      el.maxBytes = 100_000;
+      const loaded = oneEvent(el, 'lr-load');
+      el.src = 'https://example.test/fits.zip';
+      await loaded;
+      expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    } finally {
+      window.fetch = original;
     }
   });
 });

@@ -366,7 +366,8 @@ export interface LyraGenComponent {
    * formatters. The view assigns them from the adapter's output, but they are never part of
    * `properties`: generated content cannot set or bind them, and `buildCatalogPrompt()`,
    * `exportCatalogArtifact()` and `exportCatalogJsonSchema()` omit them. Requires
-   * `prepareProperties`; names must not overlap `properties` or be URL/navigation sinks.
+   * `prepareProperties`. A name also declared in `properties` belongs to the host alone and leaves the
+   * generated schema; required, bound and URL/navigation properties cannot be reserved this way.
    */
   readonly hostProperties?: readonly string[];
   /**

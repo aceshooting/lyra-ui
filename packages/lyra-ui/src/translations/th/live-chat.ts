@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'แชตสร้างแดชบอร์ด',
   liveConversation: 'การสนทนา',
-  liveCanvas: 'พื้นที่แสดงข้อมูล',
+  liveCanvas: 'แดชบอร์ดแบบสด',
   liveCanvasEmpty: 'ถามคำถาม แล้วแดชบอร์ดจะปรากฏที่นี่',
   liveCanvasToolsEmpty: 'เรียกใช้เครื่องมือ แล้วผลลัพธ์จะปรากฏที่นี่',
   liveComposerPlaceholder: 'ขอให้สร้างแดชบอร์ด…',

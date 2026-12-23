@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ఎంచుకున్నారు',
   actionBarClearSelection: 'ఎంపికను తీసివేయండి',
   actionBarSelectionCleared: 'ఎంపిక తీసివేయబడింది',
+  sheetLabel: 'ప్యానెల్',
+  sheetResizeHandle: 'ప్యానెల్ పరిమాణాన్ని మార్చండి',
+  sheetSnapped: 'ప్యానెల్ పరిమాణాన్ని {size}కి మార్చారు',
 };
 
 registerLyraLocale('te', strings);

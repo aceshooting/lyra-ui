@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Hira game da allon bayanai',
   liveConversation: 'Hira',
-  liveCanvas: 'Wurin nuna bayanai',
+  liveCanvas: 'Allon bayanai kai tsaye',
   liveCanvasEmpty: 'Yi tambaya, sai allon bayanai ya bayyana a nan.',
   liveCanvasToolsEmpty: 'Yi amfani da kayan aiki, sai sakamakon ya bayyana a nan.',
   liveComposerPlaceholder: 'Nemi a gina allon bayanai…',

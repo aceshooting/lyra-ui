@@ -156,6 +156,10 @@ export class MapEngineChrome {
     const elements = root.childElementCount ? [...root.querySelectorAll(PEER_CHROME_SELECTOR)] : [];
     if (isElementNode(root)) elements.unshift(root);
     for (const element of elements) {
+      if (element.classList.contains('maplibregl-marker')) {
+        element.part.add('marker');
+        continue;
+      }
       for (const [selector, part] of PEER_CHROME_PARTS) {
         if (!element.matches(selector)) continue;
         element.part.add(part);
@@ -264,12 +268,17 @@ export class MapEngineChrome {
         }
         if (record.type === 'characterData') roots.add(record.target.parentElement!);
         if (record.type === 'childList' && isElementNode(record.target) && record.target.matches('.maplibregl-ctrl-scale')) roots.add(record.target);
-        for (const node of record.removedNodes) if (node.nodeType === 1) elementsChanged = true;
+        for (const node of record.removedNodes) {
+          if (node.nodeType === 1 && !(node as Element).classList.contains('maplibregl-marker')) elementsChanged = true;
+        }
         for (const node of record.addedNodes) {
           if (node.nodeType !== 1 || !container.contains(node)) continue;
-          elementsChanged = true;
           const element = node as Element;
-          if (element.matches('.maplibregl-marker[part~="marker"]')) continue;
+          if (element.classList.contains('maplibregl-marker')) {
+            if (!element.part.contains('marker')) element.part.add('marker');
+            continue;
+          }
+          elementsChanged = true;
           roots.add(element);
         }
       }
@@ -288,7 +297,7 @@ export class MapEngineChrome {
 
   syncMapCanvasDescription(canvas = this.session.map?.getCanvas?.() as HTMLCanvasElement | undefined): void {
     const { pointer, view, anchors } = this.session;
-    pointer.hoverReadoutDescribed = view.hoverReadout.keyboardActive;
+    pointer.hoverReadoutDescribed = view.hoverReadout?.keyboardActive === true;
     if (canvas) {
       const ids: string[] = [];
       if (this.host.legend.length || this.host.legendGradient.length >= 2 || anchors.slotPresence.hasResolved('legend') ||
@@ -310,25 +319,6 @@ export class MapEngineChrome {
     }
     this.syncMapCanvasDescription(canvas);
     this.syncPeerChromeParts();
-    if (!markers) return;
-    for (const [key, marker] of session.markers.instances) {
-      const markerElement = marker.getElement?.() as HTMLElement | undefined;
-      if (!markerElement) continue;
-      markerElement.part.add('marker');
-      markerElement.setAttribute('role', 'button');
-      markerElement.tabIndex = 0;
-      markerElement.setAttribute(
-        'aria-label',
-        session.markers.labels.get(key) || view.localize('mapMarker'),
-      );
-      markerElement.setAttribute('lang', view.effectiveLocale);
-      const popup = marker.getPopup?.();
-      if (popup) session.markers.syncPopupSemantics(key, marker, popup);
-      else {
-        markerElement.removeAttribute('aria-controls');
-        markerElement.removeAttribute('aria-expanded');
-        markerElement.removeAttribute('aria-haspopup');
-      }
-    }
+    if (markers) session.markers.syncSemantics();
   }
 }

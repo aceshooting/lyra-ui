@@ -1,19 +1,12 @@
 import type { PropertyValues, ReactiveController, TemplateResult } from 'lit';
-import {
-  ENGINE_3D_REASON_MESSAGE,
-  ENGINE_3D_SHOWING_MESSAGE,
-  type Engine3dFallbackDetail,
-  type Engine3dMessageKey,
-  type Engine3dPreference,
-} from '../../../internal/engine-3d.js';
+import type { Engine3dFallbackDetail, Engine3dPreference } from '../../../internal/engine-3d.js';
 import type { layeredLayout } from '../../../internal/layered-layout.js';
-import { finiteRange } from '../../../internal/numbers.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphEngineColumns } from './graph-engine-columns.js';
 import type { GraphHost, GraphMessages, LyraGraphNodeLabelsMode } from './graph-host.js';
-import { graphLinkIdentity, type LyraGraphCamera, type LyraGraphPosition, type LyraGraphView } from './graph-model.js';
+import type { LyraGraphCamera, LyraGraphPosition, LyraGraphView } from './graph-model.js';
 import type { LyraGraphNodeRenderErrorDetail, LyraGraphNodeRenderer } from './graph-node-renderer.js';
-import { categoricalPaletteColor, sanitizeNodeColor, type GraphScene } from './graph-scene.js';
+import type { GraphScene } from './graph-scene.js';
 import type { GraphSourceNavigator } from './graph-source-navigator.js';
 import type { GraphSpatialController, GraphSpatialHost } from './graph-spatial-controller.js';
 import { spatialNodePosition } from './graph-spatial-model.js';
@@ -84,7 +77,7 @@ export class GraphSpatialBridge implements ReactiveController {
 
   pendingLoad(): Promise<void> | undefined {
     return this.host.view !== '2d'
-      ? this.#spatialLoad
+      ? (this.#spatialLoad ?? this.spatial?.pendingLoad())
       : this.host.layout === 'layered'
         ? this.#layeredLoad
         : undefined;
@@ -136,7 +129,38 @@ export class GraphSpatialBridge implements ReactiveController {
       if (generation !== this.#spatialGeneration || !this.host.isConnected || this.host.view === '2d' || this.catalog.sourceList) {
         return;
       }
-      this.spatial = this.#createSpatial(GraphSpatialController);
+      this.spatial = new GraphSpatialController(this.host, GraphSpatialController.createOptions({
+        messages: this.messages,
+        repaint: () => this.hooks.repaint(),
+        model: () => this.catalog.graphModel,
+        columns: () => (this.catalog.sourceMode ? undefined : this.hooks.engineColumns()),
+        sourceMode: () => this.catalog.sourceMode,
+        sourceDiagramBlocked: () => this.catalog.sourceDiagramBlocked,
+        viewport: () => ({ width: this.viewport.safeWidth, height: this.viewport.safeHeight }),
+        computedStyle: () => this.viewport.computedStyle(),
+        withCanvasColorResolver: (callback) => this.scene.withCanvasColorResolver(callback),
+        nodeAccessibleText: (node) => this.scene.nodeAccessibleText(node),
+        linkAccessibleText: (edge) => this.scene.linkAccessibleText(edge),
+        nodeTooltipText: (node) => this.scene.nodeTooltipText(node),
+        linkTooltipText: (edge) => this.scene.linkTooltipText(edge),
+        nodeShape: (node) => this.scene.nodeShape(node),
+        nodeFill: (node) => this.scene.nodeFill(node),
+        isInteractiveLink: (edge, resolve, defaultPaint) => this.scene.isInteractiveLink(edge, resolve, defaultPaint),
+        edgeLabelFontPx: () => this.scene.edgeLabelFontPx(),
+        position: (id) => this.spatial?.position(id),
+        selectionActionAuthority: () => this.actions.selectionActionAuthority(),
+        emitSelectionIntent: (kind, id, toggle) => this.actions.emitSelectionIntent(kind, id, toggle),
+        onLinkClick: (edge, event) => this.actions.onLinkClick(edge, event),
+        onCommunityClick: (community) => this.actions.onCommunityClick(community),
+        emitEdgeHover: (phase, edge) => this.actions.emitEdgeHover(phase, this.actions.linkHoverDetail(edge)),
+        clearSelection: () => this.actions.clearSelection(),
+        announceAssertive: (message) => this.hooks.announceAssertive(message),
+        emitEngineFallback: (detail) => this.hooks.emitEngineFallback(detail),
+        emitNodeRenderError: (detail) => this.hooks.emitNodeRenderError(detail),
+        emitCameraChange: (camera) => this.hooks.emitCameraChange(camera),
+        emitViewChange: () => this.hooks.emitViewChange(this.host.view),
+        afterUpdate: (callback, key) => this.hooks.afterUpdate(callback, key),
+      }));
       this.optionalLoadFailure = undefined;
       this.hooks.setLoadFailed(false);
       this.hooks.repaint();
@@ -244,108 +268,5 @@ export class GraphSpatialBridge implements ReactiveController {
 
   renderSpatial(limitNotices: TemplateResult): TemplateResult | undefined {
     return this.spatial?.render(limitNotices);
-  }
-
-  #createSpatial(Controller: typeof GraphSpatialController): GraphSpatialController {
-    return new Controller(this.host, {
-      repaint: () => this.hooks.repaint(),
-      model: () => this.catalog.graphModel,
-      columns: () => (this.catalog.sourceMode ? undefined : this.hooks.engineColumns()),
-      sourceMode: () => this.catalog.sourceMode,
-      engineFallback: (detail) => {
-        this.hooks.emitEngineFallback(detail);
-        this.hooks.announceAssertive(this.messages.localize('sentencePair', undefined, {
-          first: this.messages.localize(ENGINE_3D_REASON_MESSAGE[detail.reason]),
-          second: this.messages.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]),
-        }));
-      },
-      engineMessage: (key: Engine3dMessageKey) => this.messages.localize(key),
-      nodeRenderError: (detail) => {
-        this.hooks.emitNodeRenderError(detail);
-        this.hooks.announceAssertive(this.messages.localize('graphCustomNodesError'));
-      },
-      effectNotice: (key) => this.hooks.announceAssertive(this.messages.localize(
-        key === 'graphGlowUnavailable' ? 'graphGlowUnavailable' : 'graphCustomNodesUnavailable',
-      )),
-      categoryColors: () => this.scene.withCanvasColorResolver((resolve) =>
-        Array.from({ length: 8 }, (_, index) => resolve(categoricalPaletteColor(index)))),
-      locale: () => this.messages.locale(),
-      direction: () => this.messages.direction(),
-      pageText: (values) => this.messages.localize('graphSpatialPage', undefined, values),
-      viewport: () => ({ width: this.viewport.safeWidth, height: this.viewport.safeHeight }),
-      messages: () => this.#spatialMessages(),
-      communityText: (values) => this.messages.localize('graphCommunity', undefined, values),
-      nodeText: (node) => this.scene.nodeAccessibleText(node),
-      edgeText: (edge) => this.scene.linkAccessibleText(edge),
-      nodeTooltip: (node) => this.scene.nodeTooltipText(node),
-      edgeTooltip: (edge) => this.scene.linkTooltipText(edge),
-      nodeShape: (node) => this.scene.nodeShape(node),
-      paint: (nodes, edges) => this.scene.withCanvasColorResolver((resolve) => {
-        const css = this.viewport.computedStyle();
-        const nodeDefault = css.getPropertyValue('--lr-graph-node-fill').trim() || css.getPropertyValue('--lr-color-brand').trim();
-        const edgeDefault = css.getPropertyValue('--lr-graph-edge-color').trim() || css.getPropertyValue('--lr-color-border').trim();
-        const rawDimmed = css.getPropertyValue('--lr-graph-dimmed-opacity').trim();
-        return {
-          nodes: new Map(nodes.map(({ node }) => [node.id, resolve(this.scene.nodeFill(node) ?? nodeDefault)])),
-          edges: new Map(edges.map((edge) => [graphLinkIdentity(edge), resolve(sanitizeNodeColor(edge.color) ?? edgeDefault)])),
-          visibleEdges: new Set(edges.filter((edge) => this.scene.isInteractiveLink(edge, resolve, edgeDefault)).map(graphLinkIdentity)),
-          text: resolve(css.getPropertyValue('--lr-color-text').trim()),
-          labelHalo: resolve(css.getPropertyValue('--lr-color-surface').trim()),
-          selected: resolve(css.getPropertyValue('--lr-graph-selected-color').trim() || css.getPropertyValue('--lr-color-success').trim()),
-          font: css.getPropertyValue('--lr-font').trim() || css.fontFamily,
-          fontSize: this.scene.edgeLabelFontPx(),
-          dimmedOpacity: finiteRange(rawDimmed === '' ? Number.NaN : Number(rawDimmed), 0.35, 0, 1),
-        };
-      }),
-      activate: (hit, event) => {
-        if (this.catalog.sourceDiagramBlocked) return;
-        if (hit.kind === 'node') {
-          const position = this.spatial?.position(hit.id);
-          if (!position) return;
-          const current = this.actions.selectionActionAuthority();
-          this.messages.emit('lr-node-activate', { nodeId: hit.id, ...position });
-          if (current()) this.actions.emitSelectionIntent('node', hit.id, event.ctrlKey || event.metaKey);
-        } else this.actions.onLinkClick(hit.edge, event);
-      },
-      expand: (nodeId) => this.messages.emit('lr-node-expand', { nodeId }),
-      hover: (phase, hit) => {
-        if (hit.kind === 'node') {
-          this.messages.emit(phase === 'enter' ? 'lr-node-enter' : 'lr-node-leave', { nodeId: hit.id });
-        } else {
-          this.actions.emitEdgeHover(phase, this.actions.linkHoverDetail(hit.edge));
-        }
-      },
-      community: (community) => this.actions.onCommunityClick(community),
-      cameraChanged: (camera) => this.hooks.emitCameraChange(camera),
-      viewChanged: () => this.hooks.emitViewChange(this.host.view),
-      unavailable: () => this.hooks.announceAssertive(this.messages.localize('graphSpatialUnavailable')),
-      clearSelection: () => this.actions.clearSelection(),
-      afterUpdate: (callback, key) => this.hooks.afterUpdate(callback, key),
-    });
-  }
-
-  #spatialMessages(): Readonly<Record<string, string>> {
-    const loc = this.messages.localize;
-    return {
-      customError: loc('graphCustomNodesError'),
-      customUnavailable: loc('graphCustomNodesUnavailable'),
-      glowUnavailable: loc('graphGlowUnavailable'),
-      controls: loc('graphSpatialControls'),
-      view3d: loc('graphView3d'),
-      viewList: loc('graphViewList'),
-      fit: loc('graphFit'),
-      left: loc('graphOrbitLeft'),
-      right: loc('graphOrbitRight'),
-      up: loc('graphOrbitUp'),
-      down: loc('graphOrbitDown'),
-      instructions: loc('graphSpatialInstructions'),
-      unavailable: loc('graphSpatialUnavailable'),
-      zoomIn: loc('zoomIn'),
-      zoomOut: loc('zoomOut'),
-      previous: loc('previous'),
-      next: loc('next'),
-      dataList: loc('graphDataList'),
-      noData: loc('noData'),
-    };
   }
 }

@@ -49,6 +49,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { guard } from 'lit/directives/guard.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -80,6 +81,25 @@ type TextFetchState =
   | { kind: 'loading' }
   | { kind: 'loaded'; text: string }
   | { kind: 'error'; message: () => string };
+
+/** Characters above which plain text renders in line blocks. */
+const TEXT_CHUNK_THRESHOLD = 256 * 1024;
+/** Lines per block; the stylesheet reserves this many lines for a block that is not laid out. */
+const TEXT_CHUNK_LINES = 200;
+
+/** Splits after every `TEXT_CHUNK_LINES`th line break; the chunks join back to the exact text. */
+function textChunks(text: string): string[] {
+  const chunks: string[] = [];
+  let start = 0;
+  let lines = 0;
+  for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) {
+    if (++lines % TEXT_CHUNK_LINES !== 0) continue;
+    chunks.push(text.slice(start, index + 1));
+    start = index + 1;
+  }
+  if (start < text.length) chunks.push(text.slice(start));
+  return chunks;
+}
 
 const IDLE_TEXT_FETCH: TextFetchState = { kind: 'idle' };
 
@@ -652,6 +672,14 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     return html`<div part="error">${message || this.localize('documentPreviewGenericError')}</div>`;
   }
 
+  /** A long text renders as line blocks the browser lays out near the viewport only; one text node
+   *  of several megabytes would otherwise block the page while every line is measured. */
+  private renderText(text: string): TemplateResult {
+    if (text.length <= TEXT_CHUNK_THRESHOLD) return html`<pre class="text" dir="auto">${text}</pre>`;
+    return html`<pre class="text" dir="auto">${guard([text], () =>
+      textChunks(text).map(chunk => html`<span class="text-chunk">${chunk}</span>`))}</pre>`;
+  }
+
   private renderTextPreview(): TemplateResult {
     if (this.data == null && this.src === '')
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`;
@@ -660,7 +688,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     }
     switch (this.textFetch.kind) {
       case 'loaded':
-        return html`<pre class="text" dir="auto">${this.textFetch.text}</pre>`;
+        return this.renderText(this.textFetch.text);
       case 'error':
         return this.renderError(this.textFetch.message());
       case 'loading':

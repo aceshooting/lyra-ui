@@ -366,6 +366,7 @@
     "./components/layout/drilldown-panel/drilldown-panel.class.js": "./dist/components/layout/drilldown-panel/drilldown-panel.class.js",
     "./components/layout/filter-bar/filter-bar-register.js": "./dist/components/layout/filter-bar/filter-bar-register.js",
     "./components/layout/filter-bar/filter-bar.class.js": "./dist/components/layout/filter-bar/filter-bar.class.js",
+    "./components/layout/masonry/masonry.class.js": "./dist/components/layout/masonry/masonry.class.js",
     "./components/layout/menu/dropdown-item.class.js": "./dist/components/layout/menu/dropdown-item.class.js",
     "./components/layout/menu/menu-item.class.js": "./dist/components/layout/menu/menu-item.class.js",
     "./components/layout/menu/menu-label.class.js": "./dist/components/layout/menu/menu-label.class.js",
@@ -506,6 +507,10 @@
     "./components/lr-bar-list.js": {
       "types": "./dist/components/lr-bar-list.d.ts",
       "default": "./dist/components/lr-bar-list.js"
+    },
+    "./components/lr-barcode.js": {
+      "types": "./dist/components/lr-barcode.d.ts",
+      "default": "./dist/components/lr-barcode.js"
     },
     "./components/lr-box-plot.js": {
       "types": "./dist/components/lr-box-plot.d.ts",
@@ -1140,6 +1145,10 @@
       "types": "./dist/components/lr-markdown.d.ts",
       "default": "./dist/components/lr-markdown.js"
     },
+    "./components/lr-masonry.js": {
+      "types": "./dist/components/lr-masonry.d.ts",
+      "default": "./dist/components/lr-masonry.js"
+    },
     "./components/lr-mcp-app.js": {
       "types": "./dist/components/lr-mcp-app.d.ts",
       "default": "./dist/components/lr-mcp-app.js"
@@ -1508,6 +1517,10 @@
       "types": "./dist/components/lr-sequence-strip.d.ts",
       "default": "./dist/components/lr-sequence-strip.js"
     },
+    "./components/lr-sheet.js": {
+      "types": "./dist/components/lr-sheet.d.ts",
+      "default": "./dist/components/lr-sheet.js"
+    },
     "./components/lr-signature-pad.js": {
       "types": "./dist/components/lr-signature-pad.d.ts",
       "default": "./dist/components/lr-signature-pad.js"
@@ -1841,6 +1854,7 @@
     "./components/media/av-player/av-player.class.js": "./dist/components/media/av-player/av-player.class.js",
     "./components/media/avatar-group/avatar-group.class.js": "./dist/components/media/avatar-group/avatar-group.class.js",
     "./components/media/avatar/avatar.class.js": "./dist/components/media/avatar/avatar.class.js",
+    "./components/media/barcode/barcode.class.js": "./dist/components/media/barcode/barcode.class.js",
     "./components/media/drop-zone/drop-zone.class.js": "./dist/components/media/drop-zone/drop-zone.class.js",
     "./components/media/file-icon/file-icon.class.js": "./dist/components/media/file-icon/file-icon.class.js",
     "./components/media/file-input/file-input.class.js": "./dist/components/media/file-input/file-input.class.js",
@@ -1890,6 +1904,7 @@
     "./components/overlays/progress/progress-bar.class.js": "./dist/components/overlays/progress/progress-bar.class.js",
     "./components/overlays/progress/progress-ring.class.js": "./dist/components/overlays/progress/progress-ring.class.js",
     "./components/overlays/rating/rating.class.js": "./dist/components/overlays/rating/rating.class.js",
+    "./components/overlays/sheet/sheet.class.js": "./dist/components/overlays/sheet/sheet.class.js",
     "./components/overlays/skeleton/skeleton.class.js": "./dist/components/overlays/skeleton/skeleton.class.js",
     "./components/overlays/spinner/spinner.class.js": "./dist/components/overlays/spinner/spinner.class.js",
     "./components/overlays/toast/toast-item.class.js": "./dist/components/overlays/toast/toast-item.class.js",

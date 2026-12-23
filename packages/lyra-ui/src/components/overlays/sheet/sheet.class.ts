@@ -1,0 +1,980 @@
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import {
+  blankNumberConverter,
+  literalSetConverter,
+  omittedEmptyStringConverter,
+  repairReflectedNumber,
+  trueDefaultBooleanConverter,
+} from '../../../internal/converters.js';
+import { captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
+import { closeIcon } from '../../../internal/icons.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
+import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
+import { clamp, finiteCount, finiteInteger } from '../../../internal/numbers.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import {
+  armClickSuppression,
+  capturePointer,
+  releasePointer,
+  togglePointerGesture,
+} from '../../../internal/pointer-capture.js';
+import {
+  animateRegistered,
+  type RegisteredAnimationSpec,
+} from '../../../internal/registered-animation.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { styleMap } from '../../../internal/style-map.js';
+import {
+  DEFAULT_SHEET_DETENTS,
+  SHEET_PLACEMENTS,
+  clampDetentIndex,
+  computeDragRatio,
+  dragGrowthSign,
+  effectiveReleaseVelocity,
+  normalizeDetents,
+  parseDetentsAttribute,
+  resolveDragSnap,
+  resolveHandleKeyAction,
+  sheetAxis,
+  type LyraSheetCloseSource,
+  type LyraSheetPlacement,
+  type LyraSheetRequestCloseDetail,
+  type LyraSheetSnapChangeDetail,
+} from './sheet-model.js';
+import { styles } from './sheet.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_sheetLabel, LYRA_DEFAULT_sheetResizeHandle, LYRA_DEFAULT_sheetSnapped } from '../../../internal/default-strings/overlays.generated.js';
+import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export type {
+  LyraSheetCloseSource,
+  LyraSheetPlacement,
+  LyraSheetRequestCloseDetail,
+  LyraSheetSnapChangeDetail,
+};
+
+/** Events dispatched by `<lr-sheet>`. */
+export interface LyraSheetEventMap {
+  'lr-show': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-hide': CustomEvent<null>;
+  'lr-after-hide': CustomEvent<null>;
+  'lr-request-close': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
+}
+
+const PLACEMENT_CONVERTER = literalSetConverter<LyraSheetPlacement>(SHEET_PLACEMENTS, 'bottom');
+
+const DETENTS_CONVERTER = Object.freeze({
+  fromAttribute: parseDetentsAttribute,
+});
+
+interface ActiveDragState {
+  readonly pointerId: number;
+  readonly handle: HTMLElement;
+  readonly ownerWindow: Window;
+  readonly axis: 'block' | 'inline';
+  readonly direction: 'ltr' | 'rtl';
+  readonly viewportExtent: number;
+  readonly startCoord: number;
+  readonly startIndex: number;
+  readonly startRatio: number;
+  lastCoord: number;
+  lastTime: number;
+  velocityPxPerMs: number;
+  hasVelocitySample: boolean;
+  currentRatio: number;
+  moved: boolean;
+}
+
+function safeText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * `<lr-sheet>` — an interactive multi-detent sheet overlay anchored to any logical viewport edge
+ * (`bottom`, `top`, `start`, or `end`) with pointer/touch drag physics, velocity-aware detent
+ * snapping, optional drag-to-dismiss, and modal or non-modal (modeless) presentation.
+ *
+ * Uses a native `<dialog>` top-layer element (`showModal()` when `modal` is true; `show()` when
+ * `modal` is false so underlying maps or dashboards stay interactive) coordinated through Lyra's
+ * shared overlay stack for Escape ordering, focus trapping, focus return, and document scroll
+ * locking.
+ *
+ * @customElement lr-sheet
+ * @summary Multi-detent draggable sheet overlay with modal and non-modal modes.
+ * @slot - The sheet body content.
+ * @slot label - Custom header title content (overrides the `label` property when populated).
+ * @slot header-actions - Extra controls rendered in the header row before the close button.
+ * @slot footer - Action controls rendered in the sheet footer row.
+ * @event lr-show - Fired before the sheet opens. Cancelable (`preventDefault()` keeps it closed).
+ * @event lr-after-show - Fired after the sheet finishes opening.
+ * @event lr-hide - Fired before the sheet closes. Cancelable (`preventDefault()` keeps it open), except when an open sheet is removed from the document, where it is non-cancelable.
+ * @event lr-after-hide - Fired after the sheet finishes closing.
+ * @event lr-request-close - Cancelable dismissal request from a built-in affordance (`{ source: 'close-button' | 'keyboard' | 'overlay' | 'drag' }`).
+ * @event lr-snap-change - Fired when the active detent changes via drag, keyboard, or `snapTo()` (`{ index, detent }`).
+ * @csspart base - Native `<dialog>` container (`showModal()` when modal, `show()` when non-modal).
+ * @csspart backdrop - Full-viewport scrim rendered behind the panel in modal mode.
+ * @csspart panel - Sheet surface sized to the active detent fraction.
+ * @csspart handle - Draggable and keyboard-operable detent handle (`role="slider"`).
+ * @csspart handle-bar - Visual drag indicator pill inside `handle`.
+ * @csspart header - Header row containing title, `header-actions`, and close button.
+ * @csspart title - Heading wrapper naming the sheet.
+ * @csspart header-actions - Wrapper around the `header-actions` slot.
+ * @csspart close-button - Built-in close button rendered when `dismissible` is true.
+ * @csspart body - Scrollable wrapper around the default slot.
+ * @csspart footer - Wrapper around the `footer` slot.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-highest)] - Shared overlay surface fill inherited when `--lr-sheet-bg` is unset.
+ * @cssprop [--lr-overlay-border=var(--lr-color-border-subtle)] - Shared overlay border color inherited when `--lr-sheet-border-color` is unset.
+ * @cssprop [--lr-sheet-bg=var(--lr-overlay-surface)] - Panel background color.
+ * @cssprop [--lr-sheet-color=var(--lr-overlay-color, inherit)] - Panel text color.
+ * @cssprop [--lr-sheet-border-color=var(--lr-overlay-border)] - Panel edge and divider color.
+ * @cssprop [--lr-sheet-radius=var(--lr-overlay-radius)] - Corner radius on the inward edges of the sheet.
+ * @cssprop [--lr-sheet-shadow=var(--lr-overlay-shadow-modal)] - Panel elevation shadow.
+ * @cssprop [--lr-sheet-overlay-color=var(--lr-color-overlay)] - Modal backdrop scrim color.
+ * @cssprop [--lr-sheet-backdrop-filter=none] - Optional backdrop-filter applied to the modal scrim.
+ * @cssprop [--lr-sheet-spacing=var(--lr-space-l)] - Body padding and header/footer inline padding.
+ * @cssprop [--lr-sheet-spacing-block=var(--lr-space-m)] - Header and footer block padding.
+ * @cssprop [--lr-sheet-duration=var(--lr-duration-base)] - Enter, exit, and snap transition duration.
+ * @cssprop [--lr-sheet-backdrop-duration=var(--lr-duration-fast)] - Backdrop fade duration.
+ * @cssprop [--lr-sheet-handle-color=var(--lr-color-border-strong)] - Drag indicator pill fill color.
+ * @cssprop [--lr-sheet-handle-hover-bg=var(--lr-color-brand-quiet)] - Drag handle hover background.
+ * @cssprop [--lr-sheet-handle-active-bg] - Drag handle pressed background.
+ * @cssprop [--lr-sheet-handle-width=var(--lr-size-2-5rem)] - Drag indicator length along the edge.
+ * @cssprop [--lr-sheet-handle-height=var(--lr-size-4px)] - Drag indicator thickness.
+ * @cssprop [--lr-sheet-close-color=var(--lr-color-text-quiet)] - Close button resting color.
+ * @cssprop [--lr-sheet-close-hover-color=var(--lr-color-brand)] - Close button hover and pressed color.
+ * @cssprop [--lr-sheet-close-hover-bg=var(--lr-color-brand-quiet)] - Close button hover background.
+ * @cssprop [--lr-sheet-close-active-bg] - Close button pressed background.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraSheet extends LyraElement<LyraSheetEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    close: LYRA_DEFAULT_close,
+    sheetLabel: LYRA_DEFAULT_sheetLabel,
+    sheetResizeHandle: LYRA_DEFAULT_sheetResizeHandle,
+    sheetSnapped: LYRA_DEFAULT_sheetSnapped,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [LyraElement.styles, styles];
+
+  private _open = false;
+  private _placement: LyraSheetPlacement = 'bottom';
+  private _detents: readonly number[] = DEFAULT_SHEET_DETENTS;
+  private _activeDetent = 0;
+  private _label = '';
+
+  private readonly titleId = nextId('sheet-title');
+  private readonly helperSlot = nextId('sheet-helper');
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
+  private readonly announcer = new AnnouncementSinkController(this);
+  private readonly openRequest = new ModalOpenRequest();
+
+  private overlay?: OverlayHandle;
+  private focusReturnOpener: HTMLElement | null = null;
+  private helperMountElement?: HTMLElement;
+  private releaseNativeContext?: () => void;
+  private pendingScrollLockRelease?: () => void;
+  private transitionToken = 0;
+  private connectionGeneration = 0;
+  private transitionCompletion?: { opening: boolean; promise: Promise<void> };
+  private transitionAnimations: Animation[] = [];
+  private dragState?: ActiveDragState;
+  private releaseClickSuppression?: () => void;
+
+  /**
+   * Whether the sheet is open. Assigning after initial render runs the cancelable `lr-show` /
+   * `lr-hide` lifecycle; initial markup `<lr-sheet open>` opens silently.
+   */
+  @property({ type: Boolean, reflect: true })
+  get open(): boolean {
+    return this._open;
+  }
+  set open(next: boolean) {
+    const normalized = Boolean(next);
+    if (this.openRequest.coalesce(normalized)) return;
+    if (normalized === this._open) return;
+    if (!this.hasUpdated) {
+      this.applyOpenState(normalized);
+      return;
+    }
+    if (normalized) void this.show();
+    else void this.hide();
+  }
+
+  /** Edge of the viewport to anchor the sheet to (`bottom`, `top`, `start`, or `end`). */
+  @property({ reflect: true, converter: PLACEMENT_CONVERTER })
+  get placement(): LyraSheetPlacement {
+    return this._placement;
+  }
+  set placement(next: LyraSheetPlacement) {
+    const normalized = PLACEMENT_CONVERTER.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
+
+  /**
+   * Ascending snap-point fractions in `[0.05, 1]`. Accepts an array of numbers or a
+   * comma-separated attribute (e.g. `detents="0.35,0.65,0.92"`).
+   * @default [0.5, 0.9]
+   */
+  @property({ converter: DETENTS_CONVERTER })
+  get detents(): readonly number[] {
+    return this._detents;
+  }
+  set detents(next: readonly number[]) {
+    const old = this._detents;
+    const normalized = normalizeDetents(next);
+    this._detents = normalized;
+    if (this.hasUpdated) {
+      const clamped = clampDetentIndex(this._activeDetent, normalized);
+      if (clamped !== this._activeDetent) {
+        const oldDetent = this._activeDetent;
+        this._activeDetent = clamped;
+        repairReflectedNumber(this, 'active-detent', clamped);
+        this.requestUpdate('activeDetent', oldDetent);
+      }
+    }
+    this.requestUpdate('detents', old);
+  }
+
+  /**
+   * Active 0-based index into `detents`. Blank attributes preserve `0`.
+   * @default 0
+   */
+  @property({
+    attribute: 'active-detent',
+    reflect: true,
+    converter: blankNumberConverter(0),
+  })
+  get activeDetent(): number {
+    return clampDetentIndex(this._activeDetent, this._detents);
+  }
+  set activeDetent(next: number) {
+    const old = this.activeDetent;
+    const resolved = this.hasUpdated
+      ? clampDetentIndex(next, this._detents)
+      : finiteCount(next, 0);
+    this._activeDetent = resolved;
+    if (this.hasUpdated) repairReflectedNumber(this, 'active-detent', resolved);
+    if (old !== this.activeDetent || !this.hasUpdated) {
+      this.requestUpdate('activeDetent', old);
+    }
+  }
+
+  /**
+   * When `true` (default), opens modally via `showModal()` with a scrim, focus trap, and scroll
+   * lock. When `false`, opens modelessly via `show()` so background content stays interactive.
+   */
+  @property({ type: Boolean, reflect: true, converter: trueDefaultBooleanConverter })
+  modal = true;
+
+  /**
+   * Whether built-in affordances (close button, backdrop click, Escape, and dragging below the
+   * lowest detent) may dismiss the sheet. Programmatic `hide()` always remains available.
+   */
+  @property({ type: Boolean, reflect: true, converter: trueDefaultBooleanConverter })
+  dismissible = true;
+
+  /** Visible title rendered in the header row when the `label` slot is empty. */
+  @property({ reflect: true, converter: omittedEmptyStringConverter })
+  get label(): string {
+    return this._label;
+  }
+  set label(next: string) {
+    const old = this._label;
+    this._label = safeText(next);
+    if (old !== this._label) this.requestUpdate('label', old);
+  }
+
+  /** Suppresses the header row even when `label`, `header-actions`, or `dismissible` are set. */
+  @property({ type: Boolean, attribute: 'without-header', reflect: true })
+  withoutHeader = false;
+
+  /** Displays the draggable, keyboard-accessible detent handle along the sheet's open edge. */
+  @property({
+    type: Boolean,
+    attribute: 'show-handle',
+    reflect: true,
+    converter: trueDefaultBooleanConverter,
+  })
+  showHandle = true;
+
+  /** Opens the sheet, optionally snapping to `detentIndex` first. */
+  show(detentIndex?: number): Promise<void> {
+    if (detentIndex !== undefined) {
+      const target = clampDetentIndex(detentIndex, this._detents);
+      const prev = this.activeDetent;
+      this._activeDetent = target;
+      repairReflectedNumber(this, 'active-detent', target);
+      if (prev !== target) this.requestUpdate('activeDetent', prev);
+      if (this._open) {
+        if (prev !== target) this.notifySnapChange(target);
+        return this.transitionCompletion?.opening
+          ? this.transitionCompletion.promise
+          : Promise.resolve();
+      }
+    }
+    if (this.openRequest.coalesce(true)) {
+      return this.transitionCompletion!.promise;
+    }
+    if (this._open) {
+      return this.transitionCompletion?.opening
+        ? this.transitionCompletion.promise
+        : Promise.resolve();
+    }
+    const finish = this.beginPreflight(true);
+    const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
+    const superseded = this.openRequest.superseded(true);
+    this.openRequest.finish();
+    if (prevented || superseded) {
+      this.toggleAttribute('open', this._open);
+      return finish();
+    }
+    this.cancelDrag(false);
+    this.cancelTransitionAnimations();
+    this.removeAttribute('data-closing');
+    this.applyOpenState(true);
+    return finish(this.settleTransition('lr-after-show'));
+  }
+
+  /** Closes the sheet unless vetoed by `lr-hide`. */
+  hide(): Promise<void> {
+    if (this.openRequest.coalesce(false)) {
+      return this.transitionCompletion!.promise;
+    }
+    if (!this._open) {
+      return this.transitionCompletion?.opening === false
+        ? this.transitionCompletion.promise
+        : Promise.resolve();
+    }
+    const finish = this.beginPreflight(false);
+    const prevented = this.emit('lr-hide', null, { cancelable: true }).defaultPrevented;
+    const superseded = this.openRequest.superseded(false);
+    this.openRequest.finish();
+    if (prevented || superseded) {
+      this.toggleAttribute('open', this._open);
+      return finish();
+    }
+    this.cancelDrag(false);
+    this.cancelTransitionAnimations();
+    const animateExit = this.isConnected && !prefersReducedMotion(this);
+    if (animateExit) this.setAttribute('data-closing', '');
+    this.applyOpenState(false);
+    return finish(this.settleTransition('lr-after-hide'));
+  }
+
+  /** Snaps the sheet to `detentIndex` (clamped to valid bounds), emitting `lr-snap-change` if changed. */
+  snapTo(detentIndex: number): void {
+    this.cancelDrag(false);
+    const prev = this.activeDetent;
+    const next = clampDetentIndex(detentIndex, this._detents);
+    this._activeDetent = next;
+    repairReflectedNumber(this, 'active-detent', next);
+    this.clearDragInlineStyles();
+    if (prev !== next) {
+      this.requestUpdate('activeDetent', prev);
+      this.notifySnapChange(next);
+    }
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const generation = ++this.connectionGeneration;
+    if (this.hasUpdated && this._open) {
+      queueMicrotask(() => {
+        if (generation !== this.connectionGeneration || !this.isConnected || !this._open) return;
+        this.presentDialog();
+        this.activateSheetOverlay();
+        if (this.modal) this.overlay?.focusInitial();
+      });
+    }
+  }
+
+  override disconnectedCallback(): void {
+    this.cancelDrag(false);
+    this.releaseClickSuppression?.();
+    this.releaseClickSuppression = undefined;
+    this.transitionToken += 1;
+    this.cancelTransitionAnimations();
+    this.removeAttribute('data-closing');
+    this.closeNativeDialog();
+    this.flushPendingScrollLockRelease();
+    this.overlay?.suspend();
+    super.disconnectedCallback();
+
+    if (this._open && !this.isConnected) {
+      const generation = ++this.connectionGeneration;
+      queueMicrotask(() => {
+        if (generation !== this.connectionGeneration || this.isConnected || !this._open) return;
+        this.deactivateSheetOverlay({ restoreFocus: false });
+        this.emit('lr-hide');
+        this.applyOpenState(false);
+        this.toggleAttribute('open', false);
+        this.emit('lr-after-hide');
+      });
+    }
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.cancelDrag(false);
+    this.announcer.adopted();
+    this.closeNativeDialog();
+    this.deactivateSheetOverlay({ restoreFocus: false });
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const clamped = clampDetentIndex(this._activeDetent, this._detents);
+    if (this._activeDetent !== clamped) {
+      this._activeDetent = clamped;
+      repairReflectedNumber(this, 'active-detent', clamped);
+    }
+    if (changed.has('open')) {
+      if (this._open) {
+        this.focusReturnOpener = captureFocusReturnOpener(this);
+      } else {
+        this.flushPendingScrollLockRelease();
+        const keepPresentation = this.hasAttribute('data-closing');
+        if (keepPresentation) {
+          this.demoteModalForExitAnimation();
+        } else {
+          this.removeAttribute('open');
+          this.closeNativeDialog();
+        }
+        this.pendingScrollLockRelease = this.deactivateSheetOverlay({
+          restoreFocus: true,
+          deferScrollLockRelease: keepPresentation,
+        });
+        this.focusReturnOpener = null;
+      }
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (!this.isConnected) return;
+    if (this._open && (changed.has('open') || changed.has('modal'))) {
+      this.presentDialog();
+      if (changed.has('modal') && !changed.has('open')) {
+        this.deactivateSheetOverlay({ restoreFocus: false });
+      }
+      this.activateSheetOverlay();
+      if (changed.has('open')) {
+        if (this.modal) this.overlay?.focusInitial();
+        else this.overlay?.focusAutofocus();
+      }
+    }
+  }
+
+  private get dialogEl(): HTMLDialogElement | null {
+    return this.renderRoot?.querySelector<HTMLDialogElement>('dialog[part="base"]') ?? null;
+  }
+
+  private get panelEl(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
+  }
+
+  private get backdropEl(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="backdrop"]') ?? null;
+  }
+
+  private get currentDetent(): number {
+    return this._detents[this.activeDetent]!;
+  }
+
+  private beginPreflight(open: boolean): (transition?: Promise<void>) => Promise<void> {
+    let settle!: (transition?: Promise<void>) => void;
+    const completion = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const previous = this.transitionCompletion;
+    this.transitionCompletion = { opening: open, promise: completion };
+    this.openRequest.begin(open);
+    return (transition) => {
+      if (!transition && this.transitionCompletion?.promise === completion) {
+        this.transitionCompletion = previous;
+      }
+      settle(transition);
+      return completion;
+    };
+  }
+
+  private applyOpenState(next: boolean): void {
+    const old = this._open;
+    this._open = next;
+    this.requestUpdate('open', old);
+  }
+
+  private flushPendingScrollLockRelease(): void {
+    const release = this.pendingScrollLockRelease;
+    this.pendingScrollLockRelease = undefined;
+    release?.();
+  }
+
+  private releaseModalContext(): void {
+    const release = this.releaseNativeContext;
+    this.releaseNativeContext = undefined;
+    release?.();
+    this.helperMountElement?.remove();
+    this.helperMountElement = undefined;
+  }
+
+  private presentDialog(): void {
+    const dialog = this.dialogEl;
+    if (!dialog || !this.isConnected) return;
+    if (this.modal) {
+      if (dialog.matches(':modal')) return;
+      if (dialog.open) dialog.close();
+      this.releaseModalContext();
+      const mount = this.ownerDocument.createElement('span');
+      mount.slot = this.helperSlot;
+      mount.style.display = 'contents';
+      this.append(mount);
+      this.helperMountElement = mount;
+      this.releaseNativeContext = registerNativeModalContext(dialog, this, mount);
+      // Temporarily inert during showModal() so browser autofocus does not race activateOverlay().
+      const wasInert = dialog.inert;
+      dialog.inert = true;
+      try {
+        dialog.showModal();
+      } catch {
+        this.releaseModalContext();
+        if (!dialog.open) dialog.show();
+      } finally {
+        dialog.inert = wasInert;
+      }
+      // Pre-mount the polite live region inside the modal's slotted light-DOM helper container.
+      this.announcer.current('polite');
+      return;
+    }
+    this.releaseModalContext();
+    if (dialog.matches(':modal')) dialog.close();
+    if (!dialog.open) dialog.show();
+    this.announcer.current('polite');
+  }
+
+  /**
+   * Switches a closing modal dialog to non-modal `show()` while the exit animation runs so
+   * native modal inertness ends immediately and focus can return synchronously to the opener.
+   */
+  private demoteModalForExitAnimation(): void {
+    const dialog = this.dialogEl;
+    this.releaseModalContext();
+    if (!dialog) return;
+    if (dialog.matches(':modal')) {
+      dialog.close();
+      if (this.isConnected) dialog.show();
+    }
+  }
+
+  private closeNativeDialog(): void {
+    this.releaseModalContext();
+    const dialog = this.dialogEl;
+    if (dialog?.open) dialog.close();
+  }
+
+  private activateSheetOverlay(): void {
+    if (!this.isConnected || this.overlay?.isActive()) return;
+    const restoreFocusTo = this.focusReturnOpener ?? undefined;
+    this.overlay = activateOverlay({
+      ...(restoreFocusTo ? { restoreFocusTo } : {}),
+      host: this,
+      panel: () => this.panelEl,
+      onEscape: () => {
+        if (this.dismissible) this.requestClose('keyboard');
+      },
+      onBackdrop: () => {
+        if (this.modal && this.dismissible) this.requestClose('overlay');
+      },
+      modal: this.modal,
+      trapFocus: this.modal,
+      lockScroll: this.modal,
+    });
+  }
+
+  private deactivateSheetOverlay(options?: {
+    restoreFocus?: boolean;
+    deferScrollLockRelease?: boolean;
+  }): (() => void) | undefined {
+    const overlay = this.overlay;
+    this.overlay = undefined;
+    return overlay?.deactivate(options);
+  }
+
+  private requestClose(source: LyraSheetCloseSource): boolean {
+    if (this.emit('lr-request-close', { source }, { cancelable: true }).defaultPrevented) {
+      return false;
+    }
+    void this.hide();
+    return true;
+  }
+
+  private notifySnapChange(index: number): void {
+    const detent = this._detents[index]!;
+    this.emit('lr-snap-change', { index, detent });
+    const size = this.formatLocaleNumber(detent, { style: 'percent' });
+    this.announcer.announcePolite(this.localize('sheetSnapped', undefined, { size }));
+  }
+
+  private panelAnimationName(showing: boolean): string {
+    const suffix = `${this.placement.charAt(0).toUpperCase()}${this.placement.slice(1)}`;
+    return `sheet.${showing ? 'show' : 'hide'}${suffix}`;
+  }
+
+  private panelAnimationSpec(showing: boolean): RegisteredAnimationSpec {
+    const axis = sheetAxis(this.placement);
+    const offscreen = (dir: 'ltr' | 'rtl'): string => {
+      const sign = dragGrowthSign(this.placement, dir);
+      const pct = `${-sign * 100}%`;
+      return axis === 'block' ? `translateY(${pct})` : `translateX(${pct})`;
+    };
+    const buildFrames = (dir: 'ltr' | 'rtl'): Keyframe[] => {
+      const hidden = { transform: offscreen(dir) };
+      const shown = { transform: axis === 'block' ? 'translateY(0)' : 'translateX(0)' };
+      return showing ? [hidden, shown] : [shown, hidden];
+    };
+    return {
+      keyframes: buildFrames('ltr'),
+      rtlKeyframes: buildFrames('rtl'),
+      durationProperties: ['--lr-sheet-duration', '--lr-duration-base'],
+      easingProperties: ['--lr-easing-standard'],
+    };
+  }
+
+  private backdropAnimationSpec(showing: boolean): RegisteredAnimationSpec {
+    const frames = [{ opacity: 0 }, { opacity: 1 }];
+    return {
+      keyframes: showing ? frames : frames.reverse(),
+      durationProperties: ['--lr-sheet-backdrop-duration', '--lr-duration-fast'],
+      easingProperties: ['--lr-easing-standard'],
+    };
+  }
+
+  private cancelTransitionAnimations(): void {
+    for (const animation of this.transitionAnimations) animation.cancel();
+    this.transitionAnimations = [];
+  }
+
+  private async settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+    const token = ++this.transitionToken;
+    await this.updateComplete;
+    if (this.transitionToken !== token) return;
+    if (this.isConnected && !prefersReducedMotion(this)) {
+      const showing = event === 'lr-after-show';
+      const direction = this.effectiveDirection;
+      const panel = this.panelEl;
+      const backdrop = this.modal ? this.backdropEl : null;
+      const animations: Animation[] = [];
+      if (panel) {
+        const anim = animateRegistered(
+          this,
+          panel,
+          this.panelAnimationName(showing),
+          direction,
+          this.panelAnimationSpec(showing),
+        );
+        if (anim) animations.push(anim);
+      }
+      if (backdrop) {
+        const anim = animateRegistered(
+          this,
+          backdrop,
+          showing ? 'sheet.overlay.show' : 'sheet.overlay.hide',
+          direction,
+          this.backdropAnimationSpec(showing),
+        );
+        if (anim) animations.push(anim);
+      }
+      this.transitionAnimations = animations;
+      await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+      if (this.transitionToken !== token) return;
+      this.cancelTransitionAnimations();
+    }
+    if (event === 'lr-after-hide') {
+      if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
+      this.closeNativeDialog();
+      this.flushPendingScrollLockRelease();
+    }
+    this.emit(event);
+  }
+
+  private onNativeCancel = (event: Event): void => {
+    event.preventDefault();
+    if (!this._open || !this.dismissible) return;
+    if (this.overlay && !this.overlay.isTopmost()) return;
+    this.requestClose('keyboard');
+  };
+
+  private onNativeClose = (): void => {
+    if (!this._open || this.hasAttribute('data-closing') || this.dialogEl?.open) return;
+    // Recover cleanly if external code invoked native dialog.close() directly.
+    this.releaseModalContext();
+    this.presentDialog();
+  };
+
+  private onBackdropClick = (): void => {
+    if (!this.modal || !this.dismissible) return;
+    this.overlay?.dismissBackdrop();
+  };
+
+  private onCloseButtonClick = (): void => {
+    this.requestClose('close-button');
+  };
+
+  private onHandleKeyDown = (event: KeyboardEvent): void => {
+    if (!this._open) return;
+    const next = resolveHandleKeyAction(
+      event,
+      this.activeDetent,
+      this._detents.length,
+      this.placement,
+      this.effectiveDirection,
+    );
+    if (next === null) return;
+    event.preventDefault();
+    if (next !== this.activeDetent) this.snapTo(next);
+  };
+
+  private onHandlePointerDown = (event: PointerEvent): void => {
+    if (!this._open || event.button !== 0 || this.dragState) return;
+    const handle = event.currentTarget as HTMLElement | null;
+    const ownerWindow = this.ownerDocument?.defaultView;
+    if (!handle || !ownerWindow) return;
+
+    const axis = sheetAxis(this.placement);
+    const dialog = this.dialogEl;
+    const viewportExtent = Math.max(
+      1,
+      axis === 'block'
+        ? (dialog?.clientHeight ?? ownerWindow.innerHeight)
+        : (dialog?.clientWidth ?? ownerWindow.innerWidth),
+    );
+    const startCoord = axis === 'block' ? event.clientY : event.clientX;
+    const startIndex = this.activeDetent;
+    const startRatio = this.currentDetent;
+
+    this.dragState = {
+      pointerId: event.pointerId,
+      handle,
+      ownerWindow,
+      axis,
+      direction: this.effectiveDirection,
+      viewportExtent,
+      startCoord,
+      startIndex,
+      startRatio,
+      lastCoord: startCoord,
+      lastTime: event.timeStamp,
+      velocityPxPerMs: 0,
+      hasVelocitySample: false,
+      currentRatio: startRatio,
+      moved: false,
+    };
+    this.setAttribute('data-dragging', '');
+    capturePointer(handle, event.pointerId);
+    togglePointerGesture(ownerWindow, true, this.onDragMove, this.onDragEnd, this.onDragCancel);
+    handle.addEventListener('lostpointercapture', this.onDragCancel);
+  };
+
+  private readonly onDragMove = (event: PointerEvent): void => {
+    const drag = this.dragState;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const coord = drag.axis === 'block' ? event.clientY : event.clientX;
+    const deltaFromStart = coord - drag.startCoord;
+    if (!drag.moved && Math.abs(deltaFromStart) >= 2) drag.moved = true;
+
+    const now = event.timeStamp;
+    const dt = now - drag.lastTime;
+    if (dt > 0) {
+      const instant = (coord - drag.lastCoord) / dt;
+      drag.velocityPxPerMs = drag.hasVelocitySample
+        ? drag.velocityPxPerMs * 0.4 + instant * 0.6
+        : instant;
+      drag.hasVelocitySample = true;
+    }
+    drag.lastCoord = coord;
+    drag.lastTime = now;
+
+    const ratio = computeDragRatio(
+      drag.startRatio,
+      deltaFromStart,
+      drag.viewportExtent,
+      this.placement,
+      drag.direction,
+    );
+    drag.currentRatio = ratio;
+    this.applyDragInlineStyles(ratio);
+  };
+
+  private readonly onDragEnd = (event: PointerEvent): void => {
+    const drag = this.dragState;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const idleMs = Math.max(0, event.timeStamp - drag.lastTime);
+    const rawVelocity = effectiveReleaseVelocity(drag.velocityPxPerMs, idleMs);
+    const sign = dragGrowthSign(this.placement, drag.direction);
+    const growthVelocityPxPerMs = sign * rawVelocity;
+    const { currentRatio, startIndex, moved, ownerWindow } = drag;
+
+    this.finishDragCleanup(drag);
+    if (moved) {
+      this.releaseClickSuppression?.();
+      this.releaseClickSuppression = armClickSuppression(ownerWindow, 'sheet');
+    } else {
+      this.clearDragInlineStyles();
+      return;
+    }
+
+    const outcome = resolveDragSnap({
+      currentRatio,
+      startIndex,
+      detents: this._detents,
+      growthVelocityPxPerMs,
+      dismissible: this.dismissible,
+    });
+    this.clearDragInlineStyles();
+    if (outcome.action === 'dismiss') {
+      this.requestClose('drag');
+      return;
+    }
+    const prev = this.activeDetent;
+    this._activeDetent = outcome.index;
+    repairReflectedNumber(this, 'active-detent', outcome.index);
+    if (prev !== outcome.index) {
+      this.requestUpdate('activeDetent', prev);
+      this.notifySnapChange(outcome.index);
+    }
+  };
+
+  private readonly onDragCancel = (event: Event): void => {
+    const drag = this.dragState;
+    if (!drag) return;
+    if ('pointerId' in event && (event as PointerEvent).pointerId !== drag.pointerId) return;
+    this.cancelDrag(true);
+  };
+
+  private finishDragCleanup(drag: ActiveDragState): void {
+    this.dragState = undefined;
+    this.removeAttribute('data-dragging');
+    drag.handle.removeEventListener('lostpointercapture', this.onDragCancel);
+    togglePointerGesture(drag.ownerWindow, false, this.onDragMove, this.onDragEnd, this.onDragCancel);
+    releasePointer(drag.handle, drag.pointerId);
+  }
+
+  private cancelDrag(restoreStyles: boolean): void {
+    const drag = this.dragState;
+    if (!drag) return;
+    this.finishDragCleanup(drag);
+    if (restoreStyles) this.clearDragInlineStyles();
+  }
+
+  private applyDragInlineStyles(ratio: number): void {
+    const panel = this.panelEl;
+    if (panel) panel.style.setProperty('--_lr-sheet-drag-size', `${clamp(ratio, 0, 1) * 100}%`);
+    const backdrop = this.backdropEl;
+    if (backdrop && this.modal) {
+      const lowest = this._detents[0]!;
+      const opacity = clamp(ratio / lowest, 0, 1);
+      backdrop.style.setProperty('--_lr-sheet-backdrop-opacity', String(opacity));
+    }
+  }
+
+  private clearDragInlineStyles(): void {
+    const panel = this.panelEl;
+    if (panel) panel.style.removeProperty('--_lr-sheet-drag-size');
+    const backdrop = this.backdropEl;
+    if (backdrop) backdrop.style.removeProperty('--_lr-sheet-backdrop-opacity');
+  }
+
+  private renderHandle(): TemplateResult {
+    const minPercent = Math.round(this._detents[0]! * 100);
+    const maxPercent = Math.round(this._detents[this._detents.length - 1]! * 100);
+    const currentPercent = finiteInteger(Math.round(this.currentDetent * 100), minPercent, 0, 100);
+    const orientation = sheetAxis(this.placement) === 'block' ? 'vertical' : 'horizontal';
+    const valueText = this.formatLocaleNumber(this.currentDetent, { style: 'percent' });
+
+    return html`<div
+      part="handle"
+      role="slider"
+      tabindex="0"
+      aria-label=${this.localize('sheetResizeHandle')}
+      aria-orientation=${orientation}
+      aria-valuemin=${String(minPercent)}
+      aria-valuemax=${String(maxPercent)}
+      aria-valuenow=${String(currentPercent)}
+      aria-valuetext=${valueText}
+      @pointerdown=${this.onHandlePointerDown}
+      @keydown=${this.onHandleKeyDown}
+    ><span part="handle-bar" aria-hidden="true"></span></div>`;
+  }
+
+  override render(): TemplateResult {
+    const hasLabelSlot = this.slotPresence.has('label');
+    const hasHeaderActions = this.slotPresence.has('header-actions');
+    const hasFooter = this.slotPresence.has('footer');
+    const hasTitle = !this.withoutHeader && (hasLabelSlot || this._label.length > 0);
+    const showClose = !this.withoutHeader && this.dismissible;
+    const showHeader = !this.withoutHeader && (hasTitle || hasHeaderActions || showClose);
+
+    const explicitName = hostAriaLabel(this);
+    const dialogAriaLabel =
+      explicitName !== null ? explicitName : hasTitle ? undefined : this.localize('sheetLabel');
+    const dialogAriaLabelledBy = explicitName === null && hasTitle ? this.titleId : undefined;
+
+    const handleBeforeContent = this.placement === 'bottom' || this.placement === 'end';
+    const sizeStyle = { '--_lr-sheet-size': `${this.currentDetent * 100}%` };
+
+    return html`<dialog
+      part="base"
+      ?open=${isServer && this._open}
+      aria-modal=${this.modal ? 'true' : nothing}
+      aria-label=${ifDefined(dialogAriaLabel)}
+      aria-labelledby=${ifDefined(dialogAriaLabelledBy)}
+      @cancel=${this.onNativeCancel}
+      @close=${this.onNativeClose}
+    ><div
+      part="backdrop"
+      ?hidden=${!this.modal}
+      @click=${this.onBackdropClick}
+    ></div><div
+      part="panel"
+      tabindex="-1"
+      style=${styleMap(sizeStyle)}
+    >${this.showHandle && handleBeforeContent ? this.renderHandle() : nothing}<div class="sheet-content">${showHeader
+      ? html`<div part="header">${hasTitle
+          ? html`<div id=${this.titleId} part="title" role="heading" aria-level="2"><slot name="label">${this._label}</slot></div>`
+          : nothing}${hasHeaderActions
+          ? html`<div part="header-actions"><slot name="header-actions"></slot></div>`
+          : nothing}${showClose
+          ? html`<button
+              part="close-button"
+              type="button"
+              aria-label=${this.localize('close')}
+              @click=${this.onCloseButtonClick}
+            >${closeIcon()}</button>`
+          : nothing}</div>`
+      : nothing}<div part="body" tabindex="-1"><slot></slot></div><div part="footer" ?hidden=${!hasFooter}><slot name="footer"></slot></div></div>${this.showHandle && !handleBeforeContent ? this.renderHandle() : nothing}<slot name=${this.helperSlot}></slot></div></dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-sheet': LyraSheet;
+  }
+}

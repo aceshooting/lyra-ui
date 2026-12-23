@@ -26,7 +26,7 @@
 Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
 interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-This package, `@aceshooting/lyra-ui`, is the core library: 359 MIT-licensed custom elements that you
+This package, `@aceshooting/lyra-ui`, is the core library: 362 MIT-licensed custom elements that you
 import one at a time, with right-to-left layouts and theming through `--lr-*` design tokens. The
 optional companion [`@aceshooting/lyra-gen`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
 adds generative UI: it can render an AI answer as an interactive dashboard. For example, ask for
@@ -392,7 +392,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 344 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 347 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -579,7 +579,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 359 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 362 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -667,7 +667,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
 **Original components, by area:**
 - **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-duration-input>`, experimental `<lr-markdown-editor>`, experimental `<lr-rich-text-editor>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`, experimental `<lr-tree-select>`, experimental `<lr-search-query-input>`, experimental `<lr-key-value-input>`, experimental `<lr-transfer-list>`, experimental `<lr-editable>`.
-- **Additional media and interaction primitives:** `<lr-avatar-group>`, `<lr-tour>`.
+- **Additional media and interaction primitives:** `<lr-avatar-group>`, `<lr-tour>`, experimental `<lr-barcode>`, experimental `<lr-masonry>`.
 - **Task tracking:** experimental `<lr-todo-list>`, experimental `<lr-kanban>`.
 - **In-page navigation:** `<lr-section-nav>` builds a sticky jump bar from section headings, reveals collapsed details and follows the current section while scrolling.
 - **Dashboard atoms:** `<lr-description-list>`, `<lr-empty>`, `<lr-stat>`, `<lr-table>`, `<lr-pivot-table>`, `<lr-data-view>`, `<lr-gauge>`, `<lr-export-button>`, `<lr-multi-split>`, `<lr-widget>`, `<lr-word-cloud>`, `<lr-bar-list>`, `<lr-radial-bar>`, `<lr-category-bar>`, experimental `<lr-log-viewer>`, experimental `<lr-waterfall-chart>`, experimental `<lr-flame-graph>`.
@@ -680,7 +680,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 - **Agent runs & observability:** `<lr-agent-run>`, `<lr-agent-workspace>`, `<lr-subagent-panel>`, `<lr-agent-trace>`, `<lr-mcp-app>`, `<lr-prompt-studio>`, `<lr-json-schema-viewer>`, `<lr-tool-timeline>`, `<lr-memory-panel>`, `<lr-policy-summary>`, `<lr-approval-queue>`.
 - **Dashboards & orchestration:** `<lr-dashboard-grid>`, `<lr-filter-bar>`, `<lr-condition-builder>`, `<lr-drilldown-panel>`.
 - **Evaluation:** `<lr-eval-dataset>`, `<lr-eval-run>`, `<lr-eval-result>`, `<lr-agent-eval-dashboard>`.
-- **Overlays:** `<lr-context-menu>`, `<lr-help>`, experimental `<lr-element-picker>`, experimental `<lr-action-bar>`.
+- **Overlays:** `<lr-context-menu>`, `<lr-help>`, experimental `<lr-element-picker>`, experimental `<lr-action-bar>`, experimental `<lr-sheet>`.
 - **Charts:** `<lr-box-plot>`, `<lr-histogram>`, `<lr-histogram-core>`, `<lr-lite-chart>`, `<lr-chart-3d>`.
 - **Map & file transfers:** `<lr-map>`, `<lr-map-anchor>`, `<lr-drop-zone>`, `<lr-transfer-manager>`.
 - **API reference:** `<lr-openapi-viewer>` displays operations and schemas from an OpenAPI document.

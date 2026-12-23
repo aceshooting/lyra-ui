@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Ċett dwar id-dashboard',
   liveConversation: 'Konverżazzjoni',
-  liveCanvas: 'Żona għall-wiri tad-data',
+  liveCanvas: 'Dashboard dirett',
   liveCanvasEmpty: 'Staqsi mistoqsija u d-dashboard jidher hawn.',
   liveCanvasToolsEmpty: 'Ħaddem għodda u r-riżultat tagħha jidher hawn.',
   liveComposerPlaceholder: 'Itlob dashboard…',

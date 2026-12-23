@@ -5,22 +5,20 @@ import type { LyraSparkline } from '../../lr-sparkline.js';
 
 it('skips line geometry in bar mode and reuses it across label updates', async () => {
   const el = await fixture<LyraSparkline>(html`<lr-sparkline mark="bar" .values=${[1, 5, 2]}></lr-sparkline>`);
-  const target = el as unknown as { linePath(points: ReadonlyArray<readonly [number, number]>): string };
-  const linePath = target.linePath;
-  let paths = 0;
-  target.linePath = points => { paths++; return linePath.call(el, points); };
+  const geometry = () => (el as unknown as { directPathMemo?: { path: string } }).directPathMemo;
   el.label = 'Bars';
   await el.updateComplete;
-  expect(paths).to.equal(0);
+  expect(geometry() === undefined).to.equal(true);
   el.mark = 'line';
   await el.updateComplete;
-  expect(paths).to.equal(1);
+  const linear = geometry();
+  expect(linear?.path).to.match(/^M\S+ L/);
   el.label = 'Line';
   await el.updateComplete;
-  expect(paths).to.equal(1);
+  expect(geometry() === linear).to.equal(true);
   el.curve = 'step';
   await el.updateComplete;
-  expect(paths).to.equal(2);
+  expect(geometry() === linear).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d')).to.contain(' H');
 });
 

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'An zaɓi {count}',
   actionBarClearSelection: 'Goge zaɓi',
   actionBarSelectionCleared: 'An goge zaɓi',
+  sheetLabel: 'Faifan aiki',
+  sheetResizeHandle: 'Canza girman faifan aiki',
+  sheetSnapped: 'An canza girman faifan aiki zuwa {size}',
 };
 
 registerLyraLocale('ha', strings);

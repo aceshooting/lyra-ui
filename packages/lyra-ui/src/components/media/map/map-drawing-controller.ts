@@ -10,11 +10,12 @@ import { snapshotMapOwnedFeatureInput } from './map-owned-feature-input.js';
 import { MapOwnedFeatures } from './map-owned-features.js';
 import type { MapOwnedOverlaySnapshot } from './map-overlay-admission.js';
 import type { LyraMapStyleValue } from './map-style-override-admission.js';
+import { DRAWING_COLOR_TOKEN } from './map-layer-paint.js';
+import { loadedLayerEngine } from './map-layer-inputs.js';
+import type { MapHost, MapServices } from './map-session-context.js';
+import { drawingSummary, type MapDrawingHandle, type MapDrawingLabel } from './map-drawing-ui.js';
 
-/** A projected, viewport-clipped vertex edit handle, positioned inside the element's base part. */
-export interface MapDrawingHandle { readonly index: number; readonly x: number; readonly y: number; }
-/** A projected on-map measurement label: a segment, the closing segment, the area or the total length. */
-export interface MapDrawingLabel { readonly kind: 'segment' | 'closing' | 'area' | 'length'; readonly value: number; readonly x: number; readonly y: number; }
+export type { MapDrawingHandle, MapDrawingLabel };
 /** Visual CSS pixels within which a press on the first vertex closes a polygon. */
 const CLOSE_DISTANCE = 12;
 
@@ -68,6 +69,8 @@ export interface MapDrawingHost {
 }
 
 export { measureDrawing };
+export { mapLayerEngine as layerEngine } from './map-resource-engine.js';
+export { adoptDrawingUiStyles, drawingErrorMessage, drawingLabelText, drawingSummary, renderDrawingOverlays } from './map-drawing-ui.js';
 
 /**
  * Drawing sessions, explicit vertex editing, native gesture leases and temporary resources for one
@@ -611,4 +614,89 @@ export class MapDrawingController {
     // their mutation stack unwinds, so cleanup never reenters the owned-resource transaction.
     queueMicrotask(() => { if (current()) void run(); else finish(); });
   }
+}
+
+type DrawingSessionContext = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+  | 'updating' | 'model' | 'paint' | 'pointer' | 'readiness' | 'resources' | 'view'>;
+
+interface MapDrawingSessionOwner {
+  epoch: number;
+  resetting: boolean;
+  suppressDrawingClick: boolean;
+  progressState: [string | undefined, string | undefined];
+  readonly controller?: MapDrawingController;
+  readonly announcers: readonly { announce(message: string): void; cancel(): void }[];
+  actionAllowed(): boolean;
+  showError(error?: MapDrawingError): void;
+  resetMode(): void;
+}
+
+export function createDrawingController(
+  owner: MapDrawingSessionOwner,
+  session: DrawingSessionContext,
+  host: MapHost,
+): MapDrawingController {
+  const { view, pointer, readiness, paint } = session;
+  return new MapDrawingController({
+    element: host,
+    basemap: () => view.activeMapStyle,
+    map: () => session.map,
+    styleLoaded: () => session.styleLoaded,
+    generations: () => [session.styleGeneration, session.connection],
+    usable: () => !view.loading && !view.failure,
+    epoch: () => owner.epoch,
+    advanceEpoch: () => { owner.epoch++; },
+    actionAllowed: () => owner.actionAllowed(),
+    interactionAllowed: () => pointer.allowed(),
+    interactionBlocked: () => pointer.blocked(),
+    updateActive: () => session.updating,
+    afterUpdate: (callback, key) => { view.scheduleAfterUpdate(callback, key); },
+    emit: (type: 'lr-map-draw-start' | 'lr-map-draw-change' | 'lr-map-draw-complete', state) => { view.emit(type, state); },
+    emitCancel: detail => { view.emit('lr-map-draw-cancel', detail); },
+    emitVertexEnd: detail => { view.emit('lr-map-draw-vertex-end', detail); },
+    showError: error => { owner.showError(error); },
+    clearError: () => { view.drawingIssue = undefined; },
+    resetMode: () => { owner.resetMode(); },
+    overlays: () => session.model.ownedOverlayInput().overlays,
+    rearm: mode => {
+      owner.resetting = true;
+      try { host.drawMode = mode; } finally { owner.resetting = false; }
+    },
+    suppressClick: () => { owner.suppressDrawingClick = true; },
+    syncCursor: () => { pointer.syncCursor(); },
+    changed: () => { host.requestUpdate('drawingRevision', null); },
+    invalidate: () => { readiness.invalidate(); },
+    check: () => { readiness.check(); },
+    fail: () => { readiness.fail(); },
+    accentColor: () => loadedLayerEngine()?.resolvedLayerColor(host, `var(${DRAWING_COLOR_TOKEN})`, 'accent') ?? '#3b82f6',
+    resolve: (value, property) => paint.drawingPaint[property] ?? paint.resolveStyleOverride(value, property),
+  });
+}
+
+export function announceDrawingProgress(
+  owner: MapDrawingSessionOwner,
+  session: Pick<MapServices, 'drawing' | 'view'>,
+  host: MapHost,
+): void {
+  const { view } = session;
+  const drawing = owner.controller;
+  const shown = (host.drawMode === 'line' || host.drawMode === 'polygon' || drawing?.editing === true)
+    && !host.pickMode && !view.failure && !view.loading;
+  const vertices = drawing?.snapshot?.vertices ?? [];
+  const next: [string | undefined, string | undefined] = shown
+    ? [String(vertices.length), JSON.stringify(vertices)]
+    : [undefined, undefined];
+  const [count, signature] = owner.progressState;
+  owner.progressState = next;
+  if (!shown) {
+    if (count !== undefined) for (const announcer of owner.announcers) announcer.cancel();
+    return;
+  }
+  if (count !== undefined && count !== next[0]) {
+    owner.announcers[0]!.announce(view.localize('mapDrawingVertices', undefined, {
+      count: view.formatLocaleNumber(vertices.length),
+    }));
+  }
+  const summary = host.drawingMeasurements ? drawingSummary(session, drawing?.snapshot) : undefined;
+  if (summary && signature !== undefined && signature !== next[1]) owner.announcers[1]!.announce(summary);
 }

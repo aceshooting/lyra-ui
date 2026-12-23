@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Gumzo la dashibodi',
   liveConversation: 'Mazungumzo',
-  liveCanvas: 'Eneo la kuonyesha data',
+  liveCanvas: 'Dashibodi ya moja kwa moja',
   liveCanvasEmpty: 'Uliza swali na dashibodi itaonekana hapa.',
   liveCanvasToolsEmpty: 'Endesha zana na matokeo yake yataonekana hapa.',
   liveComposerPlaceholder: 'Omba dashibodi…',

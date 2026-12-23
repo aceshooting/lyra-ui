@@ -3016,7 +3016,8 @@
         "src/components/forms/color-picker/color-picker.styles.ts",
         "src/components/forms/swatch-picker/swatch-picker.styles.ts",
         "src/components/media/image-comparer/image-comparer.styles.ts",
-        "src/components/media/map/map.styles.ts",
+        "src/components/media/map/map-layers-control.styles.ts",
+        "src/components/media/map/map-legend-renderer.styles.ts",
         "src/components/media/video/video.styles.ts",
         "src/components/retrieval/graph/graph.styles.ts"
       ]
@@ -3757,7 +3758,6 @@
         "src/components/overlays/toast/toast-item.styles.ts",
         "src/components/retrieval/embedding-explorer/embedding-explorer.styles.ts",
         "src/components/retrieval/graph/graph-canvas.ts",
-        "src/components/retrieval/graph/graph-scene.ts",
         "src/components/retrieval/graph/graph.styles.ts",
         "src/components/utility/known-date/known-date.class.ts",
         "src/components/utility/known-date/known-date.styles.ts"

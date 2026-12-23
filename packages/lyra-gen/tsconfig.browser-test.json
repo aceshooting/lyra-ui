@@ -11,6 +11,12 @@
       ],
       "@aceshooting/lyra-gen/*.js": [
         "./src/*.ts"
+      ],
+      "#lyra-dev-warning": [
+        "../lyra-ui/src/internal/dev-warning.production.ts"
+      ],
+      "#lyra-dev-attributes": [
+        "../lyra-ui/src/internal/dev-mode-attribute-warning.production.ts"
       ]
     }
   },

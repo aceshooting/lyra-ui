@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} markerade',
   actionBarClearSelection: 'Rensa markering',
   actionBarSelectionCleared: 'Markeringen har rensats',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Ändra storlek på panel',
+  sheetSnapped: 'Panelens storlek ändrades till {size}',
 };
 
 registerLyraLocale('sv', strings);

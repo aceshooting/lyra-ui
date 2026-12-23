@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Pano sohbeti',
   liveConversation: 'Sohbet',
-  liveCanvas: 'Veri görüntüleme alanı',
+  liveCanvas: 'Canlı pano',
   liveCanvasEmpty: 'Bir soru sorun, pano burada görünsün.',
   liveCanvasToolsEmpty: 'Bir araç çalıştırın, sonucu burada görünsün.',
   liveComposerPlaceholder: 'Bir pano isteyin…',

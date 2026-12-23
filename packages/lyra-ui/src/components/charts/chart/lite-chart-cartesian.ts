@@ -1,5 +1,4 @@
 import { normalizeChartGrid } from './chart-axis-options.js';
-import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { renderCategoryBands, resolveCategoryBands, sampledPosition } from './lite-chart-category-bands.js';
 import { svg, nothing } from 'lit';
 import { callerFormatterResult } from '../../../internal/chart-number-format.js';
@@ -185,13 +184,16 @@ export function renderCartesianPlot(
     },
   };
   const annotationsSource = awaitingFitMeasurement ? [] : model.resolvedAnnotations();
+  const annotationsMod = annotationsSource.length > 0 ? plot.annotationsModule : undefined;
   // Give annotation labels separate rows above the marks and category strip.
   const annotationSize = titleSize;
   const labelRowHeight = Math.ceil(annotationSize * 1.25) + 4;
   const labelRowRoom = Math.max(0, h - padBottom - PAD_TOP) / 3;
-  const labelPlan = planLiteChartAnnotationLabels(annotationsSource, {
-    x: xAnnotationAxis, left: plotX, width: plotW, fontSize: annotationSize,
-  }, Math.min(MAX_ANNOTATION_LABEL_ROWS, Math.floor(labelRowRoom / labelRowHeight)));
+  const labelPlan = annotationsMod
+    ? annotationsMod.planLiteChartAnnotationLabels(annotationsSource, {
+        x: xAnnotationAxis, left: plotX, width: plotW, fontSize: annotationSize,
+      }, Math.min(MAX_ANNOTATION_LABEL_ROWS, Math.floor(labelRowRoom / labelRowHeight)))
+    : { rows: 0, placements: new Map() };
   const labelRowsHeight = labelPlan.rows * labelRowHeight;
   const stripHeight = bands.some(({ band }) => band.placement === 'strip')
     ? Math.min(tickSize * 2, Math.max(0, h - padBottom - PAD_TOP - labelRowsHeight) / 2) : 0;
@@ -204,7 +206,7 @@ export function renderCartesianPlot(
     return x < plotX || x > plotX + plotW ? nothing
       : svg`<line part="grid-line" data-axis="x" x1=${x} x2=${x} y1=${plotY} y2=${plotY + plotH}></line>`;
   }) : nothing;
-  const annotations = !awaitingFitMeasurement ? renderLiteChartAnnotations(annotationsSource, {
+  const annotations = annotationsMod ? annotationsMod.renderLiteChartAnnotations(annotationsSource, {
     left: plotX, top: plotY, width: plotW, height: plotH,
     fontSize: annotationSize, locale: model.view.locale(),
     labelRows: labelPlan.rows ? { top: PAD_TOP, height: labelRowHeight, plan: labelPlan } : undefined,
@@ -319,9 +321,11 @@ export function renderCartesianPlot(
     return plot.renderCategoryGap(index, left, right, plotY, plotH);
   });
   const zoomable = host.zoomable && !awaitingFitMeasurement && model.prepared?.kind !== 'series';
-  plot.zoom.hitRows = zoomable ? recordSample.rowIndexes.map(index => [index, categoryLabelX(index)] as const) : [];
-  plot.zoom.bounds = { x: plotX, y: plotY, width: plotW, height: plotH };
-  const pending = zoomable ? plot.zoom.selection : null;
+  plot.setZoomGeometry(
+    zoomable ? recordSample.rowIndexes.map(index => [index, categoryLabelX(index)] as const) : [],
+    { x: plotX, y: plotY, width: plotW, height: plotH },
+  );
+  const pending = zoomable ? plot.zoom?.selection ?? null : null;
   const zoomSelection = pending ? (() => {
     const [left, right] = categoryBounds(Math.min(pending.anchor, pending.focus), Math.max(pending.anchor, pending.focus));
     return svg`<rect part="zoom-selection" aria-hidden="true" x=${left} y=${plotY}

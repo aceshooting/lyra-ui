@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Trò chuyện để tạo bảng điều khiển',
   liveConversation: 'Cuộc trò chuyện',
-  liveCanvas: 'Vùng hiển thị dữ liệu',
+  liveCanvas: 'Bảng điều khiển trực tiếp',
   liveCanvasEmpty: 'Đặt câu hỏi để bảng điều khiển xuất hiện tại đây.',
   liveCanvasToolsEmpty: 'Chạy một công cụ để xem kết quả tại đây.',
   liveComposerPlaceholder: 'Yêu cầu tạo bảng điều khiển…',

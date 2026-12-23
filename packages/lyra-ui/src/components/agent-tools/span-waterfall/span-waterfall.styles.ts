@@ -41,6 +41,10 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text);
   }
+  .virtual-spacer {
+    flex: 0 0 auto;
+    pointer-events: none;
+  }
 
   [part="axis"] {
     position: relative;

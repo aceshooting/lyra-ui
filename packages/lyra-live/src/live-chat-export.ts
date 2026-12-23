@@ -1,6 +1,6 @@
 /**
  * Canvas downloads of `<lr-live-chat>`, loaded on the first export: every exportable table of the
- * view plus the data canvas as one CSV (lyra-gen's `toCsvBundle`) or JSON, or the first chart's PNG.
+ * view plus the live dashboard data area as one CSV (lyra-gen's `toCsvBundle`) or JSON, or the first chart's PNG.
  */
 import { downloadBlob } from '@aceshooting/lyra-ui/utilities/download.js';
 import { exportViewData, toCsvBundle, type DataExportTable } from '@aceshooting/lyra-gen/data-export.js';

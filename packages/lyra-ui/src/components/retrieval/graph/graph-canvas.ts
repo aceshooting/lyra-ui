@@ -7,8 +7,20 @@
  * against a bare detached `<canvas>`.
  */
 
+import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide } from './graph-model.js';
-export { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide };
+
+/** Minimum node count before continuous 2D pan/zoom uses the offscreen viewport bitmap cache. */
+const BITMAP_CACHE_NODE_THRESHOLD = 500;
+/** Debounce delay (ms) after the last pan/zoom frame before re-rasterizing crisply. */
+export const BITMAP_CACHE_SETTLE_MS = 100;
+/** Overscan margin fraction on each side of the cached viewport bitmap to eliminate edge seams during drags. */
+const BITMAP_CACHE_OVERSCAN_RATIO = 0.25;
+/** Relative scale bounds before an active zoom burst re-rasterizes a crisp bitmap. */
+const BITMAP_CACHE_MIN_ZOOM_RATIO = 0.5;
+const BITMAP_CACHE_MAX_ZOOM_RATIO = 2;
+const BITMAP_CACHE_MAX_DIMENSION = 16_384;
+const BITMAP_CACHE_MAX_PIXELS = 16_777_216;
 
 export interface CanvasCamera {
   k: number;
@@ -998,4 +1010,204 @@ export function pickTargetAt(
   // Items are painted in index order, so the highest index is on top.
   return [...candidates].sort((a, b) => b - a)
     .find((index) => pickTargetContains(ctx, camera, scene, index, x, y)) ?? -1;
+}
+
+export type BitmapCacheSurface = OffscreenCanvas | HTMLCanvasElement;
+
+export type BitmapCacheDrawMode = 'direct' | 'cached-build' | 'cached-blit';
+
+export interface BitmapCacheDrawOptions {
+  /** True only while a user pan/zoom gesture or camera tween is actively moving the viewport. */
+  readonly interactive: boolean;
+  /** Current layout revision; any coordinate change invalidates the cached bitmap. */
+  readonly layoutRevision: number;
+  /** Desired backing-store scale along X and Y (already bounded by the main canvas allocation). */
+  readonly scaleX: number;
+  readonly scaleY: number;
+  /** Fallback surface factory when `OffscreenCanvas` is unavailable. */
+  readonly createSurface?: (pixelWidth: number, pixelHeight: number) => BitmapCacheSurface | undefined;
+}
+
+/**
+ * Offscreen viewport bitmap cache for large 2D canvas graphs (`>= 500` nodes).
+ *
+ * During continuous rapid wheel-zoom or pointer-drag panning, rasterizes the full scene once into
+ * an overscanned offscreen surface and blits subsequent interactive frames with an exact affine
+ * `drawImage()` transform. Any data, layout, selection, dimming, hover, focus, label-gate, size,
+ * or theme change invalidates the snapshot immediately; settling repaints crisply directly onto
+ * the visible canvas.
+ */
+export class ViewportBitmapCache {
+  #surface?: BitmapCacheSurface;
+  #ctx?: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  #valid = false;
+  #scene?: CanvasScene;
+  #layoutRevision = -1;
+  #showNodeLabels = false;
+  #hasEdgeLabels = false;
+  #camera: CanvasCamera = { k: 1, x: 0, y: 0 };
+  #viewW = 0;
+  #viewH = 0;
+  #padX = 0;
+  #padY = 0;
+  #scaleX = 1;
+  #scaleY = 1;
+  #lastBlitDriftFree = true;
+
+  /** Whether a settle pass should re-rasterize crisply because at least one transformed blit ran. */
+  needsSettleRepaint(): boolean {
+    return this.#valid && !this.#lastBlitDriftFree;
+  }
+
+  /** Marks the cached bitmap stale while retaining the offscreen allocation for the next burst. */
+  invalidate(): void {
+    this.#valid = false;
+    this.#scene = undefined;
+    this.#lastBlitDriftFree = true;
+  }
+
+  /** Releases the offscreen surface backing store on disconnect or renderer teardown. */
+  dispose(): void {
+    this.invalidate();
+    if (this.#surface) {
+      this.#surface.width = 0;
+      this.#surface.height = 0;
+    }
+    this.#surface = undefined;
+    this.#ctx = undefined;
+  }
+
+  #ensureContext(
+    pixelWidth: number,
+    pixelHeight: number,
+    createSurface?: BitmapCacheDrawOptions['createSurface'],
+  ): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | undefined {
+    if (!this.#surface) {
+      if (createSurface) {
+        this.#surface = createSurface(pixelWidth, pixelHeight);
+      } else if (typeof OffscreenCanvas === 'function') {
+        this.#surface = new OffscreenCanvas(pixelWidth, pixelHeight);
+      }
+      if (!this.#surface) return undefined;
+      this.#ctx = (this.#surface.getContext('2d') as
+        | CanvasRenderingContext2D
+        | OffscreenCanvasRenderingContext2D
+        | null) ?? undefined;
+      if (!this.#ctx) {
+        this.#surface = undefined;
+        return undefined;
+      }
+    }
+    if (this.#surface.width !== pixelWidth || this.#surface.height !== pixelHeight) {
+      this.#surface.width = pixelWidth;
+      this.#surface.height = pixelHeight;
+    }
+    return this.#ctx;
+  }
+
+  draw(
+    ctx: CanvasRenderingContext2D,
+    camera: CanvasCamera,
+    scene: CanvasScene,
+    viewport: { readonly width: number; readonly height: number },
+    options: BitmapCacheDrawOptions,
+  ): BitmapCacheDrawMode {
+    const w = viewport.width;
+    const h = viewport.height;
+    if (
+      !options.interactive ||
+      scene.nodes.length < BITMAP_CACHE_NODE_THRESHOLD ||
+      !(w > 0 && h > 0 && camera.k > 0)
+    ) {
+      drawGraphScene(ctx, camera, scene, viewport);
+      return 'direct';
+    }
+
+    const hasEdgeLabels = scene.edgeLabels.length > 0;
+    if (
+      this.#valid &&
+      this.#surface &&
+      this.#scene === scene &&
+      this.#layoutRevision === options.layoutRevision &&
+      this.#showNodeLabels === scene.showNodeLabels &&
+      this.#hasEdgeLabels === hasEdgeLabels &&
+      this.#viewW === w &&
+      this.#viewH === h &&
+      this.#scaleX === options.scaleX &&
+      this.#scaleY === options.scaleY &&
+      this.#camera.k > 0
+    ) {
+      const ratio = camera.k / this.#camera.k;
+      if (ratio >= BITMAP_CACHE_MIN_ZOOM_RATIO && ratio <= BITMAP_CACHE_MAX_ZOOM_RATIO) {
+        const dx = camera.x - (this.#camera.x + this.#padX) * ratio;
+        const dy = camera.y - (this.#camera.y + this.#padY) * ratio;
+        const dw = (w + this.#padX * 2) * ratio;
+        const dh = (h + this.#padY * 2) * ratio;
+        if (dx <= 0.5 && dy <= 0.5 && dx + dw >= w - 0.5 && dy + dh >= h - 0.5) {
+          ctx.drawImage(this.#surface, dx, dy, dw, dh);
+          this.#lastBlitDriftFree =
+            ratio === 1 && Math.abs(dx + this.#padX) < 0.01 && Math.abs(dy + this.#padY) < 0.01;
+          return 'cached-blit';
+        }
+      }
+    }
+
+    let padX = Math.round(w * BITMAP_CACHE_OVERSCAN_RATIO);
+    let padY = Math.round(h * BITMAP_CACHE_OVERSCAN_RATIO);
+    const desiredScale = Math.max(options.scaleX, options.scaleY, 1);
+    let bufCssW = w + padX * 2;
+    let bufCssH = h + padY * 2;
+    let bufAlloc = resolveBoundedCanvasAllocation({
+      cssWidth: bufCssW,
+      cssHeight: bufCssH,
+      desiredScale,
+      maxDimension: BITMAP_CACHE_MAX_DIMENSION,
+      maxPixels: BITMAP_CACHE_MAX_PIXELS,
+    });
+    // Drop overscan if it would force downscaling below the main canvas's crisp pixel density.
+    if (bufAlloc.scaleX + 0.01 < options.scaleX || bufAlloc.scaleY + 0.01 < options.scaleY) {
+      padX = 0;
+      padY = 0;
+      bufCssW = w;
+      bufCssH = h;
+      bufAlloc = resolveBoundedCanvasAllocation({
+        cssWidth: bufCssW,
+        cssHeight: bufCssH,
+        desiredScale,
+        maxDimension: BITMAP_CACHE_MAX_DIMENSION,
+        maxPixels: BITMAP_CACHE_MAX_PIXELS,
+      });
+    }
+
+    const bufCtx = this.#ensureContext(bufAlloc.pixelWidth, bufAlloc.pixelHeight, options.createSurface);
+    if (!bufCtx || !this.#surface) {
+      drawGraphScene(ctx, camera, scene, viewport);
+      return 'direct';
+    }
+
+    bufCtx.setTransform(bufAlloc.scaleX, 0, 0, bufAlloc.scaleY, 0, 0);
+    bufCtx.clearRect(0, 0, bufCssW, bufCssH);
+    drawGraphScene(
+      bufCtx as CanvasRenderingContext2D,
+      { k: camera.k, x: camera.x + padX, y: camera.y + padY },
+      scene,
+      { width: bufCssW, height: bufCssH },
+    );
+    ctx.drawImage(this.#surface, -padX, -padY, bufCssW, bufCssH);
+
+    this.#valid = true;
+    this.#scene = scene;
+    this.#layoutRevision = options.layoutRevision;
+    this.#showNodeLabels = scene.showNodeLabels;
+    this.#hasEdgeLabels = hasEdgeLabels;
+    this.#camera = { k: camera.k, x: camera.x, y: camera.y };
+    this.#viewW = w;
+    this.#viewH = h;
+    this.#padX = padX;
+    this.#padY = padY;
+    this.#scaleX = options.scaleX;
+    this.#scaleY = options.scaleY;
+    this.#lastBlitDriftFree = true;
+    return 'cached-build';
+  }
 }

@@ -43,10 +43,10 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
 - **Form controls & inputs** — 47 tags in `components/forms/`
 - **Data display, dashboards & flow canvas** — 45 tags in `components/data/`
-- **Layout, navigation & structure** — 42 tags in `components/layout/`
-- **Overlays, status & feedback** — 25 tags in `components/overlays/`
+- **Layout, navigation & structure** — 43 tags in `components/layout/`
+- **Overlays, status & feedback** — 26 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
-- **Media, files & maps** — 26 tags in `components/media/`
+- **Media, files & maps** — 27 tags in `components/media/`
 - **Charts** — 14 tags in `components/charts/`
 - **Document & file viewers** — 26 tags in `components/viewers/`
 - **Conversation & chat UI** — 35 tags in `components/conversation/`
@@ -195,7 +195,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 344
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 347
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -37100,6 +37100,130 @@ Links follow document order and expose `aria-current="location"` as the visible 
 
 **CSS parts:** `base` styles the navigation landmark and `link` styles each native fragment link.
 
+## `lr-masonry`
+
+Responsive variable-height masonry/waterfall layout container. Slotted children in the default slot
+are arranged into balanced (shortest-column-first) or sequential (round-robin) columns using a
+coalesced single-frame read-then-write pass that avoids layout thrashing.
+
+**Properties:**
+
+- `columns: number | 'auto' = 'auto'` (reflected) — fixed column count (`1` to `12`), or `'auto'`
+  to derive the column count from the container's allocated inline size and `minColumnWidth`. Blank
+  or unsupported values resolve to `'auto'`, and out-of-range numbers clamp into `1..12`
+- `minColumnWidth: number = 240` (attribute `min-column-width`) — minimum column width in CSS
+  pixels used when `columns` is `'auto'`. A blank attribute restores `240`
+- `gap: string = 'var(--lr-space-m)'` — CSS length or custom-property expression for spacing
+  between columns and rows. Removing the attribute restores `'var(--lr-space-m)'`
+- `packing: 'balanced' | 'sequential' = 'balanced'` (reflected) — `'balanced'` places each visible
+  item into the shortest column (ties break toward the inline-start column); `'sequential'` assigns
+  items round-robin (`index % columns`) in DOM order
+- `label: string = ''` — optional accessible landmark name for `[part="base"]`. When a non-empty
+  name is resolved, `[part="base"]` exposes `role="region"`; when omitted, `[part="base"]` remains
+  a generic container
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name taking
+  precedence over `label`; an explicitly empty host `aria-label` leaves the container unnamed
+
+**Methods:**
+
+- `relayout(): void` — forces immediate synchronous layout recomputation after dynamic content or
+  style changes
+
+**Events:**
+
+- `lr-layout` — `detail: { columns: number; itemCount: number; height: number }`, fired when the
+  computed column count, visible item count, or total layout height changes
+
+**Slots:** default — variable-height items laid out in masonry columns. Hidden items (`[hidden]` or
+`display: none`) are excluded from placement and restored if later shown.
+
+**CSS parts:** `base` — the masonry layout container wrapping the default slot. A host
+`aria-describedby` is projected onto `base`.
+
+**Themeable custom properties:**
+
+- `--lr-masonry-gap` (default `var(--lr-space-m)`) — overrides the `gap` property on both axes
+- `--lr-masonry-column-gap` (default `var(--lr-masonry-gap, var(--lr-space-m))`) — overrides the
+  horizontal gap between columns
+- `--lr-masonry-row-gap` (default `var(--lr-masonry-gap, var(--lr-space-m))`) — overrides the
+  vertical gap between stacked items within a column
+- `--lr-masonry-min-column-width` (default `var(--lr-size-15rem)`) — overrides `minColumnWidth`
+  when `columns` is `'auto'`, resolving `rem`/`em` units live
+- `--lr-masonry-transition-duration` (default `var(--lr-duration-base)`) — transform transition
+  duration for reflows under `prefers-reduced-motion: no-preference`. Initial mount snaps without
+  transition to avoid a fly-in flash, and reduced motion (OS preference or `data-lr-motion="reduce"`)
+  disables reflow transitions
+
+**Behavior notes:**
+
+- **RTL:** Column `0` starts at the logical inline-start edge (physical right under `dir="rtl"`),
+  and columns flow right-to-left. Toggling `dir` on the host or an ancestor reflows automatically.
+- **SSR & progressive enhancement:** Before client measurement completes (including Declarative
+  Shadow DOM output), `[part="base"]` renders slotted items in a responsive CSS Grid fallback with
+  zero overlap, then upgrades to positioned masonry after hydration.
+- **DOM hygiene:** Positioned inline styles are applied via CSSOM (`style.setProperty`) and saved
+  per item; unslotting an item, hiding it, or disconnecting `<lr-masonry>` restores each item's
+  prior inline declarations cleanly.
+
+**Additional API surface:**
+
+- `type MasonryPacking = 'balanced' | 'sequential';`, `type MasonryColumns = number | 'auto';`
+
+`MasonryLayoutInput {
+  readonly containerWidth: number;
+  readonly columns: MasonryColumns;
+  readonly minColumnWidth: number;
+  readonly columnGap: number;
+  readonly rowGap: number;
+  readonly packing: MasonryPacking;
+  readonly itemHeights: readonly number[];
+  readonly rtl: boolean;
+}`
+
+`MasonryItemPlacement {
+  readonly index: number;
+  readonly column: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}`
+
+`MasonryLayoutResult {
+  readonly columns: number;
+  readonly columnWidth: number;
+  readonly height: number;
+  readonly items: readonly MasonryItemPlacement[];
+}`
+
+`LyraMasonryLayoutDetail {
+  readonly columns: number;
+  readonly itemCount: number;
+  readonly height: number;
+}`
+
+**Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-masonry.js`):**
+
+- `computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutResult`
+- `normalizeMasonryColumns(value: unknown): MasonryColumns`
+- `normalizeMasonryPacking(value: unknown): MasonryPacking`
+- `resolveMasonryColumnCount(containerWidth: number, columns: MasonryColumns, minColumnWidth: number, columnGap: number): number`
+- `resolveMasonryColumnWidth(containerWidth: number, columnCount: number, columnGap: number): number`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-masonry.js';
+</script>
+
+<lr-masonry min-column-width="240" label="Featured cards">
+  <lr-card>Short note</lr-card>
+  <lr-card>A taller card with more details and commentary.</lr-card>
+  <lr-card>Medium summary</lr-card>
+</lr-masonry>
+```
+
+---
+
 # Overlays, status & feedback (`components/overlays/`)
 
 ## The shared overlay lifecycle
@@ -41214,6 +41338,134 @@ on initial mount.
   <lr-button size="s" variant="neutral" appearance="outlined">Archive</lr-button>
   <lr-button size="s" variant="danger" appearance="filled">Delete</lr-button>
 </lr-action-bar>
+```
+
+## `lr-sheet`
+
+Interactive multi-detent sheet overlay anchored to any logical viewport edge (`bottom`, `top`,
+`start`, or `end`) with pointer/touch drag physics, velocity-aware detent snapping, optional
+drag-to-dismiss, and modal or non-modal (modeless) presentation.
+
+Built on a native `<dialog>` top-layer element (`showModal()` when `modal` is `true`; `show()`
+when `modal` is `false` so underlying maps, canvases, or dashboards remain interactive) coordinated
+with Lyra's shared overlay stack for Escape ordering, focus trapping, focus return, and document
+scroll locking.
+
+### Attributes & properties
+
+- `open: boolean = false` (attribute `open`, reflected) — whether the sheet is open. Assigning after
+  initial render runs the cancelable `lr-show` / `lr-hide` lifecycle; initial markup `<lr-sheet open>`
+  opens silently.
+- `placement: LyraSheetPlacement = 'bottom'` (`'bottom' | 'top' | 'start' | 'end'`, attribute
+  `placement`, reflected) — viewport edge to anchor to. Logical `start` and `end` mirror
+  automatically under RTL.
+- `detents: readonly number[] = [0.5, 0.9]` (attribute `detents`, comma-separated e.g.
+  `detents="0.35,0.65,0.92"`) — ascending snap-point fractions clamped to `[0.05, 1]`, deduplicated
+  and sorted ascending (capped at 16 stops).
+- `activeDetent: number = 0` (attribute `active-detent`, reflected) — active 0-based index into
+  `detents`. Blank attributes preserve `0`; out-of-range indices clamp to `[0, detents.length - 1]`.
+- `modal: boolean = true` (attribute `modal`, reflected; set `modal="false"` to opt out) — when
+  `true`, opens via `showModal()` with a backdrop scrim, focus trap, and document scroll lock; when
+  `false`, opens via `show()` without a scrim or scroll lock so background content stays clickable.
+- `dismissible: boolean = true` (attribute `dismissible`, reflected; set `dismissible="false"` to
+  disable built-in dismissal) — controls whether the close button, backdrop click, Escape key, and
+  dragging below the lowest detent can request dismissal. Programmatic `hide()` always works.
+- `label: string = ''` (attribute `label`) — visible header title when the `label` slot is empty.
+- `withoutHeader: boolean = false` (attribute `without-header`, reflected) — suppresses the header
+  row completely.
+- `showHandle: boolean = true` (attribute `show-handle`, reflected; set `show-handle="false"` to
+  hide) — displays the draggable, keyboard-accessible detent handle (`role="slider"`).
+
+### Methods
+
+- `show(detentIndex?: number): Promise<void>` — opens the sheet (optionally snapping to
+  `detentIndex`), resolving after `lr-after-show`.
+- `hide(): Promise<void>` — closes the sheet unless vetoed by `lr-hide`, resolving after
+  `lr-after-hide`.
+- `snapTo(detentIndex: number): void` — snaps to the clamped `detentIndex`, emitting `lr-snap-change`
+  and announcing the new size when the active detent changes.
+
+### Slots
+
+- default — scrollable sheet body content.
+- `label` — rich header title content (wins over the `label` property).
+- `header-actions` — extra controls rendered in the header row before the close button.
+- `footer` — footer action row (hidden automatically when empty).
+
+### Events
+
+- `lr-show` — cancelable event fired before opening (`preventDefault()` keeps the sheet closed).
+- `lr-after-show` — fired after the open transition completes.
+- `lr-hide` — cancelable event fired before closing (`preventDefault()` keeps the sheet open), except when an open sheet is removed from the document, where it is non-cancelable.
+- `lr-after-hide` — fired after the close transition completes.
+- `lr-request-close` — cancelable event fired by built-in dismissal affordances with detail
+  `{ source: 'close-button' | 'keyboard' | 'overlay' | 'drag' }`.
+- `lr-snap-change` — fired when the active detent changes via drag, keyboard navigation, or
+  `snapTo()` with detail `{ index: number; detent: number }`.
+
+### CSS parts
+
+`base`, `backdrop`, `panel`, `handle`, `handle-bar`, `header`, `title`, `header-actions`,
+`close-button`, `body`, `footer`.
+
+### CSS custom properties
+
+`--lr-overlay-surface`, `--lr-overlay-border`, `--lr-sheet-bg`, `--lr-sheet-color`,
+`--lr-sheet-border-color`, `--lr-sheet-radius`,
+`--lr-sheet-shadow`, `--lr-sheet-overlay-color`, `--lr-sheet-backdrop-filter`,
+`--lr-sheet-spacing`, `--lr-sheet-spacing-block`, `--lr-sheet-duration`,
+`--lr-sheet-backdrop-duration`, `--lr-sheet-handle-color`, `--lr-sheet-handle-hover-bg`,
+`--lr-sheet-handle-active-bg`, `--lr-sheet-handle-width`, `--lr-sheet-handle-height`,
+`--lr-sheet-close-color`, `--lr-sheet-close-hover-color`, `--lr-sheet-close-hover-bg`,
+`--lr-sheet-close-active-bg`.
+
+### Usage
+
+**TypeScript contracts:**
+
+`type LyraSheetPlacement = 'bottom' | 'top' | 'start' | 'end';`
+
+`type LyraSheetCloseSource = 'close-button' | 'keyboard' | 'overlay' | 'drag';`
+
+`LyraSheetRequestCloseDetail {
+  readonly source: LyraSheetCloseSource;
+}`
+
+`LyraSheetSnapChangeDetail {
+  readonly index: number;
+  readonly detent: number;
+}`
+
+`LyraSheetEventMap {
+  'lr-show': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-hide': CustomEvent<null>;
+  'lr-after-hide': CustomEvent<null>;
+  'lr-request-close': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
+}`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-sheet.js';
+
+  const sheet = document.querySelector('lr-sheet');
+  sheet.addEventListener('lr-snap-change', (event) => {
+    console.log('Snapped to detent', event.detail.index, event.detail.detent);
+  });
+</script>
+
+<lr-sheet
+  label="Filters"
+  placement="bottom"
+  detents="0.35,0.65,0.92"
+  active-detent="0"
+>
+  <p>Adjust filters or drag the handle to expand.</p>
+  <div slot="footer">
+    <button type="button">Apply</button>
+  </div>
+</lr-sheet>
 ```
 
 # Utilities, formatting & observers (`components/utility/`)
@@ -50673,8 +50925,12 @@ loading transitions use the corresponding polite light-DOM sink; initial mount r
 
 ## `lr-image-viewer`
 
-A full pan/zoom raster-image viewer with labeled region highlights and opt-in region annotation, the
-landing surface for `region`-anchored citations. Distinct from `<lr-svg-viewer>` (rendered SVG
+A full pan/zoom raster-image viewer with labeled region highlights, opt-in region annotation, and
+built-in lazy decoding for single- and multi-page `.tiff`/`.tif` images (supporting baseline
+uncompressed, PackBits, LZW, and Deflate compression, grayscale/bilevel/RGB/RGBA/palette/CMYK,
+strips and tiles, and little-/big-endian IFDs under 25 MiB / 200-page / 32-megapixel ceilings),
+the landing surface for `region`-anchored citations. Standard web formats (PNG, JPEG, WebP, GIF,
+AVIF, BMP) never load the TIFF decoder. Distinct from `<lr-svg-viewer>` (rendered SVG
 documents) and `<lr-image-comparer>` (before/after slotted surfaces). Adopts `DocumentAnchorTarget`
 with `anchorKinds: ['region']` only — no text selection is bound.
 
@@ -50768,7 +51024,9 @@ keyboard change), `lr-panorama-hotspot-select` (`detail: { hotspot, id, index }`
 `lr-text-select` is not part of this raster viewer's event contract because it binds no selectable
 text.
 
-**CSS parts:** `base`, `toolbar`, `fit-control`, `rotate-button`, `annotate-toggle`, `frame` (the
+**CSS parts:** `base`, `toolbar`, `fit-control`, `rotate-button`, `annotate-toggle`,
+`previous-page`, `page-count`, `next-page` (the multi-page TIFF navigation controls, rendered only
+when a decoded TIFF has more than one page; chevrons mirror under RTL), `frame` (the
 embedded `lr-pan-zoom`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `rotation-frame` (the axis-swapped 90°/270° layout footprint), `image-wrapper`, `image`,
 `highlight-layer`, `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
@@ -53065,6 +53323,142 @@ Types: `LyraAudioWaveformPreload`, `LyraAudioWaveformErrorSource`, `LyraAudioWav
     readonly end: number;
   }`
 
+## `lr-barcode`
+
+Zero-dependency pure-SVG 1D barcode generator (companion to `lr-qr-code`). Encodes `value`
+synchronously into crisp SVG `<rect>` bars across seven standard symbologies and renders
+identically in browser DOM and SSR Declarative Shadow DOM.
+
+Invalid inputs fail closed with a localized `[part="error"]` state and emit `lr-error` rather than
+drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
+
+**Properties:**
+
+- `value: string = ''` (attribute `value`) — data payload to encode. Finite numbers stringify;
+  `null`, removed attributes, and other non-strings normalize to `''`.
+- `format: BarcodeFormat = 'code128'` (attribute `format`, reflected) — symbology used to encode
+  `value`:
+  - `'code128'` (default): printable ASCII (`0x20`–`0x7E`, up to 256 characters) with automatic
+    Code B/C switching, standard start code, Modulo-103 checksum, and stop pattern.
+  - `'ean13'`: 12 or 13 digits; computes or validates the GS1 Modulo-10 check digit with L/G/R
+    parity encoding and guard bars.
+  - `'ean8'`: 7 or 8 digits; computes or validates the GS1 Modulo-10 check digit with guard bars.
+  - `'upca'`: 11 or 12 digits; computes or validates the GS1 Modulo-10 check digit with guard bars.
+  - `'code39'`: uppercase `A`–`Z`, `0`–`9`, and `-. $/+%` (up to 256 characters) with `*` start/stop
+    and optional Modulo-43 `check-digit`.
+  - `'itf14'`: 13 or 14 digits; Interleaved 2 of 5 with GS1 Modulo-10 check digit and optional
+    `bearer-bars`.
+  - `'codabar'`: `0`–`9` and `-$:/.+` (up to 256 characters), with optional explicit `A`–`D`
+    start/stop delimiters (defaults to `A`...`A` when omitted).
+  Invalid format values normalize to `'code128'`.
+- `label: string = ''` (attribute `label`) — accessible-name fallback when host `aria-label` is
+  absent; falls back to the canonical encoded value (or uppercase format name for whitespace-only
+  Code 128 payloads). Caller-supplied data, not routed through `localize()`.
+- `displayValue: boolean = true` (attribute `display-value`, reflected) — displays the canonical
+  human-readable encoded value below the bars. Pass `display-value="false"` in markup or
+  `.displayValue=${false}` to hide it.
+- `width: number = 2` (attribute `width`) — single narrow module width in SVG user units (px),
+  clamped to `1`–`20`. Blank attributes keep the default `2`.
+- `height: number = 80` (attribute `height`) — standard bar height in SVG user units (px), clamped
+  to `16`–`600`. Blank attributes keep the default `80`.
+- `margin: number = 10` (attribute `margin`) — horizontal quiet zone on each side in module units,
+  clamped to `0`–`50`. Blank attributes keep the default `10`.
+- `checkDigit: boolean = false` (attribute `check-digit`, reflected) — appends a Modulo-43 check
+  character when `format="code39"`.
+- `bearerBars: boolean = false` (attribute `bearer-bars`, reflected) — draws protective bearer bars
+  around the quiet zone when `format="itf14"`.
+- `decorative: boolean = false` (attribute `decorative`, reflected) — hides the SVG from assistive
+  technology (`aria-hidden="true"`). An explicit empty host `aria-label=""` has the same effect.
+- `fill: string = ''` (attribute `fill`) — explicit bar and text color override taking precedence
+  over `--lr-barcode-fill` outside forced-colors mode.
+- `background: string = ''` (attribute `background`) — explicit SVG background color override
+  taking precedence over `--lr-barcode-bg` outside forced-colors mode.
+
+`type BarcodeFormat = 'code128' | 'ean13' | 'ean8' | 'upca' | 'code39' | 'itf14' | 'codabar'`
+
+`type BarcodeErrorReason = 'empty' | 'invalid-characters' | 'invalid-length' | 'invalid-checksum'`
+
+`LyraBarcodeErrorEventDetail {
+  readonly reason: BarcodeErrorReason;
+  readonly value: string;
+  readonly format: BarcodeFormat;
+}`
+
+`LyraBarcodeEventMap {
+  'lr-error': CustomEvent<LyraBarcodeErrorEventDetail>;
+}`
+
+`BarcodeBarRun {
+  readonly x: number;
+  readonly width: number;
+  readonly guard?: boolean;
+}`
+
+`BarcodeEncodeOptions {
+  readonly checkDigit?: boolean | undefined;
+}`
+
+`BarcodeEncodeSuccess {
+  readonly ok: true;
+  readonly format: BarcodeFormat;
+  readonly widths: readonly number[];
+  readonly bars: readonly BarcodeBarRun[];
+  readonly totalModules: number;
+  readonly normalizedText: string;
+}`
+
+`BarcodeEncodeError {
+  readonly ok: false;
+  readonly format: BarcodeFormat;
+  readonly reason: BarcodeErrorReason;
+}`
+
+**Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode.js`):**
+
+- `encodeBarcode(value: string, format?: BarcodeFormat, options?: BarcodeEncodeOptions): BarcodeEncodeResult`
+- `computeGs1CheckDigit(dataDigits: string): number`
+- `computeCode39CheckChar(value: string): string`
+- `BARCODE_FORMATS`, `MAX_BARCODE_VALUE_LENGTH`
+
+**Events:**
+
+- `lr-error` (`CustomEvent<LyraBarcodeErrorEventDetail>`) — bubbles and composes (non-cancelable)
+  whenever a non-empty `value` fails validation for the active `format`. Not emitted for an empty
+  value (`[part="empty"]`).
+
+**Slots:** none.
+
+**CSS parts:** `base`, `svg`, `bars`, `text`, `error`, `empty`.
+
+**CSS custom properties:** `--lr-barcode-fill` (default `var(--lr-color-text)`),
+`--lr-barcode-bg` (default `transparent`).
+
+**Optional peer deps:** none.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-barcode.js';
+</script>
+
+<lr-barcode format="ean13" value="4006381333931" label="Product EAN-13"></lr-barcode>
+<lr-barcode format="code128" value="INV-2026-0042"></lr-barcode>
+<lr-barcode format="itf14" value="00012345600012" bearer-bars></lr-barcode>
+```
+
+**Known gotchas:**
+
+- **Physical LTR orientation under RTL:** Barcodes are optical left-to-right symbols, so
+  `[part="svg"]` and `[part="text"]` pin `direction: ltr` even inside a `dir="rtl"` document while
+  localized `[part="empty"]` and `[part="error"]` text inherit RTL alignment.
+- **Forced colors:** Under `@media (forced-colors: active)`, bars and text always paint
+  `CanvasText` on `Canvas`, overriding custom `fill`/`background` values to preserve scannable
+  contrast.
+- **Error announcements:** `[part="error"]` is ordinary visible text, not a shadow live region.
+  Post-mount transitions into an error state announce through the shared light-DOM
+  `[data-lr-live-region="assertive"]` sink while initial mount remains silent.
+- **Responsive scaling:** The SVG uses `max-inline-size: 100%; block-size: auto` with an exact
+  `viewBox`, so wide barcodes scale smoothly inside narrow (320px) containers without overflowing.
+
 # Charts (`components/charts/`)
 
 ## Synchronized categorical charts
@@ -53528,6 +53922,8 @@ canvas capability becomes available.
   displaces the caller's options.
 - `withDataTable: boolean = false` (attribute `with-data-table`) — makes the always-available
   accessible data table visible rather than screen-reader-only.
+  While the table is hidden, a series with more than 64 rows gives it an evenly spread sample of 64;
+  a visible table shows them all.
 - `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
   localized disclosure button (`part="data-table-toggle"`) above the data table so a *sighted*
   reader can reveal the numbers on demand. `withDataTable` alone is all-or-nothing, which left
@@ -54563,6 +54959,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `withDataTable: boolean = false` (attribute `with-data-table`) — makes the generated accessible
   table visible rather than screen-reader-only. Same meaning as `lr-chart`'s property of the same
   name.
+  While it is hidden and a sampled chart holds more than 2,000 values, the table or data list carries
+  an evenly spread sample of 64 rows; a visible table shows every sampled row.
 - `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
   localized disclosure button (`part="data-table-toggle"`, with `aria-expanded` and
   `aria-controls`) above the table, so a *sighted* reader can reveal the numbers on demand;
@@ -56961,6 +57359,17 @@ Escape leaves inline content in place. The body becomes a separately named tab s
 - `workerSrc: string = ''` (attribute `worker-src`) — PDF.js worker URL forwarded to the PDF
   renderer. Supply the worker URL emitted by your bundler. A nonempty shell value takes
   precedence over `payload.file.workerSrc`.
+- `fit?: LyraPdfViewerFit` (reflected; `'none' | 'width' | 'page'`) — page fitting mode forwarded
+  to fit-capable renderers such as `<lr-pdf-viewer>`. When set, takes precedence over
+  `payload.file.fit`; when unset, `payload.file.fit` or the renderer's own default applies.
+  Unsupported values normalize to unset.
+- `toolbar?: LyraPdfViewerToolbar` (reflected; `'standard' | 'compact'`) — toolbar layout forwarded
+  to `<lr-pdf-viewer>`. When set, takes precedence over `payload.file.toolbar`; when unset,
+  `payload.file.toolbar` or the renderer's own default applies. Unsupported values normalize to
+  unset.
+- `fill: boolean = false` (reflected) — fills a definite-height container when `inline` is set and
+  forwards fill layout to fill-capable renderers such as `<lr-pdf-viewer>`. When `true`, takes
+  precedence over `payload.file.fill`; when `false`, `payload.file.fill` applies if set.
 - `payload` (property only) — accepts `LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined` and reads
   back as `LyraDocumentRendererPayload | undefined`.
   Assignment immediately clones, validates, bounds, and freezes the payload. While set,
@@ -57070,9 +57479,11 @@ for the native download action's hover and pressed backgrounds.
 
 **Renderer registry exports:**
 
-- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, anchor?, highlights?, alt? }`
+- `LyraDocumentFile` — readonly file data `{ name, mimeType, src, data?, workerSrc?, fit?, toolbar?, fill?, anchor?, highlights?, alt? }`
   passed to renderer matching and wrapped by discriminated payloads. Adapter and legacy-render
-  boundaries snapshot it; highlights use the shared trimmed, nonempty, first-wins identity projection.
+  boundaries snapshot it; `fit` (`'none' | 'width' | 'page'`), `toolbar` (`'standard' | 'compact'`),
+  and `fill` (`boolean`) are validated at snapshot boundaries and forwarded to `<lr-pdf-viewer>`;
+  highlights use the shared trimmed, nonempty, first-wins identity projection.
   `data` is an immutable Blob when present. For local inputs, callbacks receive the Blob and a
   viewer-owned object URL in the string `src` field when the browser can create one. Use the Blob
   for byte-aware rendering and keep the object URL scoped to the viewer's active source. Custom
@@ -57162,10 +57573,17 @@ import { html } from 'lit';
 function previewPdf(file: File) {
   const payload = {
     kind: 'document',
-    file: { name: file.name, mimeType: 'application/pdf', data: file },
+    file: {
+      name: file.name,
+      mimeType: 'application/pdf',
+      data: file,
+      fit: 'width',
+      toolbar: 'compact',
+      fill: true,
+    },
   } satisfies LyraDocumentRendererPayloadInput;
 
-  return html`<lr-document-viewer inline .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
+  return html`<lr-document-viewer inline fill .payload=${payload} .workerSrc=${workerUrl}></lr-document-viewer>`;
 }
 ```
 
@@ -57368,7 +57786,9 @@ requires `connect-src blob:`.
 
 Action backgrounds accept `--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and `--lr-email-viewer-action-active-bg`.
 
-Fetches and parses `.eml` messages with the optional `postal-mime` peer. HTML message bodies are
+Fetches and parses `.eml` messages with the optional `postal-mime` peer and Outlook `.msg`
+(OLE2/CFBF) messages with a built-in, zero-dependency, lazy-loaded parser (enforcing hard byte,
+sector, directory, cycle, and attachment ceilings). HTML message bodies are
 sanitized through the existing optional `dompurify` peer before rendering; plain-text messages
 remain available without DOMPurify. Header values, attachment filenames and plain-text bodies use
 `dir="auto"`, so caller text keeps its own direction under an RTL host. Attachments are listed as filename and size only (the parsed
@@ -57465,17 +57885,19 @@ of `[part="body"]`; also settable via the `max-height` property, which writes th
 actions (attachment buttons and quote toggles).
 
 **Granular registration:** `lr-email-viewer.js` registers the element and its document-viewer
-renderer. To let `<lr-document-viewer>` open `.eml` files without loading this element eagerly,
-import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js` once; it
-installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as a stable
-reference to the tag it eventually registers.
+renderer. To let `<lr-document-viewer>` open `.eml` and `.msg` files without loading this element
+eagerly, import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js`
+once; it installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as
+a stable reference to the tag it eventually registers.
 
-**Optional peer dependencies:** install `postal-mime` and `dompurify` with
-`pnpm add postal-mime dompurify`. The component registers `message/rfc822` and falls back to
-matching `.eml` filenames in `<lr-document-viewer>`. Fail-closed behavior is explicit: an absent
+**Optional peer dependencies:** install `postal-mime` (for `.eml`) and `dompurify` (for HTML
+bodies in `.eml` and `.msg`) with `pnpm add postal-mime dompurify`. The component registers
+`message/rfc822` and `application/vnd.ms-outlook`, and falls back to matching `.eml` and `.msg`
+filenames in `<lr-document-viewer>`. `.msg` files are parsed by the built-in lazy OLE2/CFBF parser
+without requiring `postal-mime`. Fail-closed behavior is explicit: an absent
 `postal-mime` renders `[part="error"]` with the localized
-`emailViewerMissingParser` message (nothing is parseable without it), and an HTML-only message
-(no `text/plain` alternative) with `dompurify` absent renders the localized
+`emailViewerMissingParser` message for `.eml` files, and an HTML-only `.eml` or `.msg` message
+(no plain-text alternative) with `dompurify` absent renders the localized
 `documentViewerMissingSanitizer` message rather than silently showing an empty body.
 
 ## `lr-calendar-viewer`
@@ -57573,8 +57995,9 @@ inflated, so a large declared size is listed; a stored, uncompressed entry whose
 differs from its stored bytes is rejected as malformed), then returns the immutable metadata used directly by
 the listing. The list composes `<lr-virtual-list>` for large archives.
 
-**Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
-`max-height`) — a host-level `aria-label` takes precedence over `name` by attribute presence,
+**Properties:** `src: string = ''`, `name: string = ''`, `maxHeight: string = ''` (attribute
+`max-height`), and `maxBytes: number = 26214400` (attribute `max-bytes`, default 25 MiB, effective
+range 1–250 MiB) — a host-level `aria-label` takes precedence over `name` by attribute presence,
 including an explicitly empty value, when naming the `role="region"` listing. `maxHeight` caps the
 scrollable archive body; invalid CSS `max-height` values, declaration breaks, and `url()` are
 ignored. The viewer also exposes the shared text-viewer
@@ -57655,8 +58078,9 @@ through to the generic download fallback described above. That entry also export
 `ARCHIVE_VIEWER_TAG` (`'lr-archive-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MiB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the entry listing.
+Remote resources are capped at `maxBytes` (default 25 MiB, configurable up to 250 MiB via
+`max-bytes`); exceeding it surfaces the localized `documentPreviewResourceTooLarge` message instead
+of the entry listing.
 
 ## `lr-ebook-viewer`
 
@@ -57802,8 +58226,8 @@ localized fidelity notice is always visible because animations, equations, embed
 and several advanced effects are not rendered.
 
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
-ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
-validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+ArrayBuffer up to `maxBytes` (default 25 MiB, configurable up to 250 MiB via `max-bytes`). A
+supplied value takes precedence over `src` and uses the same validation and parsing as a URL source. Clear it with `null` to resume the current URL.
 The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
 to capture the bytes before then. A replacement source supersedes the pending load.
 `<lr-document-viewer>` forwards its local `data` to this viewer.
@@ -57868,6 +58292,7 @@ URL in `detail: { href: string }`. The renderer can discard relative references 
 No mode navigates the containing page. Links respond to click, middle click and Enter.
 
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
+`maxBytes: number = 26214400` (attribute `max-bytes`, default 25 MiB, effective range 1–250 MiB),
 `zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
 `show-notes`, reflected), `name: string = ''`, `label?: string`,
 `page: number = 1` (reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
@@ -57990,8 +58415,10 @@ wants that deferred too can instead import
 same registration lazily and exports `PPTX_VIEWER_TAG` (`'lr-pptx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Before the renderer opens an archive, remote resources are capped at 25 MiB, the archive at 4,000
-ZIP entries, measured ZIP expansion at 256 MiB, and the parsed XML parts at 1,000,000 nodes.
+Before the renderer opens an archive, remote and local resources are capped at `maxBytes` (default
+25 MiB, configurable up to 250 MiB), the archive at 4,000 ZIP entries, measured ZIP expansion at
+256 MiB, and the parsed XML parts at 1,000,000 nodes. The renderer opens with `lazyMedia: true` so
+embedded media under `ppt/media/` decodes on demand as slides render rather than upfront on open.
 Exceeding any of them replaces the presentation with the localized
 `documentPreviewResourceTooLarge` message. The optional peer must expose complete recommended
 ZIP limits within Lyra's safety ceilings; missing, malformed, or more-permissive limits make it
@@ -58208,10 +58635,13 @@ requires `connect-src blob:`.
 
 Set `--lr-dataset-viewer-bg`, `--lr-dataset-viewer-border` and `--lr-dataset-viewer-radius` on the frame. `--lr-dataset-viewer-header-row-bg` sets the column heading background.
 
-Fetches tab-, pipe-, or delimiter-separated text, or reads a host-owned `dataSource`, and renders a
-virtualized, accessible table (a `role="table"` container with a sticky `role="row"` header, composed with `<lr-virtual-list
-item-role="row">` for the body) using the optional `papaparse` peer. The document registry matches
-`.tsv`, `.psv`, and `.dat` filenames.
+Fetches tab-, pipe-, or delimiter-separated text (using the optional `papaparse` peer), Apache
+Parquet datasets (`.parquet` / `application/vnd.apache.parquet`, using a built-in lazy Parquet
+reader that supports uncompressed, Snappy, and gzip pages without requiring `papaparse`), or reads
+a host-owned `dataSource`, and renders a virtualized, accessible table (a `role="table"` container
+with a sticky `role="row"` header, composed with `<lr-virtual-list item-role="row">` for the
+body). The document registry matches `application/vnd.apache.parquet`, `lyra:dataset`, and `.tsv`,
+`.psv`, `.dat`, and `.parquet` filenames.
 
 With the default `scroll-mode="self"`, the capped `body` becomes a named keyboard scroll region
 (named by the localized `datasetViewerLabel`, "Dataset", so it never repeats the region's `name`)
@@ -58379,7 +58809,9 @@ authoritative across that boundary.
 `--lr-dataset-viewer-header-row-bg` (default `var(--lr-color-brand-quiet)`) — background of the
 sticky header row, independent of the highlight outline above.
 
-**Optional peer dependency:** `papaparse`.
+**Optional peer dependency:** `papaparse` (for delimited text formats; `.parquet` uses a built-in
+lazy-loaded reader supporting uncompressed, Snappy, and gzip pages and fails closed with the
+localized error state on unsupported codecs such as ZSTD or on malformed/over-limit files).
 
 Remote resources use `maxBytes`. By default, a quote-aware scan stops before PapaParse at 10,000
 data rows and 1,000 fields in any row; `maxRows` and `maxColumns` configure those limits. The
@@ -58848,9 +59280,10 @@ Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spr
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
 
-Fetches `.xlsx` and `.xls` workbooks with the optional `xlsx` (SheetJS) peer, falling back to a
-built-in `.xlsx` reader on the optional `fflate` and `saxes` peers when SheetJS cannot load, or reads
-a host-owned `dataSource`. Multiple worksheets render through a `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
+Fetches `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and `.xls` workbooks with the optional `xlsx` (SheetJS)
+peer, falling back to a built-in `.xlsx`/`.xlsm` reader on the optional `fflate` and `saxes` peers
+when SheetJS cannot load, or reads a host-owned `dataSource`. Multiple worksheets render through a
+`<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
 
 Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
 its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
@@ -59011,7 +59444,7 @@ top edge of the page scrollport under `scroll-mode="page"`, such as the height o
 top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 
 **Optional peer dependency:** install `xlsx` with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. The official CDN matches the
-`.xlsx` and `.xls` MIME types and filename extensions.
+`.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and `.xls` MIME types and filename extensions.
 
 **Built-in `.xlsx` reader:** where a registry cannot install the SheetJS tarball, install the
 npm-published `fflate` and `saxes` peers instead (`pnpm add fflate saxes`). The viewer uses that
@@ -59052,12 +59485,15 @@ and 1,000 columns; `maxRows` and `maxColumns` configure those limits. Every work
 bounded to 256 sheets and 1,000,000 aggregate cells in those ranges, checked before grid expansion.
 In-memory row limits apply per sheet. Fetched ZIP workbooks additionally enforce `maxRows` across
 row elements encountered by the archive-wide XML admission scan. Archive-entry, expanded-byte,
-aggregate-cell and XML-node budgets also remain in force. Exceeding a ceiling surfaces
-the localized `documentPreviewResourceTooLarge` message instead of the workbook. ZIP input must
-be an Office Open XML workbook: OpenDocument and Numbers packages are refused, and binary
-(`.bin`) parts count against the cell ceiling by size. The fetched-workbook path yields after
-archive admission before SheetJS parsing, and between sheet projections; each parse/projection
-pass remains synchronous.
+aggregate-cell and XML-node budgets also remain in force (raising `maxBytes` or `maxRows` raises the
+archive expansion and XML-node ceilings proportionally while keeping hard bounds). Exceeding a
+ceiling surfaces the localized `documentPreviewResourceTooLarge` message instead of the workbook.
+ZIP input must be an Office Open XML (`.xlsx`, `.xlsm`, `.xlsb`) or OpenDocument Spreadsheet
+(`.ods`) workbook: other OpenDocument and Numbers packages are refused, `.ods` `table-row` and
+`table-cell` counts are bounded alongside XML nodes, and binary (`.bin`) parts count against the
+cell ceiling by size. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+`spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
+SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 
 **Pointer-state tokens:** `--lr-spreadsheet-viewer-cell-action-hover-bg` (default `var(--lr-color-brand-quiet)`), `--lr-spreadsheet-viewer-cell-action-active-bg`.
 
@@ -60630,6 +61066,9 @@ These named interfaces and helper signatures are available to typed integrations
     readonly src: string;
     readonly data?: Blob;
     readonly workerSrc?: string;
+    readonly fit?: LyraPdfViewerFit;
+    readonly toolbar?: LyraPdfViewerToolbar;
+    readonly fill?: boolean;
     readonly anchor?: LyraAnchor | string;
     readonly highlights?: readonly LyraHighlight[];
     readonly alt?: string;
@@ -73484,7 +73923,7 @@ is superseded.
 Spatial rendering and layered layout load only when selected. After changing `view` to a spatial
 view or selecting `layout="layered"`, await `updateComplete` to include that module's loading;
 the existing asynchronous d3 data-readiness contract is unchanged. Node and edge snapshots retain
-the existing 10,000-entry and 50,000-nested-value safety ceilings, so richer records can reach the
+at most 10,000 nodes and 20,000 edges, and 160,000 nested values each, so richer records can reach the
 nested-value ceiling earlier. The visible limit notice reports retained and source counts. Narrow
 or aggregate data before binding when the complete graph exceeds admission.
 

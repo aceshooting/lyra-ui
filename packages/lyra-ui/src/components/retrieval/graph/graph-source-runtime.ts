@@ -1,3 +1,5 @@
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { nativeSearchStyles } from '../../../internal/native-search.styles.js';
 import { graphSourceCountText } from '../../../internal/graph-source-messages.js';
 import { revealWithinScrollParent } from '../../../internal/scroll-region.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';
@@ -47,7 +49,13 @@ export class GraphSourceRuntime {
     private readonly messages: GraphMessages,
     private readonly options: GraphSourceOptions,
     private readonly bridge: GraphSourceBridgeState,
-  ) {}
+  ) {
+    this.#ensureSearchStyles();
+  }
+
+  #ensureSearchStyles(): void {
+    adoptStyles(this.host.renderRoot as ShadowRoot, nativeSearchStyles.cssText);
+  }
 
   #sourceSyncing = false;
   #sourcePageInputs?: readonly unknown[];
@@ -545,6 +553,7 @@ export class GraphSourceRuntime {
 
   adopted(): void {
     this.#sourceFailureInputs = undefined;
+    this.#ensureSearchStyles();
     this.sourceScene.adopted();
     this.#sourcePages.adopted();
     this.host.requestUpdate('sourceState', null);

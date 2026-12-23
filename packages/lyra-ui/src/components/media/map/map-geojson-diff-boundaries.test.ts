@@ -127,3 +127,135 @@ it('requests a full source update when comparing shared route geometry would exh
   expect(buildGeoJsonUpdateDiff(before, after)).to.equal(null);
   expect(buildGeoJsonUpdateDiff(routes(1, 10), routes(1, 20))?.update).to.deep.equal([scoreUpdate('0', 20)]);
 });
+
+it('projects non-numeric array primitives, numeric geometry fields, and top-level numeric geometry values cleanly', () => {
+  const richBefore = { type: 'Point', coordinates: [1, 2], tags: ['a', true, null, undefined], precision: 3 };
+  const richSame = { type: 'Point', coordinates: [1, 2], tags: ['a', true, null, undefined], precision: 3 };
+  const richChangedTags = { type: 'Point', coordinates: [1, 2], tags: ['b', false, null, undefined], precision: 3 };
+  const richChangedPrecision = { type: 'Point', coordinates: [1, 2], tags: ['a', true, null, undefined], precision: 4 };
+  expect(buildGeoJsonUpdateDiff(collection(1, richBefore), collection(2, richSame))).to.deep.equal({
+    update: [scoreUpdate('point', 2)],
+  });
+  expect(buildGeoJsonUpdateDiff(collection(1, richBefore), collection(1, richChangedTags))).to.deep.equal({
+    update: [{ id: 'point', newGeometry: richChangedTags, addOrUpdateProperties: [], removeProperties: [] }],
+  });
+  expect(buildGeoJsonUpdateDiff(collection(1, richBefore), collection(1, richChangedPrecision))).to.deep.equal({
+    update: [{ id: 'point', newGeometry: richChangedPrecision, addOrUpdateProperties: [], removeProperties: [] }],
+  });
+
+  // Non-finite numeric fields inside geometry objects and invalid bbox values reject incremental diffing.
+  const nonFiniteField = collection(1, { type: 'Point', coordinates: [1, 2], precision: Number.NaN });
+  expect(projectGeoJson(nonFiniteField).collection).to.equal(undefined);
+  expect(projectGeoJson(nonFiniteField).diagnostics.map(f => f.id)).to.deep.equal(['point']);
+  expect(buildGeoJsonUpdateDiff(collection(1), nonFiniteField)).to.equal(null);
+
+  const badBbox = collectionOf({ type: 'Feature', id: 'point', properties: { score: 1 }, geometry: pointGeometry(), bbox: [0, 0, Number.NaN, 1] });
+  expect(projectGeoJson(badBbox).collection).to.equal(undefined);
+  expect(projectGeoJson(badBbox).diagnostics.map(f => f.id)).to.deep.equal(['point']);
+
+  // Top-level numeric geometry/bbox values accept finite numbers and reject non-finite numbers.
+  const finiteTop = collection(1, 42);
+  expect(projectGeoJson(finiteTop).collection !== undefined).to.equal(true);
+  expect(buildGeoJsonUpdateDiff(finiteTop, collection(2, 42))).to.deep.equal({ update: [scoreUpdate('point', 2)] });
+  expect(projectGeoJson(collection(1, Number.NaN)).collection).to.equal(undefined);
+  expect(projectGeoJson(collectionOf({ type: 'Feature', id: 'point', properties: { score: 1 }, geometry: pointGeometry(), bbox: Number.POSITIVE_INFINITY })).collection).to.equal(undefined);
+});
+
+it('rejects depth-limit containers, vanishing proxy descriptors, throwing ownKeys, and exact-budget bbox exhaustion', () => {
+  // 101 nested containers reach projectGeoJsonComparableValue at depth 101 (> 100) without an earlier primitive.
+  let deepArrays: unknown = [];
+  for (let depth = 0; depth < 101; depth += 1) deepArrays = [deepArrays];
+  expect(projectGeoJson(collection(1, deepArrays)).collection).to.equal(undefined);
+
+  // Depth-100 containers holding string or numeric leaves fail the inline depth+1 check.
+  let deepStringArray: unknown = ['leaf'];
+  for (let depth = 0; depth < 100; depth += 1) deepStringArray = [deepStringArray];
+  expect(projectGeoJson(collection(1, deepStringArray)).collection).to.equal(undefined);
+
+  let deepNumericObject: unknown = { precision: 7 };
+  for (let depth = 0; depth < 100; depth += 1) deepNumericObject = { nested: deepNumericObject };
+  expect(projectGeoJson(collection(1, deepNumericObject)).collection).to.equal(undefined);
+
+  // Proxy whose ownKeys throws fails plain-object geometry projection cleanly.
+  const unlistableGeometry = new Proxy(pointGeometry(), {
+    ownKeys() { throw new TypeError('keys unavailable'); },
+  });
+  expect(projectGeoJson(collection(1, unlistableGeometry)).collection).to.equal(undefined);
+  expect(projectGeoJson(collection(1, unlistableGeometry)).diagnostics.length).to.equal(1);
+
+  // Proxies whose keys vanish between Object.keys() and getOwnPropertyDescriptor() skip the vanished key cleanly.
+  let geomDescriptorCalls = 0;
+  const vanishingGeometry = new Proxy({ type: 'Point', coordinates: [1, 2], transient: 'gone' }, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'transient') {
+        geomDescriptorCalls += 1;
+        if (geomDescriptorCalls > 1) return undefined;
+      }
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  expect(projectGeoJson(collection(1, vanishingGeometry)).collection !== undefined).to.equal(true);
+  expect(geomDescriptorCalls).to.equal(2);
+
+  let propDescriptorCalls = 0;
+  const vanishingProps = new Proxy({ score: 1, transient: 'gone' }, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'transient') {
+        propDescriptorCalls += 1;
+        if (propDescriptorCalls > 1) return undefined;
+      }
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const propProjection = projectGeoJson(collectionOf({ type: 'Feature', id: 'point', properties: vanishingProps, geometry: pointGeometry() }));
+  expect(propProjection.collection !== undefined).to.equal(true);
+  expect([...propProjection.diagnostics[0]!.properties]).to.deep.equal([['score', 1]]);
+  expect(propDescriptorCalls).to.equal(2);
+
+  // Spending the exact 50,000 projection work budget inside geometry leaves zero work for the absent bbox step.
+  const exactBudgetFeature = (count: number) => collectionOf({
+    type: 'Feature',
+    id: 'point',
+    properties: null,
+    geometry: { type: 'Point', coordinates: Array.from({ length: count }, (_, index) => index) },
+  });
+  expect(projectGeoJson(exactBudgetFeature(24_993)).collection !== undefined).to.equal(true);
+  const exhaustedAtBbox = projectGeoJson(exactBudgetFeature(24_994));
+  expect(exhaustedAtBbox.collection).to.equal(undefined);
+  expect(exhaustedAtBbox.diagnostics.map(f => f.id)).to.deep.equal(['point']);
+});
+
+it('handles shared inner coordinate references, aliased-geometry reuse, and budget exhaustion in nested and object comparisons', () => {
+  // Different outer geometries sharing the exact same coordinates array hit the inner Object.is fast path.
+  const sharedCoords = [[0, 0], [1, 1]];
+  const sharedBefore = collection(1, { type: 'LineString', coordinates: sharedCoords });
+  const sharedAfter = collection(2, { type: 'LineString', coordinates: sharedCoords });
+  expect(buildGeoJsonUpdateDiff(sharedBefore, sharedAfter)).to.deep.equal({
+    update: [scoreUpdate('point', 2)],
+  });
+
+  // Reusing an internally aliased geometry across features preserves aliasing awareness across diffs.
+  const sharedRing = [[0, 0], [1, 0], [1, 1], [0, 0]];
+  const aliasedPolygon = { type: 'Polygon', coordinates: [sharedRing, sharedRing] };
+  const unaliasedPolygon = { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]], [[0, 0], [1, 0], [1, 1], [0, 0]]] };
+  const aliasedTwo = collectionOf(featureOf('a', aliasedPolygon, 1), featureOf('b', aliasedPolygon, 1));
+  const unaliasedTwo = collectionOf(featureOf('a', unaliasedPolygon, 2), featureOf('b', unaliasedPolygon, 2));
+  const aliasDiff = buildGeoJsonUpdateDiff(aliasedTwo, unaliasedTwo);
+  expect(aliasDiff?.update.map(entry => entry.id)).to.deep.equal(['a', 'b']);
+  expect(aliasDiff?.update.every(entry => entry.newGeometry === unaliasedPolygon)).to.equal(true);
+
+  // Exhausting comparison work at nested-container entry falls back to full source replacement.
+  const nestedContainers = (score: number) => {
+    const geometry = { type: 'MultiPoint', coordinates: Array.from({ length: 4_500 }, () => []) };
+    return collectionOf(...Array.from({ length: 12 }, (_, index) => featureOf(String(index), geometry, score)));
+  };
+  expect(buildGeoJsonUpdateDiff(nestedContainers(1), nestedContainers(2))).to.equal(null);
+
+  // Exhausting comparison work while checking plain-object primitive keys falls back to full replacement.
+  const wideObject = (score: number) => {
+    const geometry: Record<string, unknown> = { type: 'Point' };
+    for (let index = 0; index < 4_500; index += 1) geometry[`k${index}`] = index;
+    return collectionOf(...Array.from({ length: 12 }, (_, index) => featureOf(String(index), geometry, score)));
+  };
+  expect(buildGeoJsonUpdateDiff(wideObject(1), wideObject(2))).to.equal(null);
+});

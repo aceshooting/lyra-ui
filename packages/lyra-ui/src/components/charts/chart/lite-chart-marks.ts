@@ -1,5 +1,4 @@
 import type { LyraLiteChartSeries } from './lite-chart-host.js';
-import { timeBandPath } from './lite-chart-time-comparison.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { svg, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -361,10 +360,11 @@ export function renderLines(
       if (Array.isArray(host.timeComparison.bands)) {
         const rawBands = host.timeComparison.bands;
         const limit = Math.min(rawBands.length, recordSample.seriesIndexes.length);
+        const buildBandPath = plot.preparedModule()?.timeBandPath;
         bands = [];
         for (let index = 0; index < limit; index += 1) {
           const band = rawBands[index];
-          if (!band) {
+          if (!band || !buildBandPath) {
             bands.push(nothing);
             continue;
           }
@@ -374,7 +374,7 @@ export function renderLines(
             bands.push(nothing);
             continue;
           }
-          const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
+          const path = buildBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
           if (!path) {
             bands.push(nothing);
             continue;

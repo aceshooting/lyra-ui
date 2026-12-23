@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Xat del tauler',
   liveConversation: 'Conversa',
-  liveCanvas: 'Àrea de visualització de dades',
+  liveCanvas: 'Tauler en directe',
   liveCanvasEmpty: 'Fes una pregunta i el tauler apareixerà aquí.',
   liveCanvasToolsEmpty: 'Executa una eina i el resultat apareixerà aquí.',
   liveComposerPlaceholder: 'Demana un tauler…',

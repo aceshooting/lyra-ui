@@ -26,9 +26,10 @@ Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spr
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
 
-Fetches `.xlsx` and `.xls` workbooks with the optional `xlsx` (SheetJS) peer, falling back to a
-built-in `.xlsx` reader on the optional `fflate` and `saxes` peers when SheetJS cannot load, or reads
-a host-owned `dataSource`. Multiple worksheets render through a `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
+Fetches `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and `.xls` workbooks with the optional `xlsx` (SheetJS)
+peer, falling back to a built-in `.xlsx`/`.xlsm` reader on the optional `fflate` and `saxes` peers
+when SheetJS cannot load, or reads a host-owned `dataSource`. Multiple worksheets render through a
+`<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
 
 Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
 its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
@@ -189,7 +190,7 @@ top edge of the page scrollport under `scroll-mode="page"`, such as the height o
 top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 
 **Optional peer dependency:** install `xlsx` with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. The official CDN matches the
-`.xlsx` and `.xls` MIME types and filename extensions.
+`.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and `.xls` MIME types and filename extensions.
 
 **Built-in `.xlsx` reader:** where a registry cannot install the SheetJS tarball, install the
 npm-published `fflate` and `saxes` peers instead (`pnpm add fflate saxes`). The viewer uses that
@@ -230,11 +231,14 @@ and 1,000 columns; `maxRows` and `maxColumns` configure those limits. Every work
 bounded to 256 sheets and 1,000,000 aggregate cells in those ranges, checked before grid expansion.
 In-memory row limits apply per sheet. Fetched ZIP workbooks additionally enforce `maxRows` across
 row elements encountered by the archive-wide XML admission scan. Archive-entry, expanded-byte,
-aggregate-cell and XML-node budgets also remain in force. Exceeding a ceiling surfaces
-the localized `documentPreviewResourceTooLarge` message instead of the workbook. ZIP input must
-be an Office Open XML workbook: OpenDocument and Numbers packages are refused, and binary
-(`.bin`) parts count against the cell ceiling by size. The fetched-workbook path yields after
-archive admission before SheetJS parsing, and between sheet projections; each parse/projection
-pass remains synchronous.
+aggregate-cell and XML-node budgets also remain in force (raising `maxBytes` or `maxRows` raises the
+archive expansion and XML-node ceilings proportionally while keeping hard bounds). Exceeding a
+ceiling surfaces the localized `documentPreviewResourceTooLarge` message instead of the workbook.
+ZIP input must be an Office Open XML (`.xlsx`, `.xlsm`, `.xlsb`) or OpenDocument Spreadsheet
+(`.ods`) workbook: other OpenDocument and Numbers packages are refused, `.ods` `table-row` and
+`table-cell` counts are bounded alongside XML nodes, and binary (`.bin`) parts count against the
+cell ceiling by size. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+`spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
+SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 
 **Pointer-state tokens:** `--lr-spreadsheet-viewer-cell-action-hover-bg` (default `var(--lr-color-brand-quiet)`), `--lr-spreadsheet-viewer-cell-action-active-bg`.

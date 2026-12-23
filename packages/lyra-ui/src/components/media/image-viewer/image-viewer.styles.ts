@@ -49,24 +49,49 @@ export const styles = css`
   }
   [part="fit-control"],
   [part="rotate-button"],
-  [part="annotate-toggle"] {
+  [part="annotate-toggle"],
+  [part="previous-page"],
+  [part="next-page"] {
     ${iconHitTarget}
     ${outlinedIconActionDefaults('var(--lr-image-viewer-control-hover-bg, var(--lr-color-brand-quiet))')}
     ${iconAction}
     ${interactiveTransition}
     padding: revert;
   }
-  /* Rotate and annotate are glyph-only, so they drop the line box and centre the glyph; the fit
-     select keeps its text line box. */
+  /* Rotate, annotate, and page buttons are glyph-only, so they drop the line box and centre the
+     glyph; the fit select keeps its text line box. */
   [part="rotate-button"],
-  [part="annotate-toggle"] {
+  [part="annotate-toggle"],
+  [part="previous-page"],
+  [part="next-page"] {
     padding: 0;
     ${iconCentring}
   }
   [part="fit-control"]:disabled,
   [part="rotate-button"]:disabled,
-  [part="annotate-toggle"]:disabled {
+  [part="annotate-toggle"]:disabled,
+  [part="previous-page"]:disabled,
+  [part="next-page"]:disabled {
     ${disabledControl}
+  }
+  [part="page-count"] {
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .page-chevron {
+    display: inline-flex;
+    line-height: var(--lr-line-height-none);
+  }
+  .page-chevron-previous {
+    transform: rotate(180deg);
+  }
+  :host(:dir(rtl)) .page-chevron-previous {
+    transform: none;
+  }
+  :host(:dir(rtl)) .page-chevron-next {
+    transform: rotate(180deg);
   }
   [part="fit-control"] {
     appearance: none;
@@ -82,7 +107,9 @@ export const styles = css`
   }
   [part="fit-control"]:where(:not(:disabled)):hover,
   [part="rotate-button"]:where(:not(:disabled)):hover,
-  [part="annotate-toggle"]:where(:not(:disabled)):hover {
+  [part="annotate-toggle"]:where(:not(:disabled)):hover,
+  [part="previous-page"]:where(:not(:disabled)):hover,
+  [part="next-page"]:where(:not(:disabled)):hover {
     ${iconActionHover}
   }
   /* Declared before the [aria-pressed='true'] rule below so the toggle's own 'on' fill wins the
@@ -91,12 +118,16 @@ export const styles = css`
      hover on an already-on toggle is deliberate but losing the press is not. */
   [part="fit-control"]:where(:not(:disabled)):active,
   [part="rotate-button"]:where(:not(:disabled)):active,
-  [part="annotate-toggle"]:where(:not(:disabled)):active {
+  [part="annotate-toggle"]:where(:not(:disabled)):active,
+  [part="previous-page"]:where(:not(:disabled)):active,
+  [part="next-page"]:where(:not(:disabled)):active {
     ${iconActionActive}
   }
   [part="fit-control"]:focus-visible,
   [part="rotate-button"]:focus-visible,
-  [part="annotate-toggle"]:focus-visible {
+  [part="annotate-toggle"]:focus-visible,
+  [part="previous-page"]:focus-visible,
+  [part="next-page"]:focus-visible {
     ${focusRingShorthand}
   }
   .fit-control-chevron {
@@ -345,13 +376,17 @@ export const styles = css`
   @media (forced-colors: active) {
     [part="fit-control"]:hover:not(:disabled, :focus-visible),
     [part="rotate-button"]:hover:not(:disabled, :focus-visible),
-    [part="annotate-toggle"]:hover:not(:disabled, :focus-visible) {
+    [part="annotate-toggle"]:hover:not(:disabled, :focus-visible),
+    [part="previous-page"]:hover:not(:disabled, :focus-visible),
+    [part="next-page"]:hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part="fit-control"]:active:not(:disabled, :focus-visible),
     [part="rotate-button"]:active:not(:disabled, :focus-visible),
-    [part="annotate-toggle"]:active:not(:disabled, :focus-visible) {
+    [part="annotate-toggle"]:active:not(:disabled, :focus-visible),
+    [part="previous-page"]:active:not(:disabled, :focus-visible),
+    [part="next-page"]:active:not(:disabled, :focus-visible) {
       outline-style: double;
       outline-width: var(--lr-border-width-medium);
     }

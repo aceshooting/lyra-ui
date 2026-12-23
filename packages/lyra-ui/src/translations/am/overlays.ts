@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ተመርጧል',
   actionBarClearSelection: 'ምርጫውን አጽዳ',
   actionBarSelectionCleared: 'ምርጫው ተጠርጓል',
+  sheetLabel: 'ፓነል',
+  sheetResizeHandle: 'የፓነሉን መጠን ቀይር',
+  sheetSnapped: 'የፓነሉ መጠን ወደ {size} ተቀይሯል',
 };
 
 registerLyraLocale('am', strings);

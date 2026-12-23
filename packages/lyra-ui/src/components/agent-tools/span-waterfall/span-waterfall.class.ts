@@ -4,7 +4,7 @@ import { collectionSupport, publicCollectionTruncation } from '../../../internal
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -15,7 +15,8 @@ import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../in
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { formatShortDuration } from '../../../internal/duration.js';
+import { durationMessageValue } from '../../../internal/duration.js';
+import { rowWindow } from '../../../internal/row-window.js';
 import { styles } from './span-waterfall.styles.js';
 import { normalizeLyraSpanKind, normalizeLyraSpanStatus, type LyraSpan } from '../trace-tree/span.js';
 import { projectLyraSpans } from '../trace-tree/span-projection.js';
@@ -76,12 +77,30 @@ interface BarGeometry {
   visible: boolean;
 }
 
+const WATERFALL_VIRTUAL_THRESHOLD = 1_000;
+const WATERFALL_DEFAULT_ROW_HEIGHT = 36;
+const WATERFALL_DEFAULT_VIEWPORT = 600;
+const WATERFALL_OVERSCAN = 8;
+const WATERFALL_MS_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 0 });
+const WATERFALL_SEC_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 1 });
+
+interface WaterfallRowRenderContext {
+  readonly firstId: string | undefined;
+  readonly msFormat: Intl.NumberFormat;
+  readonly secFormat: Intl.NumberFormat;
+  readonly zeroMs: string;
+  readonly separator: string;
+  readonly kindLabels: Partial<Record<LyraSpan['kind'], string>>;
+  readonly statusLabels: Partial<Record<LyraSpan['status'], string>>;
+}
+
 interface LegacyBarProjection {
   readonly spans: readonly LyraSpan[];
   readonly view: ViewWindow;
   readonly geometry: readonly BarGeometry[];
   readonly visible: readonly LyraSpan[];
   readonly visibleIndexes: ReadonlyMap<string, number>;
+  readonly rowIndexById: ReadonlyMap<string, number>;
 }
 
 export interface LyraSpanWaterfallEventMap {
@@ -392,6 +411,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   @property() label?: string;
 
   private focusedId: string | null = null;
+  @state() private virtualScrollOffset = 0;
+  private virtualRowSize = WATERFALL_DEFAULT_ROW_HEIGHT;
+  private virtualRowMeasured = false;
+  private virtualViewportSize = WATERFALL_DEFAULT_VIEWPORT;
+  private virtualScroller: HTMLElement | Window | null = null;
+  private virtualRafId = 0;
   /** Maximum array-mode span rows, clamped to 1–5000. The active span retains its place. */
   @property({ converter: blankNumberConverter(500), attribute: 'max-nodes' }) maxNodes = 500;
 
@@ -399,7 +424,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private sortedSource?: readonly LyraSpan[];
   private sortedActiveSpanId: string | null = null;
   private sortedProjection?: readonly LyraSpan[];
-  private sortedCache: LyraSpan[] = [];
+  private sortedCache: readonly LyraSpan[] = [];
   private sortedCacheTruncated = false;
   /** Trace extent measured before the projection cap, so a truncated tail cannot shrink the axis. */
   private sortedCacheExtentEndMs = 0;
@@ -414,6 +439,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.renderRoot?.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.sortedCacheTruncated;
     // Disconnect invalidates the listeners captured by the previous legacy render.
@@ -424,7 +450,14 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     }
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.renderRoot.addEventListener('focus', this.onRenderRootFocus, true);
+  }
+
   override disconnectedCallback(): void {
+    this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
+    this.detachWaterfallScroll();
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
@@ -446,7 +479,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.syncSource(true);
   }
 
-  private sortedSpans(): LyraSpan[] {
+  private sortedSpans(): readonly LyraSpan[] {
     const limit = Math.max(1, Math.min(5000, finiteCount(this.maxNodes, 500)));
     if (this.sortedLimit === limit && this.sortedSource === this.spans && this.sortedActiveSpanId === this.activeSpanId) return this.sortedCache;
     this.sortedLimit = limit;
@@ -457,10 +490,15 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.sortedCacheExtentEndMs = projection.extentEndMs;
     if (this.sortedProjection === projection.spans) return this.sortedCache;
     this.sortedProjection = projection.spans;
-    this.sortedCache = projection.spans
-      .map((s, i) => ({ s, i }))
-      .sort((a, b) => a.s.startMs - b.s.startMs || a.i - b.i)
-      .map((x) => x.s);
+    const source = projection.spans;
+    let ordered = true;
+    for (let index = 1; index < source.length; index += 1) {
+      if (source[index - 1]!.startMs > source[index]!.startMs) {
+        ordered = false;
+        break;
+      }
+    }
+    this.sortedCache = ordered ? source : source.slice().sort((a, b) => a.startMs - b.startMs);
     return this.sortedCache;
   }
 
@@ -502,25 +540,35 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const previous = this.legacyProjection;
     if (previous?.spans === spans && previous.view.start === view.start && previous.view.end === view.end) return previous;
 
+    const length = spans.length;
     const visible: LyraSpan[] = [];
     const visibleIndexes = new Map<string, number>();
-    const geometry = spans.map(span => {
+    const rowIndexById = new Map<string, number>();
+    const geometry = new Array<BarGeometry>(length);
+    for (let index = 0; index < length; index += 1) {
+      const span = spans[index]!;
       const bar = this.barGeometry(span, view);
+      geometry[index] = bar;
+      rowIndexById.set(span.id, index);
       if (bar.visible) {
         visibleIndexes.set(span.id, visible.length);
         visible.push(span);
       }
-      return bar;
-    });
-    this.legacyProjection = { spans, view, geometry, visible, visibleIndexes };
+    }
+    this.legacyProjection = { spans, view, geometry, visible, visibleIndexes, rowIndexById };
     return this.legacyProjection;
   }
 
-  private readonly localizeBound = this.localize.bind(this);
-
-  private formatDuration(ms: number | undefined): string {
+  private formatDuration(ms: number | undefined, ctx?: WaterfallRowRenderContext): string {
     if (ms == null || !Number.isFinite(ms)) return '';
-    return formatShortDuration(this.localizeBound, this.effectiveLocale, ms);
+    const duration = durationMessageValue(ms);
+    const seconds = duration.key === 'durationSeconds';
+    const formatter = ctx
+      ? (seconds ? ctx.secFormat : ctx.msFormat)
+      : getNumberFormat(this.effectiveLocale, seconds ? WATERFALL_SEC_OPTIONS : WATERFALL_MS_OPTIONS);
+    return this.localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, {
+      value: formatter.format(duration.value),
+    });
   }
 
   private projectionLimitText(): string {
@@ -543,6 +591,23 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   }
 
   private focusRow(span: LyraSpan): void {
+    const projection = this.projectLegacyBars();
+    if (projection.spans.length > WATERFALL_VIRTUAL_THRESHOLD) {
+      const rowIndex = projection.rowIndexById.get(span.id);
+      if (rowIndex !== undefined) this.revealWaterfallRow(rowIndex, projection.spans.length);
+      const bar = this.syncTabStop(span.id);
+      if (bar) {
+        bar.focus();
+        return;
+      }
+      const version = this.sourceVersion;
+      void this.updateComplete.then(() => {
+        if (this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.focusedId === span.id) {
+          this.syncTabStop(span.id)?.focus();
+        }
+      });
+      return;
+    }
     this.syncTabStop(span.id)?.focus();
   }
 
@@ -550,6 +615,106 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     if (this.treeSource !== undefined || !this.isConnected) return;
     this.syncTabStop(id);
     this.emit('lr-span-select', { spanId: id });
+  }
+
+  private readonly onBaseClick = (event: MouseEvent): void => {
+    if (
+      !this.isConnected ||
+      this.treeSource !== undefined ||
+      !(event.currentTarget instanceof Element) ||
+      !event.currentTarget.isConnected ||
+      event.currentTarget !== this.renderRoot.querySelector('[part="base"]')
+    ) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const bar = target.closest<HTMLButtonElement>('button[part="bar"]');
+    const id = bar?.dataset['id'];
+    if (id !== undefined) this.selectRow(id);
+  };
+
+  private readonly onRenderRootFocus = (event: Event): void => {
+    if (!this.isConnected || this.treeSource !== undefined) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.isConnected) return;
+    if (target.getAttribute('part') === 'bar' && target.dataset['id'] !== undefined) {
+      this.syncTabStop(target.dataset['id']);
+    }
+  };
+
+  private findWaterfallScroller(): HTMLElement | Window | null {
+    const view = this.ownerDocument.defaultView;
+    if (!view) return null;
+    for (let node: Element | null = this; node instanceof HTMLElement; node = node.parentElement) {
+      const overflowY = view.getComputedStyle(node).overflowY;
+      if (overflowY === 'auto' || overflowY === 'scroll') return node;
+    }
+    return view;
+  }
+
+  private syncWaterfallScroll(): void {
+    const scroller = this.virtualScroller;
+    const count = this.legacyProjection?.spans.length ?? 0;
+    const view = this.ownerDocument.defaultView;
+    if (!scroller || !view || count <= WATERFALL_VIRTUAL_THRESHOLD) return;
+    const isHost = scroller === this;
+    const viewport = isHost
+      ? this.clientHeight || WATERFALL_DEFAULT_VIEWPORT
+      : scroller instanceof HTMLElement
+        ? scroller.clientHeight || WATERFALL_DEFAULT_VIEWPORT
+        : view.innerHeight || WATERFALL_DEFAULT_VIEWPORT;
+    const scrollTop = isHost
+      ? this.scrollTop
+      : scroller instanceof HTMLElement
+        ? Math.max(0, scroller.getBoundingClientRect().top - this.getBoundingClientRect().top)
+        : Math.max(0, -this.getBoundingClientRect().top);
+    this.virtualViewportSize = viewport;
+    const maxOffset = Math.max(0, count * this.virtualRowSize - viewport);
+    const clamped = Math.min(maxOffset, Math.max(0, scrollTop));
+    if (Math.abs(clamped - this.virtualScrollOffset) >= this.virtualRowSize) {
+      this.virtualScrollOffset = clamped;
+    }
+  }
+
+  private readonly onWaterfallScroll = (): void => {
+    if (this.virtualRafId !== 0) return;
+    const view = this.ownerDocument.defaultView;
+    if (!view?.requestAnimationFrame) return;
+    this.virtualRafId = view.requestAnimationFrame(() => {
+      this.virtualRafId = 0;
+      if (this.isConnected && this.treeSource === undefined) this.syncWaterfallScroll();
+    });
+  };
+
+  private attachWaterfallScroll(): void {
+    const scroller = this.findWaterfallScroller();
+    if (scroller === this.virtualScroller) return;
+    this.detachWaterfallScroll();
+    if (!scroller) return;
+    this.virtualScroller = scroller;
+    scroller.addEventListener('scroll', this.onWaterfallScroll, { passive: true });
+  }
+
+  private detachWaterfallScroll(): void {
+    if (this.virtualRafId !== 0) {
+      this.ownerDocument.defaultView?.cancelAnimationFrame(this.virtualRafId);
+      this.virtualRafId = 0;
+    }
+    if (this.virtualScroller) {
+      this.virtualScroller.removeEventListener('scroll', this.onWaterfallScroll);
+      this.virtualScroller = null;
+    }
+  }
+
+  private revealWaterfallRow(index: number, count: number): void {
+    const win = rowWindow({
+      scrollTop: this.virtualScrollOffset,
+      viewport: this.virtualViewportSize,
+      rowSize: this.virtualRowSize,
+      count,
+      overscan: WATERFALL_OVERSCAN,
+    });
+    if (index >= win.start && index < win.endExclusive) return;
+    this.virtualScrollOffset = Math.max(0, index * this.virtualRowSize - Math.floor(this.virtualViewportSize / 2));
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -585,8 +750,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.focusWasInside = captureComposedFocusRepair(this, this) !== null;
-    if (this.treeSource !== undefined) this.syncSource();
-    if (this.treeSource !== undefined) return;
+    if (this.treeSource !== undefined) {
+      this.syncSource();
+      this.detachWaterfallScroll();
+      return;
+    }
     if (changed.has('treeSource')) {
       this.sourceAnnouncement = undefined;
       this.sourceReveal = undefined;
@@ -599,12 +767,18 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       || changed.has('viewEndMs')
       || changed.has('activeSpanId')
     ) {
-      const { visible, visibleIndexes } = this.projectLegacyBars();
+      const { spans, visible, visibleIndexes, rowIndexById } = this.projectLegacyBars();
       if (this.focusedId == null || !visibleIndexes.has(this.focusedId)) {
         this.focusedId = this.activeSpanId && visibleIndexes.has(this.activeSpanId) ? this.activeSpanId : (visible[0]?.id ?? null);
       }
       if (changed.has('activeSpanId') && this.activeSpanId && visibleIndexes.has(this.activeSpanId)) {
         this.focusedId = this.activeSpanId;
+      }
+      if (spans.length <= WATERFALL_VIRTUAL_THRESHOLD) {
+        if (this.virtualScrollOffset !== 0) this.virtualScrollOffset = 0;
+      } else if (changed.has('activeSpanId') && this.activeSpanId) {
+        const activeRowIndex = rowIndexById.get(this.activeSpanId);
+        if (activeRowIndex !== undefined) this.revealWaterfallRow(activeRowIndex, spans.length);
       }
     }
   }
@@ -637,6 +811,22 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const version = this.sourceVersion;
     const owner = this.ownerDocument;
     const current = () => this.isConnected && this.ownerDocument === owner && this.sourceVersion === version && this.treeSource === undefined;
+    const rowCount = this.legacyProjection?.spans.length ?? 0;
+    if (rowCount > WATERFALL_VIRTUAL_THRESHOLD) {
+      this.attachWaterfallScroll();
+      if (!this.virtualRowMeasured) {
+        const firstRow = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
+        if (firstRow && firstRow.offsetHeight > 0) {
+          const resized = this.virtualRowSize !== firstRow.offsetHeight;
+          this.virtualRowSize = firstRow.offsetHeight;
+          this.virtualRowMeasured = true;
+          // The spacers were sized with the default row height; correct the scroll range at once.
+          if (resized) void this.updateComplete.then(() => { this.requestUpdate(); });
+        }
+      }
+    } else if (this.virtualScroller) {
+      this.detachWaterfallScroll();
+    }
     if (changed.has('activeSpanId') && this.activeSpanId) {
       const bar = this.renderedBarById(this.activeSpanId);
       if (bar && !bar.hidden) {
@@ -767,19 +957,40 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     `;
   }
 
+  private buildRowRenderContext(firstId: string | undefined): WaterfallRowRenderContext {
+    const locale = this.effectiveLocale;
+    const msFormat = getNumberFormat(locale, WATERFALL_MS_OPTIONS);
+    return {
+      firstId,
+      msFormat,
+      secFormat: getNumberFormat(locale, WATERFALL_SEC_OPTIONS),
+      zeroMs: this.localize('durationMilliseconds', undefined, { value: msFormat.format(0) }),
+      separator: this.localize('accessibleLabelSeparator'),
+      kindLabels: {},
+      statusLabels: {},
+    };
+  }
+
   private spanAccessibleLabel(
     span: LyraSpan,
     durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs) : '',
+    ctx?: WaterfallRowRenderContext,
   ): string {
+    const kindText = ctx
+      ? (ctx.kindLabels[span.kind] ??= this.localize(KIND_LABEL_KEY[span.kind]))
+      : this.localize(KIND_LABEL_KEY[span.kind]);
+    const statusText = ctx
+      ? (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]))
+      : this.localize(STATUS_LABEL_KEY[span.status]);
+    const startText = this.formatDuration(span.startMs, ctx)
+      || (ctx ? ctx.zeroMs : this.localize('durationMilliseconds', undefined, { value: 0 }));
     return [
       span.name,
-      this.localize(KIND_LABEL_KEY[span.kind]),
-      this.localize(STATUS_LABEL_KEY[span.status]),
-      this.localize('spanStartedAtOffset', undefined, {
-        value: this.formatDuration(span.startMs) || this.localize('durationMilliseconds', undefined, { value: 0 }),
-      }),
+      kindText,
+      statusText,
+      this.localize('spanStartedAtOffset', undefined, { value: startText }),
       durationLabel,
-    ].filter(Boolean).join(this.localize('accessibleLabelSeparator'));
+    ].filter(Boolean).join(ctx ? ctx.separator : this.localize('accessibleLabelSeparator'));
   }
 
   private renderRow(
@@ -787,14 +998,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     { startPct, widthPct, visible }: BarGeometry,
     posInSet: number,
     setSize: number,
-    firstId: string | undefined,
+    ctx: WaterfallRowRenderContext,
   ): TemplateResult {
-    const version = this.sourceVersion;
-    const spans = this.spans;
-    const current = () => this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.spans === spans;
     const isActive = this.activeSpanId === span.id;
-    const tabbable = visible && (this.focusedId === span.id || (this.focusedId == null && firstId === span.id));
-    const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs) : '';
+    const tabbable = visible && (this.focusedId === span.id || (this.focusedId == null && ctx.firstId === span.id));
+    const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs, ctx) : '';
+    const statusText = (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]));
     return html`
       <div part="row" role="listitem" aria-posinset=${posInSet} aria-setsize=${setSize} ?data-active=${isActive}>
         <span part="name">${span.name}</span>
@@ -809,20 +1018,49 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
             ?hidden=${!visible}
             tabindex=${live(tabbable ? '0' : '-1')}
             aria-current=${isActive ? 'true' : 'false'}
-            aria-label=${this.spanAccessibleLabel(span, durationLabel)}
+            aria-label=${this.spanAccessibleLabel(span, durationLabel, ctx)}
             style=${styleMap({ '--_lr-span-waterfall-start': `${startPct}%`, '--_lr-span-waterfall-width': `${widthPct}%` })}
-            @click=${() => { if (current()) this.selectRow(span.id); }}
-            @focus=${() => {
-              if (current()) this.syncTabStop(span.id);
-            }}
           ></button>
         </span>
         <span part="meta">
-          <span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
+          <span part="status-text" data-status=${span.status}>${statusText}</span>
           ${durationLabel ? html`<span part="duration">${durationLabel}</span>` : nothing}
         </span>
       </div>
     `;
+  }
+
+  private renderLegacyRows(projection: LegacyBarProjection, ctx: WaterfallRowRenderContext): TemplateResult {
+    const { spans: rows, geometry, rowIndexById } = projection;
+    if (rows.length <= WATERFALL_VIRTUAL_THRESHOLD) {
+      return html`${repeat(rows, (span) => span.id, (span, index) => this.renderRow(span, geometry[index]!, index + 1, rows.length, ctx))}`;
+    }
+    const focusIndex = this.focusedId != null ? rowIndexById.get(this.focusedId) : undefined;
+    const win = rowWindow({
+      scrollTop: this.virtualScrollOffset,
+      viewport: this.virtualViewportSize,
+      rowSize: this.virtualRowSize,
+      count: rows.length,
+      overscan: WATERFALL_OVERSCAN,
+      pinned: focusIndex,
+    });
+    const pinnedBefore = win.pinned !== undefined && win.pinned < win.start ? win.pinned : undefined;
+    const pinnedAfter = win.pinned !== undefined && win.pinned >= win.endExclusive ? win.pinned : undefined;
+    const topRows = Math.max(0, win.start - (pinnedBefore !== undefined ? 1 : 0));
+    const bottomRows = Math.max(0, rows.length - win.endExclusive - (pinnedAfter !== undefined ? 1 : 0));
+    const slice = rows.slice(win.start, win.endExclusive);
+    return html`${pinnedBefore !== undefined
+      ? this.renderRow(rows[pinnedBefore]!, geometry[pinnedBefore]!, pinnedBefore + 1, rows.length, ctx)
+      : nothing}${topRows > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topRows * this.virtualRowSize}px` })}></div>`
+      : nothing}${repeat(slice, (span) => span.id, (span, offset) => {
+        const index = win.start + offset;
+        return this.renderRow(span, geometry[index]!, index + 1, rows.length, ctx);
+      })}${bottomRows > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomRows * this.virtualRowSize}px` })}></div>`
+      : nothing}${pinnedAfter !== undefined
+      ? this.renderRow(rows[pinnedAfter]!, geometry[pinnedAfter]!, pinnedAfter + 1, rows.length, ctx)
+      : nothing}`;
   }
 
   private renderSourceSpan(span: LyraSpan, view: ViewWindow): TemplateResult {
@@ -855,8 +1093,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         })}
       </div>`;
     }
-    const { spans: rows, view, geometry, visible } = this.projectLegacyBars();
-    const firstId = visible[0]?.id;
+    const projection = this.projectLegacyBars();
+    const { spans: rows, view, visible } = projection;
+    const ctx = this.buildRowRenderContext(visible[0]?.id);
     return html`
       <div
         part="base"
@@ -864,11 +1103,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         tabindex="-1"
         aria-label=${hostAriaLabel(this) ?? this.label ?? this.localize('spanWaterfall')}
         @keydown=${this.onKeyDown}
+        @click=${this.onBaseClick}
       >
         ${!this.withoutAxis && rows.length > 0 ? this.renderAxis(view) : nothing}
         ${rows.length === 0
           ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
-          : repeat(rows, (span) => span.id, (span, index) => this.renderRow(span, geometry[index]!, index + 1, rows.length, firstId))}
+          : this.renderLegacyRows(projection, ctx)}
       </div>
       ${this.sortedCacheTruncated
         ? html`<p part="limit" role="note">${this.projectionLimitText()}</p>`

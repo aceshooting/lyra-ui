@@ -1,21 +1,8 @@
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
-import type { CanonicalMapDataLayer } from './map-data-layer-runtime.js';
 import type { LyraMapGeoJsonDataLayer } from './map-types.js';
+import { ownerWindow, TONE_TOKEN } from './map-readers.js';
 
 // Resolves theme colors to concrete values the map engine can parse.
-
-/** Lit's server DOM intentionally gives custom elements no browser-owned document. */
-export function ownerWindow(host: Element): (Window & typeof globalThis) | null {
-  return (host.ownerDocument as Document | undefined)?.defaultView ?? null;
-}
-
-export const TONE_TOKEN: Record<NonNullable<LyraMapGeoJsonDataLayer['tone']>, string> = {
-  accent: '--lr-color-brand',
-  success: '--lr-color-success',
-  warning: '--lr-color-warning',
-  danger: '--lr-color-danger',
-  neutral: '--lr-color-text-quiet',
-};
 
 /**
  * Resolves a `LyraMapGeoJsonDataLayer.tone` to a real color via the matching
@@ -93,7 +80,7 @@ export function resolvedLayerColor(
 export function resolvedClusterStrokeColor(
   host: Element,
   clusterStroke: string | undefined,
-  layer: CanonicalMapDataLayer,
+  layer: { readonly strokeColor?: string | undefined; readonly color?: string | undefined; readonly tone?: LyraMapGeoJsonDataLayer['tone'] },
 ): string {
   return resolvedMapPaintColor(host, clusterStroke, true)
     ?? resolvedLayerColor(host, layer.strokeColor ?? layer.color, layer.tone);

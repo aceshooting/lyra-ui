@@ -334,6 +334,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('transfer-list')]: {
     layoutMeasurement: 'after-hydration', // windowed panes measure their visible item range from the scrolling list
   },
+  [tag('masonry')]: {
+    layoutMeasurement: 'after-hydration', // positions items from their measured heights and the measured container width
+    observers: 'after-hydration', // a ResizeObserver tracks container and item sizes
+  },
   [tag('waterfall-chart')]: {
     layoutMeasurement: 'after-hydration', // recomputes SVG bar geometry from its measured container width
     observers: 'after-hydration', // a ResizeObserver tracks container width for fitted SVG geometry
@@ -385,6 +389,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-background-runs',
   'lr-badge',
   'lr-bar-list',
+  'lr-barcode',
   'lr-branch-picker',
   'lr-breadcrumb',
   'lr-breadcrumb-item',
@@ -569,6 +574,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-selection-toolbar',
   'lr-sequence-playback',
   'lr-sequence-strip',
+  'lr-sheet',
   'lr-signature-pad',
   'lr-skeleton',
   'lr-slider',

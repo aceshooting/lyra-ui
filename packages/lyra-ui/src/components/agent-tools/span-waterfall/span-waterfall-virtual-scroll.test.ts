@@ -1,0 +1,68 @@
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import '../../lr-span-waterfall.js';
+import type { LyraSpanWaterfall } from '../../lr-span-waterfall.js';
+import type { LyraSpan } from '../trace-tree/span.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+
+const spans = (count: number): LyraSpan[] => Array.from({ length: count }, (_, i) => ({
+  id: `s${i}`, name: `Span ${i}`, kind: 'tool', startMs: i, endMs: i + 5, status: 'success',
+}));
+const bar = (el: LyraSpanWaterfall, id: string): HTMLElement | null =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[part="bar"][data-id="${id}"]`);
+const rows = (el: LyraSpanWaterfall): number => el.shadowRoot!.querySelectorAll('[part="row"]').length;
+
+describe('lr-span-waterfall virtual rows', () => {
+  it('follows a scrolling ancestor, reveals the active span and moves focus to rows not yet mounted', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-span-waterfall .maxNodes=${5_000} .spans=${spans(1_500)}></lr-span-waterfall></div>`);
+    const el = scroller.querySelector('lr-span-waterfall')!;
+    await nextFrame();
+    await el.updateComplete;
+    expect(rows(el)).to.be.lessThan(100);
+    expect(bar(el, 's1200') === null).to.equal(true);
+
+    scroller.scrollTop = scroller.scrollHeight / 2;
+    await waitUntil(() => bar(el, 's750') !== null, 'scrolling did not mount the middle rows');
+    expect(rows(el)).to.be.lessThan(100);
+    scroller.scrollTop = 0;
+    await waitUntil(() => bar(el, 's2') !== null);
+
+    await focusByKeyboard(bar(el, 's0')!);
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id'] === 's1499', 'End did not reach the last row');
+    await sendKeys({ press: 'Home' });
+    await waitUntil(() => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id'] === 's0', 'Home did not reach the first row');
+
+    el.activeSpanId = 's900';
+    await waitUntil(() => bar(el, 's900')?.getAttribute('aria-current') === 'true', 'the active row was not mounted');
+    const row = bar(el, 's900')!.closest('[part="row"]')!;
+    expect([row.getAttribute('aria-posinset'), row.getAttribute('aria-setsize')]).to.deep.equal(['901', '1500']);
+  });
+
+  it('follows its own scroll box and drops the window with a short list', async () => {
+    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .maxNodes=${5_000}
+      style="display: block; block-size: 240px; overflow: auto" .spans=${spans(1_200)}></lr-span-waterfall>`);
+    el.scrollTop = el.scrollHeight;
+    await waitUntil(() => bar(el, 's1199') !== null);
+    expect(rows(el)).to.be.lessThan(100);
+    el.spans = spans(20);
+    await el.updateComplete;
+    expect(rows(el)).to.equal(20);
+    el.dispatchEvent(new Event('scroll'));
+    el.remove();
+    expect(el.isConnected).to.equal(false);
+  });
+
+  it('follows the page when no ancestor scrolls', async () => {
+    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .maxNodes=${5_000} .spans=${spans(1_200)}></lr-span-waterfall>`);
+    const before = window.scrollY;
+    try {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      await waitUntil(() => bar(el, 's1190') !== null);
+      expect(rows(el)).to.be.lessThan(150);
+    } finally {
+      window.scrollTo({ top: before, behavior: 'instant' });
+    }
+  });
+});

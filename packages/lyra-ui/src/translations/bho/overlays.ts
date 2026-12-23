@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} चुनल गइल',
   actionBarClearSelection: 'चुनाव हटाईं',
   actionBarSelectionCleared: 'चुनाव हटा दिहल गइल',
+  sheetLabel: 'पैनल',
+  sheetResizeHandle: 'पैनल के आकार बदलीं',
+  sheetSnapped: 'पैनल के आकार {size} कइल गइल',
 };
 
 registerLyraLocale('bho', strings);

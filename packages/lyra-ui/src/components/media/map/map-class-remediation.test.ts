@@ -6,6 +6,7 @@ import '../../lr-map-anchor.js';
 import { mapCameraSessionAttachment } from '../../../internal/map-camera-session.js';
 import { admitMapViewpoint } from '../../../internal/map-camera-session-data.js';
 import { loadMapOwnedFeatureRuntime, loadMapControlRuntime } from './map-feature-loader.js';
+import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { LYRA_MAP_EMPTY_STYLE, LyraMap } from '../../lr-map.js';
 
 import { ControlMapEngine, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
@@ -89,11 +90,13 @@ describe('map controls, overlays and locale updates', () => {
     const { element } = await mount(el => { el.strings = { mapMarker: 'Repere cartographique' }; });
     const markerElement = document.createElement('div');
     const internals = element['session'] as unknown as {
-      markers: { instances: Map<string, unknown>; labels: Map<string, string | undefined>; configureMarkerInteraction(node: HTMLElement, activation: { lngLat: readonly [number, number]; marker: { lngLat: readonly [number, number]; label?: string } }): void; };
+      markers: { instances: Map<string, unknown>; labels: Map<string, string | undefined>; runtime?: MapMarkerRuntime; };
       chrome: { syncMapSemantics(markers?: boolean): void; };
     };
+    const markerRuntime = new MapMarkerRuntime(element['session'].markers, element['session'], element);
+    internals.markers.runtime = markerRuntime;
     for (const label of [undefined, '   ']) {
-      internals.markers.configureMarkerInteraction(markerElement, { lngLat: [0, 0], marker: { lngLat: [0, 0], label } });
+      markerRuntime.configureMarkerInteraction(markerElement, { id: undefined, lngLat: [0, 0], marker: { lngLat: [0, 0], label } });
       expect(markerElement.getAttribute('aria-label')).to.equal('Repere cartographique');
     }
     internals.markers.instances.set('k', { getElement: () => markerElement, remove: () => undefined, getPopup: () => undefined });
@@ -202,13 +205,10 @@ describe('map controls, overlays and locale updates', () => {
       el.legendInteractive = true; el.legendCollapsible = true;
       el.legend = [{ color: '#ff0000', label: 'Row', pattern: 'solid', value: 'row' }];
     });
-    const internals = element['session'].markers as unknown as {
-      instances: Map<string, unknown>;
-      configureMarkerInteraction(node: HTMLElement, activation: { lngLat: readonly [number, number]; marker: { lngLat: readonly [number, number] } }): void;
-    };
+    const markerRuntime = new MapMarkerRuntime(element['session'].markers, element['session'], element);
     const markerElement = document.createElement('div'); let activations = 0;
     element.addEventListener('lr-map-marker-activate', () => activations++);
-    internals.configureMarkerInteraction(markerElement, { lngLat: [0, 0], marker: { lngLat: [0, 0] } });
+    markerRuntime.configureMarkerInteraction(markerElement, { id: undefined, lngLat: [0, 0], marker: { lngLat: [0, 0] } });
     markerElement.click(); expect(activations).to.equal(1);
     element.setAttribute('disabled', ''); await waitUntil(() => element.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-toggle"]')?.disabled === true);
     markerElement.click(); expect(activations).to.equal(1);

@@ -1,7 +1,7 @@
 /**
- * The canvas side of `<lr-live-chat>`: the generated dashboard (`lr-gen-view`), the data canvas for
- * tool results (save and export live in the top bar), the reader-edit context sent with the next turn, and the `ask`
- * action that fills the composer.
+ * The canvas side of `<lr-live-chat>`: the generated dashboard (`lr-gen-view`), the live dashboard
+ * data area for tool results (save and export live in the top bar), the reader-edit context sent
+ * with the next turn, and the `ask` action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
@@ -55,7 +55,7 @@ export interface CanvasOptions {
   replay: boolean;
   /** True while the shown view awaits the model's revision. */
   provisional: boolean;
-  /** The data canvas: a table or a host template. */
+  /** The live dashboard data area: a table or a host template. */
   data: LiveDataTable | TemplateResult | undefined;
   /** The localized render-time label of the latest view, when `show-metrics` is set. */
   metrics: string | undefined;
@@ -110,7 +110,7 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
   </div>`;
 }
 
-/** The canvas: heading, generated view, then the data canvas. */
+/** The canvas: heading, generated view, then the live dashboard data area. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
   const { data } = o;
   const viewOptions = isRecord(o.viewOptions) ? (o.viewOptions as LiveViewOptions) : {};

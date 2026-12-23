@@ -35,5 +35,6 @@
   "lr-video-playlist",
   "exported-typescript-contracts",
   "lr-image-editor",
-  "lr-audio-waveform"
+  "lr-audio-waveform",
+  "lr-barcode"
 ]

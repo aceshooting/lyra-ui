@@ -7,7 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  liveCanvas: '數據顯示區',
+  liveCanvas: '實時儀表板',
   liveExport: '匯出數據',
   liveChooseFollowUp: '選擇後續問題',
   liveKeyNeeded: '請在設定中加入 API 密鑰以開始使用。',

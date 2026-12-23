@@ -204,6 +204,7 @@ import type { LyraDetails, LyraDetailsEventMap } from './components/layout/detai
 import type { LyraDockPanel, LyraDockPanelEventMap } from './components/layout/dock-panel/dock-panel.class.js';
 import type { LyraDrilldownPanel, LyraDrilldownPanelEventMap } from './components/layout/drilldown-panel/drilldown-panel.class.js';
 import type { LyraFilterBar, LyraFilterBarEventMap, LyraFilterBarFilterDefinition, LyraFilterBarValue } from './components/layout/filter-bar/filter-bar.class.js';
+import type { LyraMasonry, LyraMasonryEventMap } from './components/layout/masonry/masonry.class.js';
 import type { LyraDropdownItem, LyraDropdownItemEventMap } from './components/layout/menu/dropdown-item.class.js';
 import type { LyraMenuItem, LyraMenuItemEventMap } from './components/layout/menu/menu-item.class.js';
 import type { LyraMenuLabel } from './components/layout/menu/menu-label.class.js';
@@ -236,6 +237,7 @@ import type { LyraAudioWaveform, LyraAudioWaveformEventMap } from './components/
 import type { LyraAvPlayer, LyraAvPlayerEventMap } from './components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroup, LyraAvatarGroupEventMap } from './components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatar, LyraAvatarEventMap } from './components/media/avatar/avatar.class.js';
+import type { LyraBarcode, LyraBarcodeEventMap } from './components/media/barcode/barcode.class.js';
 import type { LyraDropZone, LyraDropZoneEventMap } from './components/media/drop-zone/drop-zone.class.js';
 import type { LyraFileIcon } from './components/media/file-icon/file-icon.class.js';
 import type { LyraFileInput, LyraFileInputEventMap } from './components/media/file-input/file-input.class.js';
@@ -275,6 +277,7 @@ import type { LyraPopup, LyraPopupEventMap } from './components/overlays/popup/p
 import type { LyraProgressBar } from './components/overlays/progress/progress-bar.class.js';
 import type { LyraProgressRing } from './components/overlays/progress/progress-ring.class.js';
 import type { LyraRating, LyraRatingEventMap } from './components/overlays/rating/rating.class.js';
+import type { LyraSheet, LyraSheetEventMap } from './components/overlays/sheet/sheet.class.js';
 import type { LyraSkeleton } from './components/overlays/skeleton/skeleton.class.js';
 import type { LyraSpinner } from './components/overlays/spinner/spinner.class.js';
 import type { LyraToastItem, LyraToastItemEventMap } from './components/overlays/toast/toast-item.class.js';
@@ -1180,6 +1183,7 @@ export interface LyraComponentTypeMap {
       | 'anchor'
       | 'highlights'
       | 'locale'
+      | 'maxBytes'
       | 'maxHeight'
       | 'name'
       | 'src'
@@ -1202,6 +1206,7 @@ export interface LyraComponentTypeMap {
       | '--lr-archive-viewer-max-height';
     attributeAliases: {
       'active-highlight-id'?: LyraArchiveViewer['activeHighlightId'];
+      'max-bytes'?: LyraArchiveViewer['maxBytes'];
       'max-height'?: LyraArchiveViewer['maxHeight'];
     };
   };
@@ -1818,6 +1823,36 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'hint-mode'?: LyraBarList['hintMode'];
       'label-wrap'?: LyraBarList['labelWrap'];
+    };
+  };
+  'lr-barcode': {
+    element: LyraBarcode;
+    properties: LyraElementProperties<
+      LyraBarcode,
+      | 'background'
+      | 'bearerBars'
+      | 'checkDigit'
+      | 'decorative'
+      | 'displayValue'
+      | 'fill'
+      | 'format'
+      | 'height'
+      | 'label'
+      | 'locale'
+      | 'margin'
+      | 'strings'
+      | 'value'
+      | 'width',
+      {}
+    >;
+    events: LyraBarcodeEventMap;
+    eventNames:       | 'lr-error';
+    cssNames:       | '--lr-barcode-bg'
+      | '--lr-barcode-fill';
+    attributeAliases: {
+      'bearer-bars'?: LyraBarcode['bearerBars'];
+      'check-digit'?: LyraBarcode['checkDigit'];
+      'display-value'?: LyraBarcode['displayValue'];
     };
   };
   'lr-box-plot': {
@@ -5918,6 +5953,8 @@ export interface LyraComponentTypeMap {
       | 'alt'
       | 'anchor'
       | 'data'
+      | 'fill'
+      | 'fit'
       | 'highlights'
       | 'inline'
       | 'links'
@@ -5930,6 +5967,7 @@ export interface LyraComponentTypeMap {
       | 'src'
       | 'strings'
       | 'suppressDownload'
+      | 'toolbar'
       | 'workerSrc',
       {
         payload: LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined;
@@ -11064,6 +11102,32 @@ export interface LyraComponentTypeMap {
       'with-label'?: LyraMarkdownEditor['withLabel'];
     };
   };
+  'lr-masonry': {
+    element: LyraMasonry;
+    properties: LyraElementProperties<
+      LyraMasonry,
+      | 'accessibleLabel'
+      | 'columns'
+      | 'gap'
+      | 'label'
+      | 'locale'
+      | 'minColumnWidth'
+      | 'packing'
+      | 'strings',
+      {}
+    >;
+    events: LyraMasonryEventMap;
+    eventNames:       | 'lr-layout';
+    cssNames:       | '--lr-masonry-column-gap'
+      | '--lr-masonry-gap'
+      | '--lr-masonry-min-column-width'
+      | '--lr-masonry-row-gap'
+      | '--lr-masonry-transition-duration';
+    attributeAliases: {
+      'aria-label'?: LyraMasonry['accessibleLabel'];
+      'min-column-width'?: LyraMasonry['minColumnWidth'];
+    };
+  };
   'lr-mcp-app': {
     element: LyraMcpApp;
     properties: LyraElementProperties<
@@ -13632,6 +13696,7 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'links'
       | 'locale'
+      | 'maxBytes'
       | 'maxHeight'
       | 'name'
       | 'page'
@@ -13659,6 +13724,7 @@ export interface LyraComponentTypeMap {
       | '--lr-viewer-pager-button-hover-bg';
     attributeAliases: {
       'active-highlight-id'?: LyraPptxViewer['activeHighlightId'];
+      'max-bytes'?: LyraPptxViewer['maxBytes'];
       'max-height'?: LyraPptxViewer['maxHeight'];
       'show-notes'?: LyraPptxViewer['showNotes'];
     };
@@ -15978,6 +16044,58 @@ export interface LyraComponentTypeMap {
       'marker-label'?: LyraSequenceStrip['markerLabel'];
       'selected-index'?: LyraSequenceStrip['selectedIndex'];
       'with-legend'?: LyraSequenceStrip['withLegend'];
+    };
+  };
+  'lr-sheet': {
+    element: LyraSheet;
+    properties: LyraElementProperties<
+      LyraSheet,
+      | 'activeDetent'
+      | 'detents'
+      | 'dismissible'
+      | 'label'
+      | 'locale'
+      | 'modal'
+      | 'open'
+      | 'placement'
+      | 'showHandle'
+      | 'strings'
+      | 'withoutHeader',
+      {}
+    >;
+    events: LyraSheetEventMap;
+    eventNames:       | 'lr-after-hide'
+      | 'lr-after-show'
+      | 'lr-hide'
+      | 'lr-request-close'
+      | 'lr-show'
+      | 'lr-snap-change';
+    cssNames:       | '--lr-overlay-border'
+      | '--lr-overlay-surface'
+      | '--lr-sheet-backdrop-duration'
+      | '--lr-sheet-backdrop-filter'
+      | '--lr-sheet-bg'
+      | '--lr-sheet-border-color'
+      | '--lr-sheet-close-active-bg'
+      | '--lr-sheet-close-color'
+      | '--lr-sheet-close-hover-bg'
+      | '--lr-sheet-close-hover-color'
+      | '--lr-sheet-color'
+      | '--lr-sheet-duration'
+      | '--lr-sheet-handle-active-bg'
+      | '--lr-sheet-handle-color'
+      | '--lr-sheet-handle-height'
+      | '--lr-sheet-handle-hover-bg'
+      | '--lr-sheet-handle-width'
+      | '--lr-sheet-overlay-color'
+      | '--lr-sheet-radius'
+      | '--lr-sheet-shadow'
+      | '--lr-sheet-spacing'
+      | '--lr-sheet-spacing-block';
+    attributeAliases: {
+      'active-detent'?: LyraSheet['activeDetent'];
+      'show-handle'?: LyraSheet['showHandle'];
+      'without-header'?: LyraSheet['withoutHeader'];
     };
   };
   'lr-signature-pad': {

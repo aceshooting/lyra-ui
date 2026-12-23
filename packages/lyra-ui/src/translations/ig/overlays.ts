@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Ahọpụtara {count}',
   actionBarClearSelection: 'Hichapụ nhọrọ',
   actionBarSelectionCleared: 'Ehichapụla nhọrọ',
+  sheetLabel: 'Ogwe',
+  sheetResizeHandle: 'Gbanwee nha panel',
+  sheetSnapped: 'Agbanweela nha panel ka ọ bụrụ {size}',
 };
 
 registerLyraLocale('ig', strings);

@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} geselecteerd',
   actionBarClearSelection: 'Selectie wissen',
   actionBarSelectionCleared: 'Selectie gewist',
+  sheetLabel: 'Paneel',
+  sheetResizeHandle: 'Paneelgrootte aanpassen',
+  sheetSnapped: 'Paneelgrootte aangepast naar {size}',
 };
 
 registerLyraLocale('nl', strings);

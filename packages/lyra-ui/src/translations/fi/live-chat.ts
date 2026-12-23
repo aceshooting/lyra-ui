@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Koontinäytön keskustelu',
   liveConversation: 'Keskustelu',
-  liveCanvas: 'Tietojen näyttöalue',
+  liveCanvas: 'Reaaliaikainen koontinäyttö',
   liveCanvasEmpty: 'Esitä kysymys, niin koontinäyttö tulee näkyviin tähän.',
   liveCanvasToolsEmpty: 'Suorita työkalu, niin sen tulos tulee näkyviin tähän.',
   liveComposerPlaceholder: 'Pyydä koontinäyttöä…',

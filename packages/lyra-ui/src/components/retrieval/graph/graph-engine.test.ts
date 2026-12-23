@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { admitGraphEngineColumns, graphEngineColumnScene } from './graph-engine-columns.js';
+import { admitGraphEngineColumns } from './graph-engine-columns.js';
+import { graphEngineColumnScene } from './graph-spatial-columns.js';
 import { GraphEngineAdapter } from './graph-engine-adapter.js';
 import type { Engine3dInstance } from '../../../internal/engine-3d-loader.js';
 

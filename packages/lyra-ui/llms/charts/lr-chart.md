@@ -391,6 +391,8 @@ canvas capability becomes available.
   displaces the caller's options.
 - `withDataTable: boolean = false` (attribute `with-data-table`) — makes the always-available
   accessible data table visible rather than screen-reader-only.
+  While the table is hidden, a series with more than 64 rows gives it an evenly spread sample of 64;
+  a visible table shows them all.
 - `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
   localized disclosure button (`part="data-table-toggle"`) above the data table so a *sighted*
   reader can reveal the numbers on demand. `withDataTable` alone is all-or-nothing, which left

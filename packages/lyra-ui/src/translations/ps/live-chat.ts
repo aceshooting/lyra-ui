@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'د ډشبورډ چټ',
   liveConversation: 'خبرې اترې',
-  liveCanvas: 'د معلوماتو د ښودلو ځای',
+  liveCanvas: 'ژوندی ډشبورډ',
   liveCanvasEmpty: 'یوه پوښتنه وکړئ، ډشبورډ به دلته ښکاره شي.',
   liveCanvasToolsEmpty: 'یوه وسیله وچلوئ، پایله به یې دلته ښکاره شي.',
   liveComposerPlaceholder: 'د ډشبورډ جوړولو غوښتنه وکړئ…',

@@ -34,7 +34,7 @@ import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anch
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
 import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-support.js';
 import { styles } from './spreadsheet-viewer.styles.js';
-import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
+import { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } from './xlsx-resource-guard.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   viewerSemanticLabel,
@@ -183,10 +183,11 @@ export interface LyraSpreadsheetViewerEventMap
 class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMap> {}
 
 /**
- * Fetches and renders `.xlsx` and legacy `.xls` workbooks with virtualized rows and sheet tabs.
- * Parsing uses the optional `xlsx` (SheetJS) peer; only when it cannot load, a built-in `.xlsx`
- * reader on the optional `fflate` and `saxes` peers reads strings, numbers, booleans, error codes
- * and number-format dates instead, rendering other number formats as plain numbers.
+ * Fetches and renders `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and legacy `.xls` workbooks with
+ * virtualized rows and sheet tabs. Parsing uses the optional `xlsx` (SheetJS) peer; only when it
+ * cannot load, a built-in `.xlsx`/`.xlsm` reader on the optional `fflate` and `saxes` peers reads
+ * strings, numbers, booleans, error codes and number-format dates instead, rendering other number
+ * formats as plain numbers.
  *
  * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
  * its (always-present) header row included -- matching how a spreadsheet app itself labels `A1`.
@@ -545,13 +546,24 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       this.showUnavailable();
       return;
     }
-    await assertXlsxArchiveWithinLimits(source, undefined, undefined, {
+    const maxUncompressedBytes = Math.max(100 * 1024 * 1024, this.limits.bytes);
+    const maxXmlNodes = this.limits.rows > 10_000
+      ? Math.min(4_000_000, this.limits.rows * 40)
+      : undefined;
+    await assertXlsxArchiveWithinLimits(source, undefined, maxUncompressedBytes, {
       signal: token.signal,
       maxRows: this.limits.rows,
+      maxXmlNodes,
     });
     await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
     if (this.transport.isStale(token)) return;
     if (!library) {
+      // Binary .xlsb and OpenDocument .ods workbooks require SheetJS; only XML .xlsx/.xlsm workbooks
+      // can fall back to the built-in reader.
+      if (requiresSheetJsZipReader(source)) {
+        this.showUnavailable();
+        return;
+      }
       await this.readNativeWorkbook(nativeReader!, source, token);
       return;
     }
@@ -644,6 +656,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       maxColumns: this.limits.columns,
       maxCells: MAX_SPREADSHEET_CELLS,
       maxSheets: MAX_SPREADSHEET_SHEETS,
+      maxExpandedBytes: Math.max(100 * 1024 * 1024, this.limits.bytes),
     }, async () => {
       await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
       return !this.transport.isStale(token);

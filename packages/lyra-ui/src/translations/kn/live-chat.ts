@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಚಾಟ್',
   liveConversation: 'ಸಂಭಾಷಣೆ',
-  liveCanvas: 'ಡೇಟಾ ಪ್ರದರ್ಶನ ಪ್ರದೇಶ',
+  liveCanvas: 'ಲೈವ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
   liveCanvasEmpty: 'ಪ್ರಶ್ನೆ ಕೇಳಿ. ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.',
   liveCanvasToolsEmpty: 'ಪರಿಕರವನ್ನು ಚಲಾಯಿಸಿ. ಅದರ ಫಲಿತಾಂಶ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.',
   liveComposerPlaceholder: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ರಚಿಸಲು ಕೇಳಿ…',

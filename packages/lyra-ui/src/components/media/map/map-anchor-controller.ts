@@ -1,3 +1,6 @@
+import { css } from 'lit';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer } from '../../../internal/map-overlay-panel.styles.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { deferredPlaceSession as place, type DeferredPlacementSession } from '../../../internal/anchored-overlay-runtime.js';
@@ -17,6 +20,37 @@ import { admitMapAnchorOptions, type LyraMapAnchorBoundary, type LyraMapAnchorCl
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import type { MapLibreMapCapability } from './map-loader.js';
 import { mapOwnValue, renderedSizeKey } from './map-readers.js';
+import type { MapHost, MapServices } from './map-session-context.js';
+
+const mapAnchorSurfaceStyles = css`
+  [part='anchor'] {
+    ${mapOverlayPanelLayer}
+    ${mapOverlayPanel}
+    ${mapAnchorSurface}
+    display: flex;
+    flex-direction: column;
+    overflow: var(--lr-map-anchor-overflow, hidden);
+    padding: var(--lr-map-anchor-padding, var(--lr-space-m));
+  }
+  [part='anchor-body'] {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: var(--lr-map-anchor-body-overflow, auto);
+    overscroll-behavior: contain;
+    padding-inline-end: var(--lr-map-anchor-close-reservation, 0);
+  }
+  :host([anchor-fill]) [part='anchor-body'] {
+    display: flex;
+    flex-direction: column;
+    overflow: var(--lr-map-anchor-body-overflow, clip);
+    padding-inline-end: 0;
+  }
+  :host([anchor-fill]) [part='anchor-body'] ::slotted(*) {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+`;
 
 /** Controllers holding an Escape entry, across maps; Escape keeps the one containing focus on top. */
 const escapeOwners = new Set<MapAnchorController>();
@@ -144,7 +178,11 @@ export class MapAnchorController {
   readonly #onWrapperPointerDown = (): void => { this.raise(); };
   readonly #onWrapperFocusOut = (): void => { queueMicrotask(() => { this.focusOut(); }); };
 
-  constructor(private readonly host: MapAnchorHost) {}
+  constructor(private readonly host: MapAnchorHost) {
+    if (!host.child && host.element.shadowRoot) {
+      adoptStyles(host.element.shadowRoot, mapAnchorSurfaceStyles.cssText);
+    }
+  }
 
   #unlistenWrapper(): void {
     if (this.#listenedWrapper) {
@@ -776,4 +814,68 @@ export class MapAnchorChildren {
     this.entries.set(anchor, entry);
     return entry;
   }
+}
+
+type AnchorSession = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+  | 'engine' | 'updating' | 'pointer' | 'view'>;
+
+interface AnchorPlacementOwner {
+  effectiveSafeArea(): LyraMapAnchorSafeArea | undefined;
+  readonly childSet: Set<MapAnchorChild>;
+}
+
+function createAnchorMapHost(
+  placement: AnchorPlacementOwner,
+  session: AnchorSession,
+  host: MapHost,
+): MapAnchorMapHost {
+  const { view } = session;
+  return {
+    element: host,
+    container: () => view.containerEl,
+    map: () => session.map,
+    generations: () => [session.styleGeneration, session.connection],
+    updateActive: () => session.updating,
+    afterUpdate: (callback, key) => { view.scheduleAfterUpdate(callback, key); },
+    interactionBlocked: () => session.pointer.blocked(),
+    direction: () => view.effectiveDirection,
+    mapSafeArea: () => placement.effectiveSafeArea(),
+  };
+}
+
+export function createSlotAnchorController(
+  placement: AnchorPlacementOwner,
+  session: AnchorSession,
+  host: MapHost,
+): MapAnchorController {
+  const { view } = session;
+  return new MapAnchorController({
+    ...createAnchorMapHost(placement, session, host),
+    key: 'map-anchor',
+    overlayHost: host,
+    wrapper: () => view.anchorEl,
+    fence: () => view.anchorBoundaryEl,
+    content: () => host.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="anchor"]'),
+    styleLoaded: () => session.styleLoaded,
+    request: () => host.anchorLngLat,
+    boundary: () => host.anchorBoundary,
+    safeArea: () => placement.effectiveSafeArea(),
+    closable: () => host.anchorClosable,
+    pending: () => host.isUpdatePending,
+    requestClose: detail => !view.emit('lr-map-anchor-close-request', detail, { cancelable: true }).defaultPrevented,
+    retire: () => { host.anchorLngLat = null; },
+    emitClose: detail => { view.emit('lr-map-anchor-close', detail); },
+  });
+}
+
+export function createChildAnchors(
+  placement: AnchorPlacementOwner,
+  session: AnchorSession,
+  host: MapHost,
+): MapAnchorChildren {
+  return new MapAnchorChildren({
+    ...createAnchorMapHost(placement, session, host),
+    engineReady: () => session.styleLoaded || session.engine.mapLoadEmitted,
+    canvas: () => { try { return (session.map?.getCanvas?.() as HTMLCanvasElement | undefined) ?? null; } catch { return null; } },
+  }, placement.childSet);
 }

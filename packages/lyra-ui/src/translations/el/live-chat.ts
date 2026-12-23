@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Συνομιλία για τον πίνακα ελέγχου',
   liveConversation: 'Συνομιλία',
-  liveCanvas: 'Περιοχή προβολής δεδομένων',
+  liveCanvas: 'Ζωντανός πίνακας ελέγχου',
   liveCanvasEmpty: 'Κάντε μια ερώτηση και ο πίνακας ελέγχου θα εμφανιστεί εδώ.',
   liveCanvasToolsEmpty: 'Εκτελέστε ένα εργαλείο και το αποτέλεσμά του θα εμφανιστεί εδώ.',
   liveComposerPlaceholder: 'Ζητήστε έναν πίνακα ελέγχου…',

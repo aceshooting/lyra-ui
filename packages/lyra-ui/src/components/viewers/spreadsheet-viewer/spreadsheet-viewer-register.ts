@@ -10,7 +10,7 @@ import {
  *  importing this register-only entry alone never registers the element itself. */
 export const SPREADSHEET_VIEWER_TAG = tag('spreadsheet-viewer');
 
-const matches = (file: LyraDocumentFile): boolean => /\.xlsx?$/i.test(file.name);
+const matches = (file: LyraDocumentFile): boolean => /\.(?:xlsx?|xlsm|xlsb|ods)$/i.test(file.name);
 const renderer: LazyDocumentRendererDefinition = {
   matches,
   capabilities: { anchors: ['cell-range'], search: true, textSelect: false },
@@ -25,3 +25,6 @@ const renderer: LazyDocumentRendererDefinition = {
 };
 registerDocumentRenderer('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', renderer);
 registerDocumentRenderer('application/vnd.ms-excel', renderer);
+registerDocumentRenderer('application/vnd.ms-excel.sheet.macroEnabled.12', renderer);
+registerDocumentRenderer('application/vnd.ms-excel.sheet.binary.macroEnabled.12', renderer);
+registerDocumentRenderer('application/vnd.oasis.opendocument.spreadsheet', renderer);

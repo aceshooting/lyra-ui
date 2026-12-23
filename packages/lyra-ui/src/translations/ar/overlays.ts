@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'تم تحديد {count}',
   actionBarClearSelection: 'مسح التحديد',
   actionBarSelectionCleared: 'تم مسح التحديد',
+  sheetLabel: 'لوحة',
+  sheetResizeHandle: 'تغيير حجم اللوحة',
+  sheetSnapped: 'تم تغيير حجم اللوحة إلى {size}',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

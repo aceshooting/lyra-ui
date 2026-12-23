@@ -146,8 +146,9 @@ Polynomial backtracking is not detected, so anchor patterns and keep `maxLength`
 A role can declare `hostProperties` for element properties that only its trusted
 `prepareProperties` adapter supplies, such as a formatter callback. The view assigns those adapter
 outputs, while generated content can neither set nor bind them, and `buildCatalogPrompt()`,
-`exportCatalogArtifact()` and `exportCatalogJsonSchema()` omit them. Names must not overlap
-`properties` or bindings and must not be URL or navigation sinks:
+`exportCatalogArtifact()` and `exportCatalogJsonSchema()` omit them. Reserving a
+property the role also declares in `properties`, for example after spreading a packaged role, takes it
+out of the generated schema. Required, bound and URL or navigation properties cannot be reserved:
 
 ```ts
 const metric = { tag: 'lr-stat', properties: { label, value }, hostProperties: ['valueFormatter'],

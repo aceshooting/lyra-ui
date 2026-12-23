@@ -175,6 +175,20 @@ describe('lr-tab-group menu overflow', () => {
     expect(el.active).to.equal('Exports');
   });
 
+  it('drops the strip overflow state once folding tabs makes the rest fit', async () => {
+    for (const width of [180, 205, 230, 255, 280]) {
+      const el = await fixture<LyraTabGroup>(html`<lr-tab-group active="six" overflow="menu"
+        style="display: block; inline-size: ${width}px; --lr-tab-group-tab-padding: 6px 12px; font: 16px monospace">
+        ${['one', 'two', 'three', 'four', 'five', 'six'].map((name) => html`<lr-tab panel=${name}>Section ${name}</lr-tab>`)}
+      </lr-tab-group>`);
+      const list = el.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+      await waitUntil(() => Boolean(trigger(el)), `tabs fold at ${width}px`);
+      await twoFrames();
+      await el.updateComplete;
+      expect(list.hasAttribute('data-scroll-overflow'), `${width}px`).to.equal(list.scrollWidth - list.clientWidth > 1);
+    }
+  });
+
   it('repartitions intrinsically resized visible and overflowed tabs at a fixed strip width', async () => {
     const wrapper = await fixture<HTMLElement>(html`<section>
       <lr-tab-group active="last" label="Sections" overflow="menu"

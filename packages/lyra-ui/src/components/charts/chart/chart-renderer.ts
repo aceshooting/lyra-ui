@@ -28,8 +28,12 @@ export interface ChartCanvasRenderHost {
   readonly effectiveDirection: 'ltr' | 'rtl';
   readonly effectiveLocale: string;
   readonly usesChartJs: boolean;
+  readonly loading: boolean;
   readonly loadFailed: boolean;
   readonly withoutTooltip: boolean;
+  readonly withoutLegend: boolean;
+  readonly legendDisplay: string;
+  readonly hasLegendFormat: boolean;
   readonly zoomable: boolean;
   readonly syncGroup: string;
   readonly dataTableToggle: boolean;
@@ -41,6 +45,7 @@ export interface ChartCanvasRenderHost {
   readonly chartJsModule?: ChartJsModule;
   canvasUnavailable: boolean;
   chart?: LyraChartInstance;
+  preparedDataInput(): unknown;
   setZoomed(value: boolean): void;
   emitZoom(zoomed: boolean): void;
   canvasElement(): HTMLCanvasElement | undefined;
@@ -79,6 +84,7 @@ export class ChartCanvasRenderer {
   builtType?: string;
   builtPlugins: LyraChartPlugin[] = [];
   #lastPreparedStyleKey?: string;
+  #cancelPreparedSettle?: () => void;
   #snapshots?: ChartSnapshotController;
   #snapshotDisconnectGeneration = 0;
   readonly snapshots = {
@@ -171,6 +177,76 @@ export class ChartCanvasRenderer {
     this.withCanvasRenderer(() => this.#drawCanvas());
   }
 
+  clearPreparedSettle(): void {
+    this.#cancelPreparedSettle?.();
+    this.#cancelPreparedSettle = undefined;
+  }
+
+  #schedulePreparedSettle(): void {
+    this.clearPreparedSettle();
+    const view = this.paint.ownerWindow;
+    if (!this.host.isConnected || !view) return;
+    const handle = view.setTimeout(() => {
+      this.#cancelPreparedSettle = undefined;
+      if (!this.host.isConnected) return;
+      this.surface.descriptionMemo = undefined;
+      this.surface.dataTableRows = undefined;
+      this.host.requestUpdate('streamSurface', null);
+    }, 200);
+    this.#cancelPreparedSettle = () => view.clearTimeout(handle);
+  }
+
+  /** Updates a live prepared line chart in place without scheduling a Lit shadow-DOM render. */
+  tryDirectPreparedUpdate(eligible: boolean): boolean {
+    const { host, model } = this;
+    if (
+      !eligible ||
+      !host.isConnected ||
+      !host.usesChartJs ||
+      !host.chart ||
+      host.loading ||
+      host.loadFailed ||
+      host.canvasUnavailable ||
+      host.dataTableVisible ||
+      host.zoomed ||
+      model.spatialActive ||
+      model.pending ||
+      model.failed ||
+      this.prepared.preparedInvalid ||
+      !model.preparedActive ||
+      model.prepared?.kind !== 'series' ||
+      (typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '')
+    ) {
+      return false;
+    }
+    const legendNeedsDom =
+      !host.withoutLegend &&
+      host.legendDisplay !== 'label' &&
+      (host.legendDisplay !== 'auto' || host.hasLegendFormat);
+    if (legendNeedsDom) return false;
+    const input = host.preparedDataInput();
+    if (input === null) return false;
+    try {
+      const kind = Object.getOwnPropertyDescriptor(input, 'kind');
+      if (!kind || !('value' in kind) || kind.value !== 'series') return false;
+    } catch {
+      return false;
+    }
+    this.prepared.refreshPreparedModel();
+    if (this.prepared.preparedInvalid) return false;
+    const styleKey = model.preparedFastStyleKey(
+      this.canvasTokens.generation,
+      this.paint.hasExplicitScaleBounds(),
+    );
+    let updated = false;
+    this.withCanvasRenderer(() => {
+      updated = this.#tryInPlacePreparedUpdate(host.chart as RuntimeChart, styleKey);
+    });
+    if (!updated || host.canvasUnavailable) return false;
+    this.#schedulePreparedSettle();
+    return true;
+  }
+
   #tryInPlacePreparedUpdate(chart: RuntimeChart, styleKey: string | undefined): boolean {
     const { host, model } = this;
     const prepared = model.prepared;
@@ -195,10 +271,8 @@ export class ChartCanvasRenderer {
         return false;
       }
     }
-    const effective = model.effectiveData();
     if (Array.isArray(data.labels) && !Object.isFrozen(data.labels)) {
-      data.labels.length = effective.labels.length;
-      for (let i = 0; i < effective.labels.length; i += 1) data.labels[i] = effective.labels[i];
+      data.labels.length = 0;
     }
     let xMin = Number.POSITIVE_INFINITY;
     let xMax = Number.NEGATIVE_INFINITY;
@@ -206,11 +280,27 @@ export class ChartCanvasRenderer {
     let yMax = Number.NEGATIVE_INFINITY;
     for (let s = 0; s < prepared.series.length; s += 1) {
       const series = prepared.series[s]!;
-      const values = effective.datasets[s]!.data as readonly unknown[];
+      const samples = series.samples;
+      const len = samples.length;
       const target = data.datasets[s]!.data as unknown[];
-      target.length = values.length;
-      for (let r = 0; r < values.length; r += 1) {
-        target[r] = values[r] ?? { x: series.samples[r + 1]?.x ?? 0, y: null };
+      const oldLen = target.length;
+      target.length = len;
+      for (let r = 0; r < len; r += 1) {
+        const pt = samples[r];
+        if (!pt) {
+          target[r] = { x: samples[r + 1]?.x ?? 0, y: null };
+          continue;
+        }
+        // `label` names the source record for chart callbacks, so a reused point must refresh it too.
+        const label = String(pt.sourceIndex);
+        const existing = (r < oldLen ? target[r] : undefined) as { x: number; y: number | null; label?: string } | undefined;
+        if (existing && typeof existing === 'object' && 'label' in existing && !Object.isFrozen(existing)) {
+          existing.x = pt.x;
+          existing.y = pt.y;
+          existing.label = label;
+        } else {
+          target[r] = { x: pt.x, y: pt.y, label };
+        }
       }
       if (series.xDomain) {
         if (series.xDomain.min < xMin) xMin = series.xDomain.min;
@@ -239,12 +329,12 @@ export class ChartCanvasRenderer {
     model.visualRows = undefined;
     model.visualSeries = undefined;
     model.builtPrepared = prepared;
+    model.changed = false;
     chart.update('none');
     this.layout.updateChartArea(chart);
-    this.chartSync.update(
-      host.syncGroup,
-      typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '' && this.interaction.syncCompatible(),
-    );
+    if (typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '') {
+      this.chartSync.update(host.syncGroup, this.interaction.syncCompatible());
+    }
     return true;
   }
 

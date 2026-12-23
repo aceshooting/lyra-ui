@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} valde',
   actionBarClearSelection: 'Tøm utvalet',
   actionBarSelectionCleared: 'Utvalet er tømt',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Endre storleik på panelet',
+  sheetSnapped: 'Panelstorleiken er endra til {size}',
 };
 
 registerLyraLocale('nn', strings);

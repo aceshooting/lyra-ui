@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'የዳሽቦርድ ውይይት',
   liveConversation: 'ውይይት',
-  liveCanvas: 'የውሂብ ማሳያ ቦታ',
+  liveCanvas: 'የቀጥታ ዳሽቦርድ',
   liveCanvasEmpty: 'ጥያቄ ሲጠይቁ ዳሽቦርዱ እዚህ ይታያል።',
   liveCanvasToolsEmpty: 'መሣሪያ ሲያስኬዱ ውጤቱ እዚህ ይታያል።',
   liveComposerPlaceholder: 'ዳሽቦርድ ይጠይቁ…',

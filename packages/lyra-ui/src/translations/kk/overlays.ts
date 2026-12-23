@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Таңдалды: {count}',
   actionBarClearSelection: 'Таңдауды тазалау',
   actionBarSelectionCleared: 'Таңдау тазартылды',
+  sheetLabel: 'Панель',
+  sheetResizeHandle: 'Панель өлшемін өзгерту',
+  sheetSnapped: 'Панель өлшемі өзгертілді: {size}',
 };
 
 registerLyraLocale('kk', strings);

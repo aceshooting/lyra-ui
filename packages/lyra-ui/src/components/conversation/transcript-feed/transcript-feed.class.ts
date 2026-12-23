@@ -3,15 +3,17 @@ import { newestCollectionWindow } from '../../../internal/collection-window.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { collectionSupport, getCollectionDateTime, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { formatTimeOfDay, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { rowWindow } from '../../../internal/row-window.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './transcript-feed.styles.js';
 import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
@@ -32,6 +34,22 @@ export interface LyraTranscriptEntry {
 }
 
 const NEAR_BOTTOM_PX = 48;
+const TRANSCRIPT_VIRTUAL_THRESHOLD = 1_000;
+const TRANSCRIPT_DEFAULT_ROW_HEIGHT = 28;
+const TRANSCRIPT_DEFAULT_VIEWPORT = 400;
+const TRANSCRIPT_OVERSCAN = 10;
+const TRANSCRIPT_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+function isNonBlankTranscriptId(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const len = value.length;
+  if (len === 0) return false;
+  if (value.charCodeAt(0) > 32 && value.charCodeAt(len - 1) > 32) return true;
+  return value.trim().length > 0;
+}
 
 export interface LyraTranscriptFeedEventMap {
   'lr-follow-change': CustomEvent<{ following: boolean }>;
@@ -143,6 +161,15 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
    *  ARIA-name forwarding without setting a JS property. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
+  @query('[part="base"]') private baseElement?: HTMLElement | null;
+  @state() private virtualScrollTop = 0;
+  private virtualRowHeight = TRANSCRIPT_DEFAULT_ROW_HEIGHT;
+  private virtualRowMeasured = false;
+  private virtualViewportHeight = TRANSCRIPT_DEFAULT_VIEWPORT;
+  private lastWindowStart = 0;
+  private lastWindowEnd = 0;
+  private timeFormatLocale?: string;
+  private timeFormatter?: Intl.DateTimeFormat;
   private _isFirstUpdate = true;
 
   /** Handle on the shared light-DOM `polite` region every announcement is written to. */
@@ -164,22 +191,23 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   }
 
   private normalizedMemo?: { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> };
+  private partitionMemo?: { source: readonly LyraTranscriptEntry[]; finals: LyraTranscriptEntry[]; interims: LyraTranscriptEntry[] };
 
   private get normalizedState(): { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> } {
     const source: unknown = this.entries;
     if (this.normalizedMemo && this.normalizedMemo.source === source) return this.normalizedMemo;
     const seen = new Set<string>();
-    const entries = !Array.isArray(source) ? [] : (source as readonly LyraTranscriptEntry[]).filter((entry) => {
-      if (entry === null || typeof entry !== 'object') return false;
-      if (
-        typeof entry.id !== 'string' ||
-        entry.id.trim().length === 0 ||
-        typeof entry.text !== 'string' ||
-        seen.has(entry.id)
-      ) return false;
-      seen.add(entry.id);
-      return true;
-    });
+    const entries: LyraTranscriptEntry[] = [];
+    if (Array.isArray(source)) {
+      const list = source as readonly LyraTranscriptEntry[];
+      for (let index = 0; index < list.length; index += 1) {
+        const entry = list[index];
+        if (entry === null || typeof entry !== 'object') continue;
+        if (!isNonBlankTranscriptId(entry.id) || typeof entry.text !== 'string' || seen.has(entry.id)) continue;
+        seen.add(entry.id);
+        entries.push(entry);
+      }
+    }
     this.normalizedMemo = { source, entries, ids: seen };
     return this.normalizedMemo;
   }
@@ -192,6 +220,22 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
 
   private get renderWindow() {
     return this.windowEntries(this.normalizedEntries, this.effectiveMaxRenderedEntries);
+  }
+
+  private partitionWindow(entries: readonly LyraTranscriptEntry[]): {
+    readonly finals: readonly LyraTranscriptEntry[];
+    readonly interims: readonly LyraTranscriptEntry[];
+  } {
+    if (this.partitionMemo && this.partitionMemo.source === entries) return this.partitionMemo;
+    const finals: LyraTranscriptEntry[] = [];
+    const interims: LyraTranscriptEntry[] = [];
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!;
+      if (entry.interim) interims.push(entry);
+      else finals.push(entry);
+    }
+    this.partitionMemo = { source: entries, finals, interims };
+    return this.partitionMemo;
   }
 
   override connectedCallback(): void {
@@ -213,6 +257,14 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       this.announcedFinalIds.clear();
       this.pendingSessionBaseline = true;
     }
+    if (changed.has('entries') || changed.has('maxRenderedEntries') || changed.has('follow')) {
+      const { finals } = this.partitionWindow(this.renderWindow.items);
+      if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
+        if (this.virtualScrollTop !== 0) this.virtualScrollTop = 0;
+      } else if (this.follow) {
+        this.virtualScrollTop = Math.max(0, finals.length * this.virtualRowHeight - this.virtualViewportHeight);
+      }
+    }
   }
 
   private get windowNotice(): string {
@@ -229,9 +281,22 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncNoticeTransitions();
+    if (!this.virtualRowMeasured && this.partitionMemo && this.partitionMemo.finals.length > TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      const firstEntry = this.renderRoot.querySelector<HTMLElement>('[part="log"] [part~="entry"]');
+      if (firstEntry && firstEntry.offsetHeight > 0) {
+        this.virtualRowHeight = firstEntry.offsetHeight;
+        this.virtualRowMeasured = true;
+      }
+      if (this.baseElement && this.baseElement.clientHeight > 0) {
+        this.virtualViewportHeight = this.baseElement.clientHeight;
+      }
+    }
     const reengaged = changed.has('follow') && this.follow && changed.get('follow') === false;
     if (changed.has('entries') || reengaged) {
-      if (this.follow) this.scrollToBottom();
+      // willUpdate() already moved the row window to the end; the scroll event refines it once the
+      // real row height is measured, without a second update from inside this one.
+      const base = this.follow ? this.baseElement : null;
+      if (base) base.scrollTop = base.scrollHeight;
     }
     if (changed.has('entries')) this.announceFinalizedEntries();
   }
@@ -244,12 +309,16 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   private announceFinalizedEntries(): void {
     const { entries, ids: currentIds } = this.normalizedState;
     const alreadyAnnounced = this.announcedFinalIds;
-    const fresh: string[] = [];
-    for (const entry of entries) {
+    const establishesBaseline =
+      this._isFirstUpdate || this.sessionChanged || this.pendingSessionBaseline;
+    this.pendingSessionBaseline = false;
+    const fresh: string[] | null = establishesBaseline ? null : [];
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!;
       if (entry.interim) continue;
       if (!alreadyAnnounced.has(entry.id)) {
         alreadyAnnounced.add(entry.id);
-        fresh.push(entry.text);
+        if (fresh) fresh.push(entry.text);
       }
     }
     // Preserve currently retained captions and a bounded recent history for remove/re-add cycles.
@@ -259,14 +328,11 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
         if (!currentIds.has(id)) alreadyAnnounced.delete(id);
       }
     }
-    const establishesBaseline =
-      this._isFirstUpdate || this.sessionChanged || this.pendingSessionBaseline;
-    this.pendingSessionBaseline = false;
-    if (establishesBaseline) return;
+    if (!fresh || fresh.length === 0) return;
     const sink = this.announcements.current('polite');
     if (!sink) return;
-    for (const text of fresh) {
-      const message = text.replace(/\s+/g, ' ').trim();
+    for (let index = 0; index < fresh.length; index += 1) {
+      const message = fresh[index]!.replace(/\s+/g, ' ').trim();
       if (message) sink.announce(message);
     }
   }
@@ -280,7 +346,11 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
    *  split). */
   scrollToBottom(): void {
     this.follow = true;
-    const base = this.renderRoot?.querySelector<HTMLElement>('[part="base"]');
+    const finalsCount = this.partitionMemo?.finals.length ?? 0;
+    if (finalsCount > TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      this.virtualScrollTop = Math.max(0, finalsCount * this.virtualRowHeight - this.virtualViewportHeight);
+    }
+    const base = this.baseElement;
     if (!base) return;
     base.scrollTop = base.scrollHeight;
   }
@@ -293,6 +363,21 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   private onScroll = (e: Event): void => {
     const base = e.currentTarget as HTMLElement;
     const atBottom = base.scrollHeight - base.scrollTop - base.clientHeight <= NEAR_BOTTOM_PX;
+    const finalsCount = this.partitionMemo?.finals.length ?? 0;
+    if (finalsCount > TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      const viewport = base.clientHeight || this.virtualViewportHeight;
+      this.virtualViewportHeight = viewport;
+      const nextWin = rowWindow({
+        scrollTop: base.scrollTop,
+        viewport,
+        rowSize: this.virtualRowHeight,
+        count: finalsCount,
+        overscan: TRANSCRIPT_OVERSCAN,
+      });
+      if (nextWin.start !== this.lastWindowStart || nextWin.endExclusive !== this.lastWindowEnd) {
+        this.virtualScrollTop = base.scrollTop;
+      }
+    }
     if (atBottom === this.follow) return;
     this.follow = atBottom;
     this.emit('lr-follow-change', { following: atBottom });
@@ -314,7 +399,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     });
   };
 
-  private showSpeakerFor(list: LyraTranscriptEntry[], index: number): boolean {
+  private showSpeakerFor(list: readonly LyraTranscriptEntry[], index: number): boolean {
     const prev = list[index - 1];
     const current = list[index]!; // safe: called from list.map(), index is always in-bounds
     return !prev || prev.speaker !== current.speaker;
@@ -326,25 +411,71 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return normalizeLyraTimestamp(typeof timestamp === 'object' ? getCollectionDateTime(timestamp) : timestamp);
   }
 
+  private formatDefaultTimestamp(date: Date): string {
+    const locale = this.effectiveLocale;
+    if (this.timeFormatLocale !== locale || !this.timeFormatter) {
+      this.timeFormatLocale = locale;
+      this.timeFormatter = getDateTimeFormat(locale, TRANSCRIPT_TIME_FORMAT_OPTIONS);
+    }
+    return this.timeFormatter.format(date);
+  }
+
+  private formatEntryTimestamp(date: Date): string {
+    return this.formatTimestamp
+      ? callerFormattedText(this.formatTimestamp, [date], () => this.formatDefaultTimestamp(date))
+      : this.formatDefaultTimestamp(date);
+  }
+
   private renderEntry(
     entry: LyraTranscriptEntry,
     showSpeaker: boolean,
     interim: boolean,
-    format?: (date: Date) => string,
+    interimLabel: string,
   ): TemplateResult {
-    const parts = ['entry'];
-    if (interim) parts.push('interim');
-    const date = format && entry.timestamp != null ? this.entryDate(entry.timestamp) : null;
+    const date = this.withTimestamps && entry.timestamp != null ? this.entryDate(entry.timestamp) : null;
     return html`
-      <div part=${parts.join(' ')} ?data-interim=${interim}>
+      <div part=${interim ? 'entry interim' : 'entry'} ?data-interim=${interim}>
         ${showSpeaker && typeof entry.speaker === 'string' && entry.speaker
           ? html`<span part="speaker" dir="auto">${entry.speaker}</span>`
           : nothing}
         <span part="text" dir="auto">${entry.text}</span>
-        ${interim ? html`<span class="sr-only">${this.localize('transcriptFeedInterim')}</span>` : nothing}
-        ${date ? html`<span part="timestamp">${format!(date)}</span>` : nothing}
+        ${interim ? html`<span class="sr-only">${interimLabel}</span>` : nothing}
+        ${date ? html`<span part="timestamp">${this.formatEntryTimestamp(date)}</span>` : nothing}
       </div>
     `;
+  }
+
+  private renderFinalEntries(finals: readonly LyraTranscriptEntry[]): TemplateResult {
+    if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      this.lastWindowStart = 0;
+      this.lastWindowEnd = finals.length;
+      return html`${repeat(
+        finals,
+        (e) => e.id,
+        (entry, i) => this.renderEntry(entry, this.showSpeakerFor(finals, i), false, ''),
+      )}`;
+    }
+    const win = rowWindow({
+      scrollTop: this.virtualScrollTop,
+      viewport: this.virtualViewportHeight,
+      rowSize: this.virtualRowHeight,
+      count: finals.length,
+      overscan: TRANSCRIPT_OVERSCAN,
+    });
+    this.lastWindowStart = win.start;
+    this.lastWindowEnd = win.endExclusive;
+    const topPx = win.start * this.virtualRowHeight;
+    const bottomPx = (finals.length - win.endExclusive) * this.virtualRowHeight;
+    const slice = finals.slice(win.start, win.endExclusive);
+    return html`${topPx > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topPx}px` })}></div>`
+      : nothing}${repeat(
+        slice,
+        (e) => e.id,
+        (entry, offset) => this.renderEntry(entry, this.showSpeakerFor(finals, win.start + offset), false, ''),
+      )}${bottomPx > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomPx}px` })}></div>`
+      : nothing}`;
   }
 
   private inputLimitMessage(): string {
@@ -361,10 +492,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   override render(): TemplateResult {
     const { items: entries, omitted } = this.renderWindow;
     const inputLimit = this.inputLimitMessage();
-    const finals = entries.filter((entry) => !entry.interim);
-    const interims = entries.filter((entry) => entry.interim);
-    const format = !this.withTimestamps ? undefined : (date: Date): string =>
-      callerFormattedText(this.formatTimestamp, [date], () => formatTimeOfDay(date, this.effectiveLocale));
+    const { finals, interims } = this.partitionWindow(entries);
+    const interimLabel = interims.length ? this.localize('transcriptFeedInterim') : '';
     const empty = entries.length === 0;
     return html`
       <div
@@ -385,11 +514,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
                 aria-live="off"
                 aria-label=${this.logLabel}
               >
-                ${repeat(
-                  finals,
-                  (e) => e.id,
-                  (entry, i) => this.renderEntry(entry, this.showSpeakerFor(finals, i), false, format),
-                )}
+                ${this.renderFinalEntries(finals)}
               </div>
               ${interims.length
                 ? html`
@@ -397,7 +522,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
                       ${repeat(
                         interims,
                         (e) => e.id,
-                        (entry, i) => this.renderEntry(entry, this.showSpeakerFor(interims, i), true, format),
+                        (entry, i) => this.renderEntry(entry, this.showSpeakerFor(interims, i), true, interimLabel),
                       )}
                     </div>
                   `

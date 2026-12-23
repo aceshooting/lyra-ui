@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Pasirinkta: {count}',
   actionBarClearSelection: 'Išvalyti pasirinkimą',
   actionBarSelectionCleared: 'Pasirinkimas išvalytas',
+  sheetLabel: 'Skydelis',
+  sheetResizeHandle: 'Keisti skydelio dydį',
+  sheetSnapped: 'Skydelio dydis pakeistas: {size}',
 };
 
 registerLyraLocale('lt', strings);

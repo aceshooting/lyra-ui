@@ -9,6 +9,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   closeWithContext: 'Schliessen: {snippet}',
   closeWithTruncatedContext: 'Schliessen: {snippet}…',
+  sheetResizeHandle: 'Bereichsgrösse ändern',
+  sheetSnapped: 'Bereichsgrösse auf {size} geändert',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

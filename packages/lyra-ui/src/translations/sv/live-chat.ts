@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chatt för instrumentpaneler',
   liveConversation: 'Konversation',
-  liveCanvas: 'Visningsyta för data',
+  liveCanvas: 'Instrumentpanel i realtid',
   liveCanvasEmpty: 'Ställ en fråga så visas instrumentpanelen här.',
   liveCanvasToolsEmpty: 'Kör ett verktyg så visas resultatet här.',
   liveComposerPlaceholder: 'Be om en instrumentpanel…',

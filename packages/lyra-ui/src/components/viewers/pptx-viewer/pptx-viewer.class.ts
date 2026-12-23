@@ -11,7 +11,7 @@ import {
   type LyraSearchChangeDetail,
   type LyraTextViewerTargetEventMap,
 } from '../../../internal/text-viewer-target.js';
-import { LyraUserFacingError, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, LyraUserFacingError, resolveMaxResourceBytes, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
@@ -220,6 +220,11 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   /** URL of the PPTX file. */
   @property() src = '';
 
+  /** Maximum source bytes; defaults to 25 MiB and can be raised to 250 MiB.
+   * @default 26214400 */
+  // numeric-guard-exempt: resolveMaxResourceBytes bounds the byte budget before reading.
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' }) maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
+
   /** Document links emit only (`event`, default), are inert (`off`), or open in a new tab
    * after an uncanceled activation (`native`). */
   @property({ useDefault: true }) links: LyraViewerLinks = 'event';
@@ -398,16 +403,22 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   private loadSrc: Blob | ArrayBuffer | string = '';
   /** The fit mode and zoom percentage the mounted renderer was last given. */
   private appliedView?: { fit: PptxFitMode; zoomPercent: number };
-  private readonly source = new ViewerSourceController(this, {
-    load: (response, token) => this.openPresentation(response, token),
-    onError: (error, token) => {
-      if (this.isLoadStale(token)) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
-      this.reportLoadError(failure, message, token);
-    },
-    // A pending renderer open owns the mounted container, so a same-task move keeps it too.
-    retainAcrossMove: () => this.phase !== 'loading',
-  });
+  private readonly source = this.createSourceController();
+
+  private createSourceController(): ViewerSourceController {
+    const readMaxBytes = (): number => resolveMaxResourceBytes(this.maxBytes);
+    return new ViewerSourceController(this, {
+      load: (response, token) => this.openPresentation(response, token),
+      onError: (error, token) => {
+        if (this.isLoadStale(token)) return;
+        const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+        this.reportLoadError(failure, message, token);
+      },
+      get maxBytes(): number { return readMaxBytes(); },
+      // A pending renderer open owns the mounted container, so a same-task move keeps it too.
+      retainAcrossMove: () => this.phase !== 'loading',
+    });
+  }
   private readonly announcements = new ViewerAnnouncementController(this);
   private pptxSearchQuery = '';
   private lastSearchLocale = '';
@@ -1263,6 +1274,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     try {
       const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {
         externalMedia: 'block',
+        lazyMedia: true,
         zipLimits: module.RECOMMENDED_ZIP_LIMITS,
         listOptions: { windowed: true },
         ...(view.fit === 'contain' ? {} : { fitMode: view.fit }),

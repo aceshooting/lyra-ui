@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} انتخاب‌شده',
   actionBarClearSelection: 'پاک‌کردن انتخاب',
   actionBarSelectionCleared: 'انتخاب پاک شد',
+  sheetLabel: 'پنل',
+  sheetResizeHandle: 'تغییر اندازهٔ پنل',
+  sheetSnapped: 'اندازهٔ پنل به {size} تغییر کرد',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

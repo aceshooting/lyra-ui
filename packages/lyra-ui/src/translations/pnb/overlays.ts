@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} چنے گئے',
   actionBarClearSelection: 'چناؤ صاف کرو',
   actionBarSelectionCleared: 'چناؤ صاف ہو گیا',
+  sheetLabel: 'پینل',
+  sheetResizeHandle: 'پینل دا سائز بدلو',
+  sheetSnapped: 'پینل دا سائز {size} کیتا گیا',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

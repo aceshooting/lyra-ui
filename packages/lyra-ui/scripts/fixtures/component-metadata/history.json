@@ -47472,7 +47472,7 @@
     "current": {
       "version": "38.2.0",
       "sourceCommit": null,
-      "manifestSha256": "7606d36b885a9f92b8b807742f2b41d7e6a2d1e96f62e6a8632103803672e546",
+      "manifestSha256": "d085d6fcc0f8ddb151a296070ee7478e87e444fb8dd312e38339b453bfb98b07",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -47503,6 +47503,7 @@
         "lr-badge",
         "lr-bar-chart",
         "lr-bar-list",
+        "lr-barcode",
         "lr-box-plot",
         "lr-branch-picker",
         "lr-breadcrumb",
@@ -47661,6 +47662,7 @@
         "lr-markdown",
         "lr-markdown-core",
         "lr-markdown-editor",
+        "lr-masonry",
         "lr-mcp-app",
         "lr-media-card",
         "lr-memory-panel",
@@ -47753,6 +47755,7 @@
         "lr-selection-toolbar",
         "lr-sequence-playback",
         "lr-sequence-strip",
+        "lr-sheet",
         "lr-signature-pad",
         "lr-skeleton",
         "lr-slider",

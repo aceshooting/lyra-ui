@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} vimechaguliwa',
   actionBarClearSelection: 'Futa uteuzi',
   actionBarSelectionCleared: 'Uteuzi umeondolewa',
+  sheetLabel: 'Kidirisha',
+  sheetResizeHandle: 'Badilisha ukubwa wa kidirisha',
+  sheetSnapped: 'Ukubwa wa kidirisha umebadilishwa kuwa {size}',
 };
 
 registerLyraLocale('sw', strings);

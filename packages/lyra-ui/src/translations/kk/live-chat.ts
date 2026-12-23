@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Деректер тақтасын жасау чаты',
   liveConversation: 'Әңгіме',
-  liveCanvas: 'Деректерді көрсету аймағы',
+  liveCanvas: 'Тікелей деректер тақтасы',
   liveCanvasEmpty: 'Сұрақ қойыңыз, сонда деректер тақтасы осында пайда болады.',
   liveCanvasToolsEmpty: 'Құралды іске қосыңыз, сонда нәтижесі осында көрсетіледі.',
   liveComposerPlaceholder: 'Деректер тақтасын жасауды сұраңыз…',

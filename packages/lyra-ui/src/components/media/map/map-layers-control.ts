@@ -1,6 +1,7 @@
 import { html, noChange, nothing, render, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -10,6 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
 import { projectIconPaint, type CanonicalIconPaint, type LyraMapPointIconLineCap,
   type LyraMapPointIconLineJoin, type LyraMapPointIconMode } from './map-descriptor-values.js';
+import { mapLayersControlStyles } from './map-layers-control.styles.js';
 
 /**
  * A decorative glyph beside a layer choice: the same SVG path record `point.icons` and legend
@@ -265,6 +267,7 @@ export class MapLayersControl {
   constructor(private readonly host: HTMLElement, private readonly change: (detail: LyraMapLayerChangeDetail) => void) {}
 
   onAdd(): HTMLElement {
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, mapLayersControlStyles.cssText);
     const root = this.host.ownerDocument.createElement('div');
     root.className = 'maplibregl-ctrl map-layers-control';
     root.part.add('layers-control');

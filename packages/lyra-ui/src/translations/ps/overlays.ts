@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ټاکل شوي',
   actionBarClearSelection: 'ټاکنه پاکول',
   actionBarSelectionCleared: 'ټاکنه پاکه شوه',
+  sheetLabel: 'تخته',
+  sheetResizeHandle: 'د تختې کچه بدلول',
+  sheetSnapped: 'د تختې کچه {size} ته بدله شوه',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

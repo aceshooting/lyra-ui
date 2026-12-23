@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { LyraGraph } from '../../lr-graph.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
@@ -12,9 +12,18 @@ interface SpatialWork {
   builtin: { projectedScene(frame: GraphBuiltin3dFrame): SpatialScene; drawNode(...args: unknown[]): void };
 }
 
+/** The 3D runtime loads on demand, so its first paint can land several frames after the mount. */
+async function firstSpatialPaint(graph: LyraGraph): Promise<void> {
+  await waitUntil(() => {
+    const work = (graph as unknown as { spatial?: { paint?: unknown; context?: unknown } }).spatial;
+    return Boolean(work?.paint && work.context);
+  }, 'the spatial scene paints', { timeout: 5000 });
+  await nextFrame();
+}
+
 it('coalesces a burst of 3D hover work at n=10000 and cancels it on disconnect', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${Array.from({ length: 10000 }, (_, i) => ({ id: `n${i}` }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!;
   const work = (graph as unknown as { spatial: SpatialWork }).spatial;
   const hit = countCalls(work, 'hit');
@@ -40,7 +49,7 @@ it('coalesces a burst of 3D hover work at n=10000 and cancels it on disconnect',
 
 it('picks from nearby projected candidates rather than all n=10000 nodes', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${Array.from({ length: 10000 }, (_, i) => ({ id: `n${i}` }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: SpatialWork }).spatial;
   const scene = work.builtin.projectedScene(work.builtinFrame());
   let visited = 0;
@@ -57,7 +66,7 @@ it('picks from nearby projected candidates rather than all n=10000 nodes', async
 
 it('retains spatial paint on selection and zoom-bound updates and avoids per-node canvas saves at n=10000', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${Array.from({ length: 10000 }, (_, i) => ({ id: `n${i}` }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: SpatialWork & { draw(): void; options: { paint(...args: unknown[]): unknown } } }).spatial;
   const paint = countCalls(work.options, 'paint');
   const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!;
@@ -73,7 +82,7 @@ it('retains spatial paint on selection and zoom-bound updates and avoids per-nod
 
 it('culls projected marks outside the spatial viewport at n=10000', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" node-labels="none" .nodes=${Array.from({ length: 10000 }, (_, i) => ({ id: `n${i}` }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: SpatialWork }).spatial;
   const marks = countCalls(work.builtin, 'drawNode');
   try {
@@ -89,7 +98,7 @@ it('batches consecutive spatial edges with matching paint at n=10000 edges', asy
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" node-labels="none"
     .nodes=${[{ id: 'a', position: { x: -30, y: 0, z: 0 } }, { id: 'b', position: { x: 30, y: 0, z: 0 } }]}
     .edges=${Array.from({ length: 10000 }, (_, i) => ({ id: `e${i}`, source: 'a', target: 'b' }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const context = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!.getContext('2d')!;
   const strokes = countCalls(context, 'stroke');
   try {
@@ -104,7 +113,7 @@ it('reuses admitted dash patterns across spatial frames at n=10000 edges', async
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" node-labels="none"
     .nodes=${[{ id: 'a', position: { x: -30, y: 0, z: 0 } }, { id: 'b', position: { x: 30, y: 0, z: 0 } }]}
     .edges=${Array.from({ length: 10000 }, (_, i) => ({ id: `e${i}`, source: 'a', target: 'b', dash: [4, 2] }))}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: { draw(): void } }).spatial;
   const context = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!.getContext('2d')!;
   const original = context.setLineDash;
@@ -125,7 +134,7 @@ it('reuses admitted dash patterns across spatial frames at n=10000 edges', async
 
 it('does not rescan an unchanged spatial visibility set per frame', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${[{ id: 'a' }, { id: 'b' }]} .edges=${[{ source: 'a', target: 'b' }]}></lr-graph>`);
-  await nextFrame();
+  await firstSpatialPaint(graph);
   const work = (graph as unknown as { spatial: SpatialWork & { paint: { visibleEdges: Set<string> } } }).spatial;
   work.builtin.projectedScene(work.builtinFrame());
   const scans = countCalls(work.paint.visibleEdges, Symbol.iterator);

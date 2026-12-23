@@ -18,6 +18,20 @@ const INFLATE_INPUT_SLICE_BYTES = 16 * 1024;
 const STORED_YIELD_BYTES = 4 * 1024 * 1024;
 const STORED_YIELD_ENTRIES = 250;
 const XML_TAG_OPEN = 0x3c;
+/** Little-endian halves of the OLE compound file signature `D0 CF 11 E0 A1 B1 1A E1`. */
+const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
+const COMPOUND_FILE_SIGNATURE_END = 0xe11ab1a1;
+/** General-purpose bit 11: the entry name is UTF-8. */
+const ZIP_FLAG_UTF8 = 0x800;
+/** Code page 437, bytes 0x80 to 0xff. */
+const CP437_UPPER =
+  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+
+function decodeCp437(bytes: Uint8Array): string {
+  let text = '';
+  for (const byte of bytes) text += byte < 0x80 ? String.fromCharCode(byte) : CP437_UPPER[byte - 0x80]!;
+  return text;
+}
 
 function yieldStoreSlice(): Promise<void> {
   return new Promise((resolve) => {
@@ -114,6 +128,12 @@ export interface XmlComplexityLimits {
   maxCells?: number;
   /** Reject any UTF-16/UTF-32 BOM or NUL byte unconditionally on inspected entries. */
   rejectNonUtf8?: boolean;
+  /**
+   * Entries that normally hold binary data, where UTF-16 text or a NUL is no sign of hidden markup.
+   * Each `<` byte counts toward `maxNodes` instead, an upper bound for the elements a peer could
+   * parse there in any encoding.
+   */
+  isBinaryEntry?: (name: string) => boolean;
 }
 
 function abortError(): DOMException {
@@ -325,7 +345,9 @@ export function createXmlComplexityInspectorFactory(
 
   return (entry) => {
     if (!zipEntryLookupNames(entry.name).some((name) => limits.includeEntry(name))) return undefined;
-    const encodingGuard = createXmlEncodingGuard(limits.rejectNonUtf8 === true);
+    const binary = limits.isBinaryEntry !== undefined
+      && zipEntryLookupNames(entry.name).every((name) => limits.isBinaryEntry!(name));
+    const encodingGuard = binary ? undefined : createXmlEncodingGuard(limits.rejectNonUtf8 === true);
     let state: TagScanState = 'text';
     // Local-name length and last three lower-cased bytes, to spot `row` and `c`.
     let localLength = 0;
@@ -396,11 +418,16 @@ export function createXmlComplexityInspectorFactory(
 
     return {
       write(chunk) {
-        encodingGuard.write(chunk);
+        encodingGuard?.write(chunk);
+        if (binary) {
+          for (let index = chunk.indexOf(XML_TAG_OPEN); index >= 0; index = chunk.indexOf(XML_TAG_OPEN, index + 1)) {
+            if (++nodes > limits.maxNodes) fail();
+          }
+        }
         consume(chunk);
       },
       close() {
-        encodingGuard.close();
+        encodingGuard?.close();
         if (state === 'name') finishName();
         state = 'text';
       },
@@ -479,6 +506,11 @@ function parseZipArchiveMetadata(
   // permissiveLayout explicitly admits a preamble before the first entry.
   if (!options.permissiveLayout && firstSignature !== ZIP_LOCAL_FILE_SIGNATURE && firstSignature !== ZIP_END_SIGNATURE) {
     if (options.allowNonZip) {
+      // A compound document (.xls) is dispatched on its own signature and never opened as a ZIP, yet
+      // Excel stores its theme as a complete embedded package, so the scan below would reject it.
+      if (firstSignature === COMPOUND_FILE_SIGNATURE && source.byteLength >= 8 && view.getUint32(4, true) === COMPOUND_FILE_SIGNATURE_END) {
+        return null;
+      }
       // Legacy non-ZIP formats may deliberately share this guard, but a ZIP signature appearing
       // after byte zero is not such a format: it is a prefixed/polyglot ZIP and must not bypass the
       // archive ceilings merely because the first four bytes describe something else.
@@ -570,7 +602,12 @@ function parseZipArchiveMetadata(
     try {
       name = utf8.decode(nameBytes);
     } catch {
-      throw new LyraResourceLimitError(`The ${options.description} archive has an invalid entry name.`);
+      // Without the UTF-8 flag a name is CP437 (APPNOTE 4.4.4); a listing shows it, while a document
+      // package stays strict because every peer would have to resolve the same name.
+      if (!options.permissiveLayout || (view.getUint16(offset + 8, true) & ZIP_FLAG_UTF8) !== 0) {
+        throw new LyraResourceLimitError(`The ${options.description} archive has an invalid entry name.`);
+      }
+      name = decodeCp437(nameBytes);
     }
     if (!name || name.includes('\0')) {
       throw new LyraResourceLimitError(`The ${options.description} archive has an invalid entry name.`);

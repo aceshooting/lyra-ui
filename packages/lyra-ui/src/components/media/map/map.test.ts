@@ -62,18 +62,22 @@ it('draws popup and legend edges in the subtle border tier but keeps the control
     '--lr-theme-color-surface-border-subtle: rgb(1, 2, 3); --lr-theme-color-surface-border: rgb(7, 8, 9)',
   );
   el.setAttribute('data-lr-surface', 'solid');
+  el.legend = Array.from({ length: 101 }, (_, index) => ({
+    color: '#ff0000',
+    label: `Item ${index}`,
+    pattern: 'solid' as const,
+  }));
+  await el.updateComplete;
   const popup = document.createElement('div');
   popup.className = 'maplibregl-popup-content';
-  const legend = document.createElement('div');
-  legend.setAttribute('part', 'legend');
-  const limit = document.createElement('div');
-  limit.setAttribute('part', 'legend-limit');
+  const legend = el.shadowRoot!.querySelector<HTMLElement>('[part="legend"]')!;
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="legend-limit"]')!;
   const group = document.createElement('div');
   group.className = 'maplibregl-ctrl-group';
   const first = document.createElement('button');
   const second = document.createElement('button');
   group.append(first, second);
-  el.shadowRoot!.append(popup, legend, limit, group);
+  el.shadowRoot!.append(popup, group);
 
   expect(getComputedStyle(popup).borderTopColor).to.equal('rgb(1, 2, 3)');
   expect(getComputedStyle(legend).borderTopColor).to.equal('rgb(1, 2, 3)');

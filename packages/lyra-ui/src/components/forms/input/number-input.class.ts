@@ -130,6 +130,10 @@ export class LyraNumberInput extends LyraInput {
     return `${super.inputWrapperParts} number-input`;
   }
 
+  protected override get rendersValueInTemplate(): boolean {
+    return true;
+  }
+
   /** Reads and shows numbers with the grouping and decimal separators of the effective locale
    *  (`lang`/`locale`), e.g. `25.000` and `10,24` in `de`. `value` and the submitted form value stay
    *  in the native `type="number"` form (`25000`, `10.24`). Unset (the default) keeps the native

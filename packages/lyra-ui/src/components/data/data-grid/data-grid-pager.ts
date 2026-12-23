@@ -1,5 +1,8 @@
-import type { html as htmlFn, TemplateResult } from 'lit';
-import type { booleanProperty as booleanPropertyFn } from '../../../internal/native-boolean-property.js';
+import { html, type TemplateResult } from 'lit';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { chevronIcon } from '../../../internal/icons.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
 import {
   pageDetail,
@@ -7,15 +10,6 @@ import {
   type GridHost,
   type GridServices,
 } from './data-grid-projection.js';
-
-/** Static helpers shared from `DataGridBody` so this lazy chunk creates no extra shared chunks. */
-export interface PagerUtils {
-  readonly html: typeof htmlFn;
-  readonly booleanProperty: typeof booleanPropertyFn;
-  readonly stopChildEvent: (event: Event) => void;
-  readonly chevronIcon: () => TemplateResult;
-  readonly getNumberFormat: (locale: string, options?: Intl.NumberFormatOptions) => Intl.NumberFormat;
-}
 
 export interface PagerOwner<Row> {
   readonly host: GridHost<Row>;
@@ -26,8 +20,7 @@ export interface PagerOwner<Row> {
 }
 
 /** Renders the page-size selector and composed `<lr-pagination>` control when `paginate` is enabled. */
-export function renderPager<Row>(u: PagerUtils, owner: PagerOwner<Row>): TemplateResult {
-  const { html, booleanProperty, stopChildEvent, chevronIcon, getNumberFormat } = u;
+export function renderPager<Row>(owner: PagerOwner<Row>): TemplateResult {
   const { host, services, model } = owner;
   const format = getNumberFormat(services.effectiveLocale, {
     maximumFractionDigits: 0,

@@ -1,5 +1,5 @@
 import { finiteInterpolate, finiteRange, finiteRatio } from '../../../internal/numbers.js';
-import type { CanonicalMapChoropleth } from './map-data-layer-runtime.js';
+import type { CanonicalMapChoropleth } from './map-data-layer-model.js';
 import { normalizeMapLegendGradient } from './map-descriptor-values.js';
 import { EMPTY_LEGEND_GRADIENT_TICKS, normalizeMapLegendGradientTicks } from './map-legend-model.js';
 import type { LyraMapChoroplethInterpolation, LyraMapLegendEntry, LyraMapLegendGradientTick, LyraMapLegendPattern } from './map-types.js';

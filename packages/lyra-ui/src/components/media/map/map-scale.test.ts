@@ -107,7 +107,7 @@ it('keeps default marker and popup identities through a brand-color change', asy
     markers: { apply():void; instances:Map<string,Marker> };
   };
   seam.map={remove(){}}; seam.library={Marker,Popup}; el.markers=[{id:'a',lngLat:[0,0],label:'Open popup'}];
-  el.style.setProperty('--lr-color-brand','rgb(1, 2, 3)'); seam.markers.apply();
+  el.style.setProperty('--lr-color-brand','rgb(1, 2, 3)'); seam.markers.apply(); await el.updateComplete;
   const before=seam.markers.instances.get('id:a'); const popup=before!.getPopup();
   el.style.setProperty('--lr-color-brand','rgb(4, 5, 6)'); seam.markers.apply();
   expect(seam.markers.instances.get('id:a')===before).equal(true); expect(creations).equal(1);

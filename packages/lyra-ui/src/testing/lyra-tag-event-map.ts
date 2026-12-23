@@ -170,6 +170,7 @@ import type { LyraDetailsEventMap } from '../components/layout/details/details.c
 import type { LyraDockPanelEventMap } from '../components/layout/dock-panel/dock-panel.class.js';
 import type { LyraDrilldownPanelEventMap } from '../components/layout/drilldown-panel/drilldown-panel.class.js';
 import type { LyraFilterBarEventMap } from '../components/layout/filter-bar/filter-bar.class.js';
+import type { LyraMasonryEventMap } from '../components/layout/masonry/masonry.class.js';
 import type { LyraDropdownItemEventMap } from '../components/layout/menu/dropdown-item.class.js';
 import type { LyraMenuItemEventMap } from '../components/layout/menu/menu-item.class.js';
 import type { LyraMenuEventMap } from '../components/layout/menu/menu.class.js';
@@ -198,6 +199,7 @@ import type { LyraAudioWaveformEventMap } from '../components/media/audio-wavefo
 import type { LyraAvPlayerEventMap } from '../components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroupEventMap } from '../components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatarEventMap } from '../components/media/avatar/avatar.class.js';
+import type { LyraBarcodeEventMap } from '../components/media/barcode/barcode.class.js';
 import type { LyraDropZoneEventMap } from '../components/media/drop-zone/drop-zone.class.js';
 import type { LyraFileInputEventMap } from '../components/media/file-input/file-input.class.js';
 import type { LyraImageComparerEventMap } from '../components/media/image-comparer/image-comparer.class.js';
@@ -226,6 +228,7 @@ import type { LyraPopoverEventMap } from '../components/overlays/overlay/popover
 import type { LyraTooltipEventMap } from '../components/overlays/overlay/tooltip.class.js';
 import type { LyraPopupEventMap } from '../components/overlays/popup/popup.class.js';
 import type { LyraRatingEventMap } from '../components/overlays/rating/rating.class.js';
+import type { LyraSheetEventMap } from '../components/overlays/sheet/sheet.class.js';
 import type { LyraToastItemEventMap } from '../components/overlays/toast/toast-item.class.js';
 import type { LyraToastEventMap } from '../components/overlays/toast/toast.class.js';
 import type { LyraChunkInspectorEventMap } from '../components/retrieval/chunk-inspector/chunk-inspector.class.js';
@@ -333,6 +336,7 @@ export interface LyraTagEventTypes {
   'lr-background-runs': LyraBackgroundRunsEventMap;
   'lr-bar-chart': LyraChartEventMap;
   'lr-bar-list': LyraBarListEventMap;
+  'lr-barcode': LyraBarcodeEventMap;
   'lr-box-plot': LyraBoxPlotEventMap;
   'lr-branch-picker': LyraBranchPickerEventMap;
   'lr-browser-frame': LyraBrowserFrameEventMap;
@@ -465,6 +469,7 @@ export interface LyraTagEventTypes {
   'lr-markdown': LyraMarkdownEventMap;
   'lr-markdown-core': LyraMarkdownCoreEventMap;
   'lr-markdown-editor': LyraMarkdownEditorEventMap;
+  'lr-masonry': LyraMasonryEventMap;
   'lr-mcp-app': LyraMcpAppEventMap;
   'lr-media-card': LyraMediaCardEventMap;
   'lr-memory-panel': LyraMemoryPanelEventMap;
@@ -545,6 +550,7 @@ export interface LyraTagEventTypes {
   'lr-selection-toolbar': LyraSelectionToolbarEventMap;
   'lr-sequence-playback': LyraSequencePlaybackEventMap;
   'lr-sequence-strip': LyraSequenceStripEventMap;
+  'lr-sheet': LyraSheetEventMap;
   'lr-signature-pad': LyraSignaturePadEventMap;
   'lr-slider': LyraSliderEventMap;
   'lr-source-card': LyraSourceCardEventMap;
@@ -746,6 +752,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-search-query-input': { 'lr-invalid': true },
   'lr-segmented': { 'lr-change-request': true },
   'lr-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
+  'lr-sheet': { 'lr-hide': true, 'lr-request-close': true, 'lr-show': true },
   'lr-signature-pad': { 'lr-invalid': true },
   'lr-slider': { 'lr-invalid': true },
   'lr-source-picker': { 'lr-selection-change-request': true },

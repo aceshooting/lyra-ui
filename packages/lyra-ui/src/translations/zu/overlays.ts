@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Kukhethwe okungu-{count}',
   actionBarClearSelection: 'Sula okukhethiwe',
   actionBarSelectionCleared: 'Ukukhetha kusuliwe',
+  sheetLabel: 'Iphaneli',
+  sheetResizeHandle: 'Shintsha usayizi wephaneli',
+  sheetSnapped: 'Usayizi wephaneli ushintshwe waba {size}',
 };
 
 registerLyraLocale('zu', strings);

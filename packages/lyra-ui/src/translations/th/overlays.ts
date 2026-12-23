@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'เลือกแล้ว {count} รายการ',
   actionBarClearSelection: 'ล้างการเลือก',
   actionBarSelectionCleared: 'ล้างการเลือกแล้ว',
+  sheetLabel: 'แผง',
+  sheetResizeHandle: 'ปรับขนาดแผง',
+  sheetSnapped: 'ปรับขนาดแผงเป็น {size} แล้ว',
 };
 
 registerLyraLocale('th', strings);

@@ -242,7 +242,7 @@ the same information and more.
 The element shows one collapsible step per call. `input` is the call's input; `summary` (at most 200
 characters) is a short error description on `state: "error"`; `ms` is the call's duration;
 `result` is optional and, when tabular (`{columns, rows}` or `exportViewData`-compatible), is shown
-in the element's data canvas. A server MUST NOT put secrets or raw upstream bodies in any of them.
+in the element's live dashboard. A server MUST NOT put secrets or raw upstream bodies in any of them.
 
 ### `dashboard`
 

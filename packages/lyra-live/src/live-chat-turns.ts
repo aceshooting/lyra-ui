@@ -36,7 +36,7 @@ export interface LiveTurnView {
   cut?: boolean;
 }
 
-/** A tabular tool result shown in the data canvas. */
+/** A tabular tool result shown in the live dashboard. */
 export interface LiveDataTable {
   title: string;
   /** Shown over the table instead of `title`, which exports keep; empty shows no caption. */

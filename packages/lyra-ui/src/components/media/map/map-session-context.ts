@@ -19,7 +19,9 @@ export interface MapServices {
   readonly peerEvents: MapEngineEvents;
   readonly pendingLoads: PendingLoadTracker;
   readonly featureLoads: number;
+  readonly uiLoads: ReadonlySet<Promise<unknown>>;
   trackFeatureLoad(work: Promise<void>): void;
+  trackUiLoad(work: Promise<unknown>): void;
   map?: MapLibreMapCapability;
   library?: MaplibreModule;
   styleLoaded: boolean;

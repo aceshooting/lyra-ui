@@ -266,31 +266,28 @@ it('does not throw from the focus handler when the shadow-root activeElement get
   expect(errors, 'the queued focus callback must not throw').to.equal(0);
 });
 
-it('does not reacquire external-description observers from a queued update after disconnect', async () => {
-  const Original = window.MutationObserver;
-  const active = new Map<MutationObserver, Node>();
-  window.MutationObserver = class extends Original {
-    override observe(target: Node, options?: MutationObserverInit) {
-      super.observe(target, options);
-      if (options?.attributeFilter?.length === 1 && options.attributeFilter[0] === 'aria-describedby') active.set(this, target);
-    }
-    override disconnect() { super.disconnect(); active.delete(this); }
-  };
-  try {
-    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor aria-describedby="outside-guidance"></lr-code-editor>`);
-    const count = () => [...active.values()].filter((target) => target === el).length;
-    expect(count()).to.equal(1);
-    el.hint = 'Queued render';
-    el.remove();
-    expect(count()).to.equal(0);
-    await el.updateComplete;
-    expect(count()).to.equal(0);
-    document.body.append(el);
-    await el.updateComplete;
-    expect(count()).to.equal(1);
-    el.remove();
-    expect(count()).to.equal(0);
-  } finally { window.MutationObserver = Original; }
+it('does not reacquire external descriptions from a queued update after disconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <span id="outside-guidance">First</span><span id="other-guidance">Second</span>
+    <lr-code-editor aria-describedby="outside-guidance"></lr-code-editor>
+  </div>`);
+  const el = wrapper.querySelector('lr-code-editor') as LyraCodeEditor;
+  const first = wrapper.querySelector('#outside-guidance')!;
+  const second = wrapper.querySelector('#other-guidance')!;
+  if (!('ariaDescribedByElements' in Element.prototype)) return;
+  const describes = (source: Element) => el.input!.ariaDescribedByElements?.includes(source) ?? false;
+  expect(describes(first)).to.equal(true);
+  el.hint = 'Queued render';
+  el.remove();
+  await el.updateComplete;
+  el.setAttribute('aria-describedby', 'other-guidance');
+  await el.updateComplete;
+  expect(describes(first) || describes(second)).to.equal(false);
+  wrapper.append(el);
+  await el.updateComplete;
+  expect(describes(second)).to.equal(true);
+  el.setAttribute('aria-describedby', 'outside-guidance');
+  await waitUntil(() => describes(first) && !describes(second), 'the reconnected editor follows its description');
 });
 
 

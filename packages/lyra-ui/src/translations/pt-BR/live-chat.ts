@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chat do painel',
   liveConversation: 'Conversa',
-  liveCanvas: 'Área de visualização de dados',
+  liveCanvas: 'Painel ao vivo',
   liveCanvasEmpty: 'Faça uma pergunta e o painel aparecerá aqui.',
   liveCanvasToolsEmpty: 'Execute uma ferramenta e o resultado aparecerá aqui.',
   liveComposerPlaceholder: 'Peça um painel…',

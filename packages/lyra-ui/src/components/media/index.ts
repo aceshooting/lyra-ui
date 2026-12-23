@@ -21,6 +21,7 @@ export * from '../lr-media-card.js';
 export * from '../lr-sequence-playback.js';
 export * from '../lr-pan-zoom.js';
 export * from '../lr-qr-code.js';
+export * from '../lr-barcode.js';
 export * from '../lr-video.js';
 export * from '../lr-video-playlist.js';
 export * from '../lr-zoomable-frame.js';

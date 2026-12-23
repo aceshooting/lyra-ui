@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'தரவுப் பலகை அரட்டை',
   liveConversation: 'உரையாடல்',
-  liveCanvas: 'தரவுக் காட்சிப் பகுதி',
+  liveCanvas: 'நேரடி தரவுப் பலகை',
   liveCanvasEmpty: 'ஒரு கேள்வியைக் கேளுங்கள். தரவுப் பலகை இங்கே தோன்றும்.',
   liveCanvasToolsEmpty: 'ஒரு கருவியை இயக்குங்கள். அதன் முடிவு இங்கே தோன்றும்.',
   liveComposerPlaceholder: 'தரவுப் பலகையை உருவாக்கச் சொல்லுங்கள்…',

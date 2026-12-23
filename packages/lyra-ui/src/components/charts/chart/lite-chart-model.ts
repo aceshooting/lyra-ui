@@ -28,6 +28,37 @@ import type { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 
 const EMPTY_MISSING_SET: ReadonlySet<number> = new Set<number>();
 
+export const BAR_CORNER_RADIUS = 4; // px, used only when roundedBars is true
+/** A value tick sits six pixels off the plot; the remaining inset absorbs font-width variance. */
+export const VALUE_AXIS_TICK_OFFSET = 6;
+export const PAD_RIGHT = 8;
+
+export interface FormattedValueAxisTick {
+  value: number;
+  label: string;
+}
+
+export interface LineHitPoint {
+  datasetIndex: number;
+  index: number;
+  x: number;
+  y: number;
+}
+
+/** Projects a pointer event's client coordinates into the host SVG's user coordinate system. */
+export function pointerSvgPosition(svgEl: SVGSVGElement | undefined, event: PointerEvent | MouseEvent): DOMPoint | undefined {
+  const matrix = svgEl?.getScreenCTM();
+  if (!matrix) return undefined;
+  let inverse: DOMMatrix;
+  try {
+    inverse = matrix.inverse();
+  } catch {
+    return undefined;
+  }
+  const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
+  return Number.isFinite(position.x) && Number.isFinite(position.y) ? position : undefined;
+}
+
 export type ZoomSpan = { start: number; end: number };
 
 export function normalizeLiteChartType(value: unknown): LyraLiteChartType {
@@ -898,5 +929,22 @@ export class LiteChartModel {
   categoryGapText(index: number): string {
     const label = normalizeLabel(this.labelText(index)) ?? getNumberFormat(this.view.locale()).format(index + 1);
     return [label, this.view.localize('noData')].join(this.view.localize('chartSummarySeparator'));
+  }
+
+  /** Slides an applied x window when categories append or drop from a rolling buffer. */
+  followZoomData(priorCount: number, count: number, dropped: number): void {
+    const { host } = this;
+    const shown = host.xRange && typeof host.xRange === 'object' ? this.clampZoomRange(host.xRange, priorCount) : null;
+    if (!shown || count < 1) return;
+    let next: ZoomSpan | null;
+    if (host.followLatest && shown.end === priorCount - 1 && count !== priorCount) {
+      const width = shown.end - shown.start;
+      next = shown.start === 0 ? { start: 0, end: count - 1 } : { start: Math.max(0, count - 1 - width), end: count - 1 };
+    } else if (dropped > 0 && !(host.followLatest && shown.end === priorCount - 1)) {
+      next = shown.end < dropped ? null : { start: Math.max(0, shown.start - dropped), end: shown.end - dropped };
+    } else {
+      return;
+    }
+    host.xRange = next ? Object.freeze({ startIndex: next.start, endIndex: next.end }) : null;
   }
 }

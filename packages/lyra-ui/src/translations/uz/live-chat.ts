@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Boshqaruv paneli uchun chat',
   liveConversation: 'Suhbat',
-  liveCanvas: 'Maʼlumotlarni koʻrsatish maydoni',
+  liveCanvas: 'Jonli boshqaruv paneli',
   liveCanvasEmpty: 'Savol bering, boshqaruv paneli shu yerda paydo boʻladi.',
   liveCanvasToolsEmpty: 'Vositalardan birini ishga tushiring, natijasi shu yerda paydo boʻladi.',
   liveComposerPlaceholder: 'Boshqaruv panelini yaratishni soʻrang…',

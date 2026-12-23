@@ -4,20 +4,35 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraMapAnchorSafeArea } from './map-anchor-options.js';
-import type { MapAnchorChildren, MapAnchorController, MapAnchorHost, MapAnchorMapHost } from './map-anchor-controller.js';
+import type { MapAnchorChildren, MapAnchorController } from './map-anchor-controller.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { tag } from '../../../internal/prefix.js';
-import { MapAnchorAvoidance, mergeSafeAreas } from './map-anchor-avoid.js';
+import type { MapAnchorAvoidance } from './map-anchor-avoid.js';
 import { loadMapAnchorRuntime } from './map-feature-loader.js';
 import { ownListLength } from './map-fit.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+
+type AnchorAvoidModule = typeof import('./map-anchor-avoid.js');
+let anchorAvoidModule: AnchorAvoidModule | undefined;
+let anchorAvoidPromise: Promise<AnchorAvoidModule | undefined> | undefined;
+
+function loadAnchorAvoid(): Promise<AnchorAvoidModule | undefined> {
+  if (anchorAvoidModule) return Promise.resolve(anchorAvoidModule);
+  if (!anchorAvoidPromise) {
+    anchorAvoidPromise = import('./map-anchor-avoid.js').then(
+      mod => { anchorAvoidModule = mod; return mod; },
+      () => { anchorAvoidPromise = undefined; return undefined; },
+    );
+  }
+  return anchorAvoidPromise;
+}
 
 declare module './map-session-context.js' {
   interface MapServices { readonly anchors: MapAnchorPlacement; }
 }
 
 type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
-  | 'engine' | 'updating' | 'pointer' | 'view'>;
+  | 'engine' | 'updating' | 'pointer' | 'trackUiLoad' | 'view'>;
 
 export class MapAnchorPlacement {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -25,24 +40,38 @@ export class MapAnchorPlacement {
   controlsAvoidance?: MapAnchorAvoidance;
   syncControlsAvoidance(): void {
     if (!ownListLength(this.host.controlsAvoid) && !this.controlsAvoidance) return;
-    this.controlsAvoidance ??= new MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
+    if (!this.controlsAvoidance && !anchorAvoidModule) {
+      const connection = this.session.connection;
+      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+        if (mod && this.host.isConnected && this.session.connection === connection) this.syncControlsAvoidance();
+      }));
+      return;
+    }
+    this.controlsAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
     this.controlsAvoidance.observe(this.host.isConnected ? this.host.controlsAvoid : undefined);
     this.applyControlsAvoid();
   }
   legendAvoidance?: MapAnchorAvoidance;
   syncLegendAvoidance(): void {
     if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) return;
-    this.legendAvoidance ??= new MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyLegendAvoid(); } });
+    if (!this.legendAvoidance && !anchorAvoidModule) {
+      const connection = this.session.connection;
+      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+        if (mod && this.host.isConnected && this.session.connection === connection) this.syncLegendAvoidance();
+      }));
+      return;
+    }
+    this.legendAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyLegendAvoid(); } });
     this.legendAvoidance.observeTargets(this.host.isConnected ? this.host.legendAvoidElements : undefined);
     this.applyLegendAvoid();
   }
   anchorAvoidance?: MapAnchorAvoidance;
   #mergedSafeArea?: { readonly authored: LyraMapAnchorSafeArea | undefined; readonly avoid: LyraMapAnchorSafeArea | undefined; readonly value: LyraMapAnchorSafeArea | undefined };
   /** `anchorSafeArea` with the observed `anchorAvoid` overlap folded in; stable while neither changes. */
-  #effectiveSafeArea(): LyraMapAnchorSafeArea | undefined {
+  effectiveSafeArea(): LyraMapAnchorSafeArea | undefined {
     const authored = this.host.anchorSafeArea, avoid = this.anchorAvoidance?.area, cached = this.#mergedSafeArea;
     if (cached && cached.authored === authored && cached.avoid === avoid) return cached.value;
-    const value = mergeSafeAreas(authored, avoid);
+    const value = avoid && anchorAvoidModule ? anchorAvoidModule.mergeSafeAreas(authored, avoid) : authored;
     this.#mergedSafeArea = { authored, avoid, value };
     return value;
   }
@@ -50,7 +79,14 @@ export class MapAnchorPlacement {
     const host = this.host;
     const { view } = this.session;
     if (!ownListLength(host.anchorAvoid) && !ownListLength(host.anchorAvoidSides) && !this.anchorAvoidance) return;
-    this.anchorAvoidance ??= new MapAnchorAvoidance({ element: host, direction: () => view.effectiveDirection, changed: () => { this.scheduleSync(); }, gap: () => view.safeAnchorGap });
+    if (!this.anchorAvoidance && !anchorAvoidModule) {
+      const connection = this.session.connection;
+      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+        if (mod && host.isConnected && this.session.connection === connection) this.syncAnchorAvoidance();
+      }));
+      return;
+    }
+    this.anchorAvoidance ??= new anchorAvoidModule!.MapAnchorAvoidance({ element: host, direction: () => view.effectiveDirection, changed: () => { this.scheduleSync(); }, gap: () => view.safeAnchorGap });
     if (host.isConnected) this.anchorAvoidance.observe(host.anchorAvoid, host.anchorAvoidSides);
     else this.anchorAvoidance.observe(undefined);
   }
@@ -75,7 +111,7 @@ export class MapAnchorPlacement {
     if (this.controller) return this.controller;
     if (this.host.anchorLngLat === null || this.host.anchorLngLat === undefined) return undefined;
     const runtime = this.#placementRuntime();
-    return runtime && (this.controller = new runtime.MapAnchorController(this.#anchorHost()));
+    return runtime && (this.controller = runtime.createSlotAnchorController(this, this.session, this.host));
   }
 
   /** The anchor runtime, imported on first use; the slot anchor and every child anchor share one import. */
@@ -102,12 +138,7 @@ export class MapAnchorPlacement {
   anchorChildren(): MapAnchorChildren | undefined {
     if (this.childAnchors || this.openChildAnchors.size === 0) return this.childAnchors;
     const runtime = this.#placementRuntime();
-    return this.childAnchors = runtime && new runtime.MapAnchorChildren({
-      ...this.#anchorMapHost(),
-      // Children stay placed through a same-engine style replacement and re-place once it is restored.
-      engineReady: () => this.session.styleLoaded || this.session.engine.mapLoadEmitted,
-      canvas: () => { try { return (this.session.map?.getCanvas?.() as HTMLCanvasElement | undefined) ?? null; } catch { return null; } },
-    }, this.childSet);
+    return this.childAnchors = runtime && runtime.createChildAnchors(this, this.session, this.host);
   }
 
   sync(): void { this.runtime()?.sync(); this.anchorChildren()?.sync(); }
@@ -130,44 +161,6 @@ export class MapAnchorPlacement {
       refresh(node); node.querySelectorAll(tag('map-anchor')).forEach(refresh);
     }
   };
-
-  #anchorMapHost(): MapAnchorMapHost {
-    const session = this.session;
-    const { view } = session;
-    return {
-      element: this.host,
-      container: () => view.containerEl,
-      map: () => session.map,
-      generations: () => [session.styleGeneration, session.connection],
-      updateActive: () => session.updating,
-      afterUpdate: (callback, key) => { view.scheduleAfterUpdate(callback, key); },
-      interactionBlocked: () => session.pointer.blocked(),
-      direction: () => view.effectiveDirection,
-      mapSafeArea: () => this.#effectiveSafeArea(),
-    };
-  }
-
-  #anchorHost(): MapAnchorHost {
-    const host = this.host;
-    const { view } = this.session;
-    return {
-      ...this.#anchorMapHost(),
-      key: 'map-anchor',
-      overlayHost: host,
-      wrapper: () => view.anchorEl,
-      fence: () => view.anchorBoundaryEl,
-      content: () => host.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="anchor"]'),
-      styleLoaded: () => this.session.styleLoaded,
-      request: () => host.anchorLngLat,
-      boundary: () => host.anchorBoundary,
-      safeArea: () => this.#effectiveSafeArea(),
-      closable: () => host.anchorClosable,
-      pending: () => host.isUpdatePending,
-      requestClose: detail => !view.emit('lr-map-anchor-close-request', detail, { cancelable: true }).defaultPrevented,
-      retire: () => { host.anchorLngLat = null; },
-      emitClose: detail => { view.emit('lr-map-anchor-close', detail); },
-    };
-  }
 
   /** The `anchorClosable` action: localized text, or an icon button named by the same string. */
   renderClose(): TemplateResult {
@@ -200,29 +193,11 @@ export class MapAnchorPlacement {
     return this.anchorChildren()?.run(anchor, operation, value);
   }
 
-  /** Writes the observed `controlsAvoid` overlap onto `[part="base"]` as private inset edges that
-   * fold the authored `--lr-map-controls-inset-*` in; a free edge is removed, so the public token
-   * alone applies exactly as before. Re-run after the first render. */
   private applyControlsAvoid(): void {
-    const base = this.host.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-    if (!base) return;
-    const area = this.controlsAvoidance?.area;
-    for (const [key, edge] of [['blockStart', 'block-start'], ['blockEnd', 'block-end'], ['inlineStart', 'inline-start'], ['inlineEnd', 'inline-end']] as const) {
-      const name = `--_lr-map-controls-inset-${edge}`, value = area?.[key];
-      if (value) base.style.setProperty(name, `calc(var(--lr-map-controls-inset-${edge}, 0px) + ${value}px)`);
-      else base.style.removeProperty(name);
-    }
+    anchorAvoidModule?.applyControlsAvoid(this.host, this.controlsAvoidance);
   }
 
-  /** Writes observed `legendAvoidElements` overlap onto `[part="base"]` so the legend clears those obstacles. */
   applyLegendAvoid(): void {
-    const base = this.host.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-    if (!base) return;
-    const area = this.legendAvoidance?.area;
-    for (const [key, edge] of [['blockStart', 'block-start'], ['blockEnd', 'block-end'], ['inlineStart', 'inline-start'], ['inlineEnd', 'inline-end']] as const) {
-      const name = `--_lr-map-legend-avoid-${edge}`, value = area?.[key];
-      if (value) base.style.setProperty(name, `${value}px`);
-      else base.style.removeProperty(name);
-    }
+    anchorAvoidModule?.applyLegendAvoid(this.host, this.legendAvoidance);
   }
 }

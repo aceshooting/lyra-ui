@@ -64,6 +64,14 @@ export class LyraRecurrenceInput extends LyraInput {
     return this.value ? 'recurrence-description' : '';
   }
 
+  protected override get rendersValueInTemplate(): boolean {
+    return true;
+  }
+
+  protected override get hasExtraValidation(): boolean {
+    return true;
+  }
+
   protected override get internalIds(): readonly string[] {
     return [...super.internalIds, 'recurrence-description'];
   }

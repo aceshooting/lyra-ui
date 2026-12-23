@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: 'Избрани: {count}',
   actionBarClearSelection: 'Изчисти избора',
   actionBarSelectionCleared: 'Изборът е изчистен',
+  sheetLabel: 'Панел',
+  sheetResizeHandle: 'Преоразмери панела',
+  sheetSnapped: 'Панелът е преоразмерен до {size}',
 };
 
 registerLyraLocale('bg', strings);

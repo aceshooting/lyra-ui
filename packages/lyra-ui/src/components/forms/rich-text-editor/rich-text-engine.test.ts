@@ -321,4 +321,227 @@ describe('createRichTextEngine', () => {
       expect(target.hasContent(), sample).to.equal(expectedHasContent);
     }
   });
+
+  it('covers trusted beforeinput guards, drop/paste edges, attribute filtering, caching, and detached rects', async () => {
+    const el = await mounted(html`<lr-rich-text-editor actions="" value="<p>hello</p>"></lr-rich-text-editor>`);
+    el.focus();
+    el.select();
+
+    // Unoffered browser formatting chord does not format; history undo/redo runs through ProseMirror.
+    await sendKeys({ press: `${MOD}+b` });
+    expect(el.value).to.equal('<p>hello</p>');
+
+    await sendKeys({ press: 'End' });
+    await sendKeys({ type: '!' });
+    expect(el.value).to.equal('<p>hello!</p>');
+    await sendKeys({ press: `${MOD}+z` });
+    expect(el.value).to.equal('<p>hello</p>');
+    await sendKeys({ press: `${MOD}+Shift+Z` });
+    expect(el.value).to.equal('<p>hello!</p>');
+
+    // Mousedown when task-list is disabled does not intercept.
+    const md = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+    content(el).dispatchEvent(md);
+    expect(md.defaultPrevented).to.equal(false);
+
+    // Drop without a dataTransfer prevents default cleanly.
+    const emptyDrop = new DragEvent('drop', { bubbles: true, cancelable: true, composed: true });
+    content(el).dispatchEvent(emptyDrop);
+    expect(emptyDrop.defaultPrevented).to.equal(true);
+
+    // Dropping HTML that sanitizes to nothing flushes the pending filter report (slice.size === 0).
+    const filteredPromise = oneEvent(el, 'lr-content-filtered');
+    drop(el, transferOf({ 'text/html': '<img src="https://x.test/a.png">' }));
+    expect((await filteredPromise).detail).to.deep.equal({ source: 'drop', removed: 1 });
+
+    // Paste during composition with empty DataTransfer, and with HTML inside a code block.
+    el.value = '<pre><code>code</code></pre>';
+    await el.updateComplete;
+    el.focus();
+    content(el).dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    if (keepsClipboardData()) {
+      expect(paste(el, transferOf({})).defaultPrevented).to.equal(true);
+      expect(paste(el, transferOf({ 'text/html': '<b>ignored</b>', 'text/plain': 'plain' })).defaultPrevented).to.equal(true);
+      expect(el.value).to.include('plain');
+      expect(el.value).to.not.include('<strong>');
+    }
+    content(el).dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+
+    // firstTextblock skips non-textblock nodes like <hr> under AllSelection.
+    el.value = '<hr><p>after rule</p>';
+    await el.updateComplete;
+    el.select();
+    expect(el.isFormatActive('heading')).to.equal(false);
+    expect(el.applyFormat('heading', { level: 2 })).to.equal(true);
+    expect(el.value).to.equal('<hr><h2>after rule</h2>');
+
+    // Direct engine tests: disabled task-list/table actions, attribute filtering, caches, and handleDrop editable flip.
+    const kit = (await loadProseMirror())!;
+    const purify = (await loadDompurify())!;
+    const mount = await fixture<HTMLDivElement>(html`<div></div>`);
+    let isEditable = true;
+    let flipOnDrop = false;
+    engine = createRichTextEngine(kit, purify, mount, '<p>first</p><p>second</p>', {
+      images: () => 'remote',
+      headingLevels: () => '2 3',
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+      inputRules: () => true,
+      editable: () => {
+        if (flipOnDrop) {
+          flipOnDrop = false;
+          isEditable = false;
+          return true;
+        }
+        return isEditable;
+      },
+      attributes: () => ({ role: 'textbox', contenteditable: 'false', class: 'ignored-class' }),
+    }, {
+      documentChanged() {}, selectionChanged() {}, filtered() {}, keydown: () => false, paste: () => false,
+    }, false);
+
+    expect(engine.dom.classList.contains('ignored-class')).to.equal(false);
+    expect(engine.canApply('task-list')).to.equal(false);
+    expect(engine.apply('task-list')).to.equal(false);
+    expect(engine.canApply('table')).to.equal(false);
+    expect(engine.apply('table')).to.equal(false);
+
+    // blockTextCache reuse on structurally shared first block + docHasImage cache hit with image.
+    expect(engine.getText()).to.equal('first\nsecond');
+    engine.insert('!', 'text');
+    expect(engine.getText()).to.include('second');
+    engine.setContent('<p><img src="https://example.test/img.png" alt="pic"></p>');
+    expect(engine.hasImage()).to.equal(true);
+    expect(engine.hasImage()).to.equal(true);
+    expect(engine.hasContent()).to.equal(true);
+
+    // Trigger handleDrop when editable flips false right after handleDOMEvents.drop admits it.
+    engine.setContent('<p>drop target</p>');
+    const pRect = engine.dom.querySelector('p')!.getBoundingClientRect();
+    flipOnDrop = true;
+    engine.dom.dispatchEvent(new DragEvent('drop', {
+      dataTransfer: transferOf({ 'text/plain': 'dropped' }),
+      clientX: Math.round(pRect.left + 2),
+      clientY: Math.round(pRect.top + pRect.height / 2),
+      bubbles: true,
+      cancelable: true,
+    }));
+    expect(engine.getHtml()).to.equal('<p>drop target</p>');
+
+    // Detached HTMLDocument without defaultView returns null from selectionRect() / caretRect().
+    const headlessDoc = document.implementation.createHTMLDocument('headless');
+    const headlessMount = headlessDoc.createElement('div');
+    headlessDoc.body.append(headlessMount);
+    const headlessEngine = createRichTextEngine(kit, purify, headlessMount, '<p>headless</p>', {
+      images: () => 'none',
+      headingLevels: () => '2 3',
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+      inputRules: () => false,
+      editable: () => true,
+      attributes: () => ({ role: 'textbox' }),
+    }, {
+      documentChanged() {}, selectionChanged() {}, filtered() {}, keydown: () => false, paste: () => false,
+    }, false);
+    try {
+      expect(headlessEngine.selectionRect()).to.equal(null);
+      expect(headlessEngine.caretRect()).to.equal(null);
+    } finally {
+      headlessEngine.destroy();
+    }
+  });
+
+  it('covers rich-text-schema span validation, disabled opt-in parse rules, task_item toDOM, plain links, and multi-block serialization', async () => {
+    const kit = (await loadProseMirror())!;
+
+    // Schema with taskList and table enabled: validateSpan, unmarked task-list <li>, task_item.toDOM,
+    // plain link serialization (no target/rel), nbsp attribute escaping, and multi-block serializeRichTextDoc.
+    const enabledSettings = {
+      headingLevels: () => [2, 3],
+      images: () => 'remote' as const,
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+      taskList: () => true,
+      table: () => true,
+    };
+    const enabledSchema = createRichTextSchema(kit, enabledSettings);
+    const enabledParser = kit.model.DOMParser.fromSchema(enabledSchema);
+    const enabledValueSerializer = createRichTextValueSerializer(kit, enabledSchema, enabledSettings);
+    const enabledSchemaSerializer = kit.model.DOMSerializer.fromSchema(enabledSchema);
+
+    // validateSpan rejects invalid colspan/rowspan values.
+    for (const invalid of [0, -1, 21, 1.5, '2']) {
+      expect(() =>
+        enabledSchema.nodes['table_cell']!.create(
+          { colspan: invalid as unknown as number, rowspan: 1 },
+          enabledSchema.nodes['paragraph']!.create(),
+        ).check(),
+      ).to.throw(RangeError);
+      expect(() =>
+        enabledSchema.nodes['table_header']!.create(
+          { colspan: 1, rowspan: invalid as unknown as number },
+          enabledSchema.nodes['paragraph']!.create(),
+        ).check(),
+      ).to.throw(RangeError);
+    }
+
+    // Unmarked <li> inside <ul data-type="task-list"> parses via the priority-55 rule, and
+    // DOMSerializer.fromSchema exercises task_item.toDOM and ordered_list.toDOM.
+    const multiHolder = document.createElement('div');
+    multiHolder.innerHTML =
+      '<ul data-type="task-list"><li><p>Unmarked</p></li><li data-checked="true"><p>Checked</p></li></ul>' +
+      '<ol><li><p>One</p></li></ol>' +
+      '<ol start="5"><li><p>Five</p></li></ol>' +
+      '<p><a href="https://example.test/">plain link</a><img src="https://example.test/a.png" alt="a\u00a0b"><img src="https://example.test/b.png"><img src="http://example.test/bad.png"></p>';
+    const multiDoc = enabledParser.parse(multiHolder);
+
+    const schemaDom = document.createElement('div');
+    schemaDom.append(enabledSchemaSerializer.serializeFragment(multiDoc.content));
+    const taskLis = [...schemaDom.querySelectorAll('ul[data-type="task-list"] > li')];
+    expect(taskLis.map((li) => [li.getAttribute('data-checked'), li.getAttribute('dir')])).to.deep.equal([
+      ['false', 'auto'],
+      ['true', 'auto'],
+    ]);
+
+    const valueDom = document.createElement('div');
+    valueDom.append(enabledValueSerializer.serializeFragment(multiDoc.content));
+    const uncachedHtml = serializeRichTextDoc(multiDoc, enabledSettings);
+    expect(uncachedHtml).to.equal(valueDom.innerHTML);
+    expect(uncachedHtml).to.include('<a href="https://example.test/">plain link</a>');
+    expect(uncachedHtml).to.include('alt="a&nbsp;b"');
+    expect(uncachedHtml).to.include('<img src="https://example.test/b.png" alt="">');
+    expect(uncachedHtml).to.not.include('http://example.test/bad.png');
+
+    const blockCache = new WeakMap<Parameters<typeof serializeRichTextDoc>[0], string>();
+    expect(serializeRichTextDoc(multiDoc, enabledSettings, blockCache)).to.equal(uncachedHtml);
+    expect(serializeRichTextDoc(multiDoc, enabledSettings, blockCache)).to.equal(uncachedHtml);
+
+    // Schema with taskList, table, and images disabled rejects all opted-in structures at parseDOM.
+    const disabledSettings = {
+      headingLevels: () => [2, 3],
+      images: () => 'none' as const,
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+      taskList: () => false,
+      table: () => false,
+    };
+    const disabledSchema = createRichTextSchema(kit, disabledSettings);
+    const disabledParser = kit.model.DOMParser.fromSchema(disabledSchema);
+    const disabledHolder = document.createElement('div');
+    disabledHolder.innerHTML =
+      '<ul data-type="task-list"><li data-checked="true"><p>Task</p></li><li><p>Plain</p></li></ul>' +
+      '<table><tbody><tr><th>H</th><td>D</td></tr></tbody></table>' +
+      '<p><img src="https://example.test/blocked.png">Keep</p>';
+    const disabledDoc = disabledParser.parse(disabledHolder);
+    const disabledHtml = serializeRichTextDoc(disabledDoc, disabledSettings);
+    expect(disabledHtml).to.not.include('data-type="task-list"');
+    expect(disabledHtml).to.not.include('data-checked');
+    expect(disabledHtml).to.not.include('<table>');
+    expect(disabledHtml).to.not.include('<img');
+    expect(disabledHtml).to.include('Keep');
+  });
 });

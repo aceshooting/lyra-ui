@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Töölaua vestlus',
   liveConversation: 'Vestlus',
-  liveCanvas: 'Andmete kuvaala',
+  liveCanvas: 'Reaalajas töölaud',
   liveCanvasEmpty: 'Esita küsimus ja siia ilmub töölaud.',
   liveCanvasToolsEmpty: 'Käivita tööriist ja selle tulemus ilmub siia.',
   liveComposerPlaceholder: 'Palu luua töölaud…',

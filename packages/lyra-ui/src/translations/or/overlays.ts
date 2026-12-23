@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count}ଟି ଚୟନ ହୋଇଛି',
   actionBarClearSelection: 'ଚୟନ ସଫା କରନ୍ତୁ',
   actionBarSelectionCleared: 'ଚୟନ ସଫା ହେଲା',
+  sheetLabel: 'ପ୍ୟାନେଲ୍',
+  sheetResizeHandle: 'ପ୍ୟାନେଲ୍‌ର ଆକାର ବଦଳାନ୍ତୁ',
+  sheetSnapped: 'ପ୍ୟାନେଲ୍‌ର ଆକାର {size} କରାଗଲା',
 };
 
 registerLyraLocale('or', strings);

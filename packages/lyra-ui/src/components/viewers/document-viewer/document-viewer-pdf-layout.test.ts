@@ -160,7 +160,7 @@ describe('PDF layout options on LyraDocumentFile and lr-document-viewer', () => 
     expect(viewer.getAttribute('fit')).to.equal('width');
     expect(viewer.getAttribute('toolbar')).to.equal('compact');
     expect(viewer.hasAttribute('fill')).to.equal(true);
-    expect(viewer.shadowRoot!.querySelector(PDF_VIEWER_TAG)).to.equal(pdf);
+    expect(viewer.shadowRoot!.querySelector(PDF_VIEWER_TAG) === pdf).to.equal(true);
     expect(pdf.fit).to.equal('width');
     expect(pdf.toolbar).to.equal('compact');
     expect(pdf.fill).to.equal(true);
@@ -292,7 +292,7 @@ describe('PDF layout options on LyraDocumentFile and lr-document-viewer', () => 
     // Closing resets rendered element state cleanly.
     viewer.inline = false;
     await viewer.updateComplete;
-    expect(viewer.shadowRoot!.querySelector(PDF_VIEWER_TAG)).to.equal(null);
+    expect(viewer.shadowRoot!.querySelectorAll(PDF_VIEWER_TAG).length).to.equal(0);
   });
 
   it('fills a definite phone container, fits page width, and renders compact controls end-to-end', async () => {

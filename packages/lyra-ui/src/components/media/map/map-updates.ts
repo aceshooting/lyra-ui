@@ -2,18 +2,13 @@ import type { PropertyValues } from 'lit';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { activeElementIn } from '../../../internal/active-element.js';
-import {
-  applyComposedFocusRepair,
-  captureComposedFocusRepair,
-  type ComposedFocusRepairSnapshot,
-} from '../../../internal/focus-navigation.js';
-import { buildDerivedChoroplethLegend } from './map-choropleth-legend.js';
+import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { readPeerCamera } from './map-fit.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 import { sameCenterValue } from './map-camera-controller.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
-import { layerRuntime } from './map-layer-inputs.js';
+import { layerRuntime, loadedLayerEngine } from './map-layer-inputs.js';
 import { supportsWebGL2, hasMapStyle } from './map-engine-connection.js';
 import { EMPTY_DERIVED_LEGEND } from './map-legend-panel.js';
 
@@ -30,7 +25,7 @@ const STYLE = ['activeMapStyle', 'projection', 'terrain'];
 const LIMITS = ['minZoom', 'maxZoom', 'maxBounds', 'cameraPadding'];
 const DATA = ['dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'];
 const ANCHOR = ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'anchorCloseAppearance', 'activeMapStyle', 'dir'];
-const LABELS = ['label', 'lang', 'locale', 'strings', 'markers'];
+const LABELS = ['label', 'lang', 'locale', 'strings'];
 const LEGEND = ['legend', 'legendGradient', 'choropleth', 'choroplethLegend'];
 
 export class MapUpdates {
@@ -111,24 +106,50 @@ export class MapUpdates {
     }
   }
 
-  /** Focus inside the pick or drawing action bar, captured before an update may remove or disable it. */
-  #actionBarFocusRepair: ComposedFocusRepairSnapshot | null = null;
+  /** Focused shadow button or action-bar control captured before an update may remove or disable it. */
+  #focusRepair: { readonly kind: 'action-bar' | 'button'; readonly element: HTMLElement; readonly parent: ParentNode | null } | null = null;
 
   #captureActionBarFocus(): void {
-    const bar = activeElementIn(this.host.shadowRoot)?.closest<HTMLElement>('[part="pick-controls"], [part="drawing-controls"]');
-    this.#actionBarFocusRepair = bar ? captureComposedFocusRepair(bar, bar) : null;
+    const active = activeElementIn(this.host.shadowRoot);
+    if (!isHtmlElement(active)) { this.#focusRepair = null; return; }
+    const bar = active.closest<HTMLElement>('[part="pick-controls"], [part="drawing-controls"]');
+    if (bar) {
+      this.#focusRepair = { kind: 'action-bar', element: active, parent: active.parentNode };
+      return;
+    }
+    const target = shadowFocusTarget(this.host);
+    this.#focusRepair = isHtmlElement(target) && target.localName === 'button'
+      ? { kind: 'button', element: target, parent: target.parentNode }
+      : null;
   }
 
-  /** A removed or disabled action-bar control hands focus to a surviving control or the map canvas. */
+  /** A removed or disabled action-bar or shadow button hands focus to a surviving eligible control. */
   #repairActionBarFocus(): void {
     const { view } = this.session;
-    const repair = this.#actionBarFocusRepair;
-    this.#actionBarFocusRepair = null;
-    if (!repair || (repair.activeElement.isConnected && !repair.activeElement.matches(':disabled'))) return;
-    const survivors = view.renderRoot.querySelectorAll<HTMLElement>('[part="pick-controls"] button, [part="drawing-controls"] button');
-    const canvas = this.session.map?.getCanvas?.() as HTMLElement | undefined;
-    const activate = view.renderRoot.querySelector<HTMLElement>('[part="initialization-activate"]');
-    applyComposedFocusRepair(repair, [...survivors, canvas, activate, view.containerEl]);
+    const repair = this.#focusRepair;
+    this.#focusRepair = null;
+    if (!repair) return;
+    const { element, kind, parent } = repair;
+    const usable = (node: HTMLElement | null | undefined): node is HTMLElement =>
+      Boolean(node && node.isConnected && !node.matches(':disabled') && !node.closest('[inert], [hidden]'));
+    if (usable(element)) return;
+    const current = this.host.ownerDocument.activeElement;
+    if (current && current !== this.host.ownerDocument.body && current !== this.host && current !== element) return;
+    const candidates: Array<HTMLElement | null | undefined> = kind === 'action-bar'
+      ? [
+          ...view.renderRoot.querySelectorAll<HTMLElement>('[part="pick-controls"] button, [part="drawing-controls"] button'),
+          this.session.map?.getCanvas?.() as HTMLElement | undefined,
+          view.renderRoot.querySelector<HTMLElement>('[part="initialization-activate"]'),
+          view.containerEl,
+        ]
+      : parent
+        ? [...parent.children].filter((child): child is HTMLElement => isHtmlElement(child) && child.localName === 'button')
+        : [];
+    for (const candidate of candidates) {
+      if (!usable(candidate)) continue;
+      candidate.focus({ preventScroll: true });
+      if (activeElementIn(this.host.shadowRoot) === candidate || this.host.ownerDocument.activeElement === candidate) return;
+    }
   }
 
   updated(changed: PropertyValues): void {
@@ -226,12 +247,12 @@ export class MapUpdates {
     if (changed.has('maxBounds') && session.map) camera.writeCamera(() => camera.applyMaxBounds());
     if ((changed.has('minZoom') || changed.has('maxZoom')) && session.map) camera.applyZoomLimits();
     if (changed.has('controls') && session.map) controls.syncControls();
-    else if (session.map) controls.syncLayersControl();
+    else if (session.map) void controls.syncLayersControl();
     if (changed.has('drawingMeasurements')) drawing.controller?.scheduleHandles();
     if (changed.has('pickMode') || changed.has('interactionBlocked')) {
-      view.hoverReadout.clear(); pointer.clearMapHover(); pointer.syncCursor();
+      view.hoverReadout?.clear(); pointer.clearMapHover(); pointer.syncCursor();
     }
-    if (changed.has('hoverReadoutRevision') && pointer.hoverReadoutDescribed !== view.hoverReadout.keyboardActive) {
+    if (changed.has('hoverReadoutRevision') && pointer.hoverReadoutDescribed !== (view.hoverReadout?.keyboardActive === true)) {
       chrome.syncMapCanvasDescription();
     }
     if (changed.has('hash') || changed.has('hashFormat')) { camera.syncHash(); camera.applyHash(); }
@@ -293,7 +314,7 @@ export class MapUpdates {
     if (source !== legend.source || locale !== legend.locale || noData !== legend.noData) {
       legend.source = source; legend.locale = locale; legend.noData = noData;
       legend.derivedLegend = source
-        ? buildDerivedChoroplethLegend(source, value => view.formatLocaleNumber(value), noData)
+        ? (loadedLayerEngine()?.buildDerivedChoroplethLegend(source, value => view.formatLocaleNumber(value), noData) ?? EMPTY_DERIVED_LEGEND)
         : EMPTY_DERIVED_LEGEND;
     }
     if (

@@ -1,4 +1,3 @@
-import { createSimulationClock, type ClockSnapshot } from '../../../simulation-clock.js';
 import { isPlainDataRecord, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -132,46 +131,164 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
   update: (detail: LyraMapPlaybackProgressDetail, moved: boolean, tick: boolean, ended: boolean) => void,
   view?: Window | null) {
   const first = points[0]!.time, last = points[points.length - 1]!.time;
-  const owner = view && typeof view.requestAnimationFrame === 'function' ? view : undefined;
-  const scheduler = owner ? {
-    monotonicNow: () => owner.performance.now(), epochNow: () => Date.now(),
-    requestFrame: (callback: () => void) => owner.requestAnimationFrame(callback),
-    cancelFrame: (handle: unknown) => { owner.cancelAnimationFrame(handle as number); },
-  } : undefined;
-  const clock = createSimulationClock({ range: [first, last], instant: first, rate }, scheduler ? { scheduler } : {});
-  let disposed = false;
+  const hostWindow = view === null ? undefined : (view && typeof view.requestAnimationFrame === 'function' ? view : typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function' ? window : undefined);
+  const perfNow = (): number => (hostWindow ?? globalThis).performance.now();
+  let disposed = false, started = false, playing = false, dispatching = false, currentRate = rate;
+  let instant = first, anchorInstant = first, anchorMono = 0;
+  let frameHandle: number | undefined, frameGeneration = 0;
   let index = -1, previousPaint = -Infinity;
-  function render(snapshot: ClockSnapshot): void {
-    const time = snapshot.instant;
-    const tick = snapshot.reason === 'tick' && snapshot.playing;
-    const now = (owner ?? globalThis).performance.now();
-    if (tick && now - previousPaint < 80) return;
+  let deferred: (() => void) | undefined;
+
+  const clamp = (time: number): number => Math.max(first, Math.min(last, time));
+
+  const sampleNow = (): { readonly time: number; readonly mono: number } => {
+    const mono = perfNow();
+    return {
+      mono,
+      time: playing ? clamp(anchorInstant + Math.max(0, mono - anchorMono) * currentRate) : instant,
+    };
+  };
+
+  const cancelFrame = (): void => {
+    frameGeneration += 1;
+    if (frameHandle !== undefined) {
+      const handle = frameHandle;
+      frameHandle = undefined;
+      try { hostWindow?.cancelAnimationFrame(handle); } catch { /* ignore */ }
+    }
+  };
+
+  const deliver = (nextTime: number, isTick: boolean, ended: boolean): void => {
+    if (!started || disposed) return;
+    const now = perfNow();
+    if (isTick && !ended && now - previousPaint < 80) return;
     previousPaint = now;
     let lo = 0, hi = points.length;
     while (lo + 1 < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (points[mid]!.time <= time) lo = mid;
+      const mid = (lo + hi) >>> 1;
+      if (points[mid]!.time <= nextTime) lo = mid;
       else hi = mid;
     }
     const moved = index !== lo;
     index = lo;
-    const ended = snapshot.reason === 'tick' && !snapshot.playing && time === last && first < last;
-    update({ time, index }, moved, tick, ended);
-  }
+    const prevDispatching = dispatching;
+    dispatching = true;
+    try {
+      update({ time: nextTime, index }, moved, isTick && playing, ended);
+    } finally {
+      dispatching = prevDispatching;
+    }
+  };
+
+  const scheduleFrame = (): void => {
+    if (disposed || frameHandle !== undefined || !hostWindow || (!playing && !deferred)) return;
+    const generation = frameGeneration;
+    frameHandle = hostWindow.requestAnimationFrame(() => {
+      if (disposed || generation !== frameGeneration) return;
+      frameHandle = undefined;
+      if (deferred) {
+        const pending = deferred;
+        deferred = undefined;
+        pending();
+        if (!disposed) scheduleFrame();
+        return;
+      }
+      if (!playing) return;
+      const sampled = sampleNow().time;
+      const changed = sampled !== instant;
+      instant = sampled;
+      const ended = sampled >= last && first < last;
+      if (ended) playing = false;
+      if (changed || ended) deliver(instant, true, ended);
+      if ((playing || deferred) && !disposed) scheduleFrame();
+    });
+  };
+
+  const runOrDefer = (operation: () => void): void => {
+    if (dispatching) {
+      deferred = operation;
+      scheduleFrame();
+    } else {
+      deferred = undefined;
+      operation();
+    }
+  };
+
   return {
-    get playing() { return clock.snapshot.playing; },
-    start() { clock.subscribe(render); },
+    get playing() { return playing; },
+    start() {
+      if (started || disposed) return;
+      started = true;
+      deliver(instant, false, false);
+    },
     play() {
-      if (last === first || view === null) return false;
-      if (clock.snapshot.playing) return true;
-      if (clock.snapshot.instant === last) clock.seek(first);
-      if (disposed) return false;
-      clock.play();
+      if (last === first || view === null || !hostWindow || disposed) return false;
+      if (playing) return true;
+      if (instant === last) {
+        runOrDefer(() => {
+          instant = first;
+          anchorInstant = first;
+          playing = false;
+          cancelFrame();
+          deliver(instant, false, false);
+        });
+        if (disposed) return false;
+      }
+      runOrDefer(() => {
+        if (disposed || playing) return;
+        const { time, mono } = sampleNow();
+        instant = time;
+        playing = instant < last;
+        anchorInstant = instant;
+        anchorMono = mono;
+        if (playing) scheduleFrame();
+        deliver(instant, false, false);
+      });
       return true;
     },
-    pause() { clock.pause(); },
-    seek(time: number) { clock.stepTo(Math.max(first, Math.min(last, time))); },
-    setRate(rate: number) { clock.setRate(rate); },
-    dispose() { disposed = true; clock.dispose(); },
+    pause() {
+      if (disposed) return;
+      runOrDefer(() => {
+        if (disposed || !playing) return;
+        instant = sampleNow().time;
+        playing = false;
+        cancelFrame();
+        deliver(instant, false, false);
+      });
+    },
+    seek(time: number) {
+      if (disposed) return;
+      const target = clamp(time);
+      runOrDefer(() => {
+        if (disposed) return;
+        const nextPlaying = playing && target < last;
+        const changed = target !== instant || nextPlaying !== playing;
+        instant = target;
+        anchorInstant = target;
+        anchorMono = perfNow();
+        playing = nextPlaying;
+        if (playing) scheduleFrame();
+        else cancelFrame();
+        if (changed) deliver(instant, false, false);
+      });
+    },
+    setRate(nextRate: number) {
+      if (disposed || !(nextRate > 0) || !Number.isFinite(nextRate)) return;
+      runOrDefer(() => {
+        if (disposed || nextRate === currentRate) return;
+        const { time, mono } = sampleNow();
+        instant = time;
+        anchorInstant = instant;
+        anchorMono = mono;
+        currentRate = nextRate;
+        deliver(instant, false, false);
+      });
+    },
+    dispose() {
+      disposed = true;
+      playing = false;
+      deferred = undefined;
+      cancelFrame();
+    },
   };
 }

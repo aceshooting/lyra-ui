@@ -2,6 +2,7 @@ import { fixture, fixtureCleanup, expect, html, waitUntil } from '@open-wc/testi
 import '../../lr-map.js';
 import { type LyraMapMarker, type LyraMapStyleSpecification } from '../../lr-map.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
+import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
@@ -445,12 +446,7 @@ it('keeps one keyboard popup toggle while marker activation prevents Space scrol
       );
     }
   });
-  (el['session'].markers as unknown as {
-    configureMarkerInteraction: (
-      element: HTMLElement,
-      activation: { id?: string; lngLat: readonly [number, number]; marker: unknown },
-    ) => void;
-  }).configureMarkerInteraction(markerElement, {
+  new MapMarkerRuntime(el['session'].markers, el['session'], el).configureMarkerInteraction(markerElement, {
     id: 'keyboard-marker',
     lngLat: [0, 0],
     marker: { id: 'keyboard-marker', lngLat: [0, 0], label: 'Keyboard marker' },

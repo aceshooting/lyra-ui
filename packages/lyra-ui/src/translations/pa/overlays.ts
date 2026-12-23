@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} ਚੁਣੇ',
   actionBarClearSelection: 'ਚੋਣ ਸਾਫ਼ ਕਰੋ',
   actionBarSelectionCleared: 'ਚੋਣ ਸਾਫ਼ ਕੀਤੀ ਗਈ',
+  sheetLabel: 'ਪੈਨਲ',
+  sheetResizeHandle: 'ਪੈਨਲ ਦਾ ਆਕਾਰ ਬਦਲੋ',
+  sheetSnapped: 'ਪੈਨਲ ਦਾ ਆਕਾਰ {size} ਕੀਤਾ ਗਿਆ',
 };
 
 registerLyraLocale('pa', strings);

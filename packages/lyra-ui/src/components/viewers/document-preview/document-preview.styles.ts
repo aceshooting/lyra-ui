@@ -79,6 +79,16 @@ export const styles = css`
     color: var(--lr-color-text);
   }
 
+  /* Matches TEXT_CHUNK_LINES. max-content keeps long lines inside the box that paint containment
+     clips to, so the scroller still reaches their end. */
+  .text-chunk {
+    display: block;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 200lh;
+  }
+
   /* -- image/* -------------------------------------------------------- */
   [part="body"] img {
     display: block;

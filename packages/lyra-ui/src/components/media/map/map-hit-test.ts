@@ -44,13 +44,24 @@ function length(value: unknown, cap: number): number | undefined {
 function invalid(reason: 'rules' | 'layers' | 'features' | 'point'): MapHitResult { return Object.freeze({ status: 'invalid', reason }); }
 function status(value: 'none' | 'query-error' | 'stale'): MapHitResult { return Object.freeze({ status: value }); }
 
+/** Already-admitted rule arrays produced by `admitMapHitRules`, paired with their interactive
+ *  layer lookup so repeated pointer moves do not re-validate or rebuild index maps per frame. */
+const admittedRuleSets = new WeakMap<readonly MapHitRule[], {
+  readonly rules: readonly MapHitRule[];
+  readonly interactive: readonly MapHitRule[];
+  readonly byLayer: ReadonlyMap<string, MapHitRule>;
+}>();
+
 /** Admit the complete rule set atomically. Basemap membership is always explicit. */
 export function admitMapHitRules(input: unknown): MapHitRulesResult {
+  if (typeof input === 'object' && input !== null && admittedRuleSets.has(input as readonly MapHitRule[])) {
+    return Object.freeze({ status: 'ready', rules: input as readonly MapHitRule[] });
+  }
   const fail = (): MapHitRulesResult => Object.freeze({ status: 'invalid', reason: 'rules' });
   const count = length(input, MAX_LAYERS); if (count === undefined) return fail();
-  const rules: MapHitRule[] = [], seen = new Set<string>();
+  const rules: MapHitRule[] = [], interactiveRules: MapHitRule[] = [], byLayer = new Map<string, MapHitRule>(), seen = new Set<string>();
   for (let index = 0; index < count; index++) {
-    const entry = own(input, String(index)); if (!object(entry)) return fail();
+    const entry = own(input, index); if (!object(entry)) return fail();
     if (!isPlainDataRecord(entry)) return fail();
     const names = keys(entry); if (!names || names.length > 4 || names.some((key) => typeof key !== 'string' || !['layerId', 'owner', 'interactive', 'priority'].includes(key))) return fail();
     const layerId = own(entry, 'layerId'), owner = own(entry, 'owner');
@@ -60,9 +71,17 @@ export function admitMapHitRules(input: unknown): MapHitRulesResult {
     if (names.includes('interactive')) interactive = interactiveValue;
     if (names.includes('priority')) priority = priorityValue;
     if (!id(layerId) || seen.has(layerId) || (owner !== 'overlay' && owner !== 'basemap') || typeof interactive !== 'boolean' || typeof priority !== 'number' || !Number.isFinite(priority) || Math.abs(priority) > 1e6) return fail();
-    seen.add(layerId); rules.push(Object.freeze({ layerId, owner, interactive, priority }));
+    seen.add(layerId);
+    const frozen = Object.freeze({ layerId, owner, interactive, priority });
+    rules.push(frozen);
+    if (interactive) {
+      interactiveRules.push(frozen);
+      byLayer.set(layerId, frozen);
+    }
   }
-  return Object.freeze({ status: 'ready', rules: Object.freeze(rules) });
+  const frozenRules = Object.freeze(rules);
+  admittedRuleSets.set(frozenRules, { rules: frozenRules, interactive: Object.freeze(interactiveRules), byLayer });
+  return Object.freeze({ status: 'ready', rules: frozenRules });
 }
 
 interface Budget { entries: number; chars: number; readonly stack: Set<object> }
@@ -111,15 +130,33 @@ function admittedLayers(input: unknown): readonly string[] | undefined {
   for (let index = 0; index < count; index++) { const value = own(input, String(index)); if (!id(value)) return undefined; result.push(value); }
   return result;
 }
-function select(features: unknown, rules: readonly MapHitRule[], existing: readonly string[], strictMembership = false): MapHitResult {
+function select(
+  features: unknown,
+  rules: readonly MapHitRule[],
+  existing: readonly string[],
+  strictMembership = false,
+  byLayerIndex?: ReadonlyMap<string, MapHitRule>,
+): MapHitResult {
   const count = length(features, MAX_FEATURES); if (count === undefined) return invalid('features');
-  const live = new Set(existing), enabled = new Map(rules.filter((rule) => rule.interactive && live.has(rule.layerId)).map((rule) => [rule.layerId, rule]));
+  if (count === 0) return status('none');
+  const live = existing.length > 4 ? new Set(existing) : undefined;
+  let enabled: ReadonlyMap<string, MapHitRule>;
+  if (byLayerIndex && existing.length === byLayerIndex.size) {
+    enabled = byLayerIndex;
+  } else {
+    const map = new Map<string, MapHitRule>();
+    for (const rule of rules) {
+      if (!rule.interactive) continue;
+      if (live ? live.has(rule.layerId) : existing.includes(rule.layerId)) map.set(rule.layerId, rule);
+    }
+    enabled = map;
+  }
   let winner: unknown, winningRule: MapHitRule | undefined, featureIndex = -1;
   for (let index = 0; index < count; index++) {
-    const feature = own(features, String(index)), layer = own(feature, 'layer'), layerId = own(layer, 'id');
+    const feature = own(features, index), layer = own(feature, 'layer'), layerId = own(layer, 'id');
     if (!object(feature) || !object(layer) || !id(layerId)) return invalid('features');
-    if (strictMembership && !enabled.has(layerId)) return invalid('features');
-    const rule = typeof layerId === 'string' ? enabled.get(layerId) : undefined;
+    const rule = enabled.get(layerId);
+    if (strictMembership && !rule) return invalid('features');
     if (!rule || winningRule && rule.priority! <= winningRule.priority!) continue;
     winner = feature; winningRule = rule; featureIndex = index;
   }
@@ -144,16 +181,20 @@ export function queryMapHit(service: MapHitQueryService, point: { readonly x: nu
 function queryCurrentMapHit(service: MapHitQueryService, point: { readonly x: number; readonly y: number }, rules: unknown, boundary: MapHitQueryBoundary): MapHitResult {
   const current = () => { try { return !boundary.signal?.aborted && (boundary.current?.() ?? true); } catch { return false; } };
   if (!current()) return status('stale');
-  const admitted = admitMapHitRules(rules); if (!current()) return status('stale'); if (admitted.status !== 'ready') return invalid('rules');
+  let cached = typeof rules === 'object' && rules !== null ? admittedRuleSets.get(rules as readonly MapHitRule[]) : undefined;
+  if (!cached) {
+    const admitted = admitMapHitRules(rules); if (!current()) return status('stale'); if (admitted.status !== 'ready') return invalid('rules');
+    cached = admittedRuleSets.get(admitted.rules)!;
+  }
   const x = own(point, 'x'), y = own(point, 'y'); if (!current()) return status('stale'); if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return invalid('point');
+  if (!cached.interactive.length) return status('none');
   const layers: string[] = [];
   try {
     const layerMethod = getInheritedPropertyDescriptor(service, 'getLayer');
     const queryMethod = getInheritedPropertyDescriptor(service, 'queryRenderedFeatures');
     if (!current()) return status('stale');
     if (!layerMethod || !Object.hasOwn(layerMethod, 'value') || typeof layerMethod.value !== 'function' || !queryMethod || !Object.hasOwn(queryMethod, 'value') || typeof queryMethod.value !== 'function') return status('query-error');
-    for (const rule of admitted.rules) {
-      if (!rule.interactive) continue;
+    for (const rule of cached.interactive) {
       if (!current()) return status('stale');
       const layer = layerMethod.value.call(service, rule.layerId);
       if (!current()) return status('stale');
@@ -163,7 +204,7 @@ function queryCurrentMapHit(service: MapHitQueryService, point: { readonly x: nu
     if (!layers.length) return status('none');
     const features = queryMethod.value.call(service, Object.freeze({ x, y }), { layers: Object.freeze(layers) });
     if (!current()) return status('stale');
-    const result = select(features, admitted.rules, layers, true);
+    const result = select(features, cached.interactive, layers, true, cached.byLayer);
     return current() ? result : status('stale');
   } catch { return current() ? status('query-error') : status('stale'); }
 }
@@ -177,41 +218,45 @@ export function zoomPaintValue(value: unknown, zoom: number): number | undefined
   const count = length(value, 512);
   // Both forms are an operator, two leading arguments, then whole stop/output pairs.
   if (count === undefined || count < 3 || count % 2 === 0) return undefined;
-  const entry = (index: number): unknown => own(value, String(index));
+  const entry = (index: number): unknown => own(value, index);
   const input = entry(1), operator = entry(0);
-  const zoomInput = (candidate: unknown): boolean => length(candidate, 1) === 1 && own(candidate, '0') === 'zoom';
+  const zoomInput = (candidate: unknown): boolean => length(candidate, 1) === 1 && own(candidate, 0) === 'zoom';
   const finite = (candidate: unknown): candidate is number => typeof candidate === 'number' && Number.isFinite(candidate);
-  const readStops = (): [number, number][] | undefined => {
-    const stops: [number, number][] = [];
-    for (let index = 3; index + 1 < count; index += 2) {
-      const stop = entry(index), output = entry(index + 1);
-      if (!finite(stop) || !finite(output)) return undefined;
-      stops.push([stop, output]);
-    }
-    return stops;
-  };
   if (operator === 'step') {
     if (!zoomInput(input)) return undefined;
-    const base = entry(2), stops = readStops();
-    if (!finite(base) || !stops) return undefined;
+    const base = entry(2);
+    if (!finite(base)) return undefined;
     let output = base;
-    for (const [stop, next] of stops) {
-      if (zoom < stop) break;
-      output = next;
+    let resolved = false;
+    for (let index = 3; index + 1 < count; index += 2) {
+      const stop = entry(index), next = entry(index + 1);
+      if (!finite(stop) || !finite(next)) return undefined;
+      if (!resolved) {
+        if (zoom < stop) resolved = true;
+        else output = next;
+      }
     }
     return output;
   }
   if (operator !== 'interpolate' || !zoomInput(entry(2)) || count < 5) return undefined;
-  const stops = readStops();
-  if (!stops?.length) return undefined;
-  if (zoom <= stops[0]![0]) return stops[0]![1];
-  for (let index = 1; index < stops.length; index++) {
-    const [z1, v1] = stops[index]!, [z0, v0] = stops[index - 1]!;
-    // Linear in place of the authored curve: every curve this engine offers keeps the sign of the
-    // linear value between two stops, and the sign is all that hit eligibility needs.
-    if (zoom <= z1) return z1 === z0 ? v1 : v0 + (v1 - v0) * (zoom - z0) / (z1 - z0);
+  let firstStop = 0, firstOut = 0, prevStop = 0, prevOut = 0;
+  let result: number | undefined;
+  for (let index = 3; index + 1 < count; index += 2) {
+    const stop = entry(index), out = entry(index + 1);
+    if (!finite(stop) || !finite(out)) return undefined;
+    if (index === 3) {
+      firstStop = prevStop = stop;
+      firstOut = prevOut = out;
+      if (zoom <= firstStop) result = firstOut;
+    } else {
+      if (result === undefined && zoom <= stop) {
+        result = stop === prevStop ? out : prevOut + (out - prevOut) * (zoom - prevStop) / (stop - prevStop);
+      }
+      prevStop = stop;
+      prevOut = out;
+    }
   }
-  return stops.at(-1)![1];
+  return result ?? prevOut;
 }
 
 const OPACITY_PROPERTIES: Readonly<Record<string, readonly string[]>> = Object.freeze({

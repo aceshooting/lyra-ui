@@ -1,7 +1,6 @@
 import type { SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
-import type { CanonicalPointImage } from './map-point-images.js';
 import type { Feature, FeatureCollection } from 'geojson';
-import { projectChoroplethNoData, type CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';
+import { projectChoroplethNoData } from '../../../internal/choropleth-no-data.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -11,9 +10,20 @@ import {
   type OwnDataDescriptorResult,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { projectMapInteractionOptions, type CanonicalMapInteraction } from './map-interaction-options.js';
-import { projectMapDataLayerModel, projectMapRowPlacement, projectMapLabelOptions, type CanonicalMapLabel } from './map-data-layer-model.js';
-import { projectAdmittedGeoJson, type CanonicalGeoJsonProjection } from './map-geojson-diff.js';
+import { projectMapInteractionOptions } from './map-interaction-options.js';
+import {
+  projectMapDataLayerModel,
+  projectMapRowPlacement,
+  projectMapLabelOptions,
+  type CanonicalHeatmapOptions,
+  type CanonicalLineOptions,
+  type CanonicalMapChoropleth,
+  type CanonicalMapDataLayer,
+  type CanonicalPointIcon,
+  type CanonicalPointOptions,
+  type NormalizedClusterOptions,
+} from './map-data-layer-model.js';
+import { projectAdmittedGeoJson } from './map-geojson-diff.js';
 import { stringMatchExpression, type MapDataLayerPointRadius } from './map-data-layers.js';
 import {
   boundedOwnArrayLength,
@@ -22,35 +32,14 @@ import {
   normalizeMapLegendGradient,
   optionalDescriptorValue,
   projectIconPaint,
-  type CanonicalIconPaint,
 } from './map-descriptor-values.js';
 
 // On-demand projection for `dataLayers` and `choropleth`. A map that sets neither never loads this
 // module, its descriptor model or its GeoJSON projection and diffing.
 
-export type { CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';
 export { buildMapLabelLayer } from './map-label-layer.js';
 export { buildProjectedGeoJsonPropertyDiff, projectAdmittedGeoJson } from './map-geojson-diff.js';
-
-export interface CanonicalMapDataLayer extends CanonicalMapInteraction {
-  readonly before?: string;
-  readonly minZoom: number;
-  readonly maxZoom: number;
-  readonly placementRequested: boolean;
-  readonly sourceId: string;
-  readonly geojson: Feature | FeatureCollection;
-  readonly geojsonProjection: CanonicalGeoJsonProjection;
-  readonly label: CanonicalMapLabel | undefined;
-  readonly invalidLabel: boolean;
-  readonly tone: ReturnType<typeof mapTone>;
-  readonly color: string | undefined;
-  readonly strokeColor: string | undefined;
-  readonly line: CanonicalLineOptions | undefined;
-  readonly point: CanonicalPointOptions | undefined;
-  readonly kind: 'auto' | 'heatmap';
-  readonly heatmap: CanonicalHeatmapOptions | undefined;
-  readonly cluster: NormalizedClusterOptions | undefined;
-}
+export { mapLayerEngine as layerEngine } from './map-resource-engine.js';
 
 function mapTone(value: unknown) {
   switch (value) {
@@ -199,20 +188,6 @@ const DEFAULT_CLUSTER_RADIUS_STEPS: readonly (readonly [number, number])[] = Obj
 /** Cap on the cluster count label's font stack; a stack is a fallback chain, not a list. */
 const MAX_CLUSTER_COUNT_FONTS = 8;
 
-/** `LyraMapClusterOptions` with every value normalized to something MapLibre accepts. */
-export interface NormalizedClusterOptions {
-  readonly radius: number;
-  readonly maxZoom: number;
-  readonly radiusSteps: readonly (readonly [number, number])[];
-  readonly colorSteps: readonly (readonly [number, string])[];
-  readonly strokeColor: string | undefined;
-  readonly countFont: readonly string[] | undefined;
-  readonly countColor: string | undefined;
-  readonly countHaloColor: string | undefined;
-  readonly countHaloWidth: number;
-  readonly zoomOnClick: boolean;
-}
-
 /**
  * Normalizes one entry's `cluster` option, or returns `undefined` when clustering is not requested.
  *
@@ -295,35 +270,7 @@ function normalizedClusterFonts(value: unknown): readonly string[] {
   }
 }
 
-export interface CanonicalLineOptions {
-  readonly colors: readonly (readonly [string, string])[];
-  readonly dash: readonly unknown[] | undefined;
-  readonly field: string | undefined;
-  readonly stops: readonly (readonly [number, string])[];
-  readonly width: number | readonly (readonly [number, number])[] | undefined;
-  readonly opacity: number;
-  readonly opacityField: string | undefined;
-  readonly categoryOpacities: readonly (readonly [string, number])[];
-}
-
 export { MapPointImages } from './map-point-images.js';
-
-export interface CanonicalPointOptions {
-  readonly image: CanonicalPointImage | undefined;
-  readonly field: string | undefined;
-  readonly colors: readonly (readonly [string, string])[];
-  readonly radius: number | CanonicalPointRadius;
-  readonly strokeWidth: number;
-  readonly strokeColor: string | undefined;
-  readonly iconField: string | undefined;
-  readonly icons: readonly CanonicalPointIcon[];
-  readonly iconColor: string | undefined;
-  readonly iconSize: number;
-}
-
-export interface CanonicalPointIcon extends CanonicalIconPaint {
-  readonly value: string;
-}
 
 type CanonicalPointRadius = MapDataLayerPointRadius;
 
@@ -451,16 +398,6 @@ function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
   }
 }
 
-/** Immutable heatmap fields copied once from an admitted layer branch. */
-export interface CanonicalHeatmapOptions {
-  readonly weightField: string | undefined;
-  readonly weightRange: readonly [number, number] | undefined;
-  readonly stops: readonly (readonly [number, string])[];
-  readonly radius: number | readonly (readonly [number, number])[] | undefined;
-  readonly intensity: number | readonly (readonly [number, number])[] | undefined;
-  readonly opacity: number | undefined;
-}
-
 function projectedHeatmapRange(value: unknown): readonly [number, number] | undefined {
   try {
     const length = boundedOwnArrayLength(value, 2);
@@ -528,18 +465,6 @@ function projectHeatmapOptions(value: unknown): CanonicalHeatmapOptions | undefi
   } catch {
     return undefined;
   }
-}
-
-/** The accepted, one-read subset of a caller-owned choropleth record. */
-export interface CanonicalMapChoropleth extends CanonicalMapInteraction {
-  readonly sourceId: string;
-  readonly geojson: FeatureCollection;
-  readonly geojsonProjection: CanonicalGeoJsonProjection;
-  readonly field: string;
-  readonly stops: readonly (readonly [number, string])[];
-  readonly interpolation: ReturnType<typeof choroplethInterpolation>;
-  readonly stepBaseColor: string | undefined;
-  readonly noData: CanonicalChoroplethNoData | undefined;
 }
 
 /** `logarithmic` and `step` are kept; anything else interpolates linearly. */

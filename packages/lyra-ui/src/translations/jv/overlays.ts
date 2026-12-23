@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} dipilih',
   actionBarClearSelection: 'Busak pilihan',
   actionBarSelectionCleared: 'Pilihan dibusak',
+  sheetLabel: 'Panel',
+  sheetResizeHandle: 'Owahi ukuran panel',
+  sheetSnapped: 'Ukuran panel diowahi dadi {size}',
 };
 
 registerLyraLocale('jv', strings);

@@ -536,11 +536,29 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private pendingScrollLockRelease?: () => void;
   private hostDescription?: HostDescriptionController;
   private headingReferences?: AccessibleTextReferences;
+  private _panelEl?: HTMLElement;
+  private _bodyEl?: HTMLElement;
+  private bodyFocusable = false;
   private q<T extends Element>(s: string): T | null {
     return this.renderRoot?.querySelector<T>(s) ?? null;
   }
+  private get panelEl(): HTMLElement | null {
+    const cached = this._panelEl;
+    if (cached && this.renderRoot?.contains(cached)) return cached;
+    return (this._panelEl = this.q<HTMLElement>('[part~="panel"]') ?? undefined) ?? null;
+  }
+  private get bodyEl(): HTMLElement | null {
+    const cached = this._bodyEl;
+    if (cached && this.renderRoot?.contains(cached)) return cached;
+    return (this._bodyEl = this.q<HTMLElement>('[part="body"]') ?? undefined) ?? null;
+  }
+  private get backdropEl(): HTMLElement | null {
+    return this.q<HTMLElement>('[part~="backdrop"]');
+  }
   private readonly headingObserver = new OwnedMutationObserver(this, () => this.headingChanged());
   private headingObserverOpen?: boolean;
+  private headingObserverHadHeading = false;
+  private headingObserverChildren?: Element[];
   private readonly bodyOverflowObserver = new OwnedResizeObserver(this, () => this.syncBodyTabIndex());
   private bodyOverflowObservedBody?: HTMLElement;
   /** Invalidates any in-flight `lr-after-show`/`lr-after-hide` wait, so a lifecycle interrupted by
@@ -593,7 +611,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     // Server rendering has no owner document or viewport; the breakpoint is evaluated on the client.
     const view = this.ownerDocument?.defaultView;
     if (!this.fullscreenNarrow || !this.isConnected || typeof view?.matchMedia !== 'function') {
-      this.removeAttribute('data-fullscreen');
+      if (this.hasAttribute('data-fullscreen')) this.removeAttribute('data-fullscreen');
       return;
     }
     const query = view.matchMedia(FULLSCREEN_NARROW_QUERY);
@@ -612,11 +630,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       // A hydrating first render must reproduce the server markup, which never saw the light DOM;
       // the seed then re-reads the children right after it, so a slotted footer is revealed.
       this.seedFirstRenderState(() => {
-        this.hasFooterSlot = this.hasNamedSlotContent('footer');
         this.detectLightDomChrome();
       });
     } else if (changed.has('open') && this.open) {
-      this.hasFooterSlot = this.hasNamedSlotContent('footer');
       this.detectLightDomChrome();
     }
     if (this.open && (changed.has('open') || changed.has('contained'))) {
@@ -642,31 +658,34 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
           typeof explicit === 'function' && active && active !== doc.body && active !== doc.documentElement &&
           active !== this.focusReturnOpener && !focusInside;
         const keepPresentation = this.hasAttribute('data-closing');
-        if (keepPresentation) {
-          this.modalPresentation.beginClose();
-        } else {
-          // Remove `open` before tearing down top-layer/inert/focus so focus restoration does not
-          // force a layout that Lit immediately invalidates by removing `open` milliseconds later.
-          this.removeAttribute('open');
-          this.leaveTopLayer();
-        }
+        const releaseAfterDeactivate = !keepPresentation && !this.nativeModal.requested;
+        if (keepPresentation) this.modalPresentation.beginClose();
+        else if (!releaseAfterDeactivate) this.leaveTopLayer();
         // A nonmodal surface has no synchronous return, so focus left inside it is returned here.
         const returnsFocus = !preserveExternalFocus && (this.overlay !== undefined || focusInside);
+        // Defer scroll-lock release past focus return so clearing `:root` overflow does not force
+        // a full-document style recalculation inside `checkVisibility()` before focus restores.
         this.pendingScrollLockRelease = this.deactivateOverlay({
-          deferScrollLockRelease: keepPresentation,
+          deferScrollLockRelease: true,
           ...(preserveExternalFocus ? { restoreFocus: false } : {}),
         });
-        // Keep the synchronous timing for an available target and retry after the close has settled.
+        if (releaseAfterDeactivate) this.leaveTopLayer();
+        if (!keepPresentation) this.flushPendingScrollLockRelease();
+        // Keep the synchronous timing for an available target and retry after the close has settled
+        // only when synchronous focus return did not already land on the highest-priority target.
         const opener = this.focusReturnOpener;
         this.focusReturnOpener = null;
         this.callReturnFocusTo = undefined;
         if (returnsFocus && (opener || explicit) && this.isConnected) {
-          scheduleDeferredFocusReturn({
-            host: this,
-            candidates: () => [this.usableExplicitTarget(explicit), opener],
-            settled: this.hideSettled,
-            isCurrent: () => !this.open,
-          });
+          const directTarget = typeof explicit === 'function' ? null : (explicit ?? opener);
+          if (!directTarget || deepActiveElement(doc) !== directTarget) {
+            scheduleDeferredFocusReturn({
+              host: this,
+              candidates: () => [this.usableExplicitTarget(explicit), opener],
+              settled: this.hideSettled,
+              isCurrent: () => !this.open,
+            });
+          }
         }
       }
       this.hideSettled = undefined;
@@ -704,7 +723,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.syncHostDescription();
     const opening = changed.has('open') && this.open && this.isConnected;
     const native = opening && this.modalSurface && this.nativeModal.requested;
-    if (!native) this.syncBodyTabIndex();
+    if (!native && (this.open || this.bodyFocusable)) this.syncBodyTabIndex();
     if (opening && this.modalSurface) {
       const fresh = !this.overlay?.isActive();
       if (fresh) this.activateOverlay();
@@ -742,8 +761,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.syncFullscreenQuery();
     this.armHeadingObserver();
     if (this.hasUpdated) this.syncHostDescription();
-    this.syncBodyTabIndex();
-    this.armBodyOverflowObserver();
+    if (this.open || this.bodyFocusable) this.syncBodyTabIndex();
+    if (this.open) this.armBodyOverflowObserver();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element
     // instance) fires disconnectedCallback then connectedCallback
     // synchronously with no update in between, so willUpdate never reruns to
@@ -789,7 +808,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.releaseDeclarativeActions = undefined;
     this.releaseFullscreenQuery?.();
     this.releaseFullscreenQuery = undefined;
-    this.removeAttribute('data-fullscreen');
+    if (this.hasAttribute('data-fullscreen')) this.removeAttribute('data-fullscreen');
     this.resetHeadingObserver();
     this.resetBodyOverflowObserver();
     super.disconnectedCallback();
@@ -805,7 +824,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.transitionToken++;
     this.flushPendingScrollLockRelease();
     this.cancelTransitionAnimations();
-    this.removeAttribute('data-closing');
+    if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
     // A same-turn move can run the queued connectedCallback *inside* this teardown: the overlay
     // suspend above restores the host's inline stack style, and that [CEReactions] write flushes
     // the host's pending reactions. The reconnect has then already restored the open surface and
@@ -869,28 +888,48 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   private headingChanged(): void {
     this.detectLightDomChrome();
-    this.syncBodyTabIndex();
-    // A closed dialog observes only its own child list, which a rebuild would restore unchanged.
-    if (!this.open && this.headingObserver.active) return;
+    if (this.open || this.bodyFocusable) this.syncBodyTabIndex();
+    // A closed dialog observing only its own child list needs no rebuild until opened.
+    if (!this.open && this.headingObserver.active && !this.headingObserverChildren) return;
     this.resetHeadingObserver();
     this.armHeadingObserver();
   }
 
+  private sameObservedChildren(): boolean {
+    const previous = this.headingObserverChildren;
+    if (!previous) return false;
+    const current = this.children;
+    if (previous.length !== current.length) return false;
+    for (let index = 0; index < previous.length; index += 1) {
+      if (previous[index] !== current[index]) return false;
+    }
+    return true;
+  }
+
   private armHeadingObserver(): void {
     if (!this.isConnected) return;
-    if (this.headingObserver.active && this.headingObserverOpen === this.open) return;
+    if (this.headingObserver.active) {
+      if (this.headingObserverOpen === this.open && (!this.open || this.sameObservedChildren())) return;
+      // Without a direct heading subtree, keep the child-slot observer across open/close cycles
+      // instead of tearing down and reconstructing a MutationObserver on every toggle.
+      if (!this.headingObserverHadHeading && (!this.open || this.sameObservedChildren())) return;
+    }
     this.resetHeadingObserver();
     const observer = this.headingObserver;
     this.headingObserverOpen = this.open;
     observer.observe(this, { childList: true });
     if (this.open) {
       let heading: HTMLElement | undefined;
+      const children: Element[] = [];
       for (const child of this.children) {
+        children.push(child);
         observer.observe(child, { attributes: true, attributeFilter: ['slot'] });
         if (!heading && child.getAttribute('slot') === null && child.matches(HEADING_SELECTOR)) {
           heading = child as HTMLElement;
         }
       }
+      this.headingObserverChildren = children;
+      this.headingObserverHadHeading = heading !== undefined;
       if (!heading) return;
       observer.observe(heading, {
         attributes: true,
@@ -916,16 +955,21 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.headingReferences = undefined;
     this.headingObserver.clear();
     this.headingObserverOpen = undefined;
+    this.headingObserverHadHeading = false;
+    this.headingObserverChildren = undefined;
   }
 
   /** Keep the scroll surface in native sequential focus order only while it has scrollable content. */
   private syncBodyTabIndex(): void {
-    const body = this.q<HTMLElement>('[part="body"]');
-    if (!body) return;
     if (!this.open) {
-      if (body.tabIndex !== -1) body.tabIndex = -1;
+      if (!this.bodyFocusable) return;
+      this.bodyFocusable = false;
+      const body = this.bodyEl;
+      if (body && body.tabIndex !== -1) body.tabIndex = -1;
       return;
     }
+    const body = this.bodyEl;
+    if (!body) return;
     const vOverflow = body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0;
     const hOverflow = body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0;
     let overflowing = false;
@@ -934,6 +978,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       const scrolls = (v: string | undefined): boolean => v === 'auto' || v === 'scroll';
       overflowing = (vOverflow && scrolls(style?.overflowY)) || (hOverflow && scrolls(style?.overflowX));
     }
+    this.bodyFocusable = overflowing;
     const next = overflowing ? 0 : -1;
     if (body.tabIndex !== next) body.tabIndex = next;
   }
@@ -943,7 +988,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.resetBodyOverflowObserver();
       return;
     }
-    const body = this.q<HTMLElement>('[part="body"]');
+    const body = this.bodyEl;
     if (!body || this.bodyOverflowObservedBody === body) return;
     this.resetBodyOverflowObserver();
     const observer = this.bodyOverflowObserver;
@@ -968,9 +1013,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   private onDefaultSlotChange = (): void => {
     this.detectLightDomChrome();
-    this.syncBodyTabIndex();
-    this.resetBodyOverflowObserver();
-    this.armBodyOverflowObserver();
+    if (this.open || this.bodyFocusable) this.syncBodyTabIndex();
+    if (this.open) {
+      this.resetBodyOverflowObserver();
+      this.armBodyOverflowObserver();
+    }
   };
 
   /** Whether the last render saw a heading element in the `label` slot. */
@@ -1003,6 +1050,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     let heading: HTMLElement | undefined;
     let hasLabelSlot = false;
     let hasHeaderActionsSlot = false;
+    let hasFooterSlot = false;
     for (const el of this.children) {
       const slot = el.getAttribute('slot');
       if (slot === null) {
@@ -1011,6 +1059,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         if (!hasLabelSlot && this.slotHasContent(el)) hasLabelSlot = true;
       } else if (slot === 'header-actions') {
         if (!hasHeaderActionsSlot && this.slotHasContent(el)) hasHeaderActionsSlot = true;
+      } else if (slot === 'footer') {
+        if (!hasFooterSlot && this.slotHasContent(el)) hasFooterSlot = true;
       }
     }
     this.hasDirectHeading = heading !== undefined;
@@ -1028,6 +1078,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     }
     this.hasLabelSlot = hasLabelSlot;
     this.hasHeaderActionsSlot = hasHeaderActionsSlot;
+    this.hasFooterSlot = hasFooterSlot;
   }
 
   /** Whether a direct child fills the named slot. */
@@ -1044,7 +1095,6 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private onLightDomSlotChange = (event: Event): void => {
     if ((event.target as Node | null)?.parentNode !== this) return;
     this.updateBrowserDerivedState(() => {
-      this.hasFooterSlot = this.hasNamedSlotContent('footer');
       this.detectLightDomChrome();
     });
   };
@@ -1083,7 +1133,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     }
     this.callReturnFocusTo = returnFocusTo;
     this.cancelTransitionAnimations();
-    this.removeAttribute('data-closing');
+    if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
     this.applyOpenState(true);
     return finish(this.settleTransition('lr-after-show'));
   }
@@ -1211,8 +1261,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     await this.updateComplete;
     if (this.transitionToken !== token) return;
     if (this.isConnected && !prefersReducedMotion(this)) {
-      const panel = this.q<HTMLElement>('[part~="panel"]');
-      const backdrop = this.q<HTMLElement>('[part~="backdrop"]');
+      const panel = this.panelEl;
+      const backdrop = this.backdropEl;
       const showing = event === 'lr-after-show';
       const direction = this.effectiveDirection;
       const run = (el: HTMLElement | null, name: string, spec: RegisteredAnimationSpec) =>
@@ -1227,8 +1277,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.cancelTransitionAnimations();
     }
     if (event === 'lr-after-hide') {
-      if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
-      this.leaveTopLayer();
+      if (this.hasAttribute('data-closing')) {
+        this.removeAttribute('data-closing');
+        this.leaveTopLayer();
+      }
       this.flushPendingScrollLockRelease();
     }
     this.emit(event);
@@ -1313,12 +1365,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.overlay = activateOverlay({
       ...(restoreFocusTo ? { restoreFocusTo } : {}),
       host: this,
-      panel: () => this.q<HTMLElement>('[part~="panel"]'),
-      onEscape: () => this.requestClose('keyboard', 'escape', this.q<HTMLElement>('[part~="panel"]')!),
-      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.q<HTMLElement>('[part~="backdrop"]')!),
+      panel: () => this.panelEl,
+      onEscape: () => this.requestClose('keyboard', 'escape', this.panelEl!),
+      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.backdropEl!),
       preferredInitialFocus: () => {
-        const panel = this.q<HTMLElement>('[part~="panel"]');
-        const body = this.q<HTMLElement>('[part="body"]');
+        const panel = this.panelEl;
+        const body = this.bodyEl;
         if (!body || (body.tabIndex < 0 && this.defaultSlotElements().length === 0)) return panel;
         const stops = collectFocusableElements(body);
         return stops.find((stop) => stop !== body) ?? stops[0] ?? panel;
@@ -1359,7 +1411,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const useHeadingForName = !hasExplicitName && renderHeading;
     const showHeader =
       !suppressHeader && (renderHeading || this.hasHeaderActionsSlot || !this.withoutCloseButton);
-    this.slottedLabelHeading = renderHeading && slotHoldsHeading(this, 'label');
+    this.slottedLabelHeading = renderHeading && this.hasLabelSlot && slotHoldsHeading(this, 'label');
     // A heading element slotted into `label` owns the semantics; a second heading would nest them.
     const headingLevel = this.slottedLabelHeading ? undefined : resolveHeadingLevel(this.headingLevel);
     return this.nativeModal.render(html`<div part="backdrop overlay" @click=${this.onBackdropClick}></div><div

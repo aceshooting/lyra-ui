@@ -45,6 +45,9 @@ const strings: LyraLocaleStrings = {
   actionBarSelectedCount: '{count} തിരഞ്ഞെടുത്തു',
   actionBarClearSelection: 'തിരഞ്ഞെടുപ്പ് മായ്ക്കുക',
   actionBarSelectionCleared: 'തിരഞ്ഞെടുപ്പ് മായ്ച്ചു',
+  sheetLabel: 'പാനൽ',
+  sheetResizeHandle: 'പാനലിന്റെ വലുപ്പം മാറ്റുക',
+  sheetSnapped: 'പാനലിന്റെ വലുപ്പം {size} ആക്കി',
 };
 
 registerLyraLocale('ml', strings);

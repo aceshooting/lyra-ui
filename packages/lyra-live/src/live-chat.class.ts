@@ -449,7 +449,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /**
-   * Run one host tool without a model and show its result in the data canvas (see `toolResultView`).
+   * Run one host tool without a model and show its result in the live dashboard (see `toolResultView`).
    * Server mode posts `{ name, input, context }` to `{endpoint}/tools`; other modes run the matching
    * entry of `tools`. Failures resolve with `isError: true` and an error code as `output`: `aborted`,
    * without showing anything, when a new conversation, a mode switch or removal ended the run.

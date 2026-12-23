@@ -1,7 +1,20 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { loadDompurify } from '../../../internal/dompurify-loader.js';
+import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
+import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
+import { RICH_TEXT_MAX_HTML_LENGTH } from '../../../internal/rich-text-sanitize.js';
 import '../../lr-rich-text-editor.js';
-import type { LyraRichTextEditor } from '../../lr-rich-text-editor.js';
+import { LyraRichTextEditor, type LyraRichTextTableOperation } from './rich-text-editor.class.js';
+import {
+  createCheckedTaskInputRules,
+  handleTaskCheckboxMouseDown,
+  parseTableSpan,
+  sanitizeRichTextHtmlExtended,
+} from './rich-text-extensions.js';
+import { createRichTextSchema } from './rich-text-schema.js';
+
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control';
 
 async function mounted(template: ReturnType<typeof html>): Promise<LyraRichTextEditor> {
   const el = await fixture<LyraRichTextEditor>(template);
@@ -267,5 +280,520 @@ describe('lr-rich-text-editor opt-in task-list and table editing', () => {
     await el.updateComplete;
     expect(el.isFormatActive('table')).to.equal(false);
     expect(content(el).querySelector('table') === null).to.equal(true);
+  });
+});
+
+describe('rich-text-extensions sanitization, span parsing, task-list and table edges', () => {
+  it('parses valid numeric and string table spans and defaults out-of-range or invalid values to 1', () => {
+    expect(parseTableSpan(1)).to.equal(1);
+    expect(parseTableSpan(2)).to.equal(2);
+    expect(parseTableSpan(20)).to.equal(20);
+    expect(parseTableSpan(0)).to.equal(1);
+    expect(parseTableSpan(-3)).to.equal(1);
+    expect(parseTableSpan(21)).to.equal(1);
+    expect(parseTableSpan(2.5)).to.equal(1);
+    expect(parseTableSpan(Number.NaN)).to.equal(1);
+    expect(parseTableSpan(Number.POSITIVE_INFINITY)).to.equal(1);
+
+    expect(parseTableSpan('1')).to.equal(1);
+    expect(parseTableSpan(' 5 ')).to.equal(5);
+    expect(parseTableSpan('20')).to.equal(20);
+    expect(parseTableSpan('0')).to.equal(1);
+    expect(parseTableSpan('21')).to.equal(1);
+    expect(parseTableSpan('-2')).to.equal(1);
+    expect(parseTableSpan('abc')).to.equal(1);
+    expect(parseTableSpan('99999999999999999999999')).to.equal(1);
+    expect(parseTableSpan(null)).to.equal(1);
+    expect(parseTableSpan(undefined)).to.equal(1);
+    expect(parseTableSpan({})).to.equal(1);
+  });
+
+  it('sanitizes links, images, task-list attributes, table spans, oversized input, and sanitizer errors in extended mode', async () => {
+    const purify = (await loadDompurify())!;
+
+    // Delegation when neither opt-in flag is enabled.
+    const baseResult = sanitizeRichTextHtmlExtended(purify, '<p>plain</p>', {
+      images: 'none',
+      document,
+    });
+    expect(baseResult.degraded).to.equal(false);
+    expect(baseResult.content.textContent).to.equal('plain');
+
+    // Non-string input produces an empty fragment.
+    const nonString = sanitizeRichTextHtmlExtended(purify, null as unknown as string, {
+      images: 'none',
+      document,
+      taskList: true,
+    });
+    expect(nonString.content.childNodes.length).to.equal(0);
+
+    // Oversized HTML degrades through the base sanitizer ceiling.
+    const oversized = sanitizeRichTextHtmlExtended(
+      purify,
+      `<p>${'a'.repeat(RICH_TEXT_MAX_HTML_LENGTH + 10)}</p>`,
+      { images: 'none', document, table: true },
+    );
+    expect(oversized.degraded).to.equal(true);
+
+    // Sanitizer returning non-string throws TypeError.
+    const brokenPurify = {
+      sanitize: () => 42 as unknown as string,
+    } as unknown as HtmlSanitizer;
+    expect(() =>
+      sanitizeRichTextHtmlExtended(brokenPurify, '<p>x</p>', {
+        images: 'none',
+        document,
+        taskList: true,
+      }),
+    ).to.throw(TypeError);
+
+    // Custom purify reporting removed entries exercises all countReportedRemovals branches.
+    const divEl = document.createElement('div');
+    const scriptEl = document.createElement('script');
+    const classAttr = document.createAttribute('class');
+    const onclickAttr = document.createAttribute('onclick');
+    const fakePurify = {
+      removed: [
+        null,
+        'ignored',
+        { attribute: classAttr },
+        { attribute: onclickAttr },
+        { element: divEl },
+        { element: scriptEl },
+        {},
+      ],
+      sanitize: (htmlInput: string) => htmlInput,
+    } as unknown as HtmlSanitizer;
+    const counted = sanitizeRichTextHtmlExtended(
+      fakePurify,
+      '<p><a href="https://example.test/">ok</a><a>bare</a><a href="javascript:alert(1)">bad</a><a href="  https://example.test/p  ">pad</a><img src="https://example.test/x.png"><img src="http://example.test/bad.png"></p>',
+      { images: 'none', linkSchemes: 'https', document, taskList: true },
+    );
+    // 1 onclick attr + 1 script el + 1 bad href + 2 images stripped under images='none' = 5.
+    expect(counted.removed).to.equal(5);
+    const anchors = [...counted.content.querySelectorAll('a')];
+    expect(anchors[0]!.getAttribute('href')).to.equal('https://example.test/');
+    expect(anchors[1]!.hasAttribute('href')).to.equal(false);
+    expect(anchors[2]!.hasAttribute('href')).to.equal(false);
+    expect(anchors[3]!.getAttribute('href')).to.equal('https://example.test/p');
+    expect(counted.content.querySelectorAll('img').length).to.equal(0);
+
+    // Non-array purify.removed returns 0 reported removals.
+    const noArrayPurify = {
+      removed: 'none',
+      sanitize: (htmlInput: string) => htmlInput,
+    } as unknown as HtmlSanitizer;
+    const remoteImg = sanitizeRichTextHtmlExtended(
+      noArrayPurify,
+      '<p><img src="https://example.test/good.png"><img src="http://example.test/bad.png"></p>',
+      { images: 'remote', document, table: true },
+    );
+    expect(remoteImg.removed).to.equal(1);
+    const survivingImgs = [...remoteImg.content.querySelectorAll('img')];
+    expect(survivingImgs.length).to.equal(1);
+    expect(survivingImgs[0]!.getAttribute('src')).to.equal('https://example.test/good.png');
+
+    // Task-list attribute scrubbing strips misplaced or invalid data-type / data-checked attributes.
+    const taskScrubbed = sanitizeRichTextHtmlExtended(
+      purify,
+      '<p data-type="task-list" data-checked="true">p</p><ul data-type="other"><li data-checked="maybe">x</li></ul><ul data-type="task-list"><li data-checked="true"><p>ok</p></li></ul>',
+      { images: 'none', document, taskList: true },
+    );
+    const pEl = taskScrubbed.content.querySelector('p')!;
+    expect(pEl.hasAttribute('data-type')).to.equal(false);
+    expect(pEl.hasAttribute('data-checked')).to.equal(false);
+    const uls = [...taskScrubbed.content.querySelectorAll('ul')];
+    expect(uls[0]!.hasAttribute('data-type')).to.equal(false);
+    expect(uls[0]!.querySelector('li')!.hasAttribute('data-checked')).to.equal(false);
+    expect(uls[1]!.getAttribute('data-type')).to.equal('task-list');
+
+    // Table span scrubbing strips colspan/rowspan from non-cell elements and normalizes cell spans.
+    const tableScrubbed = sanitizeRichTextHtmlExtended(
+      purify,
+      '<p colspan="2" rowspan="3">p</p><table><tbody><tr><th colspan="1" rowspan="0">A</th><td colspan=" 3 " rowspan="25">B</td></tr></tbody></table>',
+      { images: 'none', document, table: true },
+    );
+    const nonCell = tableScrubbed.content.querySelector('p')!;
+    expect(nonCell.hasAttribute('colspan')).to.equal(false);
+    expect(nonCell.hasAttribute('rowspan')).to.equal(false);
+    const th = tableScrubbed.content.querySelector('th')!;
+    expect(th.hasAttribute('colspan')).to.equal(false);
+    expect(th.hasAttribute('rowspan')).to.equal(false);
+    const td = tableScrubbed.content.querySelector('td')!;
+    expect(td.getAttribute('colspan')).to.equal('3');
+    expect(td.hasAttribute('rowspan')).to.equal(false);
+  });
+
+  it('supports task-list conversions, Mod+Enter toggling, input-rule guards, checkbox click edges, and opting out', async () => {
+    const el = await mounted(html`
+      <lr-rich-text-editor label="Tasks" task-list value="<p>Item</p>"></lr-rich-text-editor>
+    `);
+    el.focus();
+
+    // Mod+Enter outside a task list does nothing.
+    await sendKeys({ press: `${MOD}+Enter` });
+    expect(el.value).to.equal('<p>Item</p>');
+
+    // Wrap paragraph into task list, then toggle checked state with Mod+Enter both ways.
+    expect(el.applyFormat('task-list')).to.equal(true);
+    expect(el.value).to.equal('<ul data-type="task-list"><li data-checked="false"><p>Item</p></li></ul>');
+    await sendKeys({ press: `${MOD}+Enter` });
+    expect(el.value).to.equal('<ul data-type="task-list"><li data-checked="true"><p>Item</p></li></ul>');
+    await sendKeys({ press: `${MOD}+Enter` });
+    expect(el.value).to.equal('<ul data-type="task-list"><li data-checked="false"><p>Item</p></li></ul>');
+
+    // Applying task-list again lifts the task item back into a plain paragraph.
+    expect(el.applyFormat('task-list')).to.equal(true);
+    expect(el.value).to.equal('<p>Item</p>');
+
+    // Convert bullet list -> task list -> bullet list -> ordered list -> task list -> ordered list
+    // while trailing content follows the list, verifying focus stays inside the converted list.
+    el.value = '<ul><li><p>Alpha</p></li><li><p>Beta</p></li></ul><p>After</p>';
+    await el.updateComplete;
+    el.focus();
+    expect(el.applyFormat('task-list')).to.equal(true);
+    expect(el.isFormatActive('task-list')).to.equal(true);
+    expect(el.value).to.equal(
+      '<ul data-type="task-list"><li data-checked="false"><p>Alpha</p></li><li data-checked="false"><p>Beta</p></li></ul><p>After</p>',
+    );
+    expect(el.applyFormat('bulleted-list')).to.equal(true);
+    expect(el.isFormatActive('bulleted-list')).to.equal(true);
+    expect(el.value).to.equal('<ul><li><p>Alpha</p></li><li><p>Beta</p></li></ul><p>After</p>');
+
+    expect(el.applyFormat('numbered-list')).to.equal(true);
+    expect(el.value).to.equal('<ol><li><p>Alpha</p></li><li><p>Beta</p></li></ol><p>After</p>');
+    expect(el.applyFormat('task-list')).to.equal(true);
+    expect(el.isFormatActive('task-list')).to.equal(true);
+    expect(el.value).to.equal(
+      '<ul data-type="task-list"><li data-checked="false"><p>Alpha</p></li><li data-checked="false"><p>Beta</p></li></ul><p>After</p>',
+    );
+    expect(el.applyFormat('numbered-list')).to.equal(true);
+    expect(el.isFormatActive('numbered-list')).to.equal(true);
+    expect(el.value).to.equal('<ol><li><p>Alpha</p></li><li><p>Beta</p></li></ol><p>After</p>');
+
+    // Right-click and non-checkbox clicks do not toggle task checkboxes, while nested child inside checkbox does.
+    el.value = '<ul data-type="task-list"><li data-checked="false"><p>Click target</p></li></ul>';
+    await el.updateComplete;
+    const checkbox = content(el).querySelector<HTMLElement>('.lr-task-checkbox')!;
+    checkbox.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true, cancelable: true }));
+    expect(el.value).to.include('data-checked="false"');
+
+    const pNode = content(el).querySelector('p')!;
+    pNode.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+    expect(el.value).to.include('data-checked="false"');
+
+    const nestedGlyph = document.createElement('span');
+    checkbox.append(nestedGlyph);
+    nestedGlyph.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.value).to.include('data-checked="true"');
+
+    // Input rule preserves trailing paragraph text when typing `[ ] ` at the start of an existing paragraph.
+    el.value = '<p>trailing</p>';
+    await el.updateComplete;
+    el.focus();
+    await sendKeys({ press: 'Home' });
+    await sendKeys({ type: '[ ] ' });
+    await el.updateComplete;
+    expect(el.value).to.equal('<ul data-type="task-list"><li data-checked="false"><p>trailing</p></li></ul>');
+
+    // Input rule does not convert inside a heading or an existing bullet/task list.
+    el.value = '<h2></h2>';
+    await el.updateComplete;
+    el.focus();
+    await sendKeys({ type: '[x] heading' });
+    await el.updateComplete;
+    expect(el.value).to.equal('<h2>[x] heading</h2>');
+
+    el.value = '<ul><li><p></p></li></ul>';
+    await el.updateComplete;
+    el.focus();
+    await sendKeys({ type: '[x] nested' });
+    await el.updateComplete;
+    expect(el.value).to.equal('<ul><li><p>[x] nested</p></li></ul>');
+
+    // Turning taskList off re-canonicalizes existing task lists into standard bullet lists.
+    el.value = '<ul data-type="task-list"><li data-checked="true"><p>Done</p></li></ul>';
+    await el.updateComplete;
+    el.taskList = false;
+    await el.updateComplete;
+    expect(el.value).to.equal('<ul><li><p>Done</p></li></ul>');
+  });
+
+  it('exercises direct handleTaskCheckboxMouseDown and createCheckedTaskInputRules fallback guards', async () => {
+    const kit = (await loadProseMirror())!;
+    const schema = createRichTextSchema(kit, {
+      headingLevels: () => [2, 3],
+      images: () => 'none',
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+      taskList: () => true,
+      table: () => false,
+    });
+    const nodes = schema.nodes as Record<string, typeof schema.nodes[string]>;
+
+    // Fallback path when kit.inputrules.InputRule is absent.
+    const fallbackKit = {
+      ...kit,
+      inputrules: { ...kit.inputrules, InputRule: undefined },
+    } as unknown as typeof kit;
+    const fallbackPlugin = createCheckedTaskInputRules(fallbackKit, nodes);
+    expect(typeof fallbackPlugin.spec).to.equal('object');
+
+    // Direct handleTaskCheckboxMouseDown boundary cases: non-element target, detached marker,
+    // posAtDOM throwing, and stray marker inside a plain paragraph (no task_item ancestor).
+    const mount = await fixture<HTMLDivElement>(html`<div></div>`);
+    const docNode = schema.nodes['doc']!.create(null, [
+      schema.nodes['paragraph']!.create(null, schema.text('Plain')),
+    ]);
+    const view = new kit.view.EditorView(mount, {
+      state: kit.state.EditorState.create({ doc: docNode }),
+    });
+    try {
+      const textEvent = { button: 0, target: document.createTextNode('t'), preventDefault() {}, stopPropagation() {} } as unknown as MouseEvent;
+      expect(handleTaskCheckboxMouseDown(view, textEvent, nodes, () => true, 'api')).to.equal(false);
+
+      const detachedMarker = document.createElement('span');
+      detachedMarker.className = 'lr-task-checkbox';
+      const detachedEvent = { button: 0, target: detachedMarker, preventDefault() {}, stopPropagation() {} } as unknown as MouseEvent;
+      expect(handleTaskCheckboxMouseDown(view, detachedEvent, nodes, () => true, 'api')).to.equal(false);
+
+      // Marker inside view.dom whose posAtDOM maps to a plain paragraph (not a task_item).
+      const strayMarker = document.createElement('span');
+      strayMarker.className = 'lr-task-checkbox';
+      view.dom.querySelector('p')!.append(strayMarker);
+      let prevented = false;
+      const strayEvent = {
+        button: 0,
+        target: strayMarker,
+        preventDefault() { prevented = true; },
+        stopPropagation() {},
+      } as unknown as MouseEvent;
+      expect(handleTaskCheckboxMouseDown(view, strayEvent, nodes, () => true, 'api')).to.equal(true);
+      expect(prevented).to.equal(true);
+
+      // Marker where posAtDOM throws is absorbed cleanly.
+      const originalPosAtDOM = view.posAtDOM.bind(view);
+      view.posAtDOM = (() => {
+        throw new RangeError('posAtDOM failed');
+      }) as typeof view.posAtDOM;
+      try {
+        expect(handleTaskCheckboxMouseDown(view, strayEvent, nodes, () => true, 'api')).to.equal(true);
+      } finally {
+        view.posAtDOM = originalPosAtDOM;
+      }
+
+      // Marker whose parentElement is null (view.dom itself carries the class).
+      view.dom.classList.add('lr-task-checkbox');
+      const rootProxy = {
+        button: 0,
+        target: {
+          nodeType: 1,
+          classList: { contains: () => true },
+          parentElement: null,
+        },
+        preventDefault() {},
+        stopPropagation() {},
+      } as unknown as MouseEvent;
+      const origContains = view.dom.contains.bind(view.dom);
+      view.dom.contains = () => true;
+      try {
+        expect(handleTaskCheckboxMouseDown(view, rootProxy, nodes, () => true, 'api')).to.equal(true);
+      } finally {
+        view.dom.contains = origContains;
+        view.dom.classList.remove('lr-task-checkbox');
+      }
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('covers table insertion clamping, all row/column/header operations, caps, ragged deletion, and Shift+Tab navigation', async () => {
+    const el = await mounted(html`
+      <lr-rich-text-editor label="Table" table value="<p>Outside</p>"></lr-rich-text-editor>
+    `);
+    el.focus();
+
+    // Structural operations fail cleanly when outside a table.
+    const ops: LyraRichTextTableOperation[] = [
+      'add-row-before', 'add-row-after', 'delete-row', 'add-column-before',
+      'add-column-after', 'delete-column', 'toggle-header-row', 'delete-table',
+    ];
+    for (const operation of ops) {
+      expect(el.canApplyFormat('table', { operation }), operation).to.equal(false);
+      expect(el.applyFormat('table', { operation }), operation).to.equal(false);
+    }
+
+    // Clamping rows/columns and headerRow: false, including caret placement inside the newly inserted
+    // table when inserted at the start of a non-empty paragraph.
+    expect(el.applyFormat('table', { rows: 0, columns: 99, headerRow: false })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    expect(content(el).querySelectorAll('tr').length).to.equal(1);
+    expect(content(el).querySelectorAll('td').length).to.equal(12);
+    expect(content(el).querySelectorAll('th').length).to.equal(0);
+
+    // At 12 columns (MAX_TABLE_COLUMNS), add-column-after and add-column-before refuse.
+    expect(el.canApplyFormat('table', { operation: 'add-column-after' })).to.equal(false);
+    expect(el.applyFormat('table', { operation: 'add-column-before' })).to.equal(false);
+
+    // Unknown table operation returns false.
+    expect(el.applyFormat('table', { operation: 'unknown-op' as unknown as LyraRichTextTableOperation })).to.equal(false);
+
+    // Toggle header row converts td -> th, then delete-row on a 1-row table deletes the whole table.
+    expect(el.applyFormat('table', { operation: 'toggle-header-row' })).to.equal(true);
+    expect(content(el).querySelectorAll('th').length).to.equal(12);
+    expect(el.applyFormat('table', { operation: 'delete-row' })).to.equal(true);
+    expect(content(el).querySelector('table') === null).to.equal(true);
+
+    // Non-finite rows/columns fall back to 2x2 with header row.
+    expect(el.applyFormat('table', { rows: Number.NaN, columns: Number.POSITIVE_INFINITY })).to.equal(true);
+    expect(content(el).querySelectorAll('tr').length).to.equal(2);
+    expect(content(el).querySelectorAll('th').length).to.equal(2);
+    expect(content(el).querySelectorAll('td').length).to.equal(2);
+
+    // add-row-before inserts a body row before the current row; add-column-before inserts th/td respectively
+    // while keeping selection inside the table even with trailing content after the table.
+    expect(el.applyFormat('table', { operation: 'add-row-before' })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    expect(content(el).querySelectorAll('tr').length).to.equal(3);
+    expect(el.applyFormat('table', { operation: 'add-column-before' })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    expect(content(el).querySelectorAll('tr')[0]!.children.length).to.equal(3);
+    expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    expect(content(el).querySelectorAll('tr')[0]!.children.length).to.equal(2);
+    expect(el.applyFormat('table', { operation: 'delete-row' })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    expect(content(el).querySelectorAll('tr').length).to.equal(2);
+
+    // Inserting a second table after an existing table places focus in the newly inserted table, not the first.
+    el.value = '<table><tbody><tr><td>First</td></tr></tbody></table><p>After</p>';
+    await el.updateComplete;
+    el.focus();
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'ArrowDown' });
+    expect(el.isFormatActive('table')).to.equal(false);
+    expect(el.applyFormat('table', { rows: 1, columns: 2, headerRow: false })).to.equal(true);
+    expect(el.isFormatActive('table')).to.equal(true);
+    await sendKeys({ type: 'Second' });
+    await el.updateComplete;
+    const tables = [...content(el).querySelectorAll('table')];
+    expect(tables.length).to.equal(2);
+    expect(tables[0]!.textContent).to.equal('First');
+    expect(tables[1]!.textContent).to.include('Second');
+
+    // Tab moves forward to the next cell, Shift+Tab moves backward to the previous cell,
+    // and Shift+Tab from the first cell leaves the table without trapping focus.
+    el.value = '<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>C</td><td>D</td></tr></tbody></table>';
+    await el.updateComplete;
+    el.focus();
+    await nextFrame();
+    await sendKeys({ press: 'Tab' });
+    await sendKeys({ type: '2' });
+    await sendKeys({ press: 'Shift+Tab' });
+    await sendKeys({ type: '1' });
+    await el.updateComplete;
+    expect(el.value).to.include('<th><p>1A</p></th>');
+    expect(el.value).to.include('<th><p>2B</p></th>');
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(content(el).querySelectorAll('tr').length).to.equal(2);
+
+    // delete-column on a 1-column table deletes the entire table.
+    el.value = '<table><tbody><tr><td>Only</td></tr><tr><td>One</td></tr></tbody></table>';
+    await el.updateComplete;
+    el.focus();
+    expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
+    expect(content(el).querySelector('table') === null).to.equal(true);
+
+    // delete-column on a ragged table drops rows that lose their only cell while keeping remaining rows.
+    el.value = '<table><tbody><tr><th colspan="2">Span</th></tr><tr><td>Left</td><td>Right</td></tr></tbody></table>';
+    await el.updateComplete;
+    el.focus();
+    await sendKeys({ press: 'Tab' });
+    expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
+    expect(content(el).querySelectorAll('tr').length).to.equal(1);
+    expect(el.value).to.include('Right');
+
+    // At 20 rows (MAX_TABLE_ROWS), add-row-after refuses.
+    const twentyRows = Array.from({ length: 20 }, (_, i) => `<tr><td>R${i}</td></tr>`).join('');
+    el.value = `<table><tbody>${twentyRows}</tbody></table>`;
+    await el.updateComplete;
+    el.focus();
+    expect(el.canApplyFormat('table', { operation: 'add-row-after' })).to.equal(false);
+    expect(el.applyFormat('table', { operation: 'add-row-before' })).to.equal(false);
+  });
+
+  it('covers LyraRichTextEditor validators, opted-in action filtering, toolbar states, link state bit, and disconnect value writes', async () => {
+    // Intrinsic validators catalog matches required / length constraints.
+    const validators = LyraRichTextEditor.validators;
+    expect(validators.length).to.equal(1);
+    const el = await mounted(html`
+      <lr-rich-text-editor label="Notes" required actions="bold task-list table undo"></lr-rich-text-editor>
+    `);
+    expect(validators[0]!.checkValidity(el).isValid).to.equal(false);
+    el.value = '<p>Valid</p>';
+    await el.updateComplete;
+    expect(validators[0]!.checkValidity(el).isValid).to.equal(true);
+
+    // Explicit task-list / table in actions are filtered out until opted in; canApplyFormat reflects opt-in.
+    expect(el.shadowRoot!.querySelector('[data-action="task-list"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-action="table"]') === null).to.equal(true);
+    expect(el.canApplyFormat('task-list')).to.equal(false);
+    expect(el.canApplyFormat('table')).to.equal(false);
+
+    el.taskList = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-action="task-list"]') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-action="table"]') === null).to.equal(true);
+
+    el.table = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-action="table"]') !== null).to.equal(true);
+
+    // Clicking on the formatting container itself or a disabled button (undo) does nothing.
+    const formattingGroup = el.shadowRoot!.querySelector<HTMLElement>('[part="formatting"]')!;
+    formattingGroup.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const undoBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="undo"]')!;
+    expect(undoBtn.disabled).to.equal(true);
+    undoBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(el.value).to.equal('<p>Valid</p>');
+
+    // Opening the link editor while selection is on an active link updates toolbar state key.
+    const linkEl = await mounted(html`
+      <lr-rich-text-editor label="Links" task-list table value='<p><a href="https://example.test/">link</a></p>'></lr-rich-text-editor>
+    `);
+    // Default actions with both task-list and table enabled injects both after numbered-list.
+    const renderedActions = [...linkEl.shadowRoot!.querySelectorAll<HTMLElement>('[data-action]')].map((b) => b.dataset['action']);
+    expect(renderedActions).to.include('task-list').and.to.include('table');
+
+    linkEl.focus();
+    linkEl.select();
+    linkEl.applyFormat('link');
+    await linkEl.updateComplete;
+    expect(linkEl.shadowRoot!.querySelector('[part="link-remove"]') !== null).to.equal(true);
+    linkEl.select();
+    await linkEl.updateComplete;
+
+    // All toolbar stops disabled still resolves a valid tab stop without throwing.
+    const allDisabled = await mounted(html`
+      <lr-rich-text-editor label="Disabled" disabled actions="bold">
+        <button slot="toolbar-start" type="button" disabled>Start</button>
+      </lr-rich-text-editor>
+    `);
+    expect(allDisabled.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="bold"]')!.disabled).to.equal(true);
+
+    // Focusing, disconnecting, writing a value while engine is stopped, and reconnecting updates cleanly.
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const mobile = document.createElement('lr-rich-text-editor') as LyraRichTextEditor;
+    mobile.value = '<p>initial</p>';
+    container.append(mobile);
+    expect(await mobile.editorReady).to.equal(true);
+    mobile.focus();
+    mobile.remove();
+    mobile.value = '<p>changed<script>bad()</script></p>';
+    container.append(mobile);
+    expect(await mobile.editorReady).to.equal(true);
+    expect(mobile.value).to.equal('<p>changed</p>');
   });
 });

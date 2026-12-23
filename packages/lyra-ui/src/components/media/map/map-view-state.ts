@@ -7,12 +7,12 @@ import type { AnnouncementSinkController } from '../../../internal/announcer.js'
 import type { HostDescriptionController } from '../../../internal/aria-controls.js';
 import type { LyraMapStyleSpecification } from './map-empty-style.js';
 import type { MapHoverReadout } from './map-hover-readout.js';
-import type { MapLayersControl, LyraMapLayerChangeDetail } from './map-layers-control.js';
+import type { LyraMapLayerChangeDetail } from './map-layers-control.js';
 import type { loadMaplibre } from './map-loader.js';
 import type { NormalizedMapControlOptions } from './map-control-options.js';
 import type { LyraMapDrawingMode, MapDrawingError } from './map-drawing.js';
 import { EMPTY_LEGEND_GRADIENT_TICKS, EMPTY_MAP_LEGEND } from './map-legend-model.js';
-import { ownerWindow } from './map-paint-color.js';
+import { ownerWindow } from './map-readers.js';
 import { snapshotMapStyle } from './map-style-input.js';
 import type {
   LyraMapAnchorCloseAppearance,
@@ -179,7 +179,7 @@ export type MapViewEmit = <K extends keyof MapViewEventMap>(
 export interface MapViewCapabilities {
   readonly getAnnouncements: () => AnnouncementSinkController;
   readonly getHostDescription: () => HostDescriptionController;
-  readonly getHoverReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail>;
+  readonly getHoverReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail> | undefined;
   readonly getAnchorBoundaryEl: () => HTMLElement | undefined;
   readonly getAnchorEl: () => HTMLElement | undefined;
   readonly getContainerEl: () => HTMLElement | undefined;
@@ -193,7 +193,6 @@ export interface MapViewCapabilities {
   readonly getZoomLimits: () => readonly [number, number];
   readonly getZoomLimitsRequested: () => boolean;
   readonly followTrackHead: () => void;
-  readonly createLayersControl: (change: (detail: LyraMapLayerChangeDetail) => void) => MapLayersControl;
   readonly emit: MapViewEmit;
   readonly localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string;
   readonly formatLocaleNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
@@ -229,7 +228,6 @@ export class MapViewState {
   readonly formatLocaleNumber: MapViewCapabilities['formatLocaleNumber'];
   readonly scheduleAfterUpdate: MapViewCapabilities['scheduleAfterUpdate'];
   readonly followTrackHead: MapViewCapabilities['followTrackHead'];
-  readonly createLayersControl: MapViewCapabilities['createLayersControl'];
 
   constructor(
     private readonly host: MapViewStateHost,
@@ -240,12 +238,11 @@ export class MapViewState {
     this.formatLocaleNumber = capabilities.formatLocaleNumber;
     this.scheduleAfterUpdate = capabilities.scheduleAfterUpdate;
     this.followTrackHead = capabilities.followTrackHead;
-    this.createLayersControl = capabilities.createLayersControl;
   }
 
   get announcements(): AnnouncementSinkController { return this.capabilities.getAnnouncements(); }
   get hostDescription(): HostDescriptionController { return this.capabilities.getHostDescription(); }
-  get hoverReadout(): MapHoverReadout<LyraMapHoverReadoutDetail> { return this.capabilities.getHoverReadout(); }
+  get hoverReadout(): MapHoverReadout<LyraMapHoverReadoutDetail> | undefined { return this.capabilities.getHoverReadout(); }
   get anchorBoundaryEl(): HTMLElement | undefined { return this.capabilities.getAnchorBoundaryEl(); }
   get anchorEl(): HTMLElement | undefined { return this.capabilities.getAnchorEl(); }
   get containerEl(): HTMLElement | undefined { return this.capabilities.getContainerEl(); }

@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Pokalbis suvestinėms kurti',
   liveConversation: 'Pokalbis',
-  liveCanvas: 'Duomenų rodymo sritis',
+  liveCanvas: 'Tiesioginė suvestinė',
   liveCanvasEmpty: 'Užduokite klausimą ir čia pasirodys suvestinė.',
   liveCanvasToolsEmpty: 'Paleiskite įrankį ir čia pasirodys jo rezultatas.',
   liveComposerPlaceholder: 'Paprašykite sukurti suvestinę…',

@@ -25,6 +25,8 @@ import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -151,6 +153,10 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerLoadingStyles];
   /** URL to fetch and parse as a ZIP archive. */
   @property() src = '';
+  /** Maximum source bytes; defaults to 25 MiB and can be raised to 250 MiB.
+   * @default 26214400 */
+  // numeric-guard-exempt: resolveMaxResourceBytes bounds the byte budget before reading.
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' }) maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
   /** Display name used on the shadow listing owner when host `aria-label` is absent. A non-empty
    *  host label remains on the host; an explicitly empty one is preserved on the shadow owner. */
   @property() name = '';
@@ -457,7 +463,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const buffer = await this.transport.readArrayBuffer(response);
+    const buffer = await this.transport.readArrayBuffer(response, resolveMaxResourceBytes(this.maxBytes));
     if (this.transport.isStale(token)) return;
     const metadata = assertZipArchiveMetadataWithinLimits(buffer, {
       description: 'ZIP',

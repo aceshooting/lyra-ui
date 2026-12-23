@@ -10,7 +10,8 @@ import { property, state, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { formatShortDuration } from '../../../internal/duration.js';
+import { durationMessageValue } from '../../../internal/duration.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
@@ -89,12 +90,32 @@ interface RowRenderContext {
   readonly firstId: string | undefined;
   readonly extent: number;
   readonly hasDetail: boolean;
+  readonly msFormat: Intl.NumberFormat;
+  readonly secFormat: Intl.NumberFormat;
+  readonly intFormat: Intl.NumberFormat;
+  compactFormat?: Intl.NumberFormat;
   separator?: string;
   tokensInLabel?: string;
   tokensOutLabel?: string;
   costLabel?: string;
   readonly kindLabels: Partial<Record<LyraSpan['kind'], string>>;
   readonly statusLabels: Partial<Record<LyraSpan['status'], string>>;
+}
+
+const MS_DURATION_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 0 });
+const SEC_DURATION_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 1 });
+const COMPACT_TOKEN_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ notation: 'compact', maximumFractionDigits: 1 });
+
+function sortSpansByStartMs(list: LyraSpan[]): void {
+  if (list.length <= 1) return;
+  let sorted = true;
+  for (let index = 1; index < list.length; index += 1) {
+    if (list[index - 1]!.startMs > list[index]!.startMs) {
+      sorted = false;
+      break;
+    }
+  }
+  if (!sorted) list.sort((a, b) => a.startMs - b.startMs);
 }
 
 interface RowsSnapshot {
@@ -472,15 +493,17 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     ];
     if (this.withTokens) {
       if (this.validTokenMetric(span.tokensIn)) {
+        const count = finiteCount(span.tokensIn);
         fragments.push(this.localize('traceTreeMetricLabel', undefined, {
           label: ctx ? (ctx.tokensInLabel ??= this.localize('tokensIn')) : this.localize('tokensIn'),
-          value: this.formatLocaleNumber(finiteCount(span.tokensIn)),
+          value: ctx ? ctx.intFormat.format(count) : this.formatLocaleNumber(count),
         }));
       }
       if (this.validTokenMetric(span.tokensOut)) {
+        const count = finiteCount(span.tokensOut);
         fragments.push(this.localize('traceTreeMetricLabel', undefined, {
           label: ctx ? (ctx.tokensOutLabel ??= this.localize('tokensOut')) : this.localize('tokensOut'),
-          value: this.formatLocaleNumber(finiteCount(span.tokensOut)),
+          value: ctx ? ctx.intFormat.format(count) : this.formatLocaleNumber(count),
         }));
       }
     }
@@ -608,8 +631,16 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const hiddenKinds = Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS;
     if (hiddenKinds.length > 0) {
       const hidden = new Set(hiddenKinds);
-      spans = spans.filter((span) => !hidden.has(span.kind));
-      byId = new Map(spans.map((span) => [span.id, span]));
+      const visible: LyraSpan[] = [];
+      const visibleById = new Map<string, LyraSpan>();
+      for (let index = 0; index < spans.length; index += 1) {
+        const span = spans[index]!;
+        if (hidden.has(span.kind)) continue;
+        visible.push(span);
+        visibleById.set(span.id, span);
+      }
+      spans = visible;
+      byId = visibleById;
     }
 
     const childrenOf = new Map<string, LyraSpan[]>();
@@ -617,10 +648,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const roots: LyraSpan[] = [];
 
     const cycleState = new Map<string, 0 | 1 | 2>();
+    const path: string[] = [];
     const hasCyclicParentChain = (span: LyraSpan): boolean => {
       const existing = cycleState.get(span.id);
       if (existing !== undefined) return existing === 2;
-      const path = [span.id];
+      path.length = 0;
+      path.push(span.id);
       cycleState.set(span.id, 0);
       let parentId = span.parentId;
       let cyclic = false;
@@ -635,24 +668,28 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         parentId = byId.get(parentId)?.parentId;
       }
       const resolved: 1 | 2 = cyclic ? 2 : 1;
-      for (const id of path) cycleState.set(id, resolved);
+      for (let index = 0; index < path.length; index += 1) cycleState.set(path[index]!, resolved);
       return cyclic;
     };
 
-    for (const span of spans) {
-      const parent = span.parentId != null && !hasCyclicParentChain(span) ? byId.get(span.parentId) : undefined;
-      if (parent && parent.id !== span.id) {
-        const list = childrenOf.get(parent.id) ?? [];
-        list.push(span);
-        childrenOf.set(parent.id, list);
-        parentOf.set(span.id, parent.id);
+    for (let index = 0; index < spans.length; index += 1) {
+      const span = spans[index]!;
+      const candidate = span.parentId != null ? byId.get(span.parentId) : undefined;
+      if (candidate && candidate.id !== span.id && !hasCyclicParentChain(span)) {
+        let list = childrenOf.get(candidate.id);
+        if (!list) {
+          list = [span];
+          childrenOf.set(candidate.id, list);
+        } else {
+          list.push(span);
+        }
+        parentOf.set(span.id, candidate.id);
       } else {
         roots.push(span);
       }
     }
-    const byStart = (a: LyraSpan, b: LyraSpan): number => a.startMs - b.startMs;
-    roots.sort(byStart);
-    for (const list of childrenOf.values()) list.sort(byStart);
+    sortSpansByStartMs(roots);
+    for (const list of childrenOf.values()) sortSpansByStartMs(list);
 
     return { spans, byId, childrenOf, parentOf, roots, truncated, extentEndMs };
   }
@@ -669,34 +706,43 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const visibleIds = new Set<string>();
     const indexById = new Map<string, number>();
     let hasDetail = false;
-    const stack = [...hierarchy.roots]
-      .reverse()
-      .map((span, reverseIndex) => ({
+    const { roots, childrenOf } = hierarchy;
+    const rootCount = roots.length;
+    const stack: SpanRow[] = new Array<SpanRow>(rootCount);
+    for (let index = 0; index < rootCount; index += 1) {
+      const span = roots[rootCount - 1 - index]!;
+      const children = childrenOf.get(span.id);
+      stack[index] = {
         span,
         depth: 0,
-        posInSet: hierarchy.roots.length - reverseIndex,
-        setSize: hierarchy.roots.length,
-      }));
+        hasChildren: Boolean(children && children.length > 0),
+        posInSet: rootCount - index,
+        setSize: rootCount,
+      };
+    }
     while (stack.length > 0 && rows.length < maxNodes) {
-      const current = stack.pop();
-      if (!current || visibleIds.has(current.span.id)) continue;
+      const current = stack.pop()!;
+      const spanId = current.span.id;
+      if (visibleIds.has(spanId)) continue;
       const rowIndex = rows.length;
-      visibleIds.add(current.span.id);
-      indexById.set(current.span.id, rowIndex);
+      visibleIds.add(spanId);
+      indexById.set(spanId, rowIndex);
       if (!hasDetail && current.span.detail && current.span.detail.trim().length > 0) hasDetail = true;
-      const children = hierarchy.childrenOf.get(current.span.id) ?? [];
-      rows.push({ ...current, hasChildren: children.length > 0 });
-      if (children.length === 0 || this.collapsedIds.has(current.span.id)) continue;
-      for (let index = children.length - 1; index >= 0; index--) {
-        const child = children[index];
-        if (child) {
-          stack.push({
-            span: child,
-            depth: current.depth + 1,
-            posInSet: index + 1,
-            setSize: children.length,
-          });
-        }
+      rows.push(current);
+      if (!current.hasChildren || this.collapsedIds.has(spanId)) continue;
+      const children = childrenOf.get(spanId)!;
+      const childCount = children.length;
+      const childDepth = current.depth + 1;
+      for (let index = childCount - 1; index >= 0; index -= 1) {
+        const child = children[index]!;
+        const grandChildren = childrenOf.get(child.id);
+        stack.push({
+          span: child,
+          depth: childDepth,
+          hasChildren: Boolean(grandChildren && grandChildren.length > 0),
+          posInSet: index + 1,
+          setSize: childCount,
+        });
       }
     }
     const snapshot: RowsSnapshot = { hierarchy, collapsed: this.collapsedIds, maxNodes, rows, visibleIds, indexById, hasDetail };
@@ -712,8 +758,16 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     return finiteNumber(hierarchy.extentEndMs, 0) || 1;
   }
 
-  private formatDuration(ms: number | undefined): string {
-    return ms == null ? '' : formatShortDuration(this.localize.bind(this), this.effectiveLocale, ms);
+  private formatDuration(ms: number | undefined, ctx?: RowRenderContext): string {
+    if (ms == null) return '';
+    const duration = durationMessageValue(ms);
+    const seconds = duration.key === 'durationSeconds';
+    const formatter = ctx
+      ? (seconds ? ctx.secFormat : ctx.msFormat)
+      : getNumberFormat(this.effectiveLocale, seconds ? SEC_DURATION_OPTIONS : MS_DURATION_OPTIONS);
+    return this.localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, {
+      value: formatter.format(duration.value),
+    });
   }
 
   /**
@@ -722,20 +776,24 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
    * column, with the full text on `title`. Counts of six digits or more use compact notation so
    * they still fit; the row's accessible name always carries the exact figure.
    */
-  private renderMetricCells(span: LyraSpan, durationLabel: string): TemplateResult {
+  private renderMetricCells(span: LyraSpan, durationLabel: string, ctx?: RowRenderContext): TemplateResult {
     const cell = (part: 'duration' | 'tokens-in' | 'tokens-out' | 'cost', text: string): TemplateResult =>
       html`<span part=${part} title=${text || nothing}>${text}</span>`;
     const tokens = (value: number | undefined): string =>
-      this.validTokenMetric(value) ? this.formatTokenCount(finiteCount(value)) : '';
+      this.validTokenMetric(value) ? this.formatTokenCount(finiteCount(value), ctx) : '';
     return html`${cell('duration', durationLabel)}${this.withTokens
       ? html`${cell('tokens-in', tokens(span.tokensIn))}${cell('tokens-out', tokens(span.tokensOut))}`
       : nothing}${this.withCost ? cell('cost', span.costText ?? '') : nothing}`;
   }
 
-  private formatTokenCount(value: number): string {
-    return value < COMPACT_TOKEN_THRESHOLD
-      ? this.formatLocaleNumber(value)
-      : this.formatLocaleNumber(value, { notation: 'compact', maximumFractionDigits: 1 });
+  private formatTokenCount(value: number, ctx?: RowRenderContext): string {
+    if (value < COMPACT_TOKEN_THRESHOLD) {
+      return ctx ? ctx.intFormat.format(value) : this.formatLocaleNumber(value);
+    }
+    const formatter = ctx
+      ? (ctx.compactFormat ??= getNumberFormat(this.effectiveLocale, COMPACT_TOKEN_OPTIONS))
+      : getNumberFormat(this.effectiveLocale, COMPACT_TOKEN_OPTIONS);
+    return formatter.format(value);
   }
 
   private validTokenMetric(value: number | undefined): value is number {
@@ -1061,8 +1119,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       if (changed.has('spans')) {
         if (this.previousStatuses.size > 0) {
           let lastChanged: LyraSpan | null = null;
-          for (const row of rows) {
-            const { span } = row;
+          for (let index = 0; index < rows.length; index += 1) {
+            const { span } = rows[index]!;
             const prev = this.previousStatuses.get(span.id);
             if (prev !== undefined && prev !== span.status) lastChanged = span;
           }
@@ -1073,7 +1131,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
             });
           }
         }
-        this.previousStatuses = new Map(hierarchy.spans.map((span) => [span.id, span.status]));
+        const nextStatuses = new Map<string, LyraSpan['status']>();
+        for (let index = 0; index < hierarchy.spans.length; index += 1) {
+          const span = hierarchy.spans[index]!;
+          nextStatuses.set(span.id, span.status);
+        }
+        this.previousStatuses = nextStatuses;
       }
 
       const visibleAncestor = (id: string | null): string | null => {
@@ -1179,10 +1242,14 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   private buildRowRenderContext(firstId: string | undefined, extent: number, hasDetail: boolean): RowRenderContext {
+    const locale = this.effectiveLocale;
     return {
       firstId,
       extent,
       hasDetail,
+      msFormat: getNumberFormat(locale, MS_DURATION_OPTIONS),
+      secFormat: getNumberFormat(locale, SEC_DURATION_OPTIONS),
+      intFormat: getNumberFormat(locale),
       kindLabels: {},
       statusLabels: {},
     };
@@ -1197,7 +1264,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const startPct = span.status === 'running' ? Math.min(99, rawStartPct) : rawStartPct;
     const endMs = span.endMs ?? (span.status === 'running' ? ctx.extent : span.startMs);
     const widthPct = Math.max(span.status === 'running' ? 1 : 0, ((endMs - span.startMs) / ctx.extent) * 100);
-    const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined);
+    const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined, ctx);
 
     return html`
       <div
@@ -1232,7 +1299,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
               ><span part="bar" data-status=${span.status} style=${styleMap({ '--_lr-trace-tree-bar-start': `${startPct}%`, 'inline-size': `${widthPct}%` })}></span
             ></span>`
           : nothing}
-        ${this.renderMetricCells(span, durationLabel)}
+        ${this.renderMetricCells(span, durationLabel, ctx)}
       </div>
     `;
   }

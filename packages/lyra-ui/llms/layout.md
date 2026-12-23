@@ -39,3 +39,4 @@
 - [exported-typescript-contracts.md](./layout/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-navigation-menu.md](./layout/lr-navigation-menu.md) — `lr-navigation-menu`
 - [lr-section-nav.md](./layout/lr-section-nav.md) — `lr-section-nav`
+- [lr-masonry.md](./layout/lr-masonry.md) — `lr-masonry`

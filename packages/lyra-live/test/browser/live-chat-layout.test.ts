@@ -363,7 +363,8 @@ describe('lr-live-chat layout', () => {
     expect(cells.map(cell => cell.hasAttribute('data-numeric'))).to.deep.equal([false, true, true]);
     expect(getComputedStyle(cells[2]!).textAlign).to.equal('end');
     expect(shadow(element, '[part~="data"] caption') === null).to.equal(true);
-    expect(shadow(element, '[part~="data"]')?.getAttribute('aria-label')).to.equal('Data canvas');
+    expect(shadow(element, '.canvas-title')?.textContent).to.equal('Live Dashboard');
+    expect(shadow(element, '[part~="data"]')?.getAttribute('aria-label')).to.equal('Live Dashboard');
     expect(shadow(element, '[part~="header"] lr-export-button[icon-only]') !== null).to.equal(true);
   });
 });

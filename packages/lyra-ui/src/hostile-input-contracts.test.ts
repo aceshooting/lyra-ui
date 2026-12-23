@@ -287,8 +287,11 @@ describe('hostile input contracts across custom-elements.json object/array prope
 
     const allFailures: string[] = [];
     try {
-      for (let start = 0; start < targets.length; start += BATCH_SIZE) {
-        const batch = targets.slice(start, start + BATCH_SIZE);
+      // lr-word-cloud captures the page-wide warning store, so no other tag may run beside it.
+      const shared = targets.filter(({ tag }) => tag !== 'lr-word-cloud');
+      const batches = [targets.filter(({ tag }) => tag === 'lr-word-cloud')];
+      for (let start = 0; start < shared.length; start += BATCH_SIZE) batches.push(shared.slice(start, start + BATCH_SIZE));
+      for (const batch of batches) {
         const batchResults = await Promise.all(
           batch.map(async (target) => {
             let timer: ReturnType<typeof setTimeout> | undefined;

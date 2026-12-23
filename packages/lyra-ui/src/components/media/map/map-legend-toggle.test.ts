@@ -1,8 +1,8 @@
 import { fixture, fixtureCleanup, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-map.js';
-import { type LyraMapMarker } from '../../lr-map.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
+import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -557,12 +557,7 @@ it('uses the localized map-specific fallback name for unlabeled markers', async 
     <lr-map engine="maplibre" .strings=${{ mapMarker: 'Repère cartographique' }}></lr-map>
   `)) as LyraMap;
   const marker = document.createElement('div');
-  const privateMap = el['session'].markers as unknown as {
-    configureMarkerInteraction(
-      element: HTMLElement,
-      activation: { id?: string; lngLat: readonly [number, number]; marker: LyraMapMarker },
-    ): void;
-  };
+  const privateMap = new MapMarkerRuntime(el['session'].markers, el['session'], el);
   privateMap.configureMarkerInteraction(marker, {
     id: undefined,
     lngLat: [0, 0],

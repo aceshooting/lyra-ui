@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Ingxoxo yokwakha ideshibhodi',
   liveConversation: 'Ingxoxo',
-  liveCanvas: 'Indawo yokubonisa idatha',
+  liveCanvas: 'Ideshibhodi ebukhoma',
   liveCanvasEmpty: 'Buza umbuzo bese ideshibhodi ivela lapha.',
   liveCanvasToolsEmpty: 'Sebenzisa ithuluzi bese umphumela walo uvela lapha.',
   liveComposerPlaceholder: 'Cela ideshibhodi…',

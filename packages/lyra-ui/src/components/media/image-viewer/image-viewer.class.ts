@@ -22,7 +22,9 @@ import type {
   HighlightActivateDetail,
   AnchorResultDetail,
 } from '../../../internal/document-anchors.js';
-import { safeMediaSrcFor } from '../../../internal/safe-url.js';
+import { safeFetchUrlFor, safeMediaSrcFor } from '../../../internal/safe-url.js';
+import { readResponseArrayBuffer, resolveOwnerFetchTarget, isAbortError } from '../../../internal/resource-loader.js';
+import type { ParsedTiffDocument } from './tiff-decoder.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { clamp, finiteNumber } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
@@ -42,7 +44,7 @@ import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageViewerAnnotate, LYRA_DEFAULT_imageViewerAnnotationAdded, LYRA_DEFAULT_imageViewerAnnotationBoxPosition, LYRA_DEFAULT_imageViewerAnnotationCancelled, LYRA_DEFAULT_imageViewerAnnotationHint, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerFitActual, LYRA_DEFAULT_imageViewerFitContain, LYRA_DEFAULT_imageViewerFitLabel, LYRA_DEFAULT_imageViewerFitWidth, LYRA_DEFAULT_imageViewerHighlightsLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_imageViewerLabel, LYRA_DEFAULT_imageViewerRotate, LYRA_DEFAULT_imageViewerUnlabeledHighlight, LYRA_DEFAULT_panoramaHotspotsLabel, LYRA_DEFAULT_panoramaInstructions } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-fit.js';
@@ -62,8 +64,28 @@ type ImageLoadState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded' 
 
 const MIN_REGION_PERCENT = 2;
 const ARROW_STEP_PERCENT = 2;
+const MAX_TIFF_FETCH_BYTES = 25 * 1024 * 1024;
 export { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 const IMAGE_FIT = literalSetConverter<LyraImageFit>(['contain', 'width', 'actual'], 'contain');
+
+function isTiffHint(safeSrc: string, name: string): boolean {
+  if (/^data:image\/tiff(?:[;,]|$)/i.test(safeSrc)) return true;
+  if (/\.tiff?$/i.test(name.trim())) return true;
+  if (/^(?:data|blob):/i.test(safeSrc)) return false;
+  const pathname = safeSrc.split(/[?#]/, 1)[0] ?? '';
+  return /\.tiff?$/i.test(pathname);
+}
+
+function isLocalMediaUrl(safeSrc: string): boolean {
+  return /^(?:blob|data):/i.test(safeSrc);
+}
+
+function hasTiffHeaderBytes(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 4) return false;
+  const head = new Uint8Array(buffer, 0, 4);
+  return (head[0] === 0x49 && head[1] === 0x49 && head[2] === 0x2a && head[3] === 0x00)
+    || (head[0] === 0x4d && head[1] === 0x4d && head[2] === 0x00 && head[3] === 0x2a);
+}
 
 function normalizeImageRotation(value: unknown): LyraImageRotation {
   const degrees = typeof value === 'number' ? finiteNumber(value, 0) : 0;
@@ -188,6 +210,9 @@ class LyraImageViewerBase extends LyraElement<LyraImageViewerEventMap> {}
  * @csspart fit-control - The fit-mode select.
  * @csspart rotate-button - The rotate-90-clockwise button.
  * @csspart annotate-toggle - The annotation-mode toggle button.
+ * @csspart previous-page - Previous-page button for multi-page TIFF images.
+ * @csspart page-count - Current page indicator for multi-page TIFF images.
+ * @csspart next-page - Next-page button for multi-page TIFF images.
  * @csspart frame - The embedded `lr-pan-zoom`.
  * @csspart frame-viewport - The embedded pan-zoom's scrollable viewport.
  * @csspart frame-content - The embedded pan-zoom's transformed content wrapper.
@@ -284,6 +309,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     imageViewerRotate: LYRA_DEFAULT_imageViewerRotate,
     imageViewerUnlabeledHighlight: LYRA_DEFAULT_imageViewerUnlabeledHighlight,
     next: LYRA_DEFAULT_next,
+    paginationApplied: LYRA_DEFAULT_paginationApplied,
     paginationLabel: LYRA_DEFAULT_paginationLabel,
     panoramaHotspotsLabel: LYRA_DEFAULT_panoramaHotspotsLabel,
     panoramaInstructions: LYRA_DEFAULT_panoramaInstructions,
@@ -417,6 +443,16 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   @state() private loadState: ImageLoadState = { kind: 'idle' };
   @state() private draft: AnnotationDraft | null = null;
   @state() private revealTarget: SafePercentRect | null = null;
+  @state() private tiffPageUrl: string | null = null;
+  @state() private tiffPageIndex = 0;
+  @state() private tiffPageCount = 0;
+  private tiffActive = false;
+  private tiffGeneration = 0;
+  private tiffAbort?: AbortController;
+  private tiffDocument?: ParsedTiffDocument;
+  private tiffObjectUrlApi?: typeof URL;
+  private tiffProbedSrc = '';
+  private pendingTiffSrc: string | null = null;
   /** The highlight that last held focus. Not reactive: focus landing on the button that already
    * owns the roving tab stop (focus repair during an update included) changes nothing rendered. */
   private highlightFocusId: string | null = null;
@@ -461,11 +497,16 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (zoom !== this.zoom) this.zoom = zoom;
     if (changed.has('src')) {
       this.cancelPointerDraft();
+      this.resetTiffState();
       this.revealTarget = null;
       this.mediaLayoutSize = null;
       this.settledImage = undefined;
       const safeSrc = this.src ? safeMediaSrcFor(this, this.src) : null;
       this.loadState = safeSrc ? { kind: 'loading' } : this.src ? { kind: 'error' } : { kind: 'idle' };
+      if (safeSrc && isTiffHint(safeSrc, this.name)) {
+        this.tiffActive = true;
+        this.pendingTiffSrc = safeSrc;
+      }
       if (this.hasUpdated && this.src && !safeSrc) this.announceLoadError();
     }
     // A draft only lives while its flat image is drawable; a panorama taking over hides it.
@@ -494,6 +535,14 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     }
     this.syncGeometryObserver();
     this.announceHighlightLimit();
+    if (this.pendingTiffSrc !== null && this.isConnected) {
+      this.scheduleAfterUpdate(() => {
+        const targetSrc = this.pendingTiffSrc;
+        if (targetSrc === null || !this.isConnected) return;
+        this.pendingTiffSrc = null;
+        void this.loadTiffSource(targetSrc);
+      }, 'tiff-load');
+    }
     const image = this.renderRoot.querySelector<HTMLImageElement>('[part="image"]');
     this.settleCompletedImage(image);
     this.panorama.update(this.panoramaEnabled, this.hasOperableContent ? image : null, this.panoramaRevision, this.hotspots, this.panoramaCamera,
@@ -603,7 +652,137 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private onImgError = (event: Event): void => {
     const img = event.target as HTMLImageElement;
     if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
+    const safeSrc = this.src ? safeMediaSrcFor(this, this.src) : null;
+    if (!this.tiffActive && safeSrc && isLocalMediaUrl(safeSrc) && this.tiffProbedSrc !== safeSrc) {
+      this.tiffProbedSrc = safeSrc;
+      void this.loadTiffSource(safeSrc, true);
+      return;
+    }
     this.imageFailed();
+  };
+
+  private revokeTiffUrl(): void {
+    if (this.tiffPageUrl && this.tiffObjectUrlApi) {
+      this.tiffObjectUrlApi.revokeObjectURL(this.tiffPageUrl);
+    }
+    this.tiffPageUrl = null;
+    this.tiffObjectUrlApi = undefined;
+  }
+
+  private resetTiffState(): void {
+    this.tiffGeneration += 1;
+    this.tiffAbort?.abort();
+    this.tiffAbort = undefined;
+    this.revokeTiffUrl();
+    this.tiffDocument = undefined;
+    this.tiffActive = false;
+    this.tiffPageIndex = 0;
+    this.tiffPageCount = 0;
+    this.tiffProbedSrc = '';
+    this.pendingTiffSrc = null;
+  }
+
+  private async loadTiffSource(safeSrc: string, requireMagic = false): Promise<void> {
+    const generation = ++this.tiffGeneration;
+    this.tiffAbort?.abort();
+    const view = this.ownerDocument.defaultView;
+    const controller = typeof view?.AbortController === 'function' ? new view.AbortController() : undefined;
+    this.tiffAbort = controller;
+    const isStale = (): boolean => generation !== this.tiffGeneration || !this.isConnected || this.ownerDocument.defaultView !== view;
+    try {
+      const target = resolveOwnerFetchTarget(this, safeSrc);
+      if (!target || safeFetchUrlFor(this, safeSrc) === null) {
+        if (!isStale()) this.imageFailed();
+        return;
+      }
+      const response = await target.view.fetch(target.url, controller ? { signal: controller.signal } : undefined);
+      if (isStale()) return;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const buffer = await readResponseArrayBuffer(response, MAX_TIFF_FETCH_BYTES);
+      if (isStale()) return;
+      if (requireMagic && !hasTiffHeaderBytes(buffer)) {
+        this.imageFailed();
+        return;
+      }
+      const { parseTiffDocument, decodeTiffPage, renderTiffPageToObjectUrl } = await import('./tiff-decoder.js');
+      if (isStale()) return;
+      const doc = parseTiffDocument(buffer);
+      const decoded = await decodeTiffPage(doc, 0);
+      if (isStale()) return;
+      const url = await renderTiffPageToObjectUrl(decoded, this.ownerDocument);
+      if (isStale()) {
+        view?.URL.revokeObjectURL(url);
+        return;
+      }
+      this.revokeTiffUrl();
+      this.tiffActive = true;
+      this.tiffDocument = doc;
+      this.tiffPageCount = doc.pages.length;
+      this.tiffPageIndex = 0;
+      this.tiffPageUrl = url;
+      this.tiffObjectUrlApi = view?.URL;
+      this.loadState = { kind: 'loading' };
+    } catch (error) {
+      if (isStale() || isAbortError(error)) return;
+      this.tiffFailed(error);
+    }
+  }
+
+  private async selectTiffPage(nextIndex: number): Promise<void> {
+    const doc = this.tiffDocument;
+    if (!doc || nextIndex < 0 || nextIndex >= doc.pages.length || nextIndex === this.tiffPageIndex) return;
+    const generation = ++this.tiffGeneration;
+    const view = this.ownerDocument.defaultView;
+    const isStale = (): boolean => generation !== this.tiffGeneration || !this.isConnected || this.tiffDocument !== doc;
+    this.cancelPointerDraft();
+    this.revealTarget = null;
+    this.mediaLayoutSize = null;
+    this.settledImage = undefined;
+    try {
+      const { decodeTiffPage, renderTiffPageToObjectUrl } = await import('./tiff-decoder.js');
+      if (isStale()) return;
+      const decoded = await decodeTiffPage(doc, nextIndex);
+      if (isStale()) return;
+      const url = await renderTiffPageToObjectUrl(decoded, this.ownerDocument);
+      if (isStale()) {
+        view?.URL.revokeObjectURL(url);
+        return;
+      }
+      this.revokeTiffUrl();
+      this.tiffPageIndex = nextIndex;
+      this.tiffPageUrl = url;
+      this.tiffObjectUrlApi = view?.URL;
+      this.loadState = { kind: 'loading' };
+      const formatter = getNumberFormat(this.effectiveLocale);
+      this.politeAnnouncer.announce(this.localize('paginationApplied', undefined, {
+        page: formatter.format(nextIndex + 1),
+        totalPages: formatter.format(doc.pages.length),
+      }), { force: true });
+    } catch (error) {
+      if (isStale()) return;
+      this.tiffFailed(error);
+    }
+  }
+
+  private tiffFailed(error: unknown): void {
+    this.panorama.invalidate();
+    this.cancelPointerDraft();
+    this.revokeTiffUrl();
+    this.tiffDocument = undefined;
+    this.tiffPageCount = 0;
+    this.tiffPageIndex = 0;
+    this.revealTarget = null;
+    this.loadState = { kind: 'error' };
+    this.announceLoadError();
+    this.emit('lr-render-error', { error });
+  }
+
+  private previousTiffPage = (): void => {
+    void this.selectTiffPage(this.tiffPageIndex - 1);
+  };
+
+  private nextTiffPage = (): void => {
+    void this.selectTiffPage(this.tiffPageIndex + 1);
   };
 
   private imageLoaded(img: HTMLImageElement): void {
@@ -649,11 +828,20 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.bindAnnouncerTimers();
     super.requestUpdate('panoramaReconnect', undefined, { hasChanged: () => true });
     // A plain DOM move schedules no update, and disconnect released the observer.
-    if (this.hasUpdated) this.syncGeometryObserver();
+    if (this.hasUpdated) {
+      this.syncGeometryObserver();
+      const safeSrc = this.src ? safeMediaSrcFor(this, this.src) : null;
+      if (safeSrc && isTiffHint(safeSrc, this.name) && !this.tiffPageUrl && this.loadState.kind !== 'error') {
+        this.tiffActive = true;
+        this.pendingTiffSrc = safeSrc;
+        this.requestUpdate();
+      }
+    }
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.resetTiffState();
     this.panorama.adopted();
     super.requestUpdate('panoramaAdopted', undefined, { hasChanged: () => true });
     this.hostDescription.adopted();
@@ -1035,6 +1223,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`;
     }
     const safeSrc = safeMediaSrcFor(this, this.src);
+    const displaySrc = this.tiffActive ? this.tiffPageUrl : safeSrc;
     const swapped = this.rotation === 90 || this.rotation === 270;
     const layout = this.mediaLayoutSize;
     const rotationFrameStyle: StyleInfo | null = layout
@@ -1078,8 +1267,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
           @pointerup=${this.onWrapperPointerUp}
           @pointercancel=${(event: PointerEvent) => this.cancelPointerDraft(event.pointerId)}
           @lostpointercapture=${(event: PointerEvent) => this.cancelPointerDraft(event.pointerId, false)}
-        >${safeSrc
-            ? keyed(safeSrc, html`<img part="image" data-fit=${this.fit} src=${safeSrc} alt=${this.alt ?? this.name} @load=${this.onImgLoad} @error=${this.onImgError} />`)
+        >${displaySrc
+            ? keyed(displaySrc, html`<img part="image" data-fit=${this.fit} src=${displaySrc} alt=${this.alt ?? this.name} @load=${this.onImgLoad} @error=${this.onImgError} />`)
             : nothing}${this.renderHighlights()}${this.renderDraft()}${this.renderRevealTarget()}</div></div></lr-pan-zoom>`;
   }
 
@@ -1109,6 +1298,14 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         </span>
         <button part="rotate-button" type="button" ?disabled=${!operable} aria-label=${this.localize('imageViewerRotate')} @click=${() => this.rotate()}>${rotateIcon()}</button>
         <button part="annotate-toggle" type="button" ?disabled=${!operable} aria-pressed=${this.annotatable && operable ? 'true' : 'false'} aria-label=${this.localize('imageViewerAnnotate')} @click=${this.toggleAnnotatable}>${pencilIcon()}</button>
+        ${this.tiffPageCount > 1 ? html`
+          <button part="previous-page" type="button" ?disabled=${!operable || this.tiffPageIndex <= 0} aria-label=${this.localize('previous')} @click=${this.previousTiffPage}><span class="page-chevron page-chevron-previous" aria-hidden="true">${chevronIcon()}</span></button>
+          <span part="page-count">${this.localize('paginationApplied', undefined, {
+            page: getNumberFormat(this.effectiveLocale).format(this.tiffPageIndex + 1),
+            totalPages: getNumberFormat(this.effectiveLocale).format(this.tiffPageCount),
+          })}</span>
+          <button part="next-page" type="button" ?disabled=${!operable || this.tiffPageIndex >= this.tiffPageCount - 1} aria-label=${this.localize('next')} @click=${this.nextTiffPage}><span class="page-chevron page-chevron-next" aria-hidden="true">${chevronIcon()}</span></button>
+        ` : nothing}
       </div>
       <div class="panorama-stack" ?data-panorama=${this.panoramaEnabled}>${this.panorama.renderViewport(label, this.panoramaEnabled)}${this.renderBody()}</div>
       ${this.panorama.renderHotspots(this.projection === 'equirectangular')}
@@ -1118,6 +1315,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   override disconnectedCallback(): void {
     this.connectionEventBaselinePending = true;
+    this.resetTiffState();
     this.panorama.disconnect();
     this.politeAnnouncer.cancel();
     this.cancelPointerDraft();

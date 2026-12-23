@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Obrolan dasbor',
   liveConversation: 'Paguneman',
-  liveCanvas: 'Wewengkon tampilan data',
+  liveCanvas: 'Dasbor langsung',
   liveCanvasEmpty: 'Tanyakeun hiji hal, engké dasbor bakal muncul di dieu.',
   liveCanvasToolsEmpty: 'Jalankeun hiji pakakas, engké hasilna bakal muncul di dieu.',
   liveComposerPlaceholder: 'Ménta dijieun dasbor…',

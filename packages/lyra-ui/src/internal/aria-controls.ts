@@ -1,6 +1,6 @@
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+import { observeLyraHostAttribute, SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import {
   asciiWhitespaceTokens,
   isSingleAsciiWhitespaceToken,
@@ -746,6 +746,7 @@ function isReactiveDescribedByHost(host: HTMLElement): host is HTMLElement & Rea
 interface ResolvedRelationshipState {
   active: boolean;
   compose?: ((references: Element[]) => Element[]) | undefined;
+  definition: RelationshipDefinition;
   fixed?: FixedRelationshipLease;
   host: HTMLElement;
   observer?: MutationObserver;
@@ -753,23 +754,10 @@ interface ResolvedRelationshipState {
   observerGeneration: number;
   observerRoot?: Node;
   observerWatchesRoot: boolean;
-  reactiveController?: ReactiveController;
+  stopHostAttributeObservation?: () => void;
   stopRootObservation?: () => void;
   relationship: ResolvedAriaRelationship;
   target: HTMLElement | null;
-}
-
-function detachReactiveController(state: ResolvedRelationshipState): void {
-  const controller = state.reactiveController;
-  if (!controller) return;
-  state.reactiveController = undefined;
-  if (isReactiveDescribedByHost(state.host)) {
-    try {
-      state.host.removeController(controller);
-    } catch {
-      // Host teardown can run after the controller set was already dropped.
-    }
-  }
 }
 
 function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): void {
@@ -779,7 +767,8 @@ function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): vo
   state.observerDocument = undefined;
   state.observerRoot = undefined;
   state.observerWatchesRoot = false;
-  detachReactiveController(state);
+  state.stopHostAttributeObservation?.();
+  state.stopHostAttributeObservation = undefined;
   state.stopRootObservation?.();
   state.stopRootObservation = undefined;
   try {
@@ -801,8 +790,26 @@ function resolvedRelationshipElements(state: ResolvedRelationshipState): Element
 }
 
 function refreshResolvedRelationship(state: ResolvedRelationshipState): void {
-  if (!state.active || !state.target || !state.fixed) return;
-  state.fixed.update(resolvedRelationshipElements(state));
+  if (!state.active || !state.target) return;
+  const elements = resolvedRelationshipElements(state);
+  if (elements.length === 0) {
+    if (state.fixed) {
+      const previous = state.fixed;
+      state.fixed = undefined;
+      previous.release();
+    }
+    return;
+  }
+  if (state.fixed) {
+    state.fixed.update(elements);
+  } else {
+    state.fixed = acquireFixedRelationship(
+      state.target,
+      elements,
+      state.definition,
+      'before',
+    );
+  }
 }
 
 function observeResolvedRelationship(state: ResolvedRelationshipState): void {
@@ -816,46 +823,30 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
     return;
   }
   const attributeValue = state.host.getAttribute(state.relationship);
-  // LyraElement already observes `aria-describedby` in `observedAttributes` and schedules a
-  // reactive update when the attribute or `ariaDescribedByElements` is written. Avoid allocating a
-  // dedicated per-instance MutationObserver while the attribute is absent.
-  if (
-    !state.compose &&
-    state.relationship === 'aria-describedby' &&
-    attributeValue === null &&
-    isReactiveDescribedByHost(state.host)
-  ) {
-    if (state.observer || state.stopRootObservation) {
-      const previousObserver = state.observer;
-      state.observerGeneration += 1;
-      state.observer = undefined;
-      state.observerDocument = undefined;
-      state.observerRoot = undefined;
-      state.observerWatchesRoot = false;
-      state.stopRootObservation?.();
-      state.stopRootObservation = undefined;
-      try { previousObserver?.disconnect(); } catch { /* Best-effort release. */ }
-    }
-    if (!state.reactiveController) {
-      const controller: ReactiveController = {
-        hostUpdated() {
-          if (!state.active || state.reactiveController !== controller) return;
-          if (state.host.hasAttribute(state.relationship)) {
-            refreshResolvedRelationship(state);
-            observeResolvedRelationship(state);
-          }
-        },
-      };
-      state.reactiveController = controller;
-      state.host.addController(controller);
-    }
-    return;
-  }
-  detachReactiveController(state);
   const watchesRoot = root !== state.host &&
     !asciiWhitespaceTokens(attributeValue).next().done;
-  if (state.observer && state.observerDocument === ownerDocument &&
-    state.observerRoot === root && state.observerWatchesRoot === watchesRoot) return;
+  const usesHostHook = state.relationship === 'aria-describedby' && isReactiveDescribedByHost(state.host);
+  if (usesHostHook && !state.stopHostAttributeObservation) {
+    state.stopHostAttributeObservation = observeLyraHostAttribute(state.host, state.relationship, () => {
+      if (!state.active) return;
+      refreshResolvedRelationship(state);
+      observeResolvedRelationship(state);
+    });
+  }
+  const hasHostHook = Boolean(state.stopHostAttributeObservation);
+  if (!usesHostHook && hasHostHook) {
+    state.stopHostAttributeObservation!();
+    state.stopHostAttributeObservation = undefined;
+  }
+  if (
+    (hasHostHook ? !state.observer : Boolean(state.observer)) &&
+    state.observerDocument === ownerDocument &&
+    state.observerRoot === root &&
+    state.observerWatchesRoot === watchesRoot &&
+    (!watchesRoot || Boolean(state.stopRootObservation))
+  ) {
+    return;
+  }
 
   const previousObserver = state.observer;
   const generation = state.observerGeneration + 1;
@@ -866,10 +857,13 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
   state.observerWatchesRoot = false;
   state.stopRootObservation?.();
   state.stopRootObservation = undefined;
-  try {
-    previousObserver?.disconnect();
-  } catch {
-    // Rebinding below is sufficient for ordinary adoption/reconnect lifecycle work.
+  try { previousObserver?.disconnect(); } catch { /* Best-effort release. */ }
+
+  if (hasHostHook && !watchesRoot) {
+    state.observerDocument = ownerDocument;
+    state.observerRoot = root;
+    state.observerWatchesRoot = false;
+    return;
   }
 
   let Observer: typeof MutationObserver | undefined;
@@ -879,31 +873,29 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
     return;
   }
   if (!Observer || !state.active || state.observerGeneration !== generation) return;
-  let observer: MutationObserver;
-  try {
-    observer = new Observer(() => {
-      if (!state.active || state.observer !== observer ||
-        state.observerGeneration !== generation) return;
-      refreshResolvedRelationship(state);
-      observeResolvedRelationship(state);
-    });
-  } catch {
-    return;
-  }
-  if (!state.active || state.observerGeneration !== generation) {
+  let observer: MutationObserver | undefined;
+  if (!hasHostHook) {
     try {
-      observer.disconnect();
+      observer = new Observer(() => {
+        if (!state.active || state.observer !== observer ||
+          state.observerGeneration !== generation) return;
+        refreshResolvedRelationship(state);
+        observeResolvedRelationship(state);
+      });
     } catch {
-      // The candidate was never published.
+      return;
     }
-    return;
+    if (!state.active || state.observerGeneration !== generation) {
+      try { observer.disconnect(); } catch { /* Best-effort release. */ }
+      return;
+    }
+    state.observer = observer;
   }
-  state.observer = observer;
   state.observerDocument = ownerDocument;
   state.observerRoot = root;
   state.observerWatchesRoot = watchesRoot;
   try {
-    observer.observe(state.host, {
+    observer?.observe(state.host, {
       attributes: true,
       attributeFilter: [state.relationship],
     });
@@ -934,16 +926,17 @@ export function acquireResolvedAriaRelationship(
   relationship: ResolvedAriaRelationship,
   compose?: (references: Element[]) => Element[],
 ): ResolvedAriaRelationshipLease {
+  const definition = relationshipDefinition(relationship);
   const state: ResolvedRelationshipState = {
     active: true,
     compose,
+    definition,
     host,
     observerGeneration: 0,
     observerWatchesRoot: false,
     relationship,
     target: null,
   };
-  const definition = relationshipDefinition(relationship);
 
   const update = (nextTarget: HTMLElement | null): void => {
     if (!state.active) return;
@@ -952,14 +945,7 @@ export function acquireResolvedAriaRelationship(
       state.fixed = undefined;
       state.target = nextTarget;
       previousFixed?.release();
-      if (nextTarget) {
-        state.fixed = acquireFixedRelationship(
-          nextTarget,
-          resolvedRelationshipElements(state),
-          definition,
-          'before',
-        );
-      }
+      refreshResolvedRelationship(state);
     } else {
       refreshResolvedRelationship(state);
     }
@@ -995,7 +981,7 @@ export class HostDescriptionController implements ReactiveController {
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly target: () => HTMLElement | null,
-    private readonly requiredDescriptions: () => readonly Element[] = () => [],
+    private readonly requiredDescriptions?: () => readonly Element[],
   ) {
     host.addController(this);
   }
@@ -1024,8 +1010,12 @@ export class HostDescriptionController implements ReactiveController {
     // would throw (an element adopted into another document before it renders). hostUpdated retries.
     const lit = this.host as { createRenderRoot?: unknown; renderRoot?: unknown };
     if (typeof lit.createRenderRoot === 'function' && lit.renderRoot === undefined) return;
+    const reactiveNoExternal = isReactiveDescribedByHost(this.host) && !this.host.hasAttribute('aria-describedby');
+    // Skip resolving `this.target()` (often a shadow `querySelector`) when no external or required
+    // description is active or possible on this update.
+    if (reactiveNoExternal && !this.external && !this.required && !this.requiredDescriptions) return;
     const target = this.target();
-    if (isReactiveDescribedByHost(this.host) && !this.host.hasAttribute('aria-describedby')) {
+    if (reactiveNoExternal) {
       if (this.external) {
         this.external.release();
         this.external = undefined;
@@ -1040,8 +1030,8 @@ export class HostDescriptionController implements ReactiveController {
       this.required = undefined;
       return;
     }
-    const descriptions = this.requiredDescriptions();
-    if (!descriptions.length) {
+    const descriptions = this.requiredDescriptions?.();
+    if (!descriptions?.length) {
       this.required?.release();
       this.required = undefined;
       return;

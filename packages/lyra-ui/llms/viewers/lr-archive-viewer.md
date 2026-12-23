@@ -11,8 +11,9 @@ inflated, so a large declared size is listed; a stored, uncompressed entry whose
 differs from its stored bytes is rejected as malformed), then returns the immutable metadata used directly by
 the listing. The list composes `<lr-virtual-list>` for large archives.
 
-**Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
-`max-height`) — a host-level `aria-label` takes precedence over `name` by attribute presence,
+**Properties:** `src: string = ''`, `name: string = ''`, `maxHeight: string = ''` (attribute
+`max-height`), and `maxBytes: number = 26214400` (attribute `max-bytes`, default 25 MiB, effective
+range 1–250 MiB) — a host-level `aria-label` takes precedence over `name` by attribute presence,
 including an explicitly empty value, when naming the `role="region"` listing. `maxHeight` caps the
 scrollable archive body; invalid CSS `max-height` values, declaration breaks, and `url()` are
 ignored. The viewer also exposes the shared text-viewer
@@ -93,5 +94,6 @@ through to the generic download fallback described above. That entry also export
 `ARCHIVE_VIEWER_TAG` (`'lr-archive-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MiB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the entry listing.
+Remote resources are capped at `maxBytes` (default 25 MiB, configurable up to 250 MiB via
+`max-bytes`); exceeding it surfaces the localized `documentPreviewResourceTooLarge` message instead
+of the entry listing.

@@ -1,57 +1,22 @@
 import { finiteRange } from '../../../internal/numbers.js';
 import { admittedLinkDash, graphLinkIdentity, ownGraphText, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
-import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
-import { layoutScale } from '../../../internal/layout-scale.js';
-import { SpatialHitIndex, SpatialProjectionWorkspace, projectSpatialScene, type SpatialHit, type SpatialProjectedNode, type SpatialScene, type SpatialSegment, type SpatialViewport, type SpatialWorldNode } from './graph-spatial.js';
+import {
+  selectedIds,
+  spatialCanvasAllocation,
+  spatialSurfacePoint,
+  type GraphBuiltin3dFrame,
+  type SpatialHit,
+  type SpatialProjectedNode,
+  type SpatialScene,
+  type SpatialSegment,
+  type SpatialViewport,
+  type SpatialWorldNode,
+} from './graph-spatial-camera.js';
+import { SpatialHitIndex, SpatialProjectionWorkspace, projectSpatialScene } from './graph-spatial.js';
+export type { GraphBuiltin3dFrame } from './graph-spatial-camera.js';
 
 const EMPTY_DASH = { values: [] as number[], key: '' };
-/** Backing-store bounds shared by the builtin 3D canvas and the WebGL label overlay. */
-const SPATIAL_CANVAS_MAX_DIMENSION = 8192;
-const SPATIAL_CANVAS_MAX_PIXELS = 16_777_216;
-/** The bounded backing store for a CSS-sized spatial 2D canvas at the device pixel ratio. */
-export function spatialCanvasAllocation(canvas: HTMLCanvasElement, size: { readonly width: number; readonly height: number }) {
-  return resolveBoundedCanvasAllocation({ cssWidth: size.width, cssHeight: size.height,
-    desiredScale: finiteRange(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1, 1, 1, 4),
-    maxDimension: SPATIAL_CANVAS_MAX_DIMENSION, maxPixels: SPATIAL_CANVAS_MAX_PIXELS });
-}
 const DANGLING_DASH = { values: [4, 4], key: '4,4' };
-const selectionSets = new WeakMap<readonly string[], ReadonlySet<string>>();
-/** A frozen id list as a Set, built once per list; an unfrozen list may still change, so it is never cached. */
-export function selectedIds(ids: readonly string[]): ReadonlySet<string> {
-  if (!Object.isFrozen(ids)) return new Set(ids);
-  let result = selectionSets.get(ids);
-  if (!result) { result = new Set(ids); selectionSets.set(ids, result); }
-  return result;
-}
-
-export interface GraphBuiltin3dPaint {
-  readonly nodes: ReadonlyMap<string, string>;
-  readonly edges: ReadonlyMap<string, string>;
-  readonly visibleEdges: ReadonlySet<string>;
-  readonly text: string;
-  readonly labelHalo?: string;
-  readonly selected: string;
-  readonly font: string;
-  readonly fontSize: number;
-  readonly dimmedOpacity: number;
-}
-export interface GraphBuiltin3dFrame {
-  readonly world: readonly SpatialWorldNode[];
-  readonly edges: readonly LyraGraphEdge[];
-  readonly camera: LyraGraphCamera;
-  readonly viewport: SpatialViewport;
-  readonly paint: GraphBuiltin3dPaint;
-  readonly fittedDistance: number;
-  readonly selectedNodeIds: readonly string[];
-  readonly selectedEdgeIds: readonly string[];
-  readonly dimmedNodeIds: readonly string[];
-  readonly dimmedEdgeIds: readonly string[];
-  readonly focusNodeId: string | null;
-  readonly hover?: SpatialHit;
-  readonly nodeLabels?: string;
-  readonly withEdgeLabels: boolean;
-  readonly edgeLabelMinZoom: number;
-}
 
 /** Canvas drawing and projected hit geometry; the component owns its surface and interactions. */
 export class GraphBuiltin3dEngine {
@@ -256,13 +221,4 @@ export class GraphBuiltin3dEngine {
     return this.#hitIndex?.hit(point.x, point.y);
   }
 
-}
-
-/** A viewport point as layout pixels of a spatial surface (the projection's space), dividing out
- *  any ancestor transform scale. Undefined for a surface with no rendered box. */
-export function spatialSurfacePoint(surface: Element, clientX: number, clientY: number): { x: number; y: number } | undefined {
-  const bounds = surface.getBoundingClientRect();
-  if (!(bounds.width > 0) || !(bounds.height > 0)) return undefined;
-  const scale = layoutScale(surface);
-  return { x: (clientX - bounds.left) / scale.x, y: (clientY - bounds.top) / scale.y };
 }

@@ -11,6 +11,14 @@ const xlsx: LyraDocumentFile = {
   src: 'https://example.test/budget.xlsx',
 };
 const xls: LyraDocumentFile = { ...xlsx, name: 'legacy.xls', mimeType: 'application/vnd.ms-excel' };
+const xlsm: LyraDocumentFile = { ...xlsx, name: 'macros.xlsm', mimeType: 'application/vnd.ms-excel.sheet.macroEnabled.12' };
+const xlsb: LyraDocumentFile = { ...xlsx, name: 'binary.xlsb', mimeType: 'application/vnd.ms-excel.sheet.binary.macroEnabled.12' };
+const ods: LyraDocumentFile = { ...xlsx, name: 'open.ods', mimeType: 'application/vnd.oasis.opendocument.spreadsheet' };
+const byExtensionOnly: LyraDocumentFile[] = [
+  { ...xlsx, name: 'macros.XLSM', mimeType: 'application/octet-stream' },
+  { ...xlsx, name: 'binary.XLSB', mimeType: 'application/octet-stream' },
+  { ...xlsx, name: 'open.ODS', mimeType: 'application/octet-stream' },
+];
 
 describe('spreadsheet-viewer-register laziness', () => {
   it('never fetches the spreadsheet-viewer class module merely by importing the register-only entry', () => {
@@ -24,8 +32,8 @@ describe('spreadsheet-viewer-register laziness', () => {
 });
 
 describe('spreadsheet registry', () => {
-  it('matches both the modern and legacy Excel MIME types by extension and declares capabilities', () => {
-    for (const file of [xlsx, xls]) {
+  it('matches xlsx, xls, xlsm, xlsb, and ods by MIME type and extension and declares capabilities', () => {
+    for (const file of [xlsx, xls, xlsm, xlsb, ods, ...byExtensionOnly]) {
       expect(findDocumentRenderer(file), file.name).to.exist;
       expect(findDocumentRenderer(file)!.capabilities).to.deep.equal({
         anchors: ['cell-range'],

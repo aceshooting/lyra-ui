@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveChatLabel: 'Chat despre tabloul de bord',
   liveConversation: 'Conversație',
-  liveCanvas: 'Zonă de afișare a datelor',
+  liveCanvas: 'Tablou de bord în direct',
   liveCanvasEmpty: 'Pune o întrebare și tabloul de bord va apărea aici.',
   liveCanvasToolsEmpty: 'Rulează un instrument și rezultatul va apărea aici.',
   liveComposerPlaceholder: 'Cere un tablou de bord…',
