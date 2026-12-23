@@ -219,7 +219,9 @@ test('ci.yml builds the map and 3D engines once and every consumer downloads tha
     ['packed_consumer_cdn_smoke', ['lyra-map', 'lyra-3d'], '@aceshooting/lyra-cdn build'],
     ['packed_consumer_companions', ['lyra-map'], '(cd packages/lyra-map &&'],
     ['packed_consumer_companions', ['lyra-3d'], '(cd packages/lyra-3d &&'],
-    ['platform-contracts', ['lyra-map'], 'lyra-map test:browser', '        if: matrix.shard_index == 1\n'],
+    // Unguarded: Firefox qualifies generated maps on shard 2.
+    ['platform-contracts', ['lyra-map'], 'lyra-map test:browser'],
+    ['platform-contracts', ['lyra-map'], 'lyra-gen test:browser'],
     ['platform-contracts', ['lyra-3d'], 'lyra-3d test:browser', '        if: matrix.shard_index == 1\n'],
   ]) {
     const body = job(workflow, name);

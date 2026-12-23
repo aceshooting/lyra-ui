@@ -48,6 +48,9 @@ class ConnectionEdgeMap extends ControlMapEngine {
     super.jumpTo(options, data);
   }
 
+  // Without these readers the scene configuration fails before its projection write.
+  getProjection(): unknown { return undefined; }
+  getTerrain(): unknown { return null; }
   setProjection(): void { this.beforeSetProjection?.(); }
   setLayerZoomRange(): void {}
   setLayoutProperty(): this { return this; }
@@ -433,13 +436,14 @@ describe('lr-map engine connection and presentation edge behavior', () => {
     wrapper.append(projMap);
     await waitUntil(() => projMap.map !== undefined);
     const projPeer = projMap.map as unknown as ConnectionEdgeMap;
-    projPeer.beforeSetProjection = () => { projMap.remove(); };
+    let sourcesAtDisconnect = -1;
+    projPeer.beforeSetProjection = () => { sourcesAtDisconnect = projPeer.sources.size; projMap.remove(); };
     projPeer.ready = true;
     projPeer.fire('load');
-    await Promise.resolve();
+    // The scene configuration loads on demand, so the first projection write can take more than one frame.
+    await waitUntil(() => projPeer.removed, 'The map disconnected during its projection write');
     await nextFrame();
-    expect(projPeer.removed).to.equal(true);
-    expect(projPeer.sources.size).to.equal(0);
+    expect(projPeer.sources.size, 'no source is added after the disconnect').to.equal(sourcesAtDisconnect);
 
     const warm = await mountMap(el => { el.markers = [{ id: 'warm', lngLat: [0, 0] }]; });
     await warm.element.updateComplete;
