@@ -178,3 +178,47 @@ describe('lr-tree coverage backfill', () => {
     expect(tree.shadowRoot?.querySelectorAll('[part~="source-row"]').length).to.equal(2);
   });
 });
+
+describe('lr-tree selection and motion normalization', () => {
+  it('derives branch selection from preselected authored parents in both multiple modes', async () => {
+    for (const mode of ['multiple', 'leaf-multiple'] as const) {
+      const tree = await fixture<LyraTree>(html`<lr-tree selection=${mode} aria-label="Files">
+        <lr-tree-item data-k="a" expanded selected>A
+          <lr-tree-item data-k="a1">A1</lr-tree-item>
+          <lr-tree-item data-k="a2" expanded>A2<lr-tree-item data-k="a21">A21</lr-tree-item></lr-tree-item>
+        </lr-tree-item>
+        <lr-tree-item data-k="b" expanded>B<lr-tree-item data-k="b1" selected>B1</lr-tree-item><lr-tree-item data-k="b2">B2</lr-tree-item></lr-tree-item>
+      </lr-tree>`);
+      const item = (id: string): LyraTreeItem => tree.querySelector<LyraTreeItem>(`[data-k="${id}"]`)!;
+      await waitUntil(() => item('a21').selected);
+      expect([item('a1').selected, item('b').indeterminate]).to.deep.equal([true, true]);
+      tree.selection = 'single';
+      await tree.updateComplete;
+      expect(tree.querySelectorAll('lr-tree-item[selected]').length).to.equal(1);
+    }
+  });
+
+  it('bulk-expands data with shared and disabled duplicates under scoped motion preferences', async () => {
+    const leaf: LyraTreeNodeData = { id: 'leaf', label: 'Leaf' };
+    const off: LyraTreeNodeData = { id: 'off', label: 'Off', disabled: true };
+    const data: LyraTreeNodeData[] = [
+      { id: 'root', label: 'Root', children: [{ id: 'mid', label: 'Mid', children: [leaf, leaf, off, off] }] },
+      leaf,
+    ];
+    const wrapper = await fixture<HTMLElement>(html`<div data-lr-motion="system"><lr-tree aria-label="Data" .data=${data}></lr-tree></div>`);
+    const tree = wrapper.querySelector<LyraTree>('lr-tree')!;
+    await tree.updateComplete;
+    for (const preference of ['reduce', 'system', 'none']) {
+      tree.setAttribute('data-lr-motion', preference);
+      tree.expandAll();
+      await tree.updateComplete;
+      tree.collapseAll();
+      await tree.updateComplete;
+    }
+    tree.expandAll();
+    await tree.updateComplete;
+    tree.data = [...data];
+    await tree.updateComplete;
+    expect(tree.shadowRoot!.querySelectorAll('lr-tree-item, [role="tree"]').length).to.be.greaterThan(0);
+  });
+});

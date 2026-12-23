@@ -111,3 +111,47 @@ it('ignores pointers over a canvas without a size', async () => {
   expect(tooltip(el) === null).to.equal(true);
   expect(ranges).to.deep.equal([]);
 });
+
+it('abandons a reveal when the element leaves or the source changes mid-way', async () => {
+  const fresh = document.createElement('lr-heatmap');
+  fresh.matrixSource = matrixSource();
+  expect(await fresh.revealSourceCell(0, 0), 'detached').to.equal(false);
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px"></lr-heatmap>`);
+  el.matrixSource = matrixSource();
+  const early = el.revealSourceCell(1, 1);
+  el.matrixSource = matrixSource();
+  expect(await early).to.equal(false);
+  await ready(el);
+  const pending = el.revealSourceCell(30, 20);
+  const parent = el.parentElement!;
+  el.remove();
+  expect(await pending).to.equal(false);
+  parent.append(el);
+});
+
+it('paints and activates exact cells with caller colors, and stops when a callback replaces the source', async () => {
+  const el = await mount({ accessibleCells: true, cellColor: () => 'rgb(1, 2, 3)', multiple: true } as Partial<LyraHeatmap>);
+  expect(await el.revealSourceCell(1, 1)).to.equal(true);
+  expect(getComputedStyle(exact(el, 1, 1)!).backgroundColor).to.equal('rgb(1, 2, 3)');
+  const changes: unknown[] = [];
+  el.addEventListener('lr-selection-change', (event) => changes.push(event.detail));
+  exact(el, 1, 1)!.click();
+  await waitUntil(() => changes.length === 1);
+  // Each callback swaps the source once, in the middle of the render that called it.
+  for (const name of ['cellInteractive', 'cellColor'] as const) {
+    const source = el.matrixSource;
+    let swapped = false;
+    const swap = (): void => {
+      if (swapped) return;
+      swapped = true;
+      el.matrixSource = matrixSource();
+    };
+    if (name === 'cellInteractive') el.cellInteractive = () => (swap(), true);
+    else el.cellColor = () => (swap(), 'red');
+    await waitUntil(() => swapped, `${name} never ran`);
+    expect(el.matrixSource === source).to.equal(false);
+    await el.updateComplete;
+    await ready(el);
+  }
+  expect(changes).to.have.length(1);
+});

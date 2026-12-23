@@ -66,7 +66,7 @@ import {
   isActiveTreeNodeReachable,
   isEnabledReachableTreeId,
   isExcludedWithin,
-  normalizeTreeSelectionState,
+  normalizeSingleTreeSelection,
   normalizeTreeSourceValue,
   selectableInSingleTreeMode,
   setTreeBranchSelection,
@@ -599,13 +599,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   private normalizeSelection(): void {
     if (this.selection === 'single' || this.selection === 'leaf') {
-      normalizeTreeSelectionState({
-        selection: this.selection,
-        roots: this.nodeElements,
-        allNodes: () => this.allNodeElements(),
-        limit: this.nodeWalkLimit,
-        setSelection: (node, selected, indeterminate) => this.setSelection(node, selected, indeterminate),
-      });
+      normalizeSingleTreeSelection(this.selection, this.allNodeElements(), (node, selected, indeterminate) =>
+        this.setSelection(node, selected, indeterminate));
     } else {
       this.normalizeMultipleSelection();
     }

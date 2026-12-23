@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
   appendConditionToTree, appendGroupToTree, findConditionParentGroupId, findGroupDepth, findGroupParentGroupId,
-  groupTreeExceedsDepth, hasGroupById, removeConditionFromTree, removeGroupFromTree, updateConditionInTree, updateTreeCombinator,
+  groupTreeExceedsDepth, hasGroupById, normalizeConditionBuilderValue, removeConditionFromTree, removeGroupFromTree, updateConditionInTree, updateTreeCombinator,
 } from './condition-builder-model.js';
 import type { ConditionBuilderCondition, ConditionBuilderValue } from './condition-builder-model.js';
 
@@ -45,4 +45,16 @@ describe('condition builder nested groups', () => {
       appendGroupToTree(flat, { id: 'g', combinator: 'and', conditions: [] }, 'x'), removeGroupFromTree(flat, 'x'),
     ]) expect(same).to.equal(flat);
   });
+});
+
+it('drops unreadable nested group records and appends or locates groups at any depth', () => {
+  const sparse: unknown[] = [null, , { id: '  ' }, { id: 'g', conditions: [] }, { id: 'g' }];
+  Object.defineProperty(sparse, 5, { enumerable: true, get: () => { throw new Error('unsafe'); } });
+  const value = normalizeConditionBuilderValue({ groups: sparse }, 10, 'or', 3);
+  expect(value.groups!.map((group) => [group.id, group.combinator])).to.deep.equal([['g', 'or']]);
+  const appended = appendGroupToTree(flat, { id: 'first', combinator: 'and', conditions: [] });
+  expect(appended.groups!.map((group) => group.id)).to.deep.equal(['first']);
+  const deep = appendGroupToTree(tree, { id: 'leaf', combinator: 'and', conditions: [] }, 'inner');
+  expect(findGroupParentGroupId(deep, 'leaf')).to.equal('inner');
+  expect(findGroupParentGroupId(deep, 'missing')).to.equal(undefined);
 });

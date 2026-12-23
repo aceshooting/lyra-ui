@@ -497,3 +497,27 @@ describe('<lr-gantt> table splitter', () => {
     expect((await resized).detail.inlineSize).to.equal(`${initial + 50}px`);
   });
 });
+
+describe('<lr-gantt> stray input', () => {
+  it('ignores a repeated dependency list, a splitter move without a press and keys on an empty chart', async () => {
+    const dependencies = [{ from: 'spec', to: 'review' }];
+    const el = await mountGantt(chart());
+    el.dependencies = dependencies;
+    el.dependencies = el.dependencies;
+    await el.updateComplete;
+    const log = record(el);
+    for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+      splitterOf(el).dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId: 9, clientX: 40 }));
+    }
+    expect(log).to.deep.equal([]);
+    el.style.display = 'none';
+    await el.updateComplete;
+    el.style.display = '';
+    await focusByKeyboard(cell(el, 0));
+    const target = active(el);
+    el.tasks = [];
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(rowIds(el)).to.deep.equal([]);
+  });
+});

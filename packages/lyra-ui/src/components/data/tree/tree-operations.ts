@@ -324,31 +324,18 @@ export function deriveMultipleTreeSelection(
   return states.get(node) ?? 'none';
 }
 
-export function normalizeTreeSelectionState(params: {
-  readonly selection: TreeSelection;
-  readonly roots: readonly LyraTreeItem[];
-  readonly allNodes: () => LyraTreeItem[];
-  readonly limit: number;
-  readonly setSelection: (target: LyraTreeItem, nextSelected: boolean, indeterminate: boolean) => void;
-}): void {
-  const { selection, roots, allNodes, limit, setSelection } = params;
-  if (selection === 'single' || selection === 'leaf') {
-    let kept = false;
-    for (const node of allNodes()) {
-      const selected = !kept && node.selected && selectableInSingleTreeMode(node, selection);
-      setSelection(node, selected, false);
-      if (selected) kept = true;
-    }
-    return;
+/** Keeps at most one selected node, which `'leaf'` mode also requires to be a leaf. */
+export function normalizeSingleTreeSelection(
+  selection: 'single' | 'leaf',
+  nodes: readonly LyraTreeItem[],
+  setSelection: (target: LyraTreeItem, nextSelected: boolean, indeterminate: boolean) => void,
+): void {
+  let kept = false;
+  for (const node of nodes) {
+    const selected = !kept && node.selected && selectableInSingleTreeMode(node, selection);
+    setSelection(node, selected, false);
+    if (selected) kept = true;
   }
-  const leavesOnly = selection === 'leaf-multiple';
-  const walked = new Set<LyraTreeItem>();
-  for (const node of allNodes()) {
-    if (!walked.has(node) && node.selected && node.childItems().length > 0) {
-      setTreeBranchSelection(node, true, leavesOnly, limit, setSelection, walked);
-    }
-  }
-  for (const root of roots) deriveMultipleTreeSelection(root, leavesOnly, limit, setSelection);
 }
 
 /** Checks whether a pending keyboard reorder was confirmed in the rendered DOM.

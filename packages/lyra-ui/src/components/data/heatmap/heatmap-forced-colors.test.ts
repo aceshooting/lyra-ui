@@ -93,3 +93,23 @@ describe('lr-heatmap built-in forced-colors canvas ramp', () => {
     await waitUntil(() => el.exportData('png') === normalPng);
   });
 });
+
+it('paints rounded forced-colors cells, calendar month labels and selected cells', async function () {
+  const matrix = await fixture<LyraHeatmap>(html`<lr-heatmap cell-size="32" cell-radius="8" .colorSteps=${[]}
+    .data=${{ kind: 'matrix', rowLabels: ['A long row label'], colLabels: ['Low', 'Gap'], values: [[0, null]] }}></lr-heatmap>`);
+  const calendar = await fixture<LyraHeatmap>(html`<lr-heatmap style="inline-size:40px" .data=${{
+    kind: 'calendar', values: [{ date: '2026-01-01', value: 1 }, { date: '2026-03-15', value: 3 }],
+  }}></lr-heatmap>`);
+  await waitUntil(() => matrix.exportData('png') !== '' && calendar.exportData('png') !== '');
+  const before = matrix.exportData('png');
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    matrix.refreshTheme();
+    matrix.selectedCell = { row: 0, col: 0 };
+    calendar.refreshTheme();
+    await waitUntil(() => matrix.exportData('png') !== before);
+  } finally {
+    await setForcedColors('none');
+  }
+});

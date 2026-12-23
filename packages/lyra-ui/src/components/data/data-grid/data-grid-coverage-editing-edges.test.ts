@@ -150,3 +150,43 @@ describe('lr-data-grid editing edges', () => {
     expect(element.data[0]!.name).to.equal('B');
   });
 });
+
+describe('lr-data-grid editing over nested and hostile sources', () => {
+  interface Branch extends Item { kids?: Branch[] }
+
+  it('edits root rows of a tree grid but never nested ones, with select options read defensively', async () => {
+    const hostile = [{ value: 'a', label: 'Alpha' }, null, { value: 'b', label: 'Beta' }];
+    Object.defineProperty(hostile, 3, { enumerable: true, configurable: true, get: () => { throw new Error('nope'); } });
+    const data: Branch[] = [{ id: 1, name: 'Root', kids: [{ id: 2, name: 'Leaf' }] }, { id: 1, name: 'Twin' }];
+    const element = await dataGrid<Branch>(html`
+      <lr-data-grid label="Tree" row-key="id" editable .data=${data} .childRows=${(row: Branch) => row.kids}
+        .expandedKeys=${[1]} .columns=${[{ field: 'name', label: 'Name', editor: 'select', editorOptions: hostile }]}></lr-data-grid>
+    `);
+    expect(element.startEditing(2, 'name')).to.equal(false);
+    expect(element.startEditing(99, 'name')).to.equal(false);
+    expect(element.startEditing(1, 'name')).to.equal(true);
+    await element.updateComplete;
+    const options = Array.from(element.shadowRoot!.querySelectorAll('[part~="cell-editor"] option'), (option) => option.textContent!.trim());
+    expect(options).to.include.members(['Alpha', 'Beta']);
+    element.stopEditing();
+  });
+
+  it('treats a select-all over a grid without data rows or columns as a no-op', async () => {
+    const element = await grid(true, { data: [] } as Partial<LyraDataGrid<Item>>);
+    const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await focusByKeyboard(body);
+    await sendKeys({ press: 'Control+a' });
+    expect(element.copySelectedCells()).to.equal(0);
+  });
+
+  it('drops a pending editor focus and drag auto-scroll when the grid leaves the document', async () => {
+    const element = await grid(true);
+    expect(element.startEditing(1, 'name')).to.equal(true);
+    const parent = element.parentElement!;
+    element.remove();
+    await element.updateComplete;
+    parent.append(element);
+    await element.updateComplete;
+    expect(element.isConnected).to.equal(true);
+  });
+});

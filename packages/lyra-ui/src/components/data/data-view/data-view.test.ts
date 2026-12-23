@@ -1110,3 +1110,32 @@ describe('<lr-data-view>', () => {
     expect(formatEn!({ value: 1234.5, surface: 'tooltip' })).to.equal('1,234.5');
   });
 });
+
+describe('<lr-data-view> events from inside its own controls', () => {
+  it('ignores bubbled events whose target is a descendant of a composed control', async () => {
+    const el = await mount();
+    const heard: string[] = [];
+    for (const name of ['lr-export-request', 'lr-export-complete', 'lr-export-error']) el.addEventListener(name, () => heard.push(name));
+    const child = document.createElement('span');
+    exporter(el)!.append(child);
+    for (const name of ['lr-export-request', 'lr-export-complete', 'lr-export-error']) {
+      child.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { format: 'csv', error: 'x' } }));
+    }
+    child.remove();
+    expect(heard).to.deep.equal([]);
+  });
+
+  it('keeps charting while cycling through more value columns than it caches', async () => {
+    const ids = Array.from({ length: 15 }, (_, index) => `m${index}`);
+    const columns: LyraDataViewColumn[] = [{ id: 'region', label: 'Region' },
+      ...ids.map((id) => ({ id, label: id, type: 'number' as const }))];
+    const rows = [Object.freeze({ region: 'North', ...Object.fromEntries(ids.map((id, index) => [id, index + 1])) })];
+    const el = await mount(html`<lr-data-view label="Wide" .columns=${columns} .rows=${rows}></lr-data-view>`);
+    await showView(el, 'bar');
+    for (const id of ids) {
+      el.valueColumn = id;
+      await el.updateComplete;
+    }
+    expect(chart(el) !== null).to.equal(true);
+  });
+});

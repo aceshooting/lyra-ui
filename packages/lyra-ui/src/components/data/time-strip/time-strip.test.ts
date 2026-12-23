@@ -667,3 +667,24 @@ it('applies track, segment-border, band-height, mark-border, tick-color, and edg
   expect(getComputedStyle(part(strip, 'tick')).color).to.equal('rgb(100, 110, 120)');
   expect(getComputedStyle(part(strip, 'edge')).color).to.equal('rgb(130, 140, 150)');
 });
+
+it('thins ticks and annotations against the measured track and renders unlabeled edges and hidden hosts', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip auto-thin style="inline-size:600px" max="100"
+    .segments=${[{ start: 0, end: 90, kind: 'active', label: 'Run', hatchLabel: 'Hatched' }]}
+    .kinds=${[{ kind: 'active', label: 'Active' }]}
+    .edges=${[{ start: 10, end: 20 }]}
+    .ticks=${[0, 1, 2, 50, 99, 100].map((value) => ({ value, label: `${value}` }))}
+    .annotations=${[{ start: 0, end: 1, label: 'tiny' }, { start: 10, end: 60, label: 'wide' }]}></lr-time-strip>`);
+  await waitUntil(() => allParts(strip, 'tick').length > 0);
+  await nextFrame();
+  await nextFrame();
+  const roomy = allParts(strip, 'tick').length;
+  strip.style.inlineSize = '120px';
+  await waitUntil(() => allParts(strip, 'tick').length <= roomy);
+  strip.style.display = 'none';
+  await nextFrame();
+  strip.style.display = '';
+  strip.min = 100;
+  await strip.updateComplete;
+  expect(allParts(strip, 'tick')).to.have.lengthOf(0);
+});

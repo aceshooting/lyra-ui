@@ -1300,3 +1300,62 @@ for (const [offset, expected] of [['0px', '-3px'], ['5px', '-8px'], ['-5px', '-3
     }
   });
 }
+
+it('filters rows of every value shape, including inherited keys and frozen records', async () => {
+  type Loose = Record<string, unknown>;
+  const circular: Loose = { id: 'circle', deep: { flag: true } };
+  (circular['deep'] as Loose)['back'] = circular;
+  const data: Loose[] = [
+    { id: 'plain', count: 12, bad: Number.NaN, on: true, off: false, none: null, big: 9n, skip: undefined, call: () => 0 },
+    { id: 'nested', box: { big: 7n, label: 'Zürich' }, gone: { toJSON: () => undefined } },
+    Object.freeze({ id: 'frozen', count: 1 }),
+    Object.freeze({ id: 'frozen-box', box: Object.freeze({ a: 1 }) }),
+    Object.freeze(Object.defineProperty({ id: 'frozen-getter' }, 'late', { enumerable: true, get: () => 'lazy' })) as Loose,
+    circular,
+  ];
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Loose>;
+  el.columns = [{ key: 'id', label: 'Id', cell: (r) => String(r['id']) }];
+  el.rowKey = (r) => String(r['id']);
+  const matches = async (text: string): Promise<number> => {
+    el.filterText = text;
+    await el.updateComplete;
+    return el.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length;
+  };
+  el.rows = data;
+  // A polluted prototype must not make every row match.
+  (Object.prototype as unknown as Loose)['lrPolluted'] = 'polluted-value';
+  let inherited: number;
+  try {
+    inherited = await matches('polluted');
+  } finally {
+    delete (Object.prototype as unknown as Loose)['lrPolluted'];
+  }
+  expect(inherited).to.equal(0);
+  expect(await matches('nan')).to.equal(0);
+  expect(await matches('null')).to.be.greaterThan(0);
+  expect(await matches('zürich')).to.equal(1);
+  expect(await matches('lazy')).to.equal(1);
+  expect(await matches('"box":')).to.equal(2);
+  expect(await matches('7')).to.equal(1);
+  el.lang = 'tr';
+  expect(await matches('frozen')).to.equal(3);
+});
+
+it('sorts mixed bigint, date, invalid and object sort values in both directions', async () => {
+  type Mixed = { id: string; v: unknown };
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Mixed>;
+  el.columns = [{ key: 'v', label: 'V', sortable: true, sortValue: (r) => r.v as string, cell: (r) => r.id }];
+  el.rowKey = (r) => r.id;
+  const order = async (values: unknown[], dir: 'asc' | 'desc'): Promise<string> => {
+    el.rows = values.map((v, index) => ({ id: String(index), v }));
+    el.sortKey = 'v';
+    el.sortDir = dir;
+    await el.updateComplete;
+    return Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('tbody tr[data-row-key]'), (row) => row.textContent!.trim()).join('');
+  };
+  expect(await order([2n, null, 1n, 2n, null], 'asc')).to.equal('20314');
+  expect(await order([new Date(2000, 0, 2), new Date(Number.NaN), new Date(2000, 0, 1)], 'desc')).to.equal('021');
+  expect(await order([{ toString: () => 'b' }, 'a', null], 'asc')).to.equal('102');
+  expect(await order([3, 'b', 2n, new Date(0), { toString: () => 'a' }], 'asc')).to.have.lengthOf(5);
+  expect(await order(['b', null, 'a', 'b', null], 'desc')).to.equal('03214');
+});

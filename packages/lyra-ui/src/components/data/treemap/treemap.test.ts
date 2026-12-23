@@ -573,3 +573,23 @@ describe('<lr-treemap>', () => {
     expect((el as unknown as { memo?: unknown }).memo).to.equal(undefined);
   });
 });
+
+it('walks the hierarchy with every navigation key and reports refused input', async () => {
+  const el = await fixture<LyraTreemap>(html`<lr-treemap label="Walk" style="inline-size:600px;block-size:400px" .nodes=${[
+    { id: 'a', label: 'A', value: 60, children: [{ id: 'a1', label: 'A1', value: 40 }, { id: 'a2', label: 'A2', value: 20 }] },
+    { id: 'b', label: 'B', value: 40 },
+  ]}></lr-treemap>`);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part~="tile"]').length === 4);
+  const focused = (): string => el.shadowRoot!.activeElement?.getAttribute('aria-label')?.split(/[,:]/)[0] ?? '';
+  await focusByKeyboard(el.shadowRoot!.querySelector<SVGElement>('[part~="tile"][tabindex="0"]')!);
+  const seen: string[] = [focused()];
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowRight', 'End', 'Home', 'ArrowLeft', 'ArrowUp', 'ArrowUp', 'ArrowRight']) {
+    await sendKeys({ press: key });
+    await el.updateComplete;
+    seen.push(focused());
+  }
+  expect(new Set(seen).size).to.be.greaterThan(2);
+  el.nodes = [{ id: 'bad', label: 'Bad', value: -1 }, { id: 'bad', label: 'Dup', value: 1 }];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]') !== null).to.equal(true);
+});

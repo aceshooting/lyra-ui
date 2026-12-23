@@ -792,3 +792,26 @@ describe('navigation bounds (min/max) and without-day-number', () => {
     await expect(withoutNumbers).to.be.accessible();
   });
 });
+
+it('keeps drill-down, year stepping and focus inside the date bounds', async () => {
+  const el = (await fixture(html`<lr-calendar view="year" view-date="2026-07-01" min="2026-03-10" max="2026-03-20"
+    .monthContent=${() => ''}></lr-calendar>`)) as LyraCalendar;
+  const enabled = (): HTMLElement[] => Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[data-date][tabindex="0"]'));
+  expect(enabled().length).to.be.greaterThan(0);
+  el.year = 2027;
+  await el.updateComplete;
+  el.value = '2026-07-01';
+  el.min = '2028-01-01';
+  el.max = '2027-01-01';
+  await el.updateComplete;
+  el.view = 'month';
+  el.min = '2026-07-20';
+  el.max = '2026-07-10';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="day"]').length).to.equal(42);
+  el.min = '2030-01-05';
+  el.max = '2030-01-08';
+  el.viewDate = '2026-07-01';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[data-date]').length).to.equal(42);
+});

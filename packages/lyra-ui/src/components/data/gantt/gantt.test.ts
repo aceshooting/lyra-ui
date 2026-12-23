@@ -447,7 +447,7 @@ describe('<lr-gantt>', () => {
       const splitter = root(el).querySelector<HTMLElement>('[part="splitter"]')!;
       const restingSplitterBg = getComputedStyle(splitter).backgroundColor;
       await hoverUntilMatched(splitter, 'pointer hovers splitter');
-      expect(getComputedStyle(splitter).backgroundColor).to.not.equal(restingSplitterBg);
+      await waitUntil(() => getComputedStyle(splitter).backgroundColor !== restingSplitterBg, 'the hovered splitter repaints');
     } finally {
       await resetMouse();
       await setForcedColors('none');

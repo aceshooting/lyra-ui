@@ -84,3 +84,71 @@ it('preserves callable row identity through tree filtering and descendant select
   await grid.updateComplete;
   expect(grid.selectedKeys).to.deep.equal([]);
 });
+
+it('sorts large columns whose values defeat the fast typed paths', async () => {
+  interface Mixed { id: number; num: unknown; text: unknown; accented: string; same: string; nested?: { deep?: string } | null }
+  const data: Mixed[] = Array.from({ length: 300 }, (_, id) => ({
+    id,
+    num: id === 7 ? Number.NaN : 300 - id,
+    text: id === 9 ? 42 : `item ${id % 50}`,
+    accented: `é ${id % 20}`,
+    same: `v${id % 3}`,
+    nested: id % 2 ? { deep: `d${id}` } : null,
+  }));
+  const grid = await dataGrid<Mixed>(html`<lr-data-grid label="Mixed" row-key="id" .data=${data} .columns=${[
+    { field: 'num', label: 'Num', sortFn: 'basic' }, { field: 'text', label: 'Text' }, { field: 'accented', label: 'Accented' },
+    { field: 'same', label: 'Same' }, { field: 'nested.deep', label: 'Deep' }, { id: 'bare', label: 'Bare' },
+  ]}></lr-data-grid>`);
+  for (const id of ['num', 'text', 'accented', 'same', 'nested.deep', 'bare']) {
+    for (const desc of [false, true]) {
+      grid.sort = [{ id, desc }];
+      await grid.updateComplete;
+      expect(grid.getProcessedRows().length).to.equal(300);
+    }
+  }
+  grid.sort = [{ id: 'same', desc: true }];
+  await grid.updateComplete;
+  expect(grid.getProcessedRows().slice(0, 2).map((row) => row.id)).to.deep.equal([2, 5]);
+  grid.searchTerm = 'd1';
+  await grid.updateComplete;
+  expect(grid.getProcessedRows().every((row) => row.nested !== null)).to.equal(true);
+});
+
+it('patches array rows and nested paths while refusing prototype segments', async () => {
+  const data: Array<Record<string, unknown>> = [{ id: 1, plain: 'a', meta: 5 }, { id: 2, plain: 'b' }];
+  const grid = await dataGrid<Record<string, unknown>>(html`<lr-data-grid label="Patch" row-key="id" .data=${data} .columns=${[
+    { field: 'plain', label: 'Plain' }, { field: 'meta.note', label: 'Note' }, { field: '__proto__', label: 'Proto' },
+    { field: 'a.constructor', label: 'Ctor' }, { id: 'set', label: 'Set', value: (row: Record<string, unknown>) => row['plain'],
+      valueSetter: (row: Record<string, unknown>, value: unknown) => { row['plain'] = value; } },
+  ]}></lr-data-grid>`);
+  const changed = grid.updateCells([
+    null as never,
+    { rowKey: 1, columnId: '__proto__', value: 'x' },
+    { rowKey: 1, columnId: 'a.constructor', value: 'x' },
+    { rowKey: 1, columnId: 'meta.note', value: 'n' },
+    { rowKey: 2, columnId: 'set', value: 'c' },
+  ]);
+  expect(changed).to.equal(2);
+  expect(grid.data.map((row) => [row['plain'], (row['meta'] as { note?: string } | undefined)?.note]))
+    .to.deep.equal([['a', 'n'], ['c', undefined]]);
+});
+
+it('keys unkeyed rows by occurrence across duplicates, primitives, paging and patches', async () => {
+  const shared = { name: 'Twin' };
+  const data = [shared, shared, 'stray' as never, { name: 'Solo' }] as Array<{ name: string }>;
+  const grid = await dataGrid<{ name: string }>(html`<lr-data-grid label="Loose" selectable paginate page-size="2"
+    .data=${data} .columns=${[{ field: 'name', label: 'Name' }]}></lr-data-grid>`);
+  const names = (): string[] => grid.getVisibleRows().map((row) => row.name);
+  expect(names()).to.deep.equal(['Twin', 'Solo']);
+  const key = (grid as unknown as { getVisibleRows(): unknown[] }).getVisibleRows().length;
+  expect(key).to.equal(2);
+  grid.selectedKeys = ['unknown', 3, 'lr-row:x'];
+  await grid.updateComplete;
+  expect(grid.selectedRows).to.have.lengthOf(0);
+  grid.shadowRoot!.querySelector<HTMLInputElement>('[part~="row"] input')!.click();
+  await grid.updateComplete;
+  const selected = grid.selectedKeys.at(-1)!;
+  expect(grid.updateCells([{ rowKey: selected, columnId: 'name', value: 'Pair' }])).to.equal(1);
+  await grid.updateComplete;
+  expect(grid.selectedRows.map((row) => row.name)).to.deep.equal(['Pair']);
+});

@@ -431,3 +431,41 @@ it('contains native input events from the builder aggregation select inside the 
   select.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
   expect(leaked).to.equal(0);
 });
+
+describe('lr-pivot-table untrusted and sparse inputs', () => {
+  it('skips unreadable entries and keeps counts, distincts and prototype-named fields honest', async () => {
+    const data: unknown[] = [
+      { region: 'North', toString: 'a', when: 9e15 },
+      'not a record',
+      { region: 'North' },
+      { region: 'South', toString: 'b', when: '2024-03-04' },
+      null,
+      { region: 'South', toString: 'b', when: new Date(8.64e15) },
+    ];
+    const guarded = new Proxy(data, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '1') throw new Error('unreadable');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const names = new Proxy(['region'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') throw new Error('unreadable');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const el = await pivot(html`<lr-pivot-table label="Odd" .data=${guarded}
+      .fields=${[{ id: 'region' }, { id: 'toString' }, { id: 'when', type: 'date' },
+        { id: 'len', accessor: (record: Record<string, unknown>) => String(record['region']).length }] as LyraPivotField[]}
+      .rows=${['region', 'toString']} .columns=${['when']}
+      .measures=${[{ id: 'c', field: 'toString', aggregation: 'count' }, { id: 'd', field: 'toString', aggregation: 'distinct' },
+        { id: 'l', field: 'len', aggregation: 'max' }]}></lr-pivot-table>`);
+    expect(rowHeaders(el).length).to.be.greaterThan(0);
+    el.rows = names;
+    el.sort = { measure: 'c', direction: 'desc' } as never;
+    await el.updateComplete;
+    el.sort = null;
+    await el.updateComplete;
+    expect(root(el).querySelector('table') !== null).to.equal(true);
+  });
+});

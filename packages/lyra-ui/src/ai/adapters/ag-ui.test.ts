@@ -850,3 +850,12 @@ it('keeps waiting for valid JSON when braced tool arguments do not parse', () =>
   expect(state.error ?? null).to.equal(null);
   expect(state.tools[0]?.args ?? {}).to.deep.equal({});
 });
+
+it('fails closed on oversized activity content and ignores unmapped events', () => {
+  const limited = (push: Parameters<AgUiStreamAdapter['push']>[0]) => new AgUiStreamAdapter({ maxBytes: 320 }).push(push);
+  expect(limited({ type: 'ACTIVITY_SNAPSHOT', messageId: 'a1', activityType: 'PLAN', content: { items: ['x'.repeat(1_000)] } })[0])
+    .to.include({ type: 'error', code: 'stream_limit_exceeded' });
+  const messages = ['a1', 'a2', 'a3', 'a4'].map((id) => ({ id, role: 'activity', activityType: 'PLAN', content: { items: ['x'.repeat(100)] } }));
+  expect(limited({ type: 'MESSAGES_SNAPSHOT', messages } as never)[0]).to.include({ type: 'error', code: 'stream_limit_exceeded' });
+  expect(limited({ type: 'NOT_AN_AG_UI_EVENT' } as never)).to.deep.equal([]);
+});

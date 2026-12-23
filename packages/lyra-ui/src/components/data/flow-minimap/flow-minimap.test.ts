@@ -1486,3 +1486,31 @@ it('shows hover and active inset outlines on the unlocked map under forced color
     await setForcedColors('none');
   }
 });
+
+it('keeps an empty canvas, a detached minimap and a zero-sized map harmless', async () => {
+  const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:300px">
+    <lr-flow-minimap slot="bottom-end"></lr-flow-minimap></lr-flow-canvas>`);
+  const minimap = canvas.querySelector<LyraFlowMinimap>('lr-flow-minimap')!;
+  const frames = async (): Promise<void> => {
+    await minimap.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  };
+  await frames();
+  const map = (): SVGSVGElement => minimap.shadowRoot!.querySelector<SVGSVGElement>('[part="map"]')!;
+  canvas.nodes = nodes;
+  await canvas.updateComplete;
+  await frames();
+  map().dispatchEvent(new WheelEvent('wheel', { deltaY: 0, deltaX: 30, bubbles: true, cancelable: true }));
+  canvas.nodes = [];
+  await canvas.updateComplete;
+  await frames();
+  minimap.style.display = 'none';
+  await frames();
+  minimap.style.display = '';
+  await frames();
+  minimap.remove();
+  await frames();
+  canvas.append(minimap);
+  await frames();
+  expect(minimap.isConnected).to.equal(true);
+});

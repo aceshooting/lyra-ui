@@ -696,3 +696,16 @@ it('normalizes reflected appearance, curve, and trend attributes on removal and 
   expect(el.hasAttribute('trend')).to.equal(false);
 });
 
+
+it('falls back to the default appearance and curve for unknown values', async () => {
+  const el = (await fixture(html`<lr-sparkline .data=${'1 2 3'}></lr-sparkline>`)) as LyraSparkline;
+  el.values = [1, 3, 2];
+  el.appearance = 'wavy' as never;
+  el.curve = 'zigzag' as never;
+  await el.updateComplete;
+  expect([el.appearance, el.curve]).to.deep.equal(['solid', 'linear']);
+  el.min = Number.NaN;
+  el.max = Number.NaN;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d')).to.not.include('NaN');
+});

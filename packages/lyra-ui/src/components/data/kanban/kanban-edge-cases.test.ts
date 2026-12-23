@@ -237,3 +237,30 @@ describe('lr-kanban edge cases', () => {
     expect(columnCount(manualModel, 'missing')).to.equal(0);
   });
 });
+
+describe('lr-kanban unlabeled columns, lanes and limits', () => {
+  it('names moves by id when labels are missing and keeps a refused card held', async () => {
+    const el = await fixture<LyraKanban>(html`<lr-kanban enforce-limits
+      .columns=${[{ id: 'todo' }, { id: 'full', limit: 0 }, { id: 'open' }]}
+      .lanes=${[{ id: 'urgent' }, { id: 'normal' }]}
+      .cards=${[{ id: 'a', column: 'todo', lane: 'urgent', label: 'A' }, { id: 'b', column: 'todo', lane: 'normal', label: 'B' }]}></lr-kanban>`);
+    let moves = 0;
+    el.addEventListener('lr-card-move', () => moves++);
+    await focusByKeyboard(card(el, 'a')!);
+    for (const key of ['Home', 'End', 'ArrowRight', 'ArrowLeft']) await sendKeys({ press: key });
+    await focusByKeyboard(card(el, 'a')!);
+    for (const key of ['Space', 'ArrowRight', 'Space']) {
+      await sendKeys({ press: key });
+      await el.updateComplete;
+    }
+    expect(moves, 'the limit refuses the drop').to.equal(0);
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Escape' });
+    await el.updateComplete;
+    for (const key of ['Space', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Space']) {
+      await sendKeys({ press: key });
+      await el.updateComplete;
+    }
+    expect(el.cards.find((entry) => entry.id === 'a')!.column).to.equal('open');
+  });
+});

@@ -451,3 +451,125 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     expect(el.entries.length).to.equal(2);
   });
 });
+
+describe('<lr-log-viewer> buffer, dismissal and event edges', () => {
+  const rows = (el: LyraLogViewer): HTMLButtonElement[] => Array.from(el.shadowRoot!.querySelectorAll('[part~="row"]'));
+  const key = (target: Node, value: string): boolean =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, composed: true, cancelable: true }));
+
+  it('keeps the filtered export correct while a capped buffer evicts hundreds of entries', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer max-entries="300" .entries=${makeEntries(300)}></lr-log-viewer>`);
+    el.append(makeEntries(310).slice(300));
+    await elementUpdated(el);
+    expect(el.exportJsonl().trim().split('\n')).to.have.lengthOf(300);
+    el.append(makeEntries(700).slice(310));
+    await elementUpdated(el);
+    const lines = el.exportJsonl().trim().split('\n');
+    expect(lines).to.have.lengthOf(300);
+    expect((JSON.parse(lines[0]!) as { id: string }).id).to.equal('id-400');
+  });
+
+  it('refilters correctly as a level selection is narrowed, cleared and replaced', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${makeEntries(30)}></lr-log-viewer>`);
+    const count = (): number => el.exportJsonl().split('\n').filter(Boolean).length;
+    el.levels = ['info', 'error'];
+    await elementUpdated(el);
+    const both = count();
+    el.levels = ['info'];
+    await elementUpdated(el);
+    const info = count();
+    el.levels = [];
+    await elementUpdated(el);
+    expect(count()).to.equal(30);
+    el.levels = ['info'];
+    await elementUpdated(el);
+    el.levels = ['warn'];
+    await elementUpdated(el);
+    expect([both > info, count() > 0, count() < 30]).to.deep.equal([true, true, true]);
+  });
+
+  it('collapses an expanded row from elsewhere with Escape and ignores keys on plain rows', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${makeEntries(10)}></lr-log-viewer>`);
+    await focusByKeyboard(rows(el)[0]!);
+    key(rows(el)[0]!, 'ArrowRight');
+    await elementUpdated(el);
+    key(rows(el)[0]!, 'ArrowRight');
+    await elementUpdated(el);
+    expect(rows(el)[0]!.getAttribute('aria-expanded')).to.equal('true');
+    key(rows(el)[0]!, 'ArrowDown');
+    await elementUpdated(el);
+    key(rows(el)[1]!, 'ArrowRight');
+    await elementUpdated(el);
+    expect(el.shadowRoot!.querySelectorAll('[part="detail"]')).to.have.lengthOf(1);
+    key(rows(el)[1]!, 'Escape');
+    await elementUpdated(el);
+    expect(el.shadowRoot!.querySelectorAll('[part="detail"]')).to.have.lengthOf(0);
+  });
+
+  it('ignores delegated events whose target is a text node or lies outside a row', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${makeEntries(3)}></lr-log-viewer>`);
+    let selected = 0;
+    el.addEventListener('lr-log-select', () => selected++);
+    const row = rows(el)[0]!;
+    const list = row.parentElement!;
+    const text = document.createTextNode('x');
+    list.append(text);
+    for (const target of [text, list]) {
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+      key(target, 'ArrowDown');
+    }
+    await elementUpdated(el);
+    text.remove();
+    expect(selected).to.equal(0);
+    expect(rows(el)[0]!.getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('tolerates a detach while a keyboard focus move is pending', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${makeEntries(100)}></lr-log-viewer>`);
+    await focusByKeyboard(rows(el)[0]!);
+    key(rows(el)[0]!, 'End');
+    const parent = el.parentElement!;
+    el.remove();
+    await elementUpdated(el);
+    parent.append(el);
+    await elementUpdated(el);
+    expect(el.isConnected).to.equal(true);
+  });
+
+  it('keeps scrolling state sane while hidden, and settles a smooth scroll interrupted by a detach', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer follow .entries=${makeEntries(200)}></lr-log-viewer>`);
+    await nextFrame();
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+    viewport.style.blockSize = '80px';
+    await nextFrame();
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event('scroll'));
+    await elementUpdated(el);
+    el.scrollToLatest();
+    const parent = el.parentElement!;
+    el.remove();
+    await aTimeout(60);
+    parent.append(el);
+    await elementUpdated(el);
+    el.style.display = 'none';
+    viewport.dispatchEvent(new Event('scroll'));
+    await elementUpdated(el);
+    el.style.display = '';
+    el.follow = true;
+    el.append(makeEntries(205).slice(200));
+    await elementUpdated(el);
+    el.remove();
+    await nextFrame();
+    parent.append(el);
+    await elementUpdated(el);
+    expect(rows(el).length).to.be.greaterThan(0);
+  });
+
+  it('steps to the previous search match before any match is active', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer search="needle" .entries=${makeEntries(20)}></lr-log-viewer>`);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="prev-match"]')!.click();
+    await elementUpdated(el);
+    expect(el.shadowRoot!.querySelector('[part~="row"][tabindex="0"]') !== null).to.equal(true);
+  });
+});

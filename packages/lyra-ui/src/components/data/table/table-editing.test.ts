@@ -1427,3 +1427,69 @@ it('commits a numeric cell edit cleanly even when the editor lacks a validity ge
   expect(event.detail.columnKey).to.equal('score');
   expect(event.detail.value).to.equal(42);
 });
+
+it('resyncs persistent select and number editors and ignores unknown cells', async () => {
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+  el.columns = [
+    { key: 'name', label: 'Name', editTrigger: 'always', editValue: (r) => r.name, cell: (r) => r.name },
+    {
+      key: 'kind', label: 'Kind', editTrigger: 'always', editType: 'select', cell: (r) => r.name,
+      editValue: () => 'b', editOptions: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }],
+    },
+    { key: 'score', label: 'Score', editTrigger: 'always', editType: 'number', editValue: (r) => r.score, cell: (r) => r.score },
+    { key: 'ranged', label: 'Ranged', editTrigger: 'always', editType: 'number', editMin: 0, editStep: 1, editValue: () => '', cell: () => '' },
+  ];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+  const editors = Array.from(el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="cell-editor"]')).slice(0, 4);
+  await Promise.all(editors.map((field) => (field as unknown as { updateComplete?: Promise<boolean> }).updateComplete));
+  editors[0]!.value = 'draft';
+  editors[1]!.value = 'a';
+  editors[2]!.value = '99';
+  el.resetEditors();
+  expect(editors.map((field) => field.value).slice(0, 3)).to.deep.equal(['Alpha', 'b', '3']);
+  el.resetCellEditor('missing', 'name');
+  el.resetCellEditor('a', 'missing');
+  expect(el.checkEditorValidity()).to.equal(true);
+  el.columns = [...el.columns, { key: 'late', label: 'Late', editTrigger: 'double-click', cell: () => '' }];
+  await el.updateComplete;
+  el.resetCellEditor('a', 'late');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(2);
+});
+
+it('resets an emptied text editor direction and a half-typed native number draft', async () => {
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+  el.columns = [{ key: 'name', label: 'Name', editTrigger: 'always', editValue: () => '', cell: () => '' }];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+  const field = el.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+  field.value = 'x';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  el.resetCellEditor('a', 'name');
+  expect([field.value, field.hasAttribute('dir')]).to.deep.equal(['', false]);
+});
+
+it('resyncs localized number editors and rejects a draft its validator names', async () => {
+  const el = (await fixture(html`<lr-table lang="ar-EG"></lr-table>`)) as LyraTable<Row>;
+  el.columns = [
+    { key: 'score', label: 'Score', editTrigger: 'always', editType: 'number', editMin: 0, editValue: (r) => r.score, cell: (r) => r.score },
+  ];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+  const field = el.shadowRoot!.querySelector<LyraNumberInput>('lr-number-input[part="cell-editor"]')!;
+  await field.updateComplete;
+  const drafts: Array<string | number | null> = [];
+  el.addEventListener('lr-cell-input', (event) => drafts.push((event as CustomEvent<{ value: string | number | null }>).detail.value));
+  field.value = '';
+  field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  expect(drafts).to.deep.equal(['']);
+  el.resetCellEditor('a', 'score');
+  expect(field.value).to.equal('3');
+  el.columns = el.columns.map((column) => ({ ...column, editInvalid: () => 'Bad score' }));
+  await el.updateComplete;
+  expect(el.checkEditorValidity()).to.equal(false);
+});

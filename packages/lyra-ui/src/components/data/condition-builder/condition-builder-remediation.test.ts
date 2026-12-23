@@ -5,6 +5,7 @@ import type { LyraConditionBuilder, ConditionBuilderValue } from '../../lr-condi
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { FIELDS, setAndDispatch } from '../../../../test/condition-builder-fixtures.js';
 
 const CHILD_EVENTS = ['input', 'change', 'lr-input', 'lr-change', 'lr-activate', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-clear', 'lr-filter', 'lr-invalid'];
 
@@ -233,4 +234,73 @@ it('falls back to field-select when removing a focused row leaves add-button dis
     () => el.shadowRoot!.activeElement?.getAttribute('part') === 'field-select',
     'focus should fall back to field-select when add-button is disabled',
   );
+});
+
+describe('lr-condition-builder nested group edits', () => {
+  const nested = (): ConditionBuilderValue => ({
+    combinator: 'and',
+    conditions: [],
+    groups: [{
+      id: 'outer',
+      combinator: 'and',
+      conditions: [{ id: 'c1', field: 'name', operator: 'eq', value: 'a' }],
+      groups: [
+        { id: 'inner', combinator: 'or', conditions: [{ id: 'c2', field: 'age', operator: 'eq', value: 1 }] },
+        { id: 'hollow', combinator: 'or', conditions: [] },
+      ],
+    }],
+  });
+
+  async function builder(): Promise<LyraConditionBuilder> {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder max-depth="3" .fields=${FIELDS}></lr-condition-builder>`);
+    el.value = nested();
+    await el.updateComplete;
+    return el;
+  }
+
+  const groupPart = (el: LyraConditionBuilder, id: string, part: string): HTMLElement =>
+    Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>(`[data-group-id="${id}"] [part="${part}"]`))
+      .filter((node) => node.closest('[part="group"]')!.getAttribute('data-group-id') === id)[0]!;
+
+  it('changes one nested combinator and refuses unknown or too-deep targets', async () => {
+    const el = await builder();
+    setAndDispatch(groupPart(el, 'inner', 'combinator'), 'value', 'and', 'change');
+    await el.updateComplete;
+    expect(el.value.groups![0]!.groups![0]!.combinator).to.equal('and');
+    const before = JSON.stringify(el.value);
+    el.addCondition('missing');
+    el.addGroup('missing');
+    el.removeGroup('missing');
+    el.maxDepth = 2;
+    el.addGroup('inner');
+    expect(JSON.stringify(el.value)).to.equal(before);
+  });
+
+  it('moves focus to the parent group add button after removing a focused nested group', async () => {
+    const el = await builder();
+    const remove = groupPart(el, 'inner', 'remove-group-button');
+    await focusByKeyboard(remove);
+    el.removeGroup('inner');
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.closest('[part="group"]')?.getAttribute('data-group-id') === 'outer');
+  });
+
+  it('hides nested combinators under fixedCombinator and keeps empty groups described', async () => {
+    const el = await builder();
+    el.fixedCombinator = 'and';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="combinator"]')).to.have.lengthOf(0);
+    expect(el.shadowRoot!.querySelectorAll('[data-group-id="hollow"] [part="empty"]')).to.have.lengthOf(1);
+  });
+
+  it('announces nothing when a listener replaces the tree during a group change', async () => {
+    const el = await builder();
+    const restore = (): void => { el.value = nested(); };
+    el.addEventListener('lr-input', restore);
+    el.addGroup();
+    el.removeGroup('inner');
+    el.removeEventListener('lr-input', restore);
+    expect(el.value.groups![0]!.groups).to.have.lengthOf(2);
+    expect(el.value.groups).to.have.lengthOf(1);
+  });
 });

@@ -626,3 +626,23 @@ it('ignores empty sparse arrays without logging an unbounded skipped word count'
   expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
 });
+
+it('lays words out by estimate when no 2D context exists and ignores unreadable entries', async () => {
+  const original = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;
+  try {
+    const words = [{ text: 'estimate', weight: 3 }, { text: 'second', weight: 1 }];
+    Object.defineProperty(words, 2, { enumerable: true, get: () => ({ text: 'unsafe', weight: 2 }) });
+    let painted = '';
+    const warnings = await captureWarnings(async () => {
+      const el = await fixture<LyraWordCloud>(html`<lr-word-cloud style="inline-size:300px;block-size:200px" .words=${words}></lr-word-cloud>`);
+      await el.updateComplete;
+      painted = el.shadowRoot!.textContent ?? '';
+    });
+    expect(warnings.length).to.be.at.most(1);
+    expect(painted).to.include('estimate');
+    expect(painted).to.not.include('unsafe');
+  } finally {
+    HTMLCanvasElement.prototype.getContext = original;
+  }
+});

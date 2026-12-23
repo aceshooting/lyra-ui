@@ -944,3 +944,23 @@ describe('legacy onNodeSelect reentrancy guard', () => {
     expect(await runCase(() => {})).to.equal(1);
   });
 });
+
+describe('lr-file-tree stale ids', () => {
+  it('ignores events and reveals for unknown paths and abandons a reveal on disconnect', async () => {
+    const el = await fixture<LyraFileTree>(html`<lr-file-tree aria-label="Files" .nodes=${[
+      { path: 'src', kind: 'directory', children: [{ path: 'src/a.ts' }] },
+    ] as FileTreeNode[]}></lr-file-tree>`);
+    const seen: string[] = [];
+    for (const name of ['lr-file-select', 'lr-load-children']) el.addEventListener(name, () => seen.push(name));
+    const tree = el.shadowRoot!.querySelector<LyraTree>('lr-tree')!;
+    tree.dispatchEvent(new CustomEvent('lr-node-select', { detail: { nodeId: 'gone' }, bubbles: true }));
+    tree.dispatchEvent(new CustomEvent('lr-node-toggle', { detail: { nodeId: 'gone', expanded: true }, bubbles: true }));
+    tree.dispatchEvent(new CustomEvent('lr-lazy-load', { detail: { item: { nodeId: 'gone' } }, bubbles: true }));
+    expect(seen).to.deep.equal([]);
+    expect(await el.revealPath('src/missing.ts')).to.equal(false);
+    expect(await el.revealPath('src/a.ts')).to.equal(true);
+    const pending = el.revealPath('src/a.ts');
+    el.remove();
+    expect(await pending).to.equal(false);
+  });
+});

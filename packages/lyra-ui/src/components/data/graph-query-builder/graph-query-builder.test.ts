@@ -3,6 +3,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-graph-query-builder.js';
 import type { LyraGraphQueryBuilder, GraphQueryTypeOption, GraphQuerySavedItem } from '../../lr-graph-query-builder.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { RELATIONSHIP_OPTIONS, NODE_TYPE_OPTIONS, query } from '../../../../test/graph-query-builder-fixtures.js';
 
 expectLocaleFallback('ar', ['fieldRequired', 'graphQueryBuilderLabel', 'graphQueryDirectionLabel', 'graphQueryEndLabel', 'graphQueryMaxHopsLabel', 'graphQueryMinHopsLabel', 'graphQueryNodeTypeLabel', 'graphQueryRelationshipTypeLabel', 'graphQueryRun', 'graphQuerySaveButton', 'graphQuerySaveNameLabel', 'graphQuerySavedQueriesLabel', 'graphQueryStartLabel', 'neighborDirectionBoth', 'neighborDirectionIn', 'neighborDirectionOut', 'noData', 'notInCatalog', 'select']);
@@ -606,4 +607,21 @@ describe('lr-graph-query-builder', () => {
     await el.updateComplete;
     expect(direction.querySelectorAll('lr-option').length).to.equal(3);
   });
+});
+
+it('uses a custom validity message verbatim, survives an unserializable value and returns removal focus', async () => {
+  const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder></lr-graph-query-builder>`);
+  el.setCustomValidity('Pick an anchor');
+  expect([el.validity.customError, el.validationMessage]).to.deep.equal([true, 'Pick an anchor']);
+  el.setCustomValidity(null as never);
+  expect(el.validity.customError).to.equal(false);
+  el.disabled = true;
+  el.disabled = false;
+  el.savedQueries = [{ id: 'one', name: 'One', query: query() }, { id: 'two', name: 'Two', query: query() }] as GraphQuerySavedItem[];
+  await el.updateComplete;
+  const loads = (): HTMLElement[] => Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="saved-load-button"]'));
+  await focusByKeyboard(loads()[1]!);
+  el.savedQueries = el.savedQueries.slice(0, 1);
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement?.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'] === 'one');
 });
