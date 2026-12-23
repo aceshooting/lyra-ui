@@ -189233,6 +189233,16 @@
             "default": false
           },
           {
+            "name": "recycle-rows",
+            "property": "recycleRows",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "reveal-columns-label",
             "property": "revealColumnsLabel",
             "type": "string | undefined",
@@ -189920,6 +189930,16 @@
           {
             "name": "priorityColumnsVisible",
             "attribute": "priority-columns-visible",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "recycleRows",
+            "attribute": "recycle-rows",
             "type": "boolean",
             "readonly": false,
             "reflects": true,

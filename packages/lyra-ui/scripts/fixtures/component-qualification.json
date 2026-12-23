@@ -67626,6 +67626,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/table/table-recycle-rows.test.ts",
+              "test": "shows the new page in the row elements of the page it replaces with recycle-rows",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/table/table-remediation.test.ts",
               "test": "is accessible in the error state",
               "target": "element",
@@ -67907,6 +67913,7 @@
           "src/components/data/table/table-page-size-options.test.ts",
           "src/components/data/table/table-performance-regressions.test.ts",
           "src/components/data/table/table-processing.test.ts",
+          "src/components/data/table/table-recycle-rows.test.ts",
           "src/components/data/table/table-registration.test.ts",
           "src/components/data/table/table-remediation-b08b.test.ts",
           "src/components/data/table/table-remediation.test.ts",

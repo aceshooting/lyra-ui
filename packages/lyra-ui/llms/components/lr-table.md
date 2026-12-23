@@ -380,6 +380,11 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   iterable stops after a bounded number of entries even when they are all duplicates or invalid,
   and an assignment made while it is being read (from its own iterator) wins. Reads return immutable detached `ReadonlySet`
   facades; reassign a new set to update
+- `recycleRows: boolean = false` (`recycle-rows`, reflected) — lets rows entering the page reuse the DOM
+  of rows leaving it, so sorting, filtering and paging large tables create far fewer elements. Rows that
+  stay, a focused row and rows in another selected state keep their own DOM. Turn it on only when every
+  custom `cell` template binds all of its state: a value set on an element from outside, or state a
+  nested component keeps itself (an open menu, an expanded group), would otherwise show on another row.
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the

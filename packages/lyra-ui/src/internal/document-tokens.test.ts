@@ -1060,8 +1060,14 @@ describe('document token layer: preference arms on every host', () => {
     try {
       await setReducedMotion('reduce');
       await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduced motion never matched');
-      // Mounted after the switch: WebKit sometimes leaves an already mounted shadow tree unrestyled.
       const probe = (await fixture(html`<lr-layer-probe></lr-layer-probe>`)) as LayerProbe;
+      // WebKit can keep a shared sheet's old answer to a media query after the preference changes.
+      // This test is about the cascade, so the probe gets sheets no other tree has used.
+      probe.shadowRoot!.adoptedStyleSheets = probe.shadowRoot!.adoptedStyleSheets.map((shared) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync([...shared.cssRules].map((rule) => rule.cssText).join('\n'));
+        return sheet;
+      });
       expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
       expect(read(probe, '--lr-transition-fast').replace(/\s+/g, ' ')).to.equal('0.001ms linear');
       expect(read(probe, '--lr-transition-interactive')).to.contain('0.001ms');

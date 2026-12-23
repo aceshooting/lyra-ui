@@ -17384,6 +17384,7 @@ export interface LyraComponentTypeMap {
       | 'paginationMode'
       | 'paginationWithSummary'
       | 'priorityColumnsVisible'
+      | 'recycleRows'
       | 'revealColumnsLabel'
       | 'rowActivation'
       | 'rowAttributes'
@@ -17558,6 +17559,7 @@ export interface LyraComponentTypeMap {
       'pagination-mode'?: LyraTable['paginationMode'];
       'pagination-with-summary'?: LyraTable['paginationWithSummary'];
       'priority-columns-visible'?: LyraTable['priorityColumnsVisible'];
+      'recycle-rows'?: LyraTable['recycleRows'];
       'reveal-columns-label'?: LyraTable['revealColumnsLabel'];
       'row-activation'?: LyraTable['rowActivation'];
       'scroll-mode'?: LyraTable['scrollMode'];

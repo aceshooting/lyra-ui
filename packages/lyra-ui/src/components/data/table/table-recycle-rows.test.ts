@@ -50,8 +50,8 @@ it('shows the new page in the row elements of the page it replaces with recycle-
 
 it('does not carry expansion or selection over to the row that takes the elements', async () => {
   const el = await table(true);
-  el.expandedRowKeys = ['r0'];
-  el.selectedRowKeys = ['r1'];
+  el.expandedRowKeys = new Set(['r0']);
+  el.selectedRowKeys = new Set(['r1']);
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).to.include('Detail r0');
   await secondPage(el);
