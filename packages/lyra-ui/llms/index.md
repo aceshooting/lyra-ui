@@ -137,7 +137,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-kanban` · lr-kanban.js · `experimental` since `36.2.0` · ~48 KiB gzip — An accessible multi-column board of cards with optional swimlanes, work-in-progress limits, keyboard and pointer card movement, and...
 - `lr-scheduler` · lr-scheduler.js · `experimental` since `36.2.0` · ~61 KiB gzip — day, week and work-week time-grid views of the same events `lr-calendar` shows by month.
 - `lr-gantt` · lr-gantt.js · `experimental` since `37.0.0` · ~72 KiB gzip — a horizontal time chart of hierarchical tasks beside a task table, with a resource timeline view of the same records.
-- `lr-log-viewer` · lr-log-viewer.js · `experimental` since `unreleased` · ~56 KiB gzip — peer-free virtualized structured log viewer for observability, CI pipelines, and AI agent runtime logs.
+- `lr-log-viewer` · lr-log-viewer.js · `experimental` since `unreleased` · ~57 KiB gzip — peer-free virtualized structured log viewer for observability, CI pipelines, and AI agent runtime logs.
 - `lr-waterfall-chart` · lr-waterfall-chart.js · `experimental` since `unreleased` · ~49 KiB gzip — peer-free inline SVG waterfall bridge chart for financial variance, budget attribution, and cumulative feature-contribution breakdowns.
 - `lr-flame-graph` · lr-flame-graph.js · `experimental` since `unreleased` · ~55 KiB gzip — a peer-free Canvas 2D and accessible overlay flame graph for CPU/latency profiling and recursive AI agent token, cost, or latency...
 
