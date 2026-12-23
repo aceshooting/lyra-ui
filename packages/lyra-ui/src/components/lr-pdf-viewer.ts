@@ -26,6 +26,9 @@ registerDocumentRenderer('application/pdf', {
       .data=${file.data ?? null}
       name=${file.name}
       .workerSrc=${file.workerSrc ?? ''}
+      fit=${file.fit ?? 'none'}
+      toolbar=${file.toolbar ?? 'standard'}
+      ?fill=${Boolean(file.fill)}
       .anchor=${file.anchor ?? null}
       .highlights=${file.highlights ?? []}
     ></lr-pdf-viewer>`,

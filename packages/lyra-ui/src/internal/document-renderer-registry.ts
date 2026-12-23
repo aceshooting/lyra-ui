@@ -10,6 +10,10 @@ import {
 } from './av-metadata.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
 import { getLocalSourceBlob } from './viewer-source-controller.js';
+import type { LyraPdfViewerFit, LyraPdfViewerToolbar } from '../components/viewers/pdf-viewer/pdf-viewer.class.js';
+
+const PDF_FIT_MODES: readonly LyraPdfViewerFit[] = Object.freeze(['none', 'width', 'page']);
+const PDF_TOOLBAR_MODES: readonly LyraPdfViewerToolbar[] = Object.freeze(['standard', 'compact']);
 
 /** Immutable file data wrapped by a `LyraDocumentRendererPayload`. */
 export interface LyraDocumentFile {
@@ -20,6 +24,12 @@ export interface LyraDocumentFile {
   readonly data?: Blob;
   /** Application-provided PDF.js worker URL. */
   readonly workerSrc?: string;
+  /** Page fitting mode forwarded to fit-capable renderers such as `<lr-pdf-viewer>`. */
+  readonly fit?: LyraPdfViewerFit;
+  /** Toolbar layout forwarded to `<lr-pdf-viewer>`. */
+  readonly toolbar?: LyraPdfViewerToolbar;
+  /** Fills a definite-height container in fill-capable renderers such as `<lr-pdf-viewer>`. */
+  readonly fill?: boolean;
   /** A string is a highlight id in `highlights`. */
   readonly anchor?: LyraAnchor | string;
   readonly highlights?: readonly LyraHighlight[];
@@ -78,7 +88,7 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
   // Each field is read exactly once, so a getter cannot pass validation with one value and
   // publish another.
   const {
-    name, mimeType, src, data: rawData, workerSrc, anchor, highlights: rawHighlights, alt,
+    name, mimeType, src, data: rawData, workerSrc, fit, toolbar, fill, anchor, highlights: rawHighlights, alt,
   } = value as Record<string, unknown>;
   if (
     typeof name !== 'string'
@@ -86,6 +96,15 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
     || (typeof src !== 'string' && (src !== undefined || rawData === undefined))
   ) {
     throw new TypeError('A document renderer payload file must provide string name, mimeType, and src fields.');
+  }
+  if (fit !== undefined && (typeof fit !== 'string' || !PDF_FIT_MODES.includes(fit as LyraPdfViewerFit))) {
+    throw new TypeError('A document renderer payload file fit must be none, width, or page.');
+  }
+  if (toolbar !== undefined && (typeof toolbar !== 'string' || !PDF_TOOLBAR_MODES.includes(toolbar as LyraPdfViewerToolbar))) {
+    throw new TypeError('A document renderer payload file toolbar must be standard or compact.');
+  }
+  if (fill !== undefined && typeof fill !== 'boolean') {
+    throw new TypeError('A document renderer payload file fill must be a boolean.');
   }
   if (anchor !== undefined && typeof anchor !== 'string' && (anchor === null || typeof anchor !== 'object' || Array.isArray(anchor))) {
     throw new TypeError('A document renderer payload file anchor must be a string or an anchor object.');
@@ -98,6 +117,9 @@ function snapshotDocumentFile(value: unknown): LyraDocumentFile {
     src: typeof src === 'string' ? src : '',
     ...(data ? { data } : {}),
     ...(typeof workerSrc === 'string' ? { workerSrc } : {}),
+    ...(fit !== undefined ? { fit: fit as LyraPdfViewerFit } : {}),
+    ...(toolbar !== undefined ? { toolbar: toolbar as LyraPdfViewerToolbar } : {}),
+    ...(fill !== undefined ? { fill } : {}),
     ...(anchor !== undefined ? { anchor: anchor as LyraAnchor | string } : {}),
     ...(highlights ? { highlights } : {}),
     ...(typeof alt === 'string' ? { alt } : {}),

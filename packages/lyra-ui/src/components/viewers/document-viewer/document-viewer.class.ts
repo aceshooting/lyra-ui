@@ -36,10 +36,15 @@ import type { LyraDocumentPreview } from '../document-preview/document-preview.c
 import type { LyraSearchChangeDetail, LyraTextViewerTarget } from '../../../internal/text-viewer-target.js';
 import type { LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
 import type { LyraEbookViewerEventMap } from '../ebook-viewer/ebook-viewer.class.js';
-import type { LyraPdfViewerEventMap } from '../pdf-viewer/pdf-viewer.class.js';
+import type {
+  LyraPdfViewerEventMap,
+  LyraPdfViewerFit,
+  LyraPdfViewerToolbar,
+} from '../pdf-viewer/pdf-viewer.class.js';
 import type { LyraPptxViewerEventMap } from '../pptx-viewer/pptx-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from '../notebook-viewer/notebook-viewer.class.js';
 import { styles } from './document-viewer.styles.js';
+import { normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
@@ -56,6 +61,9 @@ import { LYRA_DEFAULT_documentPreviewGenericError, LYRA_DEFAULT_documentViewerLa
 
 export type { LyraDocumentRendererPayload, LyraDocumentRendererPayloadInput } from './registry.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
+
+const PDF_FIT_CONVERTER = optionalLiteralSetConverter<LyraPdfViewerFit>(['none', 'width', 'page']);
+const PDF_TOOLBAR_CONVERTER = optionalLiteralSetConverter<LyraPdfViewerToolbar>(['standard', 'compact']);
 
 export type DocumentViewerCloseReason = DialogCloseReason;
 
@@ -198,6 +206,26 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** Application-provided PDF.js worker URL. Also applies when a renderer payload is supplied. */
   @property({ attribute: 'worker-src' }) workerSrc = '';
 
+  /** Page fitting mode forwarded to fit-capable renderers such as `<lr-pdf-viewer>` (`'none'`,
+   *  `'width'`, or `'page'`). When set, takes precedence over `payload.file.fit`; when unset,
+   *  `payload.file.fit` or the renderer's own default applies. Unsupported values normalize to
+   *  unset. */
+  @property({ reflect: true, converter: PDF_FIT_CONVERTER, noAccessor: true })
+  @normalizedOptionalProperty('fit', PDF_FIT_CONVERTER)
+  fit?: LyraPdfViewerFit;
+
+  /** Toolbar layout forwarded to `<lr-pdf-viewer>` (`'standard'` or `'compact'`). When set, takes
+   *  precedence over `payload.file.toolbar`; when unset, `payload.file.toolbar` or the renderer's
+   *  own default applies. Unsupported values normalize to unset. */
+  @property({ reflect: true, converter: PDF_TOOLBAR_CONVERTER, noAccessor: true })
+  @normalizedOptionalProperty('toolbar', PDF_TOOLBAR_CONVERTER)
+  toolbar?: LyraPdfViewerToolbar;
+
+  /** Fills a definite-height container when inline and forwards fill layout to fill-capable
+   *  renderers such as `<lr-pdf-viewer>`. When `true`, takes precedence over `payload.file.fill`;
+   *  when `false` (the default), `payload.file.fill` applies if set. */
+  @property({ type: Boolean, reflect: true }) fill = false;
+
   private localData: Blob | null = null;
   /** The caller's last assigned value, so re-binding the same Blob or buffer skips the re-copy. */
   private dataSource: Blob | ArrayBuffer | null = null;
@@ -320,6 +348,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   private syncedStringsTarget?: Element;
   private syncedLinksTarget?: Element;
   private readonly syncedLinksOriginal = new WeakMap<Element, LyraViewerLinks>();
+  private syncedPdfLayoutTarget?: Element;
+  private syncedPdfFit?: LyraPdfViewerFit;
+  private syncedPdfToolbar?: LyraPdfViewerToolbar;
+  private syncedPdfFill?: boolean;
   private readonly awaitedUpgradeElements = new WeakSet<Element>();
   /** Capabilities of the renderer showing the current file (loaded, else lazily declared). */
   private rendererCapabilities: AnchorTargetCapabilities | undefined;
@@ -394,6 +426,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       changed.has('payload') ||
       changed.has('registry') ||
       changed.has('workerSrc') ||
+      changed.has('fit') ||
+      changed.has('toolbar') ||
+      changed.has('fill') ||
       legacyFileChanged
     ) {
       this.startResolve();
@@ -417,15 +452,26 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     );
   }
 
-  /** Synchronizes `.strings` and `.links` onto the active registered renderer element, including
-   *  dynamic updates after initial render and deferred upgrades of lazy custom elements. */
+  /** Synchronizes `.strings`, `.links`, and PDF layout options onto the active registered renderer
+   *  element, including dynamic updates after initial render and deferred upgrades of lazy custom
+   *  elements. */
   private syncRenderedElementProps(): void {
     const element = this.renderedElement() as
-      | (Element & { strings?: LyraLocaleStrings; links?: LyraViewerLinks })
+      | (Element & {
+          strings?: LyraLocaleStrings;
+          links?: LyraViewerLinks;
+          fit?: LyraPdfViewerFit;
+          toolbar?: LyraPdfViewerToolbar;
+          fill?: boolean;
+        })
       | undefined;
     if (!element) {
       this.syncedStringsTarget = undefined;
       this.syncedLinksTarget = undefined;
+      this.syncedPdfLayoutTarget = undefined;
+      this.syncedPdfFit = undefined;
+      this.syncedPdfToolbar = undefined;
+      this.syncedPdfFill = undefined;
       return;
     }
     const supportsStrings = element instanceof LyraElement || 'strings' in element;
@@ -448,7 +494,38 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         this.syncedLinksTarget = undefined;
       }
     }
-    if (!supportsStrings && !supportsLinks && element.localName.includes('-')) {
+    const supportsPdfLayout = element.localName === tag('pdf-viewer') && 'fit' in element;
+    if (supportsPdfLayout) {
+      const file = this.currentFile();
+      if (this.syncedPdfLayoutTarget !== element) {
+        if (file.fit !== undefined) element.fit = file.fit;
+        if (file.toolbar !== undefined) element.toolbar = file.toolbar;
+        if (file.fill !== undefined) element.fill = file.fill;
+        this.syncedPdfLayoutTarget = element;
+        this.syncedPdfFit = file.fit;
+        this.syncedPdfToolbar = file.toolbar;
+        this.syncedPdfFill = file.fill;
+      } else {
+        if (file.fit !== this.syncedPdfFit) {
+          element.fit = file.fit ?? 'none';
+          this.syncedPdfFit = file.fit;
+        }
+        if (file.toolbar !== this.syncedPdfToolbar) {
+          element.toolbar = file.toolbar ?? 'standard';
+          this.syncedPdfToolbar = file.toolbar;
+        }
+        if (file.fill !== this.syncedPdfFill) {
+          element.fill = Boolean(file.fill);
+          this.syncedPdfFill = file.fill;
+        }
+      }
+    } else {
+      this.syncedPdfLayoutTarget = undefined;
+      this.syncedPdfFit = undefined;
+      this.syncedPdfToolbar = undefined;
+      this.syncedPdfFill = undefined;
+    }
+    if (!supportsStrings && !supportsLinks && !supportsPdfLayout && element.localName.includes('-')) {
       const registry = this.ownerDocument.defaultView?.customElements;
       if (
         registry
@@ -478,9 +555,15 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       alt: this.alt,
     };
     const workerSrc = this.workerSrc || this.payload?.file.workerSrc;
+    const fit = this.fit ?? this.payload?.file.fit;
+    const toolbar = this.toolbar ?? this.payload?.file.toolbar;
+    const fill = this.fill ? true : this.payload?.file.fill;
     return {
       ...file,
       ...(workerSrc ? { workerSrc } : {}),
+      ...(fit !== undefined ? { fit } : {}),
+      ...(toolbar !== undefined ? { toolbar } : {}),
+      ...(fill !== undefined ? { fill } : {}),
       ...(file.data ? {
         mimeType: file.mimeType || file.data.type,
         src: this.showingDocument && this.isConnected

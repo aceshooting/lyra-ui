@@ -12,6 +12,30 @@ export const styles = css`
     min-inline-size: 0;
   }
 
+  :host([inline][fill]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  :host([inline][fill]) section {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  :host([inline][fill]) [part="body"] {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-block-size: none;
+  }
+
+  :host([inline][fill]) [part="download-link"] {
+    flex: none;
+    align-self: flex-start;
+  }
+
   [part="body"] {
     display: flex;
     flex-direction: column;

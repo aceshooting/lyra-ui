@@ -266,8 +266,15 @@ export const styles = css`
     }
   }
 
+  /* forcedColorsPart opts the hovered Highlight-painted base out of forced-color backplate
+     adjustment so [part="label"] inherits HighlightText without a Canvas backplate hiding it.
+     Keep border and shadow in system paint while opted out. */
   ${forcedColorsPart('[part~="base"]:not(:disabled, [aria-disabled="true"]):hover:not(:focus-visible)')}
   @media (forced-colors: active) {
+    [part~='base']:not(:disabled, [aria-disabled='true']):hover:not(:focus-visible) {
+      border-color: CanvasText;
+      box-shadow: none;
+    }
     :host([appearance='link']) [part~='base']:not(:disabled, [aria-disabled='true']):hover,
     :host([appearance='link']) [part~='base']:not(:disabled, [aria-disabled='true']):active {
       forced-color-adjust: none;

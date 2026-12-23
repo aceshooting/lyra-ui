@@ -291,6 +291,36 @@ export const PdfWithWorker: Story = {
   `,
 };
 
+export const PdfPhonePreview: Story = {
+  name: 'Phone-width inline PDF preview',
+  loaders: [async () => ({
+    workerUrl: (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker&url')).default,
+  })],
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Forwards `fit="width"`, `toolbar="compact"`, and `fill` to `<lr-pdf-viewer>` so a narrow inline container scales pages to the available width and fills its block size without replacing the PDF renderer.',
+      },
+    },
+  },
+  render: (_args, context) => html`
+    <div style="max-inline-size: 360px; block-size: 480px;">
+      <lr-document-viewer
+        inline
+        fill
+        fit="width"
+        toolbar="compact"
+        suppress-download
+        name="sample.pdf"
+        mime-type="application/pdf"
+        src=${SAMPLE_PDF_URL}
+        worker-src=${context.loaded['workerUrl']}
+      ></lr-document-viewer>
+    </div>
+  `,
+};
+
 interface CitationSource {
   name: string;
   mimeType: string;
