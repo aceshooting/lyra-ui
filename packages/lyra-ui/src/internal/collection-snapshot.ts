@@ -121,6 +121,8 @@ interface CollectionSnapshotBudget {
   readonly entryLimit: number;
   readonly depthLimit: number;
   readonly nestedArrayPrefix: boolean;
+  /** Set for assigned collections. Event details never share a record with component state. */
+  readonly keepsOwnedRecords?: boolean;
   readonly recordKey?: PublicCollectionSnapshotOptions['recordKey'];
   invalid: boolean;
   truncated: boolean;
@@ -522,7 +524,7 @@ function snapshotCollectionValue(
 
   // An owned flat record is already detached and frozen. It still spends its budget, and any policy
   // or realm that would produce a different copy takes the full path.
-  const flatSize = flatRecordSizes.get(value);
+  const flatSize = budget.keepsOwnedRecords ? flatRecordSizes.get(value) : undefined;
   if (
     flatSize !== undefined &&
     !budget.recordKey && !preserveRecordKeys && !preserveCollectionItemKeys &&
@@ -643,6 +645,7 @@ export function snapshotPublicCollection(
     entryLimit: boundedSnapshotLimit(options.limits?.entries, raisedSnapshotCeiling(options.ceilings?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)),
     depthLimit: boundedSnapshotLimit(options.limits?.depth, PUBLIC_COLLECTION_DEPTH_LIMIT),
     nestedArrayPrefix: options.nestedArrayPrefix ?? false,
+    keepsOwnedRecords: true,
     recordKey: options.recordKey,
     invalid: false,
     truncated: false,

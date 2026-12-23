@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { snapshotPublicCollection } from './collection-snapshot.js';
+import { snapshotEventDetail, snapshotPublicCollection } from './collection-snapshot.js';
 
 type Row = Readonly<Record<string, unknown>>;
 const snapshot = (rows: unknown, options?: Parameters<typeof snapshotPublicCollection>[2]) =>
@@ -22,6 +22,14 @@ describe('collection snapshots assigned again', () => {
     const again = snapshot(nested);
     expect(again[0] === nested[0]).to.equal(false);
     expect(again).to.deep.equal(nested);
+  });
+
+  it('gives event details their own copy of owned records', () => {
+    const [row] = snapshot([{ id: 'a' }]);
+    const detail = snapshotEventDetail({ row }, window) as { readonly row: Row };
+    expect(detail.row === row).to.equal(false);
+    expect(detail).to.deep.equal({ row: { id: 'a' } });
+    expect(Object.isFrozen(detail.row)).to.equal(true);
   });
 
   it('spends the same value budget for a kept record as for a copied one', () => {
