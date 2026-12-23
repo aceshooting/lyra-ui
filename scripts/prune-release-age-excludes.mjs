@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+
+import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 /**
  * `name@version` of every package the lockfile resolves, without its peer suffix. The lockfile can
@@ -30,7 +32,7 @@ export function pruneReleaseAgeExcludes(workspace, lockfile) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMainModule(import.meta.url)) {
   const file = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
   const workspace = readFileSync(file('pnpm-workspace.yaml'), 'utf8');
   const pruned = pruneReleaseAgeExcludes(workspace, readFileSync(file('pnpm-lock.yaml'), 'utf8'));
