@@ -289,3 +289,36 @@ test('a block clipped at a surrogate pair by the remaining text budget ends the 
   assert.deepEqual(fragment.blocks.map(entry => [entry.text, entry.textTruncated]), [['ab', true]]);
   assert.equal(fragment.next, 1);
 });
+
+test('paragraphSummary decodes alignment and auto line spacing while ignoring exact or invalid spacing', () => {
+  const makeParagraph = (label: string, jc?: string, spacing?: Record<string, string>) => el('p', [
+    el('pPr', [
+      el('pStyle', [], { val: 'Normal' }),
+      ...(jc === undefined ? [] : [el('jc', [], { val: jc })]),
+      ...(spacing === undefined ? [] : [el('spacing', [], spacing)]),
+    ]),
+    run(t(label)),
+  ]);
+  const cases: readonly [string, string | undefined, Record<string, string> | undefined, string | null, number | null][] = [
+    ['Left', 'left', { line: '360' }, 'left', 1.5],
+    ['Start', 'start', { lineRule: 'auto', line: '276' }, 'left', 1.15],
+    ['Center', 'center', { lineRule: 'exact', line: '240' }, 'center', null],
+    ['Right', 'right', { line: 'invalid' }, 'right', null],
+    ['End', 'end', { line: '0' }, 'right', null],
+    ['Both', 'both', undefined, 'justify', null],
+    ['Distribute', 'distribute', undefined, 'justify', null],
+    ['Other', 'thaiDistribute', undefined, null, null],
+  ];
+  const h = fixture(cases.map(([label, jc, spacing]) => makeParagraph(label, jc, spacing)));
+  const fragment = read(h.helper);
+  for (const [index, [label, , , alignment, lineSpacing]] of cases.entries()) {
+    const summary = h.helper.paragraphSummary(fragment.blocks[index]!.token!);
+    assert.equal(summary.ok, true, label);
+    if (!summary.ok) continue;
+    assert.deepEqual(
+      { blockIndex: summary.value.blockIndex, excerpt: summary.value.excerpt, paragraphStyleId: summary.value.paragraphStyleId, alignment: summary.value.alignment, lineSpacing: summary.value.lineSpacing },
+      { blockIndex: index, excerpt: label, paragraphStyleId: 'Normal', alignment, lineSpacing },
+      label,
+    );
+  }
+});

@@ -231,3 +231,68 @@ test('approval bridge converts preview diffs into lr-change-review files and lr-
   assert.deepEqual(docxPreviewToChangeReviewFiles(noopPreview.value), []);
   h.session.destroy();
 });
+
+test('session.previewEdits tracks line-spacing, font-family, text-color and highlight edits', async () => {
+  const h = await opened();
+  h.f.formatting = {
+    paragraphStyleId: 'Normal', alignment: 'left', fontFamily: 'Calibri', fontSizePoints: 11,
+    color: '#000000', bulletList: false, numberedList: false,
+  };
+  h.f.emit('state');
+
+  const steps: DocxBatchStep[] = [
+    { edit: { type: 'line-spacing', multiple: 1.5 } },
+    { edit: { type: 'font-family', family: 'Georgia' } },
+    { edit: { type: 'text-color', color: '#112233' } },
+    { edit: { type: 'highlight', color: 'yellow' } },
+  ];
+  const result = h.session.previewEdits(steps, { expectedRevision: h.revision });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.value.hasChanges, true);
+  assert.equal(result.value.changes.length, 1);
+  const change = result.value.changes[0]!;
+  assert.equal(change.beforeState['line-spacing'], null);
+  assert.equal(change.afterState['line-spacing'], 1.5);
+  assert.equal(change.beforeState['font-family'], 'Calibri');
+  assert.equal(change.afterState['font-family'], 'Georgia');
+  assert.equal(change.beforeState['text-color'], '#000000');
+  assert.equal(change.afterState['text-color'], '#112233');
+  assert.equal(change.beforeState['highlight'], null);
+  assert.equal(change.afterState['highlight'], 'yellow');
+  assert.match(change.after, /line-spacing: 1\.5/u);
+  assert.match(change.after, /font-family: Georgia/u);
+  assert.match(change.after, /text-color: #112233/u);
+  assert.match(change.after, /highlight: yellow/u);
+  h.session.destroy();
+});
+
+test('session.previewEdits delegates to engine.previewBatch, refuses fallback block moves and catches engine throws', async () => {
+  const h = await opened();
+  // Without engine.previewBatch, block-move previews fail closed as unsupported.
+  assert.deepEqual(
+    h.session.previewEdits([{ edit: { type: 'move-blocks', start: 0, end: 1, before: 2 } }], { expectedRevision: h.revision }),
+    { ok: false, code: 'unsupported', step: 0 },
+  );
+
+  // When engine.previewBatch is provided, session delegates directly and preserves its result.
+  const delegated: DocxEditPreviewResult = Object.freeze({
+    ok: true,
+    value: Object.freeze({ revision: h.revision, stepCount: 1, hasChanges: false, changes: Object.freeze([]) }),
+  });
+  let received: unknown[] = [];
+  h.engine.previewBatch = (revision, plan) => {
+    received = [revision, plan];
+    return delegated;
+  };
+  assert.equal(h.session.previewEdits([{ edit: 'bold' }], { expectedRevision: h.revision }), delegated);
+  assert.deepEqual(received, [h.revision, [{ edit: 'bold' }]]);
+
+  // Exceptions thrown by engine.previewBatch are caught and normalized without mutating the session.
+  h.engine.previewBatch = () => { throw new Error('private preview failure'); };
+  assert.deepEqual(
+    h.session.previewEdits([{ edit: 'bold' }], { expectedRevision: h.revision }),
+    { ok: false, code: 'unsupported', step: null },
+  );
+  h.session.destroy();
+});

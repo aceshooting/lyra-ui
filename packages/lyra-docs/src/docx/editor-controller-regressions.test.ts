@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { editor, flush, refusal, session } from '../../test/docx-editor-harness.js';
+import { pngFile } from '../../test/png-fixtures.js';
 import { opened } from '../../test/session-fixture.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
 import type { DocxChartModel } from './chart-model.js';
@@ -63,6 +64,20 @@ test('moveImageDrag clamps zero and negative proportional drags to 1 pt without 
   const edgeShiftPastZero = move(-150, 0, 'e', true);
   assert.equal(edgeShiftPastZero.heightPoints, 1);
   assert.equal(edgeShiftPastZero.widthPoints, 2);
+
+  // An extreme aspect ratio (> 1440:1) has disjoint proportional bounds and clamps each axis independently.
+  const extremeStart = { left: 10, top: 20, width: 1500, height: 1 };
+  const extremeDrag = {
+    pointerId: 2, handle: 'se', x: 200, y: 200, start: extremeStart,
+    intent: { image: { widthPoints: 1500, heightPoints: 1 }, valid: () => true, release: () => {} },
+  };
+  const { i: extremeEditor } = editor({ imageDrag: extremeDrag, session: session() });
+  (extremeEditor.overlays as unknown as { moveImageDrag(event: PointerEvent): void }).moveImageDrag({
+    pointerId: 2, clientX: 300, clientY: 200, shiftKey: false, preventDefault() {},
+  } as unknown as PointerEvent);
+  const clamped = extremeEditor.overlays.imagePreview as { widthPoints: number; heightPoints: number };
+  assert.equal(clamped.widthPoints, 1440);
+  assert.equal(clamped.heightPoints, 1.07);
 });
 
 test('syncCharts observes document container and viewport alongside surface on ResizeObserver', async () => {
@@ -309,4 +324,75 @@ test('table context pluralizes 1x1 dimensions and avoids <bdi> sentence concaten
 
   const threeByTwo = make(3, 2, 1, 0);
   assert.equal(JSON.stringify(threeByTwo).includes('3 rows, 2 columns. Row 2, column 1.'), true);
+});
+
+test('runImageEdit and runTableEdit return focus to the editor after successful toolbar actions', async () => {
+  const imageCalls: string[] = [];
+  const imageOwner = session();
+  const imageIntent = {
+    execute: async (): Promise<DocxResult<DocxRevision>> => ({ ok: true, value: { documentId: 'doc', value: 2 } }),
+    release: () => { imageCalls.push('release'); },
+  };
+  const { i: imageEditor, stub: stubImage } = editor({
+    session: imageOwner, sourceReadSequence: 3, imageDialogGeneration: 1, imageIntent, editError: 'stale-selection',
+  });
+  stubImage('syncSession', () => { imageCalls.push('sync'); });
+  stubImage('focusEditor', () => { imageCalls.push('focus'); });
+  await imageEditor.images.runImageEdit({ type: 'delete-image' }, false);
+  assert.deepEqual(imageCalls, ['sync', 'focus', 'release']);
+  assert.equal(imageEditor.editError, null);
+  assert.equal(imageEditor.images.imageIntent, null);
+
+  const tableCalls: string[] = [];
+  const tableOwner = session();
+  const tableIntent = {
+    execute: async (): Promise<DocxResult<DocxRevision>> => ({ ok: true, value: { documentId: 'doc', value: 2 } }),
+    release: () => { tableCalls.push('release'); },
+  };
+  const { i: tableEditor, stub: stubTable } = editor({
+    session: tableOwner, sourceReadSequence: 4, editError: 'stale-selection',
+  });
+  const tables = tableEditor.tables as unknown as {
+    insertIntent: unknown;
+    runTableEdit(action: unknown, fromDialog?: boolean): Promise<void>;
+  };
+  tables.insertIntent = tableIntent;
+  stubTable('syncSession', () => { tableCalls.push('sync'); });
+  stubTable('focusEditor', () => { tableCalls.push('focus'); });
+  await tables.runTableEdit({ type: 'insert-table-row', where: 'below' }, false);
+  assert.deepEqual(tableCalls, ['sync', 'focus', 'release']);
+  assert.equal(tableEditor.editError, null);
+  assert.equal(tables.insertIntent, null);
+});
+
+test('readReplacementFile reports refusal and recovers focus when replaceImage refuses', async () => {
+  const png = pngFile();
+  const buffer = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+  let released = 0;
+  let recovered = 0;
+  const reported: DocxRefusalCode[] = [];
+  const revision: DocxRevision = { documentId: 'doc', value: 1 };
+  const owner = session({
+    snapshot: () => ({ status: 'ready', revision, selection: { kind: 'image', version: 4 }, image: { widthPoints: 100, heightPoints: 50 } }),
+  });
+  const intent = { session: owner, revision, selectionVersion: 4, lease: { release: () => { released++; } } };
+  const { i, stub } = editor({ session: owner, imageReplacementIntent: intent });
+  const images = i.images as unknown as {
+    replacementPhase: string;
+    replacementError: DocxRefusalCode | null;
+    readReplacementFile(event: Event): Promise<void>;
+  };
+  images.replacementPhase = 'reading';
+  stub('intentValid', () => true);
+  stub('replaceImage', async (): Promise<DocxResult<DocxRevision>> => refusal('stale-revision'));
+  stub('reportEditRefusal', (code: DocxRefusalCode) => { reported.push(code); });
+  stub('recoverLostFocus', () => { recovered++; });
+  const input = { value: 'replacement.png', files: { item: () => ({ size: png.byteLength, arrayBuffer: async () => buffer }) } };
+  await images.readReplacementFile({ currentTarget: input } as unknown as Event);
+  assert.equal(released, 1);
+  assert.equal(i.images.imageReplacementIntent, null);
+  assert.equal(images.replacementPhase, 'error');
+  assert.equal(images.replacementError, 'stale-revision');
+  assert.deepEqual(reported, ['stale-revision']);
+  assert.equal(recovered, 1);
 });

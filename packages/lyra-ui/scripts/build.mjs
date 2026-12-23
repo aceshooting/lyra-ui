@@ -136,31 +136,34 @@ const runtimePipeline = (async () => {
   await writeFile(join(migrationCliDir, MIGRATION_CONTRACT_FILE), encodeMigrationContract(await migrationContract));
   await chmod(join(migrationCliDir, 'migrate-wa.mjs'), 0o755);
   await chmod(join(migrationCliDir, 'lyra-ui.mjs'), 0o755);
-
-  const prunedRuntime = await pruneEmptyBuildJavaScript(join(packageDir, 'dist'), packageJson, { foldStaticStyles: true });
-  console.log(`Published private runtime modules consolidated or removed: ${prunedRuntime.removedPaths.length}.`);
-
-  await checkLocalizationSlices(packageDir);
-  console.log('Unbundled localization slice imports and public fallback catalog verified.');
-
-  await checkTranslationSlices(packageDir);
-  console.log('Per-family translation catalog slices and unchanged aggregate imports verified.');
-
-  // The real catalogs publish from @aceshooting/lyra-translations (assembled from dist/translations,
-  // which package.json#files excludes), so the shipped lazy loaders must import them from there.
-  const localeLoadersFile = join(packageDir, 'dist', 'internal', 'locale-loaders.generated.js');
-  const localeLoaders = retargetLocaleLoaders(await readFile(localeLoadersFile, 'utf8'));
-  if (localeLoaders.includes('../translations/')) throw new Error('locale loaders still import catalogs relative to lyra-ui.');
-  await writeFile(localeLoadersFile, localeLoaders);
-  console.log('Locale loaders retargeted at @aceshooting/lyra-translations.');
-
-  // Last of the JavaScript rewrites: compaction would fold the guard away, and the retargeted locale
-  // loaders only become peer imports just above.
-  const guardedPeers = await guardBuildPeerImports(join(packageDir, 'dist'), optionalPeerNames(packageJson));
-  console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${guardedPeers.files} modules.`);
 })();
 
 await Promise.all([declarationPipeline, runtimePipeline]);
+
+// Must run after declaration pruning finishes: `foldStaticStyles` intentionally skips any
+// `.styles.js` whose `.styles.d.ts` sibling still exists on disk, so running it concurrently with
+// `pruneUnreachableBuildDeclarations` would race on slower machines.
+const prunedRuntime = await pruneEmptyBuildJavaScript(join(packageDir, 'dist'), packageJson, { foldStaticStyles: true });
+console.log(`Published private runtime modules consolidated or removed: ${prunedRuntime.removedPaths.length}.`);
+
+await checkLocalizationSlices(packageDir);
+console.log('Unbundled localization slice imports and public fallback catalog verified.');
+
+await checkTranslationSlices(packageDir);
+console.log('Per-family translation catalog slices and unchanged aggregate imports verified.');
+
+// The real catalogs publish from @aceshooting/lyra-translations (assembled from dist/translations,
+// which package.json#files excludes), so the shipped lazy loaders must import them from there.
+const localeLoadersFile = join(packageDir, 'dist', 'internal', 'locale-loaders.generated.js');
+const localeLoaders = retargetLocaleLoaders(await readFile(localeLoadersFile, 'utf8'));
+if (localeLoaders.includes('../translations/')) throw new Error('locale loaders still import catalogs relative to lyra-ui.');
+await writeFile(localeLoadersFile, localeLoaders);
+console.log('Locale loaders retargeted at @aceshooting/lyra-translations.');
+
+// Last of the JavaScript rewrites: compaction would fold the guard away, and the retargeted locale
+// loaders only become peer imports just above.
+const guardedPeers = await guardBuildPeerImports(join(packageDir, 'dist'), optionalPeerNames(packageJson));
+console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${guardedPeers.files} modules.`);
 
 // Must run after both pipelines settle: the classic bootstrap's published bytes are copied verbatim
 // from the final emitted `dist/theme/theme.js`, and its side-effect-only `.d.ts` stubs must land

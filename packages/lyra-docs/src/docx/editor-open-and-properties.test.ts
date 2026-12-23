@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { editor, flush, session } from '../../test/docx-editor-harness.js';
+import { DOCX_LIMITS } from './commands.js';
 import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 function openableEditor() {
@@ -76,8 +77,9 @@ test('open refuses invalid file-like inputs and non-ArrayBuffer payloads without
     },
     configurable: true,
   });
+  const reported: DocxRefusalCode[] = [];
   stub('load', async () => ({ ok: true, value: { documentId: 'remote', value: 0 } }));
-  stub('reportError', () => {});
+  stub('reportError', (code: DocxRefusalCode) => { reported.push(code); });
 
   const remotePending = (i['openUrl'] as (url: string) => Promise<DocxResult<DocxRevision>>).call(i, 'https://host.test/a.docx');
   await flush();
@@ -103,6 +105,15 @@ test('open refuses invalid file-like inputs and non-ArrayBuffer payloads without
     arrayBuffer: async () => ({ byteLength: 4 }),
   });
   assert.deepEqual(badBuffer, { ok: false, code: 'open-failed' });
+
+  // A file-like whose actual ArrayBuffer grows past the input byte ceiling fails with resource-limit.
+  const oversizedBuffer = await (i['open'] as (input: unknown) => Promise<DocxResult<DocxRevision>>).call(i, {
+    size: 4,
+    name: 'grown.docx',
+    arrayBuffer: async () => new ArrayBuffer(DOCX_LIMITS.inputBytes + 1),
+  });
+  assert.deepEqual(oversizedBuffer, { ok: false, code: 'resource-limit' });
+  assert.equal(reported.at(-1), 'resource-limit');
 });
 
 test('render handles null or undefined fileActions without throwing', () => {

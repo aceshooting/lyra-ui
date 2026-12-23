@@ -97,3 +97,45 @@ test('accounts for inherited paint servers passed through <use> and marker verte
   const cheapGradient = parseSvg(`<defs><linearGradient id="g">${'<stop/>'.repeat(10)}</linearGradient></defs>${'<rect fill="url(#g)"/>'.repeat(500)}`);
   assert.equal(withinSvgReferenceLimits(cheapGradient.root), true, 'cheap gradient reused across 500 shapes');
 });
+
+test('handles presentation-value inheritance termination, unknown expressions, inline non-inherited urls, marker <use> and nested passed references', () => {
+  // Concrete paints, none and initial terminate inherited paint-server references.
+  const ended = parseSvg(
+    '<defs><pattern id="p"><rect/><rect/><rect/></pattern></defs>'
+    + '<g fill="url(#p)"><rect fill="none"/><rect fill="initial"/><rect fill="red"/><rect fill="#00ff00"/><rect fill="transparent"/><rect fill="currentColor"/></g>',
+  );
+  assert.equal(evaluateSvgReferenceCost(ended.root), 0, 'all descendants overrode inherited paint with terminal values');
+
+  // Unrecognized or non-terminal presentation values keep the inherited paint or marker reference.
+  const kept = parseSvg(
+    '<defs><pattern id="p"><rect/><rect/></pattern><marker id="m"><circle/></marker></defs>'
+    + '<g fill="url(#p)" marker-start="url(#m)"><path d="M 0 0 L 1 1" fill="not-a-color" marker-start="not-a-marker"/></g>',
+  );
+  assert.ok(evaluateSvgReferenceCost(kept.root) > 0, 'unrecognized fill and marker values keep inherited references');
+
+  // Dynamic expressions (var(), context-fill) fall back conservatively to worst-case paint servers.
+  const heavyPattern = `<pattern id="p">${'<rect/>'.repeat(500)}</pattern>`;
+  const dynamicPaint = parseSvg(`<defs>${heavyPattern}</defs>${'<rect fill="var(--paint)"/>'.repeat(250)}<rect fill="context-fill"/>`);
+  assert.equal(withinSvgReferenceLimits(dynamicPaint.root), false, 'var() and context-fill account for worst-case paint server');
+
+  // Inline style non-inherited properties (filter, clip-path) extract local fragment references.
+  const inlineFilterCycle = parseSvg('<defs><filter id="f"><feImage style="filter: url(#f)"/></filter></defs><rect style="filter: url(#f)"/>');
+  assert.equal(evaluateSvgReferenceCost(inlineFilterCycle.root), Infinity);
+  const inlineClip = parseSvg('<defs><clipPath id="c"><rect/><rect/></clipPath></defs><rect style="clip-path: url(#c) !important"/>');
+  assert.ok(evaluateSvgReferenceCost(inlineClip.root) > 0);
+
+  // Markers passed through <use> account for marker, marker-mid and marker-end across marked shapes.
+  const markerUse = parseSvg(
+    '<defs><marker id="m"><circle/><circle/></marker><g id="shapes"><path d="M 0 0 L 1 1 L 2 2"/><polygon points="0,0 10,0 10,10"/><line/></g></defs>'
+    + '<use href="#shapes" marker="url(#m)" marker-mid="url(#m)" marker-end="url(#m)"/>',
+  );
+  assert.ok(evaluateSvgReferenceCost(markerUse.root) > 0);
+
+  // Nested <use> inside a <defs> target inherits passed references and propagates height and clone flags.
+  const nestedPassed = parseSvg(
+    '<defs><pattern id="p"><use href="#leaf"/></pattern><g id="leaf"><rect/></g><g id="inner"><rect/></g>'
+    + '<g id="outer"><g fill="url(#p)"><use href="#inner"/></g></g></defs><use href="#outer"/>',
+  );
+  const nestedCost = evaluateSvgReferenceCost(nestedPassed.root);
+  assert.ok(nestedCost > 0 && Number.isFinite(nestedCost), `expected finite positive cost, got ${nestedCost}`);
+});

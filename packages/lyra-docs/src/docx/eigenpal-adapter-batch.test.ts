@@ -186,7 +186,20 @@ test('previewBatch computes targeted paragraph and block-move diffs without flus
   assert.equal(preview.value.changes[0]!.afterState['alignment'], 'center');
   assert.equal(preview.value.changes[1]!.afterState['paragraph-style'], 'Quote');
 
-  // Block-move dry-run preview.
+  // Untargeted selection formatting dry-run preview reads current formatting and toggle states.
+  const selectionPreview = h.port.previewBatch(rev, [
+    { edit: 'bold' },
+    { edit: { type: 'font-size', points: 14 } },
+  ]);
+  assert.equal(selectionPreview.ok, true);
+  if (!selectionPreview.ok) return;
+  assert.equal(selectionPreview.value.hasChanges, true);
+  assert.equal(selectionPreview.value.changes[0]!.kind, 'text-format');
+  assert.equal(selectionPreview.value.changes[0]!.beforeState['bold'], false);
+  assert.equal(selectionPreview.value.changes[0]!.afterState['bold'], true);
+  assert.equal(selectionPreview.value.changes[0]!.afterState['font-size'], 14);
+
+  // Block-move dry-run preview (actual move and no-op move).
   const movePreview = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 0, end: 1, before: 2 } }]);
   assert.equal(movePreview.ok, true);
   if (!movePreview.ok) return;
@@ -194,6 +207,13 @@ test('previewBatch computes targeted paragraph and block-move diffs without flus
   assert.equal(movePreview.value.changes[0]!.changed, true);
   assert.match(movePreview.value.changes[0]!.before, /^1\./u);
   assert.match(movePreview.value.changes[0]!.after, /^2\./u);
+
+  const noopMove = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 0, end: 1, before: 0 } }]);
+  assert.equal(noopMove.ok, true);
+  if (!noopMove.ok) return;
+  assert.equal(noopMove.value.hasChanges, false);
+  assert.equal(noopMove.value.changes[0]!.changed, false);
+  assert.equal(noopMove.value.changes[0]!.before, noopMove.value.changes[0]!.after);
 
   // Unknown style refused by step without mutating anything.
   assert.deepEqual(
