@@ -486,3 +486,18 @@ it('re-arms membership observation and button run measurement after cross-docume
     iframe.remove();
   }
 });
+
+it('keeps every label of an adjacent run on one line', async () => {
+  const group = await fixture<HTMLElement>(`
+    <lr-radio-group label="Period" orientation="horizontal" style="--lr-radio-group-option-gap: 0">
+      <lr-radio-button value="day">Day</lr-radio-button>
+      <lr-radio-button value="week">Week</lr-radio-button>
+      <lr-radio-button value="month">Month</lr-radio-button>
+    </lr-radio-group>
+  `);
+  const buttons = [...group.querySelectorAll('lr-radio-button')].map((button) => part(button, 'base'));
+  await waitUntil(() => buttons[2]!.getAttribute('data-run') === 'end', 'the run should be measured');
+  const heights = buttons.map((button) => button.querySelector('[part="label"]')!.getBoundingClientRect().height);
+  expect(heights[1]).to.be.closeTo(heights[0]!, 0.5);
+  expect(heights[2]).to.be.closeTo(heights[0]!, 0.5);
+});

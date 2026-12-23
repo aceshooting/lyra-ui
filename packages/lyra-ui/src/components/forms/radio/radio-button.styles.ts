@@ -68,6 +68,9 @@ const buttonChromeStyles = css`
   [part~="button"][data-run="middle"],
   [part~="button"][data-run="end"] {
     margin-inline-start: calc(-1 * var(--lr-border-width-thin));
+    /* The overlap also narrows the shrink-to-fit host, so 100% alone would wrap the label. The
+       extra tenth absorbs an engine's rounding of the host width. */
+    max-inline-size: calc(100% + 1.1 * var(--lr-border-width-thin));
   }
 
   /* Guarded by the disabled part token, not :disabled -- the interactive element is a plain
