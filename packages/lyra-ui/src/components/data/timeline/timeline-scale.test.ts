@@ -45,14 +45,29 @@ it('measures only the invalidated time item after a stable extent pass', async (
   const items = [...el.children] as LyraTimelineItem[];
   const probe = el as unknown as { scheduleTimeExtentMeasurement(): void; invalidateTimeGeometry?(item?: Element): void };
   let reads = 0;
+  let clientRectReads = 0;
+  const offsetHeightDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
   const originals = items.map(item => item.getClientRects);
-  items.forEach(item => { const original = item.getClientRects; item.getClientRects = function () { reads++; return original.call(this); }; });
+  items.forEach(item => {
+    const original = item.getClientRects;
+    item.getClientRects = function () { clientRectReads++; return original.call(this); };
+    Object.defineProperty(item, 'offsetHeight', {
+      configurable: true,
+      get() { reads++; return offsetHeightDescriptor.get!.call(this); },
+    });
+  });
   try {
     probe.invalidateTimeGeometry?.(items[0]);
     probe.scheduleTimeExtentMeasurement(); await twoFrames();
+    expect(clientRectReads).to.equal(0);
     expect(reads).to.equal(1);
     recordScaleMeasurement('lr-timeline', '2 time items resize extent', { itemMeasurements: reads });
-  } finally { items.forEach((item, index) => { item.getClientRects = originals[index]!; }); }
+  } finally {
+    items.forEach((item, index) => {
+      item.getClientRects = originals[index]!;
+      delete (item as unknown as Record<string, unknown>)['offsetHeight'];
+    });
+  }
 });
 it('recomputes horizontal content height when an item and the allocation grow', async () => {
   const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" orientation="horizontal"><lr-timeline-item style="height:40px"></lr-timeline-item><lr-timeline-item style="height:60px"></lr-timeline-item></lr-timeline>`);
@@ -83,15 +98,59 @@ it('bounds geometry reads to one changed entry in a 10000-item time projection',
   const probe = el as unknown as Probe & { invalidateTimeGeometry(item?: Element): void; scheduleTimeExtentMeasurement(): void };
   const original = probe.timelineItems;
   probe.timelineItems = () => items as unknown as LyraTimelineItem[];
+  const offsetHeightDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
   try {
     probe.scheduleTimeExtentMeasurement(); await twoFrames(); await aTimeout(60);
     let reads = 0;
-    items.forEach(item => { const originalRead = item.getClientRects; item.getClientRects = function () { reads++; return originalRead.call(this); }; });
+    let clientRectReads = 0;
+    items.forEach(item => {
+      const originalRead = item.getClientRects;
+      item.getClientRects = function () { clientRectReads++; return originalRead.call(this); };
+      Object.defineProperty(item, 'offsetHeight', {
+        configurable: true,
+        get() { reads++; return offsetHeightDescriptor.get!.call(this); },
+      });
+    });
     probe.invalidateTimeGeometry(items[0]);
     probe.scheduleTimeExtentMeasurement(); await twoFrames();
+    expect(clientRectReads).to.equal(0);
     expect(reads).to.equal(1);
     recordScaleMeasurement('lr-timeline', '10000 time items one invalidation', { itemMeasurements: reads });
   } finally { probe.timelineItems = original; el.remove(); }
+});
+
+it('skips hidden cluster members during vertical time-extent measurement and resize observation', async () => {
+  const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="cluster" style="--lr-timeline-time-extent: 200px">
+    ${Array.from({ length: 20 }, (_, index) => html`<lr-timeline-item .timestamp=${index < 18 ? 1000 : 10_000}>Event ${index}</lr-timeline-item>`)}
+  </lr-timeline>`);
+  await el.updateComplete;
+  await twoFrames();
+  await aTimeout(60);
+  const items = [...el.children] as LyraTimelineItem[];
+  const hidden = items.filter((item) => item.hasAttribute('data-lr-timeline-cluster-hidden'));
+  expect(hidden.length).to.be.greaterThan(10);
+  const probe = el as unknown as {
+    geometryObservedItems: Set<Element>;
+    invalidateTimeGeometry(item?: Element): void;
+    scheduleTimeExtentMeasurement(): void;
+  };
+  for (const item of hidden) {
+    expect(probe.geometryObservedItems.has(item), 'hidden cluster members should not be resize-observed').to.equal(false);
+  }
+  let hiddenRectReads = 0;
+  const originals = hidden.map((item) => item.getBoundingClientRect);
+  hidden.forEach((item) => {
+    const original = item.getBoundingClientRect;
+    item.getBoundingClientRect = function () { hiddenRectReads++; return original.call(this); };
+  });
+  try {
+    probe.invalidateTimeGeometry();
+    probe.scheduleTimeExtentMeasurement();
+    await twoFrames();
+    expect(hiddenRectReads).to.equal(0);
+  } finally {
+    hidden.forEach((item, index) => { item.getBoundingClientRect = originals[index]!; });
+  }
 });
 it('updates horizontal overflow and tab reachability after width-only item growth and shrink', async () => {
   const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" orientation="horizontal" style="--lr-timeline-time-extent:320px;height:100px"><lr-timeline-item style="width:80px;height:40px"></lr-timeline-item></lr-timeline>`);

@@ -16,13 +16,16 @@ export type { RetrievalResultsSelectDetail } from './retrieval/retrieval-results
 export type { ChatComposerStatus } from '../internal/chat-composer-status.js';
 export * from './conversation/agent-workspace/agent-workspace.class.js';
 import './lr-chat-viewport.js';
-import './lr-chat-message.js';
-import './lr-markdown.js';
-import './lr-message-parts.js';
-import './lr-chat-composer.js';
-import './lr-empty.js';
 import { LyraAgentWorkspace } from './conversation/agent-workspace/agent-workspace.class.js';
 import { defineElement } from '../internal/prefix.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 import './conversation/agent-workspace/agent-workspace-panels.js';
 
+defineLazyChildren('agent-workspace-shell', {
+  'chat-message': () => import('./lr-chat-message.js'),
+  markdown: () => import('./lr-markdown.js'),
+  'message-parts': () => import('./lr-message-parts.js'),
+  'chat-composer': () => import('./lr-chat-composer.js'),
+  empty: () => import('./lr-empty.js'),
+});
 defineElement('agent-workspace', LyraAgentWorkspace);

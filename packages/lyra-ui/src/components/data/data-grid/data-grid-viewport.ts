@@ -15,6 +15,9 @@ import {
 } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll } from './data-grid-projection.js';
 
+/** Visual scrollport height ceiling before coordinate rebasing keeps transform/scroll precision intact. */
+const VIRTUAL_MAX_SCROLL_HEIGHT = 8_000_000;
+
 function defer(element: HTMLElement, callback: VoidFunction): void {
   const owner = element.ownerDocument.defaultView;
   if (owner?.queueMicrotask) owner.queueMicrotask(callback);
@@ -120,6 +123,7 @@ export class DataGridViewport<Row> {
       this.displayItemOffset(items.length, items) - viewportHeight
     );
     top = finiteRange(top, 0, 0, maximumTop);
+    const totalHeight = this.displayItemOffset(items.length, items);
     if (rendered) {
       const delta = this.renderedRowAlignmentDelta(rendered, body, alignment);
       top = finiteRange(
@@ -144,7 +148,8 @@ export class DataGridViewport<Row> {
       top = body.scrollTop;
       this.#expectedBodyScroll = Object.freeze({ body, top });
       this.scroll.top = top;
-      this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, items);
+      const logicalTop = this.visualToLogicalScrollTop(top, totalHeight, viewportHeight);
+      this.lastMeasurementAnchor = this.measurementAnchorAtOffset(logicalTop, items);
       return;
     }
     this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, items);
@@ -154,9 +159,10 @@ export class DataGridViewport<Row> {
         itemKey: displayItemKey(targetItem),
         align: alignment,
       });
-    this.#expectedBodyScroll = Object.freeze({ body, top });
-    this.scroll.top = top;
-    body.scrollTo({ top });
+    const visualTop = this.logicalToVisualScrollTop(top, totalHeight, viewportHeight);
+    this.#expectedBodyScroll = Object.freeze({ body, top: visualTop });
+    this.scroll.top = visualTop;
+    body.scrollTo({ top: visualTop });
   }
 
   static readonly #GEOMETRY_PROPERTIES = [
@@ -514,8 +520,12 @@ export class DataGridViewport<Row> {
     }
     for (const [element, key] of current) {
       if (this.#observedRows.get(element) === key) continue;
-      if (this.#observedRows.has(element)) observer.unobserve(element);
+      const alreadyObserved = this.#observedRows.has(element);
       this.#observedRows.set(element, key);
+      if (alreadyObserved) {
+        if (!element.hasAttribute('data-fixed-height')) this.#observedSizes.delete(element);
+        continue;
+      }
       observer.observe(element, { box: 'border-box' });
     }
   }
@@ -580,11 +590,35 @@ export class DataGridViewport<Row> {
     return this.#measuredOffsets.indexAt(offset);
   }
 
+  logicalToVisualScrollTop(logicalTop: number, totalHeight: number, viewport: number): number {
+    if (totalHeight <= VIRTUAL_MAX_SCROLL_HEIGHT) return logicalTop;
+    const maxLogical = Math.max(1, totalHeight - viewport);
+    const maxVisual = Math.max(0, VIRTUAL_MAX_SCROLL_HEIGHT - viewport);
+    return finiteRange((logicalTop / maxLogical) * maxVisual, 0, 0, maxVisual);
+  }
+
+  visualToLogicalScrollTop(visualTop: number, totalHeight: number, viewport: number): number {
+    if (totalHeight <= VIRTUAL_MAX_SCROLL_HEIGHT) return visualTop;
+    const maxVisual = Math.max(1, VIRTUAL_MAX_SCROLL_HEIGHT - viewport);
+    const maxLogical = Math.max(0, totalHeight - viewport);
+    return finiteRange((visualTop / maxVisual) * maxLogical, 0, 0, maxLogical);
+  }
+
+  visualOffsetForItem(index: number, items: readonly DisplayItem<Row>[]): number {
+    const logical = this.displayItemOffset(index, items);
+    const totalHeight = this.displayItemOffset(items.length, items);
+    const viewport = Math.max(this.#uniformEstimate(), this.scroll.height || this.#uniformEstimate() * 10);
+    return this.logicalToVisualScrollTop(logical, totalHeight, viewport);
+  }
+
   #captureAnchor(knownScrollTop?: number): DataGridViewportAnchor | undefined {
     const body = this.scroll.body;
     const items = this.model.displayItems;
     if (!body || items.length === 0) return undefined;
-    const scrollTop = finiteRange(knownScrollTop ?? body.scrollTop, this.scroll.top, 0);
+    const visualScrollTop = finiteRange(knownScrollTop ?? body.scrollTop, this.scroll.top, 0);
+    const totalHeight = this.displayItemOffset(items.length, items);
+    const viewport = Math.max(this.#uniformEstimate(), this.scroll.height || body.clientHeight || this.#uniformEstimate() * 10);
+    const scrollTop = this.visualToLogicalScrollTop(visualScrollTop, totalHeight, viewport);
     return this.measurementAnchorAtOffset(scrollTop, items);
   }
 
@@ -623,10 +657,13 @@ export class DataGridViewport<Row> {
       this.lastMeasurementAnchor = undefined;
       return false;
     }
-    const next = Math.max(
+    const logicalNext = Math.max(
       0,
       this.displayItemOffset(index, items) + anchor.offset
     );
+    const totalHeight = this.displayItemOffset(items.length, items);
+    const viewport = Math.max(this.#uniformEstimate(), this.scroll.height || body.clientHeight || this.#uniformEstimate() * 10);
+    const next = this.logicalToVisualScrollTop(logicalNext, totalHeight, viewport);
     this.lastMeasurementAnchor = anchor;
     if (Math.abs(body.scrollTop - next) <= 0.5) return false;
     this.#expectedBodyScroll = Object.freeze({ body, top: next });
@@ -673,14 +710,16 @@ export class DataGridViewport<Row> {
     let shiftedAboveAnchor = false;
     for (const [key, elements] of grouped) {
       const previous = this.measuredItemHeights.get(key);
-      if (
-        fromRender &&
-        !this.#lastMetricsChanged &&
-        elements.length === 1 &&
-        previous !== undefined
-      ) {
+      if (fromRender && !this.#lastMetricsChanged && elements.length === 1) {
         const observed = this.#observedSizes.get(elements[0]!);
-        if (observed !== undefined && Math.abs(observed - previous) <= 0.1) continue;
+        if (observed !== undefined) {
+          if (previous !== undefined && Math.abs(observed - previous) <= 0.1) continue;
+          if (
+            previous === undefined &&
+            elements[0]!.hasAttribute('data-fixed-height') &&
+            Math.abs(observed - estimate) <= 1
+          ) continue;
+        }
       }
       let height = 0;
       let measurable = true;
@@ -910,27 +949,66 @@ export class DataGridViewport<Row> {
     });
   }
 
+  /** Whether every row shares the uniform fixed row height with no detail panels or custom formatters. */
+  get isFixedRowHeight(): boolean {
+    if (this.host.rowDetail || this.measuredItemHeights.size > 0) return false;
+    return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
+      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
+    );
+  }
+
   get virtualWindow(): {
     items: DisplayItem<Row>[];
     allItems: DisplayItem<Row>[];
     start: number;
     end: number;
+    virtualized: boolean;
+    totalHeight: number;
+    sizerHeight: number;
+    renderOffset: number;
   } {
     const items = this.model.displayItems;
     const disable =
       items.length < VIRTUALIZATION_THRESHOLD ||
       this.#resolvedMaxHeight() === 'none';
-    if (disable) return { items, allItems: items, start: 0, end: items.length };
+    if (disable) {
+      return {
+        items,
+        allItems: items,
+        start: 0,
+        end: items.length,
+        virtualized: false,
+        totalHeight: 0,
+        sizerHeight: 0,
+        renderOffset: 0,
+      };
+    }
     const height = this.resolvedRowHeight;
     const viewport = Math.max(height, this.scroll.height || height * 10);
-    const firstVisible = this.displayItemIndexAtOffset(this.scroll.top, items);
+    const totalHeight = this.displayItemOffset(items.length, items);
+    const sizerHeight = Math.min(totalHeight, VIRTUAL_MAX_SCROLL_HEIGHT);
+    const visualScrollTop = totalHeight > VIRTUAL_MAX_SCROLL_HEIGHT
+      ? finiteRange(this.scroll.top, 0, 0, Math.max(0, sizerHeight - viewport))
+      : this.scroll.top;
+    const logicalScrollTop = this.visualToLogicalScrollTop(visualScrollTop, totalHeight, viewport);
+    const renderOffset = logicalScrollTop - visualScrollTop;
+    const firstVisible = this.displayItemIndexAtOffset(logicalScrollTop, items);
     const lastVisible = this.displayItemIndexAtOffset(
-      this.scroll.top + viewport,
+      logicalScrollTop + viewport,
       items
     );
     const start = Math.max(0, firstVisible - VIRTUAL_OVERSCAN);
     const end = Math.min(items.length, lastVisible + VIRTUAL_OVERSCAN + 1);
-    return { items: items.slice(start, end), allItems: items, start, end };
+    return {
+      items: items.slice(start, end),
+      allItems: items,
+      start,
+      end,
+      virtualized: true,
+      totalHeight,
+      sizerHeight,
+      renderOffset,
+    };
   }
 
   /** Reads the authoritative body position after native scrolling or a layout-driven clamp. */
@@ -953,6 +1031,13 @@ export class DataGridViewport<Row> {
       return;
     this.scroll.top = finiteRange(target.scrollTop, this.scroll.top, 0);
     this.scroll.height = finiteRange(target.clientHeight, this.scroll.height, 0);
+    // Convert negative RTL scrollLeft to a positive inline distance. Only the fixed header and footer
+    // need a physical translation; skip scrollWidth/clientWidth reads on pure vertical scrolls.
+    const rawScroll = target.scrollLeft;
+    if (rawScroll === 0) {
+      this.scroll.inlineOffset = 0;
+      return;
+    }
     const inlineExtent =
       typeof target.scrollWidth === 'number' &&
       typeof target.clientWidth === 'number' &&
@@ -960,17 +1045,12 @@ export class DataGridViewport<Row> {
       Number.isFinite(target.clientWidth)
         ? Math.max(0, target.scrollWidth - target.clientWidth)
         : Number.MAX_SAFE_INTEGER;
-    // Convert negative RTL scrollLeft to a positive inline distance. Only the fixed header and footer
-    // need a physical translation.
-    const rawScroll = target.scrollLeft;
-    this.scroll.inlineOffset = rawScroll === 0
-      ? 0
-      : finiteRange(
-          this.services.effectiveDirection === 'rtl' ? -rawScroll : rawScroll,
-          0,
-          0,
-          inlineExtent
-        );
+    this.scroll.inlineOffset = finiteRange(
+      this.services.effectiveDirection === 'rtl' ? -rawScroll : rawScroll,
+      0,
+      0,
+      inlineExtent
+    );
   }
 
   readonly onBodyScroll = (event: Event): void => {

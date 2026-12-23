@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { AnnouncementSinkController, type AnnouncementPoliteness } from '../../../internal/announcer.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -486,8 +487,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     }
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'eval-run');
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (changed.has('examples')) this.diffAndAnnounce(wasMounting);

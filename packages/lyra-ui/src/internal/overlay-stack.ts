@@ -110,6 +110,10 @@ interface OverlayDocumentState {
   observers: Set<OverlayStackObserver>;
   started: boolean;
   onKeyDown: (event: KeyboardEvent) => void;
+  flushDepth: number;
+  flushing: boolean;
+  needsFlush: boolean;
+  pendingRestores: Set<OverlayEntry>;
 }
 
 const states = new WeakMap<Document, OverlayDocumentState>();
@@ -413,6 +417,10 @@ function createState(doc: Document): OverlayDocumentState {
   state.routingSuspensions = new Set();
   state.observers = new Set();
   state.started = false;
+  state.flushDepth = 0;
+  state.flushing = false;
+  state.needsFlush = false;
+  state.pendingRestores = new Set();
   state.onKeyDown = (event: KeyboardEvent) => {
     if (shouldIgnoreNavigationKey(event) || state.routingSuspensions.size > 0) return;
     const entry = state.stack[state.stack.length - 1];
@@ -499,30 +507,74 @@ function resolveStackBase(host: HTMLElement, doc: Document): number {
 
 function updateStackStyles(state: OverlayDocumentState): void {
   // Read all custom-property bases before writing inline styles to avoid read-write-read layout thrashing.
-  const bases = state.stack.map((entry) => resolveStackBase(entry.options.host, state.document));
+  const snapshot = [...state.stack];
+  const bases = snapshot.map((entry) => resolveStackBase(entry.options.host, state.document));
   let previous = Number.NEGATIVE_INFINITY;
-  state.stack.forEach((entry, index) => {
+  for (let index = 0; index < snapshot.length; index += 1) {
+    const entry = snapshot[index]!;
+    if (!entry.registered || entry.state !== state) continue;
     const candidate = bases[index]! + index * STACK_STEP;
     const resolved = candidate > previous ? candidate : previous + STACK_STEP;
     previous = resolved;
     const value = String(resolved);
     if (entry.stackStyleLease) entry.stackStyleLease.set(value);
     else entry.stackStyleLease = leaseInlineStyleProperty(entry.options.host, STACK_PROPERTY, value);
-  });
+    // Stop early if a [CEReactions] callback mutated the stack during style writes; the outer
+    // flush loop will drain pending restores and recompute indices once for the resulting stack.
+    if (state.pendingRestores.size > 0 || state.needsFlush) return;
+  }
+}
+
+/**
+ * Reconciles style restorations, stack indices, observers, and idle listener teardown iteratively.
+ * CSSOM mutations and observer DOM writes carry `[CEReactions]` and can synchronously invoke
+ * queued `disconnectedCallback`/`connectedCallback` handlers for sibling custom elements; running
+ * them behind a single re-entrancy guard keeps bulk disconnect/connect work flat in stack depth
+ * and linear in work instead of recursing O(N) deep and O(N^2) in style writes.
+ */
+function flushStackState(state: OverlayDocumentState): void {
+  if (state.flushing || state.flushDepth > 0) return;
+  state.flushing = true;
+  try {
+    while (state.pendingRestores.size > 0 || state.needsFlush) {
+      while (state.pendingRestores.size > 0) {
+        const entry = state.pendingRestores.values().next().value!;
+        state.pendingRestores.delete(entry);
+        if (!entry.registered) restoreStackStyle(entry);
+      }
+      if (!state.needsFlush) continue;
+      state.needsFlush = false;
+      updateStackStyles(state);
+      if (state.pendingRestores.size > 0 || state.needsFlush) continue;
+      notifyStackObservers(state);
+      if (state.pendingRestores.size > 0 || state.needsFlush) continue;
+      stopStateIfIdle(state);
+    }
+  } finally {
+    state.flushing = false;
+  }
 }
 
 function registerEntry(entry: OverlayEntry, state: OverlayDocumentState, preserveStackOrder = false): void {
   if (entry.registered) return;
+  entry.state.pendingRestores.delete(entry);
   startState(state);
   if (!preserveStackOrder || entry.state !== state) entry.stackOrder = takeOverlayOrder(state.document);
   entry.state = state;
   entry.registered = true;
-  entry.options.onRegistered?.(state.document);
-  const nextIndex = state.stack.findIndex((candidate) => candidate.stackOrder > entry.stackOrder);
-  if (nextIndex === -1) state.stack.push(entry);
-  else state.stack.splice(nextIndex, 0, entry);
-  updateStackStyles(state);
-  notifyStackObservers(state);
+  state.flushDepth += 1;
+  try {
+    entry.options.onRegistered?.(state.document);
+    if (entry.registered && entry.state === state) {
+      const nextIndex = state.stack.findIndex((candidate) => candidate.stackOrder > entry.stackOrder);
+      if (nextIndex === -1) state.stack.push(entry);
+      else state.stack.splice(nextIndex, 0, entry);
+      state.needsFlush = true;
+    }
+  } finally {
+    state.flushDepth -= 1;
+  }
+  flushStackState(state);
 }
 
 function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boolean {
@@ -536,15 +588,19 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   if (index !== -1) state.stack.splice(index, 1);
   entry.registered = false;
   entry.wasTopmostOnSuspend = wasTopmost;
-  // Release resources before any DOM-facing work. Restoring the stack style or notifying an
-  // observer can synchronously flush a custom element's queued reconnect callback and re-register
-  // this entry. Running the old release afterward would then overwrite or release the new
-  // registration's resource handle instead of the one being removed.
-  entry.deferredResourceRelease = entry.options.onUnregistered?.(state.document, deferResourceRelease);
-  if (!entry.registered) restoreStackStyle(entry);
-  updateStackStyles(state);
-  notifyStackObservers(state);
-  stopStateIfIdle(state);
+  state.flushDepth += 1;
+  try {
+    // Release resources before any DOM-facing work. Restoring the stack style or notifying an
+    // observer can synchronously flush a custom element's queued reconnect callback and re-register
+    // this entry. Running the old release afterward would then overwrite or release the new
+    // registration's resource handle instead of the one being removed.
+    entry.deferredResourceRelease = entry.options.onUnregistered?.(state.document, deferResourceRelease);
+    if (!entry.registered && entry.stackStyleLease) state.pendingRestores.add(entry);
+    state.needsFlush = true;
+  } finally {
+    state.flushDepth -= 1;
+  }
+  flushStackState(state);
   return wasTopmost;
 }
 

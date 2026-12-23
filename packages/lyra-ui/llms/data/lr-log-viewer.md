@@ -1,0 +1,55 @@
+## `lr-log-viewer`
+
+A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export.
+
+**Properties:**
+
+- `entries: readonly LyraLogEntry[]` (attribute: false; defaults to `[]`; clone-owned, bounded, frozen snapshot retaining the newest entries up to `maxEntries`; reassign or use `append()` for incremental streaming updates)
+- `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
+- `search: string = ''` (attribute `search`; case-insensitive substring or safe regex when `regex` is set)
+- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`)
+- `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
+- `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
+- `showTimestamps: boolean = true` (attribute `show-timestamps`; displays locale-formatted timestamps)
+- `showSources: boolean = true` (attribute `show-sources`; displays entry source labels when present)
+- `maxEntries: number = 10000` (attribute `max-entries`; retention cap clamped to `1..10,000`)
+- `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
+- `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
+
+**Methods:**
+
+- `append(entries: LyraLogEntry | readonly LyraLogEntry[]): void` — O(k) incremental append honoring `maxEntries` and `follow`.
+- `clear(): void` — clears all retained entries, selection, expansion, and scroll state.
+- `scrollToLatest(): void` — scrolls to the latest visible entry and re-enables `follow`.
+- `exportJsonl(): string` — returns newline-delimited JSON for all currently filtered entries.
+
+**Types & event payloads:**
+- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly fields?: Readonly<Record<string, unknown>> }`
+- `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
+- `LyraLogFollowChangeDetail { readonly following: boolean }`
+- `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
+- `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
+- `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
+
+**Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-log-copy` (`detail: LyraLogCopyDetail`), and cancelable `lr-log-export` (`detail: LyraLogExportDetail`).
+
+**Slots:** `empty` — custom empty-state content.
+
+**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `fields-truncated`, `empty`, and `jump-to-latest`.
+
+**Themeable custom properties:** `--lr-log-viewer-height` (default `var(--lr-size-24rem)`), `--lr-log-viewer-surface-color`, `--lr-log-viewer-toolbar-bg`, `--lr-log-viewer-border-color`, `--lr-log-viewer-radius`, `--lr-log-viewer-row-border-color`, `--lr-log-viewer-row-hover-bg`, `--lr-log-viewer-row-active-bg`, `--lr-log-viewer-row-selected-bg`, `--lr-log-viewer-warn-row-bg`, `--lr-log-viewer-error-row-bg`, `--lr-log-viewer-button-hover-bg`, `--lr-log-viewer-button-active-bg`, `--lr-log-viewer-toggle-active-bg`, `--lr-log-viewer-jump-bg`, `--lr-log-viewer-jump-hover-bg`, and `--lr-log-viewer-jump-active-bg`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-log-viewer.js';
+</script>
+
+<lr-log-viewer id="logs" follow></lr-log-viewer>
+<script type="module">
+  const logs = document.getElementById('logs');
+  logs.append([
+    { level: 'info', source: 'worker', message: 'Job started', fields: { jobId: 'job_42' } },
+    { level: 'error', source: 'worker', message: 'Timeout contacting upstream', fields: { retries: 3 } },
+  ]);
+</script>
+```

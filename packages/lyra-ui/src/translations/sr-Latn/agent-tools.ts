@@ -127,7 +127,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Radnja je odobrena.',
   confirmDeniedAnnounce: 'Radnja je odbijena.',
   deny: 'Odbij',
-  edit: 'Izmeni',
   approve: 'Odobri',
   invalidJson: 'Neispravan JSON.',
   fieldMustBeString: 'Mora biti tekstualni niz.',

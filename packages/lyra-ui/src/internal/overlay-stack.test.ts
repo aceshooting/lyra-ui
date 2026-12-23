@@ -1,5 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import { activateOverlayStack, deepActiveElement, type OverlayStackHandle } from './overlay-stack.js';
+import { activateOverlayStack, deepActiveElement, observeOverlayStack, type OverlayStackHandle } from './overlay-stack.js';
 
 function createPanelHost(doc: Document = document) {
   const host = doc.createElement('section');
@@ -472,6 +472,149 @@ describe('overlay-stack reentrant unregister and suspend', () => {
       secondTop.host.remove();
       bottom.host.remove();
       outside.remove();
+    }
+  });
+
+  it('handles bulk disconnect of 60 simultaneous active overlays without stack recursion or stale styles', async () => {
+    const tagName = 'stack-bulk-disconnect-host';
+    if (!customElements.get(tagName)) {
+      class BulkDisconnectOverlayHost extends HTMLElement {
+        handle?: OverlayStackHandle;
+        panel!: HTMLDivElement;
+
+        connectedCallback(): void {
+          if (!this.panel) {
+            this.panel = this.ownerDocument.createElement('div');
+            this.panel.tabIndex = -1;
+            this.append(this.panel);
+          }
+          this.handle = activateOverlayStack({
+            host: this,
+            panel: () => this.panel,
+            modal: false,
+            trapFocus: false,
+            onEscape: () => undefined,
+          });
+        }
+
+        disconnectedCallback(): void {
+          this.handle?.suspend();
+        }
+      }
+      customElements.define(tagName, BulkDisconnectOverlayHost);
+    }
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    const hosts: Array<HTMLElement & { handle?: OverlayStackHandle }> = [];
+    try {
+      for (let index = 0; index < 60; index += 1) {
+        const el = document.createElement(tagName) as HTMLElement & { handle?: OverlayStackHandle };
+        hosts.push(el);
+        container.append(el);
+      }
+      expect(hosts.every((el) => el.handle?.isActive() === true)).to.equal(true);
+      expect(hosts[0]!.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1000');
+      expect(hosts[59]!.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1118');
+
+      expect(() => container.replaceChildren()).to.not.throw();
+      expect(hosts.every((el) => el.style.getPropertyValue('--lr-overlay-stack-index') === '')).to.equal(true);
+      await Promise.resolve();
+      expect(hosts.every((el) => el.handle?.isActive() === false)).to.equal(true);
+
+      // Partial bulk disconnect: remove the first 20 of 40 and verify the surviving 20 re-index cleanly.
+      const firstBatch = document.createElement('div');
+      const secondBatch = document.createElement('div');
+      container.append(firstBatch, secondBatch);
+      const removed: Array<HTMLElement & { handle?: OverlayStackHandle }> = [];
+      const kept: Array<HTMLElement & { handle?: OverlayStackHandle }> = [];
+      for (let index = 0; index < 20; index += 1) {
+        const el = document.createElement(tagName) as HTMLElement & { handle?: OverlayStackHandle };
+        removed.push(el);
+        firstBatch.append(el);
+      }
+      for (let index = 0; index < 20; index += 1) {
+        const el = document.createElement(tagName) as HTMLElement & { handle?: OverlayStackHandle };
+        kept.push(el);
+        secondBatch.append(el);
+      }
+      expect(() => firstBatch.replaceChildren()).to.not.throw();
+      expect(removed.every((el) => el.style.getPropertyValue('--lr-overlay-stack-index') === '')).to.equal(true);
+      expect(kept[0]!.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1000');
+      expect(kept[19]!.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1038');
+      expect(kept[19]!.handle?.isTopmost()).to.equal(true);
+
+      secondBatch.replaceChildren();
+      await Promise.resolve();
+      expect(kept.every((el) => el.handle?.isActive() === false)).to.equal(true);
+    } finally {
+      for (const el of hosts) el.handle?.deactivate({ restoreFocus: false });
+      container.remove();
+    }
+  });
+
+  it('re-reconciles iteratively when style writes or stack observers mutate the stack mid-flush', () => {
+    const first = createPanelHost();
+    const second = createPanelHost();
+    const third = createPanelHost();
+    let firstHandle!: OverlayStackHandle;
+    let secondHandle!: OverlayStackHandle;
+    let thirdHandle!: OverlayStackHandle;
+    let observerMutated = false;
+    let styleWriteMutated = false;
+    const stopObserving = observeOverlayStack(document, (snapshot) => {
+      if (!observerMutated && snapshot.entries.length === 3) {
+        observerMutated = true;
+        // Suspending from inside a stack observer must re-enter flushStackState cleanly.
+        firstHandle.suspend();
+      }
+    });
+    const origSecondSet = second.host.style.setProperty.bind(second.host.style);
+    try {
+      firstHandle = activateOverlayStack({
+        host: first.host,
+        panel: () => first.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      secondHandle = activateOverlayStack({
+        host: second.host,
+        panel: () => second.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      // Intercept setProperty on second.host to simulate a [CEReactions] stack mutation mid-updateStackStyles.
+      second.host.style.setProperty = ((...args: Parameters<CSSStyleDeclaration['setProperty']>) => {
+        origSecondSet(...args);
+        if (!styleWriteMutated && firstHandle.isActive()) {
+          styleWriteMutated = true;
+          firstHandle.resume();
+        }
+      }) as CSSStyleDeclaration['setProperty'];
+      thirdHandle = activateOverlayStack({
+        host: third.host,
+        panel: () => third.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      expect(observerMutated).to.equal(true);
+      expect(styleWriteMutated).to.equal(true);
+      // Resuming `firstHandle` preserves its original stack order below `second` and `third`.
+      expect(first.host.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1000');
+      expect(second.host.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1002');
+      expect(third.host.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1004');
+    } finally {
+      second.host.style.setProperty = origSecondSet;
+      stopObserving();
+      thirdHandle?.deactivate({ restoreFocus: false });
+      secondHandle?.deactivate({ restoreFocus: false });
+      firstHandle?.deactivate({ restoreFocus: false });
+      first.host.remove();
+      second.host.remove();
+      third.host.remove();
     }
   });
 });

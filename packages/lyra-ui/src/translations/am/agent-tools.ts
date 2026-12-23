@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'እርምጃው ጸድቋል።',
   confirmDeniedAnnounce: 'እርምጃው ተከልክሏል።',
   deny: 'ክልክል',
-  edit: 'አርትዕ',
   approve: 'አጽድቅ',
   invalidJson: 'ልክ ያልሆነ JSON።',
   fieldMustBeString: 'ሕብረቁምፊ መሆን አለበት።',

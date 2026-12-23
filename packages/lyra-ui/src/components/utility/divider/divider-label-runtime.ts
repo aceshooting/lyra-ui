@@ -1,0 +1,41 @@
+import type { ReactiveControllerHost } from 'lit';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+
+export interface DividerLabelRuntime {
+  setEnabled(enabled: boolean): void;
+  adopted(): void;
+  slottedLabel(): string | undefined;
+}
+
+/**
+ * Lazily loaded label text observer and accessibility visibility walker for labeled `<lr-divider>`
+ * instances, keeping unlabeled dividers free of visibility-walking code.
+ */
+export function createDividerLabelRuntime(
+  host: HTMLElement & ReactiveControllerHost,
+  onChange: () => void,
+): DividerLabelRuntime {
+  const controller = new AccessibleTextController(host, [''], onChange, [], true, false, false);
+  return {
+    setEnabled(enabled: boolean): void {
+      controller.setEnabled(enabled);
+    },
+    adopted(): void {
+      controller.adopted();
+    },
+    slottedLabel(): string | undefined {
+      const nodes = Array.from(host.childNodes).filter(
+        (node) =>
+          node.nodeType === 3 ||
+          (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === ''),
+      );
+      const text = composedAccessibilityText(nodes, {
+        skipRootAncestorValidation: true,
+        requireRendered: false,
+      });
+      return normalizeLabel(text.replace(/\s+/g, ' '));
+    },
+  };
+}

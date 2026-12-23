@@ -5,7 +5,7 @@ import type { LyraZoomableFrame } from '../../lr-zoomable-frame.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 it('titles the iframe from the property or the host aria-label', async () => {
-  const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame .strings=${{ zoomableFrameLabel: 'Frame' }}></lr-zoomable-frame>`);
+  const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame src="about:blank" .strings=${{ zoomableFrameLabel: 'Frame' }}></lr-zoomable-frame>`);
   const frame = el.shadowRoot!.querySelector('iframe')!;
   el.accessibleLabel = 'Preview';
   await el.updateComplete;
@@ -156,7 +156,7 @@ it('projects a host description onto the iframe', async function () {
   if (!('ariaDescribedByElements' in HTMLElement.prototype)) this.skip();
   const wrapper = await fixture<HTMLDivElement>(html`<div>
     <p id="zf-help">Preview help</p>
-    <lr-zoomable-frame aria-describedby="zf-help"></lr-zoomable-frame>
+    <lr-zoomable-frame src="about:blank" aria-describedby="zf-help"></lr-zoomable-frame>
   </div>`);
   const frame = wrapper.querySelector<LyraZoomableFrame>('lr-zoomable-frame')!.shadowRoot!.querySelector<HTMLElement>('iframe')!;
   const help = wrapper.querySelector<HTMLElement>('#zf-help')!;

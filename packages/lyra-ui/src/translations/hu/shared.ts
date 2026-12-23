@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Átadva ennek az ügynöknek: {agent}',
   handoffFromToAgent: 'Átadva {from} ügynöktől {to} ügynöknek',
   thinking: 'Gondolkodás…',
+  edit: 'Szerkesztés',
   fieldRequired: 'Ez a mező kötelező.',
   unsupportedFieldType: 'Nem támogatott mezőtípus: „{type}”.',
   valueInvalid: 'Az érték érvénytelen.',

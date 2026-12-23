@@ -74,6 +74,7 @@ import {
   type ViewPeriod,
 } from './date-picker-navigation.js';
 import {
+  installDatePickerDelegation,
   renderDatePickerMonth,
   renderDatePickerPresets,
   renderDatePickerTimes,
@@ -781,6 +782,15 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, 'focus', 'blur']);
+    installDatePickerDelegation(root, () => ({
+      readonly: this.readonly, disabled: this.disabled, value: this.value, effectiveMode: this.effectiveMode,
+      effectiveGranularity: this.effectiveGranularity, selection: this.selection, rangePreview: this.rangePreview,
+      presets: this.presets, setRangePreview: (d) => { this.rangePreview = d; },
+      selectDate: (d) => this.selectDate(d), onDayFocus: (d) => this.onDayFocus(d),
+      onDaySlotChange: this.onDaySlotChange, selectWeekRow: (w) => this.selectWeekRow(w),
+      pickViewItem: (d) => this.pickViewItem(d), onViewItemFocus: (d) => this.onViewItemFocus(d),
+      applyPresetIndex: (i) => { const p = canonicalDateRangePresets(this.presets)[i]; if (p) this.applyPreset(p); },
+    }));
     return root;
   }
 
@@ -1744,10 +1754,6 @@ const active = shadowFocusTarget(this);
         dayContent: this.dayContent,
         isDisabled: (d, lo, hi, td) => this.isDisabled(d, lo, hi, td),
         isVisibleDate: (d) => this.isVisibleDate(d),
-        onSelectDate: (d) => this.selectDate(d),
-        onDayFocus: (d) => this.onDayFocus(d),
-        onDaySlotChange: this.onDaySlotChange,
-        setRangePreview: (d) => { this.rangePreview = d; },
         viewDate: this.viewDate,
         visibleMonths: this.visibleMonths,
         titleIds: this.titleIds,
@@ -1766,7 +1772,6 @@ const active = shadowFocusTarget(this);
         onNav: (delta) => this.nav(delta),
         onAdvanceView: () => this.advanceView(),
         onMoveCaption: (event, year) => this.moveCaption(event, year),
-        onSelectWeekRow: (week) => this.selectWeekRow(week),
         onGridKey: this.onGridKey,
       },
       offset,
@@ -1910,8 +1915,6 @@ const active = shadowFocusTarget(this);
         onNavView: (delta) => this.navView(delta),
         onAdvanceView: () => this.advanceView(),
         onViewGridKey: this.onViewGridKey,
-        onPickViewItem: (date) => this.pickViewItem(date),
-        onViewItemFocus: (date) => this.onViewItemFocus(date),
       },
       today,
     );
@@ -1932,7 +1935,6 @@ const active = shadowFocusTarget(this);
       rangeTimes: this.timeEnabled ? this.rangeTimes : undefined,
       resolvePreset: (preset) => this.resolvePresetRange(preset, this.allowOpenBounds || preset.openBounds),
       serializePreset: (resolved) => this.serialize(resolved.from, resolved.to, resolved.openBounds),
-      onApplyPreset: (preset) => this.applyPreset(preset),
     });
   }
 

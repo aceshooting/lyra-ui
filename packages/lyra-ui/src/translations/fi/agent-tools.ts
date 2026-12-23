@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Toiminto hyväksytty.',
   confirmDeniedAnnounce: 'Toiminto hylätty.',
   deny: 'Hylkää',
-  edit: 'Muokkaa',
   approve: 'Hyväksy',
   invalidJson: 'Virheellinen JSON.',
   fieldMustBeString: 'Arvon on oltava merkkijono.',

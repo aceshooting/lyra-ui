@@ -97,13 +97,35 @@ describe('mapped iframe surface', () => {
     expect(navigated.getAttribute('src')).to.equal('about:blank');
   });
 
-  it('rejects active and navigation-only URL schemes without assigning a fallback navigation', async () => {
+  it('rejects active and navigation-only URL schemes without mounting an iframe or assigning a fallback navigation', async () => {
     for (const src of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'mailto:x@example.test']) {
       const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame .src=${src}></lr-zoomable-frame>`);
       const frame = frameOf(el);
+      expect(el.iframe === undefined, `${src} must not instantiate an iframe`).to.be.true;
       expect(frame.hasAttribute('src'), src).to.be.false;
-      expect(frame.getAttribute('sandbox'), src).to.not.equal(null);
     }
+  });
+
+  it('defers instantiating a live iframe until src or srcdoc is provided while preserving placeholder parts and controls', async () => {
+    const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame></lr-zoomable-frame>`);
+    expect(el.iframe === undefined, 'empty frame mounts no live iframe').to.be.true;
+    expect(el.shadowRoot!.querySelector('iframe') === null).to.be.true;
+    expect(el.contentWindow === null).to.be.true;
+    expect(el.contentDocument === null).to.be.true;
+    expect(frameOf(el).localName).to.equal('div');
+    expect(frameOf(el).title).to.equal('Zoomable content');
+    await expect(el).to.be.accessible();
+
+    el.src = 'about:blank';
+    await el.updateComplete;
+    expect(el.iframe !== undefined, 'providing src mounts a live iframe').to.be.true;
+    expect(frameOf(el).localName).to.equal('iframe');
+    expect(el.contentWindow !== null).to.be.true;
+
+    el.src = '';
+    await el.updateComplete;
+    expect(el.iframe === undefined, 'clearing src tears down the live iframe').to.be.true;
+    expect(frameOf(el).localName).to.equal('div');
   });
 
   it('keeps a restrictive sandbox by default and removes the script/same-origin escape pair', async () => {
@@ -138,7 +160,7 @@ describe('mapped iframe surface', () => {
 
   it('normalizes invalid loading/referrer values to non-widening fallbacks', async () => {
     const el = await fixture<LyraZoomableFrame>(html`
-      <lr-zoomable-frame loading="later" referrerpolicy="send-everything"></lr-zoomable-frame>
+      <lr-zoomable-frame src="about:blank" loading="later" referrerpolicy="send-everything"></lr-zoomable-frame>
     `);
     const frame = frameOf(el);
     expect(frame.getAttribute('loading')).to.equal('eager');
@@ -1236,7 +1258,7 @@ it('moves focus to the other zoom button when the focused one disables itself at
 
 it('keeps the iframe title named when the host aria-label is empty or blank', async () => {
   for (const value of ['', '   ']) {
-    const el = (await fixture(html`<lr-zoomable-frame aria-label=${value}></lr-zoomable-frame>`)) as LyraZoomableFrame;
+    const el = (await fixture(html`<lr-zoomable-frame src="about:blank" aria-label=${value}></lr-zoomable-frame>`)) as LyraZoomableFrame;
     expect(el.shadowRoot!.querySelector('iframe')!.getAttribute('title')).to.equal('Zoomable content');
   }
 });

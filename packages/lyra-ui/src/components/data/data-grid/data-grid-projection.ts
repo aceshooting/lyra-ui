@@ -57,7 +57,12 @@ class OccurrenceDisplayRow<Row> implements DataDisplayRow<Row> {
 
 /** O(1) ReadonlyMap view over integer occurrence IDs without allocating string keys upfront. */
 class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
-  constructor(private readonly byId: ReadonlyMap<number, Row>) {}
+  constructor(private readonly byId: Map<number, Row>) {}
+
+  replace(key: DataGridKey, row: Row): void {
+    const id = parseOccurrenceKey(key);
+    if (id !== undefined && this.byId.has(id)) this.byId.set(id, row);
+  }
 
   get size(): number {
     return this.byId.size;
@@ -102,7 +107,7 @@ class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
 
 /** O(1) display-key lookup for flat (non-grouped) grids without allocating `row:string:...` strings. */
 class FlatDisplayIndexLookup {
-  constructor(private readonly byKey: ReadonlyMap<DataGridKey, number>) {}
+  constructor(readonly byKey: ReadonlyMap<DataGridKey, number>) {}
 
   private decode(itemKey: string): DataGridKey | undefined {
     if (itemKey.startsWith('row:string:')) return itemKey.slice(11);
@@ -199,6 +204,7 @@ export interface GridHost<Row> extends LyraElement<LyraDataGridEventMap<Row>> {
 }
 
 export interface GridServices<Row> {
+  readonly rawData: readonly Row[];
   readonly rowLimit: number;
   readonly sortLimit: number;
   readonly effectiveDirection: 'ltr' | 'rtl';
@@ -315,7 +321,7 @@ export class DataGridProjection<Row> {
   sourceProjection(): SourceProjection<Row> {
     return this.memoize(
       'source',
-      [this.epoch, this.host.data, this.host.childRows, this.host.rowKey, this.services.rowLimit],
+      [this.epoch, this.services.rawData, this.host.childRows, this.host.rowKey, this.services.rowLimit],
       () => this.#computeSourceProjection()
     );
   }
@@ -328,7 +334,7 @@ export class DataGridProjection<Row> {
     const byOccurrence = hasRowKey ? undefined : new Map<number, Row>();
     // Only descendants use the stack. This keeps depth-first pre-order without per-row traversal
     // records for flat data.
-    const roots = this.host.data;
+    const roots = this.services.rawData;
     const limit = this.services.rowLimit;
     const childCache = this.host.childRows ? this.#childCache() : undefined;
     const stack: Array<{ readonly row: Row; readonly depth: number }> = [];
@@ -379,11 +385,12 @@ export class DataGridProjection<Row> {
 
   get canonicalRootRows(): readonly Row[] {
     const source = this.allSourceRows;
-    return this.memoize('roots', [source, this.host.data], () => {
+    const roots = this.services.rawData;
+    return this.memoize('roots', [source, roots], () => {
       // A flat projection can only skip entries, so equal lengths mean all roots survived.
-      if (!this.host.childRows && source.length === this.host.data.length) return source;
+      if (!this.host.childRows && source.length === roots.length) return source;
       const canonical = new Set(source);
-      return this.host.data.filter((row) => canonical.delete(row));
+      return roots.filter((row) => canonical.delete(row));
     });
   }
 
@@ -537,7 +544,7 @@ export class DataGridProjection<Row> {
   }
 
   #childCache(): Map<Row, Row[]> {
-    return this.memoize('children', [this.host.data, this.host.childRows, this.services.rowLimit, this.epoch], () => new Map<Row, Row[]>());
+    return this.memoize('children', [this.services.rawData, this.host.childRows, this.services.rowLimit, this.epoch], () => new Map<Row, Row[]>());
   }
 
   childrenFor(row: Row, cache = this.#childCache()): Row[] {
@@ -762,6 +769,13 @@ export class DataGridProjection<Row> {
     });
   }
 
+  /** O(1) key lookup for flat ungrouped pages, backed by the cached display index. */
+  flatPageKeyMap(): ReadonlyMap<DataGridKey, number> | undefined {
+    if (this.host.childRows || normalizedGroupBy(this.host.groupBy).length > 0) return undefined;
+    const lookup = this.displayIndexes;
+    return lookup instanceof FlatDisplayIndexLookup ? lookup.byKey : undefined;
+  }
+
   #computeDisplayItems(): DisplayItem<Row>[] {
     for (const key of this.pipelineMemo.keys()) {
       if (key.startsWith('eligible:') || key.startsWith('groupSelected:') || key.startsWith('aggregate:')) this.pipelineMemo.delete(key);
@@ -870,6 +884,22 @@ export class DataGridProjection<Row> {
   transferRowIdentity(previous: Row, next: Row): void {
     const identity = this.#rowOccurrenceIds.get(previous as object);
     if (identity && !this.host.rowKey) this.#rowOccurrenceIds.set(next as object, identity);
+  }
+
+  /** Replaces a single row reference inside live projection maps and display items in O(1) for `updateCells()`. */
+  patchRowInPlace(key: DataGridKey, nextRow: Row): number {
+    const source = this.sourceProjection();
+    if (source.byKey instanceof Map) {
+      source.byKey.set(key, nextRow);
+    } else if (source.byKey instanceof OccurrenceKeyMap) {
+      source.byKey.replace(key, nextRow);
+    }
+    const position = this.displayIndexes.get(`row:${typeof key}:${String(key)}`) ?? -1;
+    if (position >= 0) {
+      const item = this.displayItems[position];
+      if (item?.kind === 'row') item.row = nextRow;
+    }
+    return position;
   }
 
   visibleRows(): readonly Row[] {

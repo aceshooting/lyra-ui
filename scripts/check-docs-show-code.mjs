@@ -170,13 +170,25 @@ async function inspectDoc(context, doc) {
       let expanded = false;
       while (clicked < MAX_CLICKS && Date.now() < deadline && (await tolerateNavigation(page, () => showCode().count())) > 0) {
         // Static demos can overlap later toggles on an autodocs page. Dispatch a native click on
-        // the control itself, without Playwright's coordinate hit test or a presentational scroll.
+        // each control itself, without Playwright's coordinate hit test or a presentational scroll.
         // Scrolling would activate offscreen demos whose work is unrelated to their source block.
-        await tolerateNavigation(page, async () => {
-          const control = showCode().first();
-          await control.evaluate((element) => element.click());
-        });
-        clicked += 1;
+        // Batch up to 16 mounted controls per roundtrip so large docs pages (e.g. 80+ WebGL map
+        // stories) do not spend the entire settling budget on one-by-one IPC turns.
+        const batchBudget = Math.min(MAX_CLICKS - clicked, 16);
+        const batchClicked = await tolerateNavigation(page, () =>
+          showCode().evaluateAll((controls, budget) => {
+            let count = 0;
+            for (const element of controls) {
+              if (count >= budget) break;
+              if (!element.isConnected) continue;
+              element.click();
+              count += 1;
+            }
+            return count;
+          }, batchBudget),
+        );
+        if (batchClicked === 0) break;
+        clicked += batchClicked;
         expanded = true;
         await page.waitForTimeout(CLICK_SETTLE_MS);
       }

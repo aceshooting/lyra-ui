@@ -9,6 +9,7 @@ import { normalizeChartGrid } from './chart-axis-options.js';
 import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
 import { MAX_SCROLL_CONTENT_WIDTH, type LiteChartModel } from './lite-chart-model.js';
+import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 import { PAD_RIGHT } from './lite-chart-observer.js';
 import type { LiteChartPlot, LineHitPoint } from './lite-chart-plot.js';
 import { decadeBelow, domainFraction, logDomainFraction, logarithmicTicks, niceDomain } from './lite-chart-scale.js';
@@ -120,6 +121,7 @@ export function renderScatterPlot(
   measuredWidth: number,
   h: number,
   awaitingFitMeasurement: boolean,
+  suppressMarks = false,
 ) {
   const { model, host, controls } = plot;
   const recordSample = model.recordSample();
@@ -252,23 +254,36 @@ export function renderScatterPlot(
   const activeMarkIndex = plot.normalizedMarkIndex();
   const numberFormat = getNumberFormat(model.view.locale());
   const hitPoints: LineHitPoint[] = [];
+  let hasAnyScatterPoint = false;
   if (!awaitingFitMeasurement) {
-    for (const di of recordSample.seriesIndexes) {
-      for (const i of recordSample.rowIndexes) {
-        const point = model.scatterPointAt(di, i);
-        if (!point) continue;
-        hitPoints.push({ datasetIndex: di, index: i, x: xPos(point.x), y: yPos(point.y) });
+    if (suppressMarks) {
+      for (const di of model.seriesVisibility().indexes) {
+        const len = model.seriesLength(di);
+        for (let i = 0; i < len; i += 1) {
+          if (model.scatterPointAt(di, i)) { hasAnyScatterPoint = true; break; }
+        }
+        if (hasAnyScatterPoint) break;
       }
+    } else {
+      for (const di of recordSample.seriesIndexes) {
+        for (const i of recordSample.rowIndexes) {
+          const point = model.scatterPointAt(di, i);
+          if (!point) continue;
+          hitPoints.push({ datasetIndex: di, index: i, x: xPos(point.x), y: yPos(point.y) });
+        }
+      }
+      hasAnyScatterPoint = hitPoints.length > 0;
     }
-    if (hitPoints.length === 0) {
+    if (!hasAnyScatterPoint) {
       return {
         width: w,
+        canvasGeometry: undefined,
         content: svg`<text part="axis-label" data-empty x=${w / 2} y=${h / 2} text-anchor="middle" dominant-baseline="central">${model.view.localize('noData')}</text>`,
       };
     }
   }
 
-  const marks = awaitingFitMeasurement ? [] : recordSample.seriesIndexes.map((di) => {
+  const marks = awaitingFitMeasurement || suppressMarks ? [] : recordSample.seriesIndexes.map((di) => {
     const series = model.datasets[di];
     if (!series) return nothing;
     const seriesColor = model.colorFor(di, series);
@@ -329,8 +344,32 @@ export function renderScatterPlot(
     });
   });
 
+  const canvasGeometry: LiteChartCanvasGeometry | undefined =
+    suppressMarks && !awaitingFitMeasurement
+      ? {
+          kind: 'scatter',
+          width: w,
+          height: h,
+          plotX,
+          plotY,
+          plotW,
+          plotH,
+          startIndex: 0,
+          endIndex: Math.max(0, model.recordCount() - 1),
+          lo: yDomain.lo,
+          hi: yDomain.hi,
+          slot: 0,
+          reversed,
+          bandCentered: false,
+          selectedIndices,
+          xDomain: { lo: xDomain.lo, hi: xDomain.hi, isLog: xDomain.isLog },
+          yDomain: { lo: yDomain.lo, hi: yDomain.hi, isLog: yDomain.isLog },
+        }
+      : undefined;
+
   return {
     width: w,
+    canvasGeometry,
     content: svg`
       ${yGrid}
       ${xGrid}

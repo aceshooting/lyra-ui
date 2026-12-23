@@ -46,5 +46,7 @@
   "lr-recurrence-input",
   "lr-duration-input",
   "lr-markdown-editor",
-  "lr-rich-text-editor"
+  "lr-rich-text-editor",
+  "lr-tree-select",
+  "lr-search-query-input"
 ]

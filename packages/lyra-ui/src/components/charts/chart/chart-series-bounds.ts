@@ -1,6 +1,17 @@
 import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 
+/** Numeric typed arrays accepted directly by `<lr-lite-chart>` series without boxed array copies. */
+export type LyraNumericTypedArray = Float64Array | Float32Array;
+
+/** Cross-realm safe check for `Float64Array` or `Float32Array`. */
+export function isNumericTypedArray(value: unknown): value is LyraNumericTypedArray {
+  if (!ArrayBuffer.isView(value)) return false;
+  if (value instanceof Float64Array || value instanceof Float32Array) return true;
+  const tag = Object.prototype.toString.call(value);
+  return tag === '[object Float64Array]' || tag === '[object Float32Array]';
+}
+
 /** Values one series keeps: the shared collection snapshot's per-array bound. */
 const MAX_CHART_SERIES_VALUES = 10_000;
 /** Values one series keeps when the chart can zoom into a long history (`zoomable` or an overview). */
@@ -37,6 +48,7 @@ export function chartSeriesExtent(value: unknown): { count: number; domain: numb
       const series = readOwnDataValue(value, String(index));
       const data = typeof series === 'object' && series ? readOwnDataValue(series, 'data') : undefined;
       if (Array.isArray(data)) domain = Math.max(domain, readOwnArrayLength(data) ?? 0);
+      else if (isNumericTypedArray(data)) domain = Math.max(domain, data.length);
     }
     return { count, domain };
   } catch {
@@ -79,8 +91,9 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
       const series = readOwnDataValue(value, String(index));
       if (typeof series !== 'object' || !series) continue;
       const data = readOwnDataValue(series, 'data');
-      if (!Array.isArray(data)) continue;
-      const length = readOwnArrayLength(data) ?? 0;
+      const isTyped = isNumericTypedArray(data);
+      if (!Array.isArray(data) && !isTyped) continue;
+      const length = isTyped ? data.length : readOwnArrayLength(data) ?? 0;
       if (newest ? common === 0 || length === 0 : length <= limit) continue;
       const offset = newest ? Math.min(common, length) : 0;
       const kept = Math.min(limit, length - offset);
@@ -91,7 +104,9 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
         if (typeof descriptor === 'object')
           Object.defineProperty(copy, key, {
             value: key === 'data'
-              ? Array.from({ length: kept }, (_, entry) => readOwnDataValue(data, String(entry + offset)))
+              ? isTyped
+                ? data.slice(offset, offset + kept)
+                : Array.from({ length: kept }, (_, entry) => readOwnDataValue(data, String(entry + offset)))
               // Per-category colours stay aligned with the values that remain.
               : key === 'colors' && offset > 0 && Array.isArray(descriptor.value)
                 ? alignedTail(descriptor.value, offset, kept)

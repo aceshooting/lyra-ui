@@ -92,6 +92,9 @@ describe('lr-graph actual optional companion binding', function () {
     expect(el.engine).to.equal('builtin');
     expect(el.shadowRoot!.querySelectorAll('[data-webgl-host] canvas').length).to.equal(0);
     el.engine = 'webgl'; const canvas = await ready(el);
+    const loadedUrls = performance.getEntriesByType('resource').map((entry) => entry.name);
+    expect(loadedUrls.some((url) => url.includes('graph-gl2'))).to.equal(true);
+    expect(loadedUrls.some((url) => url.includes('/three/'))).to.equal(false);
     expect(redAt(el, canvas, await capture(el, canvas), screen(el, 'ordinary-left'))).to.equal(true);
     const event = oneEvent(el, 'lr-node-activate'); await click(el, screen(el, 'ordinary-left'));
     expect((await event).detail).to.deep.equal({ nodeId: 'ordinary-left', x: -70, y: 0, z: 0 });

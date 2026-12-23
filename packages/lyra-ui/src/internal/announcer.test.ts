@@ -908,3 +908,96 @@ it('reports whether an announcement sink or controller accepted or dropped a mes
     dialog.close();
   }
 });
+
+it('fast-paths authored exclusions with zero getComputedStyle calls and skips ancestor style walks for visible sources', async () => {
+  const outer = await fixture<HTMLDivElement>(html`<div><div><span id="src">Status</span></div></div>`);
+  const source = outer.querySelector<HTMLSpanElement>('#src')!;
+  const sink = acquireAnnouncementSink('polite', { source });
+  const originalGetComputedStyle = window.getComputedStyle;
+  const styledElements: Element[] = [];
+  (window as unknown as { getComputedStyle: typeof window.getComputedStyle }).getComputedStyle = ((
+    element: Element,
+    pseudo?: string | null,
+  ) => {
+    styledElements.push(element);
+    return originalGetComputedStyle.call(window, element, pseudo);
+  }) as typeof window.getComputedStyle;
+
+  try {
+    expect(sink.element.style.contain).to.equal('strict');
+
+    // Authored hidden / inert / aria-hidden reject without calling getComputedStyle.
+    source.hidden = true;
+    expect(sink.announce('Hidden')).to.equal(false);
+    source.hidden = false;
+
+    outer.setAttribute('inert', '');
+    expect(sink.announce('Inert')).to.equal(false);
+    outer.removeAttribute('inert');
+
+    outer.setAttribute('aria-hidden', 'true');
+    expect(sink.announce('Aria hidden')).to.equal(false);
+    outer.removeAttribute('aria-hidden');
+    expect(styledElements.length, 'authored exclusions must skip getComputedStyle').to.equal(0);
+
+    // Normal visible source checks only itself (never walking ancestors with getComputedStyle).
+    expect(sink.announce('Visible fast path')).to.equal(true);
+    expect(styledElements.every((el) => el === source), 'visible fast path avoids ancestor getComputedStyle walks').to.equal(true);
+    expect(sinkTexts('polite')).to.deep.equal(['Visible fast path']);
+
+    // display: contents falls back to the full visibility walk for both visible and hidden cases.
+    source.style.display = 'contents';
+    expect(sink.announce('Display contents')).to.equal(true);
+    outer.style.visibility = 'hidden';
+    expect(sink.announce('Hidden display contents')).to.equal(false);
+    outer.style.removeProperty('visibility');
+    expect(sinkTexts('polite')).to.deep.equal(['Visible fast path', 'Display contents']);
+    source.style.removeProperty('display');
+
+    // Missing or throwing checkVisibility() falls back safely to the full accessibility walk.
+    const checkVisDesc = Object.getOwnPropertyDescriptor(source, 'checkVisibility');
+    try {
+      Object.defineProperty(source, 'checkVisibility', { configurable: true, value: undefined });
+      expect(sink.announce('No checkVisibility')).to.equal(true);
+      Object.defineProperty(source, 'checkVisibility', {
+        configurable: true,
+        value: () => {
+          throw new Error('unsupported');
+        },
+      });
+      expect(sink.announce('Throwing checkVisibility')).to.equal(false);
+    } finally {
+      if (checkVisDesc) Object.defineProperty(source, 'checkVisibility', checkVisDesc);
+      else Reflect.deleteProperty(source, 'checkVisibility');
+    }
+
+    // content-visibility: hidden on the source itself stays silenced.
+    source.style.setProperty('content-visibility', 'hidden');
+    expect(sink.announce('Skipped content')).to.equal(false);
+    source.style.removeProperty('content-visibility');
+
+    // Closed <details> falls back to the full check: non-summary children stay silent while its
+    // summary and an open <details> child still announce.
+    const closedDetails = await fixture<HTMLDetailsElement>(
+      html`<details><summary>Toggle</summary><p>Hidden detail</p></details>`,
+    );
+    const openDetails = await fixture<HTMLDetailsElement>(
+      html`<details open><summary>Open toggle</summary><p>Open detail</p></details>`,
+    );
+    const closedChildSink = acquireAnnouncementSink('polite', { source: closedDetails.querySelector('p')! });
+    const closedSummarySink = acquireAnnouncementSink('polite', { source: closedDetails.querySelector('summary')! });
+    const openChildSink = acquireAnnouncementSink('polite', { source: openDetails.querySelector('p')! });
+    try {
+      expect(closedChildSink.announce('Closed detail')).to.equal(false);
+      expect(closedSummarySink.announce('Closed summary')).to.equal(true);
+      expect(openChildSink.announce('Open detail')).to.equal(true);
+    } finally {
+      closedChildSink.release();
+      closedSummarySink.release();
+      openChildSink.release();
+    }
+  } finally {
+    window.getComputedStyle = originalGetComputedStyle;
+    sink.release();
+  }
+});

@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Тапсырылды: {agent}',
   handoffFromToAgent: 'Тапсырылды: {from} → {to}',
   thinking: 'Ойлануда…',
+  edit: 'Өңдеу',
   fieldRequired: 'Бұл өрісті толтыру міндетті.',
   unsupportedFieldType: 'Қолдау көрсетілмейтін өріс түрі: «{type}».',
   valueInvalid: 'Мән жарамсыз.',

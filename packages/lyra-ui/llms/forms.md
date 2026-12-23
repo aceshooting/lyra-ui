@@ -50,3 +50,5 @@
 - [lr-duration-input.md](./forms/lr-duration-input.md) — `lr-duration-input`
 - [lr-markdown-editor.md](./forms/lr-markdown-editor.md) — `lr-markdown-editor`
 - [lr-rich-text-editor.md](./forms/lr-rich-text-editor.md) — `lr-rich-text-editor`
+- [lr-tree-select.md](./forms/lr-tree-select.md) — `lr-tree-select`
+- [lr-search-query-input.md](./forms/lr-search-query-input.md) — `lr-search-query-input`

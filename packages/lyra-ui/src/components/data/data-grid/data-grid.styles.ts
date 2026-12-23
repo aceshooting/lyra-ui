@@ -387,6 +387,27 @@ export const styles = css`
     block-size: 0;
   }
 
+  .virtual-sizer {
+    display: grid;
+    grid-template-columns: var(--data-grid-columns);
+    min-inline-size: var(--data-grid-min-inline-size);
+    inline-size: 100%;
+    pointer-events: none;
+  }
+
+  [part~="row"][data-virtual-pooled],
+  [part="group-row"][data-virtual-pooled],
+  .virtual-detail-pair {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    min-inline-size: max(100%, var(--data-grid-min-inline-size));
+  }
+
+  .virtual-detail-pair > [part~="row"] {
+    min-inline-size: max(100%, var(--data-grid-min-inline-size));
+  }
+
   [part~="row"],
   [part="group-row"],
   [part="footer-row"] {
@@ -402,10 +423,24 @@ export const styles = css`
       var(--lr-easing-standard);
   }
 
+  [part~="row"],
+  [part="group-row"] {
+    contain: layout style paint;
+  }
+
+  /* Fixed-height virtualized rows without expanded detail isolate size as well so single-cell or
+     scroll updates cannot invalidate sibling rows. */
+  [part~="row"][data-fixed-height] {
+    inline-size: max(100%, var(--data-grid-min-inline-size));
+    block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
+    contain: strict;
+  }
+
   /* Each body-row state writes its fill to a private variable as well as painting it, so pinned
      (sticky) cells can layer the same fill over an opaque base instead of inheriting a translucent
      one that lets horizontally scrolled cells show through. */
-  :host([striped]) [part~="row"]:nth-of-type(even) {
+  :host([striped]) [part~="row"]:not([data-virtual-pooled]):not([data-in-detail-pair]):nth-of-type(even),
+  :host([striped]) [part~="row"][data-stripe] {
     --_lr-data-grid-row-fill: var(
       --stripe-background,
       var(--_lr-data-grid-stripe-background)
@@ -446,6 +481,17 @@ export const styles = css`
   [part~="cell"] {
     min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
     color: var(--lr-data-grid-cell-color, inherit);
+    contain: layout style paint;
+  }
+
+  [part~="row"][data-fixed-height] > [part~="cell"] {
+    contain: strict;
+  }
+
+  /* Open overlays inside a row or cell relax paint containment so popovers are not clipped. */
+  [part~="row"]:has([open]),
+  [part~="cell"]:has([open]) {
+    contain: layout style;
   }
 
   /* Names the row's selection control; generates no box of its own. */

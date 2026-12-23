@@ -43,6 +43,10 @@
       "types": "./dist/graph/index.d.ts",
       "default": "./dist/graph/index.js"
     },
+    "./graph-gl2": {
+      "types": "./dist/graph-gl2/index.d.ts",
+      "default": "./dist/graph-gl2/index.js"
+    },
     "./points": {
       "types": "./dist/points/index.d.ts",
       "default": "./dist/points/index.js"
@@ -72,6 +76,7 @@
   "files": [
     "dist/core",
     "dist/graph",
+    "dist/graph-gl2",
     "dist/graph-layout",
     "dist/map",
     "dist/model",

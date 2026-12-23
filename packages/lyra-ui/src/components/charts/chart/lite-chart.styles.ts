@@ -67,6 +67,27 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     overflow: hidden;
   }
+  [part='plot-canvas'] {
+    grid-area: plot;
+    display: block;
+    inline-size: 100%;
+    block-size: var(--_lr-fill-stretch, var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))));
+    min-block-size: var(--lr-icon-button-size);
+    pointer-events: none;
+  }
+  [part='canvas-crosshair'] {
+    grid-area: plot;
+    align-self: start;
+    justify-self: left;
+    inline-size: var(--lr-border-width-thin);
+    margin-block-start: var(--_lr-lite-chart-reset-space);
+    background: var(--lr-color-text);
+    pointer-events: none;
+    will-change: transform;
+  }
+  [part='canvas-crosshair'][hidden] {
+    display: none;
+  }
   /* Override LyraElement's universal box-sizing: inherit on SVG graphics and title nodes so
      presentation-attribute updates on bars/points do not trigger explicit-inheritance child
      style recalculations across every mark title. */
@@ -468,7 +489,8 @@ export const styles = css`
   [part='base'][data-zoom-chrome] {
     --_lr-lite-chart-reset-space: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
   }
-  [part='base']:is([data-overview], [data-zoom-chrome]) > svg {
+  [part='base']:is([data-overview], [data-zoom-chrome]) > svg,
+  [part='base']:is([data-overview], [data-zoom-chrome]) > [part='plot-canvas'] {
     margin-block: var(--_lr-lite-chart-reset-space) var(--_lr-lite-chart-overview-space);
     /* A filled chart hands the strip and the row their room instead of overflowing; elsewhere this
        nets to zero. */

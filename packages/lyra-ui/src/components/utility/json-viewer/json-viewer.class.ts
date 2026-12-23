@@ -1,4 +1,12 @@
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { revealInOwnScroller } from '../../../internal/reveal-row.js';
+import { tag } from '../../../internal/prefix.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
+import {
+  exceedsJsonRowThreshold,
+  flattenJsonRows,
+  type JsonFlatRow,
+} from './json-legacy-rows.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -12,7 +20,7 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { isModifiedOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { revealWithinScrollParent, trackScrollRegions } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { RovingTreeFocus } from '../../../internal/roving-tree-focus.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -584,8 +592,78 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
   }
 
-  protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
+  private baseElement: HTMLElement | null = null;
+  private legacyVirtualList: LyraVirtualList | null = null;
+  private legacyVirtualListLoad?: Promise<void>;
+  private virtualRowIndexByPath?: ReadonlyMap<string, number>;
+
+  private ensureLegacyVirtualList(): void {
+    if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
+    const load = import('../../lr-virtual-list.js').then(() => {
+      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
+      if (this.isConnected) this.requestUpdate();
+    }, () => {
+      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
+    });
+    this.legacyVirtualListLoad = load;
+  }
+
+  private hasBoundedHeight(): boolean {
+    if (sanitizeCssLength(this.maxHeight)) return true;
+    const base = this.baseElement;
+    if (!base) return false;
+    const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
+    return Boolean(maxBlock && maxBlock !== 'none');
+  }
+
+  private resolveLegacyVirtualScroller(): Element | Window | undefined {
+    const base = this.baseElement;
+    if (base) {
+      if (sanitizeCssLength(this.maxHeight)) return base;
+      const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
+      if (maxBlock && maxBlock !== 'none') return base;
+    }
+    return this.ownerDocument.defaultView ?? undefined;
+  }
+
+  private readonly stopInternalListEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
+  private readonly onVirtualRangeChange = (event: Event): void => {
+    event.stopPropagation();
+    queueMicrotask(() => {
+      if (!this.isConnected || this.treeSource !== undefined) return;
+      this.syncActiveMatch();
+      this.treeFocus.sync();
+    });
+  };
+
+  private readonly bindBaseElement = (element: Element | undefined): void => {
+    this.baseElement = (element as HTMLElement | undefined) ?? null;
+    if (this.legacyVirtualList) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+  };
+
+  private readonly bindLegacyVirtualList = (element: Element | undefined): void => {
+    this.legacyVirtualList = (element as LyraVirtualList | undefined) ?? null;
+    if (this.legacyVirtualList) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+  };
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await this.sourceRuntime.settled(() => super.getUpdateComplete());
+    if (this.legacyVirtualListLoad) {
+      await this.legacyVirtualListLoad;
+      await super.getUpdateComplete();
+    }
+    if (this.legacyVirtualList?.updateComplete) {
+      await this.legacyVirtualList.updateComplete;
+      if (this.treeSource === undefined) this.syncActiveMatch();
+    }
+    return result;
   }
 
   private syncSource(force = false): void {
@@ -749,7 +827,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private dataSnapshot: JsonSnapshotValue = undefined;
   private dataSnapshotTruncated = false;
   private explicitRefresh = 0;
-  private treeMemo?: { deps: unknown[]; tree: TemplateResult; limited: boolean };
+  private treeMemo?: { deps: unknown[]; tree: TemplateResult; limited: boolean; virtualized: boolean };
   private readonly matchElements = new Map<string, Element>();
   private activeMatchElement?: Element;
 
@@ -1025,6 +1103,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private computeSearch(): SearchState {
     const locale = this.effectiveLocale;
     const query = prepareNeedle(this.query ?? '', locale);
+    if (!query && this.expandedOverrides.size === 0) {
+      return this.dataSnapshotTruncated ? { ...EMPTY_SEARCH, truncated: true } : EMPTY_SEARCH;
+    }
     const keyMatches = new Set<string>();
     const valueMatches = new Set<string>();
     const forceExpand = new Set<string>();
@@ -1173,17 +1254,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const entries = entrySlice.entries;
     if (entrySlice.truncated) budget.truncated = true;
     const entryCountExact = entrySlice.exact && !this.dataSnapshotTruncated;
-    const activeMatch = this.searchState.orderedMatches[this.activeSearchIndex];
     const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${depth} * var(--lr-space-l))` };
-    // The full key path names a repeated key ("name" under every row) uniquely.
-    const toggleLabel =
-      (keyLabel === undefined ? undefined : path.map(String).join('.')) ??
-      (type === 'array'
-        ? this.localize('jsonArray')
-        : type === 'object'
-        ? this.localize('jsonObject')
-        : this.localize('jsonValue'));
-    const openBracket = type === 'array' ? '[' : '{';
     const closeBracket = type === 'array' ? ']' : '}';
 
     // Computed eagerly -- in this same synchronous call, rather than left for
@@ -1206,71 +1277,23 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       ancestors.delete(value as object);
     }
 
-    const keyMatched = search.keyMatches.has(pathKey);
-    const valueMatched = search.valueMatches.has(pathKey);
-
-    const headRow = html`
-      <div class=${toggleable || this.copyable ? 'row has-control' : 'row'} part="row" style=${styleMap(indentStyle)}>
-        <button
-          part="toggle"
-          type="button"
-          tabindex=${toggleable ? nothing : '-1'}
-          ?hidden=${!toggleable}
-          aria-hidden=${toggleable ? nothing : 'true'}
-          aria-expanded=${toggleable ? (expanded ? 'true' : 'false') : nothing}
-          aria-label=${toggleable
-            ? this.localize('jsonToggleLabel', undefined, { label: toggleLabel })
-            : nothing}
-          @click=${() => toggleable && this.toggleNode(pathKey, expanded)}
-        >
-          ${toggleable // The hidden toggle only keeps the column width; most rows are leaves.
-            ? html`<span class="chevron">${chevronIcon()}</span>`
-            : nothing}
-        </button>
-        ${keyLabel !== undefined
-          ? html`<span
-                part="key"
-                ${keyMatched
-                  ? ref(element => { if (element) this.matchElements.set(`key:${pathKey}`, element); })
-                  : nothing}
-                ?data-match=${keyMatched}
-                ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'}
-                aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'
-                  ? 'true'
-                  : 'false'}
-                >${keyWithBreaks(keyLabel)}</span
-              ><span class="colon">:</span>`
-          : nothing}
-        ${isCircular
-          ? html`
-              <span part="bracket">${openBracket}</span>
-              <span part="value" data-type="circular">${this.localize('circularReference')}</span>
-              <span part="bracket">${closeBracket}</span>
-            `
-          : isContainer
-          ? html`
-              <span part="bracket">${openBracket}</span>
-              ${hasEntries && !expanded
-                ? html`<span class="preview">${this.previewText(type, entrySlice.total, entryCountExact)}</span>`
-                : nothing}
-              ${!expanded ? html`<span part="bracket">${closeBracket}</span>` : nothing}
-            `
-          : html`<span
-              part="value"
-              ${valueMatched
-                ? ref(element => { if (element) this.matchElements.set(`value:${pathKey}`, element); })
-                : nothing}
-              data-type=${type}
-              ?data-match=${valueMatched}
-              ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'}
-              aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'
-                ? 'true'
-                : 'false'}
-              >${formatPrimitive(value, type)}</span
-            >`}
-        ${this.renderCopyButton(value, toggleLabel, pathKey)}
-      </div>
-    `;
+    const headRow = this.renderVirtualJsonRow({
+      kind: 'head',
+      key: pathKey,
+      pathKey,
+      path,
+      keyLabel,
+      value,
+      type,
+      depth,
+      isCircular,
+      isContainer,
+      toggleable,
+      expanded,
+      hasEntries,
+      total: entrySlice.total,
+      entryCountExact,
+    });
 
     // Always returned from this one call site, with a single conditional
     // hole for the children block -- switching between *returning headRow
@@ -1397,6 +1420,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       if (message !== undefined) this.sourceAnnouncement = message;
       return;
     }
+    if (this.treeSource === undefined && this.legacyVirtualList && changed.has('maxHeight')) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
     this.syncActiveMatch();
     if (this.searchAnnouncementsArmed && changed.has('activeSearchIndex')) {
       this.searchAnnouncementSink.announcePolite(this.activeSearchAnnouncement());
@@ -1508,33 +1534,192 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const intent = ++this.scrollIntent;
     await this.updateComplete;
     if (!this.isConnected || intent !== this.scrollIntent) return;
-    const el = this.renderRoot.querySelector('[data-active]');
-    const body = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    if (body) body.style.scrollBehavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
+    const match = this.searchState.orderedMatches[this.activeSearchIndex];
+    const behavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
+    if (match && this.legacyVirtualList && this.virtualRowIndexByPath && !this.matchElements.get(`${match.kind}:${match.pathKey}`)) {
+      const rowIndex = this.virtualRowIndexByPath.get(match.pathKey);
+      if (rowIndex !== undefined) {
+        this.legacyVirtualList.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
+        await Promise.resolve();
+        if (!this.isConnected || intent !== this.scrollIntent) return;
+        await this.legacyVirtualList.updateComplete;
+        if (!this.isConnected || intent !== this.scrollIntent) return;
+        this.syncActiveMatch();
+      }
+    }
+    const el = this.activeMatchElement ?? this.renderRoot.querySelector('[data-active]');
+    const body = this.baseElement ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    if (body) body.style.scrollBehavior = behavior;
     if (el && body && (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) {
-      revealWithinScrollParent(el);
+      revealInOwnScroller(el, 'nearest', behavior, body);
     }
   }
 
+  private renderVirtualJsonRow = (row: JsonFlatRow): TemplateResult => {
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${row.depth} * var(--lr-space-l))` };
+    if (row.kind === 'close') {
+      return html`<div class="row" part="row" style=${styleMap(indentStyle)}><span class="toggle-space" aria-hidden="true"></span><span part="bracket">${row.closeBracket}</span></div>`;
+    }
+    const {
+      pathKey,
+      path,
+      keyLabel,
+      value,
+      type,
+      isCircular,
+      isContainer,
+      toggleable,
+      expanded,
+      hasEntries,
+      total,
+      entryCountExact,
+    } = row;
+    const activeMatch = this.searchState.orderedMatches[this.activeSearchIndex];
+    const toggleLabel =
+      (keyLabel === undefined ? undefined : path.map(String).join('.')) ??
+      (type === 'array'
+        ? this.localize('jsonArray')
+        : type === 'object'
+        ? this.localize('jsonObject')
+        : this.localize('jsonValue'));
+    const openBracket = type === 'array' ? '[' : '{';
+    const closeBracket = type === 'array' ? ']' : '}';
+    const keyMatched = this.searchState.keyMatches.has(pathKey);
+    const valueMatched = this.searchState.valueMatches.has(pathKey);
+    const keyMatchId = `key:${pathKey}`;
+    const valueMatchId = `value:${pathKey}`;
+    let boundKey: Element | undefined;
+    let boundValue: Element | undefined;
+    return html`
+      <div class=${toggleable || this.copyable ? 'row has-control' : 'row'} part="row" style=${styleMap(indentStyle)}>
+        <button
+          part="toggle"
+          type="button"
+          tabindex=${toggleable ? nothing : '-1'}
+          ?hidden=${!toggleable}
+          aria-hidden=${toggleable ? nothing : 'true'}
+          aria-expanded=${toggleable ? (expanded ? 'true' : 'false') : nothing}
+          aria-label=${toggleable
+            ? this.localize('jsonToggleLabel', undefined, { label: toggleLabel })
+            : nothing}
+          @click=${() => toggleable && this.toggleNode(pathKey, expanded)}
+        >
+          ${toggleable ? html`<span class="chevron">${chevronIcon()}</span>` : nothing}
+        </button>
+        ${keyLabel !== undefined
+          ? html`<span
+                part="key"
+                ${keyMatched
+                  ? ref((element) => {
+                      if (element) {
+                        boundKey = element;
+                        this.matchElements.set(keyMatchId, element);
+                      } else if (boundKey && this.matchElements.get(keyMatchId) === boundKey) {
+                        this.matchElements.delete(keyMatchId);
+                      }
+                    })
+                  : nothing}
+                ?data-match=${keyMatched}
+                ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'}
+                aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'
+                  ? 'true'
+                  : 'false'}
+                >${keyWithBreaks(keyLabel)}</span
+              ><span class="colon">:</span>`
+          : nothing}
+        ${isCircular
+          ? html`
+              <span part="bracket">${openBracket}</span>
+              <span part="value" data-type="circular">${this.localize('circularReference')}</span>
+              <span part="bracket">${closeBracket}</span>
+            `
+          : isContainer
+          ? html`
+              <span part="bracket">${openBracket}</span>
+              ${hasEntries && !expanded
+                ? html`<span class="preview">${this.previewText(type as 'object' | 'array', total, entryCountExact)}</span>`
+                : nothing}
+              ${!expanded ? html`<span part="bracket">${closeBracket}</span>` : nothing}
+            `
+          : html`<span
+              part="value"
+              ${valueMatched
+                ? ref((element) => {
+                    if (element) {
+                      boundValue = element;
+                      this.matchElements.set(valueMatchId, element);
+                    } else if (boundValue && this.matchElements.get(valueMatchId) === boundValue) {
+                      this.matchElements.delete(valueMatchId);
+                    }
+                  })
+                : nothing}
+              data-type=${type}
+              ?data-match=${valueMatched}
+              ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'}
+              aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'
+                ? 'true'
+                : 'false'}
+              >${formatPrimitive(value, type)}</span
+            >`}
+        ${this.renderCopyButton(value, toggleLabel, pathKey)}
+      </div>
+    `;
+  };
+
+  private static readonly virtualJsonRowKey = (row: JsonFlatRow): string => row.key;
+
   override render(): TemplateResult {
     if (this.treeSource !== undefined) return this.renderSource();
+    const capped = this.hasBoundedHeight();
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
       this.renderMessageLocale,
-      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes];
+      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes, capped];
     let memo = this.treeMemo;
     if (!memo || deps.some((value, index) => value !== memo!.deps[index])) {
-      const budget: RenderBudget = { remaining: this.effectiveMaxNodes, truncated: false };
       this.matchElements.clear();
-      const tree = this.renderNode(this.dataSnapshot, [], undefined, 0, this.searchState, new WeakSet(), budget);
-      memo = { deps, tree, limited: budget.truncated || this.searchState.truncated || this.dataSnapshotTruncated };
+      const flattenDeps = {
+        maxNodes: this.effectiveMaxNodes,
+        maxDepth: MAX_JSON_DEPTH,
+        dataSnapshotTruncated: this.dataSnapshotTruncated,
+        isExpanded: (pathKey: string, depth: number) => this.isExpanded(pathKey, depth, this.searchState.forceExpand),
+        valueType,
+        containerSize,
+        entriesOf,
+      };
+      if (capped && exceedsJsonRowThreshold(this.dataSnapshot, flattenDeps)) {
+        this.ensureLegacyVirtualList();
+        const { rows, truncated, rowIndexByPath } = flattenJsonRows(this.dataSnapshot, flattenDeps);
+        this.virtualRowIndexByPath = rowIndexByPath;
+        const tree = html`<lr-virtual-list
+          class="legacy-virtual-list"
+          row-projection="light"
+          row-height="auto"
+          .items=${rows}
+          .keyFunction=${LyraJsonViewer.virtualJsonRowKey}
+          .renderItem=${this.renderVirtualJsonRow}
+          .overscan=${6}
+          aria-label=${hostAriaLabel(this) ?? this.localize('jsonViewerLabel')}
+          @lr-visible-range-change=${this.onVirtualRangeChange}
+          @lr-virtual-scroll=${this.stopInternalListEvent}
+          @lr-load-more=${this.stopInternalListEvent}
+          ${ref(this.bindLegacyVirtualList)}
+        ></lr-virtual-list>`;
+        memo = { deps, tree, limited: truncated || this.searchState.truncated || this.dataSnapshotTruncated, virtualized: true };
+      } else {
+        this.virtualRowIndexByPath = undefined;
+        const budget: RenderBudget = { remaining: this.effectiveMaxNodes, truncated: false };
+        const tree = this.renderNode(this.dataSnapshot, [], undefined, 0, this.searchState, new WeakSet(), budget);
+        memo = { deps, tree, limited: budget.truncated || this.searchState.truncated || this.dataSnapshotTruncated, virtualized: false };
+      }
       this.treeMemo = memo;
     }
-    const { tree, limited } = memo;
+    const { tree, limited, virtualized } = memo;
     const maxHeight = sanitizeCssLength(this.maxHeight);
     return html`
       <div
         part="base"
+        ${ref(this.bindBaseElement)}
         style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}
       >
         ${this.copyable
@@ -1549,8 +1734,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
               </button>
             </div>`
           : nothing}
-        <div part="tree" role="list" ${ref(element => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
-          @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown} data-layout=${JSON_VIEWER_LAYOUT.normalize(this.layout)} aria-label=${hostAriaLabel(this) ?? nothing}>${tree}</div>
+        <div part="tree" role=${virtualized ? nothing : 'list'} ${ref(element => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
+          @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown} data-layout=${JSON_VIEWER_LAYOUT.normalize(this.layout)} aria-label=${virtualized ? nothing : (hostAriaLabel(this) ?? nothing)}>${tree}</div>
         ${limited
           ? html`<p part="limit">${this.localize('jsonViewerLimit', undefined, {
               count: getNumberFormat(this.effectiveLocale).format(this.effectiveMaxNodes),

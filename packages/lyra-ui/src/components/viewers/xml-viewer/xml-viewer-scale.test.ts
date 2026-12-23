@@ -54,3 +54,27 @@ it('does not materialize child-node arrays when refreshing a collapsed tree', as
     expect(el.shadowRoot!.querySelector('.preview')?.textContent).to.include('1,000');
   } finally { Array.from = original; }
 });
+
+it('virtualizes height-capped legacy XML beyond 250 rows and reveals off-screen search and anchor targets', async () => {
+  const xml = `<root><!-- note --><![CDATA[raw]]><?pi body?>${Array.from({ length: 1_000 }, (_, i) => `<item id="n-${i}">Value ${i}</item>`).join('')}</root>`;
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="320px" .xml=${xml}></lr-xml-viewer>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.be.lessThan(150);
+
+  const hits = await el.search('Value 900');
+  expect(hits).to.equal(1);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="node"][data-active-match]')?.textContent).to.include('n-900');
+
+  el.clearSearch();
+  await el.updateComplete;
+  expect(await el.scrollToAnchor({ kind: 'node-path', path: [950] })).to.equal(true);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="node"][data-active]')?.textContent).to.include('n-950');
+
+  const small = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="320px" .xml=${`<root>${'<item/>'.repeat(100)}</root>`}></lr-xml-viewer>`);
+  await small.updateComplete;
+  expect(small.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+  expect(small.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(101);
+});

@@ -208,14 +208,22 @@ describe('staged data preparation', () => {
   it('yields between chunks, clamps batch sizes and cancels before the next read', async () => {
     const source = indexed(20, i => i);
     const controller = new AbortController();
+    const originalNow = performance.now;
+    let fakeClock = 0;
+    performance.now = () => fakeClock;
     const read = source.input.read;
     source.input.read = (start, count, request) => {
       const result = read(start, count, request);
-      setTimeout(() => controller.abort(), 0);
+      fakeClock += 20;
+      queueMicrotask(() => controller.abort());
       return result;
     };
-    await rejects(prepareLyraHistogram(source.input, { edges: [0, 20], batchSize: 2, signal: controller.signal }), /abort/i);
-    expect(source.calls).to.deep.equal([[0, 2]]);
+    try {
+      await rejects(prepareLyraHistogram(source.input, { edges: [0, 20], batchSize: 2, signal: controller.signal }), /abort/i);
+      expect(source.calls).to.deep.equal([[0, 2]]);
+    } finally {
+      performance.now = originalNow;
+    }
     const clamped = indexed(9000, i => i);
     await prepareLyraHistogram(clamped.input, { edges: [0, 9000], batchSize: 1e6 });
     expect(clamped.calls).to.deep.equal([[0, 8192], [8192, 808]]);
@@ -367,34 +375,135 @@ describe('staged data preparation', () => {
     }), /Invalid category entry/);
   });
 
-  it('clears the chunk yield timer when aborted between chunks', async () => {
-    const controller = new AbortController();
+  it('clears the chunk yield timer when aborted between chunks across scheduler, MessageChannel, and setTimeout fallbacks', async () => {
+    const originalNow = performance.now;
+    const originalScheduler = Object.getOwnPropertyDescriptor(globalThis, 'scheduler');
+    const originalMessageChannel = Object.getOwnPropertyDescriptor(globalThis, 'MessageChannel');
     const originalSetTimeout = globalThis.setTimeout;
     const originalClearTimeout = globalThis.clearTimeout;
-    let scheduledId: unknown;
-    const clearedIds = new Set<unknown>();
-    globalThis.setTimeout = ((...args: unknown[]) => {
-      const id = Reflect.apply(originalSetTimeout, globalThis, args);
-      if (scheduledId === undefined) {
-        scheduledId = id;
-        queueMicrotask(() => controller.abort(new Error('Cancelled during chunk yield')));
-      }
-      return id;
-    }) as unknown as typeof setTimeout;
-    globalThis.clearTimeout = ((...args: unknown[]) => {
-      clearedIds.add(args[0]);
-      Reflect.apply(originalClearTimeout, globalThis, args);
-    }) as unknown as typeof clearTimeout;
+    let fakeClock = 0;
+    performance.now = () => fakeClock;
+    const makeSlowSource = () => {
+      const base = indexed(6, i => i);
+      const baseRead = base.input.read;
+      base.input.read = (start, count, request) => {
+        fakeClock += 20;
+        return baseRead(start, count, request);
+      };
+      return base;
+    };
     try {
+      // 1. scheduler.yield() path (resolve + reject + abort)
+      let yieldCalls = 0;
+      Object.defineProperty(globalThis, 'scheduler', {
+        configurable: true,
+        writable: true,
+        value: {
+          yield: () => {
+            yieldCalls += 1;
+            return yieldCalls === 1 ? Promise.resolve() : Promise.reject(new Error('yield-rejected'));
+          },
+        },
+      });
+      const schedDone = await prepareLyraHistogram(makeSlowSource().input, { edges: [0, 6], batchSize: 2 });
+      expect(schedDone.counts.validCount).to.equal(6);
+      expect(yieldCalls).to.equal(2);
+
+      // Scheduler yield rejection still resolves chunk progression cleanly.
+      Object.defineProperty(globalThis, 'scheduler', {
+        configurable: true,
+        writable: true,
+        value: { yield: () => Promise.reject(new Error('scheduler yield unavailable')) },
+      });
+      const schedRecover = await prepareLyraHistogram(makeSlowSource().input, { edges: [0, 6], batchSize: 2 });
+      expect(schedRecover.counts.validCount).to.equal(6);
+
+      // Custom prototype array returned from read() falls back to Object.hasOwn per slot.
+      const customProto = Object.create(Array.prototype) as unknown[];
+      customProto[1] = 99;
+      const customProtoDone = await prepareLyraHistogram({
+        count: 2,
+        revision: 1,
+        read: () => {
+          const arr = [1] as number[];
+          arr.length = 2;
+          Object.setPrototypeOf(arr, customProto);
+          return arr;
+        },
+      }, { edges: [0, 10], batchSize: 2 });
+      expect(customProtoDone.counts.validCount).to.equal(1);
+      expect(customProtoDone.counts.invalidCount).to.equal(1);
+
+      const schedAbort = new AbortController();
+      Object.defineProperty(globalThis, 'scheduler', {
+        configurable: true,
+        writable: true,
+        value: {
+          yield: () => new Promise<void>(resolve => {
+            queueMicrotask(() => schedAbort.abort(new Error('Cancelled during scheduler yield')));
+            originalSetTimeout(resolve, 0);
+          }),
+        },
+      });
       await rejects(
-        prepareLyraHistogram(indexed(4, i => i).input, { edges: [0, 4], batchSize: 2, signal: controller.signal }),
+        prepareLyraHistogram(makeSlowSource().input, { edges: [0, 6], batchSize: 2, signal: schedAbort.signal }),
+        /Cancelled during scheduler yield/,
+      );
+
+      // 2. MessageChannel path (normal + abort)
+      Object.defineProperty(globalThis, 'scheduler', { configurable: true, writable: true, value: undefined });
+      const mcDone = await prepareLyraHistogram(makeSlowSource().input, { edges: [0, 6], batchSize: 2 });
+      expect(mcDone.counts.validCount).to.equal(6);
+
+      const mcAbort = new AbortController();
+      const mcSource = makeSlowSource();
+      const mcRead = mcSource.input.read;
+      mcSource.input.read = (start, count, request) => {
+        const res = mcRead(start, count, request);
+        queueMicrotask(() => mcAbort.abort(new Error('Cancelled during channel yield')));
+        return res;
+      };
+      await rejects(
+        prepareLyraHistogram(mcSource.input, { edges: [0, 6], batchSize: 2, signal: mcAbort.signal }),
+        /Cancelled during channel yield/,
+      );
+      expect(mcSource.calls).to.have.length(1);
+
+      // 3. setTimeout fallback path when neither scheduler.yield nor MessageChannel exists
+      Object.defineProperty(globalThis, 'MessageChannel', { configurable: true, writable: true, value: undefined });
+      // Also verify normal completion on setTimeout fallback
+      const stDone = await prepareLyraHistogram(makeSlowSource().input, { edges: [0, 6], batchSize: 2 });
+      expect(stDone.counts.validCount).to.equal(6);
+
+      const controller = new AbortController();
+      let scheduledId: unknown;
+      const clearedIds = new Set<unknown>();
+      globalThis.setTimeout = ((...args: unknown[]) => {
+        const id = Reflect.apply(originalSetTimeout, globalThis, args);
+        if (scheduledId === undefined) {
+          scheduledId = id;
+          queueMicrotask(() => controller.abort(new Error('Cancelled during chunk yield')));
+        }
+        return id;
+      }) as unknown as typeof setTimeout;
+      globalThis.clearTimeout = ((...args: unknown[]) => {
+        clearedIds.add(args[0]);
+        Reflect.apply(originalClearTimeout, globalThis, args);
+      }) as unknown as typeof clearTimeout;
+      await rejects(
+        prepareLyraHistogram(makeSlowSource().input, { edges: [0, 4], batchSize: 2, signal: controller.signal }),
         /Cancelled during chunk yield/,
       );
       expect(scheduledId).to.not.equal(undefined);
       expect(clearedIds.has(scheduledId)).to.equal(true);
     } finally {
+      performance.now = originalNow;
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;
+      if (originalScheduler) Object.defineProperty(globalThis, 'scheduler', originalScheduler);
+      else Reflect.deleteProperty(globalThis, 'scheduler');
+      if (originalMessageChannel) Object.defineProperty(globalThis, 'MessageChannel', originalMessageChannel);
+      else Reflect.deleteProperty(globalThis, 'MessageChannel');
     }
   });
 

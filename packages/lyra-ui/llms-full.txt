@@ -41,15 +41,15 @@ sibling's file for the shared prose. Either way it costs a few hundred tokens in
 whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
-- **Form controls & inputs** — 42 tags in `components/forms/`
-- **Data display, dashboards & flow canvas** — 42 tags in `components/data/`
+- **Form controls & inputs** — 44 tags in `components/forms/`
+- **Data display, dashboards & flow canvas** — 43 tags in `components/data/`
 - **Layout, navigation & structure** — 42 tags in `components/layout/`
 - **Overlays, status & feedback** — 24 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
 - **Media, files & maps** — 26 tags in `components/media/`
 - **Charts** — 14 tags in `components/charts/`
 - **Document & file viewers** — 25 tags in `components/viewers/`
-- **Conversation & chat UI** — 34 tags in `components/conversation/`
+- **Conversation & chat UI** — 35 tags in `components/conversation/`
 - **Agent tooling, tool calls & evaluation** — 46 tags in `components/agent-tools/`
 - **Retrieval, knowledge graph & grounding** — 31 tags in `components/retrieval/`
 - **Reference tables** — design tokens (`llms/tokens.md`), optional peers (`llms/peers.md`), `wa-*`/`sl-*` migration (`llms/migration.md`)
@@ -195,7 +195,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 333
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 337
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -18840,6 +18840,222 @@ const dispose = attachMentionTrigger(editor, popover, {
 
 Import `@aceshooting/lyra-ui/components/lr-rich-text-editor.js`.
 
+## `lr-tree-select`
+
+Form-associated hierarchical tree selector for org units, taxonomies, file paths, and IAM scopes. Combines Lyra's form-control chrome (`label`, `hint`, `error-text`, `required`, `disabled`, `readonly`), a positioned nonmodal popup, ancestor-preserving search, optional multi-select cascading with tri-state checkboxes, lazy branch loading, and WAI-ARIA combobox + tree keyboard navigation.
+
+### Attributes & properties
+
+- `nodes: readonly LyraTreeSelectNode[]` — hierarchical options (`{ id, label, value?, disabled?, selectable?, hasChildren?, children?, description? }`). Default `[]`.
+- `value: string` — selected value in single mode (or first selected value in `multiple` mode). Reflected `value` attribute sets `defaultValue`. Default `''`.
+- `values: readonly string[]` — selected values array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
+- `defaultValues: readonly string[] | undefined` — optional multi-select reset default for `formResetCallback()`.
+- `multiple: boolean` — enable multi-selection with checkboxes and removable chips. Default `false`.
+- `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
+- `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
+- `searchable: boolean` — show a search box inside the popup that filters nodes while preserving and auto-expanding ancestor paths. Default `false`.
+- `clearable: boolean` / `with-clear` (`withClear: boolean`) — show a clear button while a selection is present. Default `false`.
+- `placeholder: string` — placeholder text when nothing is selected. Default `''`.
+- `open: boolean` — popup open state. Default `false`.
+- `max-tag-count` / `maxTagCount: number` — visible chips before collapsing into `+N more` (`0` = unlimited). Default `3`.
+- `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'` — control size tier. Default `'m'`.
+- `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain'` — trigger visual treatment. Default `'outlined'`.
+- `pill: boolean` — pill-shaped trigger corners. Default `false`.
+- `readonly: boolean` — prevent interactive changes while keeping the trigger focusable. Default `false`.
+- `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`.
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+
+### Methods
+
+`show()`, `hide()`, `focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+
+### Slots
+
+- `label` — custom label content.
+- `hint` — custom hint content.
+- `error-text` (alias `error`) — custom validation error content.
+- `start` — decorative adornment at the inline-start of the trigger.
+- `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
+
+### Events
+
+- `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`.
+- `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
+- `lr-clear` — fired when the clear button empties the selection.
+- `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup.
+- `lr-after-show`, `lr-after-hide` — fired once the popup open/close transition settles.
+- `lr-expand`, `lr-collapse` — fired when a branch expands or collapses with `{ id, node }`.
+- `lr-invalid` — cancelable event fired when constraint validation fails.
+- `focus`, `blur` — re-dispatched from the trigger button.
+
+### CSS parts
+
+`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`.
+
+### CSS custom properties
+
+`--lr-tree-select-trigger-fill`, `--lr-tree-select-trigger-border-color`, `--lr-tree-select-trigger-hover-bg`, `--lr-tree-select-trigger-hover-border-color`, `--lr-tree-select-trigger-active-bg`, `--lr-tree-select-trigger-min-height`, `--lr-tree-select-trigger-padding`, `--lr-tree-select-open-border-color`, `--lr-tree-select-open-shadow`, `--lr-tree-select-radius`, `--lr-tree-select-gap`, `--lr-tree-select-font-size`, `--lr-tree-select-popup-max-height`, `--lr-tree-select-popup-padding`, `--lr-tree-select-indent`, `--lr-tree-select-node-active-bg`, `--lr-tree-select-node-selected-bg`, `--lr-tree-select-node-selected-border-color`, `--lr-tree-select-node-selected-color`, `--lr-tree-select-tag-bg`, `--lr-tree-select-tag-color`, `--lr-tree-select-tag-max-size`, `--lr-tree-select-tag-padding`, `--lr-tree-select-tag-radius`, `--lr-tree-select-tag-font-size`, `--lr-tree-select-tag-remove-hover-bg`, `--lr-tree-select-clear-hover-bg`, `--lr-tree-select-search-clear-hover-bg`, `--lr-tree-select-retry-hover-bg`, `--lr-tree-select-toggle-hover-bg`, `--lr-form-control-height`, `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset`, `--lr-form-control-invalid-border-color`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-touch-font-size-min`, `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`.
+
+### Usage
+
+**TypeScript contracts:**
+
+`LyraTreeSelectNode {
+  readonly id: string;
+  readonly label: string;
+  readonly value?: string;
+  readonly disabled?: boolean;
+  readonly selectable?: boolean;
+  readonly hasChildren?: boolean;
+  readonly children?: readonly LyraTreeSelectNode[];
+  readonly description?: string;
+}`
+
+`LyraTreeSelectValueDetail {
+  readonly value: string;
+  readonly values: readonly string[];
+}`
+
+`LyraTreeSelectBranchDetail {
+  readonly id: string;
+  readonly node: LyraTreeSelectNode;
+}`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-tree-select.js';
+
+  const picker = document.querySelector('lr-tree-select');
+  picker.nodes = [
+    {
+      id: 'eng',
+      label: 'Engineering',
+      children: [
+        { id: 'eng-fe', label: 'Frontend' },
+        { id: 'eng-be', label: 'Backend' },
+      ],
+    },
+  ];
+</script>
+
+<lr-tree-select
+  name="department"
+  label="Department"
+  placeholder="Choose a team…"
+  searchable
+  clearable
+  required
+></lr-tree-select>
+```
+
+## `lr-search-query-input`
+
+A form-associated tokenized facet search query bar supporting structured `facet:op:value` chips
+(`status:open`, `-level:debug`, `latency:>=250`, `author:"Ada Lovelace"`, escaped quotes) alongside
+free-text terms and contextual autocomplete — designed to pair with `lr-data-grid`, `lr-table`,
+and `lr-log-viewer`.
+
+`value` (the full serialized query string submitted in `FormData`) and `tokens` (the parsed frozen
+`readonly LyraSearchQueryToken[]` snapshot) stay synchronously aligned. Programmatic writes to
+`value` or `tokens` remain silent. User edits emit native `input`/`change` paired with typed
+`lr-input`/`lr-change` events, and Enter (when no autocomplete suggestion is active) or clicking the
+submit button emits `lr-search`.
+
+**Properties:**
+
+- `value: string = ''` — Full serialized query string, synced synchronously with `FormAssociated` and `FormData`.
+- `defaultValue: string = ''` (attribute `value`, reflected) — Reset default restored by `form.reset()`.
+- `tokens: readonly LyraSearchQueryToken[]` — Reactive frozen array of parsed facet and free-text tokens; assigning `tokens` serializes synchronously to `value`.
+- `facets: readonly LyraSearchFacet[]` — Facet schema definitions powering contextual autocomplete, operator validation, and negation rules. Sanitized through the shared bounded collection snapshot boundary.
+- `placeholder?: string` — Placeholder displayed in the inline draft `<input>`.
+- `clearable: boolean = false` / `withClear: boolean = false` (attribute `with-clear`, reflected) — Shows a clear button while the query is non-empty and editable.
+- `size: LyraSize = 'm'` (reflected) — Shared `2xs`–`xl` size ladder (`small`, `medium`, `large` accepted).
+- `appearance: LyraAppearance = 'outlined'` (reflected) — `'outlined'`, `'filled-outlined'`, `'filled'`, `'plain'`, or `'accent'`.
+- `pill: boolean = false` (reflected) — Rounds the query bar and facet chips into pill shapes.
+- `readonly: boolean = false` (reflected) — Prevents editing, chip removal, clearing, and autocomplete while keeping the control focusable and submittable.
+- `maxTokens: number = 50` (attribute `max-tokens`) — Upper bound on retained tokens per query (clamped to `[1, 1000]`; blank or non-finite values default to `50`).
+- `name: string = ''` (reflected), `required: boolean = false` (reflected), `disabled: boolean = false` (reflected), `customError: string | null = null` (attribute `custom-error`, reflected), `form`, `labels`, `validity`, `validationMessage`, `willValidate`, `effectiveDisabled` — Standard `FormAssociated` surface.
+- `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `accessibleLabel: string = ''` (attribute `aria-label`).
+- Native text passthrough: `autocomplete: string = 'off'`, `inputMode` / `inputmode` (`inputmode`), `enterKeyHint` / `enterkeyhint` (`enterkeyhint`, default `'search'`), `spellcheck: boolean = false`, `autocapitalize: string = 'none'`, `autocorrect: boolean = false`.
+
+**Methods:** `focus(options?)`, `blur()`, `click()`, `select()`, `setSelectionRange(start, end, direction?)`, `setRangeText(replacement, start?, end?, selectionMode?)`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, `setFormValue(value)`. Selection getters/setters: `selectionStart`, `selectionEnd`, `selectionDirection`.
+
+**Helper functions (exported from `@aceshooting/lyra-ui/components/lr-search-query-input.js`):**
+
+- `parseSearchQuery(raw: string, facets?: readonly LyraSearchFacet[], maxTokens?: number): readonly LyraSearchQueryToken[]` — Pure linear-time parser turning a query string into frozen `LyraSearchQueryToken` entries (`facet` or `text`).
+- `serializeSearchQuery(tokens: readonly LyraSearchQueryToken[]): string` — Deterministic serializer round-tripping through `parseSearchQuery`.
+
+**TypeScript contracts:**
+
+`LyraSearchFacetOption {
+  readonly value: string;
+  readonly label?: string;
+  readonly description?: string;
+}`
+
+`LyraSearchFacet {
+  readonly key: string;
+  readonly label?: string;
+  readonly description?: string;
+  readonly operators?: readonly LyraSearchOperator[];
+  readonly options?: readonly LyraSearchFacetOption[];
+  readonly negated?: boolean;
+}`
+
+`LyraSearchQueryEventDetail {
+  readonly value: string;
+  readonly tokens: readonly LyraSearchQueryToken[];
+}`
+
+**Slots:** `label`, `hint`, `error`, `error-text`, `start`, `end`, `clear-icon`, `submit-icon`.
+
+**Events:**
+
+- `input` (`Event`) — Native bubbling, composed notification on live edits and chip changes.
+- `change` (`Event`) — Native bubbling, composed notification on committed changes.
+- `focus` (`FocusEvent`) / `blur` (`FocusEvent`) — Relayed native focus events from the internal combobox input.
+- `lr-invalid` (`CustomEvent<null>`, cancelable) — Fired when constraint validation fails; `preventDefault()` cancels the native `invalid` event.
+- `lr-input` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on live edits with a frozen token snapshot.
+- `lr-change` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on committed query changes.
+- `lr-search` (`CustomEvent<{ value: string; tokens: readonly LyraSearchQueryToken[] }>`) — Fired on Enter (when no autocomplete suggestion is active) or clicking the submit button.
+- `lr-clear` (`CustomEvent<null>`) — Fired after the clear button empties the query.
+
+**CSS parts:** `form-control`, `form-control-label`, `input-wrapper`, `tokens`, `token`, `token-key`, `token-value`, `token-remove`, `input`, `start`, `end`, `clear-button`, `submit-button`, `listbox`, `option`, `option-label`, `option-description`, `option-meta`, `hint`, `error`.
+
+**CSS custom properties:** `--lr-search-query-input-fill`, `--lr-search-query-input-border-color`, `--lr-search-query-input-focus-border-color`, `--lr-search-query-input-invalid-border-color`, `--lr-search-query-input-radius`, `--lr-search-query-input-padding`, `--lr-search-query-input-gap`, `--lr-search-query-input-font-size`, `--lr-search-query-input-control-min-height`, `--lr-search-query-input-control-height`, `--lr-search-query-input-input-inline-size`, `--lr-search-query-input-min-input-inline-size`, `--lr-search-query-input-placeholder-color`, `--lr-search-query-input-token-bg`, `--lr-search-query-input-token-color`, `--lr-search-query-input-token-key-color`, `--lr-search-query-input-negated-token-bg`, `--lr-search-query-input-negated-token-color`, `--lr-search-query-input-token-padding`, `--lr-search-query-input-token-gap`, `--lr-search-query-input-token-radius`, `--lr-search-query-input-action-hover-bg`, `--lr-search-query-input-option-hover-bg`, `--lr-search-query-input-shadow`, `--lr-form-control-font-size`, `--lr-form-control-height`, `--lr-form-control-padding-block`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`, `--lr-form-control-focus-outline`, `--lr-form-control-invalid-border-color`, `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-touch-font-size-min`, `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`, `--lr-overlay-shadow-anchored`, `--lr-select-listbox-padding`, `--lr-select-option-min-block-size`, `--lr-select-option-padding`, `--lr-select-option-radius`.
+
+**CSS states:** `:state(disabled)`, `:state(blank)`, `:state(readonly)`, `:state(required)`, `:state(optional)`, `:state(valid)`, `:state(invalid)`, `:state(user-valid)`, `:state(user-invalid)`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-search-query-input.js';
+
+  const input = document.querySelector('lr-search-query-input');
+  input.facets = [
+    {
+      key: 'status',
+      label: 'Status',
+      options: [{ value: 'open' }, { value: 'closed' }],
+    },
+    {
+      key: 'latency',
+      label: 'Latency',
+      operators: [':', '>', '>=', '<', '<=', '!='],
+    },
+  ];
+  input.addEventListener('lr-search', (event) => {
+    console.log(event.detail.value, event.detail.tokens);
+  });
+</script>
+
+<lr-search-query-input
+  name="q"
+  label="Filter records"
+  placeholder="status:open latency:>=250"
+  with-clear
+></lr-search-query-input>
+```
+
 # Data display, dashboards & flow canvas (`components/data/`)
 
 ## `lr-sparkline`
@@ -19453,8 +19669,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 - `startEditing(rowKey, columnId): boolean`, `stopEditing({ cancel? }): boolean` (returns `false`
   and keeps the editor open when the draft is invalid), `undo(): boolean`, `redo(): boolean`,
   `clearEditHistory()`, `pasteText(text): number` (TSV at the range or active cell; returns committed
-  cells) and `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
-  `lr-copy-error`; returns the copied cell count).
+  cells), `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
+  `lr-copy-error`; returns the copied cell count), and `updateCells(patches: readonly DataGridCellPatch[]): number`
+  (applies pointed in-place updates to rendered text cells in O(k) time without re-running full row projection, where each entry is
+  `DataGridCellPatch { readonly rowKey: DataGridKey; readonly columnId: string; readonly value: unknown }`).
 - Keys on an editable cell: Enter or F2 (or double-click) opens the editor — Enter then no longer
   emits `lr-cell-click` — and a typed character (not Space) opens a text/number editor seeded with
   it. In the editor, Enter commits and moves down, Shift+Enter commits and moves up, Tab/Shift+Tab
@@ -28064,6 +28282,62 @@ its fill.
     { id: 'ship', title: 'Ship', start: '2026-03-09', milestone: true },
   ];
   gantt.dependencies = [{ from: 'spec', to: 'review' }, { from: 'review', to: 'ship' }];
+</script>
+```
+
+## `lr-log-viewer`
+
+A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export.
+
+**Properties:**
+
+- `entries: readonly LyraLogEntry[]` (attribute: false; defaults to `[]`; clone-owned, bounded, frozen snapshot retaining the newest entries up to `maxEntries`; reassign or use `append()` for incremental streaming updates)
+- `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
+- `search: string = ''` (attribute `search`; case-insensitive substring or safe regex when `regex` is set)
+- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`)
+- `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
+- `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
+- `showTimestamps: boolean = true` (attribute `show-timestamps`; displays locale-formatted timestamps)
+- `showSources: boolean = true` (attribute `show-sources`; displays entry source labels when present)
+- `maxEntries: number = 10000` (attribute `max-entries`; retention cap clamped to `1..10,000`)
+- `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
+- `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
+
+**Methods:**
+
+- `append(entries: LyraLogEntry | readonly LyraLogEntry[]): void` — O(k) incremental append honoring `maxEntries` and `follow`.
+- `clear(): void` — clears all retained entries, selection, expansion, and scroll state.
+- `scrollToLatest(): void` — scrolls to the latest visible entry and re-enables `follow`.
+- `exportJsonl(): string` — returns newline-delimited JSON for all currently filtered entries.
+
+**Types & event payloads:**
+- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly fields?: Readonly<Record<string, unknown>> }`
+- `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
+- `LyraLogFollowChangeDetail { readonly following: boolean }`
+- `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
+- `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
+- `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
+
+**Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-log-copy` (`detail: LyraLogCopyDetail`), and cancelable `lr-log-export` (`detail: LyraLogExportDetail`).
+
+**Slots:** `empty` — custom empty-state content.
+
+**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `fields-truncated`, `empty`, and `jump-to-latest`.
+
+**Themeable custom properties:** `--lr-log-viewer-height` (default `var(--lr-size-24rem)`), `--lr-log-viewer-surface-color`, `--lr-log-viewer-toolbar-bg`, `--lr-log-viewer-border-color`, `--lr-log-viewer-radius`, `--lr-log-viewer-row-border-color`, `--lr-log-viewer-row-hover-bg`, `--lr-log-viewer-row-active-bg`, `--lr-log-viewer-row-selected-bg`, `--lr-log-viewer-warn-row-bg`, `--lr-log-viewer-error-row-bg`, `--lr-log-viewer-button-hover-bg`, `--lr-log-viewer-button-active-bg`, `--lr-log-viewer-toggle-active-bg`, `--lr-log-viewer-jump-bg`, `--lr-log-viewer-jump-hover-bg`, and `--lr-log-viewer-jump-active-bg`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-log-viewer.js';
+</script>
+
+<lr-log-viewer id="logs" follow></lr-log-viewer>
+<script type="module">
+  const logs = document.getElementById('logs');
+  logs.append([
+    { level: 'info', source: 'worker', message: 'Job started', fields: { jobId: 'job_42' } },
+    { level: 'error', source: 'worker', message: 'Timeout contacting upstream', fields: { retries: 3 } },
+  ]);
 </script>
 ```
 
@@ -53880,7 +54154,7 @@ points — single-series legacy/category input or any prepared ordered series), 
 (the generated semantic category×series table for multi-series legacy/category input), and
 `data-truncation` (the visible/announced sampling notice), `limit` (the input-admission notice),
 `reset-zoom-button` (restores the full x range while zoomed), `zoom-selection` (the decorative band
-over a zoom selection in progress), and `zoom-range` (the sentence stating the zoomed window).
+over a zoom selection in progress), `zoom-range` (the sentence stating the zoomed window), `plot-canvas` (lazy dense Canvas 2D surface when active), and `canvas-crosshair` (hover indicator over `plot-canvas`).
 
 **Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
 uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and
@@ -54075,6 +54349,11 @@ chart.preparedData = await prepareLyraSeriesData([{
 Set `--lr-lite-chart-point-radius` and `--lr-lite-chart-point-active-radius`
 to CSS lengths to style resting and hovered, focused or selected line points.
 Their transparent pointer targets retain their own radius.
+
+### High-density Canvas 2D fast path
+
+- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
+- `canvasThreshold: number = 2500` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.
 
 ## Typed subclasses: `lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart`
 
@@ -66179,6 +66458,184 @@ Markdown, Markdown Core and Message Parts use `lr-link-activate`; thread-list re
   unavailable; the highlighter loader preserves its existing plain-text fallback. This opt-in
   entry is independent of default component imports and does not register any custom elements.
 
+## `lr-comment-thread`
+
+Peer-free collaboration and review comment thread for pull requests, documents, tickets, and
+dashboards. Renders a flat `comments` array linked by `parentId` as a cycle-safe reply hierarchy,
+flattening visual indentation past `maxDepth` so deeply nested threads remain readable on narrow
+viewports.
+
+**Properties:**
+
+- `comments: readonly LyraComment[] = []` (attribute: false) — flat list of comments (`{ id,
+  parentId?, author, authorBadge?, avatarSrc?, avatarInitials?, timestamp?, body, edited?,
+  reactions?, editable?, deletable? }`). Stored as a bounded, detached readonly snapshot. Duplicate
+  ids keep the first valid entry; orphaned or cyclic `parentId` links are promoted cleanly without
+  dropping comments; `avatarSrc` is checked through the document-aware media URL guard and falls
+  back to initials on invalid or failing images.
+- `resolved: boolean = false` (reflected) — displays `[part="resolved-banner"]` with a localized
+  summary, a collapse/expand toggle, and a Reopen button (when not `readonly`).
+- `allowReply: boolean = true` (attribute `allow-reply`, reflected; pass `allow-reply="false"` in
+  markup to turn off) — enables Reply buttons on comments and the bottom composer.
+- `allowResolve: boolean = false` (attribute `allow-resolve`, reflected) — renders a Resolve button
+  in `[part="header"]` while the thread is unresolved and not `readonly`.
+- `maxDepth: number = 3` (attribute `max-depth`) — maximum visual nesting depth (`0..10`; defaults
+  to `3`). Replies deeper than `maxDepth` stay indented at `maxDepth` and show a `"Replying to …"`
+  context cue.
+- `placeholder?: string` — custom placeholder text for `[part="composer-input"]`; defaults to the
+  localized `"Write a comment…"`.
+- `disabled: boolean = false` (reflected) — disables all controls in the thread.
+- `readonly: boolean = false` (reflected) — hides mutating controls (composer, Reply, Edit, Delete,
+  Resolve, Reopen) and disables reaction toggling while keeping the resolved banner's
+  expand/collapse control usable.
+- `label?: string` — accessible name for the thread region; a host `aria-label` attribute takes
+  precedence.
+
+**Events:**
+
+- `lr-comment-submit` — `detail: { body: string; parentId: string | null }` (`LyraCommentSubmitDetail`),
+  fired when the user submits the composer (via `[part="submit-button"]` or `Ctrl`/`Cmd`+`Enter`).
+- `lr-comment-edit` — `detail: { commentId: string; body: string }` (`LyraCommentEditDetail`), fired
+  when the user saves an inline edit (via Save or `Ctrl`/`Cmd`+`Enter`).
+- `lr-comment-delete` — `detail: { commentId: string }` (`LyraCommentDeleteDetail`), fired when the
+  user activates Delete on a `deletable` comment.
+- `lr-comment-react` — `detail: { commentId: string; emoji: string; reacted: boolean }`
+  (`LyraCommentReactDetail`), fired when the user toggles a reaction pill, carrying the requested
+  next reacted state.
+- `lr-thread-resolve` — cancelable `detail: { resolved: boolean }` (`LyraThreadResolveDetail`),
+  fired before Resolve or Reopen updates `resolved`. Call `preventDefault()` to keep `resolved`
+  controlled by the host.
+
+**Slots:**
+
+- `anchor` — optional quoted excerpt or file/line badge displayed at the top of `[part="header"]`.
+- `empty` — replaces the built-in empty state when `comments` has no valid entries.
+- `header-actions` — additional controls placed at the end of `[part="header"]`.
+
+**CSS parts:** `base`, `header`, `resolved-banner`, `list`, `comment`, `avatar`, `author`,
+`timestamp`, `body`, `reactions`, `reaction`, `actions`, `edit-form`, `composer`, `composer-input`,
+`submit-button`.
+
+**Themeable custom properties:**
+
+- `--lr-comment-thread-bg` (default `var(--lr-color-surface)`)
+- `--lr-comment-thread-border-color` (default `var(--lr-color-border-subtle)`)
+- `--lr-comment-thread-radius` (default `var(--lr-radius-container)`)
+- `--lr-comment-thread-padding` (default `var(--lr-space-m)`)
+- `--lr-comment-thread-gap` (default `var(--lr-space-m)`)
+- `--lr-comment-thread-item-gap` (default `var(--lr-space-m)`)
+- `--lr-comment-thread-indent` (default `var(--lr-space-l)`)
+- `--lr-comment-thread-rail-color` (default `var(--lr-color-border-subtle)`)
+- `--lr-comment-thread-avatar-size` (default `var(--lr-size-1-75rem)`)
+- `--lr-comment-thread-avatar-bg` (default `var(--lr-color-surface-raised)`)
+- `--lr-comment-thread-avatar-color` (default `var(--lr-color-text)`)
+- `--lr-comment-thread-resolved-bg` (default `var(--lr-color-surface-raised)`)
+- `--lr-comment-thread-resolved-border-color` (default `var(--lr-color-border-subtle)`)
+- `--lr-comment-thread-resolved-color` (default `var(--lr-color-text)`)
+- `--lr-comment-thread-reaction-bg` (default `var(--lr-color-surface-raised)`)
+- `--lr-comment-thread-reaction-color` (default `var(--lr-color-text)`)
+- `--lr-comment-thread-reaction-border-color` (default `var(--lr-color-border)`)
+- `--lr-comment-thread-reaction-hover-bg`
+- `--lr-comment-thread-reaction-active-bg`
+- `--lr-comment-thread-reaction-reacted-bg` (default `var(--lr-color-brand-quiet)`)
+- `--lr-comment-thread-reaction-reacted-color` (default `var(--lr-color-brand)`)
+- `--lr-comment-thread-reaction-reacted-border-color` (default `var(--lr-color-brand)`)
+- `--lr-comment-thread-input-bg` (default `var(--lr-color-surface)`)
+- `--lr-comment-thread-input-color` (default `var(--lr-color-text)`)
+- `--lr-comment-thread-input-border-color` (default `var(--lr-color-border)`)
+- `--lr-comment-thread-input-hover-border-color` (default `var(--lr-color-brand)`)
+- `--lr-comment-thread-submit-bg` (default `var(--lr-color-brand)`)
+- `--lr-comment-thread-submit-color` (default `var(--lr-color-on-brand)`)
+- `--lr-comment-thread-submit-border-color` (default `var(--lr-color-border)`)
+- `--lr-comment-thread-submit-hover-bg`
+- `--lr-comment-thread-submit-active-bg`
+
+The cancel-reply icon button reads `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
+`--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`,
+`--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
+`--lr-icon-button-active-color`, and `--lr-icon-button-radius`.
+
+**Optional peer deps:** none.
+
+**TypeScript contracts:**
+
+`LyraCommentReaction {
+  readonly emoji: string;
+  readonly label?: string;
+  readonly count: number;
+  readonly reacted?: boolean;
+}`
+
+`LyraComment {
+  readonly id: string;
+  readonly parentId?: string | null;
+  readonly author: string;
+  readonly authorBadge?: string;
+  readonly avatarSrc?: string;
+  readonly avatarInitials?: string;
+  readonly timestamp?: LyraTimestamp;
+  readonly body: string;
+  readonly edited?: boolean;
+  readonly reactions?: readonly LyraCommentReaction[];
+  readonly editable?: boolean;
+  readonly deletable?: boolean;
+}`
+
+`LyraCommentSubmitDetail {
+  readonly body: string;
+  readonly parentId: string | null;
+}`
+
+`LyraCommentEditDetail {
+  readonly commentId: string;
+  readonly body: string;
+}`
+
+`LyraCommentDeleteDetail {
+  readonly commentId: string;
+}`
+
+`LyraCommentReactDetail {
+  readonly commentId: string;
+  readonly emoji: string;
+  readonly reacted: boolean;
+}`
+
+`LyraThreadResolveDetail {
+  readonly resolved: boolean;
+}`
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-comment-thread.js';
+
+  const thread = document.querySelector('lr-comment-thread');
+  thread.comments = [
+    {
+      id: 'c1',
+      author: 'Ada Lovelace',
+      timestamp: '2026-04-12T10:15:00Z',
+      body: 'Should we guard the cache eviction path?',
+      editable: true,
+      reactions: [{ emoji: '👍', label: 'Thumbs up', count: 2, reacted: true }],
+    },
+    {
+      id: 'c2',
+      parentId: 'c1',
+      author: 'Grace Hopper',
+      body: 'Added a monotonic generation guard.',
+    },
+  ];
+  thread.addEventListener('lr-comment-submit', (e) => {
+    console.log(e.detail.parentId, e.detail.body);
+  });
+</script>
+
+<lr-comment-thread allow-resolve>
+  <code slot="anchor">src/cache/store.ts:142</code>
+</lr-comment-thread>
+```
+
 # Agent tooling, tool calls & evaluation (`components/agent-tools/`)
 
 ## `lr-tool-call-chip`
@@ -72352,13 +72809,15 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   `withEdgeLabels`/`edgeLabelMinZoom`'s own mechanism — not a Lit re-render); `'none'` never renders
   them. Left unset (the default), each renderer keeps its own exact pre-existing behavior —
   `'always'` for `renderer="svg"`, `'zoom'` for `renderer="canvas"` — so this is purely additive
-- `layout: 'force' | 'layered' = 'force'` — `'force'` runs the `d3-force` simulation described
+- `layout: 'force' | 'layered' | 'preset' = 'force'` — `'force'` runs the `d3-force` simulation described
   throughout this section, unchanged. `'layered'` swaps in a deterministic Sugiyama-lite layered
   layout instead (longest-path layering, barycenter crossing reduction, cycle-safe — back edges are
   reversed only for layering, never mutating caller data): after the layout module loads, positions
   are computed synchronously with no settle animation, sized from each node's own radius and spaced by `edgeDistance` (the
-  layer gap) and a fixed 12px in-layer gap. Node drag is disabled in this mode (dragging would fight
-  a computed layout) and `chargeStrength` becomes a documented no-op; pan/zoom, keyboard roving,
+  layer gap) and a fixed 12px in-layer gap. `'preset'` places nodes directly at their caller-supplied
+  `x`/`y` coordinates without importing `d3-force` or `d3-drag` (loading only `d3-zoom` and `d3-selection`
+  via `loadD3Preset()`), enabling instant 2D rendering of pre-computed large graphs. Node drag is disabled in `'layered'` and `'preset'` modes (dragging would fight
+  a computed or caller-owned layout) and `chargeStrength` becomes a documented no-op; pan/zoom, keyboard roving,
   `focusNode()`/`fit()`, hulls, edge labels, and `hiddenTypes` filtering all work identically to
   force mode. Switching `layout` at runtime repositions every node without a tween. The layering
   algorithm itself lives in the standalone, dependency-free `layeredLayout()` export
@@ -72475,7 +72934,8 @@ adopted stylesheets, and media-query theme transitions); a host does not need to
 to make new token values visible.
 
 **Optional peer deps:** `d3-force`, `d3-drag`, `d3-zoom`, `d3-selection` (all four required
-together; lazy-`import()`ed once per page, and a failed load is retried by the next graph). Each loaded
+together for `layout="force"`; `layout="preset"` loads only `d3-zoom` and `d3-selection` via
+`loadD3Preset(): Promise<D3PresetModules | null>` / `loadD3PresetModules(importZoom?: () => Promise<unknown>, importSelection?: () => Promise<unknown>): Promise<D3PresetModules | null>` and checks force capability with `hasD3Force(modules: D3AnyModules | undefined): modules is D3Modules`; lazy-`import()`ed once per page, and a failed load is retried by the next graph). Each loaded
 module is validated for the named callable capabilities the graph uses; a missing package or malformed
 module fails closed through the localized `part="error"` alert. Install with
 `pnpm add d3-force d3-drag d3-zoom d3-selection`.
@@ -76411,6 +76871,8 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3ForceManyBody<Node extends D3SimulationNodeDatum> {
     strength(value: number | ((node: Node) => number)): this;
+    theta?(value: number): this;
+    distanceMax?(value: number): this;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Modules {
@@ -76428,14 +76890,17 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Selection<ElementType extends Element, Datum> {
     call(behavior: unknown): this;
+    on?(type: string, listener: null): this;
     node?(): ElementType | null;
     datum?(): Datum;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Simulation<Node extends D3SimulationNodeDatum, Link extends D3SimulationLinkDatum<Node>> {
     force(name: string, force: D3ForceLink<Node, Link> | D3ForceManyBody<Node> | D3ForceCollide<Node> | D3ForceCenter): this;
-    on(type: 'tick', listener: () => void): this;
+    on(type: 'tick', listener: (() => void) | null): this;
     alphaTarget(value: number): this;
+    alphaDecay?(value: number): this;
+    velocityDecay?(value: number): this;
     restart(): this;
     stop(): this;
     alpha(): number;
@@ -76535,6 +77000,8 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph.class.js`.
   `LyraGraphNode {
     readonly id: string;
+    readonly x?: number;
+    readonly y?: number;
     readonly position?: LyraGraphPosition;
     readonly label?: string;
     readonly accessibleLabel?: string;

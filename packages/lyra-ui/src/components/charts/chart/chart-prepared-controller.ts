@@ -31,6 +31,8 @@ export interface ChartPreparedHost {
   preparedDataInput(): LyraChartPreparedData | null;
   canonicalHiddenDatasets(): readonly number[] | undefined;
   importSpatialTools(): Promise<typeof import('./chart-spatial-data.js')>;
+  ensureSpatialPlot(): Promise<ChartSpatialPlot>;
+  syncSpatialPlot(): ChartSpatialPlot | undefined;
   canvasElement(): HTMLCanvasElement | undefined;
   requestBaseUpdate(name?: PropertyKey, oldValue?: unknown): void;
   announcePreparedUnavailable(): void;
@@ -51,7 +53,7 @@ export class ChartPreparedController {
     private readonly element: LyraElement,
     private readonly host: ChartPreparedHost,
     private readonly model: ChartModel,
-    private readonly spatialPlot: ChartSpatialPlot,
+    private readonly spatialPlot: () => ChartSpatialPlot | undefined,
     private readonly surface: ChartSurface,
     private readonly announcements: AnnouncementSinkController,
   ) {
@@ -135,7 +137,8 @@ export class ChartPreparedController {
     this.spatialImport = undefined;
     model.pending = false;
     model.spatialActive = false;
-    this.spatialPlot.spatialKeyboardFocused = false;
+    const activeSpatialPlot = this.spatialPlot();
+    if (activeSpatialPlot) activeSpatialPlot.spatialKeyboardFocused = false;
     model.preparedActive = input !== null;
     try {
       if (input !== null) {
@@ -146,7 +149,7 @@ export class ChartPreparedController {
           if ((type !== 'scatter' && type !== 'bubble') || host.scaleType !== 'linear') {
             throw new TypeError('Incompatible spatial chart');
           }
-          if (!spatialTools) {
+          if (!spatialTools || !host.syncSpatialPlot()) {
             if (host.isConnected) this.#loadSpatialTools(generation);
             return;
           }
@@ -195,7 +198,10 @@ export class ChartPreparedController {
 
   #loadSpatialTools(generation: object): void {
     this.model.pending = true;
-    this.spatialImport = this.host.importSpatialTools().then(module => {
+    this.spatialImport = Promise.all([
+      this.host.importSpatialTools(),
+      this.host.ensureSpatialPlot(),
+    ]).then(([module]) => {
       spatialTools = module;
       if (generation !== this.model.preparedGeneration) return;
       this.model.dirty = true;
@@ -251,14 +257,16 @@ export class ChartPreparedController {
     await host.rendererReady;
     await host.updateComplete;
     if (!current()) return false;
-    const index = this.spatialPlot.spatialKeyboardItems().findIndex(item => 'id' in item && item.id === id);
+    const spatialPlot = this.spatialPlot();
+    if (!spatialPlot) return false;
+    const index = spatialPlot.spatialKeyboardItems().findIndex(item => 'id' in item && item.id === id);
     const canvas = host.canvasElement();
     if (index < 0 || !canvas) return false;
-    this.spatialPlot.spatialKeyboardIndex = index;
+    spatialPlot.spatialKeyboardIndex = index;
     canvas.focus();
-    this.spatialPlot.showSpatialKeyboardCue();
+    spatialPlot.showSpatialKeyboardCue();
     return current() && !model.spatial.error && !model.spatial.loading && host.canvasElement() === canvas &&
-      this.spatialPlot.spatialKeyboardItems().some(item => 'id' in item && item.id === id) &&
+      spatialPlot.spatialKeyboardItems().some(item => 'id' in item && item.id === id) &&
       host.renderRoot.querySelector(':focus') === canvas;
   }
 }

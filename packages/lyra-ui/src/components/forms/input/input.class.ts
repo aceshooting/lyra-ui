@@ -8,8 +8,7 @@ import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { DocumentPointerListener } from '../../../internal/document-pointer.js';
+import type { StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
 import {
@@ -32,6 +31,25 @@ export type { LyraInputFormatValue, LyraInputParseValue } from './input-mask.js'
 export type LyraInputKeypadCommit = 'immediate' | 'staged';
 
 const KEYPAD_COMMIT = literalSetConverter<LyraInputKeypadCommit>(['immediate', 'staged'], 'immediate');
+
+type StagedKeypadModule = typeof import('./input-staged-keypad-runtime.js');
+let stagedKeypadModule: StagedKeypadModule | undefined;
+let stagedKeypadLoad: Promise<StagedKeypadModule | undefined> | undefined;
+
+function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
+  if (stagedKeypadModule) return Promise.resolve(stagedKeypadModule);
+  stagedKeypadLoad ??= import('./input-staged-keypad-runtime.js').then(
+    (mod) => {
+      stagedKeypadModule = mod;
+      return mod;
+    },
+    () => {
+      stagedKeypadLoad = undefined;
+      return undefined;
+    },
+  );
+  return stagedKeypadLoad;
+}
 
 /**
  * `<lr-input>` — a single-line plain-text input primitive, the `lr-*` equivalent of a plain
@@ -168,10 +186,9 @@ export class LyraInput extends LyraInputShared {
 
   private stagedKeypadDraft?: { text: string; caret: number };
   private stagedApplying = false;
-  private readonly stagedAnnouncements = new AnnouncementSinkController(this);
-  private readonly stagedPointer = new DocumentPointerListener(this, (event) => {
-    if (!event.composedPath().includes(this)) this.cancelStagedKeypad(false);
-  });
+  private stagedRuntime?: StagedKeypadRuntime;
+  private stagedRuntimeLoad?: Promise<void>;
+  private pendingStagedAnnouncement?: string;
   private readonly onStagedKeydown = (event: KeyboardEvent): void => {
     if (!this.stagedKeypadDraft || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
     event.preventDefault();
@@ -285,22 +302,75 @@ export class LyraInput extends LyraInputShared {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.stagedAnnouncements.setExclusiveChannel(this.isStagedTextKeypad ? 'polite' : undefined);
+    if (this.isStagedTextKeypad) {
+      this.ensureStagedRuntime();
+      this.stagedRuntime?.setExclusiveChannel(true);
+    } else {
+      this.stagedRuntime?.setExclusiveChannel(false);
+    }
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    if (stagedKeypadModule) return super.getUpdateComplete();
+    return super.getUpdateComplete().then(async (result) => {
+      if (this.stagedRuntimeLoad) {
+        await this.stagedRuntimeLoad;
+        if (this.isUpdatePending) return super.getUpdateComplete();
+      }
+      return result;
+    });
+  }
+
+  private ensureStagedRuntime(): void {
+    if (this.stagedRuntime) return;
+    if (stagedKeypadModule) {
+      this.installStagedRuntime(stagedKeypadModule);
+      return;
+    }
+    if (this.stagedRuntimeLoad) return;
+    this.stagedRuntimeLoad = loadStagedKeypadModule().then((mod) => {
+      this.stagedRuntimeLoad = undefined;
+      if (!mod || !this.isConnected || this.stagedRuntime) return;
+      if (!this.isStagedTextKeypad && !this.stagedKeypadDraft && this.pendingStagedAnnouncement === undefined) return;
+      this.installStagedRuntime(mod);
+    });
+  }
+
+  private installStagedRuntime(mod: StagedKeypadModule): void {
+    const runtime = mod.createStagedKeypadRuntime(this, () => this.cancelStagedKeypad(false));
+    this.stagedRuntime = runtime;
+    runtime.setExclusiveChannel(this.isStagedTextKeypad);
+    if (this.stagedKeypadDraft) runtime.armDismiss();
+    if (this.pendingStagedAnnouncement !== undefined) {
+      const pending = this.pendingStagedAnnouncement;
+      this.pendingStagedAnnouncement = undefined;
+      runtime.announcePolite(pending);
+    }
+  }
+
+  private announceStagedPolite(message: string): void {
+    if (this.stagedRuntime) {
+      this.stagedRuntime.announcePolite(message);
+    } else {
+      this.pendingStagedAnnouncement = message;
+      this.ensureStagedRuntime();
+    }
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.addEventListener('keydown', this.onStagedKeydown);
+    if (this.stagedKeypadDraft) this.addEventListener('keydown', this.onStagedKeydown);
   }
 
   override adoptedCallback(): void {
     this.clearStagedKeypad();
-    this.stagedAnnouncements.adopted();
+    this.stagedRuntime?.adopted();
     super.adoptedCallback();
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener('keydown', this.onStagedKeydown);
+    this.pendingStagedAnnouncement = undefined;
     this.clearStagedKeypad();
     super.disconnectedCallback();
   }
@@ -357,13 +427,16 @@ export class LyraInput extends LyraInputShared {
 
   private armStagedDismiss(): void {
     if (!this.isConnected) return;
-    this.stagedPointer.bind();
+    this.addEventListener('keydown', this.onStagedKeydown);
+    this.ensureStagedRuntime();
+    this.stagedRuntime?.armDismiss();
   }
 
   private clearStagedKeypad(scheduleUpdate = true): void {
     const hadDraft = this.stagedKeypadDraft !== undefined;
     this.stagedKeypadDraft = undefined;
-    this.stagedPointer.unbind();
+    this.removeEventListener('keydown', this.onStagedKeydown);
+    this.stagedRuntime?.disarmDismiss();
     if (hadDraft && scheduleUpdate) this.requestUpdate();
   }
 
@@ -371,7 +444,7 @@ export class LyraInput extends LyraInputShared {
     if (!this.stagedKeypadDraft) return;
     const retainsFocus = restoreFocus ? captureFocusContinuity(this) : undefined;
     this.clearStagedKeypad();
-    this.stagedAnnouncements.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
+    this.announceStagedPolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
     if (retainsFocus?.() && !isLiveDisabled(this)) this.input?.focus();
   }
 
@@ -433,7 +506,7 @@ export class LyraInput extends LyraInputShared {
       this.stagedKeypadDraft = { text: nextText, caret: nextCaret };
       this.armStagedDismiss();
       this.requestUpdate();
-      this.stagedAnnouncements.announcePolite(nextText || this.localize('timeInputEmptySegment'));
+      this.announceStagedPolite(nextText || this.localize('timeInputEmptySegment'));
       return;
     }
     const text = input.value;

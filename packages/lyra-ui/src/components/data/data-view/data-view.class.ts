@@ -1,4 +1,3 @@
-import { workbookWriter, writeWorkbook } from './data-view-workbook.js';
 import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -646,6 +645,8 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'data';
     try {
       if (format === 'xlsx') {
+        const { workbookWriter, writeWorkbook } = await import('./data-view-workbook.js');
+        if (!current()) return;
         const writer = await workbookWriter.get();
         if (!current()) return;
         if (!writer) throw new Error('The XLSX writer is unavailable.');

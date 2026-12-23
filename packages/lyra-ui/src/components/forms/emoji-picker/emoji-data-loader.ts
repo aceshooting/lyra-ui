@@ -2,6 +2,32 @@ import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 import { classifyOptionalPeerImportError, type OptionalPeerFailure } from '../../../internal/optional-peer-failure.js';
 import type { EmojiPickerGroup, EmojiPickerItem } from './emoji-types.js';
 
+/**
+ * Imports a JSON emoji dataset with `{ with: { type: 'json' } }` first (required by Node's native
+ * ESM loader and standards-compliant JSON module serving), falling back to a dynamic import
+ * without the JSON import attribute when a dev server transforms `.json` into a JavaScript module
+ * (`Content-Type: text/javascript`), which Chromium rejects under `{ with: { type: 'json' } }`.
+ *
+ * @internal Exposed for unit tests exercising the fallback seam directly.
+ */
+export async function importJsonWithJsFallback(
+  importJson: () => Promise<unknown>,
+  importModule: () => Promise<unknown>,
+): Promise<unknown> {
+  try {
+    return await importJson();
+  } catch (error) {
+    // Only retry without the JSON import attribute when the peer resolved but failed loading
+    // (for example a MIME/TypeError rejection). A missing peer cannot succeed on retry.
+    if (classifyOptionalPeerImportError(error) === 'missing') throw error;
+    try {
+      return await importModule();
+    } catch {
+      throw error;
+    }
+  }
+}
+
 // The locale directories `emoji-picker-element-data` actually ships -- verified against the
 // installed `emoji-picker-element-data@1.8.0` package tree: only the directories that hold an
 // `emojibase/data.json` (zh-hant, for example, ships CLDR data only). Not every BCP-47 tag has its own directory (e.g. no `fr-CA`), hence the
@@ -9,17 +35,35 @@ import type { EmojiPickerGroup, EmojiPickerItem } from './emoji-types.js';
 // consumer bundlers can resolve and split each locale's dataset; a template-literal specifier is
 // not statically analyzable and fails to resolve in bundled builds.
 const LOCALE_DATA_IMPORTERS: Readonly<Record<string, () => Promise<unknown>>> = Object.freeze({
-  'en': () => import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } }),
-  'en-gb': () => import('emoji-picker-element-data/en-gb/emojibase/data.json', { with: { type: 'json' } }),
-  'fr': () => import('emoji-picker-element-data/fr/emojibase/data.json', { with: { type: 'json' } }),
-  'ja': () => import('emoji-picker-element-data/ja/emojibase/data.json', { with: { type: 'json' } }),
-  'ru': () => import('emoji-picker-element-data/ru/emojibase/data.json', { with: { type: 'json' } }),
-  'sv': () => import('emoji-picker-element-data/sv/emojibase/data.json', { with: { type: 'json' } }),
-  'zh': () => import('emoji-picker-element-data/zh/emojibase/data.json', { with: { type: 'json' } }),
+  'en': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/en/emojibase/data.json', {}),
+  ),
+  'en-gb': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/en-gb/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/en-gb/emojibase/data.json', {}),
+  ),
+  'fr': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/fr/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/fr/emojibase/data.json', {}),
+  ),
+  'ja': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/ja/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/ja/emojibase/data.json', {}),
+  ),
+  'ru': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/ru/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/ru/emojibase/data.json', {}),
+  ),
+  'sv': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/sv/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/sv/emojibase/data.json', {}),
+  ),
+  'zh': () => importJsonWithJsFallback(
+    () => import('emoji-picker-element-data/zh/emojibase/data.json', { with: { type: 'json' } }),
+    () => import('emoji-picker-element-data/zh/emojibase/data.json', {}),
+  ),
 });
-
-const importEnglishData = (): Promise<unknown> =>
-  import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } });
 
 /** Admission ceilings `<lr-emoji-picker>` applies to any group list, built-in or caller-supplied. */
 export const EMOJI_PICKER_MAX_GROUPS = 64;
@@ -83,7 +127,7 @@ const FAILED_WARNING =
 export async function loadEmojiDataOutcome(
   locale = 'en',
   importData: (resolvedLocale: string) => Promise<unknown> = (resolvedLocale) =>
-    (LOCALE_DATA_IMPORTERS[resolvedLocale] ?? importEnglishData)(),
+    (LOCALE_DATA_IMPORTERS[resolvedLocale] ?? LOCALE_DATA_IMPORTERS['en']!)(),
 ): Promise<EmojiPickerGroup[] | EmojiDataLoadFailure> {
   let raw: unknown;
   try {

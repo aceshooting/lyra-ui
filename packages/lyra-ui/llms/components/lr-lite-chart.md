@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 46 parts, 56 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 48 parts, 56 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -747,7 +747,7 @@ points — single-series legacy/category input or any prepared ordered series), 
 (the generated semantic category×series table for multi-series legacy/category input), and
 `data-truncation` (the visible/announced sampling notice), `limit` (the input-admission notice),
 `reset-zoom-button` (restores the full x range while zoomed), `zoom-selection` (the decorative band
-over a zoom selection in progress), and `zoom-range` (the sentence stating the zoomed window).
+over a zoom selection in progress), `zoom-range` (the sentence stating the zoomed window), `plot-canvas` (lazy dense Canvas 2D surface when active), and `canvas-crosshair` (hover indicator over `plot-canvas`).
 
 **Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
 uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and
@@ -942,3 +942,8 @@ chart.preparedData = await prepareLyraSeriesData([{
 Set `--lr-lite-chart-point-radius` and `--lr-lite-chart-point-active-radius`
 to CSS lengths to style resting and hovered, focused or selected line points.
 Their transparent pointer targets retain their own radius.
+
+### High-density Canvas 2D fast path
+
+- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
+- `canvasThreshold: number = 2500` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.

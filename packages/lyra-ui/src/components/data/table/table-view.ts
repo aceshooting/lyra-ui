@@ -5,11 +5,13 @@ import { createInputMemo } from '../../../internal/input-memo.js';
 import type { LitElement, PropertyValues } from 'lit';
 import { finiteRatio } from '../../../internal/numbers.js';
 import {
-  encodeKey, isImmutableSearchRow, createFilterStringifier, type TableRowEntry, type TableSortDirection,
+  encodeKey, isImmutableSearchRow, createFilterStringifier, createRowFilterMatcher,
+  type TableRowEntry, type TableSortDirection,
   type TableGroupFooter, type TableColumn, type TableSortMode
 } from './table-support.js';
 
 const NUMERIC_COLLATOR_OPTIONS: Intl.CollatorOptions = Object.freeze({ numeric: true });
+const immutableRowSearchCache = new WeakMap<object, { readonly locale: string; readonly text: string }>();
 
 /** Rendered columns shared by the table's interaction and layout controllers. */
 export interface TableSurface<T> extends LitElement {
@@ -96,16 +98,29 @@ export class TableView<T> {
     entries: TableRowEntry<T>[], filter: ViewInputs<T>['filter'], text: string, locale: string
   ): TableRowEntry<T>[] => {
     if (text === '') return entries;
+    if (filter) return entries.filter((entry) => Reflect.apply(filter, this.host, [entry.row, text]));
     const stringify = createFilterStringifier();
     const normalized = prepareNeedle(text, locale);
+    const matchMutable = createRowFilterMatcher(normalized, locale, stringify);
     return entries.filter((entry) => {
-      if (filter) return Reflect.apply(filter, this.host, [entry.row, text]);
+      const row = entry.row;
       let haystack = entry.search?.locale === locale ? entry.search.text : undefined;
-      if (haystack === undefined) {
-        haystack = foldSearchText(stringify(entry.row), locale);
-        if (isImmutableSearchRow(entry.row)) entry.search = { locale, text: haystack };
+      if (haystack === undefined && typeof row === 'object' && row !== null) {
+        const cached = immutableRowSearchCache.get(row);
+        if (cached?.locale === locale) {
+          haystack = cached.text;
+          entry.search = cached;
+        }
       }
-      return haystack.includes(normalized);
+      if (haystack !== undefined) return haystack.includes(normalized);
+      if (isImmutableSearchRow(row)) {
+        haystack = foldSearchText(stringify(row), locale);
+        const record = { locale, text: haystack };
+        entry.search = record;
+        if (typeof row === 'object' && row !== null) immutableRowSearchCache.set(row, record);
+        return haystack.includes(normalized);
+      }
+      return matchMutable(row);
     });
   });
 

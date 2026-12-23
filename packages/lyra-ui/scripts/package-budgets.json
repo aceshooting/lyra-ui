@@ -9,7 +9,7 @@
   "unpackedBudgetPolicy": {
     "strategy": "measured-required-artifact-exception",
     "exceptionReason": "required-public-artifacts-exceed-25-percent-target",
-    "reviewedMeasurementBytes": 30851175,
+    "reviewedMeasurementBytes": 31381289,
     "headroomBytes": 36000,
     "targetAt25PercentBytes": 28882563
   },
@@ -21,14 +21,14 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 308,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 921,
+    "measuredEntrypointRemainder": 974,
     "nextComponentArtifactHeadroom": 7,
-    "entrypointHeadroom": 928
+    "entrypointHeadroom": 981
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 30887175,
-    "fileCount": 3736
+    "unpackedBytes": 31417289,
+    "fileCount": 3789
   },
   "companions": {
     "@aceshooting/lyra-flags": {
@@ -41,11 +41,11 @@
     },
     "@aceshooting/lyra-3d": {
       "maximum": {
-        "packedBytes": 332096,
-        "unpackedBytes": 1406976,
-        "fileCount": 271
+        "packedBytes": 357312,
+        "unpackedBytes": 1508928,
+        "fileCount": 283
       },
-      "$comment": "The lazy engines and declarations measured 303,165 packed and 1,312,556 unpacked bytes in 263 files. Byte limits round up to 64-byte boundaries."
+      "$comment": "The lazy engines, declarations, and raw WebGL2 graph engine (graph-gl2) measured 357,290 packed and 1,508,905 unpacked bytes in 283 files. Byte limits round up to 64-byte boundaries."
     },
     "@aceshooting/lyra-docs": {
       "maximum": {
@@ -74,10 +74,10 @@
     "@aceshooting/lyra-ide": {
       "maximum": {
         "packedBytes": 2140160,
-        "unpackedBytes": 11387840,
+        "unpackedBytes": 11437120,
         "fileCount": 10
       },
-      "$comment": "The editor data archive measured 2,099,310 packed and 11,237,927 unpacked bytes in 8 files. Keep the existing allowance for generated metadata."
+      "$comment": "The editor data archive for 352 components measured 2,073,452 packed and 11,437,074 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary."
     },
     "@aceshooting/lyra-cdn": {
       "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes. The theme fix for components that move into a new parent brings it to 2,862 files at 18,115,424 packed and 62,816,596 unpacked bytes. Two-line gauge labels, ISO dates in exports and cheaper panning bring it to 2,862 files at 18,122,012 packed and 62,826,882 unpacked bytes. The Lyra Gen live data fixes it bundles bring it to 2,862 files at 18,122,414 packed and 62,828,132 unpacked bytes.",
@@ -89,18 +89,18 @@
       }
     },
     "@aceshooting/lyra-gen": {
-      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files; the 2.4.0 changelog brings it to 631,420 packed and 2,515,691 unpacked bytes. Live prop defaults, the rendered-node and live-value modules and the streaming fixes bring it to 636,515 packed and 2,530,515 unpacked bytes in 291 files. The 2.4.2 release notes and version strings bring it to 637,310 packed and 2,532,700 unpacked bytes in 291 files. Shared data queries, catalog migration, the chord and sankey checks and formatted exports bring it to 642,992 packed and 2,550,216 unpacked bytes in 297 files. Warnings for lists that cannot be shown, totals over longer live lists and a steady ready state bring it to 644,906 packed and 2,555,935 unpacked bytes in 297 files. Slider value display/placement, heatmap accessibleName.fromAncestor, and dryRunDashboard/lr-gen-view settlement and error recovery fixes bring the archive to 666,297 packed and 2,650,354 unpacked bytes in 311 files.",
+      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files; the 2.4.0 changelog brings it to 631,420 packed and 2,515,691 unpacked bytes. Live prop defaults, the rendered-node and live-value modules and the streaming fixes bring it to 636,515 packed and 2,530,515 unpacked bytes in 291 files. The 2.4.2 release notes and version strings bring it to 637,310 packed and 2,532,700 unpacked bytes in 291 files. Shared data queries, catalog migration, the chord and sankey checks and formatted exports bring it to 642,992 packed and 2,550,216 unpacked bytes in 297 files. Warnings for lists that cannot be shown, totals over longer live lists and a steady ready state bring it to 644,906 packed and 2,555,935 unpacked bytes in 297 files. Slider value display/placement, heatmap accessibleName.fromAncestor, and dryRunDashboard/lr-gen-view settlement and error recovery fixes bring the archive to 666,297 packed and 2,650,354 unpacked bytes in 311 files. Equal-height kpi-row stat card stretch alignment brings the archive to 666,333 packed and 2,650,622 unpacked bytes in 311 files.",
       "maximum": {
-        "packedBytes": 666304,
-        "unpackedBytes": 2650368,
+        "packedBytes": 666368,
+        "unpackedBytes": 2650624,
         "fileCount": 311
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files. The toolbar icon and usage line fixes bring it to 202,389 packed and 710,461 unpacked bytes in 167 files. The 0.2.0 release notes and version strings bring it to 204,639 packed and 716,840 unpacked bytes in 167 files. Provider call ids, kept cut replies, the cost of failed turns and loading on demand bring the archive to 206,964 packed and 724,304 unpacked bytes in 169 files. The time limit for conversation stores brings the archive to 208,284 packed and 728,174 unpacked bytes in 169 files. Lazy LiveCatalogSource support and bounded host hook / connector timeouts with safe async error handling bring the archive to 221,898 packed and 783,748 unpacked bytes in 173 files.",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files. The toolbar icon and usage line fixes bring it to 202,389 packed and 710,461 unpacked bytes in 167 files. The 0.2.0 release notes and version strings bring it to 204,639 packed and 716,840 unpacked bytes in 167 files. Provider call ids, kept cut replies, the cost of failed turns and loading on demand bring the archive to 206,964 packed and 724,304 unpacked bytes in 169 files. The time limit for conversation stores brings the archive to 208,284 packed and 728,174 unpacked bytes in 169 files. Lazy LiveCatalogSource support and bounded host hook / connector timeouts with safe async error handling bring the archive to 221,898 packed and 783,748 unpacked bytes in 173 files. Fixing the scripted conversation lr-gen-ready race on cold dynamic import brings the archive to 222,394 packed and 785,725 unpacked bytes in 173 files.",
       "maximum": {
-        "packedBytes": 221952,
-        "unpackedBytes": 783808,
+        "packedBytes": 222400,
+        "unpackedBytes": 785728,
         "fileCount": 173
       }
     }

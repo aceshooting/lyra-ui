@@ -1,5 +1,12 @@
 import { expect } from '@open-wc/testing';
-import { formatISO, monthMatrix, resolveFirstDayOfWeek } from './calendar-core.js';
+import {
+  formatISO,
+  localeWeekend,
+  monthMatrix,
+  monthTitle,
+  resolveFirstDayOfWeek,
+  weekdayLabels,
+} from './calendar-core.js';
 
 describe('calendar-core', () => {
   it('constructs each monthMatrix cell independently so a midnight DST jump does not drift later cells', () => {
@@ -64,6 +71,64 @@ describe('calendar-core', () => {
       expect(constructions).to.equal(3);
     } finally {
       Object.defineProperty(Intl, 'Locale', descriptor);
+    }
+  });
+
+  it('memoizes weekdayLabels and monthTitle per locale without re-formatting, and returns fresh mutable arrays', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Intl, 'DateTimeFormat')!;
+    const originalDtf = Intl.DateTimeFormat;
+    let formatCalls = 0;
+    const proxy = new Proxy(originalDtf, {
+      construct(target, args, newTarget) {
+        const instance = Reflect.construct(target, args, newTarget) as Intl.DateTimeFormat;
+        const boundFormat = instance.format.bind(instance);
+        Object.defineProperty(instance, 'format', {
+          configurable: true,
+          value: (date?: Date | number) => {
+            formatCalls += 1;
+            return boundFormat(date);
+          },
+        });
+        return instance;
+      },
+    });
+    Object.defineProperty(Intl, 'DateTimeFormat', { ...descriptor, value: proxy });
+    try {
+      const sunStart = weekdayLabels(0, 'short', 'en-US-x-memo');
+      expect(sunStart).to.have.length(7);
+      const afterFirstWeekdays = formatCalls;
+      expect(afterFirstWeekdays).to.equal(7);
+
+      // Different start day reuses the cached Sunday-to-Saturday tuple without re-formatting.
+      const monStart = weekdayLabels(1, 'short', 'en-US-x-memo');
+      expect(monStart).to.deep.equal([...sunStart.slice(1), sunStart[0]]);
+      expect(formatCalls).to.equal(afterFirstWeekdays);
+
+      // Mutating the returned array must not poison the cache.
+      monStart[0] = 'MUTATED';
+      expect(weekdayLabels(1, 'short', 'en-US-x-memo')[0]).to.equal(sunStart[1]);
+
+      const title1 = monthTitle(2026, 3, 'en-US-x-memo');
+      const afterFirstTitle = formatCalls;
+      expect(afterFirstTitle).to.equal(afterFirstWeekdays + 1);
+      expect(monthTitle(2026, 3, 'en-US-x-memo')).to.equal(title1);
+      expect(formatCalls).to.equal(afterFirstTitle);
+
+      // Normalized weekend cache hits across casing/whitespace.
+      expect([...localeWeekend(' EN-us ')]).to.deep.equal([...localeWeekend('en-US')]);
+
+      // Default locale + non-finite firstDayOfWeek paths and bounded cache evictions work cleanly.
+      expect(weekdayLabels(Number.NaN, 'short')).to.have.length(7);
+      expect(monthTitle(2026, 3)).to.be.a('string').and.not.be.empty;
+      for (let i = 0; i < 66; i += 1) {
+        expect(weekdayLabels(0, 'short', `en-US-x-w${i}`)).to.have.length(7);
+        expect(localeWeekend(`en-US-x-k${i}`).length).to.be.greaterThan(0);
+      }
+      for (let m = 0; m < 130; m += 1) {
+        expect(monthTitle(2000 + Math.floor(m / 12), m % 12, 'en-US-x-evict')).to.be.a('string').and.not.be.empty;
+      }
+    } finally {
+      Object.defineProperty(Intl, 'DateTimeFormat', descriptor);
     }
   });
 });

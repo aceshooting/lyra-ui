@@ -39,14 +39,14 @@ function ownedScrollers(target: Element): OwnedScrollers {
   let node: Node | null = target.parentNode;
   while (node && node.nodeType === 1 && (!horizontal || !vertical)) {
     const element = node as HTMLElement;
-    // The element's own window: a row inside an iframe or another realm resolves its styles there.
-    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-    if (!style) break;
-    if (!horizontal && scrolls(style.overflowX) && element.scrollWidth > element.clientWidth) {
-      horizontal = element;
-    }
-    if (!vertical && scrolls(style.overflowY) && element.scrollHeight > element.clientHeight) {
-      vertical = element;
+    const overflowsX = !horizontal && element.scrollWidth > element.clientWidth;
+    const overflowsY = !vertical && element.scrollHeight > element.clientHeight;
+    if (overflowsX || overflowsY) {
+      // The element's own window: a row inside an iframe or another realm resolves its styles there.
+      const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+      if (!style) break;
+      if (overflowsX && scrolls(style.overflowX)) horizontal = element;
+      if (overflowsY && scrolls(style.overflowY)) vertical = element;
     }
     node = element.parentNode;
   }
@@ -68,13 +68,21 @@ function axisOffset(start: number, size: number, view: number, current: number, 
  * Geometry is measured in visual pixels and divided by each scrollport's own scale, so an ancestor
  * transform or zoom does not skew the offset. With no owned scrollport (an uncapped viewer), it
  * falls back to a `nearest` `scrollIntoView`, which leaves an already visible target in place.
+ * When `knownScroller` is supplied and contains `target`, it is inspected directly, avoiding the
+ * `getComputedStyle()` ancestor walk.
  */
 export function revealInOwnScroller(
   target: Element,
   align: RevealAlignment = 'nearest',
   behavior: ScrollBehavior = 'auto',
+  knownScroller?: HTMLElement | null,
 ): void {
-  const { horizontal, vertical } = ownedScrollers(target);
+  const { horizontal, vertical } = knownScroller && knownScroller.contains(target)
+    ? {
+        horizontal: knownScroller.scrollWidth > knownScroller.clientWidth ? knownScroller : null,
+        vertical: knownScroller.scrollHeight > knownScroller.clientHeight ? knownScroller : null,
+      }
+    : ownedScrollers(target);
   if (!horizontal && !vertical) {
     target.scrollIntoView?.({ behavior, block: 'nearest', inline: 'nearest' });
     return;

@@ -76,8 +76,12 @@ function readString(record: Record<string, unknown>, key: string): string | unde
 }
 
 function nonBlank(value: string | undefined): value is string {
-  return value !== undefined && value.trim() !== '';
+  if (value === undefined || value.length === 0) return false;
+  const first = value.charCodeAt(0);
+  return first > 32 && first !== 160 ? true : value.trim() !== '';
 }
+
+const modelColumnCounts = new WeakMap<KanbanModel, Map<string, number>>();
 
 /** A finite whole number at or above zero, otherwise no limit. */
 export function columnLimit(value: unknown): number | null {
@@ -129,34 +133,70 @@ export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknow
   }, (lane) => lane.id);
   const hasLanes = laneList.length > 0;
   const laneModels: readonly KanbanLaneModel[] = hasLanes ? laneList : [{ id: null, label: '' }];
-  const columnIds = new Set(columnList.map((column) => column.id));
-  const laneIds = new Set(laneList.map((lane) => lane.id));
   const cells = new Map<string, LyraKanbanCard[]>();
+  const counts = new Map<string, number>();
+  // Nested lookup avoids per-card string concatenation (`cellKey`) across thousands of cards.
+  const cellByCol = new Map<string, LyraKanbanCard[]>();
+  const cellByColLane = hasLanes ? new Map<string, Map<string, LyraKanbanCard[]>>() : undefined;
   for (const column of columnList) {
-    for (const lane of laneModels) cells.set(cellKey(column.id, lane.id), []);
+    counts.set(column.id, 0);
+    if (cellByColLane) {
+      const byLane = new Map<string, LyraKanbanCard[]>();
+      cellByColLane.set(column.id, byLane);
+      for (const lane of laneList) {
+        const list: LyraKanbanCard[] = [];
+        cells.set(cellKey(column.id, lane.id), list);
+        byLane.set(lane.id, list);
+      }
+    } else {
+      const list: LyraKanbanCard[] = [];
+      cells.set(cellKey(column.id, null), list);
+      cellByCol.set(column.id, list);
+    }
   }
   const placements = new Map<string, LyraKanbanPlacement & { card: LyraKanbanCard }>();
-  for (const entry of isRuntimeArray(cards) ? (cards as readonly unknown[]) : []) {
-    if (!isRecord(entry)) continue;
-    const id = readString(entry, 'id');
-    const column = readString(entry, 'column');
-    if (!nonBlank(id) || placements.has(id) || column === undefined || !columnIds.has(column)) continue;
-    let lane: string | null = null;
-    if (hasLanes) {
-      const laneId = readString(entry, 'lane');
-      if (laneId === undefined || !laneIds.has(laneId)) continue;
-      lane = laneId;
+  if (isRuntimeArray(cards) && columnList.length > 0) {
+    const source = cards as readonly unknown[];
+    for (let index = 0; index < source.length; index += 1) {
+      const entry = source[index];
+      if (typeof entry !== 'object' || entry === null) continue;
+      const record = entry as Record<string, unknown>;
+      let id: unknown;
+      let column: unknown;
+      let laneRaw: unknown;
+      try {
+        id = record['id'];
+        column = record['column'];
+        if (hasLanes) laneRaw = record['lane'];
+      } catch {
+        continue;
+      }
+      if (typeof id !== 'string' || !nonBlank(id) || placements.has(id) || typeof column !== 'string') continue;
+      let lane: string | null = null;
+      let cell: LyraKanbanCard[] | undefined;
+      if (cellByColLane) {
+        if (typeof laneRaw !== 'string') continue;
+        cell = cellByColLane.get(column)?.get(laneRaw);
+        lane = laneRaw;
+      } else {
+        cell = cellByCol.get(column);
+      }
+      if (!cell) continue;
+      const card = entry as LyraKanbanCard;
+      placements.set(id, { card, column, lane, index: cell.length });
+      cell.push(card);
+      counts.set(column, (counts.get(column) ?? 0) + 1);
     }
-    const card = entry as unknown as LyraKanbanCard;
-    const cell = cells.get(cellKey(column, lane))!;
-    placements.set(id, { card, column, lane, index: cell.length });
-    cell.push(card);
   }
-  return { columns: columnList, lanes: laneModels, hasLanes, cells, placements };
+  const model: KanbanModel = { columns: columnList, lanes: laneModels, hasLanes, cells, placements };
+  modelColumnCounts.set(model, counts);
+  return model;
 }
 
 /** Number of placed cards in `column` across every lane. */
 export function columnCount(model: KanbanModel, column: string): number {
+  const cached = modelColumnCounts.get(model);
+  if (cached) return cached.get(column) ?? 0;
   let count = 0;
   for (const lane of model.lanes) count += model.cells.get(cellKey(column, lane.id))?.length ?? 0;
   return count;

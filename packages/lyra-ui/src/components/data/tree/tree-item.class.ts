@@ -31,9 +31,12 @@ import {
   applyTreeItemOwnerContext,
   childTreeItemOwnerContext,
   fromInteractiveDescendant,
+  TREE_ITEM_OWN_UPDATE_COMPLETE,
+  treeItemBulkMotion,
   treeItemDataExpansion,
-  treeItemMotionPreference,
   treeItemOwnerContext,
+  type TreeItemBulkMotion,
+  type TreeBulkMotionStyle,
   type TreeItemOwnerContext,
 } from './tree-owner-controller.js';
 import { TREE_MAX_RENDER_DEPTH, type LyraTreeNodeData } from './tree-types.js';
@@ -457,10 +460,26 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    * parent's shadow root, or under its own parent element.
    */
   childItems(): LyraTreeItem[] {
+    const itemTag = tag('tree-item');
     if (this.item) {
-      return [...(this.shadowRoot?.querySelectorAll(tag('tree-item')) ?? [])] as LyraTreeItem[];
+      const base = this.shadowRoot?.firstElementChild;
+      let container = base && base.childElementCount > 1 ? base.children[1]?.firstElementChild ?? null : null;
+      if (!container || container.getAttribute('part') !== 'children') {
+        if (!this.expanded && !this._collapsing && base?.childElementCount === 1) return [];
+        container = this.shadowRoot?.querySelector('[part="children"]') ?? null;
+      }
+      if (!container) return [];
+      const result: LyraTreeItem[] = [];
+      for (let child = container.firstElementChild; child; child = child.nextElementSibling) {
+        if (child.localName === itemTag) result.push(child as LyraTreeItem);
+      }
+      return result;
     }
-    return [...this.children].filter((child) => this.isChildItem(child)) as LyraTreeItem[];
+    const result: LyraTreeItem[] = [];
+    for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
+      if (child.localName === itemTag) result.push(child as LyraTreeItem);
+    }
+    return result;
   }
 
   /** Gets this node's direct child items, optionally excluding disabled children. */
@@ -764,10 +783,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   private commitExpanded(expanded: boolean): void {
     if (this.expanded === expanded) return;
+    const bulkMotion = treeItemBulkMotion(this);
     const commit = ++this.commitGeneration;
     const generation = ++this.lifecycleGeneration;
     this.cancelLifecycleTimer();
-    this._collapsing = !expanded;
+    this._collapsing = !expanded && !bulkMotion?.reduced;
     // Not through the public setter, which would end the lifecycle this toggle is starting.
     this.setExpanded(expanded);
     this.rememberExpansion(expanded);
@@ -776,7 +796,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     // it has ended the motion, so no after-event follows (the lifecycle generation moved on).
     if (commit !== this.commitGeneration) return;
     this.emit('lr-node-toggle', { nodeId: this.nodeId, expanded: this.expanded });
-    if (generation === this.lifecycleGeneration && this.expanded === expanded) this.scheduleAfterEvent(expanded, generation);
+    if (generation === this.lifecycleGeneration && this.expanded === expanded) {
+      this.scheduleAfterEvent(expanded, generation, bulkMotion);
+    }
   }
 
   private beginLazyLoad(): void {
@@ -804,55 +826,41 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (emitChange) this.emit('lr-lazy-change', { item: this, loading: false });
   }
 
-  private scheduleAfterEvent(expanded: boolean, generation: number): void {
+  private scheduleAfterEvent(
+    expanded: boolean,
+    generation: number,
+    bulkMotion?: TreeItemBulkMotion,
+  ): void {
     const owner = this.ownerDocument.defaultView;
     if (!owner) return;
-    const reducedMotion = treeItemMotionPreference(this);
-    void this.updateComplete.then(() => {
-      if (
-        generation !== this.lifecycleGeneration ||
-        !this.isConnected ||
-        this.expanded !== expanded ||
-        this.ownerDocument.defaultView !== owner
-      ) {
+    const isCurrent = (): boolean =>
+      generation === this.lifecycleGeneration &&
+      this.isConnected &&
+      this.expanded === expanded &&
+      this.ownerDocument.defaultView === owner;
+    const finish = (): void => {
+      this.cancelLifecycleTimer();
+      if (!isCurrent()) return;
+      if (!expanded && this._collapsing) {
+        this._collapsing = false;
+        void this.updateComplete.then(() => {
+          if (
+            generation === this.lifecycleGeneration &&
+            this.isConnected &&
+            !this.expanded &&
+            !this._collapsing &&
+            this.ownerDocument.defaultView === owner
+          ) {
+            this.emit('lr-after-collapse', { item: this });
+          }
+        });
         return;
       }
-      const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
-      const finish = (): void => {
-        this.cancelLifecycleTimer();
-        if (
-          generation !== this.lifecycleGeneration ||
-          !this.isConnected ||
-          this.expanded !== expanded ||
-          this.ownerDocument.defaultView !== owner
-        ) {
-          return;
-        }
-        if (!expanded && this._collapsing) {
-          this._collapsing = false;
-          void this.updateComplete.then(() => {
-            if (
-              generation === this.lifecycleGeneration &&
-              this.isConnected &&
-              !this.expanded &&
-              !this._collapsing &&
-              this.ownerDocument.defaultView === owner
-            ) {
-              this.emit('lr-after-collapse', { item: this });
-            }
-          });
-          return;
-        }
-        this.emit('lr-after-expand', { item: this });
-      };
-
-      if (!animationNode || (reducedMotion ?? prefersReducedMotion(this))) {
-        finish();
-        return;
-      }
-      const motionStyle = owner.getComputedStyle(animationNode);
-      const duration = this.motionDuration(expanded, motionStyle);
-      if (duration === 0 || motionStyle.animationName === 'none') {
+      this.emit(expanded ? 'lr-after-expand' : 'lr-after-collapse', { item: this });
+    };
+    const applyMotion = (animationNode: HTMLElement | null, style: TreeBulkMotionStyle | null): void => {
+      if (!isCurrent()) return;
+      if (!animationNode || !style || style.duration === 0 || style.animationName === 'none') {
         finish();
         return;
       }
@@ -862,7 +870,54 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       };
       animationNode.addEventListener('animationend', listener);
       this.lifecycleAnimation = { node: animationNode, listener };
-      this.lifecycleTimer.schedule(duration, finish);
+      this.lifecycleTimer.schedule(style.duration, finish);
+    };
+
+    if (bulkMotion?.batch) {
+      if (bulkMotion.reduced) {
+        bulkMotion.batch.pending.push({ read: () => null, apply: finish });
+        return;
+      }
+      const shadowNestedDataItem = Boolean(
+        this.item &&
+        !this.hasAttribute('style') &&
+        !this.hasAttribute('data-lr-motion') &&
+        this.getRootNode() !== this.ownerDocument,
+      );
+      bulkMotion.batch.pending.push({
+        cacheKey: shadowNestedDataItem ? (expanded ? '1' : '0') : undefined,
+        read: () => {
+          if (!isCurrent()) return null;
+          const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
+          if (!animationNode) return null;
+          const motionStyle = owner.getComputedStyle(animationNode);
+          return {
+            duration: this.motionDuration(expanded, motionStyle),
+            animationName: motionStyle.animationName,
+          };
+        },
+        apply: (style) => {
+          if (!isCurrent()) return;
+          const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
+          applyMotion(animationNode, style);
+        },
+      });
+      return;
+    }
+
+    const reducedMotion = bulkMotion?.reduced;
+    void this.updateComplete.then(() => {
+      if (!isCurrent()) return;
+      const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
+      if (!animationNode || (reducedMotion ?? prefersReducedMotion(this))) {
+        finish();
+        return;
+      }
+      const motionStyle = owner.getComputedStyle(animationNode);
+      applyMotion(animationNode, {
+        duration: this.motionDuration(expanded, motionStyle),
+        animationName: motionStyle.animationName,
+      });
     });
   }
 
@@ -912,6 +967,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     const row = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
     if (row) row.click();
     else this.select();
+  }
+
+  /** @internal Awaits this item's own render without waiting for newly mounted descendants. */
+  [TREE_ITEM_OWN_UPDATE_COMPLETE](): Promise<boolean> {
+    return super.getUpdateComplete();
   }
 
   /** See `cascadeUpdateComplete` and the matching override on `<lr-tree>`. */

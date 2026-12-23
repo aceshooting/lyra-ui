@@ -219,15 +219,89 @@ export function fromInteractiveDescendant(
   return nestedInteractiveTarget(event, isBoundary) !== null;
 }
 
-const bulkMotionPreferences = new WeakMap<HTMLElement, boolean>();
+/** Awaits only this item's own Lit render without cascading through newly mounted children. @internal */
+export const TREE_ITEM_OWN_UPDATE_COMPLETE = Symbol('lr-tree-item-own-update-complete');
+
+/** Computed animation properties sampled during a batched bulk motion read phase. @internal */
+export interface TreeBulkMotionStyle {
+  readonly duration: number;
+  readonly animationName: string;
+}
+
+/** Deferred motion completion task queued during a bulk tree expand/collapse. @internal */
+interface TreeBulkMotionEntry {
+  readonly cacheKey?: string;
+  readonly read: () => TreeBulkMotionStyle | null;
+  readonly apply: (style: TreeBulkMotionStyle | null) => void;
+}
+
+/** Coordinates non-interleaved style reads and writes across one bulk expandAll/collapseAll pass. @internal */
+export interface TreeBulkMotionBatch {
+  readonly tree: HTMLElement;
+  readonly systemReduced: boolean;
+  readonly inheritedMotion: string;
+  readonly reduced: boolean;
+  readonly pending: TreeBulkMotionEntry[];
+}
+
+/** Per-item motion state active synchronously during a bulk toggle. @internal */
+export interface TreeItemBulkMotion {
+  readonly reduced: boolean;
+  readonly batch?: TreeBulkMotionBatch;
+}
+
+const bulkMotionState = new WeakMap<HTMLElement, TreeItemBulkMotion>();
+
+/** Creates a bulk motion batch with the tree's inherited motion preference hoisted once. @internal */
+export function createTreeBulkMotionBatch(
+  tree: HTMLElement,
+  systemReduced: boolean,
+  inheritedMotion: string,
+): TreeBulkMotionBatch {
+  return {
+    tree,
+    systemReduced,
+    inheritedMotion,
+    reduced: systemReduced || inheritedMotion === 'reduce',
+    pending: [],
+  };
+}
+
+/** Runs all queued bulk motion style reads before any write/callback so the browser performs at most
+ *  one style recalculation across the entire batch. @internal */
+export function flushTreeBulkMotionBatch(batch: TreeBulkMotionBatch): void {
+  const entries = batch.pending.splice(0);
+  if (entries.length === 0) return;
+  const styles = new Array<TreeBulkMotionStyle | null>(entries.length);
+  const cache = new Map<string, TreeBulkMotionStyle>();
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index]!;
+    const key = entry.cacheKey;
+    if (key !== undefined && cache.has(key)) {
+      styles[index] = cache.get(key)!;
+      continue;
+    }
+    const result = entry.read();
+    styles[index] = result;
+    if (key !== undefined && result !== null) cache.set(key, result);
+  }
+  for (let index = 0; index < entries.length; index++) {
+    entries[index]!.apply(styles[index] ?? null);
+  }
+}
 
 /** Supplies the batch's realm preference while retaining each item's local override. @internal */
-export function withTreeItemMotionPreference(owner: HTMLElement, reduced: boolean, expand: () => void): void {
-  bulkMotionPreferences.set(owner, reduced);
-  try { expand(); } finally { bulkMotionPreferences.delete(owner); }
+export function withTreeItemMotionPreference(
+  owner: HTMLElement,
+  reduced: boolean,
+  expand: () => void,
+  batch?: TreeBulkMotionBatch,
+): void {
+  bulkMotionState.set(owner, { reduced, batch });
+  try { expand(); } finally { bulkMotionState.delete(owner); }
 }
 
 /** @internal */
-export function treeItemMotionPreference(owner: HTMLElement): boolean | undefined {
-  return bulkMotionPreferences.get(owner);
+export function treeItemBulkMotion(owner: HTMLElement): TreeItemBulkMotion | undefined {
+  return bulkMotionState.get(owner);
 }

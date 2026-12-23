@@ -128,7 +128,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Дію дозволено.',
   confirmDeniedAnnounce: 'Дію відхилено.',
   deny: 'Відхилити',
-  edit: 'Редагувати',
   approve: 'Схвалити',
   invalidJson: 'Некоректний JSON.',
   fieldMustBeString: 'Має бути рядком.',

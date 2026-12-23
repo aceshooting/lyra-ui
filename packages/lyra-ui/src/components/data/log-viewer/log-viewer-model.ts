@@ -1,0 +1,787 @@
+import type { LyraCopyErrorReason } from '../../../internal/clipboard.js';
+import { getCollectionDateTime } from '../../../internal/collection-snapshot.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  isPlainDataRecord,
+  readOwnDataValue,
+} from '../../../internal/data-descriptors.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+
+export const LOG_LEVELS = Object.freeze([
+  'trace',
+  'debug',
+  'info',
+  'warn',
+  'error',
+  'fatal',
+] as const);
+
+export type LyraLogLevel = (typeof LOG_LEVELS)[number];
+
+export interface LyraLogEntry {
+  readonly id?: string;
+  readonly timestamp?: string | number | Date;
+  readonly level?: LyraLogLevel;
+  readonly source?: string;
+  readonly message: string;
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
+
+export interface LyraLogSelectDetail {
+  readonly entry: LyraLogEntry;
+  readonly index: number;
+  readonly expanded: boolean;
+}
+
+export interface LyraLogFollowChangeDetail {
+  readonly following: boolean;
+}
+
+export interface LyraLogFilterChangeDetail {
+  readonly levels: readonly LyraLogLevel[];
+  readonly search: string;
+  readonly regex: boolean;
+  readonly regexError: boolean;
+  readonly matchCount: number;
+  readonly filteredCount: number;
+}
+
+export interface LyraLogCopyDetail {
+  readonly ok: boolean;
+  readonly entry: LyraLogEntry;
+  readonly text: string;
+  readonly reason?: LyraCopyErrorReason;
+}
+
+export interface LyraLogExportDetail {
+  readonly format: 'jsonl';
+  readonly count: number;
+  readonly content: string;
+}
+
+export interface LyraLogViewerEventMap {
+  'lr-log-select': CustomEvent<LyraLogSelectDetail>;
+  'lr-follow-change': CustomEvent<LyraLogFollowChangeDetail>;
+  'lr-filter-change': CustomEvent<LyraLogFilterChangeDetail>;
+  'lr-log-copy': CustomEvent<LyraLogCopyDetail>;
+  'lr-log-export': CustomEvent<LyraLogExportDetail>;
+}
+
+export interface NormalizedLogRecord {
+  readonly key: string;
+  readonly sequence: number;
+  readonly entry: LyraLogEntry;
+  readonly level: LyraLogLevel;
+  readonly timestampMs: number | undefined;
+  readonly rawTimestamp: string | undefined;
+  readonly source: string | undefined;
+  readonly message: string;
+  readonly fields: Readonly<Record<string, unknown>> | undefined;
+  readonly hasFields: boolean;
+}
+
+export interface CompiledLogMatcher {
+  readonly query: string;
+  readonly regex: boolean;
+  readonly regexError: boolean;
+  readonly pattern: RegExp | null;
+  readonly literalLower: string;
+  readonly active: boolean;
+}
+
+export interface TextMatchRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+type LogFieldValueKind =
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'null'
+  | 'undefined'
+  | 'date'
+  | 'object'
+  | 'array'
+  | 'circular'
+  | 'truncated';
+
+interface LogFieldRow {
+  readonly key: string;
+  readonly path: string;
+  readonly depth: number;
+  readonly valueText: string;
+  readonly valueKind: LogFieldValueKind;
+}
+
+export interface ExtractedFieldTree {
+  readonly rows: readonly LogFieldRow[];
+  readonly truncated: boolean;
+}
+
+export const DEFAULT_MAX_ENTRIES = 10_000;
+export const MAX_RETAINED_ENTRIES = 10_000;
+export const SNAPSHOT_NODE_CEILING = MAX_RETAINED_ENTRIES * 16;
+export const SNAPSHOT_DEPTH_LIMIT = 16;
+const MAX_REGEX_PATTERN_LENGTH = 256;
+export const MAX_MATCHES_PER_LINE = 64;
+const MAX_SEARCH_LINE_LENGTH = 4_096;
+const MAX_FIELD_DEPTH = 6;
+export const MAX_FIELD_ROWS = 200;
+const MAX_STRING_FIELD_LENGTH = 2_000;
+const MAX_QUANTIFIER_BOUND = 100;
+const MAX_UNBOUNDED_QUANTIFIERS = 3;
+const MAX_JSON_DEPTH = 12;
+
+const LOG_LEVEL_SET: ReadonlySet<string> = new Set(LOG_LEVELS);
+
+const LOG_VIEWER_DEFAULT_STRINGS = Object.freeze({
+  logViewerLabel: 'Log viewer',
+  logViewerToolbar: 'Log viewer controls',
+  logViewerEntries: 'Log entries',
+  logViewerSearchPlaceholder: 'Filter logs…',
+  logViewerRegex: 'Regular expression',
+  logViewerRegexInvalid: 'Invalid or unsafe regular expression; matching literal text instead.',
+  logViewerLevelFilters: 'Filter by log level',
+  logViewerLevelTrace: 'Trace',
+  logViewerLevelDebug: 'Debug',
+  logViewerLevelInfo: 'Info',
+  logViewerLevelWarn: 'Warn',
+  logViewerLevelError: 'Error',
+  logViewerLevelFatal: 'Fatal',
+  logViewerWrap: 'Wrap lines',
+  logViewerFollow: 'Follow',
+  logViewerFollowPaused: 'Live tail paused.',
+  logViewerFollowResumed: 'Following latest logs.',
+  logViewerExport: 'Export JSONL',
+  logViewerEmpty: 'No log entries',
+  logViewerNoMatches: 'No matching log entries',
+  logViewerPreviousMatch: 'Previous match',
+  logViewerNextMatch: 'Next match',
+  logViewerCopyEntry: 'Copy log entry',
+  logViewerFieldKey: 'Field',
+  logViewerFieldValue: 'Value',
+  logViewerFieldsTruncated: 'Additional nested fields were omitted.',
+  logViewerCircular: 'Circular reference',
+  logViewerLimit: 'Showing the newest {shown} of {total} log entries.',
+  logViewerEntryDetails: 'Entry details',
+  logViewerDetailExpanded: 'Details expanded',
+  logViewerDetailCollapsed: 'Details collapsed',
+} as const);
+
+export type LogViewerStringKey = keyof typeof LOG_VIEWER_DEFAULT_STRINGS;
+
+export const LEVEL_STRING_KEY: Readonly<Record<LyraLogLevel, LogViewerStringKey>> = Object.freeze({
+  trace: 'logViewerLevelTrace',
+  debug: 'logViewerLevelDebug',
+  info: 'logViewerLevelInfo',
+  warn: 'logViewerLevelWarn',
+  error: 'logViewerLevelError',
+  fatal: 'logViewerLevelFatal',
+});
+
+/** Resolves a component-specific string, preferring `.strings` overrides before English defaults. */
+export function resolveLogViewerText(
+  strings: LyraLocaleStrings | undefined,
+  key: LogViewerStringKey,
+  values?: Readonly<Record<string, string | number>>,
+): string {
+  const override = strings ? readOwnDataValue(strings, key) : undefined;
+  const template = typeof override === 'string' ? override : LOG_VIEWER_DEFAULT_STRINGS[key];
+  if (!values) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match,
+  );
+}
+
+/** Creates a zero-initialized count map across all six log severity levels. */
+export function createLevelCounts(): Record<LyraLogLevel, number> {
+  return { trace: 0, debug: 0, info: 0, warn: 0, error: 0, fatal: 0 };
+}
+
+/** Normalizes caller-supplied level filters into a canonical deduplicated readonly list. */
+export function normalizeLogLevels(raw: unknown): readonly LyraLogLevel[] {
+  if (!isRuntimeArray(raw)) return Object.freeze([]);
+  const seen = new Set<LyraLogLevel>();
+  for (let index = 0; index < raw.length; index += 1) {
+    const value: unknown = raw[index];
+    if (typeof value === 'string' && LOG_LEVEL_SET.has(value)) {
+      seen.add(value as LyraLogLevel);
+    }
+  }
+  const ordered = LOG_LEVELS.filter((level) => seen.has(level));
+  return Object.freeze(ordered);
+}
+
+function hasOwnEnumerableDataProperty(record: object): boolean {
+  for (const key of Object.keys(record)) {
+    const desc = getOwnDataDescriptor(record, key);
+    if (desc !== MISSING_OWN_DATA_DESCRIPTOR && desc !== UNSAFE_OWN_DATA_DESCRIPTOR && desc.enumerable) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const MAX_DATE_EPOCH_MS = 8.64e15;
+
+function isValidEpochMs(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) <= MAX_DATE_EPOCH_MS;
+}
+
+/** Normalizes one already-snapshotted log entry candidate into a frozen internal record. */
+export function normalizeLogEntry(raw: unknown, sequence: number): NormalizedLogRecord | null {
+  if (!isPlainDataRecord(raw)) return null;
+  const rawMessage = readOwnDataValue(raw, 'message');
+  if (typeof rawMessage !== 'string') return null;
+
+  const rawId = readOwnDataValue(raw, 'id');
+  const id = typeof rawId === 'string' && rawId.trim().length > 0 ? rawId : undefined;
+
+  const rawLevel = readOwnDataValue(raw, 'level');
+  const level: LyraLogLevel =
+    typeof rawLevel === 'string' && LOG_LEVEL_SET.has(rawLevel) ? (rawLevel as LyraLogLevel) : 'info';
+
+  const rawSource = readOwnDataValue(raw, 'source');
+  const source = typeof rawSource === 'string' && rawSource.length > 0 ? rawSource : undefined;
+
+  const rawTs = readOwnDataValue(raw, 'timestamp');
+  let timestampMs: number | undefined;
+  let rawTimestamp: string | undefined;
+  let timestampValue: string | number | Date | undefined;
+  if (typeof rawTs === 'number' && isValidEpochMs(rawTs)) {
+    timestampMs = rawTs;
+    timestampValue = rawTs;
+  } else if (typeof rawTs === 'string' && rawTs.trim().length > 0) {
+    rawTimestamp = rawTs;
+    timestampValue = rawTs;
+    const parsed = Date.parse(rawTs);
+    if (isValidEpochMs(parsed)) timestampMs = parsed;
+  } else if (rawTs !== null && typeof rawTs === 'object') {
+    const time = getCollectionDateTime(rawTs);
+    if (time !== undefined && isValidEpochMs(time)) {
+      timestampMs = time;
+      timestampValue = rawTs as Date;
+    }
+  }
+
+  const rawFields = readOwnDataValue(raw, 'fields');
+  const fields =
+    rawFields !== null && typeof rawFields === 'object' && isPlainDataRecord(rawFields)
+      ? (rawFields as Readonly<Record<string, unknown>>)
+      : undefined;
+  const hasFields = fields !== undefined && hasOwnEnumerableDataProperty(fields);
+
+  const entryObj: Record<string, unknown> = { level, message: rawMessage };
+  if (id !== undefined) entryObj['id'] = id;
+  if (timestampValue !== undefined) entryObj['timestamp'] = timestampValue;
+  if (source !== undefined) entryObj['source'] = source;
+  if (fields !== undefined) entryObj['fields'] = fields;
+  const entry = Object.freeze(entryObj) as unknown as LyraLogEntry;
+
+  return Object.freeze({
+    key: `log-${sequence}`,
+    sequence,
+    entry,
+    level,
+    timestampMs,
+    rawTimestamp,
+    source,
+    message: rawMessage,
+    fields,
+    hasFields,
+  });
+}
+
+interface GroupFrame {
+  hasQuantifier: boolean;
+  hasAlternation: boolean;
+  hasNestedGroup: boolean;
+}
+
+interface QuantifierToken {
+  readonly endIndex: number;
+  readonly repeats: boolean;
+  readonly unbounded: boolean;
+  readonly huge: boolean;
+}
+
+function readQuantifier(pattern: string, index: number): QuantifierToken | null {
+  const ch = pattern[index];
+  if (ch === '*' || ch === '+') {
+    const lazy = pattern[index + 1] === '?';
+    return {
+      endIndex: index + (lazy ? 1 : 0),
+      repeats: true,
+      unbounded: true,
+      huge: false,
+    };
+  }
+  if (ch === '?') {
+    const lazy = pattern[index + 1] === '?';
+    return {
+      endIndex: index + (lazy ? 1 : 0),
+      repeats: false,
+      unbounded: false,
+      huge: false,
+    };
+  }
+  if (ch === '{') {
+    const close = pattern.indexOf('}', index + 1);
+    if (close > index + 1) {
+      const body = pattern.slice(index + 1, close);
+      const match = /^(\d+)(?:,(\d*))?$/.exec(body);
+      if (match) {
+        const min = Number(match[1]);
+        const hasComma = match[2] !== undefined;
+        const max = hasComma ? (match[2] === '' ? Number.POSITIVE_INFINITY : Number(match[2])) : min;
+        const lazy = pattern[close + 1] === '?';
+        return {
+          endIndex: close + (lazy ? 1 : 0),
+          repeats: max > 1,
+          unbounded: !Number.isFinite(max),
+          huge: min > MAX_QUANTIFIER_BOUND || (Number.isFinite(max) && max > MAX_QUANTIFIER_BOUND),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Linear-time static validator rejecting regex patterns with catastrophic backtracking (ReDoS)
+ * structures, lookarounds, backreferences, excessive quantifier bounds, or overlong patterns.
+ */
+export function isSafeRegexPattern(pattern: string): boolean {
+  if (pattern.length === 0 || pattern.length > MAX_REGEX_PATTERN_LENGTH) return false;
+  const stack: GroupFrame[] = [];
+  let inCharClass = false;
+  let lastAtomWasGroup = false;
+  let lastClosedGroup: GroupFrame | null = null;
+  let lastAtomWasUnbounded = false;
+  let unboundedCount = 0;
+
+  for (let index = 0; index < pattern.length; index += 1) {
+    const ch = pattern[index]!;
+    if (ch === '\\') {
+      const next = pattern[index + 1];
+      if (next === undefined) return false;
+      if (!inCharClass && ((next >= '1' && next <= '9') || next === 'k')) return false;
+      index += 1;
+      lastAtomWasGroup = false;
+      lastClosedGroup = null;
+      lastAtomWasUnbounded = false;
+      continue;
+    }
+    if (inCharClass) {
+      if (ch === ']') {
+        inCharClass = false;
+        lastAtomWasGroup = false;
+        lastClosedGroup = null;
+      }
+      continue;
+    }
+    if (ch === '[') {
+      inCharClass = true;
+      lastAtomWasGroup = false;
+      lastClosedGroup = null;
+      lastAtomWasUnbounded = false;
+      continue;
+    }
+    if (ch === '(') {
+      if (pattern[index + 1] === '?') {
+        const marker = pattern[index + 2];
+        if (marker === '=' || marker === '!' || marker === '<') {
+          const fourth = pattern[index + 3];
+          if (marker !== '<' || fourth === '=' || fourth === '!') return false;
+        }
+      }
+      if (stack.length > 0) stack[stack.length - 1]!.hasNestedGroup = true;
+      stack.push({ hasQuantifier: false, hasAlternation: false, hasNestedGroup: false });
+      lastAtomWasGroup = false;
+      lastClosedGroup = null;
+      lastAtomWasUnbounded = false;
+      continue;
+    }
+    if (ch === ')') {
+      const closed = stack.pop();
+      if (!closed) return false;
+      if (stack.length > 0) {
+        const parent = stack[stack.length - 1]!;
+        if (closed.hasQuantifier) parent.hasQuantifier = true;
+        if (closed.hasAlternation) parent.hasAlternation = true;
+      }
+      lastAtomWasGroup = true;
+      lastClosedGroup = closed;
+      lastAtomWasUnbounded = false;
+      continue;
+    }
+    if (ch === '|') {
+      if (stack.length > 0) stack[stack.length - 1]!.hasAlternation = true;
+      lastAtomWasGroup = false;
+      lastClosedGroup = null;
+      lastAtomWasUnbounded = false;
+      continue;
+    }
+
+    const quant = readQuantifier(pattern, index);
+    if (quant) {
+      if (quant.huge) return false;
+      if (quant.unbounded) {
+        unboundedCount += 1;
+        if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return false;
+        if (lastAtomWasUnbounded) return false;
+      }
+      if (
+        lastAtomWasGroup &&
+        lastClosedGroup &&
+        quant.repeats &&
+        (lastClosedGroup.hasQuantifier || lastClosedGroup.hasAlternation || lastClosedGroup.hasNestedGroup)
+      ) {
+        return false;
+      }
+      if (stack.length > 0 && (quant.repeats || quant.unbounded)) {
+        stack[stack.length - 1]!.hasQuantifier = true;
+      }
+      index = quant.endIndex;
+      lastAtomWasGroup = false;
+      lastClosedGroup = null;
+      lastAtomWasUnbounded = quant.unbounded;
+      continue;
+    }
+
+    lastAtomWasGroup = false;
+    lastClosedGroup = null;
+    if (ch !== '.' && ch !== '^' && ch !== '$') {
+      lastAtomWasUnbounded = false;
+    }
+  }
+
+  return !inCharClass && stack.length === 0;
+}
+
+/** Compiles a search query into a literal or safe regex matcher, failing closed on bad/unsafe regex. */
+export function compileLogMatcher(search: string, useRegex: boolean): CompiledLogMatcher {
+  if (!search) {
+    return Object.freeze({
+      query: '',
+      regex: useRegex,
+      regexError: false,
+      pattern: null,
+      literalLower: '',
+      active: false,
+    });
+  }
+  const literalLower = search.toLowerCase();
+  if (!useRegex) {
+    return Object.freeze({
+      query: search,
+      regex: false,
+      regexError: false,
+      pattern: null,
+      literalLower,
+      active: true,
+    });
+  }
+  if (!isSafeRegexPattern(search)) {
+    return Object.freeze({
+      query: search,
+      regex: true,
+      regexError: true,
+      pattern: null,
+      literalLower,
+      active: true,
+    });
+  }
+  try {
+    const pattern = new RegExp(search, 'gi');
+    return Object.freeze({
+      query: search,
+      regex: true,
+      regexError: false,
+      pattern,
+      literalLower,
+      active: true,
+    });
+  } catch {
+    return Object.freeze({
+      query: search,
+      regex: true,
+      regexError: true,
+      pattern: null,
+      literalLower,
+      active: true,
+    });
+  }
+}
+
+/** Finds non-overlapping highlight ranges for `matcher` inside `text`, bounded against large lines. */
+export function findTextMatches(text: string, matcher: CompiledLogMatcher): readonly TextMatchRange[] {
+  if (!matcher.active || !text) return [];
+  const bounded = text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
+  const ranges: TextMatchRange[] = [];
+
+  if (matcher.pattern) {
+    const regex = matcher.pattern;
+    regex.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(bounded)) !== null && ranges.length < MAX_MATCHES_PER_LINE) {
+      const length = match[0].length;
+      if (length === 0) {
+        regex.lastIndex += 1;
+        if (regex.lastIndex > bounded.length) break;
+        continue;
+      }
+      ranges.push({ start: match.index, end: match.index + length });
+    }
+    return ranges;
+  }
+
+  const needle = matcher.literalLower;
+  const haystack = bounded.toLowerCase();
+  let cursor = 0;
+  while (cursor < haystack.length && ranges.length < MAX_MATCHES_PER_LINE) {
+    const found = haystack.indexOf(needle, cursor);
+    if (found < 0) break;
+    ranges.push({ start: found, end: found + needle.length });
+    cursor = found + needle.length;
+  }
+  return ranges;
+}
+
+/** Whether `text` matches `matcher`. */
+export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boolean {
+  if (!matcher.active) return true;
+  if (!text) return false;
+  const bounded = text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
+  if (matcher.pattern) {
+    matcher.pattern.lastIndex = 0;
+    return matcher.pattern.test(bounded);
+  }
+  return bounded.toLowerCase().includes(matcher.literalLower);
+}
+
+/** Whether a normalized log record passes both level filtering and search query matching. */
+export function matchesLogRecord(
+  record: NormalizedLogRecord,
+  activeLevels: ReadonlySet<LyraLogLevel>,
+  matcher: CompiledLogMatcher,
+): boolean {
+  if (activeLevels.size > 0 && !activeLevels.has(record.level)) return false;
+  if (!matcher.active) return true;
+  return (
+    textMatchesQuery(record.message, matcher) ||
+    (record.source !== undefined && textMatchesQuery(record.source, matcher))
+  );
+}
+
+/** Formats a log entry's timestamp using the shared memoized Intl formatter cache. */
+export function formatLogTimestamp(record: NormalizedLogRecord, locale: string): string {
+  if (record.timestampMs !== undefined) {
+    const formatter = getDateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      fractionalSecondDigits: 3,
+      hour12: false,
+    });
+    return formatter.format(record.timestampMs);
+  }
+  return record.rawTimestamp ?? '';
+}
+
+function truncateString(text: string): string {
+  if (text.length <= MAX_STRING_FIELD_LENGTH) return text;
+  return `${text.slice(0, MAX_STRING_FIELD_LENGTH)}…`;
+}
+
+/** Extracts a flat, cycle-safe, depth-capped table of rows from an entry's `fields` object. */
+export function extractFieldRows(
+  fields: Readonly<Record<string, unknown>> | undefined,
+  circularLabel: string,
+): ExtractedFieldTree {
+  if (!fields) return { rows: [], truncated: false };
+  const rows: LogFieldRow[] = [];
+  let truncated = false;
+  const ancestors = new WeakSet<object>();
+
+  const walkRecord = (container: object, prefix: string, depth: number): void => {
+    if (truncated || ancestors.has(container)) return;
+    ancestors.add(container);
+
+    const isArray = Array.isArray(container);
+    const keys: readonly string[] = isArray
+      ? Array.from({ length: Math.min(container.length, MAX_FIELD_ROWS) }, (_, i) => String(i))
+      : Object.keys(container);
+
+    for (let index = 0; index < keys.length; index += 1) {
+      if (rows.length >= MAX_FIELD_ROWS) {
+        truncated = true;
+        break;
+      }
+      const key = keys[index]!;
+      const desc = getOwnDataDescriptor(container, key);
+      if (desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR || !desc.enumerable) {
+        continue;
+      }
+      const displayKey = isArray ? `[${key}]` : key;
+      const path = prefix ? `${prefix}.${displayKey}` : displayKey;
+      const value = desc.value;
+
+      if (value === null) {
+        rows.push({ key: displayKey, path, depth, valueText: 'null', valueKind: 'null' });
+      } else if (value === undefined) {
+        rows.push({ key: displayKey, path, depth, valueText: 'undefined', valueKind: 'undefined' });
+      } else if (typeof value === 'boolean') {
+        rows.push({ key: displayKey, path, depth, valueText: value ? 'true' : 'false', valueKind: 'boolean' });
+      } else if (typeof value === 'number') {
+        rows.push({ key: displayKey, path, depth, valueText: String(value), valueKind: 'number' });
+      } else if (typeof value === 'bigint') {
+        rows.push({ key: displayKey, path, depth, valueText: `${value}n`, valueKind: 'number' });
+      } else if (typeof value === 'string') {
+        rows.push({ key: displayKey, path, depth, valueText: truncateString(value), valueKind: 'string' });
+      } else if (typeof value === 'object') {
+        const dateTime = getCollectionDateTime(value);
+        if (dateTime !== undefined) {
+          const text = Number.isFinite(dateTime) ? new Date(dateTime).toISOString() : 'Invalid Date';
+          rows.push({ key: displayKey, path, depth, valueText: text, valueKind: 'date' });
+          continue;
+        }
+        if (ancestors.has(value)) {
+          rows.push({ key: displayKey, path, depth, valueText: circularLabel, valueKind: 'circular' });
+          continue;
+        }
+        const nestedIsArray = Array.isArray(value);
+        if (depth >= MAX_FIELD_DEPTH) {
+          rows.push({
+            key: displayKey,
+            path,
+            depth,
+            valueText: nestedIsArray ? '[…]' : '{…}',
+            valueKind: 'truncated',
+          });
+          truncated = true;
+          continue;
+        }
+        if (nestedIsArray) {
+          if (value.length === 0) {
+            rows.push({ key: displayKey, path, depth, valueText: '[]', valueKind: 'array' });
+          } else {
+            rows.push({ key: displayKey, path, depth, valueText: `[${value.length}]`, valueKind: 'array' });
+            walkRecord(value, path, depth + 1);
+          }
+        } else {
+          const childKeys = Object.keys(value);
+          if (childKeys.length === 0) {
+            rows.push({ key: displayKey, path, depth, valueText: '{}', valueKind: 'object' });
+          } else {
+            rows.push({ key: displayKey, path, depth, valueText: `{${childKeys.length}}`, valueKind: 'object' });
+            walkRecord(value, path, depth + 1);
+          }
+        }
+      }
+    }
+
+    ancestors.delete(container);
+  };
+
+  walkRecord(fields, '', 0);
+  return { rows, truncated };
+}
+
+function toJsonSafeValue(value: unknown, ancestors: WeakSet<object>, depth: number): unknown {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
+  if (typeof value === 'bigint') return value.toString();
+  if (value === undefined || typeof value !== 'object') return undefined;
+
+  const dateTime = getCollectionDateTime(value);
+  if (dateTime !== undefined) return Number.isFinite(dateTime) ? new Date(dateTime).toISOString() : null;
+  if (ancestors.has(value)) return '[Circular]';
+  if (depth >= MAX_JSON_DEPTH) return '[MaxDepth]';
+
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const length = Math.min(value.length, MAX_FIELD_ROWS);
+      const out: unknown[] = [];
+      for (let index = 0; index < length; index += 1) {
+        const desc = getOwnDataDescriptor(value, String(index));
+        const item =
+          desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR
+            ? null
+            : toJsonSafeValue(desc.value, ancestors, depth + 1);
+        out.push(item === undefined ? null : item);
+      }
+      return out;
+    }
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      const desc = getOwnDataDescriptor(value, key);
+      if (desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR || !desc.enumerable) {
+        continue;
+      }
+      const next = toJsonSafeValue(desc.value, ancestors, depth + 1);
+      if (next !== undefined) {
+        if (key === '__proto__' || key in Object.prototype) {
+          Object.defineProperty(out, key, { value: next, enumerable: true, writable: true, configurable: true });
+        } else {
+          out[key] = next;
+        }
+      }
+    }
+    return out;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+/** Serializes one normalized log record to a single-line JSON string (cycle- and depth-safe). */
+function serializeRecordToJson(record: NormalizedLogRecord): string {
+  const ancestors = new WeakSet<object>();
+  const payload: Record<string, unknown> = {};
+  if (record.entry.id !== undefined) payload['id'] = record.entry.id;
+  if (record.timestampMs !== undefined) {
+    payload['timestamp'] = new Date(record.timestampMs).toISOString();
+  } else if (record.rawTimestamp !== undefined) {
+    payload['timestamp'] = record.rawTimestamp;
+  }
+  payload['level'] = record.level;
+  if (record.source !== undefined) payload['source'] = record.source;
+  payload['message'] = record.message;
+  if (record.fields !== undefined) {
+    payload['fields'] = toJsonSafeValue(record.fields, ancestors, 0);
+  }
+  return JSON.stringify(payload);
+}
+
+/** Serializes filtered log records into newline-delimited JSON (JSONL). */
+export function exportRecordsToJsonl(records: readonly NormalizedLogRecord[]): string {
+  if (records.length === 0) return '';
+  const lines = new Array<string>(records.length);
+  for (let index = 0; index < records.length; index += 1) {
+    lines[index] = serializeRecordToJson(records[index]!);
+  }
+  return lines.join('\n');
+}
+
+/** Formats a single log entry for plain-text clipboard copy. */
+export function formatLogEntryCopyText(record: NormalizedLogRecord, locale: string): string {
+  const parts: string[] = [];
+  const ts = formatLogTimestamp(record, locale);
+  if (ts) parts.push(ts);
+  parts.push(record.level.toUpperCase());
+  if (record.source) parts.push(`[${record.source}]`);
+  parts.push(record.message);
+  let text = parts.join(' ');
+  if (record.hasFields && record.fields) {
+    const ancestors = new WeakSet<object>();
+    const safeFields = toJsonSafeValue(record.fields, ancestors, 0);
+    text += `\n${JSON.stringify(safeFields, null, 2)}`;
+  }
+  return text;
+}

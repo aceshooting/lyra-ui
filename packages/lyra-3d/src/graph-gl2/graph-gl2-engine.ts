@@ -1,0 +1,1094 @@
+/**
+ * Clean-room zero-dependency raw WebGL2 graph engine (`@aceshooting/lyra-3d/graph-gl2`).
+ * Renders up to 200k nodes and 1M edges in 2 instanced draw calls backed by `RGBA32F` data
+ * textures, with persistent half-res FBO + non-blocking async PBO/fenceSync hover picking and a
+ * hybrid transparent 2D `LabelGrid` canvas overlay for crisp Unicode/RTL labels & WCAG focus rings.
+ */
+
+import {
+  LYRA_3D_CONTRACT,
+  Lyra3dUnsupportedError,
+  type Lyra3dEngine,
+  type Lyra3dHost,
+  type Lyra3dScreenPoint,
+  type Lyra3dState,
+  type Lyra3dStyle,
+  type Lyra3dWorldPoint,
+} from '../core/contract.js';
+import {
+  DEFAULT_ORBIT_CAMERA,
+  LYRA_3D_FIELD_OF_VIEW,
+  LYRA_3D_WORLD_LIMIT,
+  fitOrbitCamera,
+  focusOrbitCamera,
+  normalizeOrbitCamera,
+  orbitBy,
+  orbitNearPlane,
+  panBy,
+  projectOrbitPoint,
+  zoomBy,
+  type Lyra3dOrbitCamera,
+} from '../core/orbit.js';
+import {
+  DEFAULT_LYRA_3D_STYLE,
+  resolveLyra3dStyle,
+  snapshotLyra3dStyle,
+  type Lyra3dRgba,
+  type ResolvedLyra3dStyle,
+} from '../core/style.js';
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
+import { changedVisualRows, snapshotVisualState } from '../core/visual-state.js';
+import type { GraphLayoutInput, GraphLayoutPinUpdate } from '../graph/types.js';
+import type { GraphSpatialAppearance } from '../graph/spatial-appearance.js';
+import {
+  EdgeDataTexture,
+  GL2_STATE_DIMMED,
+  GL2_STATE_FOCUS,
+  GL2_STATE_HOVER,
+  GL2_STATE_SELECTED,
+  NodeDataTexture,
+  packEdgeFlags,
+  packRgb24,
+} from './gl2-data-texture.js';
+import {
+  EDGE_FRAGMENT_SHADER,
+  EDGE_VERTEX_SHADER,
+  NODE_FRAGMENT_SHADER,
+  NODE_VERTEX_SHADER,
+  compileGl2Program,
+  type CompiledGl2Program,
+} from './gl2-shaders.js';
+import { Gl2Picker } from './gl2-picking.js';
+import { Gl2LabelOverlay } from './gl2-labels.js';
+
+export type GraphGl2NodeLabelsMode = 'always' | 'zoom' | 'none';
+
+export interface GraphGl2DecorationData {
+  readonly labels?: readonly string[];
+  readonly edgeLabels?: readonly string[];
+  readonly nodeLabels?: GraphGl2NodeLabelsMode;
+  readonly withEdgeLabels?: boolean;
+  readonly edgeLabelMinZoom?: number;
+  readonly directed?: Uint8Array;
+  readonly particlesPerEdge?: number;
+  readonly particleSpeed?: number;
+}
+
+export interface GraphGl2Data extends GraphLayoutInput, GraphGl2DecorationData {
+  readonly positions?: Float32Array;
+  readonly sizes?: Float32Array;
+  readonly spatialAppearance?: GraphSpatialAppearance;
+  readonly categories?: Uint16Array;
+}
+
+export interface GraphGl2Appearance extends GraphGl2DecorationData {
+  readonly spatialAppearance?: GraphSpatialAppearance;
+}
+
+export interface GraphGl2Engine extends Lyra3dEngine<GraphGl2Data, Lyra3dOrbitCamera> {
+  setPins(update: GraphLayoutPinUpdate): void;
+  setAppearance(appearance: GraphGl2Appearance): void;
+}
+
+const CLICK_SLOP_PX = 5;
+const ORBIT_RADIANS_PER_PIXEL = 0.008;
+const EDGE_CURVE_SEGMENTS = 8;
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|lavapipe|software|microsoft basic render/iu;
+
+const FOCAL_LENGTH = 1 / Math.tan(LYRA_3D_FIELD_OF_VIEW * 0.5);
+
+/** Builds the exact column-major 4x4 projection*view matrix matching `projectOrbitPoint()`. */
+export function buildOrbitViewProj(
+  camera: Lyra3dOrbitCamera,
+  width: number,
+  height: number,
+  out: Float32Array = new Float32Array(16),
+): Float32Array {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  const aspect = safeW / safeH;
+  const sx = FOCAL_LENGTH / aspect;
+  const syProj = -FOCAL_LENGTH;
+  const near = orbitNearPlane(camera);
+  const far = Math.max(near * 100, camera.distance * 8, 1000);
+  const invRange = 1 / (far - near);
+  const a = (far + near) * invRange;
+  const b = (-2 * far * near) * invRange;
+
+  const cy = Math.cos(camera.yaw);
+  const sy = Math.sin(camera.yaw);
+  const cp = Math.cos(camera.pitch);
+  const sp = Math.sin(camera.pitch);
+  const tx = camera.target.x;
+  const ty = camera.target.y;
+  const tz = camera.target.z;
+
+  const rx0 = cy;
+  const rx1 = 0;
+  const rx2 = -sy;
+  const rx3 = -cy * tx + sy * tz;
+
+  const ry0 = -sp * sy;
+  const ry1 = cp;
+  const ry2 = -sp * cy;
+  const ry3 = sp * sy * tx - cp * ty + sp * cy * tz;
+
+  const rz0 = -cp * sy;
+  const rz1 = -sp;
+  const rz2 = -cp * cy;
+  const rz3 = cp * sy * tx + sp * ty + cp * cy * tz + camera.distance;
+
+  out[0] = sx * rx0; out[1] = syProj * ry0; out[2] = a * rz0; out[3] = rz0;
+  out[4] = sx * rx1; out[5] = syProj * ry1; out[6] = a * rz1; out[7] = rz1;
+  out[8] = sx * rx2; out[9] = syProj * ry2; out[10] = a * rz2; out[11] = rz2;
+  out[12] = sx * rx3; out[13] = syProj * ry3; out[14] = a * rz3 + b; out[15] = rz3;
+  return out;
+}
+
+function buildRibbonMesh(segments: number): { vertices: Float32Array; indices: Uint16Array } {
+  const cols = segments + 1;
+  const vertices = new Float32Array(cols * 2 * 2);
+  const indices = new Uint16Array(segments * 6);
+  for (let i = 0; i < cols; i++) {
+    const t = i / segments;
+    const v = i * 4;
+    vertices[v] = t; vertices[v + 1] = -1;
+    vertices[v + 2] = t; vertices[v + 3] = 1;
+  }
+  for (let i = 0; i < segments; i++) {
+    const base = i * 2;
+    const idx = i * 6;
+    indices[idx] = base;
+    indices[idx + 1] = base + 1;
+    indices[idx + 2] = base + 2;
+    indices[idx + 3] = base + 2;
+    indices[idx + 4] = base + 1;
+    indices[idx + 5] = base + 3;
+  }
+  return { vertices, indices };
+}
+
+function isSoftwareGl(gl: WebGL2RenderingContext, createCanvas: () => HTMLCanvasElement): boolean {
+  try {
+    const probe = createCanvas().getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (probe) {
+      if (!probe.isContextLost()) probe.getExtension('WEBGL_lose_context')?.loseContext();
+    } else {
+      return true;
+    }
+  } catch {
+    // Fall through to renderer string inspection.
+  }
+  const plain: unknown = gl.getParameter(gl.RENDERER);
+  if (typeof plain === 'string' && SOFTWARE_RENDERER.test(plain)) return true;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const unmasked: unknown = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined;
+  return typeof unmasked === 'string' && SOFTWARE_RENDERER.test(unmasked);
+}
+
+function stateFlagsFor(state: Lyra3dState, item: number): number {
+  let flags = 0;
+  if (state.selected.has(item)) flags |= GL2_STATE_SELECTED;
+  if (state.dimmed.has(item)) flags |= GL2_STATE_DIMMED;
+  if (state.hover === item) flags |= GL2_STATE_HOVER;
+  if (state.focus === item) flags |= GL2_STATE_FOCUS;
+  return flags;
+}
+
+function renderablePositions(positions: Float32Array): boolean {
+  for (let i = 0; i < positions.length; i++) {
+    const value = positions[i]!;
+    if (!Number.isFinite(value) || Math.abs(value) > LYRA_3D_WORLD_LIMIT) return false;
+  }
+  return true;
+}
+
+interface Gl2GpuState {
+  nodeProgram: CompiledGl2Program;
+  edgeProgram: CompiledGl2Program;
+  nodeVao: WebGLVertexArrayObject | null;
+  nodeVbo: WebGLBuffer | null;
+  nodeIbo: WebGLBuffer | null;
+  straightVao: WebGLVertexArrayObject | null;
+  straightVbo: WebGLBuffer | null;
+  straightIbo: WebGLBuffer | null;
+  curvedVao: WebGLVertexArrayObject | null;
+  curvedVbo: WebGLBuffer | null;
+  curvedIbo: WebGLBuffer | null;
+}
+
+interface StoredGraph {
+  nodeCount: number;
+  edgeCount: number;
+  source: Uint32Array;
+  target: Uint32Array;
+  positions: Float32Array;
+  pins: Uint8Array;
+  sizes?: Float32Array;
+  categories?: Uint16Array;
+  directed?: Uint8Array;
+  labels?: readonly string[];
+  nodeLabels: 'always' | 'zoom' | 'none';
+  spatialAppearance?: GraphSpatialAppearance;
+  degrees: Uint32Array;
+  hasCurvature: boolean;
+}
+
+export function createGraphGl2Engine(): GraphGl2Engine {
+  let container: HTMLElement | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let gl: WebGL2RenderingContext | null = null;
+  let host: Lyra3dHost | undefined;
+  let gpu: Gl2GpuState | null = null;
+  let mounted = false;
+  let disposed = false;
+  let contextLost = false;
+  let revision = -1;
+
+  let cssWidth = 300;
+  let cssHeight = 150;
+  let rawStyle: Lyra3dStyle = DEFAULT_LYRA_3D_STYLE;
+  let style: ResolvedLyra3dStyle = resolveLyra3dStyle(DEFAULT_LYRA_3D_STYLE);
+  let camera: Lyra3dOrbitCamera = DEFAULT_ORBIT_CAMERA;
+  let fittedDistance = DEFAULT_ORBIT_CAMERA.distance;
+  let state: Lyra3dState = { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 };
+  let graph: StoredGraph | null = null;
+
+  const nodeTex = new NodeDataTexture();
+  const edgeTex = new EdgeDataTexture();
+  const picker = new Gl2Picker();
+  const labelOverlay = new Gl2LabelOverlay();
+  const viewProj = new Float32Array(16);
+
+  let rafId = 0;
+  let needsDraw = false;
+  let needsLabelDraw = false;
+  let pendingCameraNotify = false;
+  let lastHoverReported: number | null = null;
+  let pendingHoverCoords: { x: number; y: number } | null = null;
+
+  let drag: {
+    id: number;
+    startX: number;
+    startY: number;
+    x: number;
+    y: number;
+    moved: boolean;
+    pan: boolean;
+  } | null = null;
+
+  const ownerWin = (): Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'> =>
+    container?.ownerDocument?.defaultView ?? globalThis;
+
+  const cancelFrame = (): void => {
+    if (!rafId) return;
+    const cancel = ownerWin()?.cancelAnimationFrame ?? globalThis.cancelAnimationFrame;
+    cancel?.(rafId);
+    rafId = 0;
+  };
+
+  const scheduleFrame = (): void => {
+    if (disposed || !mounted || rafId) return;
+    const request = ownerWin()?.requestAnimationFrame ?? globalThis.requestAnimationFrame;
+    if (typeof request !== 'function') return;
+    rafId = request(() => {
+      rafId = 0;
+      tickFrame();
+    });
+  };
+
+  const createMeshVao = (
+    context: WebGL2RenderingContext,
+    vertices: Float32Array,
+    indices: Uint16Array,
+  ): { vao: WebGLVertexArrayObject | null; vbo: WebGLBuffer | null; ibo: WebGLBuffer | null } => {
+    const vao = context.createVertexArray();
+    const vbo = context.createBuffer();
+    const ibo = context.createBuffer();
+    context.bindVertexArray(vao);
+    context.bindBuffer(context.ARRAY_BUFFER, vbo);
+    context.bufferData(context.ARRAY_BUFFER, vertices, context.STATIC_DRAW);
+    context.enableVertexAttribArray(0);
+    context.vertexAttribPointer(0, 2, context.FLOAT, false, 0, 0);
+    context.bindBuffer(context.ELEMENT_ARRAY_BUFFER, ibo);
+    context.bufferData(context.ELEMENT_ARRAY_BUFFER, indices, context.STATIC_DRAW);
+    context.bindVertexArray(null);
+    return { vao, vbo, ibo };
+  };
+
+  const initGpu = (context: WebGL2RenderingContext): Gl2GpuState => {
+    const nodeProgram = compileGl2Program(context, NODE_VERTEX_SHADER, NODE_FRAGMENT_SHADER);
+    let edgeProgram: CompiledGl2Program;
+    try {
+      edgeProgram = compileGl2Program(context, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER);
+    } catch (error) {
+      nodeProgram.dispose(context);
+      throw error;
+    }
+    const quadVerts = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+    const quadIndices = new Uint16Array([0, 1, 2, 2, 1, 3]);
+    const nodeMesh = createMeshVao(context, quadVerts, quadIndices);
+    const straight = buildRibbonMesh(1);
+    const straightMesh = createMeshVao(context, straight.vertices, straight.indices);
+    const curved = buildRibbonMesh(EDGE_CURVE_SEGMENTS);
+    const curvedMesh = createMeshVao(context, curved.vertices, curved.indices);
+    return {
+      nodeProgram,
+      edgeProgram,
+      nodeVao: nodeMesh.vao,
+      nodeVbo: nodeMesh.vbo,
+      nodeIbo: nodeMesh.ibo,
+      straightVao: straightMesh.vao,
+      straightVbo: straightMesh.vbo,
+      straightIbo: straightMesh.ibo,
+      curvedVao: curvedMesh.vao,
+      curvedVbo: curvedMesh.vbo,
+      curvedIbo: curvedMesh.ibo,
+    };
+  };
+
+  const disposeGpu = (context: WebGL2RenderingContext | null): void => {
+    const current = gpu;
+    gpu = null;
+    if (!current) return;
+    current.nodeProgram.dispose(context);
+    current.edgeProgram.dispose(context);
+    if (context && !context.isContextLost()) {
+      for (const vao of [current.nodeVao, current.straightVao, current.curvedVao]) {
+        if (vao) context.deleteVertexArray(vao);
+      }
+      for (const buf of [
+        current.nodeVbo, current.nodeIbo,
+        current.straightVbo, current.straightIbo,
+        current.curvedVbo, current.curvedIbo,
+      ]) {
+        if (buf) context.deleteBuffer(buf);
+      }
+    }
+  };
+
+  const populateTextures = (): void => {
+    if (!graph) {
+      nodeTex.resize(0);
+      edgeTex.resize(0);
+      return;
+    }
+    const { nodeCount, edgeCount, positions, sizes, categories, directed, source, target, spatialAppearance } = graph;
+    const palette = style.palette;
+    const defaultSize = style.pointSize;
+    const defaultLineWidth = style.lineWidth;
+
+    nodeTex.resize(nodeCount);
+    const nodeColors = spatialAppearance?.nodeColors;
+    const nodeShapes = spatialAppearance?.nodeShapes;
+    const expandable = spatialAppearance?.expandable;
+    for (let i = 0; i < nodeCount; i++) {
+      const diameter = sizes ? sizes[i]! : defaultSize;
+      const radius = Number.isFinite(diameter) ? Math.max(0, diameter * 0.5) : defaultSize * 0.5;
+      let r: number;
+      let g: number;
+      let b: number;
+      let a: number;
+      if (nodeColors) {
+        const c = i * 4;
+        r = nodeColors[c]!;
+        g = nodeColors[c + 1]!;
+        b = nodeColors[c + 2]!;
+        a = nodeColors[c + 3]!;
+      } else {
+        const swatch: Lyra3dRgba = palette[(categories?.[i] ?? 0) % palette.length]!;
+        r = swatch.r; g = swatch.g; b = swatch.b; a = swatch.a;
+      }
+      nodeTex.setNode(
+        i,
+        positions[i * 3]!,
+        positions[i * 3 + 1]!,
+        positions[i * 3 + 2]!,
+        radius,
+        packRgb24(r, g, b),
+        a,
+        nodeShapes ? nodeShapes[i]! : 0,
+        expandable ? expandable[i] === 1 : false,
+        stateFlagsFor(state, i),
+      );
+    }
+
+    edgeTex.resize(edgeCount);
+    const edgeColors = spatialAppearance?.edgeColors;
+    const edgeWidths = spatialAppearance?.edgeWidths;
+    const edgeCurvatures = spatialAppearance?.edgeCurvatures;
+    const edgeDashes = spatialAppearance?.edgeDashes;
+    const dangling = spatialAppearance?.dangling;
+    const defaultEdgeColor = style.muted;
+    for (let i = 0; i < edgeCount; i++) {
+      const width = edgeWidths ? edgeWidths[i]! : defaultLineWidth;
+      const isDirected = directed ? directed[i] === 1 : false;
+      const isDangling = dangling ? dangling[i] === 1 : false;
+      const dash = edgeDashes?.[i];
+      const dashOn = dash && dash.length >= 1 ? dash[0]! : 0;
+      const dashOff = dash && dash.length >= 2 ? dash[1]! : dashOn;
+      let r: number;
+      let g: number;
+      let b: number;
+      let a: number;
+      if (edgeColors) {
+        const c = i * 4;
+        r = edgeColors[c]!;
+        g = edgeColors[c + 1]!;
+        b = edgeColors[c + 2]!;
+        a = edgeColors[c + 3]!;
+      } else {
+        r = defaultEdgeColor.r; g = defaultEdgeColor.g; b = defaultEdgeColor.b; a = defaultEdgeColor.a;
+      }
+      edgeTex.setEdge(
+        i,
+        source[i]!,
+        target[i]!,
+        width,
+        packEdgeFlags(isDirected, isDangling, dashOn, dashOff),
+        packRgb24(r, g, b),
+        a,
+        edgeCurvatures ? edgeCurvatures[i]! : 0,
+        stateFlagsFor(state, nodeCount + i),
+      );
+    }
+  };
+
+  const syncCanvasBackingSize = (): boolean => {
+    if (!canvas) return false;
+    const dpr = style.devicePixelRatio;
+    const pixelW = Math.max(1, Math.round(Math.max(1, cssWidth) * dpr));
+    const pixelH = Math.max(1, Math.round(Math.max(1, cssHeight) * dpr));
+    if (canvas.width !== pixelW || canvas.height !== pixelH) {
+      canvas.width = pixelW;
+      canvas.height = pixelH;
+      picker.markDirty();
+      return true;
+    }
+    return false;
+  };
+
+  const drawPass = (context: WebGL2RenderingContext, pickMode: boolean): void => {
+    if (!gpu || !graph) return;
+    const { nodeCount, edgeCount, spatialAppearance, hasCurvature } = graph;
+    if (nodeCount === 0 && edgeCount === 0) return;
+
+    nodeTex.sync(context, 0);
+    if (edgeCount > 0) edgeTex.sync(context, 1);
+
+    buildOrbitViewProj(camera, cssWidth, cssHeight, viewProj);
+    const sizeMode = spatialAppearance?.sizeUnits === 'world' ? 1 : 0;
+    const dimmedOpacity = spatialAppearance?.dimmedOpacity ?? 0.35;
+    const forced = style.forcedColors ? 1 : 0;
+    const fg = style.foreground;
+    const ac = style.accent;
+    const fc = style.focus;
+
+    // Pass 1: Instanced edge ribbons (1 draw call for up to 1M edges).
+    if (edgeCount > 0) {
+      const ep = gpu.edgeProgram;
+      context.useProgram(ep.program);
+      context.uniform1i(ep.uniform('uNodeTex'), 0);
+      context.uniform1i(ep.uniform('uEdgeTex'), 1);
+      context.uniformMatrix4fv(ep.uniform('uViewProj'), false, viewProj);
+      context.uniform2f(ep.uniform('uViewport'), Math.max(1, cssWidth), Math.max(1, cssHeight));
+      context.uniform1f(ep.uniform('uFocalLength'), FOCAL_LENGTH);
+      context.uniform1i(ep.uniform('uSizeMode'), sizeMode);
+      context.uniform1i(ep.uniform('uNodeCount'), nodeCount);
+      context.uniform1i(ep.uniform('uPickMode'), pickMode ? 1 : 0);
+      context.uniform1i(ep.uniform('uForcedColors'), forced);
+      context.uniform4f(ep.uniform('uForeground'), fg.r, fg.g, fg.b, fg.a);
+      context.uniform4f(ep.uniform('uAccent'), ac.r, ac.g, ac.b, ac.a);
+      context.uniform1f(ep.uniform('uDimmedOpacity'), dimmedOpacity);
+
+      context.bindVertexArray(hasCurvature ? gpu.curvedVao : gpu.straightVao);
+      context.drawElementsInstanced(
+        context.TRIANGLES,
+        hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6,
+        context.UNSIGNED_SHORT,
+        0,
+        edgeCount,
+      );
+    }
+
+    // Pass 2: Instanced SDF nodes (1 draw call for up to 200k nodes).
+    if (nodeCount > 0) {
+      const np = gpu.nodeProgram;
+      context.useProgram(np.program);
+      context.uniform1i(np.uniform('uNodeTex'), 0);
+      context.uniformMatrix4fv(np.uniform('uViewProj'), false, viewProj);
+      context.uniform2f(np.uniform('uViewport'), Math.max(1, cssWidth), Math.max(1, cssHeight));
+      context.uniform1f(np.uniform('uFocalLength'), FOCAL_LENGTH);
+      context.uniform1f(np.uniform('uDpr'), style.devicePixelRatio);
+      context.uniform1i(np.uniform('uSizeMode'), sizeMode);
+      context.uniform1i(np.uniform('uPickMode'), pickMode ? 1 : 0);
+      context.uniform1i(np.uniform('uForcedColors'), forced);
+      context.uniform4f(np.uniform('uForeground'), fg.r, fg.g, fg.b, fg.a);
+      context.uniform4f(np.uniform('uAccent'), ac.r, ac.g, ac.b, ac.a);
+      context.uniform4f(np.uniform('uFocus'), fc.r, fc.g, fc.b, fc.a);
+      context.uniform1f(np.uniform('uDimmedOpacity'), dimmedOpacity);
+
+      context.bindVertexArray(gpu.nodeVao);
+      context.drawElementsInstanced(context.TRIANGLES, 6, context.UNSIGNED_SHORT, 0, nodeCount);
+    }
+    context.bindVertexArray(null);
+  };
+
+  const renderVisible = (): void => {
+    if (!gl || !canvas || !gpu || contextLost || gl.isContextLost()) return;
+    syncCanvasBackingSize();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const bg = style.background;
+    gl.clearColor(bg.r * bg.a, bg.g * bg.a, bg.b * bg.a, bg.a);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    drawPass(gl, false);
+  };
+
+  const renderPickPass = (): void => {
+    if (!gl || contextLost || gl.isContextLost()) return;
+    drawPass(gl, true);
+  };
+
+  const drawLabels = (): void => {
+    if (!container || !graph) return;
+    labelOverlay.draw(container, {
+      nodeCount: graph.nodeCount,
+      positions: graph.positions,
+      sizes: graph.sizes,
+      sizeUnits: graph.spatialAppearance?.sizeUnits ?? 'css',
+      labels: graph.labels,
+      nodeLabels: graph.nodeLabels,
+      degrees: graph.degrees,
+      camera,
+      fittedDistance,
+      viewport: { width: cssWidth, height: cssHeight },
+      style: rawStyle,
+      state,
+      dimmedOpacity: graph.spatialAppearance?.dimmedOpacity ?? 0.35,
+      labelLimit: graph.spatialAppearance?.labelLimit ?? 256,
+    });
+  };
+
+  const reportHover = (hit: number | null): void => {
+    if (hit === lastHoverReported || disposed) return;
+    lastHoverReported = hit;
+    host?.hover(hit);
+  };
+
+  const tickFrame = (): void => {
+    if (disposed || !mounted) return;
+    if (needsDraw) {
+      needsDraw = false;
+      renderVisible();
+    }
+    if (needsLabelDraw) {
+      needsLabelDraw = false;
+      drawLabels();
+    }
+    if (gl && !contextLost && !gl.isContextLost()) {
+      const polled = picker.pollAsyncHover(gl);
+      if (polled !== undefined) reportHover(polled);
+      if (pendingHoverCoords && !drag) {
+        const coords = pendingHoverCoords;
+        pendingHoverCoords = null;
+        const result = picker.requestAsyncHover(
+          gl,
+          coords.x,
+          coords.y,
+          cssWidth,
+          cssHeight,
+          style.devicePixelRatio,
+          renderPickPass,
+        );
+        if (result.immediate !== undefined) reportHover(result.immediate);
+      }
+      if (picker.hasPendingHover()) scheduleFrame();
+    }
+    if (pendingCameraNotify) {
+      pendingCameraNotify = false;
+      host?.camera(camera);
+    }
+  };
+
+  const requestRedraw = (markPickDirty = false): void => {
+    if (markPickDirty) picker.markDirty();
+    needsDraw = true;
+    needsLabelDraw = true;
+    scheduleFrame();
+  };
+
+  const canvasCoords = (clientX: number, clientY: number): { x: number; y: number } => {
+    if (!canvas) return { x: -1, y: -1 };
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? cssWidth / rect.width : 1;
+    const scaleY = rect.height > 0 ? cssHeight / rect.height : 1;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (disposed || contextLost || event.button !== 0 || !event.isPrimary || drag) return;
+    drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      pan: event.shiftKey,
+    };
+    try { canvas?.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may not capture. */ }
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (disposed || contextLost) return;
+    if (drag && drag.id === event.pointerId) {
+      const totalDx = event.clientX - drag.startX;
+      const totalDy = event.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(totalDx, totalDy) <= CLICK_SLOP_PX) return;
+      drag.moved = true;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      camera = drag.pan
+        ? panBy(camera, dx, dy, { width: cssWidth, height: cssHeight })
+        : orbitBy(camera, dx * ORBIT_RADIANS_PER_PIXEL, -dy * ORBIT_RADIANS_PER_PIXEL);
+      pendingCameraNotify = true;
+      requestRedraw(true);
+      return;
+    }
+    if (!drag) {
+      pendingHoverCoords = canvasCoords(event.clientX, event.clientY);
+      scheduleFrame();
+    }
+  };
+
+  const finishPointer = (event: PointerEvent): void => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const ended = drag;
+    drag = null;
+    if (canvas?.hasPointerCapture(event.pointerId)) {
+      try { canvas.releasePointerCapture(event.pointerId); } catch { /* Ignore release failures. */ }
+    }
+    if (event.type === 'pointerup' && !ended.moved && gl && !contextLost) {
+      const coords = canvasCoords(event.clientX, event.clientY);
+      const hit = picker.pickSync(gl, coords.x, coords.y, cssWidth, cssHeight, style.devicePixelRatio, renderPickPass);
+      host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });
+    }
+  };
+
+  const onDblClick = (event: MouseEvent): void => {
+    if (disposed || contextLost || !gl) return;
+    const coords = canvasCoords(event.clientX, event.clientY);
+    const hit = picker.pickSync(gl, coords.x, coords.y, cssWidth, cssHeight, style.devicePixelRatio, renderPickPass);
+    host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: true });
+  };
+
+  const onPointerLeave = (): void => {
+    pendingHoverCoords = null;
+    if (!drag) reportHover(null);
+  };
+
+  const onWheel = (event: WheelEvent): void => {
+    if (disposed || contextLost || !event.deltaY) return;
+    const factor = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+    camera = zoomBy(camera, factor);
+    pendingCameraNotify = true;
+    requestRedraw(true);
+  };
+
+  const onContextLost = (event: Event): void => {
+    event.preventDefault();
+    contextLost = true;
+    drag = null;
+    pendingHoverCoords = null;
+    disposeGpu(null);
+    nodeTex.resetContext();
+    edgeTex.resetContext();
+    picker.resetContext();
+    if (!disposed) host?.lost('context-lost');
+  };
+
+  const onContextRestored = (): void => {
+    if (disposed || !gl) return;
+    try {
+      gpu = initGpu(gl);
+      contextLost = false;
+      picker.markDirty();
+      requestRedraw(true);
+      host?.restored?.();
+    } catch {
+      contextLost = true;
+      host?.lost('error', 'Unable to restore WebGL2 graph shaders');
+    }
+  };
+
+  const positionOf = (item: number): Lyra3dWorldPoint | null => {
+    if (!graph || !Number.isInteger(item) || item < 0 || item >= graph.nodeCount) return null;
+    const p = item * 3;
+    return { x: graph.positions[p]!, y: graph.positions[p + 1]!, z: graph.positions[p + 2]! };
+  };
+
+  const project = (item: number): Lyra3dScreenPoint | null => {
+    const point = positionOf(item);
+    if (!point) return null;
+    const projected = projectOrbitPoint(point, camera, { width: cssWidth, height: cssHeight });
+    return projected ? { x: projected.x, y: projected.y } : null;
+  };
+
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    cancelFrame();
+    drag = null;
+    pendingHoverCoords = null;
+    const currentCanvas = canvas;
+    const currentGl = gl;
+    canvas = null;
+    gl = null;
+    container = null;
+    host = undefined;
+    graph = null;
+    if (currentCanvas) {
+      currentCanvas.removeEventListener('pointerdown', onPointerDown);
+      currentCanvas.removeEventListener('pointermove', onPointerMove);
+      currentCanvas.removeEventListener('pointerup', finishPointer);
+      currentCanvas.removeEventListener('pointercancel', finishPointer);
+      currentCanvas.removeEventListener('lostpointercapture', finishPointer);
+      currentCanvas.removeEventListener('pointerleave', onPointerLeave);
+      currentCanvas.removeEventListener('dblclick', onDblClick);
+      currentCanvas.removeEventListener('wheel', onWheel);
+      currentCanvas.removeEventListener('webglcontextlost', onContextLost);
+      currentCanvas.removeEventListener('webglcontextrestored', onContextRestored);
+    }
+    disposeGpu(currentGl);
+    nodeTex.dispose(currentGl);
+    edgeTex.dispose(currentGl);
+    picker.dispose(currentGl);
+    labelOverlay.dispose();
+    if (currentGl && !currentGl.isContextLost()) {
+      currentGl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    currentCanvas?.remove();
+  };
+
+  return {
+    contract: LYRA_3D_CONTRACT,
+
+    async mount(nextContainer, nextHost) {
+      if (disposed || mounted) throw new Error('Graph GL2 engine cannot be mounted twice');
+      mounted = true;
+      container = nextContainer;
+      host = nextHost;
+
+      const doc = nextContainer.ownerDocument ?? globalThis.document;
+      const createCanvas = () => doc.createElement('canvas');
+      const nextCanvas = createCanvas();
+      nextCanvas.style.display = 'block';
+      nextCanvas.style.width = '100%';
+      nextCanvas.style.height = '100%';
+      nextCanvas.style.touchAction = 'none';
+
+      const context = nextCanvas.getContext('webgl2', {
+        alpha: true,
+        antialias: true,
+        depth: true,
+        premultipliedAlpha: true,
+        powerPreference: 'high-performance',
+      });
+      if (!context) {
+        container = null;
+        host = undefined;
+        throw new Lyra3dUnsupportedError();
+      }
+      const software = isSoftwareGl(context, createCanvas);
+      let nextGpu: Gl2GpuState;
+      try {
+        nextGpu = initGpu(context);
+      } catch (error) {
+        if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
+        container = null;
+        host = undefined;
+        throw error;
+      }
+
+      canvas = nextCanvas;
+      gl = context;
+      gpu = nextGpu;
+      nextContainer.append(nextCanvas);
+
+      nextCanvas.addEventListener('pointerdown', onPointerDown);
+      nextCanvas.addEventListener('pointermove', onPointerMove);
+      nextCanvas.addEventListener('pointerup', finishPointer);
+      nextCanvas.addEventListener('pointercancel', finishPointer);
+      nextCanvas.addEventListener('lostpointercapture', finishPointer);
+      nextCanvas.addEventListener('pointerleave', onPointerLeave);
+      nextCanvas.addEventListener('dblclick', onDblClick);
+      nextCanvas.addEventListener('wheel', onWheel, { passive: true });
+      nextCanvas.addEventListener('webglcontextlost', onContextLost);
+      nextCanvas.addEventListener('webglcontextrestored', onContextRestored);
+
+      const rect = nextCanvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && cssWidth === 300 && cssHeight === 150) {
+        cssWidth = rect.width;
+        cssHeight = rect.height;
+      }
+      syncCanvasBackingSize();
+      host.rendering?.({ software });
+      if (graph) populateTextures();
+      requestRedraw(true);
+    },
+
+    setData(input, nextRevision) {
+      if (disposed) return;
+      if (!Number.isSafeInteger(nextRevision) || nextRevision <= revision) {
+        throw new RangeError('Graph revision must increase');
+      }
+      if (input === null || typeof input !== 'object') throw new TypeError('Invalid graph data');
+      const nodeCount = input.nodeCount;
+      if (!Number.isSafeInteger(nodeCount) || nodeCount < 0 || nodeCount > 200_000) {
+        throw new RangeError('Invalid graph node count');
+      }
+      const checkedSource = inspectTypedArray(input.source, ['Uint32Array']);
+      const checkedTarget = inspectTypedArray(input.target, ['Uint32Array']);
+      if (!checkedSource || !checkedTarget || checkedSource.length !== checkedTarget.length || checkedSource.length > 1_000_000) {
+        throw new RangeError('Invalid graph edge indices');
+      }
+      const source = copyTypedArray(checkedSource);
+      const target = copyTypedArray(checkedTarget);
+      const edgeCount = source.length;
+      for (let i = 0; i < edgeCount; i++) {
+        if (source[i]! >= nodeCount || target[i]! >= nodeCount) throw new RangeError('Graph edge endpoint out of range');
+      }
+
+      let positions: Float32Array;
+      if (input.positions !== undefined) {
+        const checked = inspectTypedArray(input.positions, ['Float32Array']);
+        if (!checked || checked.length !== nodeCount * 3) throw new RangeError('Invalid graph positions');
+        positions = copyTypedArray(checked);
+        if (!renderablePositions(positions)) throw new RangeError('Graph positions exceed supported world range');
+      } else {
+        positions = new Float32Array(nodeCount * 3);
+        let seed = (input.options?.seed ?? 1) >>> 0;
+        const radius = Math.max(10, Math.cbrt(Math.max(1, nodeCount)) * 10);
+        for (let i = 0; i < positions.length; i++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          positions[i] = (seed / 4294967296 - 0.5) * radius;
+        }
+      }
+
+      let pins: Uint8Array;
+      if (input.pinned !== undefined) {
+        const checked = inspectTypedArray(input.pinned, ['Uint8Array']);
+        if (!checked || checked.length !== nodeCount) throw new RangeError('Invalid graph pinned mask');
+        pins = copyTypedArray(checked);
+      } else {
+        pins = new Uint8Array(nodeCount).fill(input.positions ? 1 : 0);
+      }
+
+      let sizes: Float32Array | undefined;
+      if (input.sizes !== undefined) {
+        const checked = inspectTypedArray(input.sizes, ['Float32Array']);
+        if (!checked || checked.length !== nodeCount) throw new RangeError('Invalid graph node sizes');
+        sizes = copyTypedArray(checked);
+      }
+
+      let categories: Uint16Array | undefined;
+      if (input.categories !== undefined) {
+        const checked = inspectTypedArray(input.categories, ['Uint16Array']);
+        if (!checked || checked.length !== nodeCount) throw new RangeError('Invalid graph categories');
+        categories = copyTypedArray(checked);
+      }
+
+      let directed: Uint8Array | undefined;
+      if (input.directed !== undefined) {
+        const checked = inspectTypedArray(input.directed, ['Uint8Array']);
+        if (!checked || checked.length !== edgeCount) throw new RangeError('Invalid graph directed mask');
+        directed = copyTypedArray(checked);
+      }
+
+      const degrees = new Uint32Array(nodeCount);
+      for (let i = 0; i < edgeCount; i++) {
+        degrees[source[i]!] = (degrees[source[i]!] ?? 0) + 1;
+        if (target[i] !== source[i]) degrees[target[i]!] = (degrees[target[i]!] ?? 0) + 1;
+      }
+
+      const curvatures = input.spatialAppearance?.edgeCurvatures;
+      let hasCurvature = false;
+      if (curvatures) {
+        for (let i = 0; i < Math.min(curvatures.length, edgeCount); i++) {
+          if (curvatures[i] !== 0) { hasCurvature = true; break; }
+        }
+      }
+
+      revision = nextRevision;
+      graph = {
+        nodeCount,
+        edgeCount,
+        source,
+        target,
+        positions,
+        pins,
+        sizes,
+        categories,
+        directed,
+        labels: input.labels ? [...input.labels] : undefined,
+        nodeLabels: input.nodeLabels ?? 'zoom',
+        spatialAppearance: input.spatialAppearance,
+        degrees,
+        hasCurvature,
+      };
+      populateTextures();
+      requestRedraw(true);
+    },
+
+    setAppearance(appearance) {
+      if (disposed || !graph) return;
+      if (appearance === null || typeof appearance !== 'object') throw new TypeError('Invalid graph appearance');
+      if (appearance.spatialAppearance !== undefined) {
+        graph.spatialAppearance = appearance.spatialAppearance;
+        const curvatures = appearance.spatialAppearance.edgeCurvatures;
+        graph.hasCurvature = Boolean(curvatures && curvatures.some((value) => value !== 0));
+      }
+      if (appearance.labels !== undefined) graph.labels = [...appearance.labels];
+      if (appearance.nodeLabels !== undefined) graph.nodeLabels = appearance.nodeLabels;
+      if (appearance.directed !== undefined) {
+        const checked = inspectTypedArray(appearance.directed, ['Uint8Array']);
+        if (checked && checked.length === graph.edgeCount) graph.directed = copyTypedArray(checked);
+      }
+      populateTextures();
+      requestRedraw(true);
+    },
+
+    setPins(update) {
+      if (disposed || !graph) return;
+      const checkedIndices = inspectTypedArray(update.indices, ['Uint32Array']);
+      const checkedPositions = inspectTypedArray(update.positions, ['Float32Array']);
+      const checkedPinned = inspectTypedArray(update.pinned, ['Uint8Array']);
+      if (
+        !checkedIndices ||
+        !checkedPositions ||
+        !checkedPinned ||
+        checkedPositions.length !== checkedIndices.length * 3 ||
+        checkedPinned.length !== checkedIndices.length
+      ) {
+        throw new RangeError('Invalid graph pin transaction');
+      }
+      if (!renderablePositions(checkedPositions.view)) {
+        throw new RangeError('Graph pin coordinates exceed supported world range');
+      }
+      for (let i = 0; i < checkedIndices.length; i++) {
+        const idx = checkedIndices.view[i]!;
+        if (idx >= graph.nodeCount) throw new RangeError('Invalid graph pin index');
+        const x = checkedPositions.view[i * 3]!;
+        const y = checkedPositions.view[i * 3 + 1]!;
+        const z = checkedPositions.view[i * 3 + 2]!;
+        graph.positions[idx * 3] = x;
+        graph.positions[idx * 3 + 1] = y;
+        graph.positions[idx * 3 + 2] = z;
+        graph.pins[idx] = checkedPinned.view[i]!;
+        // Dirty-row update ONLY in NodeDataTexture — zero edge buffer rebuilds!
+        nodeTex.setPosition(idx, x, y, z);
+      }
+      requestRedraw(true);
+    },
+
+    setStyle(next) {
+      if (disposed) return;
+      rawStyle = snapshotLyra3dStyle(next);
+      if (disposed) return;
+      style = resolveLyra3dStyle(rawStyle);
+      syncCanvasBackingSize();
+      if (graph) populateTextures();
+      requestRedraw(false);
+    },
+
+    setState(next) {
+      if (disposed) return;
+      const total = graph ? graph.nodeCount + graph.edgeCount : 0;
+      const update = snapshotVisualState(next, state, total);
+      if (!update.changed) return;
+      const previous = state;
+      state = update.state;
+      if (graph) {
+        const rows = update.rows ?? changedVisualRows(previous, state, total);
+        if (rows === null) {
+          for (let i = 0; i < graph.nodeCount; i++) nodeTex.setStateFlags(i, stateFlagsFor(state, i));
+          for (let i = 0; i < graph.edgeCount; i++) edgeTex.setStateFlags(i, stateFlagsFor(state, graph.nodeCount + i));
+        } else {
+          for (const row of rows) {
+            if (row < graph.nodeCount) nodeTex.setStateFlags(row, stateFlagsFor(state, row));
+            else edgeTex.setStateFlags(row - graph.nodeCount, stateFlagsFor(state, row));
+          }
+        }
+      }
+      requestRedraw(false);
+    },
+
+    setCamera(next) {
+      if (disposed) return;
+      camera = normalizeOrbitCamera(next, camera);
+      requestRedraw(true);
+    },
+
+    fit(padding) {
+      let minX = Infinity; let minY = Infinity; let minZ = Infinity;
+      let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
+      if (graph && graph.nodeCount > 0) {
+        const worldUnits = graph.spatialAppearance?.sizeUnits === 'world';
+        for (let i = 0; i < graph.nodeCount; i++) {
+          const x = graph.positions[i * 3]!;
+          const y = graph.positions[i * 3 + 1]!;
+          const z = graph.positions[i * 3 + 2]!;
+          const diameter = worldUnits ? (graph.sizes?.[i] ?? style.pointSize) : 0;
+          const r = Number.isFinite(diameter) ? Math.max(0, diameter * 0.5) : 0;
+          if (x - r < minX) minX = x - r;
+          if (y - r < minY) minY = y - r;
+          if (z - r < minZ) minZ = z - r;
+          if (x + r > maxX) maxX = x + r;
+          if (y + r > maxY) maxY = y + r;
+          if (z + r > maxZ) maxZ = z + r;
+        }
+      }
+      const bounds = minX <= maxX
+        ? { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } }
+        : null;
+      camera = fitOrbitCamera(bounds, { width: cssWidth, height: cssHeight }, padding);
+      fittedDistance = camera.distance;
+      requestRedraw(true);
+      return camera;
+    },
+
+    focus(item, zoom) {
+      const point = positionOf(item);
+      if (!point) return null;
+      camera = focusOrbitCamera(camera, point, zoom);
+      requestRedraw(true);
+      return camera;
+    },
+
+    pick(x, y) {
+      if (disposed || !gl || contextLost) return null;
+      return picker.pickSync(gl, x, y, cssWidth, cssHeight, style.devicePixelRatio, renderPickPass);
+    },
+
+    project,
+    positionOf,
+
+    resize(width, height) {
+      if (disposed) return;
+      if (Number.isFinite(width) && width >= 0) cssWidth = Math.max(1, width);
+      if (Number.isFinite(height) && height >= 0) cssHeight = Math.max(1, height);
+      syncCanvasBackingSize();
+      requestRedraw(true);
+    },
+
+    dispose,
+  };
+}

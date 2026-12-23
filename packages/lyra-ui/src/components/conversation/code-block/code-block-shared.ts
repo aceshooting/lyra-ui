@@ -755,6 +755,9 @@ interface CodeBlockPlainCodeOptions {
   lineNumberText: (line: number) => string;
 }
 
+const CODE_BLOCK_CHUNK_THRESHOLD = 400;
+const CODE_BLOCK_CHUNK_SIZE = 100;
+
 /**
  * The plain-text (non-shiki) fallback `<code>` rendering shared by `<lr-code-block>` and
  * `<lr-code-block-core>`. Always splits into per-line spans/buttons (not just while `lineNumbers`
@@ -767,12 +770,69 @@ interface CodeBlockPlainCodeOptions {
  * container is `display: grid` (`code-block.styles.ts`), which drops whitespace-only runs instead
  * of boxing them, so one row is painted per line in both modes. The gutter is a
  * separate real button, leaving source text selectable in both plain and highlighted output.
+ * Past `CODE_BLOCK_CHUNK_THRESHOLD` lines, lines are grouped into `CODE_BLOCK_CHUNK_SIZE`-line
+ * `.line-chunk` blocks carrying `content-visibility: auto` so off-screen chunks skip layout and
+ * paint while preserving exact `textContent`, native selection, line numbers, wrap, and highlights.
  */
 export function renderCodeBlockPlainCode(
   options: CodeBlockPlainCodeOptions
 ): TemplateResult {
   const lines = splitLines(options.code);
   const interactive = options.activatableLines && options.lineNumbers;
+  const renderLine = (line: string, index: number): TemplateResult => {
+    const lineNumber = index + 1;
+    const isHighlighted = options.highlightedLines.has(lineNumber);
+    const isActive = options.activeLines.has(lineNumber);
+    const part = isHighlighted ? 'line-highlight' : nothing;
+    // hit-area-exempt: line-gutter buttons stay at the code line's 24px minimum row height
+    // (`line-height: max(1lh, var(--lr-size-1-5rem))`) so activatable lines keep source rows
+    // aligned, while retaining `min-inline-size: var(--lr-icon-button-size)`.
+    const gutter = interactive
+      ? html`<button
+          type="button"
+          class="line-gutter"
+          part="line-button"
+          data-line=${lineNumber}
+          aria-label=${options.lineLabel(lineNumber)}
+          tabindex=${options.focusedLine === lineNumber ? 0 : -1}
+        >${options.lineNumberText(lineNumber)}</button>`
+      : options.lineNumbers
+      ? html`<span class="line-number" aria-hidden="true"
+          >${options.lineNumberText(lineNumber)}</span
+        >`
+      : nothing;
+    return html`<span
+      class="line"
+      part=${part}
+      data-line=${lineNumber}
+      ?data-highlighted=${isHighlighted}
+      ?data-active=${isActive}
+      >${gutter}<span class="line-source">${line}</span></span
+    >`;
+  };
+  if (lines.length > CODE_BLOCK_CHUNK_THRESHOLD) {
+    const chunks: TemplateResult[] = [];
+    for (let start = 0; start < lines.length; start += CODE_BLOCK_CHUNK_SIZE) {
+      const end = Math.min(lines.length, start + CODE_BLOCK_CHUNK_SIZE);
+      const count = end - start;
+      const chunkLines: TemplateResult[] = [];
+      for (let index = start; index < end; index += 1) {
+        const lineTemplate = renderLine(lines[index]!, index);
+        chunkLines.push(index > start ? html`${'\n'}${lineTemplate}` : lineTemplate);
+      }
+      const chunk = html`<span
+        class="line-chunk"
+        style=${styleMap(count < CODE_BLOCK_CHUNK_SIZE ? { 'contain-intrinsic-block-size': `auto ${count * 1.5}em` } : {})}
+        >${chunkLines}</span
+      >`;
+      chunks.push(start > 0 ? html`${'\n'}${chunk}` : chunk);
+    }
+    return html`<code
+      part="code"
+      class=${options.lineNumbers ? 'line-numbered-code' : nothing}
+      >${chunks}</code
+    >`;
+  }
   // The `>` sits on its own line right before the expression (and `</code` right after it, closing
   // on the following line) so no incidental whitespace text node lands inside <code> -- its
   // textContent must be exactly the concatenated line text, matching a single-text-node rendering.
@@ -780,35 +840,7 @@ export function renderCodeBlockPlainCode(
     part="code"
     class=${options.lineNumbers ? 'line-numbered-code' : nothing}
     >${lines.map((line, index) => {
-      const lineNumber = index + 1;
-      const isHighlighted = options.highlightedLines.has(lineNumber);
-      const isActive = options.activeLines.has(lineNumber);
-      const part = isHighlighted ? 'line-highlight' : nothing;
-      // hit-area-exempt: line-gutter buttons stay at the code line's 24px minimum row height
-      // (`line-height: max(1lh, var(--lr-size-1-5rem))`) so activatable lines keep source rows
-      // aligned, while retaining `min-inline-size: var(--lr-icon-button-size)`.
-      const gutter = interactive
-        ? html`<button
-            type="button"
-            class="line-gutter"
-            part="line-button"
-            data-line=${lineNumber}
-            aria-label=${options.lineLabel(lineNumber)}
-            tabindex=${options.focusedLine === lineNumber ? 0 : -1}
-          >${options.lineNumberText(lineNumber)}</button>`
-        : options.lineNumbers
-        ? html`<span class="line-number" aria-hidden="true"
-            >${options.lineNumberText(lineNumber)}</span
-          >`
-        : nothing;
-      const lineTemplate = html`<span
-        class="line"
-        part=${part}
-        data-line=${lineNumber}
-        ?data-highlighted=${isHighlighted}
-        ?data-active=${isActive}
-        >${gutter}<span class="line-source">${line}</span></span
-      >`;
+      const lineTemplate = renderLine(line, index);
       return index > 0 ? html`${'\n'}${lineTemplate}` : lineTemplate;
     })}</code
   >`;
@@ -1085,8 +1117,8 @@ export class CodeBlockInteractionController {
     this.lineButtons.get(line)?.setAttribute('tabindex', '0');
   }
 
-  /** Rebuilds the gutter index only when the source DOM is replaced. */
-  syncLineButtons(focusedLine: number, force = false): void {
+  /** Rebuilds the gutter index only when the source DOM is replaced and interactive gutters exist. */
+  syncLineButtons(focusedLine: number, force = false, interactive = true): void {
     const source = this.options.host.renderRoot.querySelector('code');
     if (!force && source === this.lineSource) return;
     this.lineSource = source;
@@ -1094,7 +1126,8 @@ export class CodeBlockInteractionController {
     this.focusedLine = focusedLine;
     this.countedCode = this.options.host.sourceCode;
     this.countedLines = codeBlockLineCount(this.countedCode ?? '');
-    for (const button of source?.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]') ?? []) {
+    if (!interactive || !source) return;
+    for (const button of source.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]')) {
       const line = Number(button.dataset['line']);
       this.lineButtons.set(line, button);
       button.tabIndex = line === focusedLine ? 0 : -1;

@@ -508,3 +508,34 @@ it('discovers conditional slot content added after the first render and on recon
     host.remove();
   }
 });
+
+it('skips re-scanning steady-state light DOM on subsequent host updates when no forwarding slot is present', async () => {
+  const items = Array.from({ length: 20 }, (_, index) => {
+    const option = document.createElement('span');
+    option.textContent = `Item ${index}`;
+    return option;
+  });
+  const host = createHost(...items);
+  await host.updateComplete;
+  expect(host.slots.has()).to.equal(true);
+  expect(host.slots.textless()).to.equal(false);
+
+  let siblingReads = 0;
+  const target = items[0]!;
+  const protoDescriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'nextSibling')!;
+  Object.defineProperty(target, 'nextSibling', {
+    configurable: true,
+    get() {
+      siblingReads += 1;
+      return protoDescriptor.get!.call(this);
+    },
+  });
+  try {
+    host.requestUpdate();
+    await host.updateComplete;
+    await Promise.resolve();
+    expect(siblingReads, 'unchanged steady-state update should not rescan light DOM').to.equal(0);
+  } finally {
+    delete (target as unknown as Record<string, unknown>)['nextSibling'];
+  }
+});

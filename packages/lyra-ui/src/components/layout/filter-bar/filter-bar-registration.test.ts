@@ -4,11 +4,11 @@ import type { LyraFilterBar, LyraFilterBarFilterDefinition } from './filter-bar.
 
 const defined = (names: readonly string[]) => names.map(name => Boolean(customElements.get(name)));
 
-it('registers each filter control only when a bar first renders its filter type', async () => {
-  const optional = ['lr-select', 'lr-combobox', 'lr-date-input', 'lr-input', 'lr-dropdown', 'lr-spinner'];
+it('registers each filter control and active chips only when a bar first renders them', async () => {
+  const optional = ['lr-chip', 'lr-chip-group', 'lr-select', 'lr-combobox', 'lr-date-input', 'lr-input', 'lr-dropdown', 'lr-spinner'];
   const bar = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
-  expect(defined(['lr-button', 'lr-chip', 'lr-chip-group'])).to.deep.equal([true, true, true]);
-  expect(defined(optional)).to.deep.equal([false, false, false, false, false, false]);
+  expect(defined(['lr-button'])).to.deep.equal([true]);
+  expect(defined(optional)).to.deep.equal([false, false, false, false, false, false, false, false]);
   const steps: readonly [LyraFilterBarFilterDefinition, string][] = [
     [{ filterId: 'q', label: 'Search', type: 'text' }, 'lr-input'],
     [{ filterId: 's', label: 'State', type: 'select', options: [{ value: 'a', label: 'A' }] }, 'lr-select'],
@@ -24,7 +24,10 @@ it('registers each filter control only when a bar first renders its filter type'
     const Control = customElements.get(tag);
     expect(Boolean(Control && control instanceof Control), tag).to.equal(true);
   }
-  expect(defined(['lr-dropdown', 'lr-spinner'])).to.deep.equal([false, false]);
+  expect(defined(['lr-chip', 'lr-chip-group', 'lr-dropdown', 'lr-spinner'])).to.deep.equal([false, false, false, false]);
+  bar.value = { s: 'a' };
+  await bar.updateComplete;
+  expect(defined(['lr-chip', 'lr-chip-group'])).to.deep.equal([true, true]);
   bar.loading = true;
   await bar.updateComplete;
   expect(Boolean(customElements.get('lr-spinner'))).to.equal(true);

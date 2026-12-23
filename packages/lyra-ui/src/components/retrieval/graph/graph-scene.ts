@@ -2,7 +2,9 @@ import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import type { D3ForceLink, D3ForceManyBody, D3Simulation, D3SimulationLinkDatum, D3SimulationNodeDatum } from './graph-loader.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { hasD3Force, type D3ForceLink, type D3ForceManyBody, type D3Simulation, type D3SimulationLinkDatum, type D3SimulationNodeDatum } from './graph-loader.js';
 import { convexHull, type HullPoint } from './graph-hull.js';
 import type { layeredLayout } from '../../../internal/layered-layout.js';
 import { clampIndex, finiteRange, extent } from '../../../internal/numbers.js';
@@ -15,7 +17,7 @@ import type { GraphHost, GraphMessages, LyraGraphNodeLabelsMode, LyraGraphPickKi
 import type { GraphSourceNavigator } from './graph-source-navigator.js';
 import type { GraphViewport } from './graph-viewport.js';
 
-export interface SimNode extends LyraGraphNode, D3SimulationNodeDatum {}
+export interface SimNode extends Omit<LyraGraphNode, 'x' | 'y'>, D3SimulationNodeDatum {}
 export type SimLink = Omit<LyraGraphEdge, 'source' | 'target'> &
   D3SimulationLinkDatum<SimNode> & {
     /** A missing target becomes a non-simulated dead-end stub that follows its source each
@@ -33,6 +35,8 @@ const EDGE_LABEL_OFFSET_PX = 4; // perpendicular offset from the segment midpoin
 const DEFAULT_EDGE_LABEL_FONT_PX = 10; // used when --lr-font-size-2xs carries no resolvable length
 const EDGE_LABEL_LENGTH_GATE_RATIO = 0.85; // label hides when its measured width exceeds this * edge length
 const EDGE_LABEL_WIDTH_CACHE_MAX = 512; // distinct measured label texts kept before the oldest entry is evicted
+const LARGE_FORCE_NODE_THRESHOLD = 1500; // above this node count, bound d3-force ticks per frame and tune Barnes-Hut
+const LARGE_FORCE_FRAME_BUDGET_MS = 8; // max main-thread tick budget per animation frame for large force graphs
 export const FOCUS_HALO_PADDING = 6; // world px added to the node's own radius for the halo ring
 export const HULL_PADDING = 24; // world px; CSS mirrors this via stroke-width: 2 * --lr-size-24px
 export const NODE_LABEL_MIN_ZOOM = 0.5; // nodeLabels === 'zoom' declutter (both renderers) -- node labels draw only at/above this scale
@@ -159,6 +163,14 @@ export class GraphScene {
   /** Preserve last positions even across visibility changes. Prune only nodes absent from the
    * model. */
   lastPositionById = new Map<string, { x: number; y: number }>();
+  /** Index-aligned mirror of `lastPositionById` entries for zero-Map-lookup tick updates. */
+  lastPositionRefs: { x: number; y: number }[] = [];
+  /** Monotonic counter bumped whenever node coordinates change; gates `LabelGrid` rebuilds. */
+  layoutRevision = 0;
+  /** Set by `layout="preset"` rebuilds so the first zoom binding frames the preset bounds. */
+  pendingPresetFit = false;
+  /** Frame-budgeted tick driver used when `simNodes.length >= LARGE_FORCE_NODE_THRESHOLD`. */
+  private readonly forceTickFrame = new OwnedFrame(this.host);
   /** Announce a return to zero hidden nodes but stay silent if none have ever been hidden. */
   #lastHiddenNodeCount = 0;
 
@@ -456,10 +468,100 @@ export class GraphScene {
     }
   }
 
+  /** Updates `lastPositionById` without per-tick Map lookups using the index-aligned ref table. */
+  syncLastPositions(): void {
+    const nodes = this.options.nodes();
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      if (n.x == null || n.y == null) continue;
+      let ref = this.lastPositionRefs[i];
+      if (!ref) {
+        ref = this.lastPositionById.get(n.id) ?? { x: n.x, y: n.y };
+        this.lastPositionById.set(n.id, ref);
+        this.lastPositionRefs[i] = ref;
+      }
+      ref.x = n.x;
+      ref.y = n.y;
+    }
+    this.layoutRevision += 1;
+  }
+
+  stopLargeForceLoop(): void {
+    this.forceTickFrame.cancel();
+  }
+
+  /** Drives large (`N >= 1500`) force simulations within an 8 ms per-frame main-thread budget. */
+  resumeLargeForceLoop(): void {
+    const sim = this.simulation;
+    if (
+      !sim ||
+      this.options.nodes().length < LARGE_FORCE_NODE_THRESHOLD ||
+      !this.host.isConnected ||
+      !this.viewport.visible ||
+      this.host.view !== '2d' ||
+      prefersReducedMotion(this.host) ||
+      this.safeSeed != null ||
+      sim.alpha() <= sim.alphaMin()
+    ) {
+      return;
+    }
+    if (this.forceTickFrame.pending) return;
+    this.forceTickFrame.schedule(() => {
+      if (
+        this.simulation !== sim ||
+        !this.host.isConnected ||
+        !this.viewport.visible ||
+        this.host.view !== '2d' ||
+        prefersReducedMotion(this.host)
+      ) {
+        return;
+      }
+      const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
+      const start = perf ? perf.now() : 0;
+      let ticks = 0;
+      while (sim.alpha() > sim.alphaMin() && ticks < 4) {
+        sim.tick();
+        ticks += 1;
+        if (perf && perf.now() - start >= LARGE_FORCE_FRAME_BUDGET_MS) break;
+      }
+      if (ticks > 0) this.options.onTick();
+      if (sim.alpha() > sim.alphaMin() && this.viewport.visible && this.host.isConnected) {
+        this.resumeLargeForceLoop();
+      }
+    });
+  }
+
+  /** Releases simulation, caches, and position tables when truly disconnected (prevents GC leaks). */
+  releaseDetachedState(): void {
+    this.forceTickFrame.cancel();
+    if (this.simulation) {
+      this.simulation.on('tick', null);
+      this.simulation.stop();
+      this.simulation = undefined;
+    }
+    this.chargeForce = undefined;
+    this.linkForce = undefined;
+    this.simNodeById.clear();
+    this.lastPositionById.clear();
+    this.lastPositionRefs = [];
+    this.danglingLinks = [];
+    this.edgeLabelWidthCache.clear();
+    this.linkPaintVisibilityCache.clear();
+    this.resolvedCssColorCache.clear();
+    this.visibleCommunitiesCache = undefined;
+    this.navigableLinksCache = undefined;
+    this.boundNodeEls = new WeakSet();
+    this.edgeLabelMeasureCanvas = undefined;
+    this.edgeLabelMeasureCtx = undefined;
+    this.pendingPresetFit = false;
+  }
+
   rebuildSimulation(): void {
     if (this.host.view !== '2d' || !this.viewport.d3) return;
+    this.forceTickFrame.cancel();
     this.simulation?.stop();
     this.boundNodeEls = new WeakSet();
+    this.pendingPresetFit = false;
 
     // Keep hidden nodes’ positions but prune removed ids to bound the cache under data churn.
     const liveIds = new Set(this.catalog.graphModel.nodes.map((n) => n.id));
@@ -471,11 +573,18 @@ export class GraphScene {
     // restarts the entire layout.
     const visible = this.visibleNodes();
 
+    if (this.host.layout === 'preset') {
+      this.#rebuildPresetLayout(visible);
+      return;
+    }
+
     if (this.host.layout === 'layered') {
       if (!this.options.layeredEngine()) { void this.options.ensureLayered(); return; }
       this.#rebuildLayeredLayout(visible);
       return;
     }
+
+    if (!hasD3Force(this.viewport.d3)) return;
 
     const prevById = new Map(this.options.nodes().map((n) => [n.id, n]));
     const nodes: SimNode[] = visible.map((n) => {
@@ -540,27 +649,40 @@ export class GraphScene {
       }
     }
 
+    const isLargeForce = nodes.length >= LARGE_FORCE_NODE_THRESHOLD;
     this.linkForce = this.viewport.d3
       .forceLink<SimNode, SimLink>(links)
       .distance(linkDistance);
     this.chargeForce = this.viewport.d3
       .forceManyBody<SimNode>()
       .strength(this.safeChargeStrength);
+    if (isLargeForce) {
+      const veryLarge = nodes.length >= 5000;
+      this.chargeForce.theta?.(veryLarge ? 1.4 : 0.9);
+      this.chargeForce.distanceMax?.(
+        veryLarge ? Math.max(linkDistance * 2.5, 220) : Math.max(linkDistance * 4, 360)
+      );
+    }
 
     const simulation = this.viewport.d3
       .forceSimulation<SimNode, SimLink>(nodes)
       .force('link', this.linkForce)
       .force('charge', this.chargeForce)
-      .force('center', this.viewport.d3.forceCenter(safeWidth / 2, safeHeight / 2))
-      .force(
+      .force('center', this.viewport.d3.forceCenter(safeWidth / 2, safeHeight / 2));
+    if (!isLargeForce) {
+      simulation.force(
         'collide',
         this.viewport.d3
           .forceCollide<SimNode>()
           .radius((n: SimNode) => this.nodeRadius(n) + 10)
-      )
-      .on('tick', this.options.onTick);
+      );
+    } else {
+      simulation.alphaDecay?.(nodes.length >= 5000 ? 0.14 : 0.08);
+      simulation.velocityDecay?.(0.45);
+    }
+    if (!isLargeForce) simulation.on('tick', this.options.onTick);
     this.simulation = simulation;
-    if (!this.viewport.visible) simulation.stop();
+    if (!this.viewport.visible || isLargeForce) simulation.stop();
 
     if (prefersReducedMotion(this.host) || this.safeSeed != null) {
       // Pin known positions while synchronously settling new nodes. Never take ownership of an
@@ -591,6 +713,10 @@ export class GraphScene {
           n.fy = null;
         }
       }
+    } else if (isLargeForce && this.viewport.visible) {
+      // Run one bounded initial tick for immediate spread without blocking the main thread, then
+      // advance within an 8 ms per-frame rAF budget.
+      simulation.tick();
     }
 
     // Publish the exact arrays d3 initialized. Its synchronous coordinate writes feed the
@@ -600,9 +726,21 @@ export class GraphScene {
     this.simNodeById = byId;
     this.options.setLinks(links);
 
-    for (const n of nodes) {
-      if (n.x != null && n.y != null)
-        this.lastPositionById.set(n.id, { x: n.x, y: n.y });
+    this.lastPositionRefs = new Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      if (n.x != null && n.y != null) {
+        const ref = this.lastPositionById.get(n.id) ?? { x: n.x, y: n.y };
+        ref.x = n.x;
+        ref.y = n.y;
+        this.lastPositionById.set(n.id, ref);
+        this.lastPositionRefs[i] = ref;
+      }
+    }
+    this.layoutRevision += 1;
+
+    if (isLargeForce && this.viewport.visible && !prefersReducedMotion(this.host) && this.safeSeed == null) {
+      this.resumeLargeForceLoop();
     }
 
     this.announceHiddenNodeCount(nodes.length);
@@ -623,6 +761,89 @@ export class GraphScene {
       }));
     }
     this.#lastHiddenNodeCount = hiddenNodeCount;
+  }
+
+  /** Preset placement consumes finite authored `node.x`/`node.y` (or `position.x`/`position.y`)
+   *  directly with deterministic ring fallback for missing coords, O(V+E) link resolution, and
+   *  zero `d3-force` usage. */
+  #rebuildPresetLayout(visible: readonly LyraGraphNode[]): void {
+    const ownFinite = (record: unknown, key: string): number | undefined => {
+      if (record === null || typeof record !== 'object') return undefined;
+      const descriptor = getOwnDataDescriptor(record, key);
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+      return typeof descriptor.value === 'number' && Number.isFinite(descriptor.value)
+        ? descriptor.value
+        : undefined;
+    };
+    const { safeWidth, safeHeight } = this.viewport;
+    const centerX = safeWidth / 2;
+    const centerY = safeHeight / 2;
+    const ringRadius = Math.max(80, Math.min(safeWidth, safeHeight) * 0.35);
+
+    const resolvedCoords: ({ x: number; y: number } | null)[] = new Array(visible.length);
+    let missingCount = 0;
+    for (let i = 0; i < visible.length; i++) {
+      const n = visible[i]!;
+      let x = ownFinite(n, 'x');
+      let y = ownFinite(n, 'y');
+      if (x === undefined || y === undefined) {
+        const pos = getOwnDataDescriptor(n, 'position');
+        if (pos !== MISSING_OWN_DATA_DESCRIPTOR && pos !== UNSAFE_OWN_DATA_DESCRIPTOR) {
+          x ??= ownFinite(pos.value, 'x');
+          y ??= ownFinite(pos.value, 'y');
+        }
+      }
+      if (x !== undefined && y !== undefined) {
+        resolvedCoords[i] = { x, y };
+      } else {
+        resolvedCoords[i] = null;
+        missingCount += 1;
+      }
+    }
+
+    const nodes: SimNode[] = new Array(visible.length);
+    const byId = new Map<string, SimNode>();
+    let missingIndex = 0;
+    for (let i = 0; i < visible.length; i++) {
+      const n = visible[i]!;
+      const preset = resolvedCoords[i];
+      let x: number;
+      let y: number;
+      if (preset) {
+        x = preset.x;
+        y = preset.y;
+      } else {
+        const angle = (2 * Math.PI * missingIndex) / Math.max(1, missingCount);
+        missingIndex += 1;
+        x = centerX + Math.cos(angle) * ringRadius;
+        y = centerY + Math.sin(angle) * ringRadius;
+      }
+      const simNode: SimNode = { ...n, x, y };
+      nodes[i] = simNode;
+      byId.set(simNode.id, simNode);
+    }
+
+    const { resolved, dangling } = this.resolveLinksAgainst(byId);
+    this.danglingLinks = dangling;
+    this.syncDanglingStubTargets();
+    this.simulation = undefined;
+    this.chargeForce = undefined;
+    this.linkForce = undefined;
+    this.options.setNodes(nodes);
+    this.simNodeById = byId;
+    this.options.setLinks(resolved);
+    this.lastPositionRefs = new Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      const ref = this.lastPositionById.get(n.id) ?? { x: n.x!, y: n.y! };
+      ref.x = n.x!;
+      ref.y = n.y!;
+      this.lastPositionById.set(n.id, ref);
+      this.lastPositionRefs[i] = ref;
+    }
+    this.layoutRevision += 1;
+    this.pendingPresetFit = nodes.length > 0;
+    this.announceHiddenNodeCount(nodes.length);
   }
 
   /** Layered placement uses diameter-sized boxes and centers the result. It needs no force
@@ -664,10 +885,18 @@ export class GraphScene {
     this.options.setNodes(nodes);
     this.simNodeById = byId;
     this.options.setLinks(resolved);
-    for (const n of nodes) {
-      if (n.x != null && n.y != null)
-        this.lastPositionById.set(n.id, { x: n.x, y: n.y });
+    this.lastPositionRefs = new Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      if (n.x != null && n.y != null) {
+        const ref = this.lastPositionById.get(n.id) ?? { x: n.x, y: n.y };
+        ref.x = n.x;
+        ref.y = n.y;
+        this.lastPositionById.set(n.id, ref);
+        this.lastPositionRefs[i] = ref;
+      }
     }
+    this.layoutRevision += 1;
     this.announceHiddenNodeCount(nodes.length);
   }
 
@@ -738,25 +967,40 @@ export class GraphScene {
     x2: number;
     y2: number;
   } {
+    const out = { x1: 0, y1: 0, x2: 0, y2: 0 };
+    this.writeLinkCoordinates(link, out);
+    return out;
+  }
+
+  /** Zero-allocation coordinate write used on simulation ticks and canvas geometry refreshes. */
+  writeLinkCoordinates(
+    link: SimLink,
+    out: { x1: number; y1: number; x2: number; y2: number },
+  ): void {
     const source = link.source as SimNode;
     const target = link.target as SimNode;
     const x1 = source.x ?? 0;
     const y1 = source.y ?? 0;
     const targetX = target.x ?? 0;
     const targetY = target.y ?? 0;
-    if (!link.directed || link.dangling)
-      return { x1, y1, x2: targetX, y2: targetY };
+    out.x1 = x1;
+    out.y1 = y1;
+    if (!link.directed || link.dangling) {
+      out.x2 = targetX;
+      out.y2 = targetY;
+      return;
+    }
     const dx = targetX - x1;
     const dy = targetY - y1;
     const distance = Math.hypot(dx, dy);
-    if (distance === 0) return { x1, y1, x2: targetX, y2: targetY };
+    if (distance === 0) {
+      out.x2 = targetX;
+      out.y2 = targetY;
+      return;
+    }
     const inset = Math.min(this.nodeRadius(target), distance);
-    return {
-      x1,
-      y1,
-      x2: targetX - (dx / distance) * inset,
-      y2: targetY - (dy / distance) * inset,
-    };
+    out.x2 = targetX - (dx / distance) * inset;
+    out.y2 = targetY - (dy / distance) * inset;
   }
 
   /** World-space midpoint of a link, offset EDGE_LABEL_OFFSET_PX perpendicular to the segment

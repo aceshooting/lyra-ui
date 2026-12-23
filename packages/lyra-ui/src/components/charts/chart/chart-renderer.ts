@@ -12,7 +12,7 @@ import type { ChartInteraction } from './chart-interaction.js';
 import type { ChartLayout } from './chart-layout.js';
 import type { ChartModel, RuntimeChartConfiguration } from './chart-model.js';
 import type { ChartPaint } from './chart-paint.js';
-import { ChartSnapshotController, renderChartPng, type LyraChartSnapshotOptions } from './chart-snapshot.js';
+import type { ChartSnapshotController, LyraChartSnapshotOptions } from './chart-snapshot.js';
 import type { ChartSurface } from './chart-surface.js';
 import { createCanvasChart, disposeChart, guardCanvasRenderer } from './chart-surface-shared.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
@@ -78,7 +78,14 @@ function isNonInteractiveChartCanvas(
 export class ChartCanvasRenderer {
   builtType?: string;
   builtPlugins: LyraChartPlugin[] = [];
-  readonly snapshots = new ChartSnapshotController();
+  #snapshots?: ChartSnapshotController;
+  #snapshotDisconnectGeneration = 0;
+  readonly snapshots = {
+    disconnect: (): void => {
+      this.#snapshotDisconnectGeneration += 1;
+      this.#snapshots?.disconnect();
+    },
+  };
   readonly withCanvasRenderer: ReturnType<typeof guardCanvasRenderer>;
 
   readonly #chartAreaPlugin: {
@@ -232,9 +239,18 @@ export class ChartCanvasRenderer {
     this.canvasTokens.rememberTheme();
   }
 
-  snapshotPng(owner: HTMLElement, options: LyraChartSnapshotOptions): Promise<string> {
+  async snapshotPng(owner: HTMLElement, options: LyraChartSnapshotOptions): Promise<string> {
     const { host, model } = this;
-    return this.snapshots.capture(owner, options, async () => {
+    if (!host.isConnected) {
+      throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
+    }
+    const disconnectGeneration = this.#snapshotDisconnectGeneration;
+    const { ChartSnapshotController, renderChartPng } = await import('./chart-snapshot.js');
+    if (disconnectGeneration !== this.#snapshotDisconnectGeneration || !host.isConnected) {
+      throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
+    }
+    const snapshots = (this.#snapshots ??= new ChartSnapshotController());
+    return snapshots.capture(owner, options, async () => {
       await host.updateComplete;
       if (!host.usesChartJs) return undefined;
       await host.rendererReady;

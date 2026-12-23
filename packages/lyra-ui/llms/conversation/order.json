@@ -35,5 +35,6 @@
   "lr-selection-toolbar",
   "lr-realtime-session",
   "consumer-integration-notes",
-  "exported-typescript-contracts"
+  "exported-typescript-contracts",
+  "lr-comment-thread"
 ]

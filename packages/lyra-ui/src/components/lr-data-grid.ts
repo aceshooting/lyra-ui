@@ -3,11 +3,10 @@ export type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../in
 export * from './data/data-grid/data-grid.class.js';
 import { LyraDataGrid } from './data/data-grid/data-grid.class.js';
 import { defineElement } from '../internal/prefix.js';
-// The shared loading/error/empty renderer composes <lr-empty> for the built-in error state.
-import './lr-empty.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-// The pager registers the first time a grid paginates.
+// The pager and built-in error empty state register on first use.
 defineLazyChildren('data-grid', {
   pagination: () => import('./lr-pagination.js'),
+  empty: () => import('./lr-empty.js'),
 });
 defineElement('data-grid', LyraDataGrid);

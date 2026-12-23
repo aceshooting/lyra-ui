@@ -178,14 +178,30 @@ export function exportLiteChartData(
   context: {
     readonly locale: string;
     readonly svgEl: SVGSVGElement | undefined;
+    readonly canvasEl?: HTMLCanvasElement | undefined;
     readonly awaitingFitMeasurement: boolean;
     readonly refreshPreparedModel: () => void;
   },
 ): string {
   if (format === 'png') {
     if (host.isUpdatePending || context.awaitingFitMeasurement || !context.svgEl || host.loading || model.pending || model.failed) return '';
-    try { return rasterizeSvgPng(context.svgEl, host.ownerDocument.defaultView?.devicePixelRatio || 1); }
-    catch { return ''; }
+    try {
+      const dpr = host.ownerDocument.defaultView?.devicePixelRatio || 1;
+      const overlay = context.canvasEl;
+      if (overlay && overlay.width > 0 && overlay.height > 0) {
+        const box = svgRasterBox(context.svgEl);
+        if (!box) return '';
+        const out = host.ownerDocument.createElement('canvas');
+        out.width = Math.max(1, Math.round(box.width * dpr));
+        out.height = Math.max(1, Math.round(box.height * dpr));
+        const ctx = out.getContext('2d');
+        if (!ctx) return '';
+        paintSvgToCanvas(context.svgEl, ctx, out.width, out.height);
+        ctx.drawImage(overlay, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      }
+      return rasterizeSvgPng(context.svgEl, dpr);
+    } catch { return ''; }
   }
   if (format === 'svg') {
     const XMLSerializerCtor = host.ownerDocument?.defaultView?.XMLSerializer;
@@ -280,6 +296,7 @@ export function captureLiteChartPngSnapshot(
   options: LyraChartSnapshotOptions,
   context: {
     svgEl(): SVGSVGElement | undefined;
+    canvasEl?(): HTMLCanvasElement | undefined;
     awaitingFitMeasurement(): boolean;
     preparedInvalid(): boolean;
     setPlotSize(width: number, height: number): void;
@@ -314,6 +331,10 @@ export function captureLiteChartPngSnapshot(
       const context2d = canvas.getContext('2d');
       if (!context2d) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
       paintSvgToCanvas(svg, context2d, canvas.width, canvas.height);
+      const overlay = context.canvasEl?.();
+      if (overlay && overlay.width > 0 && overlay.height > 0) {
+        context2d.drawImage(overlay, 0, 0, canvas.width, canvas.height);
+      }
       return encode();
     },
     legend: async (): Promise<SnapshotLegendCompositor> => (await import('./chart-snapshot-legend.js')).appendSnapshotLegend,

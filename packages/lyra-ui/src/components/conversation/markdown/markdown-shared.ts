@@ -268,7 +268,13 @@ export function getCachedHighlight(cache: Map<string, string>, key: string): str
 
 const cacheBytes = new WeakMap<Map<string, string>, number>();
 
-/** Byte accounting assumes every entry arrived through this function: replace a cache, never `clear()` it. */
+/** Empties a highlight cache and resets its incremental byte accounting. */
+export function clearCachedHighlights(cache: Map<string, string>): void {
+  cache.clear();
+  cacheBytes.delete(cache);
+}
+
+/** Byte accounting assumes every entry arrived through this function: use {@link clearCachedHighlights} to empty it. */
 export function setCachedHighlight(
   cache: Map<string, string>,
   key: string,
@@ -1319,14 +1325,50 @@ export function finishMarkdownHtml(
   linkSchemes: ReadonlySet<string> | null = null,
 ): string {
   if (typeof rawHtml !== 'string') throw new TypeError('The Markdown parser returned non-string markup.');
-  let result = rawHtml;
+  const hasDocument = typeof document !== 'undefined' && typeof document.createElement === 'function';
   if (policy !== null) {
     if (!deps.DOMPurify) throw new Error('The HTML sanitizer is unavailable.');
+    const mayNeedInputs = /<input\b/i.test(rawHtml);
+    const mayNeedHighlights = /data-lr-shiki-/i.test(rawHtml);
+    const mayNeedRelGuard = hasRawHtml && /target/i.test(rawHtml);
+    const mayNeedLinkSchemes = linkSchemes !== null && /<(?:a|area)[\s/>]/i.test(rawHtml);
+    const mayNeedStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(rawHtml);
+    if (hasDocument && (mayNeedInputs || mayNeedHighlights || mayNeedRelGuard || mayNeedLinkSchemes || mayNeedStripImages)) {
+      const sanitized = deps.DOMPurify.sanitize(rawHtml, { ...policy, RETURN_DOM_FRAGMENT: true });
+      if (
+        typeof sanitized === 'object' &&
+        sanitized !== null &&
+        (sanitized as Partial<Node>).nodeType === 11
+      ) {
+        const root = sanitized as DocumentFragment;
+        if (mayNeedInputs) neutralizeMarkdownInputsInRoot(root);
+        if (mayNeedHighlights) restoreMarkdownHighlightStylesInRoot(root);
+        if (mayNeedRelGuard) enforceMarkdownAnchorRelGuardInRoot(root);
+        if (mayNeedLinkSchemes && linkSchemes) enforceMarkdownLinkSchemesInRoot(root, linkSchemes);
+        if (mayNeedStripImages) stripMarkdownImagesInRoot(root);
+        const template = document.createElement('template');
+        template.content.appendChild(root);
+        return template.innerHTML;
+      }
+      if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
+      return postProcessMarkdownHtmlString(sanitized, true, hasRawHtml, withoutImages, linkSchemes, hasDocument);
+    }
     const sanitized = deps.DOMPurify.sanitize(rawHtml, policy);
     if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
-    result = sanitized;
+    return postProcessMarkdownHtmlString(sanitized, true, hasRawHtml, withoutImages, linkSchemes, hasDocument);
   }
-  const needInputs = policy !== null && /<input\b/i.test(result);
+  return postProcessMarkdownHtmlString(rawHtml, false, hasRawHtml, withoutImages, linkSchemes, hasDocument);
+}
+
+function postProcessMarkdownHtmlString(
+  result: string,
+  sanitized: boolean,
+  hasRawHtml: boolean,
+  withoutImages: boolean,
+  linkSchemes: ReadonlySet<string> | null,
+  hasDocument: boolean,
+): string {
+  const needInputs = sanitized && /<input\b/i.test(result);
   const needHighlights = /data-lr-shiki-/i.test(result);
   const needRelGuard = hasRawHtml && /target/i.test(result);
   const needLinkSchemes = linkSchemes !== null && /<(?:a|area)[\s/>]/i.test(result);
@@ -1334,7 +1376,7 @@ export function finishMarkdownHtml(
   if (!needInputs && !needHighlights && !needRelGuard && !needLinkSchemes && !needStripImages) {
     return result;
   }
-  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+  if (!hasDocument) {
     if (needInputs || needRelGuard || needLinkSchemes || needStripImages) {
       throw new Error('Markdown HTML post-processing requires a document.');
     }

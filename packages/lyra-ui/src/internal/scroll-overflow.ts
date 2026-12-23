@@ -88,6 +88,7 @@ export class ScrollOverflowController implements ReactiveController {
   #pendingFrame?: { readonly owner: Window; handle: number };
   #needsMeasure = false;
   #measuredOnce = false;
+  #lastChildCount = -1;
   #onScroll = (): void => {
     this.measureEdges(false);
   };
@@ -114,14 +115,14 @@ export class ScrollOverflowController implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.sync(true);
+    this.sync();
   }
 
   hostUpdated(): void {
-    this.sync(false);
+    this.sync();
   }
 
-  private sync(fromConnect: boolean): void {
+  private sync(): void {
     const resolved = this.resolve();
     const element = resolved?.isConnected ? resolved : undefined;
     const ownerWindow = element?.ownerDocument.defaultView ?? undefined;
@@ -159,14 +160,17 @@ export class ScrollOverflowController implements ReactiveController {
       }
     }
     if (!element) return;
-    // Defer initial mount, reconnect and re-target measurements to the next animation frame so
-    // connecting components never force synchronous layout inside Lit's first-render microtask.
-    // Consumers with a custom resize scheduler (such as tab-group's reveal pass) or subsequent
-    // content updates on an already-bound track measure immediately.
-    if (fromConnect || (changedTarget && !this.scheduleResize)) {
-      this.scheduleSyncMeasure();
-    } else {
+    // A consumer supplying a custom resize scheduler (such as tab-group's multi-pass initial
+    // reveal) depends on `[data-scroll-overflow]` being current before its own `updated()` runs
+    // whenever its tracked container's children are populated or change count; every other mount,
+    // reconnect, and host update defers into one coalesced animation frame.
+    const childCount = element.childElementCount;
+    const shouldSyncForScheduler = Boolean(this.scheduleResize) && childCount > 0 && childCount !== this.#lastChildCount;
+    this.#lastChildCount = childCount;
+    if (shouldSyncForScheduler) {
       this.runMeasure();
+    } else {
+      this.scheduleSyncMeasure();
     }
   }
 
@@ -218,6 +222,7 @@ export class ScrollOverflowController implements ReactiveController {
     this.cancelScheduledMeasure();
     this.#needsMeasure = false;
     this.#measuredOnce = false;
+    this.#lastChildCount = -1;
     this.#observer?.disconnect();
     this.#observer = undefined;
     this.#observed = undefined;

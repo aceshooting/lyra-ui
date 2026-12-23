@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'A művelet jóváhagyva.',
   confirmDeniedAnnounce: 'A művelet elutasítva.',
   deny: 'Elutasítás',
-  edit: 'Szerkesztés',
   approve: 'Jóváhagyás',
   invalidJson: 'Érvénytelen JSON.',
   fieldMustBeString: 'Szövegnek kell lennie.',

@@ -148,4 +148,57 @@ describe('search text reuse by row mutability', () => {
     expect(instance.reads, 'a frozen class instance is read again').to.be.greaterThan(before.instance);
     expect(opaque.reads, 'a record that cannot be inspected is read again').to.be.greaterThan(before.opaque);
   });
+
+  it('matches plain-record numbers, booleans, null, BigInt, escaped strings and JSON punctuation queries', async () => {
+    const el = await table([
+      { id: 'n1', name: 'Quote "yes"', data: 42 },
+      { id: 'n2', name: 'Flagged', data: true },
+      { id: 'n3', name: 'Empty', data: null },
+      { id: 'n4', name: 'Huge', data: 9876543210123456789n },
+    ]);
+    el.filterText = '42';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n1']);
+    el.filterText = 'true';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n2']);
+    el.filterText = 'null';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n3']);
+    el.filterText = '9876543210123456789';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n4']);
+    el.filterText = '"name":"flagged"';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n2']);
+    el.filterText = 'quote \\"yes\\"';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['n1']);
+  });
+
+  it('reuses cached search text for frozen scalar rows across array replacements and handles cyclic nested values', async () => {
+    const frozenRows = [
+      Object.freeze({ id: 'f1', name: 'Frozen Alpha', score: 100 }),
+      Object.freeze({ id: 'f2', name: 'Frozen Beta', score: 200 }),
+    ];
+    const el = await table(frozenRows);
+    el.filterText = 'alpha';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['f1']);
+
+    el.rows = [...frozenRows];
+    el.filterText = 'beta';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['f2']);
+
+    const cyclic: Record<string, unknown> = { id: 'c1', name: 'Nested Cycle', extra: { tag: 'deep-hit', big: 123n } };
+    cyclic['self'] = cyclic;
+    el.rows = [cyclic as unknown as FilterRow];
+    el.filterText = 'deep-hit';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
+    el.filterText = '123';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
+  });
 });

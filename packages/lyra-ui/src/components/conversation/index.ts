@@ -8,6 +8,7 @@ export * from '../lr-checkpoint.js';
 export * from '../lr-code-block.js';
 export { LyraCodeBlockCore } from '../lr-code-block-core.js';
 export type { LyraCodeBlockCoreEventMap, ShikiLanguageInput } from '../lr-code-block-core.js';
+export * from '../lr-comment-thread.js';
 export * from '../lr-conversation-item.js';
 export * from '../lr-generation-metrics.js';
 export * from '../lr-handoff-divider.js';

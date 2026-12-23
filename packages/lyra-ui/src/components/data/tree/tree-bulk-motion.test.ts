@@ -144,3 +144,36 @@ it('settles expanded data trees in a single render cascade without allocating la
   await firstChild.updateComplete;
   expect(setAttrCalls).to.equal(0);
 });
+
+it('batches shadow-nested data branch style reads during bulk expandAll()', async () => {
+  const data = Array.from({ length: 2 }, (_, rootIndex) => ({
+    id: `r-${rootIndex}`,
+    label: `Root ${rootIndex}`,
+    children: Array.from({ length: 8 }, (_, branchIndex) => ({
+      id: `r-${rootIndex}-b-${branchIndex}`,
+      label: `Branch ${rootIndex}.${branchIndex}`,
+      children: [{ id: `r-${rootIndex}-b-${branchIndex}-l`, label: 'Leaf' }],
+    })),
+  }));
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Nested" data-lr-motion="system" .data=${data}></lr-tree>`);
+  await tree.updateComplete;
+  const original = window.getComputedStyle;
+  let shadowChildrenReads = 0;
+  window.getComputedStyle = (target, pseudo) => {
+    if (
+      target instanceof Element &&
+      target.getAttribute('part') === 'children' &&
+      target.getRootNode() instanceof ShadowRoot &&
+      ((target.getRootNode() as ShadowRoot).host.getRootNode() instanceof ShadowRoot)
+    ) {
+      shadowChildrenReads += 1;
+    }
+    return original.call(window, target, pseudo);
+  };
+  try {
+    await tree.expandAll();
+    expect(shadowChildrenReads, 'shadow-nested unstyled data branches share one cached read').to.be.at.most(1);
+  } finally {
+    window.getComputedStyle = original;
+  }
+});

@@ -17,7 +17,7 @@ import { srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './graph.styles.js';
-import { loadD3, type D3Modules } from './graph-loader.js';
+import { hasD3Force, loadD3, loadD3Preset, type D3Modules, type D3PresetModules } from './graph-loader.js';
 import { normalizeGraphCamera } from './graph-spatial-model.js';
 import { finiteRange, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -55,10 +55,10 @@ export type {
 } from './graph-model.js';
 // Source navigation registers the pager the first time it renders.
 const GRAPH_CHILDREN = { pagination: () => import('../../lr-pagination.js') };
-export type LyraGraphLayout = 'force' | 'layered';
+export type LyraGraphLayout = 'force' | 'layered' | 'preset';
 
 const GRAPH_LAYOUT = literalSetConverter<LyraGraphLayout>(
-  ['force', 'layered'],
+  ['force', 'layered', 'preset'],
   'force'
 );
 const GRAPH_VIEW = literalSetConverter<LyraGraphView>(['2d', '3d', 'list'], '2d');
@@ -785,6 +785,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   // Tests can substitute the loader before connection.
   private loadLibrary: () => Promise<D3Modules | null> = loadD3;
+  private loadPresetLibrary: () => Promise<D3PresetModules | null> = loadD3Preset;
+  #detachReleaseTimer?: ReturnType<typeof globalThis.setTimeout>;
+  #detachedReleased = false;
   #libraryLoad?: Promise<void>;
 
   // Ignore imports from a previous connection.
@@ -845,8 +848,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       const reduced = prefersReducedMotion(this);
       if (reduced !== this.reducedMotion) {
         this.reducedMotion = reduced;
-        if (reduced) this.scene.simulation?.stop();
-        else if (this.viewport.visible && this.view === '2d' && this.scene.safeSeed == null) this.scene.simulation?.restart();
+        if (reduced) {
+          this.scene.stopLargeForceLoop();
+          this.scene.simulation?.stop();
+        } else if (this.viewport.visible && this.view === '2d' && this.scene.safeSeed == null) {
+          if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+          else this.scene.simulation?.restart();
+        }
       }
       this.#invalidateStyleCaches();
       this.viewport.refreshRelativeSize();
@@ -895,7 +903,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   override connectedCallback(): void {
+    if (this.#detachReleaseTimer !== undefined) {
+      globalThis.clearTimeout(this.#detachReleaseTimer);
+      this.#detachReleaseTimer = undefined;
+    }
     super.connectedCallback();
+    if (this.#detachedReleased) {
+      this.#detachedReleased = false;
+      if (this.view === '2d' && this.viewport.d3) {
+        this.scene.rebuildSimulation();
+        this.requestUpdate();
+      }
+    }
     if (this.hasUpdated) { this.#invalidateStyleCaches(); this.viewport.refreshRelativeSize(); }
     this.catalog.sourceInputs = undefined; this.catalog.syncGraphSource();
     // Detached property changes can replace the render node even if their values round-trip.
@@ -921,10 +940,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   #setGraphVisibility(visible: boolean): void {
     const wasVisible = this.viewport.visible;
     this.viewport.visible = visible;
-    if (!visible) this.scene.simulation?.stop();
-    else if (!wasVisible) {
+    if (!visible) {
+      this.scene.stopLargeForceLoop();
+      this.scene.simulation?.stop();
+    } else if (!wasVisible) {
       if (!this.reducedMotion && this.scene.safeSeed == null && this.view === '2d' &&
-        this.scene.simulation && this.scene.simulation.alpha() > this.scene.simulation.alphaMin()) this.scene.simulation.restart();
+        this.scene.simulation && this.scene.simulation.alpha() > this.scene.simulation.alphaMin()) {
+        if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+        else this.scene.simulation.restart();
+      }
       if (this.canvasSurface.canvasDrawPending) { this.canvasSurface.canvasDrawPending = false; this.canvasSurface.scheduleCanvasDraw(); }
     }
   }
@@ -942,8 +966,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.hasUpdated && !this.loadFailed) void this.bridge.ensureLayered();
     // Synchronous reparenting preserves the DOM and stopped simulation. Resume in place to keep
     // settled positions and avoid restarting the full animation.
-    if (this.viewport.d3) {
-      if (this.viewport.visible && !this.reducedMotion && this.scene.safeSeed == null) this.scene.simulation?.restart();
+    const needsForce = this.layout === 'force';
+    const d3Ready = this.viewport.d3 && (!needsForce || hasD3Force(this.viewport.d3));
+    if (d3Ready) {
+      if (this.viewport.visible && !this.reducedMotion && this.scene.safeSeed == null) {
+        if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+        else this.scene.simulation?.restart();
+      }
       // The canvas survives reparenting but its resize and DPR watchers do not. Re-arm them
       // without waiting for a property change.
       if (
@@ -959,7 +988,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       return;
     }
     const generation = ++this.#loadGeneration;
-    const pending = this.loadLibrary().then(async (mods) => {
+    const usePresetOnly = this.layout === 'preset' && this.loadLibrary === loadD3;
+    const loaderPromise = usePresetOnly ? this.loadPresetLibrary() : this.loadLibrary();
+    const pending = loaderPromise.then(async (mods) => {
       // Keep the server loading branch until Lit claims the hydration markers. A cached d3
       // import could otherwise replace the shadow tree. Client-only mounts need just the first
       // update.
@@ -988,14 +1019,32 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.#libraryLoad = pending;
   }
 
+  #releaseDetachedResources(): void {
+    this.#detachedReleased = true;
+    this.scene.releaseDetachedState();
+    this.viewport.detachZoom();
+    this.canvasSurface.releaseDetachedResources();
+    this.svgSurface.releaseDetachedDom();
+    this.simNodes = [];
+    this.simLinks = [];
+    this.#svgTemplate = undefined;
+  }
+
   override disconnectedCallback(): void {
     this.viewport.finishDeferredCamera(false);
     this.catalog.disconnect();
     super.disconnectedCallback();
     this.bridge.disconnect();
     this.#loadGeneration += 1;
+    this.scene.stopLargeForceLoop();
     this.scene.simulation?.stop();
+    this.scene.edgeLabelWidthCache.clear();
+    this.scene.linkPaintVisibilityCache.clear();
+    this.scene.resolvedCssColorCache.clear();
+    this.scene.visibleCommunitiesCache = undefined;
+    this.scene.navigableLinksCache = undefined;
     this.canvasSurface.cancelGestures();
+    this.canvasSurface.releaseOffscreenResources();
     // Retiring the tween also settles pending focusNode() and fit() calls.
     this.viewport.cancelCameraTween();
     this.#intersectionObserver?.disconnect();
@@ -1007,6 +1056,14 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.canvasSurface.canvasTooltipEl?.setAttribute('hidden', '');
     this.reconciler.clearPendingFocus();
     this.viewport.viewportChangeFrame.cancel();
+    // Preserve simulation identity across synchronous reparents and single-microtask detached
+    // updates, then release all retained simulation/d3-zoom/position references once confirmed
+    // disconnected on the next task so detached graphs never leak memory.
+    if (this.#detachReleaseTimer !== undefined) globalThis.clearTimeout(this.#detachReleaseTimer);
+    this.#detachReleaseTimer = globalThis.setTimeout(() => {
+      this.#detachReleaseTimer = undefined;
+      if (!this.isConnected) this.#releaseDetachedResources();
+    }, 0);
   }
 
   override adoptedCallback(): void {
@@ -1127,9 +1184,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.canvasSurface.retire();
       }
     }
+    if (changed.has('layout') && this.view === '2d' && this.isConnected && this.layout === 'force' && !hasD3Force(this.viewport.d3)) {
+      this.connect2d();
+    }
     // Blocked columns render only the error part, which waits on no optional module.
+    const needsForce = this.layout === 'force' && !hasD3Force(this.viewport.d3);
     this.loading = this.view === '2d' && !this.loadFailed && !this.#graphColumnsBlocked &&
-      (!this.viewport.d3 || (this.layout === 'layered' && !this.bridge.layeredEngine));
+      (!this.viewport.d3 || needsForce || (this.layout === 'layered' && !this.bridge.layeredEngine));
     this.#announceBlockedColumns();
     if (changed.has('height') || changed.has('width')) this.viewport.syncRequestedHeightVar();
     if (changed.has('fitTo') && this.fitTo !== 'container') this.containerSize = null;
@@ -1236,16 +1297,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    */
   private onTick(): void {
     this.scene.syncDanglingStubTargets();
-    // Preserve mid-drag and mid-settle positions across visibility toggles before the next
-    // rebuild.
-    for (const n of this.simNodes) {
-      if (n.x != null && n.y != null) {
-        const position = this.scene.lastPositionById.get(n.id) ?? { x: n.x, y: n.y };
-        position.x = n.x;
-        position.y = n.y;
-        this.scene.lastPositionById.set(n.id, position);
-      }
-    }
+    // Preserve mid-drag and mid-settle positions across visibility toggles without per-tick Map
+    // lookups.
+    this.scene.syncLastPositions();
     if (this.renderer === 'canvas') {
       if (this.canvasSurface.canvasScene) this.canvasSurface.refreshCanvasGeometry(this.canvasSurface.canvasScene);
       this.canvasSurface.markCanvasCameraDirty();

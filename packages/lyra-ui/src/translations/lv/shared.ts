@@ -149,6 +149,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Nodots aģentam {agent}',
   handoffFromToAgent: 'Nodots no {from} aģentam {to}',
   thinking: 'Domā…',
+  edit: 'Rediģēt',
   fieldRequired: 'Šis lauks ir obligāts.',
   unsupportedFieldType: 'Neatbalstīts lauka tips “{type}”.',
   valueInvalid: 'Vērtība nav derīga.',

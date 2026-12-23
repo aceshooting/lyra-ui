@@ -165,6 +165,8 @@ export type LyraComboboxVueProps = LyraVueCustomElement<'lr-combobox'>;
 
 export type LyraCommandPaletteVueProps = LyraVueCustomElement<'lr-command-palette'>;
 
+export type LyraCommentThreadVueProps = LyraVueCustomElement<'lr-comment-thread'>;
+
 export type LyraCommitCardVueProps = LyraVueCustomElement<'lr-commit-card'>;
 
 export type LyraCommunityCardVueProps = LyraVueCustomElement<'lr-community-card'>;
@@ -383,6 +385,8 @@ export type LyraLiveRegionVueProps = LyraVueCustomElement<'lr-live-region'>;
 
 export type LyraLocalePickerVueProps = LyraVueCustomElement<'lr-locale-picker'>;
 
+export type LyraLogViewerVueProps = LyraVueCustomElement<'lr-log-viewer'>;
+
 export type LyraMapVueProps = LyraVueCustomElement<'lr-map'>;
 
 export type LyraMapAnchorVueProps = LyraVueCustomElement<'lr-map-anchor'>;
@@ -563,6 +567,8 @@ export type LyraSchedulerVueProps = LyraVueCustomElement<'lr-scheduler'>;
 
 export type LyraScrollerVueProps = LyraVueCustomElement<'lr-scroller'>;
 
+export type LyraSearchQueryInputVueProps = LyraVueCustomElement<'lr-search-query-input'>;
+
 export type LyraSectionNavVueProps = LyraVueCustomElement<'lr-section-nav'>;
 
 export type LyraSegmentedVueProps = LyraVueCustomElement<'lr-segmented'>;
@@ -701,6 +707,8 @@ export type LyraTreeVueProps = LyraVueCustomElement<'lr-tree'>;
 
 export type LyraTreeItemVueProps = LyraVueCustomElement<'lr-tree-item'>;
 
+export type LyraTreeSelectVueProps = LyraVueCustomElement<'lr-tree-select'>;
+
 export type LyraTreemapVueProps = LyraVueCustomElement<'lr-treemap'>;
 
 export type LyraTypingIndicatorVueProps = LyraVueCustomElement<'lr-typing-indicator'>;
@@ -796,6 +804,7 @@ export interface LyraVueGlobalComponents {
   'lr-color-picker': LyraColorPickerVueProps;
   'lr-combobox': LyraComboboxVueProps;
   'lr-command-palette': LyraCommandPaletteVueProps;
+  'lr-comment-thread': LyraCommentThreadVueProps;
   'lr-commit-card': LyraCommitCardVueProps;
   'lr-community-card': LyraCommunityCardVueProps;
   'lr-compare-panel': LyraComparePanelVueProps;
@@ -905,6 +914,7 @@ export interface LyraVueGlobalComponents {
   'lr-lite-chart': LyraLiteChartVueProps;
   'lr-live-region': LyraLiveRegionVueProps;
   'lr-locale-picker': LyraLocalePickerVueProps;
+  'lr-log-viewer': LyraLogViewerVueProps;
   'lr-map': LyraMapVueProps;
   'lr-map-anchor': LyraMapAnchorVueProps;
   'lr-markdown': LyraMarkdownVueProps;
@@ -995,6 +1005,7 @@ export interface LyraVueGlobalComponents {
   'lr-scatter-chart': LyraScatterChartVueProps;
   'lr-scheduler': LyraSchedulerVueProps;
   'lr-scroller': LyraScrollerVueProps;
+  'lr-search-query-input': LyraSearchQueryInputVueProps;
   'lr-section-nav': LyraSectionNavVueProps;
   'lr-segmented': LyraSegmentedVueProps;
   'lr-select': LyraSelectVueProps;
@@ -1064,6 +1075,7 @@ export interface LyraVueGlobalComponents {
   'lr-transfer-manager': LyraTransferManagerVueProps;
   'lr-tree': LyraTreeVueProps;
   'lr-tree-item': LyraTreeItemVueProps;
+  'lr-tree-select': LyraTreeSelectVueProps;
   'lr-treemap': LyraTreemapVueProps;
   'lr-typing-indicator': LyraTypingIndicatorVueProps;
   'lr-unit-picker': LyraUnitPickerVueProps;

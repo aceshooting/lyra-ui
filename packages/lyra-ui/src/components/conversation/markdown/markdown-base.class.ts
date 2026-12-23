@@ -46,6 +46,7 @@ import {
   applyMarkdownFragmentAnchor,
   applyMarkdownTextQuoteAnchor,
   beginMarkdownDepsLoad,
+  clearCachedHighlights,
   getCachedHighlight,
   hitTestHighlightRanges,
   HIGHLIGHT_CACHE_MAX,
@@ -206,6 +207,7 @@ class LyraMarkdownRuntimeElement extends LyraElement<MarkdownRuntimeEventMap> {
 export type MarkdownHighlightAttempt = string | null | undefined;
 
 const sharedHighlightCache = new Map<string, string>();
+const liveMarkdownInstances = new Set<MarkdownRuntimeBase>();
 const highlightGrammarIds = new WeakMap<object, number>();
 let nextHighlightGrammarId = 1;
 function highlightGrammarKey(languages: object | undefined, key: string): string {
@@ -454,6 +456,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   override connectedCallback(): void {
     super.connectedCallback();
+    liveMarkdownInstances.add(this);
     this.markdownVariant.connectedInstances.add(this);
     if (this.hasUpdated) {
       this.refreshTheme();
@@ -493,7 +496,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.rememberedFocus = undefined;
     this.highlightToken++;
     this.completedHighlights = new Map();
+    this.failedHighlightKeys.clear();
     this.warmedStreamingLanguages.clear();
+    this.codeBlocks = [];
     this.resolvedHighlightRanges = [];
     this.highlightHandle?.release();
     this.highlightHandle = undefined;
@@ -502,6 +507,15 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.cancelHighlightRepaint();
     this.domSnapshot?.observer.disconnect(); this.domSnapshot = undefined;
     this.fallbackCode.reset();
+    if (!this.isConnected) {
+      this.progressiveSession = undefined;
+      this.progressiveAdopted = false;
+      this.progressiveRebuild = false;
+      this.progressiveChangedFrom = 0;
+      this.renderedBlocks.length = 0;
+      liveMarkdownInstances.delete(this);
+      if (liveMarkdownInstances.size === 0) clearCachedHighlights(sharedHighlightCache);
+    }
   }
 
   override adoptedCallback(): void {
@@ -712,6 +726,32 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
   }
 
+  private canAdoptProgressiveSession(
+    session: MarkdownProgressiveSession,
+    deps: MarkdownDeps,
+    mode: MarkdownHtmlMode,
+  ): boolean {
+    if (!deps.marked || (mode === 'sanitize' && !deps.DOMPurify)) return false;
+    if (session.failed || !session.isComplete || session.blocks.length === 0 || session.hasDefinitions) return false;
+    if (this.math && session.hadMathFallback && this.markdownVariant.katexState.getIfLoaded() !== null) return false;
+    if (session.blocks.some((block) => block.hasRawHtml || !block.balanced)) return false;
+    const configurations = [this.markdownVariant.sharedParser.get(deps.marked)?.defaults, this.marked?.defaults];
+    for (const configuration of configurations) {
+      if (!configuration || typeof configuration !== 'object') continue;
+      if (
+        configuration['pedantic'] === true ||
+        configuration['async'] === true ||
+        configuration['renderer'] != null ||
+        configuration['hooks'] != null ||
+        configuration['extensions'] != null ||
+        configuration['tokenizer'] != null
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** Immediately refreshes source, preserving unchanged settled groups during progressive rendering. */
   renderMarkdown(): void {
     if (this.streaming) {
@@ -729,13 +769,27 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
     const deps = this.deps;
     if (!deps) return;
+    const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     const session = this.progressiveSession;
     session?.update(this.content ?? '');
     session?.step(true, true);
     this.codeBlocks = [];
     const generation = ++this.renderGeneration;
+    if (session && this.canAdoptProgressiveSession(session, deps, mode)) {
+      this.headingTree = [...session.headings];
+      this.progressiveAdopted = true;
+      this.syncProgressiveMarkdown();
+      this.renderedHtml = session.blocks.map((block) => block.html).join('');
+      this.completedHighlights = new Map();
+      const pending = session.drainHighlights();
+      const mathFailed = session.hadMathFallback && this.markdownVariant.katexState.isConfirmedMissing();
+      session.suspend();
+      if (mathFailed) this.reportMathFailure();
+      if (pending.length > 0 && !this.withoutSyntaxHighlighting) void this.highlightPending(pending);
+      return;
+    }
     const outcome = renderMarkdownDocument({
-      tag: this.markdownVariant.tag, deps, htmlMode: normalizeMarkdownHtmlMode(this.htmlMode), math: this.math,
+      tag: this.markdownVariant.tag, deps, htmlMode: mode, math: this.math,
       withoutImages: this.withoutImages, linkSchemes: parseLinkSchemes(this.linkSchemes),
       parse: (marked, pendingKeys, headingTreeOut) => this.parseMarkdown(marked, pendingKeys, headingTreeOut),
       onParsed: () => this.maybeLoadKatex(),
@@ -752,7 +806,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.reportRenderError(outcome.error);
       return;
     }
-    const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     const adopt = session && !session.failed && session.blocks.map((block) => block.html).join('') === outcome.html &&
       (mode !== 'trusted' || !session.blocks.some((block) => block.hasRawHtml)) &&
       (mode === 'sanitize' || session.blocks.slice(0, -1).every((block) => block.balanced));

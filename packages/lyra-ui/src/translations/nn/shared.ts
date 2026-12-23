@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Overført til {agent}',
   handoffFromToAgent: 'Overført frå {from} til {to}',
   thinking: 'Tenkjer…',
+  edit: 'Rediger',
   fieldRequired: 'Dette feltet er påkravd.',
   unsupportedFieldType: 'Felttypen «{type}» er ikkje støtta.',
   valueInvalid: 'Verdien er ugyldig.',

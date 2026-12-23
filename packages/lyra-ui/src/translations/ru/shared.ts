@@ -155,6 +155,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Передано агенту {agent}',
   handoffFromToAgent: 'Передано от {from} к {to}',
   thinking: 'Размышляет…',
+  edit: 'Изменить',
   fieldRequired: 'Это поле обязательно.',
   unsupportedFieldType: 'Неподдерживаемый тип поля «{type}».',
   valueInvalid: 'Некорректное значение.',

@@ -22,7 +22,7 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 865, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 873, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   assert.ok(entrypoints.includes('./vite/theme-bootstrap.js'), 'the Node-only Vite plugin types are checked');
   assert.ok(entrypoints.includes('./package.json'));
@@ -37,6 +37,10 @@ test('checks every live typed export while preserving blocked retired routes', (
     ['markdown-editor', 'forms/markdown-editor'],
     ['scheduler', 'data/scheduler'],
     ['histogram-core', 'charts/chart'],
+    ['log-viewer', 'data/log-viewer'],
+    ['comment-thread', 'conversation/comment-thread'],
+    ['tree-select', 'forms/tree-select'],
+    ['search-query-input', 'forms/search-query-input'],
   ]) {
     assert.ok(entrypoints.includes(`./components/lr-${name}.js`));
     assert.ok(entrypoints.includes(`./components/${path}/${name}.class.js`));

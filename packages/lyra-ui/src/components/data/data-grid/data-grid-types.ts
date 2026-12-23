@@ -75,6 +75,13 @@ export interface DataGridCellAddress {
   readonly columnId: string;
 }
 
+/** One targeted cell value update for {@link LyraDataGrid.updateCells}. */
+export interface DataGridCellPatch {
+  readonly rowKey: DataGridKey;
+  readonly columnId: string;
+  readonly value: unknown;
+}
+
 /** A rectangular cell range between an anchor cell and a focus cell, resolved in display order. */
 export interface DataGridCellRange {
   readonly anchor: DataGridCellAddress;

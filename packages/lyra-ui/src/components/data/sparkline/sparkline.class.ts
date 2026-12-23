@@ -14,6 +14,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { styles } from './sparkline.styles.js';
 import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -26,11 +27,31 @@ import { LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailabl
 
 const VIEW = 100;
 const MAX_POINTS = 500;
+/** Bar counts above this threshold merge into a single SVG `<path part="bar">` to avoid O(N) DOM nodes. */
+const SINGLE_PATH_BAR_THRESHOLD = 64;
 /** Longest `values` length scanned index by index; longer (typically sparse) arrays are scanned by
  * their present index keys instead, so a huge declared length never drives the loop. */
 const MAX_DENSE_SCAN = 1_000_000;
 /** Upper bound on present index keys visited when scanning an array longer than the dense limit. */
 const MAX_KEY_SCAN = 1_000_000;
+
+type NumericTypedArray =
+  | Float64Array
+  | Float32Array
+  | Int32Array
+  | Uint32Array
+  | Int16Array
+  | Uint16Array
+  | Int8Array
+  | Uint8Array
+  | Uint8ClampedArray;
+
+function isNumericTypedArray(value: unknown): value is NumericTypedArray {
+  if (!ArrayBuffer.isView(value) || value instanceof DataView) return false;
+  if (typeof BigInt64Array === 'function' && value instanceof BigInt64Array) return false;
+  if (typeof BigUint64Array === 'function' && value instanceof BigUint64Array) return false;
+  return true;
+}
 
 /** An own data element of a caller array, without invoking accessors or inherited values. */
 function ownSample(values: object, key: string): number {
@@ -43,7 +64,29 @@ function ownSample(values: object, key: string): number {
 /** Visits own finite-candidate samples of caller data in ascending index order with bounded work.
  * Revoked proxies, throwing traps, accessors, holes and inherited elements are skipped. */
 function scanValues(values: object, length: number, visit: (value: number, index: number) => void): void {
+  if (isNumericTypedArray(values)) {
+    const bound = Math.min(values.length, MAX_DENSE_SCAN);
+    for (let index = 0; index < bound; index++) visit(values[index]!, index);
+    return;
+  }
   if (length <= MAX_DENSE_SCAN) {
+    let plainProto = false;
+    try { plainProto = Array.isArray(values) && Object.getPrototypeOf(values) === Array.prototype; }
+    catch { plainProto = false; }
+    if (plainProto) {
+      const arr = values as readonly unknown[];
+      let index = 0;
+      try {
+        for (; index < length; index++) {
+          const entry = arr[index];
+          if (typeof entry === 'number') visit(entry, index);
+        }
+        return;
+      } catch {
+        for (index += 1; index < length; index++) visit(ownSample(values, String(index)), index);
+        return;
+      }
+    }
     for (let index = 0; index < length; index++) visit(ownSample(values, String(index)), index);
     return;
   }
@@ -79,28 +122,55 @@ interface SparklineSample {
 /** Keeps endpoints and each source bucket's extrema, with no full filtered input copy. */
 function sampleValues(data: string, values: unknown): SparklineSample {
   const text = data.trim();
-  const array = !text && isRuntimeArray(values) ? values : undefined;
-  const length = text ? text.length : array ? readOwnArrayLength(array) ?? 0 : 0;
+  const typed = !text && isNumericTypedArray(values) ? values : undefined;
+  const array = !text && !typed && isRuntimeArray(values) ? values : undefined;
+  const length = text ? text.length : typed ? typed.length : array ? readOwnArrayLength(array) ?? 0 : 0;
   const bucketCount = (MAX_POINTS - 2) / 2;
-  type Sample = { value: number; index: number };
-  const buckets: { min: Sample; max: Sample }[] = [];
-  const small: Sample[] = [];
+  const denom = Math.max(1, length);
+  const scale = bucketCount / denom;
+  const smallValues: number[] = [];
+  const smallPositions: number[] = [];
+  const mayDecimate = length > MAX_POINTS;
+  const bucketHas = mayDecimate ? new Uint8Array(bucketCount) : undefined;
+  const bucketMinVal = mayDecimate ? new Float64Array(bucketCount) : undefined;
+  const bucketMinIdx = mayDecimate ? new Int32Array(bucketCount) : undefined;
+  const bucketMaxVal = mayDecimate ? new Float64Array(bucketCount) : undefined;
+  const bucketMaxIdx = mayDecimate ? new Int32Array(bucketCount) : undefined;
   let count = 0;
-  let first: Sample | undefined;
-  let last: Sample | undefined;
+  let firstVal = 0;
+  let firstIdx = -1;
+  let lastVal = 0;
+  let lastIdx = -1;
   const accept = (value: number, offset: number): void => {
     if (!Number.isFinite(value)) return;
     const index = count++;
-    const sample = { value, index };
-    first ??= sample;
-    last = sample;
-    if (small.length < MAX_POINTS) small.push(sample);
-    const bucketIndex = Math.min(bucketCount - 1, Math.floor(offset / Math.max(1, length) * bucketCount));
-    const bucket = buckets[bucketIndex];
-    if (!bucket) buckets[bucketIndex] = { min: sample, max: sample };
-    else {
-      if (value < bucket.min.value) bucket.min = sample;
-      if (value > bucket.max.value) bucket.max = sample;
+    if (firstIdx < 0) { firstVal = value; firstIdx = index; }
+    lastVal = value;
+    lastIdx = index;
+    if (index < MAX_POINTS) {
+      smallValues.push(value);
+      smallPositions.push(index);
+    }
+    if (bucketHas) {
+      let bucketIndex = Math.floor(offset * scale);
+      if (bucketIndex >= bucketCount) bucketIndex = bucketCount - 1;
+      else if (bucketIndex < 0) bucketIndex = 0;
+      if (!bucketHas[bucketIndex]) {
+        bucketHas[bucketIndex] = 1;
+        bucketMinVal![bucketIndex] = value;
+        bucketMinIdx![bucketIndex] = index;
+        bucketMaxVal![bucketIndex] = value;
+        bucketMaxIdx![bucketIndex] = index;
+      } else {
+        if (value < bucketMinVal![bucketIndex]!) {
+          bucketMinVal![bucketIndex] = value;
+          bucketMinIdx![bucketIndex] = index;
+        }
+        if (value > bucketMaxVal![bucketIndex]!) {
+          bucketMaxVal![bucketIndex] = value;
+          bucketMaxIdx![bucketIndex] = index;
+        }
+      }
     }
   };
   if (text) {
@@ -109,13 +179,37 @@ function sampleValues(data: string, values: unknown): SparklineSample {
     for (let token = tokens.exec(text); token; token = tokens.exec(text))
       accept(Number(token[0]), token.index);
     if (count < 2) return { values: [], positions: [], count: 0 };
+  } else if (typed) {
+    scanValues(typed, length, accept);
   } else if (array) {
     scanValues(array, length, accept);
   }
-  const retained = count <= MAX_POINTS ? small : [first!, last!, ...buckets.flatMap(bucket => bucket ? [bucket.min, bucket.max] : [])];
+  if (count <= MAX_POINTS) {
+    return { values: smallValues, positions: smallPositions, count };
+  }
+  const retained: { value: number; index: number }[] = [
+    { value: firstVal, index: firstIdx },
+    { value: lastVal, index: lastIdx },
+  ];
+  for (let b = 0; b < bucketCount; b++) {
+    if (!bucketHas![b]) continue;
+    retained.push({ value: bucketMinVal![b]!, index: bucketMinIdx![b]! });
+    if (bucketMaxIdx![b] !== bucketMinIdx![b]) {
+      retained.push({ value: bucketMaxVal![b]!, index: bucketMaxIdx![b]! });
+    }
+  }
   retained.sort((a, b) => a.index - b.index);
-  const unique = retained.filter((sample, index) => index === 0 || sample.index !== retained[index - 1]!.index);
-  return { values: unique.map(sample => sample.value), positions: unique.map(sample => sample.index), count };
+  const outValues: number[] = [];
+  const outPositions: number[] = [];
+  let prevIndex = -1;
+  for (let i = 0; i < retained.length; i++) {
+    const sample = retained[i]!;
+    if (sample.index === prevIndex) continue;
+    prevIndex = sample.index;
+    outValues.push(sample.value);
+    outPositions.push(sample.index);
+  }
+  return { values: outValues, positions: outPositions, count };
 }
 
 function normalizeAppearance(value: unknown): LyraSparklineAppearance {
@@ -297,21 +391,48 @@ export class LyraSparkline extends LyraElement {
     this.valuesMemo = undefined;
     this.pointsMemo = undefined;
     this.pathMemo = undefined;
+    this.barPathMemo = undefined;
+    this.directionCache = undefined;
     this.preparedDirty = true;
   }
-  override connectedCallback(): void { super.connectedCallback(); this.requestUpdate(); }
-  override adoptedCallback(): void { super.adoptedCallback(); this.announcements.adopted(); this.requestUpdate(); }
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.directionCache = undefined;
+    if (this.hasUpdated) this.requestUpdate();
+  }
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.directionCache = undefined;
+    this.announcements.adopted();
+    this.requestUpdate();
+  }
+  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (oldValue !== value && (name === 'dir' || name === 'lang' || name === 'style' || name === 'class')) {
+      this.directionCache = undefined;
+    }
+  }
+
+  private directionCache?: 'ltr' | 'rtl';
+  private resolvedDirection(): 'ltr' | 'rtl' {
+    return (this.directionCache ??= this.effectiveDirection);
+  }
 
   private readonly gradientId = nextId('sparkline-gradient');
 
   private valuesMemo?: { data: string; values: readonly number[]; result: number[]; positions: number[]; count: number };
   private pointsMemo?: { values: readonly number[]; min: number | undefined; max: number | undefined; direction: string; result: ReadonlyArray<readonly [number, number]> };
+  private barPathMemo?: { points: ReadonlyArray<readonly [number, number]>; d: string };
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
     if (name === undefined || name === 'preparedData') this.preparedDirty = true;
+    if (name === undefined || name === LYRA_CONTEXT_UPDATE || name === 'dir' || name === 'lang') {
+      this.directionCache = undefined;
+    }
     if (name === undefined || name === 'preparedData' || name === 'values' || name === 'data') {
       this.valuesMemo = undefined;
       this.pointsMemo = undefined;
+      this.barPathMemo = undefined;
     }
     super.requestUpdate(name, oldValue, options);
   }
@@ -328,7 +449,7 @@ export class LyraSparkline extends LyraElement {
   private points(
     values: readonly number[] = this.plotValues()
   ): ReadonlyArray<readonly [number, number]> {
-    const direction = this.effectiveDirection;
+    const direction = this.resolvedDirection();
     const memo = this.pointsMemo;
     if (memo && memo.values === values && Object.is(memo.min, this.min) && Object.is(memo.max, this.max) && memo.direction === direction) return memo.result;
     let autoLo = this.preparedSeries?.yDomain?.min ?? values[0] ?? 0;
@@ -461,9 +582,30 @@ export class LyraSparkline extends LyraElement {
     });
   }
 
+  private mergedBarPath(points: ReadonlyArray<readonly [number, number]>): string {
+    const memo = this.barPathMemo;
+    if (memo?.points === points) return memo.d;
+    const slot = VIEW / Math.max(1, points.length);
+    const barWidth = Math.min(4, Math.max(1, slot * 0.7));
+    const half = barWidth / 2;
+    const parts = new Array<string>(points.length);
+    for (let i = 0; i < points.length; i++) {
+      const [x, y] = points[i]!;
+      const barY = Math.min(VIEW, Math.max(0, y));
+      parts[i] = `M${x - half},${barY}h${barWidth}V${VIEW}h${-barWidth}Z`;
+    }
+    const d = parts.join('');
+    this.barPathMemo = { points, d };
+    return d;
+  }
+
   private renderBars(
     points: ReadonlyArray<readonly [number, number]>
-  ): TemplateResult {
+  ): TemplateResult | typeof nothing {
+    if (!points.length) return nothing;
+    if (points.length > SINGLE_PATH_BAR_THRESHOLD) {
+      return svg`<path part="bar" d=${this.mergedBarPath(points)}></path>`;
+    }
     const slot = VIEW / Math.max(1, points.length);
     const barWidth = Math.min(4, Math.max(1, slot * 0.7));
     return svg`${points.map(([x, y]) => {

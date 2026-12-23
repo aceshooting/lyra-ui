@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent}-க்கு மாற்றப்பட்டது',
   handoffFromToAgent: '{from}-இலிருந்து {to}-க்கு மாற்றப்பட்டது',
   thinking: 'சிந்திக்கிறது…',
+  edit: 'திருத்து',
   fieldRequired: 'இந்தப் புலம் கட்டாயம்.',
   unsupportedFieldType: 'ஆதரிக்கப்படாத புல வகை: "{type}".',
   valueInvalid: 'இந்த மதிப்பு செல்லாது.',

@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Wis dipasrahake marang {agent}',
   handoffFromToAgent: 'Wis dipasrahake saka {from} marang {to}',
   thinking: 'Lagi mikir…',
+  edit: 'Sunting',
   fieldRequired: 'Kolom iki kudu diisi.',
   unsupportedFieldType: 'Jinis kolom "{type}" ora didhukung.',
   valueInvalid: 'Nilai ora bener.',

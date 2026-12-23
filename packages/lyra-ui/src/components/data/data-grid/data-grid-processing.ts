@@ -14,7 +14,6 @@ import { escapeDelimitedField, type LyraCsvDecimal } from '../../../internal/csv
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { formatSafeText, MAX_DATA_GRID_COLUMN_ENTRIES } from './data-grid-support.js';
 import type {
-  DataGridAggregation,
   DataGridColumn,
   DataGridCsvOptions,
   DataGridFilter,
@@ -616,54 +615,6 @@ export function sortRows<Row>(
       return left.index - right.index;
     })
     .map(({ row }) => row);
-}
-
-export function aggregateValues<Row>(
-  aggregation: DataGridAggregation<Row>,
-  rows: readonly Row[],
-  values: readonly unknown[],
-): unknown {
-  if (typeof aggregation === 'function') return aggregation(rows, values);
-  if (aggregation === 'count') return rows.length;
-  const defined = values.filter((value) => value !== null && value !== undefined);
-  if (aggregation === 'unique') return [...new Set(defined)];
-  if (aggregation === 'uniqueCount') return new Set(defined).size;
-  const numeric = defined.map(finiteValue).filter((value): value is number => value !== undefined);
-  if (numeric.length === 0) return aggregation === 'extent' ? [] : undefined;
-  if (aggregation === 'sum' || aggregation === 'mean') {
-    let scale = 0;
-    for (const value of numeric) scale = Math.max(scale, Math.abs(value));
-    let scaledTotal = 0;
-    if (scale > 0) {
-      for (const value of numeric) scaledTotal += value / scale;
-    }
-    const result = scale === 0 ? 0 : aggregation === 'sum'
-      ? scaledTotal * scale
-      : (scaledTotal / numeric.length) * scale;
-    return Number.isFinite(result) ? result : undefined;
-  }
-  if (aggregation === 'median') {
-    const sorted = [...numeric].sort((left, right) => left - right);
-    const middle = Math.floor(sorted.length / 2);
-    if (sorted.length % 2 !== 0) return sorted[middle];
-    // An even, non-empty list has both middle entries.
-    const left = sorted[middle - 1]!;
-    const right = sorted[middle]!;
-    const median = Math.sign(left) === Math.sign(right)
-      ? left + (right - left) / 2
-      : left / 2 + right / 2;
-    return Number.isFinite(median) ? median : undefined;
-  }
-  let minimum = numeric[0]!;
-  let maximum = minimum;
-  for (const value of numeric) {
-    // Stable sorting previously kept the first minimum and last maximum, including -0/0 ties.
-    if (value < minimum) minimum = value;
-    if (value >= maximum) maximum = value;
-  }
-  if (aggregation === 'min') return minimum;
-  if (aggregation === 'max') return maximum;
-  return [minimum, maximum];
 }
 
 export function rowsAsDelimited<Row>(

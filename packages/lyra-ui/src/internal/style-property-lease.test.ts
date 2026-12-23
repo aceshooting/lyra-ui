@@ -105,4 +105,36 @@ describe('leaseInlineStyleProperty', () => {
     lease.release();
     expect(element.style.paddingInlineEnd).to.equal('5px');
   });
+
+  it('skips redundant DOM style mutations when initial lease, set(), or release() matches the live declaration', () => {
+    element.style.setProperty('--lr-test-prop', '1000');
+    const origSet = element.style.setProperty.bind(element.style);
+    const origRemove = element.style.removeProperty.bind(element.style);
+    let writes = 0;
+    element.style.setProperty = ((...args: Parameters<CSSStyleDeclaration['setProperty']>) => {
+      writes += 1;
+      return origSet(...args);
+    }) as CSSStyleDeclaration['setProperty'];
+    element.style.removeProperty = ((...args: Parameters<CSSStyleDeclaration['removeProperty']>) => {
+      writes += 1;
+      return origRemove(...args);
+    }) as CSSStyleDeclaration['removeProperty'];
+    const lease = leaseInlineStyleProperty(element, '--lr-test-prop', '1000');
+    try {
+      expect(writes, 'initial lease matching existing inline value skips CSSOM write').to.equal(0);
+
+      lease.set('1000');
+      expect(writes, 'setting the same value and priority must not write to CSSOM').to.equal(0);
+
+      lease.set('1002');
+      expect(writes, 'replacing without priority clears nothing and does one setProperty').to.equal(1);
+
+      element.style.setProperty('--lr-test-prop', '1000');
+      writes = 0;
+      lease.release();
+      expect(writes, 'releasing when external value already matches DOM skips writeProperty').to.equal(0);
+    } finally {
+      lease.release();
+    }
+  });
 });

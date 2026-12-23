@@ -51,6 +51,129 @@ export interface WeekRenderContext {
   readonly preview: ViewPeriod | null;
 }
 
+export interface DatePickerDelegationHost {
+  readonly readonly: boolean;
+  readonly disabled: boolean;
+  readonly value: string;
+  readonly effectiveMode: CalendarMode;
+  readonly effectiveGranularity: string;
+  readonly selection: DatePickerRange;
+  readonly rangePreview: Date | null;
+  readonly presets: readonly LyraDateRangePreset[];
+  readonly setRangePreview: (date: Date | null) => void;
+  readonly selectDate: (date: Date) => void;
+  readonly onDayFocus: (date: Date) => void;
+  readonly onDaySlotChange: (event: Event) => void;
+  readonly selectWeekRow: (week: readonly Date[]) => void;
+  readonly pickViewItem: (date: Date) => void;
+  readonly onViewItemFocus: (date: Date) => void;
+  readonly applyPresetIndex: (index: number) => void;
+}
+
+function weekFromStart(start: Date): Date[] {
+  return Array.from({ length: 7 }, (_, offset) =>
+    localDate(start.getFullYear(), start.getMonth(), start.getDate() + offset),
+  );
+}
+
+/**
+ * Installs delegated event listeners once on the date picker's render root, replacing ~170+
+ * per-day-cell, per-week-number, per-view-item, and per-preset listeners. Capture-phase listeners
+ * handle non-bubbling `focus`, `pointerenter`, and `pointerleave` identically for real browser
+ * interaction and direct synthetic dispatches on individual cells.
+ */
+export function installDatePickerDelegation(
+  root: EventTarget,
+  getHost: () => DatePickerDelegationHost,
+): void {
+  root.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!target || typeof (target as Element).closest !== 'function') return;
+    const element = target as Element;
+    const host = getHost();
+    const dayButton = element.closest<HTMLButtonElement>('[part~="day"][data-date]');
+    if (dayButton) {
+      if (dayButton.disabled) return;
+      const date = parseISO(dayButton.dataset['date'] ?? '');
+      if (date) host.selectDate(date);
+      return;
+    }
+    const weekNumber = element.closest<HTMLElement>('[part="weeknumber"][data-week-start]');
+    if (weekNumber) {
+      const start = parseISO(weekNumber.dataset['weekStart'] ?? '');
+      if (start) host.selectWeekRow(weekFromStart(start));
+      return;
+    }
+    const viewButton = element.closest<HTMLButtonElement>('[part~="view-item"][data-view-start]');
+    if (viewButton) {
+      if (viewButton.disabled) return;
+      const start = parseISO(viewButton.dataset['viewStart'] ?? '');
+      if (start) host.pickViewItem(start);
+      return;
+    }
+    const presetButton = element.closest<HTMLButtonElement>('[part="preset-button"][data-preset-index]');
+    if (presetButton) {
+      if (presetButton.disabled) return;
+      const index = Number(presetButton.dataset['presetIndex']);
+      if (Number.isInteger(index) && index >= 0) host.applyPresetIndex(index);
+    }
+  });
+
+  root.addEventListener('focus', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.getAttribute !== 'function') return;
+    const dateAttr = target.getAttribute('data-date');
+    if (dateAttr !== null) {
+      const date = parseISO(dateAttr);
+      if (date) getHost().onDayFocus(date);
+      return;
+    }
+    const viewStart = target.getAttribute('data-view-start');
+    if (viewStart !== null) {
+      const start = parseISO(viewStart);
+      if (start) getHost().onViewItemFocus(start);
+    }
+  }, true);
+
+  root.addEventListener('pointerenter', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.getAttribute !== 'function') return;
+    const host = getHost();
+    const dateAttr = target.getAttribute('data-date');
+    if (dateAttr !== null) {
+      if (host.readonly || host.disabled) return;
+      const week = host.effectiveGranularity === 'week';
+      const { from, to } = host.selection;
+      const pendingRange = host.effectiveMode === 'range' && Boolean(from) && !to && !host.value.endsWith('/');
+      if (!week && !pendingRange) return;
+      const date = parseISO(dateAttr);
+      if (date) host.setRangePreview(date);
+      return;
+    }
+    const weekStart = target.getAttribute('data-week-start');
+    if (weekStart !== null && target.hasAttribute('data-selectable')) {
+      const start = parseISO(weekStart);
+      if (start) host.setRangePreview(start);
+    }
+  }, true);
+
+  root.addEventListener('pointerleave', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || typeof target.hasAttribute !== 'function') return;
+    if (target.hasAttribute('data-date') || target.hasAttribute('data-week-start')) {
+      const host = getHost();
+      if (host.rangePreview) host.setRangePreview(null);
+    }
+  }, true);
+
+  root.addEventListener('slotchange', (event) => {
+    const target = event.target as HTMLSlotElement | null;
+    if (target && target.localName === 'slot' && target.name.startsWith('day-')) {
+      getHost().onDaySlotChange(event);
+    }
+  });
+}
+
 interface DatePickerDayTemplateHost {
   readonly withOutsideDays: boolean;
   readonly readonly: boolean;
@@ -63,10 +186,6 @@ interface DatePickerDayTemplateHost {
   readonly dayContent?: (date: Date) => unknown;
   readonly isDisabled: (date: Date, min: Date | null, max: Date | null, today: Date) => boolean;
   readonly isVisibleDate: (date: Date) => boolean;
-  readonly onSelectDate: (date: Date) => void;
-  readonly onDayFocus: (date: Date) => void;
-  readonly onDaySlotChange: (event: Event) => void;
-  readonly setRangePreview: (date: Date | null) => void;
 }
 
 export interface DatePickerMonthTemplateHost extends DatePickerDayTemplateHost {
@@ -88,7 +207,6 @@ export interface DatePickerMonthTemplateHost extends DatePickerDayTemplateHost {
   readonly onNav: (delta: number) => void;
   readonly onAdvanceView: () => void;
   readonly onMoveCaption: (event: Event, year: boolean) => void;
-  readonly onSelectWeekRow: (week: readonly Date[]) => void;
   readonly onGridKey: (event: KeyboardEvent) => void;
 }
 
@@ -109,8 +227,6 @@ export interface DatePickerViewTemplateHost {
   readonly onNavView: (delta: number) => void;
   readonly onAdvanceView: () => void;
   readonly onViewGridKey: (event: KeyboardEvent) => void;
-  readonly onPickViewItem: (date: Date) => void;
-  readonly onViewItemFocus: (date: Date) => void;
 }
 
 export interface DatePickerPresetsTemplateHost {
@@ -123,7 +239,6 @@ export interface DatePickerPresetsTemplateHost {
   readonly rangeTimes?: DatePickerTimes;
   readonly resolvePreset: (preset: CanonicalDateRangePreset) => ResolvedDatePreset | null;
   readonly serializePreset: (resolved: ResolvedDatePreset) => string;
-  readonly onApplyPreset: (preset: CanonicalDateRangePreset) => void;
 }
 
 export interface DatePickerTimesTemplateHost {
@@ -225,17 +340,9 @@ function renderDatePickerDay(
     aria-label=${customContent ? nothing : fullDate}
     tabindex=${focused ? '0' : '-1'}
     ?disabled=${disabled}
-    @click=${() => host.onSelectDate(date)}
-    @focus=${() => host.onDayFocus(date)}
-    @pointerenter=${() => {
-      if (previews) host.setRangePreview(date);
-    }}
-    @pointerleave=${() => {
-      if (host.rangePreview) host.setRangePreview(null);
-    }}
   >
     <span part="day-label"
-      ><slot name=${`day-${iso}`} @slotchange=${host.onDaySlotChange}
+      ><slot name=${`day-${iso}`}
         >${content}</slot
       ></span
     >${customContent ? html` <span class="sr-only">${fullDate}</span>` : nothing}
@@ -382,14 +489,8 @@ export function renderDatePickerMonth(
                 const selectable = weekContext.week && !host.readonly && !host.disabled &&
                   week.some((date) => !host.isDisabled(date, min, max, today));
                 return html`<span part="weeknumber"
+                    data-week-start=${formatISO(week[0]!)}
                     ?data-selectable=${selectable}
-                    @click=${() => host.onSelectWeekRow(week)}
-                    @pointerenter=${() => {
-                      if (selectable) host.setRangePreview(week[0]!);
-                    }}
-                    @pointerleave=${() => {
-                      if (host.rangePreview) host.setRangePreview(null);
-                    }}
                     >${weekContext.numberFormat.format(isoWeekNumber(week[0]!.getFullYear(), week[0]!.getMonth() + 1, week[0]!.getDate()))}</span
                   >`;
               })}
@@ -519,8 +620,6 @@ export function renderDatePickerView(host: DatePickerViewTemplateHost, today: Da
                 aria-current=${isToday ? 'date' : nothing}
                 tabindex=${focused && !disabled ? '0' : '-1'}
                 ?disabled=${disabled}
-                @click=${() => host.onPickViewItem(item.start)}
-                @focus=${() => host.onViewItemFocus(item.start)}
               >
                 ${item.label}
               </button>
@@ -536,7 +635,7 @@ export function renderDatePickerPresets(host: DatePickerPresetsTemplateHost): Te
   if (host.presets.length === 0) return nothing;
   const times = host.rangeTimes;
   return html`<div part="presets" ?data-side=${host.presetsPlacement === 'start'}>
-    ${host.presets.map((preset) => {
+    ${host.presets.map((preset, index) => {
       const resolved = preset.resolve ? null : host.resolvePreset(preset);
       let active = false;
       if (preset.resolve) {
@@ -553,10 +652,10 @@ export function renderDatePickerPresets(host: DatePickerPresetsTemplateHost): Te
       return html`<button
         part="preset-button"
         type="button"
+        data-preset-index=${index}
         ?disabled=${host.disabled || host.readonly || (!preset.resolve && resolved === null)}
         aria-pressed=${active ? 'true' : 'false'}
         ?data-active=${active}
-        @click=${() => host.onApplyPreset(preset)}
       >
         ${preset.label}
       </button>`;

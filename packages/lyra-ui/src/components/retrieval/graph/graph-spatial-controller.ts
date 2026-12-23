@@ -296,7 +296,7 @@ export class GraphSpatialController {
       this.host.ownerDocument === ownerDocument && this.host.isConnected &&
       this.host.view === '3d' && this.host.engine === preference;
     this.options.afterUpdate(() => this.options.repaint(), 'graph-engine-loading');
-    void this.adapter.open({ preference: this.preference, eligible: !this.options.sourceMode?.(), visible: this.visible, container: surface,
+    void this.adapter.open({ preference: this.preference, eligible: !this.options.sourceMode?.(), visible: this.visible, needsThree: this.host.nodeRenderer != null || this.host.glow === true, container: surface,
       host: {
         hover: (item) => { if (current() && this.selection.renderer === 'webgl') this.#setHover(this.#engineHit(item)); },
         pick: (item, modifiers) => {
@@ -406,6 +406,13 @@ export class GraphSpatialController {
   #drawEngine(initial = false): void {
     const engine = this.engine; if (!engine || this.selection.renderer !== 'webgl') return;
     if (!this.#spatialEligible()) { this.syncVisibility(); return; }
+    // Seamlessly upgrade from the zero-Three.js graph-gl2 default to the full Three.js companion
+    // when custom 3D triangle node meshes or Three.js post-processing glow are requested dynamically.
+    if (this.adapter.usingDefaultGl2 && (this.host.nodeRenderer != null || this.host.glow === true)) {
+      this.closeEngine();
+      this.#ensureEngine();
+      return;
+    }
     const paint = this.paint ??= this.options.paint(this.world, this.edges), size = this.viewport();
     const key = this.#columnScene ?? this.world;
     let pushed = false;

@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Aktion genehmigt.',
   confirmDeniedAnnounce: 'Aktion abgelehnt.',
   deny: 'Ablehnen',
-  edit: 'Bearbeiten',
   approve: 'Genehmigen',
   invalidJson: 'Ungültiges JSON.',
   fieldMustBeString: 'Muss eine Zeichenkette sein.',

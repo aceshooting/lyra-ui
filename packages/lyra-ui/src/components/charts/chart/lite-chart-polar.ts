@@ -1,6 +1,8 @@
+import type { LyraLiteChartNumericData } from './lite-chart-host.js';
+
 /** Cumulative shares in source order, including categories omitted by a bounded render sample.
  * Scale by the largest finite positive value first so the denominator cannot overflow. */
-export function polarBoundaries(values: readonly (number | null)[]): number[] {
+export function polarBoundaries(values: LyraLiteChartNumericData): number[] {
   let maximum = 0;
   for (const value of values) {
     if (typeof value === 'number' && Number.isFinite(value) && value > maximum) maximum = value;

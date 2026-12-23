@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Đã phê duyệt thao tác.',
   confirmDeniedAnnounce: 'Đã từ chối thao tác.',
   deny: 'Từ chối',
-  edit: 'Chỉnh sửa',
   approve: 'Chấp thuận',
   invalidJson: 'JSON không hợp lệ.',
   fieldMustBeString: 'Phải là chuỗi.',

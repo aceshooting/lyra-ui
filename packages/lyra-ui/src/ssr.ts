@@ -321,6 +321,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
     layoutMeasurement: 'after-hydration', // renders only the row window a measured container size selects
     observers: 'after-hydration', // a ResizeObserver drives which rows are in that window
   },
+  [tag('log-viewer')]: {
+    layoutMeasurement: 'after-hydration', // renders only the row window a measured viewport height selects
+    observers: 'after-hydration', // a ResizeObserver tracks viewport height for the visible row slice
+  },
   [tag('flow-canvas')]: {
     layoutMeasurement: 'after-hydration', // recomputes rendered node/edge geometry from measured container size
   },
@@ -400,6 +404,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-color-picker',
   'lr-combobox',
   'lr-command-palette',
+  'lr-comment-thread',
   'lr-commit-card',
   'lr-community-card',
   'lr-compare-panel',
@@ -542,6 +547,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-rubric-form',
   'lr-sankey',
   'lr-scroller',
+  'lr-search-query-input',
   'lr-segmented',
   'lr-select',
   'lr-selection-toolbar',
@@ -604,6 +610,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-transcript-feed',
   'lr-transfer-manager',
   'lr-tree-item',
+  'lr-tree-select',
   'lr-treemap',
   'lr-typing-indicator',
   'lr-unit-picker',

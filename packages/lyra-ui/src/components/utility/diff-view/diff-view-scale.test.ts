@@ -155,3 +155,46 @@ it('bounds concrete and lazy grammar descriptor reads before combining opt-in ma
     expect(admitted).greaterThan(0);
   } finally { el.remove(); }
 });
+
+it('highlights changed words inline on paired plain lines and skips disjoint or oversized lines', async () => {
+  const el = document.createElement('lr-diff-view');
+  el.oldText = 'const timeoutMs = 1000;\nalpha beta\n' + 'a '.repeat(300);
+  el.newText = 'const timeoutMs = 5000;\ngamma delta\n' + 'b '.repeat(300);
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    const removed = [...el.shadowRoot!.querySelectorAll('[part="inline-remove"]')].map((n) => n.textContent);
+    const added = [...el.shadowRoot!.querySelectorAll('[part="inline-add"]')].map((n) => n.textContent);
+    expect(removed).to.deep.equal(['1000']);
+    expect(added).to.deep.equal(['5000']);
+  } finally {
+    el.remove();
+  }
+});
+
+it('virtualizes height-capped diffs beyond 500 rows in unified and split layouts and reveals off-screen matches', async () => {
+  const oldLines = Array.from({ length: 1_200 }, (_, i) => `fn step_${i}() { return ${i}; }`);
+  const newLines = oldLines.slice();
+  newLines[1_000] = 'fn step_1000() { return processTargetV2(); }';
+  const el = document.createElement('lr-diff-view');
+  el.maxHeight = '320px';
+  el.oldText = oldLines.join('\n');
+  el.newText = newLines.join('\n');
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="line"]').length).to.be.lessThan(200);
+
+    expect(await el.search('processTargetV2')).to.equal(1);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="line"][data-active-match]')?.textContent).to.include('processTargetV2');
+
+    el.layout = 'split';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="line"]').length).to.be.lessThan(250);
+  } finally {
+    el.remove();
+  }
+});

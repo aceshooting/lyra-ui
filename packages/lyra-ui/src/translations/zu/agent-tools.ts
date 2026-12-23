@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Isenzo sivunyiwe.',
   confirmDeniedAnnounce: 'Isenzo senqatshiwe.',
   deny: 'Yenqaba',
-  edit: 'Hlela',
   approve: 'Vumela',
   invalidJson: 'I-JSON ayivumelekile.',
   fieldMustBeString: 'Kufanele kube uchungechunge lombhalo.',

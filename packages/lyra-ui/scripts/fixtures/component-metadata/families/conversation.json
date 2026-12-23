@@ -1,7 +1,9 @@
 {
   "family": "conversation",
   "assignments": {
-    "new-component-experimental": [],
+    "new-component-experimental": [
+      "lr-comment-thread"
+    ],
     "published-stable": [
       "lr-agent-workspace",
       "lr-audio-visualizer",

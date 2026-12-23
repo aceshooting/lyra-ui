@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { css } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { GlassScrollLayer } from './glass-scroll-layer.js';
@@ -73,7 +73,7 @@ describe('lazy glass scroll measurements', () => {
       original.replaceWith(replacement);
       host.material.hostUpdated();
       host.material.hostUpdated();
-      await Promise.resolve();
+      await nextFrame();
       const layer = replacement.querySelector<HTMLElement>('.glass-scroll-layer')!;
       expect(layer.style.getPropertyValue('--_lr-glass-viewport-height')).to.equal('180px');
       const updates = host.updates;
@@ -116,12 +116,56 @@ describe('lazy glass scroll measurements', () => {
       const host = await fixture<LazyGlassFixture>(
         html`<test-lazy-glass-layer style="--_lr-surface-enabled: 0" visible></test-lazy-glass-layer>`,
       );
-      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      await nextFrame();
       const layer = host.shadowRoot!.querySelector<HTMLElement>('.glass-scroll-layer')!;
       expect(created, 'solid surface allocates no ResizeObserver').to.equal(0);
       expect(layer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('');
     } finally {
       window.ResizeObserver = original;
+    }
+  });
+
+  it('defers hostUpdated() measurements to a coalesced animation frame instead of forcing synchronous layout in microtasks', async () => {
+    const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
+    await nextFrame();
+    const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+    let layoutReads = 0;
+    const origClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!.get!;
+    Object.defineProperty(surface, 'clientWidth', {
+      configurable: true,
+      get: () => {
+        layoutReads += 1;
+        return origClientWidth.call(surface);
+      },
+    });
+    try {
+      host.material.hostUpdated();
+      host.material.hostUpdated();
+      host.material.hostUpdated();
+      await Promise.resolve();
+      expect(layoutReads, 'microtask flush must not force synchronous layout reads').to.equal(0);
+      await nextFrame();
+      expect(layoutReads, 'coalesced animation frame measures once').to.equal(1);
+    } finally {
+      delete (surface as { clientWidth?: unknown }).clientWidth;
+    }
+  });
+
+  it('falls back to a coalesced microtask when requestAnimationFrame is unavailable', async () => {
+    const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
+    await nextFrame();
+    const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+    const layer = surface.querySelector<HTMLElement>('.glass-scroll-layer')!;
+    const originalRaf = window.requestAnimationFrame;
+    try {
+      (window as unknown as { requestAnimationFrame?: typeof window.requestAnimationFrame }).requestAnimationFrame = undefined;
+      surface.style.width = '180px';
+      host.material.hostUpdated();
+      host.material.hostUpdated();
+      await Promise.resolve();
+      expect(layer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('180px');
+    } finally {
+      window.requestAnimationFrame = originalRaf;
     }
   });
 });

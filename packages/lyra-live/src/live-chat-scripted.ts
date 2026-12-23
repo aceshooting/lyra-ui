@@ -110,24 +110,75 @@ export class ScriptedFocusLink {
   private connection?: LyraGenScriptedConnection;
   private conversation?: LyraGenScriptedConversation<unknown>;
   private view?: HTMLElement;
+  private earlyTarget?: HTMLElement;
+  private lastReady?: { readonly view: HTMLElement; readonly surfaceId: string; readonly revision: number };
+
+  private readonly onEarlyReady = (event: Event): void => {
+    const detail = (event as CustomEvent<{ readonly surfaceId?: unknown; readonly revision?: unknown }>).detail;
+    if (
+      this.earlyTarget &&
+      detail &&
+      typeof detail.surfaceId === 'string' &&
+      typeof detail.revision === 'number'
+    ) {
+      this.lastReady = { view: this.earlyTarget, surfaceId: detail.surfaceId, revision: detail.revision };
+    }
+  };
+
+  /** Record an `lr-gen-ready` event emitted before the lazy scripted connector finishes loading. */
+  noteReady(
+    detail: { readonly surfaceId: string; readonly revision: number } | undefined,
+    view: HTMLElement | null,
+  ): void {
+    if (!detail || !view) return;
+    this.lastReady = { view, surfaceId: detail.surfaceId, revision: detail.revision };
+  }
 
   /** Connect to `conversation` and `view`, reconnecting when either changed; disconnect when either is missing. */
   sync(conversation: LyraGenScriptedConversation<unknown> | undefined, view: HTMLElement | null, scope: Element, resolve: ScriptedFocusResolver): void {
     if (conversation === this.conversation && (view ?? undefined) === this.view) return;
-    this.disconnect();
+    this.reset(view ?? undefined);
     if (!conversation || !view) return;
     this.conversation = conversation;
     this.view = view;
+    this.earlyTarget = view;
+    view.addEventListener('lr-gen-ready', this.onEarlyReady);
     void import('@aceshooting/lyra-gen/scripted-conversation.js').then(({ connectScriptedConversation }) => {
       if (this.conversation !== conversation || this.view !== view) return;
+      this.detachEarlyListener();
       this.connection = connectScriptedConversation(conversation, view as unknown as LyraGenScriptedViewTarget, { assign: false, focusScope: scope, resolveFocus: focus => resolve(focus.choiceId) });
+      const missed = this.lastReady;
+      if (!missed || missed.view !== view) return;
+      const snapshot = conversation.snapshot;
+      const viewDoc = (view as unknown as LyraGenScriptedViewTarget).document;
+      if (
+        snapshot.document &&
+        !snapshot.rendered &&
+        missed.surfaceId === snapshot.surfaceId &&
+        missed.revision === snapshot.document.revision &&
+        (!viewDoc || viewDoc.revision === missed.revision)
+      ) {
+        conversation.markRendered(missed.surfaceId, missed.revision);
+      }
     });
   }
 
   disconnect(): void {
+    this.reset(undefined);
+  }
+
+  private detachEarlyListener(): void {
+    if (!this.earlyTarget) return;
+    this.earlyTarget.removeEventListener('lr-gen-ready', this.onEarlyReady);
+    this.earlyTarget = undefined;
+  }
+
+  private reset(preserveReadyFor: HTMLElement | undefined): void {
+    this.detachEarlyListener();
     this.connection?.disconnect();
     this.connection = undefined;
     this.conversation = undefined;
     this.view = undefined;
+    if (this.lastReady?.view !== preserveReadyFor) this.lastReady = undefined;
   }
 }

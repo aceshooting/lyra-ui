@@ -99,4 +99,46 @@ describe('revealInOwnScroller', () => {
       scroller.scrollTo = origScrollTo;
     }
   });
+
+  it('uses knownScroller directly without calling getComputedStyle on ancestors', async () => {
+    const { outer, inner, target } = await nested();
+    const origGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    window.getComputedStyle = function (...args: Parameters<typeof getComputedStyle>) {
+      styleReads += 1;
+      return Reflect.apply(origGetComputedStyle, this, args);
+    };
+    try {
+      revealInOwnScroller(target, 'nearest', 'auto', inner);
+      expect(styleReads).to.equal(0);
+      expect(outer.scrollTop).to.equal(0);
+      expect(inner.scrollTop).to.equal(220);
+      revealInOwnScroller(target, 'center', 'auto', inner);
+      expect(styleReads).to.equal(0);
+      expect(inner.scrollTop).to.equal(260);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
+
+  it('falls back to ownedScrollers when knownScroller does not contain target', async () => {
+    const { inner, target } = await nested();
+    const unrelated = document.createElement('div');
+    revealInOwnScroller(target, 'nearest', 'auto', unrelated);
+    expect(inner.scrollTop).to.equal(220);
+  });
+
+  it('falls back to scrollIntoView when knownScroller does not overflow', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="overflow: auto"><span data-target>Visible</span></div>`);
+    const target = scroller.querySelector('[data-target]')!;
+    let scrolledIntoView = 0;
+    const orig = target.scrollIntoView;
+    target.scrollIntoView = () => { scrolledIntoView += 1; };
+    try {
+      revealInOwnScroller(target, 'nearest', 'auto', scroller);
+      expect(scrolledIntoView).to.equal(1);
+    } finally {
+      target.scrollIntoView = orig;
+    }
+  });
 });

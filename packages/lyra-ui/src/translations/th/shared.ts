@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'โอนไปยัง {agent} แล้ว',
   handoffFromToAgent: 'โอนจาก {from} ไปยัง {to} แล้ว',
   thinking: 'กำลังคิด…',
+  edit: 'แก้ไข',
   fieldRequired: 'ต้องกรอกข้อมูลในช่องนี้',
   unsupportedFieldType: 'ไม่รองรับช่องชนิด "{type}"',
   valueInvalid: 'ค่าไม่ถูกต้อง',

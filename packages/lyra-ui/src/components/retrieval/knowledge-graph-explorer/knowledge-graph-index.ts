@@ -69,6 +69,7 @@ export class KnowledgeGraphIndex {
     readonly LyraGraphCommunity[],
   ];
   #hiddenTypeSetMemo?: readonly [readonly string[], ReadonlySet<string>];
+  #searchHaystackMemo?: readonly [KnowledgeGraphModelSnapshot, string, readonly (readonly string[])[]];
   #matchesMemo?: [string, string, KnowledgeGraphModelSnapshot, readonly string[], LyraGraphNode[] | undefined];
   #dimmingMemo?: { key: readonly unknown[]; nodes: string[]; links: string[] };
 
@@ -188,10 +189,21 @@ export class KnowledgeGraphIndex {
     return rows;
   }
 
-  #searchableNamesOf(node: LyraGraphNode): string[] {
-    return [node.label, node.accessibleLabel, node.id].filter(
-      (name): name is string => typeof name === 'string' && name !== '',
-    );
+  #foldedHaystacks(model: KnowledgeGraphModelSnapshot, locale: string): readonly (readonly string[])[] {
+    if (this.#searchHaystackMemo?.[0] === model && this.#searchHaystackMemo[1] === locale) {
+      return this.#searchHaystackMemo[2];
+    }
+    const folded: (readonly string[])[] = new Array(model.nodes.length);
+    for (let i = 0; i < model.nodes.length; i++) {
+      const node = model.nodes[i]!;
+      const names: string[] = [];
+      if (typeof node.label === 'string' && node.label !== '') names.push(foldSearchText(node.label, locale));
+      if (typeof node.accessibleLabel === 'string' && node.accessibleLabel !== '') names.push(foldSearchText(node.accessibleLabel, locale));
+      if (typeof node.id === 'string' && node.id !== '') names.push(foldSearchText(node.id, locale));
+      folded[i] = names;
+    }
+    this.#searchHaystackMemo = [model, locale, folded];
+    return folded;
   }
 
   matchingNodes(
@@ -209,12 +221,20 @@ export class KnowledgeGraphIndex {
     const needle = prepareNeedle(query, locale);
     let matches: LyraGraphNode[] | undefined;
     if (needle) {
-      const hiddenTypes = new Set(hidden);
-      matches = model.nodes.filter(
-        (node) =>
-          (node.type == null || !hiddenTypes.has(node.type))
-          && this.#searchableNamesOf(node).some((name) => foldSearchText(name, locale).includes(needle)),
-      );
+      const hiddenTypes = hidden.length ? new Set(hidden) : undefined;
+      const haystacks = this.#foldedHaystacks(model, locale);
+      matches = [];
+      for (let i = 0; i < model.nodes.length; i++) {
+        const node = model.nodes[i]!;
+        if (hiddenTypes && node.type != null && hiddenTypes.has(node.type)) continue;
+        const names = haystacks[i]!;
+        for (let j = 0; j < names.length; j++) {
+          if (names[j]!.includes(needle)) {
+            matches.push(node);
+            break;
+          }
+        }
+      }
     }
     this.#matchesMemo = [query, locale, model, hidden, matches];
     return matches;

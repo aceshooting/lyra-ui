@@ -6,7 +6,7 @@ import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-sou
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { preferenceMediaMatches } from '../../../internal/preferences.js';
+import { inheritedPreference, preferenceMediaMatches } from '../../../internal/preferences.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -32,8 +32,11 @@ import { TreeDataExpansion } from './tree-data-expansion.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import {
   configureTreeItemOwner,
+  createTreeBulkMotionBatch,
+  flushTreeBulkMotionBatch,
   fromInteractiveDescendant,
   setTreeItemSelection,
+  TREE_ITEM_OWN_UPDATE_COMPLETE,
   treeItemOwnerContext,
 } from './tree-owner-controller.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -517,7 +520,12 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  order). In the data model the two queries are equivalent, since nested items are rendered into
    *  their own parent's shadow root. */
   private get nodeElements(): LyraTreeItem[] {
-    return [...this.querySelectorAll(`:scope > ${tag('tree-item')}`)] as LyraTreeItem[];
+    const itemTag = tag('tree-item');
+    const result: LyraTreeItem[] = [];
+    for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
+      if (child.localName === itemTag) result.push(child as LyraTreeItem);
+    }
+    return result;
   }
 
   private childrenOf(node: LyraTreeItem): LyraTreeItem[] {
@@ -1169,8 +1177,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const node = this.eventNode(e);
     if (!node || node.isDisabled) return;
     this.selectionSyncPending = true;
-    if (this.bulkExpansions > 0) this.syncRequested = true;
-    else this.requestUpdate();
+    if (this.bulkExpansions > 0) {
+      this.syncRequested = true;
+      return;
+    }
+    this.requestUpdate();
     // Follow focus on user toggles. A programmatic collapse moves the tab stop only if it hides the
     // active row. Excluded rows can toggle but stay out of the tab order.
     const expanded = (e as CustomEvent<{ expanded?: boolean }>).detail?.expanded === true;
@@ -1467,6 +1478,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     let level = this.nodeElements.map(node => ({node, depth: 0}));
     const seen = new Set<LyraTreeItem>();
     const systemReduced = preferenceMediaMatches(this.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
+    const motionBatch = createTreeBulkMotionBatch(
+      this,
+      systemReduced,
+      systemReduced ? 'reduce' : inheritedPreference(this, 'data-lr-motion', 'reduce'),
+    );
     this.bulkExpansions += 1;
     try {
       while (level.length > 0 && seen.size < this.nodeWalkLimit && generation === this.bulkExpansionGeneration) {
@@ -1480,11 +1496,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
           if (node.isDisabled) node.expanded = false;
           else if (node.hasChildren) {
             const wasExpanded = node.expanded;
-            withHoistedTreeMotion(node, systemReduced, () => node.expand());
+            withHoistedTreeMotion(node, motionBatch, () => node.expand());
             if (!wasExpanded && node.expanded) changed.add(node.nodeId);
           }
         }
-        await Promise.all(current.map(({node}) => node.updateComplete));
+        await Promise.all(current.map(({node}) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
         level = [];
         for (const {node, depth} of current) {
           if (depth < TREE_MAX_RENDER_DEPTH)
@@ -1496,6 +1512,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     if (this.bulkExpansions === 0 && this.syncRequested) this.scheduleTreeSync();
     await this.updateComplete;
+    flushTreeBulkMotionBatch(motionBatch);
     if (generation === this.bulkExpansionGeneration) this.emitBulkToggle(true, changed);
   }
 
@@ -1522,6 +1539,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       this.dataExpansion.closeAll(changed, mounted);
     }
     const systemReduced = preferenceMediaMatches(this.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
+    const motionBatch = createTreeBulkMotionBatch(
+      this,
+      systemReduced,
+      systemReduced ? 'reduce' : inheritedPreference(this, 'data-lr-motion', 'reduce'),
+    );
     this.bulkExpansions += 1;
     try {
       for (let index = nodes.length - 1; index >= 0; index--) {
@@ -1530,7 +1552,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         if (node.isDisabled) node.expanded = false;
         else {
           const counted = node.expanded && node.hasChildren;
-          withHoistedTreeMotion(node, systemReduced, () => node.collapse());
+          withHoistedTreeMotion(node, motionBatch, () => node.collapse());
           if (counted && !node.expanded) changed.add(node.nodeId);
         }
       }
@@ -1559,6 +1581,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       : undefined;
     // Resolve after the hierarchy sync has restored any displaced focus, as `expandAll()` does.
     await this.updateComplete;
+    flushTreeBulkMotionBatch(motionBatch);
     if (generation === this.bulkCollapseGeneration && this.isConnected && this.treeSource === undefined) {
       this.emitBulkToggle(false, changed);
     }

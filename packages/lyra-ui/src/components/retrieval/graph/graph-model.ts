@@ -67,8 +67,13 @@ export type LyraGraphView = '2d' | '3d' | 'list';
 
 export interface LyraGraphNode {
   readonly id: string;
-  /** Authoritative x/y/z placement in view="3d"; ignored by the 2D layouts. Missing, inherited,
-   * accessor-backed or non-finite coordinates use deterministic spatial placement keyed by id. */
+  /** Authoritative 2D coordinates used directly when `layout="preset"`. Missing or non-finite
+   * coordinates fall back to `position.x`/`position.y`, then deterministic ring placement. */
+  readonly x?: number;
+  readonly y?: number;
+  /** Authoritative x/y/z placement in view="3d"; ignored by force/layered 2D layouts and used as a
+   * coordinate fallback in `layout="preset"`. Missing, inherited, accessor-backed or non-finite
+   * coordinates use deterministic spatial placement keyed by id. */
   readonly position?: LyraGraphPosition;
   readonly label?: string;
   /** Spoken label when it needs more context than the visible label. */

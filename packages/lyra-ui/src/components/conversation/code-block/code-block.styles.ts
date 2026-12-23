@@ -262,6 +262,11 @@ export const styles = css`
     display: grid;
     font-family: inherit;
   }
+  [part='pre'] .line-chunk {
+    display: grid;
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--lr-size-1-5rem) * 100);
+  }
   [part='pre'] .line {
     display: block;
   }

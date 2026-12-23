@@ -1629,6 +1629,18 @@ it('lets a native user scroll supersede pending virtual alignment and measuremen
     expect(state.pendingMeasurementAnchor?.itemKey).to.not.equal(
       targetAnchor?.itemKey
     );
+    // Let native smooth-wheel momentum finish before verifying that stale reconciliation leaves
+    // the settled user anchor intact across a frame.
+    let previousTop = body.scrollTop;
+    let stableFrames = 0;
+    while (stableFrames < 2) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (body.scrollTop === previousTop) stableFrames += 1;
+      else {
+        previousTop = body.scrollTop;
+        stableFrames = 0;
+      }
+    }
     const userAnchorKey = state.lastMeasurementAnchor?.itemKey;
     expect(userAnchorKey).to.not.equal(targetAnchor?.itemKey);
     state.measurementUpdateQueued = false;

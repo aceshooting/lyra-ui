@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent} के सौंपल गइल',
   handoffFromToAgent: '{from} से {to} के सौंपल गइल',
   thinking: 'सोचत बा…',
+  edit: 'बदलीं',
   fieldRequired: 'ई जगह जरूरी बा।',
   unsupportedFieldType: '"{type}" किसिम के फील्ड मान्य नइखे।',
   valueInvalid: 'ई मान गलत बा।',

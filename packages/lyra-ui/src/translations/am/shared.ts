@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'ወደ {agent} ተላልፏል',
   handoffFromToAgent: 'ከ{from} ወደ {to} ተላልፏል',
   thinking: 'በማሰብ ላይ…',
+  edit: 'አርትዕ',
   fieldRequired: 'ይህ መስክ አስፈላጊ ነው።',
   unsupportedFieldType: 'የመስክ አይነት "{type}" አይደገፍም።',
   valueInvalid: 'ዋጋው ትክክል አይደለም።',

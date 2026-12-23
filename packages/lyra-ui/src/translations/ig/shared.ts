@@ -139,6 +139,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Ebufere ya nye {agent}',
   handoffFromToAgent: 'Ebufere ya site na {from} nye {to}',
   thinking: 'A na-eche echiche…',
+  edit: 'Dezie',
   fieldRequired: 'A ga-ejupụta oghere a.',
   unsupportedFieldType: 'A naghị akwado ụdị oghere "{type}".',
   valueInvalid: 'Uru ahụ ezighi ezi.',

@@ -588,4 +588,22 @@ describe('lr-graph-query-builder', () => {
     await el.updateComplete;
     const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
     expect(base.getAttribute('aria-label')).to.equal('Custom region name');
-  });});
+  });
+
+  it('defers unselected option and empty chip-group DOM on empty mount and hydrates pickers on focus/open', async () => {
+    const el = (await fixture(html`<lr-graph-query-builder></lr-graph-query-builder>`)) as LyraGraphQueryBuilder;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-option').length).to.equal(3);
+    expect(el.shadowRoot!.querySelectorAll('lr-chip-group').length).to.equal(0);
+
+    const minHops = el.shadowRoot!.querySelector('[part="min-hops"]') as HTMLElement;
+    minHops.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(minHops.querySelectorAll('lr-option').length).to.equal(6);
+
+    const direction = el.shadowRoot!.querySelector('[part="direction"]') as HTMLElement;
+    direction.dispatchEvent(new CustomEvent('lr-show', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(direction.querySelectorAll('lr-option').length).to.equal(3);
+  });
+});

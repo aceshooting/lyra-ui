@@ -155,6 +155,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Perduota agentui {agent}',
   handoffFromToAgent: 'Perduota iš {from} agentui {to}',
   thinking: 'Mąstoma…',
+  edit: 'Redaguoti',
   fieldRequired: 'Šis laukas privalomas.',
   unsupportedFieldType: 'Nepalaikomas lauko tipas „{type}“.',
   valueInvalid: 'Reikšmė netinkama.',

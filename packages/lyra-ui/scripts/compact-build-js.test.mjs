@@ -7,12 +7,25 @@ import { setImmediate } from 'node:timers/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compactMemberDecorators } from './lib/member-decorators.mjs';
-import { compactBuildJavaScript, compactLitStartTags, pruneEmptyBuildJavaScript } from './compact-build-js.mjs';
+import { compactBuildJavaScript, compactLitStartTags, inlineDirectExports, pruneEmptyBuildJavaScript } from './compact-build-js.mjs';
 
 const require = createRequire(import.meta.url);
 const esbuild = createRequire(require.resolve('@web/dev-server-esbuild'))('esbuild');
 
 const litImport = 'import {html} from "lit";';
+assert.equal(
+  inlineDirectExports('const A="a",B="b";export{A,B};\n', 'strings.js'),
+  'export const A="a",B="b";\n',
+);
+for (const unchanged of [
+  'const A="a",B="b";export{A};\n',
+  'const A="a";export{A as B};\n',
+  'let A="a";export{A};\n',
+  'const {A}={A:1};export{A};\n',
+  'import{x}from"./x.js";const A=x;export{A};\n',
+]) {
+  assert.equal(inlineDirectExports(unchanged, 'unchanged.js'), unchanged);
+}
 const template = 'export const render = v => html`<div title="保  留"\n   .value=${v}\n  @click=${v}  >  text\n  <pre> x  y </pre></div>`;';
 const expected = template.replace('\n   .value', ' .value').replace('\n  @click', ' @click').replace('  >', ' >');
 assert.equal(compactLitStartTags(litImport + template, 'test.js'), litImport + expected);

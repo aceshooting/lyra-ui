@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Đã chuyển đến {agent}',
   handoffFromToAgent: 'Đã chuyển từ {from} đến {to}',
   thinking: 'Đang suy nghĩ…',
+  edit: 'Chỉnh sửa',
   fieldRequired: 'Trường này là bắt buộc.',
   unsupportedFieldType: 'Loại trường "{type}" không được hỗ trợ.',
   valueInvalid: 'Giá trị không hợp lệ.',

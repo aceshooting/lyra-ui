@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent}에게 인계됨',
   handoffFromToAgent: '{from}에서 {to}(으)로 인계됨',
   thinking: '생각 중…',
+  edit: '편집',
   fieldRequired: '이 필드는 필수입니다.',
   unsupportedFieldType: '지원되지 않는 필드 유형 "{type}"입니다.',
   valueInvalid: '값이 올바르지 않습니다.',

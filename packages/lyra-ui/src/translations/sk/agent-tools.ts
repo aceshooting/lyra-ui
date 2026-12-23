@@ -128,7 +128,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Akcia schválená.',
   confirmDeniedAnnounce: 'Akcia zamietnutá.',
   deny: 'Zamietnuť',
-  edit: 'Upraviť',
   approve: 'Schváliť',
   invalidJson: 'Neplatný JSON.',
   fieldMustBeString: 'Musí byť reťazec.',

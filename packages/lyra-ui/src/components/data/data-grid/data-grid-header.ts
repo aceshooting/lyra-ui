@@ -7,7 +7,10 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { columnResizeAriaValues } from '../../../internal/column-resize.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import type {
+  activateNonmodalOverlay as activateNonmodalOverlayFn,
+  OverlayHandle,
+} from '../../../internal/nonmodal-overlay-manager.js';
 import type { DataGridColumn, DataGridFilter, DataGridPinSide } from './data-grid-types.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { freezeSnapshot, valueControl, checkableControl, safeText, normalizePinSide } from './data-grid-support.js';
@@ -33,6 +36,8 @@ export class DataGridHeader<Row> {
 
   private overlay?: OverlayHandle;
   #overlayOwner: string | null = null;
+  #activateOverlay?: typeof activateNonmodalOverlayFn;
+  pendingOverlayLoad?: Promise<void>;
 
   /** The all-columns dropdown owns Escape, light dismiss and focus return. Registering it here would
    * activate two overlays for one panel. */
@@ -87,8 +92,27 @@ export class DataGridHeader<Row> {
     if (owner === null || !this.host.isConnected) return;
     const { panel } = this.#overlayElements(owner);
     if (!panel) return;
+    if (!this.#activateOverlay) {
+      if (!this.pendingOverlayLoad) {
+        const load: Promise<void> = import('../../../internal/nonmodal-overlay-manager.js')
+          .then(
+            ({ activateNonmodalOverlay }) => {
+              this.#activateOverlay = activateNonmodalOverlay;
+              if (this.host.isConnected && this.#currentPanel !== null) {
+                this.syncManagedOverlay();
+              }
+            },
+            () => undefined,
+          )
+          .finally(() => {
+            if (this.pendingOverlayLoad === load) this.pendingOverlayLoad = undefined;
+          });
+        this.pendingOverlayLoad = load;
+      }
+      return;
+    }
     this.#overlayOwner = owner;
-    this.overlay = activateNonmodalOverlay({
+    this.overlay = this.#activateOverlay({
       host: this.host,
       panel: () => this.#overlayElements(owner).panel,
       onEscape: () => this.#dismissPanel(owner),

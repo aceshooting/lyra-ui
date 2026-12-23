@@ -157,7 +157,7 @@ export function createFakeGl(canvas, options = {}) {
     getError: () => constant('NO_ERROR'),
     readPixels(_x, _y, _width, _height, _format, _type, buffer) {
       calls.push(['readPixels']);
-      buffer.set(state.pixel);
+      if (ArrayBuffer.isView(buffer)) buffer.set(state.pixel);
     },
   };
   const target = Object.create(FakeWebGL2RenderingContext.prototype);

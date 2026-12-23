@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: '操作を承認しました。',
   confirmDeniedAnnounce: '操作を拒否しました。',
   deny: '拒否',
-  edit: '編集',
   approve: '承認',
   invalidJson: 'JSON が不正です。',
   fieldMustBeString: '文字列を入力してください。',

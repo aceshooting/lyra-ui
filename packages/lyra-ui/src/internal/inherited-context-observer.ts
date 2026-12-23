@@ -743,3 +743,13 @@ export function queueInheritedDirectionChange(
   if (!subscription?.active) return;
   queueSubscription(subscription, false, true, flattenedTreeChanged);
 }
+
+/**
+ * Bitmask of inherited channels actively observed for `host`: bit 1 for locale, bit 2 for
+ * direction. Returns `0` when observation is inactive or unbound.
+ */
+export function observedInheritedChannels(host: Element): number {
+  const subscription = hostSubscriptions.get(host);
+  if (!subscription?.active) return 0;
+  return (subscription.localeBound ? 1 : 0) | (subscription.directionBound ? 2 : 0);
+}

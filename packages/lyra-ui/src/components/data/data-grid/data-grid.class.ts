@@ -22,7 +22,7 @@ import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import type {} from '../../overlays/overlay/dropdown.class.js';
 import type {} from '../../layout/menu/dropdown-item.class.js';
 import { styles } from './data-grid.styles.js';
-import type { DataGridCellAddress, DataGridCellRange } from './data-grid-types.js';
+import type { DataGridCellAddress, DataGridCellPatch, DataGridCellRange } from './data-grid-types.js';
 import type {
   DataGridAppearance,
   DataGridColumn,
@@ -70,6 +70,7 @@ import { DataGridHeader } from './data-grid-header.js';
 import { DataGridBody } from './data-grid-body.js';
 import {
   admitRows,
+  applyCellPatches,
   applyGridState,
   collectAdmittedSelectedRows,
   computeColumnFacets,
@@ -508,19 +509,35 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   #dataAdmissionLimit = 10_000;
   #data: readonly Row[] = Object.freeze([]);
   #dataAssignment = 0;
+  /** Pending O(1) row replacements from `updateCells()`, lazily materialized on full data reads. */
+  #pendingRowPatches?: Map<DataGridKey, Row>;
+
+  #materializeRowPatches(): void {
+    const patches = this.#pendingRowPatches;
+    if (!patches || patches.size === 0) return;
+    this.#pendingRowPatches = undefined;
+    const next = this.#data.map((row) => {
+      const key = this.model.rowIdentity(row);
+      return key !== undefined && patches.has(key) ? patches.get(key)! : row;
+    });
+    this.#data = Object.freeze(next);
+  }
+
   /** Clone-owned readonly client rows or current server page. Row identities are preserved.
    * Admission inspects at most maxRows source positions, retaining own data properties only.
    * Set maxRows before assigning data; reassign the source to restore excluded rows.
    * @default [] */
   @property({ attribute: false, noAccessor: true })
   get data(): readonly Row[] {
+    this.#materializeRowPatches();
     return this.#data;
   }
   set data(value: readonly Row[]) {
     const assignment = ++this.#dataAssignment;
     const limit = this.#services.rowLimit;
-    if (this.#isRebind('data', value, this.#data) && this.#dataAdmissionLimit === limit) return;
+    if (!this.#pendingRowPatches && this.#isRebind('data', value, this.#data) && this.#dataAdmissionLimit === limit) return;
     const previous = this.#data;
+    this.#pendingRowPatches = undefined;
     const { rows, truncated } = admitRows(value, limit);
     if (assignment !== this.#dataAssignment) return;
     this.#dataAdmissionLimit = limit;
@@ -937,7 +954,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   );
   // @renderController DataGridBody
   private readonly bodyView = new DataGridBody(this, this.#services,
-    this.cursor, this.model, this.viewport, this.tracks, this.selection, this.cells,
+    this.#scrollState, this.cursor, this.model, this.viewport, this.tracks, this.selection, this.cells,
   );
   private readonly clipboard = new DataGridClipboardController(
     this,
@@ -975,6 +992,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   #createGridServices(): GridServices<Row> {
     const grid = this;
     return {
+      get rawData() { return grid.#data; },
       get rowLimit() { return Math.max(1, finiteCount(grid.maxRows, DATA_GRID_TREE_NODE_LIMIT, 100_000)); },
       get sortLimit() { return finiteCount(grid.maxMultiSort); },
       get effectiveDirection() { return grid.effectiveDirection; },
@@ -1066,6 +1084,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.tracks.dragSession = undefined;
     this.viewport.pendingVirtualScroll = undefined;
     this.viewport.detach();
+    this.bodyView.detach();
     this.cells.detach();
     this.model.clearCaches();
     super.disconnectedCallback();
@@ -1089,8 +1108,50 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     super.requestUpdate(...args);
   }
 
+  #isSelectionOnlyChange(changed: PropertyValues<this>): boolean {
+    if (changed.size === 0) return false;
+    for (const key of changed.keys()) {
+      if (key !== 'selectedRowKeys' && key !== 'selectedKeys') return false;
+    }
+    return true;
+  }
+
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    if (
+      this.hasUpdated &&
+      !this.contentRefreshPending &&
+      this.selectionMode !== 'none' &&
+      !this.childRows &&
+      !this.groupBy &&
+      !this.error &&
+      !this.loading &&
+      this.#isSelectionOnlyChange(changed) &&
+      this.bodyView.patchSelectionInPlace()
+    ) {
+      return false;
+    }
+    return super.shouldUpdate(changed);
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (
+      this.#pendingRowPatches &&
+      (changed.has('sort') ||
+        changed.has('filters') ||
+        changed.has('searchTerm') ||
+        changed.has('groupBy') ||
+        changed.has('childRows') ||
+        changed.has('columns') ||
+        changed.has('rowKey') ||
+        changed.has('maxRows') ||
+        changed.has('paginate') ||
+        changed.has('page') ||
+        changed.has('pageSize'))
+    ) {
+      this.#materializeRowPatches();
+    }
+    this.bodyView.ensureGrouping();
 
     if (changed.has('columns')) this.model.pruneFooters();
     const contentRefresh = this.contentRefreshPending;
@@ -1163,8 +1224,16 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   protected override async getUpdateComplete(): Promise<boolean> {
     let result = await awaitLazyChildren(this, super.getUpdateComplete());
-    while (this.editing.pendingLoad) {
-      await this.editing.pendingLoad;
+    while (
+      this.editing.pendingLoad ||
+      this.bodyView.pendingGroupingLoad ||
+      this.headerView.pendingOverlayLoad
+    ) {
+      await Promise.all([
+        this.editing.pendingLoad,
+        this.bodyView.pendingGroupingLoad,
+        this.headerView.pendingOverlayLoad,
+      ]);
       result = await super.getUpdateComplete();
     }
     return result;
@@ -1173,7 +1242,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (this.withColumnsMenu) ensureLazyChildren(this, DATA_GRID_CHILDREN);
-    if (this.paginate) ensureLazyChildren(this, 'data-grid');
+    if (this.paginate || this.error) ensureLazyChildren(this, 'data-grid');
+    this.bodyView.ensureGrouping();
     this.cells.recordRender();
     this.editing.afterUpdate();
     this.headerView.syncManagedOverlay();
@@ -1318,12 +1388,44 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Returns all filtered and sorted rows before pagination, with each admitted source-row
    * occurrence retained once, matching facets, CSV, and rendered identity. */
   getProcessedRows(): readonly Row[] {
+    this.#materializeRowPatches();
     return this.#processedRowsFor(this.model.processedRows);
   }
 
   /** Returns the current page (or all rows when pagination is off). */
   getVisibleRows(): readonly Row[] {
+    this.#materializeRowPatches();
     return this.model.visibleRows();
+  }
+
+  /** Patches specific cell values in place in O(k), updating only affected mounted cell DOM nodes
+   *  without running a full body template diff when sort, filters, search, grouping, trees, footers
+   *  and rich formatters are unaffected. Returns the number of applied patches. */
+  updateCells(patches: readonly DataGridCellPatch[]): number {
+    return applyCellPatches(
+      {
+        host: this,
+        model: this.model,
+        editingCell: this.editingCell,
+        hasTruncatedSource: this.#dataSourceRows !== undefined,
+        patchCellText: (pos, colId, text, title) => this.bodyView.patchCellText(pos, colId, text, title),
+        recordRowPatch: (key, nextRow) => {
+          (this.#pendingRowPatches ??= new Map<DataGridKey, Row>()).set(key, nextRow);
+        },
+        applyFullDataPatch: (updatedRows) => {
+          this.#materializeRowPatches();
+          const baseRows = Array.isArray(this.#dataSourceRows)
+            ? (this.#dataSourceRows as readonly Row[])
+            : this.#data;
+          this.data = baseRows.map((row) => {
+            const key = this.model.rowIdentity(row);
+            return key !== undefined && updatedRows.has(key) ? updatedRows.get(key)! : row;
+          });
+        },
+        requestRender: () => super.requestUpdate(),
+      },
+      patches,
+    );
   }
 
   /** Returns a serializable snapshot of the grid view state. */

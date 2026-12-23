@@ -1,20 +1,31 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
 import { flattenedParentElement } from './composed-tree.js';
-import { isHtmlElement } from './dom-guards.js';
+import { isHtmlElement, isShadowRoot } from './dom-guards.js';
+import { OwnedFrame } from './owned-timer.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
 
 const isScrollableOverflow = (value?: string): boolean => value === 'auto' || value === 'scroll';
 
-function overflows(el: HTMLElement): boolean {
-  const overflowY = el.scrollHeight - el.clientHeight > OVERFLOW_TOLERANCE_PX;
-  const overflowX = el.scrollWidth - el.clientWidth > OVERFLOW_TOLERANCE_PX;
-  if (!overflowY && !overflowX) return false;
-  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
-  if (!style) return false;
-  return (overflowY && isScrollableOverflow(style.overflowY)) ||
-    (overflowX && isScrollableOverflow(style.overflowX));
+interface ScrollRegionInternalControls {
+  updateMetadata: (name: string | undefined, role: boolean) => void;
+}
+
+/** Internal handle hooks for in-place metadata updates. */
+const regionControls = new WeakMap<ScrollRegionHandle, ScrollRegionInternalControls>();
+
+function overflowStyleSignature(el: HTMLElement): string {
+  const root = el.getRootNode();
+  let hostKey = '';
+  if (isShadowRoot(root)) {
+    const attrs = root.host.attributes;
+    for (let index = 0; index < attrs.length; index += 1) {
+      const attr = attrs[index]!;
+      hostKey += `\u001f${attr.name}=${attr.value}`;
+    }
+  }
+  return `${el.getAttribute('style') ?? ''}\u001e${el.getAttribute('class') ?? ''}${hostKey}`;
 }
 
 /** Disposer returned by `makeScrollRegionFocusable()`; `refresh()` re-reads the content to observe
@@ -40,8 +51,13 @@ export function makeScrollRegionFocusable(
   name: string | undefined,
   options: { role?: boolean } = {},
 ): ScrollRegionHandle {
-  const withRole = options.role !== false;
-  const label = normalizeLabel(name);
+  let withRole = options.role !== false;
+  let label = normalizeLabel(name);
+  let active = false;
+  let cachedDoc: Document | undefined;
+  let cachedSignature: string | undefined;
+  let cachedScrollableX = false;
+  let cachedScrollableY = false;
   // The value last written per attribute. An attribute whose value no longer matches was
   // rewritten by its author since, so it is theirs: never overwritten or removed again.
   const added = new Map<string, string>();
@@ -60,6 +76,27 @@ export function makeScrollRegionFocusable(
     if (!owns(attribute) && el.hasAttribute(attribute)) return;
     write(attribute, value);
   };
+  const removeOwned = (attribute: string): void => {
+    if (!owns(attribute)) return;
+    el.removeAttribute(attribute);
+    added.delete(attribute);
+  };
+  const overflows = (): boolean => {
+    const overflowY = el.scrollHeight - el.clientHeight > OVERFLOW_TOLERANCE_PX;
+    const overflowX = el.scrollWidth - el.clientWidth > OVERFLOW_TOLERANCE_PX;
+    if (!overflowY && !overflowX) return false;
+    const doc = el.ownerDocument;
+    const signature = overflowStyleSignature(el);
+    if (cachedDoc !== doc || cachedSignature !== signature) {
+      const style = doc.defaultView?.getComputedStyle(el);
+      if (!style) return false;
+      cachedDoc = doc;
+      cachedSignature = signature;
+      cachedScrollableY = isScrollableOverflow(style.overflowY);
+      cachedScrollableX = isScrollableOverflow(style.overflowX);
+    }
+    return (overflowY && cachedScrollableY) || (overflowX && cachedScrollableX);
+  };
   let disposed = false;
   // A stop kept only for the focused body is re-checked once focus leaves it.
   const onFocusOut = (): void => {
@@ -68,6 +105,7 @@ export function makeScrollRegionFocusable(
     });
   };
   const clear = (keepFocus: boolean): void => {
+    active = false;
     for (const attribute of [...added.keys()]) {
       if (!owns(attribute)) continue;
       if (keepFocus && attribute === 'tabindex' && el.matches(':focus')) {
@@ -80,25 +118,55 @@ export function makeScrollRegionFocusable(
     }
   };
   const sync = (): void => {
-    if (overflows(el)) {
+    if (overflows()) {
+      active = true;
       add('tabindex', '0');
       if (withRole) add('role', 'region');
       if (label) add('aria-label', label);
     } else clear(true);
   };
+  const updateMetadata = (nextName: string | undefined, nextRole: boolean): void => {
+    withRole = nextRole;
+    label = normalizeLabel(nextName);
+    if (!active) return;
+    if (withRole) add('role', 'region');
+    else removeOwned('role');
+    if (label) add('aria-label', label);
+    else removeOwned('aria-label');
+  };
   const Observer = el.ownerDocument.defaultView?.ResizeObserver;
   let observer: ResizeObserver | undefined;
   let observed = new Set<Element>();
-  const observeContent = (): void => {
+  let lastChildren: Element[] = [];
+  let hasSlotChild = false;
+  const childrenUnchanged = (): boolean => {
+    const children = el.children;
+    if (children.length !== lastChildren.length) return false;
+    for (let index = 0; index < children.length; index += 1) {
+      if (children[index] !== lastChildren[index]) return false;
+    }
+    return true;
+  };
+  const observeContent = (forceSlots = false): void => {
     if (!observer) return;
+    const children = el.children;
+    const count = children.length;
+    if (!forceSlots && !hasSlotChild && observed.size > 0 && childrenUnchanged()) return;
     const next = new Set<Element>([el]);
-    for (const child of Array.from(el.children)) {
+    const nextChildren = new Array<Element>(count);
+    let foundSlot = false;
+    for (let index = 0; index < count; index += 1) {
+      const child = children[index]!;
+      nextChildren[index] = child;
       next.add(child);
       // Structural, not `instanceof`: a body adopted into an iframe holds that realm's slots.
       if (child.localName === 'slot' && isHtmlElement(child)) {
+        foundSlot = true;
         for (const a of (child as HTMLSlotElement).assignedElements({ flatten: true })) next.add(a);
       }
     }
+    lastChildren = nextChildren;
+    hasSlotChild = foundSlot;
     for (const target of observed) if (!next.has(target)) observer.unobserve(target);
     for (const target of next) if (!observed.has(target)) observer.observe(target);
     observed = next;
@@ -107,23 +175,30 @@ export function makeScrollRegionFocusable(
     observeContent();
     sync();
   };
+  const onSlotChange = (): void => {
+    observeContent(true);
+    sync();
+  };
   if (Observer) {
     const own = new Observer(() => {
       if (observer === own) sync();
     });
     observer = own;
   }
-  el.addEventListener('slotchange', refresh);
+  el.addEventListener('slotchange', onSlotChange);
   refresh();
-  return Object.assign(() => {
+  const handle: ScrollRegionHandle = Object.assign(() => {
     disposed = true;
     el.removeEventListener('focusout', onFocusOut);
-    el.removeEventListener('slotchange', refresh);
+    el.removeEventListener('slotchange', onSlotChange);
     observer?.disconnect();
     observer = undefined;
     observed.clear();
+    lastChildren = [];
     clear(false);
   }, { refresh });
+  regionControls.set(handle, { updateMetadata });
+  return handle;
 }
 
 /** One body a `ScrollRegionController` keeps keyboard-scrollable; `name` becomes its region label. */
@@ -141,11 +216,13 @@ export interface ScrollRegionTarget {
  */
 export class ScrollRegionController implements ReactiveController {
   private readonly regions = new Map<HTMLElement, { name: string | undefined; role: boolean; handle: ScrollRegionHandle }>();
+  private readonly syncFrame: OwnedFrame;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean },
     private readonly resolve: () => readonly (ScrollRegionTarget | null | undefined)[],
   ) {
+    this.syncFrame = new OwnedFrame(host);
     host.addController(this);
   }
 
@@ -154,15 +231,64 @@ export class ScrollRegionController implements ReactiveController {
   }
 
   hostUpdated(): void {
-    this.sync();
+    if (!this.host.isConnected) {
+      this.release();
+      return;
+    }
+    // Apply name/role updates and drop removed regions without layout reads; only schedule an
+    // animation frame when at least one live target needs geometry measurement.
+    if (this.syncMetadataWithoutLayout()) this.scheduleSync();
+    else this.syncFrame.cancel();
   }
 
   hostDisconnected(): void {
     this.release();
   }
 
+  private scheduleSync(): void {
+    if (this.syncFrame.pending) return;
+    const view = this.host.ownerDocument.defaultView;
+    if (!view || typeof view.requestAnimationFrame !== 'function') {
+      this.sync();
+      return;
+    }
+    this.syncFrame.schedule(() => this.sync());
+  }
+
+  private syncMetadataWithoutLayout(): boolean {
+    const targets = this.resolve();
+    if (this.regions.size === 0) {
+      for (const target of targets) {
+        if (target) return true;
+      }
+      return false;
+    }
+    const live = new Set<HTMLElement>();
+    for (const target of targets) {
+      if (!target) continue;
+      const { el, name } = target;
+      const role = target.role !== false;
+      live.add(el);
+      const existing = this.regions.get(el);
+      if (!existing) continue;
+      const controls = regionControls.get(existing.handle);
+      if (existing.name !== name || existing.role !== role) {
+        existing.name = name;
+        existing.role = role;
+        controls?.updateMetadata(name, role);
+      }
+    }
+    for (const [el, region] of this.regions) {
+      if (live.has(el)) continue;
+      region.handle();
+      this.regions.delete(el);
+    }
+    return live.size > 0;
+  }
+
   /** Re-resolves and re-measures now; for a body whose content changed outside a host update. */
   sync(): void {
+    this.syncFrame.cancel();
     if (!this.host.isConnected) {
       this.release();
       return;
@@ -174,11 +300,15 @@ export class ScrollRegionController implements ReactiveController {
       const role = target.role !== false;
       live.add(el);
       const existing = this.regions.get(el);
-      if (existing && existing.name === name && existing.role === role) {
+      if (existing) {
+        if (existing.name !== name || existing.role !== role) {
+          existing.name = name;
+          existing.role = role;
+          regionControls.get(existing.handle)?.updateMetadata(name, role);
+        }
         existing.handle.refresh();
         continue;
       }
-      existing?.handle();
       this.regions.set(el, { name, role, handle: makeScrollRegionFocusable(el, name, { role }) });
     }
     for (const [el, region] of this.regions) {
@@ -190,10 +320,12 @@ export class ScrollRegionController implements ReactiveController {
 
   /** The bodies currently tracked (as of the last sync), in resolve order. */
   elements(): HTMLElement[] {
+    if (this.syncFrame.pending) this.sync();
     return [...this.regions.keys()];
   }
 
   private release(): void {
+    this.syncFrame.cancel();
     for (const region of this.regions.values()) region.handle();
     this.regions.clear();
   }

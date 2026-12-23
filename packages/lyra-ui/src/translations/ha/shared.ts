@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'An miƙa wa {agent}',
   handoffFromToAgent: 'An miƙa daga {from} zuwa {to}',
   thinking: 'Ana tunani…',
+  edit: 'Gyara',
   fieldRequired: 'Dole ne a cika wannan filin.',
   unsupportedFieldType: 'Ba a tallafa wa nau’in fili "{type}" ba.',
   valueInvalid: 'Ƙimar ba ta da inganci.',

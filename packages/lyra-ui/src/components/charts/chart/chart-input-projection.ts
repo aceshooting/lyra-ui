@@ -66,6 +66,7 @@ export const canonicalChartDatasetValues = new WeakMap<object, readonly unknown[
 // second read of an opaque datum merely to rebuild the owning dataset snapshot.
 export const canonicalChartDatasetDataValues = new WeakMap<object, readonly unknown[]>();
 export const canonicalChartDataSnapshots = new WeakSet<object>();
+export const canonicalChartLabelSnapshots = new WeakSet<object>();
 
 /** Reuse a prior one-read projection, or safely admit a derived subclass series on demand. */
 export function canonicalChartSeries(value: unknown): LyraChartSeries | undefined {
@@ -558,6 +559,16 @@ function windowChartPointStyles(series: LyraChartSeries, dropped: number): Parti
   if (series.segmentColors?.length) styles.segmentColors = rotateChartStyle(series.segmentColors, dropped);
   if (typeof pointRadius === 'object' && pointRadius.length) styles.pointRadius = rotateChartStyle(pointRadius, dropped);
   return styles;
+}
+
+/** Wraps an already-sanitized frozen numeric array onto an admitted series without re-reading descriptors. */
+export function createStreamedChartSeries(
+  series: LyraChartSeries,
+  data: readonly (number | null)[],
+): LyraChartSeries {
+  const result = Object.freeze({ ...series, data });
+  canonicalChartSeriesSnapshots.set(result, { data });
+  return result;
 }
 
 /** Replaces numeric data on an already admitted series without rereading retained values. */

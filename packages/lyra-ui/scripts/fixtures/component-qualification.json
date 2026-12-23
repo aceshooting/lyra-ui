@@ -71,8 +71,8 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 348,
-    "automatedAccessibility": 347,
+    "componentCount": 352,
+    "automatedAccessibility": 351,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 102,
@@ -5689,6 +5689,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -5729,6 +5730,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -6306,6 +6308,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -6346,6 +6349,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -7456,6 +7460,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -7496,6 +7501,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -10284,6 +10290,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -10324,6 +10331,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -14736,6 +14744,222 @@
       }
     },
     {
+      "tag": "lr-comment-thread",
+      "family": "conversation",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "enforces allow-reply=\"false\", disabled, readonly, and clears stale edit/reply when comments change",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "enforces allow-reply=\"false\", disabled, readonly, and clears stale edit/reply when comments change",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "handles cancelable lr-thread-resolve, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "handles cancelable lr-thread-resolve, VetoWriteGuard, resolved collapse/expand, and reopen focus repair",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "handles inline Edit with live(), Escape cancel focus restoration, Mod+Enter save, and outside-focus preservation",
+              "target": "thread",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread.test.ts",
+              "test": "prefers host aria-label over label prop, supports empty aria-label opt-out, and respects placeholder",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread.test.ts",
+              "test": "renders populated nested comments, timestamps, badges, reactions, and preserves body whitespace without template leaks",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread.test.ts",
+              "test": "supports custom empty slot",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "submits a top-level comment via button click and Mod+Enter, ignores blank and IME Enter, and syncs via live()",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread.test.ts",
+              "test": "lays out cleanly under RTL, 320px narrow containers, hit-area floors, reduced motion, and forced colors",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread.test.ts",
+              "test": "lays out cleanly under RTL, 320px narrow containers, hit-area floors, reduced motion, and forced colors",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+          "src/components/conversation/comment-thread/comment-thread-model.property.test.ts",
+          "src/components/conversation/comment-thread/comment-thread.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-commit-card",
       "family": "agent-tools",
       "maturity": "stable",
@@ -18541,6 +18765,7 @@
           "src/components/data/data-grid/data-grid-ownership.test.ts",
           "src/components/data/data-grid/data-grid-panel-toggles.test.ts",
           "src/components/data/data-grid/data-grid-pipeline.test.ts",
+          "src/components/data/data-grid/data-grid-pool-patch.test.ts",
           "src/components/data/data-grid/data-grid-processing-cost.test.ts",
           "src/components/data/data-grid/data-grid-processing.property.test.ts",
           "src/components/data/data-grid/data-grid-processing.test.ts",
@@ -18728,7 +18953,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 614,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20429,7 +20654,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "keyboard",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -20496,9 +20720,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/utility/diff-view/diff-view-scale.test.ts",
+              "test": "virtualizes height-capped diffs beyond 500 rows in unified and split layouts and reveals off-screen matches",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -20564,7 +20793,7 @@
           "evidence": [
             {
               "file": "src/components/utility/diff-view/diff-view.class.ts",
-              "line": 8,
+              "line": 9,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20590,7 +20819,6 @@
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -20602,6 +20830,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/diff-view/diff-line-diff.property.test.ts",
           "src/components/utility/diff-view/diff-line-diff.test.ts",
           "src/components/utility/diff-view/diff-view-boundaries.test.ts",
           "src/components/utility/diff-view/diff-view-highlight-resolution.test.ts",
@@ -22260,6 +22489,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -22300,6 +22530,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -26892,7 +27123,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 839,
+              "line": 846,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29960,7 +30191,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/geojson-view/geojson-viewer.class.ts",
-              "line": 18,
+              "line": 19,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30372,6 +30603,7 @@
           "src/components/retrieval/graph/graph-node-renderer-abort.test.ts",
           "src/components/retrieval/graph/graph-node-renderer.property.test.ts",
           "src/components/retrieval/graph/graph-node-renderer.test.ts",
+          "src/components/retrieval/graph/graph-preset-and-lifecycle.test.ts",
           "src/components/retrieval/graph/graph-rebinding.test.ts",
           "src/components/retrieval/graph/graph-refresh.test.ts",
           "src/components/retrieval/graph/graph-remediation.test.ts",
@@ -30723,7 +30955,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 995,
+              "line": 997,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32188,6 +32420,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -32228,6 +32461,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -32551,6 +32785,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -32591,6 +32826,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -35079,7 +35315,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 804,
+              "line": 882,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35303,7 +35539,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 537,
+              "line": 550,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37023,6 +37259,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -37063,6 +37300,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -37528,6 +37766,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -37568,6 +37807,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -38078,6 +38318,204 @@
           "src/components/forms/locale-picker/locale-picker.test.ts",
           "src/components/forms/locale-picker/positioning-strategy.test.ts",
           "src/components/forms/locale-picker/top-layer.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-log-viewer",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/log-viewer/log-viewer-interactions.test.ts",
+              "test": "manages live-tail follow, pauses on scroll-up, shows Jump to latest, and honors reduced motion",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/log-viewer/log-viewer.test.ts",
+              "test": "expands inline structured fields inspector, handles cycles/depth/types, and passes axe",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/log-viewer/log-viewer.test.ts",
+              "test": "filters by substring and safe regex, and fails closed on invalid or ReDoS regex without throwing",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/log-viewer/log-viewer.test.ts",
+              "test": "renders populated logs, respects host aria-label precedence, and passes axe",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/log-viewer/log-viewer-interactions.test.ts",
+              "test": "supports keyboard row navigation (ArrowDown/Up/Home/End/PageDown/PageUp), /, Escape, and RTL ArrowLeft/Right",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/log-viewer/log-viewer-interactions.test.ts",
+              "test": "supports keyboard row navigation (ArrowDown/Up/Home/End/PageDown/PageUp), /, Escape, and RTL ArrowLeft/Right",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/log-viewer/log-viewer-interactions.test.ts",
+              "test": "maintains 320px zero-overflow layout, forced-colors styling, and disconnect/reconnect cleanup",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/log-viewer/log-viewer.class.ts",
+              "line": 1044,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/log-viewer/log-viewer-interactions.test.ts",
+          "src/components/data/log-viewer/log-viewer-model.property.test.ts",
+          "src/components/data/log-viewer/log-viewer.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -48634,6 +49072,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -48674,6 +49113,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -48900,7 +49340,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 589,
+              "line": 603,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49245,6 +49685,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -49285,6 +49726,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -50927,7 +51369,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 714,
+              "line": 733,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52222,6 +52664,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -52262,6 +52705,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -57555,6 +57999,7 @@
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
           "src/components/charts/chart/chart-spatial-peer-recovery.test.ts",
           "src/components/charts/chart/chart-spatial-source-scale.test.ts",
+          "src/components/charts/chart/chart-stream-buffer.test.ts",
           "src/components/charts/chart/chart-sync-boundaries.test.ts",
           "src/components/charts/chart/chart-sync-peer-recovery.test.ts",
           "src/components/charts/chart/chart-sync-render-recovery.test.ts",
@@ -57595,6 +58040,7 @@
           "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
           "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -58034,6 +58480,186 @@
           "src/components/layout/scroller/scroller-interaction.test.ts",
           "src/components/layout/scroller/scroller-remediation.test.ts",
           "src/components/layout/scroller/scroller.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-search-query-input",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
+              "test": "navigates contextual facet -> operator -> option suggestions via keyboard and stays accessible while open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/search-query-input/search-query-input.test.ts",
+              "test": "synchronizes value and tokens bidirectionally and renders facet chips",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
+              "test": "navigates contextual facet -> operator -> option suggestions via keyboard and stays accessible while open",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
+              "test": "removes last chip on Backspace with polite announcement, supports click removal, and swaps arrows in RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/search-query-input/search-query-input.test.ts",
+              "test": "maintains zero horizontal overflow at 320px, respects reduced motion, RTL, forced-colors, and clean reconnect",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
+          "src/components/forms/search-query-input/search-query-input.test.ts",
+          "src/components/forms/search-query-input/search-query-parser.property.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -68365,7 +68991,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1234,
+              "line": 1346,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68589,7 +69215,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1234,
+              "line": 1346,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68797,7 +69423,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 600,
+              "line": 618,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68990,7 +69616,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 600,
+              "line": 618,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72689,7 +73315,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 779,
+              "line": 799,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72951,7 +73577,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 779,
+              "line": 799,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73034,6 +73660,210 @@
           "src/components/data/tree/tree-source.test.ts",
           "src/components/data/tree/tree-windowless-document.test.ts",
           "src/components/data/tree/tree.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-tree-select",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/tree-select/tree-select-interactions.test.ts",
+              "test": "handles async loadChildren with loading state, error fallback + retry, and stale-response guard",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/tree-select/tree-select.test.ts",
+              "test": "remains accessible in multiple, searchable, empty, and custom-slot states",
+              "target": "multi",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/tree-select/tree-select.test.ts",
+              "test": "remains accessible in multiple, searchable, empty, and custom-slot states",
+              "target": "empty",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/tree-select/tree-select.test.ts",
+              "test": "renders accessible closed and open states with ARIA combobox and tree semantics",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/tree-select/tree-select.test.ts",
+              "test": "renders accessible closed and open states with ARIA combobox and tree semantics",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/tree-select/tree-select-interactions.test.ts",
+              "test": "navigates with keyboard in LTR (ArrowDown/Up/Right/Left/Home/End/Enter/Space/Escape)",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/tree-select/tree-select-interactions.test.ts",
+              "test": "mirrors ArrowLeft/ArrowRight under RTL direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/tree-select/tree-select.test.ts",
+              "test": "respects reduced motion, forced colors, 320px responsive layout, and disconnect/reconnect cleanup",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/tree-select/tree-select-overlay.ts",
+              "line": 102,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/tree-select/tree-select-interactions.test.ts",
+          "src/components/forms/tree-select/tree-select-model.property.test.ts",
+          "src/components/forms/tree-select/tree-select.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -75750,6 +76580,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/media/zoomable-frame/zoomable-frame.test.ts",
+              "test": "defers instantiating a live iframe until src or srcdoc is provided while preserving placeholder parts and controls",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.test.ts",
               "test": "is accessible with a populated inline document and visible controls",

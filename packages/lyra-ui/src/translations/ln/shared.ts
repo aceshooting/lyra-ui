@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Apesami epai ya {agent}',
   handoffFromToAgent: 'Apesami longwa na {from} epai ya {to}',
   thinking: 'Azali kokanisa…',
+  edit: 'Bongisa',
   fieldRequired: 'Esika oyo esengeli kotondisama.',
   unsupportedFieldType: 'Lolenge ya esika "{type}" endimami te.',
   valueInvalid: 'Valeur ezali malamu te.',

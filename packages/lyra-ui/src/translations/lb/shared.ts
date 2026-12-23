@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Un {agent} iwwerginn',
   handoffFromToAgent: 'Vun {from} un {to} iwwerginn',
   thinking: 'Denkt no…',
+  edit: 'Änneren',
   fieldRequired: 'Dëst Feld ass obligatoresch.',
   unsupportedFieldType: 'Feldtyp „{type}“ gëtt net ënnerstëtzt.',
   valueInvalid: 'De Wäert ass ongëlteg.',

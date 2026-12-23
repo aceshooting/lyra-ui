@@ -1,4 +1,6 @@
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
+import { tag } from '../../../internal/prefix.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { KeyedCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -73,6 +75,11 @@ import {
   XmlTreeSourceController,
   type XmlViewerTreeSource,
 } from './xml-tree-source-controller.js';
+import {
+  exceedsXmlRowThreshold,
+  flattenXmlRows,
+  type XmlFlatRow,
+} from './xml-legacy-rows.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_countAtLeast, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_expand, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCollapsed, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
@@ -286,8 +293,78 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return this.sourceController.revealSourceKey(key);
   }
 
-  protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
+  private baseElement: HTMLElement | null = null;
+  private legacyVirtualList: LyraVirtualList | null = null;
+  private legacyVirtualListLoad?: Promise<void>;
+  private virtualRowIndexByPath?: ReadonlyMap<string, number>;
+
+  private ensureLegacyVirtualList(): void {
+    if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
+    const load = import('../../lr-virtual-list.js').then(() => {
+      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
+      if (this.isConnected) this.requestUpdate();
+    }, () => {
+      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
+    });
+    this.legacyVirtualListLoad = load;
+  }
+
+  private hasBoundedHeight(): boolean {
+    if (sanitizeCssLength(this.maxHeight)) return true;
+    const base = this.baseElement;
+    if (!base) return false;
+    const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
+    return Boolean(maxBlock && maxBlock !== 'none');
+  }
+
+  private resolveLegacyVirtualScroller(): Element | Window | undefined {
+    const base = this.baseElement;
+    if (base) {
+      if (sanitizeCssLength(this.maxHeight)) return base;
+      const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
+      if (maxBlock && maxBlock !== 'none') return base;
+    }
+    return this.ownerDocument.defaultView ?? undefined;
+  }
+
+  private readonly stopInternalListEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
+  private readonly onVirtualRangeChange = (event: Event): void => {
+    event.stopPropagation();
+    queueMicrotask(() => {
+      if (!this.isConnected || this.treeSource !== undefined) return;
+      this.syncCursors();
+      this.treeFocus.sync();
+    });
+  };
+
+  private readonly bindBaseElement = (element: Element | undefined): void => {
+    this.baseElement = (element as HTMLElement | undefined) ?? null;
+    if (this.legacyVirtualList) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+  };
+
+  private readonly bindLegacyVirtualList = (element: Element | undefined): void => {
+    this.legacyVirtualList = (element as LyraVirtualList | undefined) ?? null;
+    if (this.legacyVirtualList) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+  };
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await this.sourceRuntime.settled(() => super.getUpdateComplete());
+    if (this.legacyVirtualListLoad) {
+      await this.legacyVirtualListLoad;
+      await super.getUpdateComplete();
+    }
+    if (this.legacyVirtualList?.updateComplete) {
+      await this.legacyVirtualList.updateComplete;
+      if (this.treeSource === undefined) this.syncCursors();
+    }
+    return result;
   }
 
   private get effectiveMaxNodes(): number { return Math.max(1, finiteCount(this.maxNodes, MAX_NODES, 500000)); }
@@ -389,6 +466,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   private clearLegacyTreeCaches(): void {
     this.treeMemo = undefined;
+    this.virtualRowIndexByPath = undefined;
     this.highlightDeps = undefined;
     this.renderedHighlights = new Map();
     this.nodeElements.clear();
@@ -486,6 +564,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.pendingSearchStateEvent) {
       this.pendingSearchStateEvent = false;
       this.emitSearchChange();
+    }
+    if (this.treeSource === undefined && this.legacyVirtualList && changed.has('maxHeight')) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
     }
     if (this.isConnected && changed.has('xmlState') && this.xmlState.kind === 'loaded') this.emit('lr-load', null);
   }
@@ -616,6 +697,17 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return computeXmlSearch(doc, this.searchQuery, this.effectiveLocale, this.expandedOverrides.size > 0);
   }
 
+  private async revealVirtualRow(rowIndex: number, isCurrent: () => boolean): Promise<boolean> {
+    const list = this.legacyVirtualList;
+    if (!list) return false;
+    list.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
+    await Promise.resolve();
+    if (!isCurrent()) return false;
+    await list.updateComplete;
+    if (!isCurrent()) return false;
+    return true;
+  }
+
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (this.treeSource !== undefined) return this.sourceController.applyAnchor(anchor);
     if (anchor.kind !== 'node-path' || this.xmlState.kind !== 'loaded' || !this.xmlState.doc.documentElement) return false;
@@ -629,9 +721,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const loadedState = this.xmlState;
     await this.updateComplete;
     if (!this.isConnected || this.xmlState !== loadedState || this.activePath !== pathKey) return false;
-    const target = this.renderRoot.querySelector('[part="node"][data-active]');
+    let target = this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[part="node"][data-active]');
+    if (!target && this.legacyVirtualList && this.virtualRowIndexByPath) {
+      const rowIndex = this.virtualRowIndexByPath.get(pathKey);
+      if (rowIndex !== undefined) {
+        const current = () => this.isConnected && this.xmlState === loadedState && this.activePath === pathKey;
+        if (!(await this.revealVirtualRow(rowIndex, current))) return false;
+        this.syncCursors();
+        target = this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[part="node"][data-active]');
+      }
+    }
     if (!target) return false;
-    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this));
+    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this), this.baseElement);
     return true;
   }
 
@@ -723,8 +824,17 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const loadedState = this.xmlState;
     await this.updateComplete;
     if (!this.isConnected || this.xmlState !== loadedState) return;
-    const active = this.renderRoot.querySelector('[data-active-match]') as HTMLElement | null;
-    if (active) revealInOwnScroller(active, 'center', motionScrollBehavior(this));
+    let active = (this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[data-active-match]')) as HTMLElement | null;
+    if (!active && this.legacyVirtualList && this.virtualRowIndexByPath) {
+      const rowIndex = this.virtualRowIndexByPath.get(pathKey);
+      if (rowIndex !== undefined) {
+        const current = () => this.isConnected && this.xmlState === loadedState;
+        if (!(await this.revealVirtualRow(rowIndex, current))) return;
+        this.syncCursors();
+        active = (this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[data-active-match]')) as HTMLElement | null;
+      }
+    }
+    if (active) revealInOwnScroller(active, 'center', motionScrollBehavior(this), this.baseElement);
   }
 
   private emitSearchChange(): void {
@@ -824,10 +934,6 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const hasChildren = childCount > 0;
     const expanded = hasChildren && this.isExpanded(pathKey, depth);
     const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${Math.min(depth, MAX_VISUAL_DEPTH)} * var(--lr-space-l))` };
-    const isMatch = this.searchState.matches.has(pathKey);
-    const activeMatchKey = this.searchState.ordered[this.activeSearchIndex];
-    const highlight = this.renderedHighlights.get(pathKey);
-    const toggleLabel = el.tagName;
     let elementIndex = 0;
     const childRows: Array<TemplateResult | typeof nothing> = [];
     if (expanded) {
@@ -858,10 +964,49 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       }
     }
 
+    return html`${this.renderElementRow(el, pathKey, depth, childCount, expanded)}${childRows}`;
+  }
+
+  private renderLoadedTree(doc: Document): TemplateResult {
+    const capped = this.hasBoundedHeight();
+    const deps = [
+      doc, this.searchState, this.expandedOverrides, this.expandDepth, this.copyable,
+      this.copyFeedback.state, this.renderedHighlights, this.activeHighlightId, this.strings,
+      this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxRows, capped,
+    ];
+    if (this.treeMemo && deps.every((value, index) => value === this.treeMemo!.deps[index])) return this.treeMemo.template;
+    this.nodeElements.clear();
+    this.attributeElements.clear();
+    const template = this.buildLoadedTree(doc, capped);
+    this.treeMemo = { deps, template };
+    return template;
+  }
+
+  private renderElementRow(
+    el: Element,
+    pathKey: string,
+    depth: number,
+    childCount: number,
+    expanded: boolean,
+  ): TemplateResult {
+    const hasChildren = childCount > 0;
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${Math.min(depth, MAX_VISUAL_DEPTH)} * var(--lr-space-l))` };
+    const isMatch = this.searchState.matches.has(pathKey);
+    const activeMatchKey = this.searchState.ordered[this.activeSearchIndex];
+    const highlight = this.renderedHighlights.get(pathKey);
+    const toggleLabel = el.tagName;
+    let boundNode: Element | undefined;
     return html`
       <div
         part="node"
-        ${ref((element) => { if (element) this.nodeElements.set(pathKey, element); })}
+        ${ref((element) => {
+          if (element) {
+            boundNode = element;
+            this.nodeElements.set(pathKey, element);
+          } else if (boundNode && this.nodeElements.get(pathKey) === boundNode) {
+            this.nodeElements.delete(pathKey);
+          }
+        })}
         class="row"
         style=${styleMap(indentStyle)}
         ?data-active=${this.activePath === pathKey}
@@ -884,15 +1029,26 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         <span class="syntax"
           >&lt;<span part="tag" ?data-match=${this.searchState.tagMatches.has(pathKey)}>${el.tagName}</span
           >${Array.from({ length: Math.min(el.attributes.length, MAX_RENDERED_ATTRIBUTES) }, (_, index) => el.attributes[index]!).map(
-            (a) => html` <span part="attribute"
-              ${ref((element) => { if (element) this.attributeElements.set(attrKey(pathKey, a.name), element); })}
-              ?data-active=${this.activeAttr === attrKey(pathKey, a.name)}
-              ><span part="attribute-name">${a.name}</span>="<span
-                part="attribute-value"
-                ?data-match=${this.searchState.attrMatches.has(attrKey(pathKey, a.name))}
-                >${a.value}</span
-              >"</span
-            >`,
+            (a) => {
+              const key = attrKey(pathKey, a.name);
+              let boundAttr: Element | undefined;
+              return html` <span part="attribute"
+                ${ref((element) => {
+                  if (element) {
+                    boundAttr = element;
+                    this.attributeElements.set(key, element);
+                  } else if (boundAttr && this.attributeElements.get(key) === boundAttr) {
+                    this.attributeElements.delete(key);
+                  }
+                })}
+                ?data-active=${this.activeAttr === key}
+                ><span part="attribute-name">${a.name}</span>="<span
+                  part="attribute-value"
+                  ?data-match=${this.searchState.attrMatches.has(key)}
+                  >${a.value}</span
+                >"</span
+              >`;
+            },
           )}${el.attributes.length > MAX_RENDERED_ATTRIBUTES
             ? html` <span part="attribute-more">${this.localize('showMoreCollapsed', undefined, {
                 count: getNumberFormat(this.effectiveLocale).format(el.attributes.length - MAX_RENDERED_ATTRIBUTES),
@@ -922,31 +1078,66 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
           : nothing}
         ${this.renderCopyButton(() => el, toggleLabel, pathKey)}
       </div>
-      ${childRows}
     `;
   }
 
-  private renderLoadedTree(doc: Document): TemplateResult {
-    const deps = [
-      doc, this.searchState, this.expandedOverrides, this.expandDepth, this.copyable,
-      this.copyFeedback.state, this.renderedHighlights, this.activeHighlightId, this.strings,
-      this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxRows,
-    ];
-    if (this.treeMemo && deps.every((value, index) => value === this.treeMemo!.deps[index])) return this.treeMemo.template;
-    this.nodeElements.clear();
-    this.attributeElements.clear();
-    const template = this.buildLoadedTree(doc);
-    this.treeMemo = { deps, template };
-    return template;
-  }
+  private renderVirtualRow = (row: XmlFlatRow): TemplateResult => {
+    if (row.kind === 'element') {
+      return this.renderElementRow(row.element, row.pathKey, row.depth, row.childCount, row.expanded);
+    }
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${Math.min(row.depth, MAX_VISUAL_DEPTH)} * var(--lr-space-l))` };
+    if (row.kind === 'text') {
+      return html`<div part="text" class="row" style=${styleMap(indentStyle)} ?data-match=${this.searchState.textMatches.has(row.parentPathKey)}>${row.node.textContent}</div>`;
+    }
+    if (row.kind === 'comment') {
+      return html`<div part="comment" class="row" style=${styleMap(indentStyle)}>&lt;!--${row.node.textContent}--&gt;</div>`;
+    }
+    if (row.kind === 'cdata') {
+      return html`<div part="cdata" class="row" style=${styleMap(indentStyle)}>&lt;![CDATA[${row.node.textContent}]]&gt;</div>`;
+    }
+    return html`<div part="pi" class="row" style=${styleMap(indentStyle)}>&lt;?${(row.node as ProcessingInstruction).target} ${row.node.textContent}?&gt;</div>`;
+  };
 
-  private buildLoadedTree(doc: Document): TemplateResult {
-    const budget: RenderBudget = { remaining: this.effectiveMaxRows, truncated: false };
+  private static readonly virtualRowKey = (row: XmlFlatRow): string => row.key;
+
+  private buildLoadedTree(doc: Document, capped: boolean): TemplateResult {
+    const maxRows = this.effectiveMaxRows;
+    const isExpanded = (pathKey: string, depth: number): boolean => this.isExpanded(pathKey, depth);
+    if (capped && exceedsXmlRowThreshold(doc.documentElement, maxRows, this.childCounts, isExpanded)) {
+      this.ensureLegacyVirtualList();
+      const { rows, truncated, rowIndexByPath } = flattenXmlRows(
+        doc.documentElement,
+        maxRows,
+        this.childCounts,
+        isExpanded,
+      );
+      this.virtualRowIndexByPath = rowIndexByPath;
+      return html`<div part="tree" ${ref((element) => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
+        @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown}><lr-virtual-list
+          class="legacy-virtual-list"
+          row-projection="light"
+          row-height="auto"
+          .items=${rows}
+          .keyFunction=${LyraXmlViewer.virtualRowKey}
+          .renderItem=${this.renderVirtualRow}
+          .overscan=${6}
+          @lr-visible-range-change=${this.onVirtualRangeChange}
+          @lr-virtual-scroll=${this.stopInternalListEvent}
+          @lr-load-more=${this.stopInternalListEvent}
+          ${ref(this.bindLegacyVirtualList)}
+        ></lr-virtual-list></div>${truncated
+        ? html`<p part="limit">${this.localize('xmlViewerLimit', undefined, {
+            count: getNumberFormat(this.effectiveLocale).format(maxRows),
+          })}</p>`
+        : nothing}`;
+    }
+    this.virtualRowIndexByPath = undefined;
+    const budget: RenderBudget = { remaining: maxRows, truncated: false };
     const tree = this.renderNode(doc.documentElement, [], 0, budget);
     return html`<div part="tree" ${ref((element) => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
       @focusin=${this.treeFocus.onFocusIn} @keydown=${this.treeFocus.onKeyDown}>${tree}</div>${budget.truncated
       ? html`<p part="limit">${this.localize('xmlViewerLimit', undefined, {
-          count: getNumberFormat(this.effectiveLocale).format(this.effectiveMaxRows),
+          count: getNumberFormat(this.effectiveLocale).format(maxRows),
         })}</p>`
       : nothing}`;
   }
@@ -967,6 +1158,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return html`
       <div
         part="base"
+        ${ref(this.bindBaseElement)}
         role=${viewerSemanticRole(this, 'region') ?? nothing}
         style=${styleMap(maxHeight ? { '--lr-xml-viewer-max-height': maxHeight } : {})}
         aria-label=${label ?? nothing}

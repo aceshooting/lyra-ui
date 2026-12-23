@@ -1,6 +1,7 @@
 import type { PropertyValues } from 'lit';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import {
   applyComposedFocusRepair,
@@ -134,6 +135,7 @@ export class MapUpdates {
     const { host, session } = this;
     const { view, drawing, scene, camera, engine, resources, state, controls, symbols, pointer,
       chrome, anchors, markers, lease } = session;
+    if (view.loading || (!view.failure && !session.map)) ensureLazyChildren(host, 'map');
     this.#repairActionBarFocus();
     if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') ||
       changed.has('playbackFollowZoom') || changed.has('playbackFollowMinZoom')) {

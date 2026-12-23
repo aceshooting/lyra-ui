@@ -37,7 +37,7 @@ export class ChartSurface {
     private readonly text: ChartText,
     private readonly paint: ChartPaint,
     private readonly interaction: ChartInteraction,
-    private readonly spatialPlot: ChartSpatialPlot,
+    private readonly spatialPlot: () => ChartSpatialPlot | undefined,
     private readonly controls: {
       visible(): boolean;
       unavailable(): boolean;
@@ -74,7 +74,7 @@ export class ChartSurface {
 
   #buildChartDescription(effective: EffectiveChartData): string {
     const { text } = this;
-    if (this.model.spatialActive) return this.spatialPlot.spatialDescription();
+    if (this.model.spatialActive) return this.spatialPlot()?.spatialDescription() ?? '';
     if (this.model.prepared) {
       const specialized = this.controls.summary();
       if (specialized !== undefined) return specialized;
@@ -177,7 +177,7 @@ export class ChartSurface {
 
   renderDataTable(): TemplateResult {
     const { model } = this;
-    if (model.spatialActive) return this.spatialPlot.renderSpatialTable();
+    if (model.spatialActive) return this.spatialPlot()?.renderSpatialTable() ?? html``;
     const effective = model.effectiveData();
     const direction: ChartTextDirection = model.view.direction() === 'rtl' ? 'rtl' : 'ltr';
     const sample = model.dataTableSample(effective);

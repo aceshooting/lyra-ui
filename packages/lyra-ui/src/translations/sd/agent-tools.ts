@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'عمل منظور ٿيو.',
   confirmDeniedAnnounce: 'عمل رد ٿيو.',
   deny: 'انڪار ڪريو',
-  edit: 'ترميم ڪريو',
   approve: 'منظور ڪريو',
   invalidJson: 'JSON درست ناهي.',
   fieldMustBeString: 'قدر متن هئڻ گهرجي.',

@@ -342,6 +342,10 @@
     "scheduler": "data",
     "audio-waveform": "media",
     "gantt": "data",
-    "rich-text-editor": "forms"
+    "rich-text-editor": "forms",
+    "log-viewer": "data",
+    "comment-thread": "conversation",
+    "tree-select": "forms",
+    "search-query-input": "forms"
   }
 }

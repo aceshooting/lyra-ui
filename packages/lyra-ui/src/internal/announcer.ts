@@ -6,7 +6,7 @@ import {
   SHARED_LIVE_REGION_ATTRIBUTE,
 } from './native-modal-context.js';
 import { finiteDuration } from './numbers.js';
-import { isAccessibilityVisible } from './accessibility-visibility.js';
+import { composedParentElement, isAccessibilityVisible, isAriaTrue } from './accessibility-visibility.js';
 
 /** Options for a single `Announcer.announce()` call. */
 export interface AnnounceOptions {
@@ -354,7 +354,62 @@ const MAX_PENDING_MESSAGES_PER_SINK = 128;
 // the same spelling `srOnly` and `styles/utilities.css` use.
 const SINK_HIDDEN_CSS_TEXT =
   'position:absolute;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;padding:0;margin:0;overflow:hidden;' +
-  'clip-path:inset(50%);white-space:nowrap;border:0;';
+  'clip-path:inset(50%);white-space:nowrap;border:0;contain:strict;';
+
+const VISIBILITY_FAST_PATH_MAX_DEPTH = 256;
+
+/**
+ * Fast visibility gate for announcement sources that avoids per-ancestor `getComputedStyle()`
+ * walks in the common case: rejects disconnected, wrong-document, and author-excluded
+ * (`hidden`, `inert`, `aria-hidden="true"`) sources with zero style reads, then uses native
+ * `checkVisibility()` before falling back to the full `isAccessibilityVisible()` walk only for
+ * `display: contents`, image maps, closed `<details>`, or runtimes without `checkVisibility()`.
+ */
+function isSourceAccessibilityVisible(source: Element, doc: Document): boolean {
+  if (!source.isConnected || source.ownerDocument !== doc) return false;
+  let needsFullWalk = false;
+  let current: Element | null = source;
+  let depth = 0;
+  while (current) {
+    if (depth > VISIBILITY_FAST_PATH_MAX_DEPTH) return false;
+    if (
+      current.hasAttribute('hidden') ||
+      current.hasAttribute('inert') ||
+      isAriaTrue(current.getAttribute('aria-hidden'))
+    ) {
+      return false;
+    }
+    const name = current.localName;
+    if (name === 'area' || name === 'map' || (name === 'details' && !current.hasAttribute('open'))) {
+      needsFullWalk = true;
+    }
+    current = composedParentElement(current);
+    depth += 1;
+  }
+  if (needsFullWalk) return isAccessibilityVisible(source);
+  const view = doc.defaultView;
+  if (!view) return isAccessibilityVisible(source);
+  const candidate = source as Element & {
+    checkVisibility?: (options?: {
+      contentVisibilityAuto?: boolean;
+      visibilityProperty?: boolean;
+    }) => boolean;
+  };
+  if (typeof candidate.checkVisibility !== 'function') return isAccessibilityVisible(source);
+  try {
+    const visible = candidate.checkVisibility({
+      contentVisibilityAuto: true,
+      visibilityProperty: true,
+    });
+    const computed = view.getComputedStyle(source);
+    if (visible) return computed.contentVisibility !== 'hidden';
+    // `display: contents` owns no CSS box so `checkVisibility()` always reports false; fall back
+    // to the full ancestor walk for that case only.
+    return computed.display === 'contents' ? isAccessibilityVisible(source) : false;
+  } catch {
+    return isAccessibilityVisible(source);
+  }
+}
 
 interface PendingAnnouncement {
   element: HTMLElement;
@@ -382,7 +437,15 @@ function removePendingAnnouncement(record: SinkRecord, pending: PendingAnnouncem
   pending.element.remove();
 }
 
-function scheduleSinkSweep(record: SinkRecord): void {
+function scheduleSinkSweep(record: SinkRecord, addedDeadline?: number): void {
+  if (
+    addedDeadline !== undefined &&
+    record.sweepTimer !== undefined &&
+    record.sweepDeadline !== undefined &&
+    addedDeadline >= record.sweepDeadline
+  ) {
+    return;
+  }
   let earliest = Number.POSITIVE_INFINITY;
   for (const pending of record.pending.values()) {
     earliest = Math.min(earliest, pending.deadline);
@@ -534,7 +597,7 @@ export function acquireAnnouncementSink(
       if (
         released ||
         text === '' ||
-        (options.source && (options.source.ownerDocument !== doc || !isAccessibilityVisible(options.source)))
+        (options.source && !isSourceAccessibilityVisible(options.source, doc))
       ) {
         return false;
       }
@@ -581,18 +644,23 @@ export function acquireAnnouncementSink(
       // DOM does not make it more truthful. Under a hostile burst, keep the latest bounded window
       // for this producer and then the latest bounded window across all producers. Never synthesize
       // or concatenate text: every retained node is exactly a message a caller supplied.
+      let evicted = false;
       while (ownMessages.size > MAX_PENDING_MESSAGES_PER_HANDLE) {
         const oldest = ownMessages.values().next().value;
         if (!oldest) break;
         const entry = record.pending.get(oldest);
-        if (entry) removePendingAnnouncement(record, entry);
+        if (entry) {
+          removePendingAnnouncement(record, entry);
+          evicted = true;
+        }
       }
       while (record.pending.size > MAX_PENDING_MESSAGES_PER_SINK) {
         const oldest = record.pending.values().next().value;
         if (!oldest) break;
         removePendingAnnouncement(record, oldest);
+        evicted = true;
       }
-      scheduleSinkSweep(record);
+      scheduleSinkSweep(record, evicted ? undefined : pending.deadline);
       return true;
     },
     release(): void {

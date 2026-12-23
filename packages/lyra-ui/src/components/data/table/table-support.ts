@@ -1,6 +1,7 @@
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
+import { foldSearchText } from '../../../internal/search-haystack.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import { literalSetConverter } from '../../../internal/converters.js';
 import { normalizeSize, type LyraLabelDisplay, type LyraSize, type LyraSizeStep } from '../../../internal/variants.js';
@@ -754,6 +755,39 @@ export function isImmutableSearchRow(value: unknown): boolean {
   } catch { return false; }
 }
 
+function needsJsonStringEscape(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0x20 || code === 34 || code === 92 || (code >= 0xd800 && code <= 0xdfff)) return true;
+  }
+  return false;
+}
+
+function serializeNestedValue(
+  root: object,
+  value: unknown,
+  seen: Set<object> | undefined,
+): { readonly text: string; readonly seen: Set<object> | undefined } {
+  let tracker = seen;
+  const replace = (_key: string, nested: unknown): unknown => {
+    if (typeof nested === 'bigint') return nested.toString();
+    if (typeof nested === 'object' && nested !== null) {
+      if (nested === root) return '[Circular]';
+      tracker ??= new Set<object>();
+      if (tracker.has(nested)) return '[Circular]';
+      tracker.add(nested);
+    }
+    return nested;
+  };
+  return { text: JSON.stringify(value, replace) ?? '', seen: tracker };
+}
+
+function isPlainRecordWithoutToJson(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const proto = Object.getPrototypeOf(value) as object | null;
+  return (proto === Object.prototype || proto === null) && !('toJSON' in value);
+}
+
 /** The default (no `filter` prop) row-matching haystack. A bare `JSON.stringify(row)` throws on a
  *  circular reference (a parent pointer, a graph node -- ordinary shapes for this library's target
  *  data) or a BigInt field, which would otherwise escape from `willUpdate()`/`render()` and stop the
@@ -761,31 +795,144 @@ export function isImmutableSearchRow(value: unknown): boolean {
  *  visit to an already-seen container to `'[Circular]'`; a row that still can't be serialized (a
  *  hostile `toJSON()`, for instance) simply falls back to never matching rather than throwing. */
 export function createFilterStringifier(): (row: unknown) => string {
-  let first: object | undefined;
-  let seen: Set<object> | undefined;
-  const replace = (_key: string, value: unknown): unknown => {
-    if (typeof value === 'bigint') return value.toString();
-    if (typeof value === 'object' && value !== null) {
-      // Flat records need only their root identity; nested containers share one tracker per pass.
-      if (first === undefined) first = value;
-      else {
-        if (value === first) return '[Circular]';
-        seen ??= new Set<object>();
-        if (seen.has(value)) return '[Circular]';
-        seen.add(value);
+  const stringifyFallback = (row: unknown): string => {
+    let first: object | undefined;
+    let seen: Set<object> | undefined;
+    const replace = (_key: string, value: unknown): unknown => {
+      if (typeof value === 'bigint') return value.toString();
+      if (typeof value === 'object' && value !== null) {
+        if (first === undefined) first = value;
+        else {
+          if (value === first) return '[Circular]';
+          seen ??= new Set<object>();
+          if (seen.has(value)) return '[Circular]';
+          seen.add(value);
+        }
       }
-    }
-    return value;
+      return value;
+    };
+    return JSON.stringify(row, replace) ?? '';
   };
   return (row) => {
     try {
-      return JSON.stringify(row, replace) ?? '';
+      if (isPlainRecordWithoutToJson(row)) {
+        const keys = Object.keys(row);
+        let out = '{';
+        let written = false;
+        let seen: Set<object> | undefined;
+        for (let index = 0; index < keys.length; index += 1) {
+          const key = keys[index]!;
+          const value = row[key];
+          if (value === undefined) continue;
+          const type = typeof value;
+          if (type === 'function' || type === 'symbol') continue;
+          let encoded: string;
+          if (type === 'string') {
+            encoded = needsJsonStringEscape(value as string) ? JSON.stringify(value) : `"${value as string}"`;
+          } else if (type === 'number') {
+            encoded = Number.isFinite(value) ? String(value) : 'null';
+          } else if (type === 'boolean') {
+            encoded = value ? 'true' : 'false';
+          } else if (value === null) {
+            encoded = 'null';
+          } else if (type === 'bigint') {
+            encoded = `"${(value as bigint).toString()}"`;
+          } else {
+            const nested = serializeNestedValue(row, value, seen);
+            seen = nested.seen;
+            if (nested.text === '') continue;
+            encoded = nested.text;
+          }
+          const encodedKey = needsJsonStringEscape(key) ? JSON.stringify(key) : `"${key}"`;
+          out += written ? `,${encodedKey}:${encoded}` : `${encodedKey}:${encoded}`;
+          written = true;
+        }
+        return `${out}}`;
+      }
+      return stringifyFallback(row);
     } catch {
       return '';
-    } finally {
-      // Each row owns its reference history, including when a getter or toJSON throws.
-      first = undefined;
-      seen?.clear();
+    }
+  };
+}
+
+const JSON_PUNCTUATION = /[\x22':,{}[\]\\]/;
+const NUMBER_OR_NULL_NEEDLE = /^[0-9e.+nlu-]*$/;
+const BIGINT_NEEDLE = /^[0-9-]*$/;
+
+/** Matches a live mutable row against a pre-folded needle without serializing a full JSON string
+ *  for flat plain objects, while preserving exact own-property read, throwing-getter, BigInt,
+ *  circular-reference, `toJSON`, and locale-folding semantics. */
+export function createRowFilterMatcher(
+  normalizedNeedle: string,
+  locale: string,
+  stringify: (row: unknown) => string,
+): (row: unknown) => boolean {
+  const hasJsonPunctuation = JSON_PUNCTUATION.test(normalizedNeedle);
+  const canMatchNumber = NUMBER_OR_NULL_NEEDLE.test(normalizedNeedle);
+  const canMatchBigInt = BIGINT_NEEDLE.test(normalizedNeedle);
+  const nullMatches = 'null'.includes(normalizedNeedle);
+  const trueMatches = 'true'.includes(normalizedNeedle);
+  const falseMatches = 'false'.includes(normalizedNeedle);
+  const keyMatches = new Map<string, boolean>();
+  return (row) => {
+    if (hasJsonPunctuation) return foldSearchText(stringify(row), locale).includes(normalizedNeedle);
+    try {
+      if (!isPlainRecordWithoutToJson(row)) {
+        return foldSearchText(stringify(row), locale).includes(normalizedNeedle);
+      }
+      const keys = Object.keys(row);
+      let matched = false;
+      let seen: Set<object> | undefined;
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index]!;
+        const value = row[key];
+        if (value === undefined) continue;
+        const type = typeof value;
+        if (type === 'function' || type === 'symbol') continue;
+        if (type === 'object' && value !== null) {
+          const nested = serializeNestedValue(row, value, seen);
+          seen = nested.seen;
+          if (!matched) {
+            let keyHit = keyMatches.get(key);
+            if (keyHit === undefined) {
+              keyHit = foldSearchText(key, locale).includes(normalizedNeedle);
+              keyMatches.set(key, keyHit);
+            }
+            if (keyHit || (nested.text !== '' && foldSearchText(nested.text, locale).includes(normalizedNeedle))) {
+              matched = true;
+            }
+          }
+          continue;
+        }
+        if (matched) continue;
+        let keyHit = keyMatches.get(key);
+        if (keyHit === undefined) {
+          keyHit = foldSearchText(key, locale).includes(normalizedNeedle);
+          keyMatches.set(key, keyHit);
+        }
+        if (keyHit) {
+          matched = true;
+          continue;
+        }
+        if (type === 'string') {
+          if (foldSearchText(value as string, locale).includes(normalizedNeedle)) matched = true;
+        } else if (type === 'number') {
+          if (canMatchNumber) {
+            const text = Number.isFinite(value) ? String(value) : 'null';
+            if (text.includes(normalizedNeedle)) matched = true;
+          }
+        } else if (type === 'boolean') {
+          if (value ? trueMatches : falseMatches) matched = true;
+        } else if (value === null) {
+          if (nullMatches) matched = true;
+        } else if (type === 'bigint') {
+          if (canMatchBigInt && (value as bigint).toString().includes(normalizedNeedle)) matched = true;
+        }
+      }
+      return matched;
+    } catch {
+      return false;
     }
   };
 }

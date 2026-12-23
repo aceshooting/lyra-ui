@@ -286,3 +286,36 @@ it('keeps the protected concrete grammar hook distinct from lazy availability an
   expect(hooks.hasPreSuppliedGrammar()).equal(false);
   expect(calls).equal(2);
 });
+
+it('groups large plain code blocks into 100-line content-visibility chunks while preserving text and line state', async () => {
+  const lines = Array.from({ length: 550 }, (_, i) => `const line_${i + 1} = ${i + 1};`);
+  const source = lines.join('\n');
+  const el = document.createElement('lr-code-block');
+  el.maxHeight = '320px';
+  el.highlightLines = '10,540';
+  el.code = source;
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    const chunks = el.shadowRoot!.querySelectorAll<HTMLElement>('.line-chunk');
+    expect(chunks.length).to.equal(6);
+    expect(el.shadowRoot!.querySelector('[part="code"]')?.textContent).to.equal(source);
+    el.lineNumbers = true;
+    await el.updateComplete;
+    expect(
+      [...el.shadowRoot!.querySelectorAll('.line-source')].map((n) => n.textContent).join('\n'),
+    ).to.equal(source);
+    expect(el.shadowRoot!.querySelector('.line[data-line="10"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    expect(el.shadowRoot!.querySelector('.line[data-line="540"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    expect(await el.scrollToAnchor({ kind: 'line-range', start: 540, end: 540 })).to.equal(true);
+    el.highlightLines = '25';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.line[data-line="10"]')?.hasAttribute('data-highlighted')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('.line[data-line="25"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    el.code = 'short\nblock';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('.line-chunk').length).to.equal(0);
+  } finally {
+    el.remove();
+  }
+});

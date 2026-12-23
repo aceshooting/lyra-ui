@@ -1,6 +1,4 @@
-import { safeDeepActiveElement } from '../../../internal/active-element.js';
-import { callerFormatted } from '../../../internal/caller-format.js';
-import { writeClipboardText, type LyraClipboardWriteOutcome } from '../../../internal/clipboard.js';
+import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { downloadBlob, resolveCsvTextOptions } from '../../../internal/csv.js';
 import {
   getOwnDataDescriptor,
@@ -10,16 +8,20 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
-import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import type { DirectClipboardAttempt } from './data-grid-export.js';
 import { columnId, columnValue, filterList, filterRows, finiteValue, rowsAsDelimited, searchRows } from './data-grid-processing.js';
 import type { DataGridProjection, GridColumnState, GridHost, GridServices } from './data-grid-projection.js';
 import {
   boundedEntries,
   freezeSnapshot,
+  keysEqual,
   MAX_DATA_GRID_KEY_ENTRIES,
+  safeText,
   serializableFilterValue,
 } from './data-grid-support.js';
 import type {
+  DataGridCellAddress,
+  DataGridCellPatch,
   DataGridCsvOptions,
   DataGridExportOptions,
   DataGridFacets,
@@ -323,6 +325,140 @@ export function exportCsvFile<Row>(
   }
 }
 
+const FORBIDDEN_PATCH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function shallowCloneRow<T extends object>(value: T): Record<string, unknown> {
+  if (Array.isArray(value)) return [...value] as unknown as Record<string, unknown>;
+  return Object.assign(Object.create(Object.getPrototypeOf(value) as object | null) as object, value) as Record<
+    string,
+    unknown
+  >;
+}
+
+function patchRowPath<Row>(row: Row, path: string, value: unknown): Row | undefined {
+  if (typeof row !== 'object' || row === null || path === '') return undefined;
+  if (!path.includes('.')) {
+    if (FORBIDDEN_PATCH_SEGMENTS.has(path)) return undefined;
+    const copy = shallowCloneRow(row as object);
+    copy[path] = value;
+    return copy as Row;
+  }
+  const segments = path.split('.');
+  if (segments.some((segment) => segment === '' || FORBIDDEN_PATCH_SEGMENTS.has(segment))) return undefined;
+  const root = shallowCloneRow(row as object);
+  let current = root;
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    const segment = segments[index]!;
+    const own = Object.hasOwn(current, segment) ? current[segment] : undefined;
+    const next = typeof own === 'object' && own !== null ? shallowCloneRow(own) : {};
+    current[segment] = next;
+    current = next;
+  }
+  current[segments[segments.length - 1]!] = value;
+  return root as Row;
+}
+
+export interface GridCellPatchTarget<Row> {
+  readonly host: GridHost<Row>;
+  readonly model: DataGridProjection<Row>;
+  readonly editingCell: DataGridCellAddress | null;
+  readonly hasTruncatedSource: boolean;
+  readonly patchCellText: (rowPosition: number, columnId: string, text: string, title?: string) => boolean;
+  readonly recordRowPatch: (key: DataGridKey, nextRow: Row) => void;
+  readonly applyFullDataPatch: (updatedRows: ReadonlyMap<DataGridKey, Row>) => void;
+  readonly requestRender: () => void;
+}
+
+/** Applies targeted cell patches in O(k) when active sort/filter/search/grouping/footers are unaffected. */
+export function applyCellPatches<Row>(
+  target: GridCellPatchTarget<Row>,
+  patches: readonly DataGridCellPatch[],
+): number {
+  if (!Array.isArray(patches) || patches.length === 0) return 0;
+  const { host, model } = target;
+  const byKey = model.sourceProjection().byKey;
+  const updatedRows = new Map<DataGridKey, Row>();
+  const appliedCells: Array<{ readonly rowKey: DataGridKey; readonly columnId: string }> = [];
+  let requiresFullRefresh =
+    host.childRows !== null ||
+    host.groupBy !== null ||
+    host.error ||
+    host.loading ||
+    host.searchTerm.trim() !== '' ||
+    target.hasTruncatedSource;
+  const sortedIds = host.sort.length > 0 ? new Set(host.sort.map((entry) => entry.id)) : undefined;
+  const filteredIds = host.filters.length > 0 ? new Set(host.filters.map((entry) => entry.id)) : undefined;
+
+  for (let index = 0; index < patches.length; index += 1) {
+    const patch = patches[index];
+    if (!patch || typeof patch.columnId !== 'string') continue;
+    const columnEntry = model.columnIndex.get(patch.columnId);
+    if (!columnEntry) continue;
+    const column = columnEntry.column;
+    if (!column.valueSetter && !column.field) continue;
+    const currentRow = updatedRows.get(patch.rowKey) ?? byKey.get(patch.rowKey);
+    if (!currentRow || typeof currentRow !== 'object') continue;
+    let nextRow: Row | undefined;
+    if (column.valueSetter) {
+      const copy = shallowCloneRow(currentRow as object) as Row;
+      nextRow = column.valueSetter(copy, patch.value) ?? copy;
+    } else if (column.field) {
+      nextRow = patchRowPath(currentRow, column.field, patch.value);
+    }
+    if (!nextRow || nextRow === currentRow) continue;
+    model.transferRowIdentity(currentRow, nextRow);
+    updatedRows.set(patch.rowKey, nextRow);
+    appliedCells.push({ rowKey: patch.rowKey, columnId: patch.columnId });
+    if (
+      !requiresFullRefresh &&
+      (sortedIds?.has(patch.columnId) ||
+        filteredIds?.has(patch.columnId) ||
+        column.footer !== undefined ||
+        column.aggregation !== undefined)
+    ) {
+      requiresFullRefresh = true;
+    }
+  }
+
+  if (appliedCells.length === 0) return 0;
+  if (requiresFullRefresh) {
+    target.applyFullDataPatch(updatedRows);
+    return appliedCells.length;
+  }
+
+  const patchedPositions = new Map<DataGridKey, number>();
+  for (const [key, nextRow] of updatedRows) {
+    target.recordRowPatch(key, nextRow);
+    patchedPositions.set(key, model.patchRowInPlace(key, nextRow));
+  }
+
+  let needsRender = false;
+  const { editingCell } = target;
+  for (let index = 0; index < appliedCells.length; index += 1) {
+    const { rowKey, columnId: colId } = appliedCells[index]!;
+    if (editingCell && keysEqual(editingCell.rowKey, rowKey) && editingCell.columnId === colId) {
+      needsRender = true;
+      continue;
+    }
+    const position = patchedPositions.get(rowKey) ?? -1;
+    if (position < 0) continue;
+    const column = model.columnIndex.get(colId)!.column;
+    const nextRow = updatedRows.get(rowKey)!;
+    const rawValue = columnValue(column, nextRow);
+    const formatted = callerFormatted(column.formatter, [rawValue, nextRow], () => safeText(rawValue));
+    if (typeof formatted !== 'string') {
+      needsRender = true;
+      continue;
+    }
+    const title = column.cellTitle
+      ? (callerFormattedOptionalText(column.cellTitle, [nextRow], () => undefined) ?? '')
+      : undefined;
+    target.patchCellText(position, colId, formatted, title);
+  }
+  if (needsRender) target.requestRender();
+  return appliedCells.length;
+}
+
 /** Manages asynchronous clipboard writes, legacy textarea fallback, and copy announcements. */
 export class DataGridClipboardController<Row> {
   /** Invalidate older copies on each write, disconnect or adoption before reporting or attempting
@@ -348,47 +484,33 @@ export class DataGridClipboardController<Row> {
       owner !== null &&
       this.host.isConnected &&
       this.host.ownerDocument.defaultView === owner;
-    const outcome = await this.#writeClipboard(text, owner, current);
-    reportCopyOutcome(
+    let directAttempt: Promise<DirectClipboardAttempt> | undefined;
+    if (owner) {
+      try {
+        const clipboard = owner.navigator.clipboard;
+        const write = clipboard?.writeText;
+        if (typeof write === 'function') {
+          directAttempt = Promise.resolve(write.call(clipboard, text)).then(
+            () => ({ ok: true as const }),
+            (error: unknown) => ({ ok: false as const, error }),
+          );
+        }
+      } catch (error) {
+        directAttempt = Promise.resolve({ ok: false as const, error });
+      }
+    }
+    const { finalizeClipboardCopy } = await import('./data-grid-export.js');
+    return finalizeClipboardCopy(
       {
-        emit: (name, detail) => this.services.emit(name, detail),
-        announce: (ok) => {
-          if (!this.isMounting()) {
-            this.announce(this.services.localize(ok ? 'copied' : 'copyFailed'));
-          }
-        },
+        host: this.host,
+        services: this.services,
+        isMounting: this.isMounting,
+        announce: this.announce,
       },
-      outcome,
+      text,
+      owner,
+      directAttempt,
       current,
     );
-    return outcome.ok && current();
-  }
-
-  async #writeClipboard(
-    text: string,
-    owner: Window | null,
-    current: () => boolean,
-  ): Promise<LyraClipboardWriteOutcome> {
-    const ownerDocument = this.host.ownerDocument;
-    const outcome = await writeClipboardText(owner, text);
-    if (outcome.ok || !current() || !ownerDocument.body) return outcome;
-    // The temporary clipboard field takes focus. Restore the original target after removal.
-    const previous = safeDeepActiveElement(ownerDocument);
-    const textarea = ownerDocument.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    ownerDocument.body.append(textarea);
-    try {
-      textarea.select();
-      if (ownerDocument.execCommand?.('copy')) return copyOutcome('success', { text });
-    } catch {
-      // A throwing legacy command is one more failed copy, reported through `outcome`.
-    } finally {
-      textarea.remove();
-      if (previous && previous !== ownerDocument.body && previous.isConnected && 'focus' in previous)
-        (previous as HTMLElement).focus({ preventScroll: true });
-    }
-    return outcome;
   }
 }

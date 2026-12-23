@@ -7,7 +7,9 @@
       "lr-markdown-editor",
       "lr-period-picker",
       "lr-recurrence-input",
-      "lr-rich-text-editor"
+      "lr-rich-text-editor",
+      "lr-search-query-input",
+      "lr-tree-select"
     ],
     "published-stable": [
       "lr-button",

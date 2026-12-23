@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Kudluliselwe ku-{agent}',
   handoffFromToAgent: 'Kudluliselwe kusuka ku-{from} kuya ku-{to}',
   thinking: 'Kuyacatshangelwa…',
+  edit: 'Hlela',
   fieldRequired: 'Le nkambu iyadingeka.',
   unsupportedFieldType: 'Uhlobo lwenkambu "{type}" alusekelwe.',
   valueInvalid: 'Inani alisebenzi.',

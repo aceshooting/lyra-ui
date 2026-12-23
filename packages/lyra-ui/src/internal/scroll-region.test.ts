@@ -1,5 +1,10 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { makeScrollRegionFocusable, revealWithinScrollParent } from './scroll-region.js';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import {
+  ScrollRegionController,
+  makeScrollRegionFocusable,
+  revealWithinScrollParent,
+} from './scroll-region.js';
 
 describe('scroll region', () => {
   it('is tabbable and named only while the body overflows', async () => {
@@ -185,5 +190,193 @@ describe('scroll region ownership and scrollport', () => {
     const port = box.getBoundingClientRect();
     const rect = target.getBoundingClientRect();
     expect(rect.bottom <= port.top + box.clientTop + box.clientHeight + 0.5).to.equal(true);
+  });
+
+  it('caches overflow style and skips unchanged children re-observation on repeated refresh()', async () => {
+    const body = await fixture<HTMLElement>(html`
+      <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
+    const originalGetComputedStyle = window.getComputedStyle;
+    const originalResizeObserver = window.ResizeObserver;
+    let styleReads = 0;
+    let observeCalls = 0;
+    (window as unknown as { getComputedStyle: typeof window.getComputedStyle }).getComputedStyle = (...args) => {
+      styleReads += 1;
+      return originalGetComputedStyle.apply(window, args);
+    };
+    window.ResizeObserver = class extends originalResizeObserver {
+      override observe(target: Element, options?: ResizeObserverOptions): void {
+        observeCalls += 1;
+        super.observe(target, options);
+      }
+    };
+    let dispose: ReturnType<typeof makeScrollRegionFocusable> | undefined;
+    try {
+      dispose = makeScrollRegionFocusable(body, 'Result');
+      expect(styleReads).to.equal(1);
+      const initialObserves = observeCalls;
+
+      // Repeated refreshes without style or child-list changes skip getComputedStyle and observe().
+      dispose.refresh();
+      dispose.refresh();
+      expect(styleReads, 'unchanged overflow style reuses cached result').to.equal(1);
+      expect(observeCalls, 'unchanged children are not re-observed').to.equal(initialObserves);
+
+      // Adding a child observes the new child; changing inline overflow invalidates the style cache.
+      const extra = document.createElement('div');
+      extra.style.blockSize = '50px';
+      body.append(extra);
+      body.style.overflow = 'hidden';
+      dispose.refresh();
+      expect(observeCalls).to.equal(initialObserves + 1);
+      expect(styleReads).to.equal(2);
+      expect(body.hasAttribute('tabindex')).to.equal(false);
+    } finally {
+      dispose?.();
+      window.getComputedStyle = originalGetComputedStyle;
+      window.ResizeObserver = originalResizeObserver;
+    }
+  });
+
+  it('coalesces ScrollRegionController hostUpdated() refreshes into one frame and updates metadata without layout reads', async () => {
+    const body = await fixture<HTMLElement>(html`
+      <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
+    let layoutReads = 0;
+    const origScrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!.get!;
+    Object.defineProperty(body, 'scrollHeight', {
+      configurable: true,
+      get: () => {
+        layoutReads += 1;
+        return origScrollHeight.call(body);
+      },
+    });
+    const controllers: ReactiveController[] = [];
+    const host = Object.assign(body, {
+      hasUpdated: true,
+      addController(c: ReactiveController) { controllers.push(c); },
+      removeController() {},
+      requestUpdate() {},
+      updateComplete: Promise.resolve(true),
+    }) as unknown as ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean };
+
+    let regionName = 'Initial';
+    let includeRole = true;
+    const controller = new ScrollRegionController(host, () => [{ el: body, name: regionName, role: includeRole }]);
+    try {
+      // Multiple hostUpdated() calls in one frame perform zero synchronous layout reads.
+      for (const c of controllers) c.hostUpdated?.();
+      for (const c of controllers) c.hostUpdated?.();
+      expect(layoutReads, 'hostUpdated() defers layout reads to rAF').to.equal(0);
+
+      await nextFrame();
+      expect(layoutReads).to.equal(1);
+      expect(body.getAttribute('tabindex')).to.equal('0');
+      expect(body.getAttribute('role')).to.equal('region');
+      expect(body.getAttribute('aria-label')).to.equal('Initial');
+
+      // Metadata-only updates apply synchronously without forcing layout or scheduling a frame.
+      const beforeMeta = layoutReads;
+      regionName = 'Renamed';
+      includeRole = false;
+      for (const c of controllers) c.hostUpdated?.();
+      expect(layoutReads, 'metadata update performs no sync layout read').to.equal(beforeMeta);
+      expect(body.getAttribute('aria-label')).to.equal('Renamed');
+      expect(body.hasAttribute('role')).to.equal(false);
+
+      // A structural change queues a frame that elements() flushes synchronously.
+      const extra = document.createElement('div');
+      extra.style.blockSize = '40px';
+      body.append(extra);
+      for (const c of controllers) c.hostUpdated?.();
+      expect(layoutReads, 'structural change defers layout read until frame or elements()').to.equal(beforeMeta);
+      expect(controller.elements().length).to.equal(1);
+      expect(layoutReads).to.equal(beforeMeta + 1);
+
+      // Clearing name and toggling role back on applies via metadata updater without layout reads.
+      regionName = '';
+      includeRole = true;
+      for (const c of controllers) c.hostUpdated?.();
+      expect(body.hasAttribute('aria-label')).to.equal(false);
+      expect(body.getAttribute('role')).to.equal('region');
+    } finally {
+      for (const c of controllers) c.hostDisconnected?.();
+      delete (body as { scrollHeight?: unknown }).scrollHeight;
+    }
+  });
+
+  it('tracks shadow host attributes, child swaps, target removal, detached hosts, and non-rAF fallback', async () => {
+    const hostEl = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = hostEl.attachShadow({ mode: 'open' });
+    const body = document.createElement('div');
+    body.style.cssText = 'block-size:40px;overflow:auto';
+    const childA = document.createElement('div');
+    childA.style.blockSize = '200px';
+    body.append(childA);
+    shadow.append(body);
+
+    const controllers: ReactiveController[] = [];
+    const host = Object.assign(hostEl, {
+      hasUpdated: true,
+      addController(c: ReactiveController) { controllers.push(c); },
+      removeController() {},
+      requestUpdate() {},
+      updateComplete: Promise.resolve(true),
+    }) as unknown as ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean };
+
+    let includeBody = true;
+    let label: string | undefined = 'Shadow body';
+    const controller = new ScrollRegionController(host, () => (includeBody ? [{ el: body, name: label }] : []));
+    const originalRaf = window.requestAnimationFrame;
+    try {
+      // hostConnected() after hasUpdated schedules a sync; toggling host attributes invalidates cache.
+      for (const c of controllers) c.hostConnected?.();
+      await nextFrame();
+      expect(body.getAttribute('aria-label')).to.equal('Shadow body');
+
+      hostEl.setAttribute('data-variant', 'compact');
+      // Same-count child swap (1 -> 1) forces observeContent to re-observe the new child.
+      const childB = document.createElement('div');
+      childB.style.blockSize = '220px';
+      body.replaceChildren(childB);
+      label = 'Updated via sync';
+      controller.sync();
+      expect(body.getAttribute('aria-label')).to.equal('Updated via sync');
+
+      // Dropping target in sync() cleans up its region.
+      includeBody = false;
+      controller.sync();
+      expect(body.hasAttribute('tabindex')).to.equal(false);
+
+      // Re-add and verify hostUpdated() drops a removed target in syncMetadataWithoutLayout()
+      // without scheduling an unnecessary animation frame when no targets remain.
+      includeBody = true;
+      controller.sync();
+      expect(body.getAttribute('tabindex')).to.equal('0');
+      let rafCalls = 0;
+      window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+        rafCalls += 1;
+        return originalRaf.call(window, cb);
+      }) as typeof window.requestAnimationFrame;
+      includeBody = false;
+      for (const c of controllers) c.hostUpdated?.();
+      for (const c of controllers) c.hostConnected?.();
+      expect(body.hasAttribute('tabindex')).to.equal(false);
+      expect(rafCalls, 'empty target lists must not schedule idle animation frames').to.equal(0);
+
+      // Non-rAF fallback runs sync immediately.
+      includeBody = true;
+      (window as unknown as { requestAnimationFrame?: typeof window.requestAnimationFrame }).requestAnimationFrame = undefined;
+      for (const c of controllers) c.hostUpdated?.();
+      expect(body.getAttribute('tabindex')).to.equal('0');
+
+      // Detached hostUpdated() and sync() release regions instead of observing detached DOM.
+      hostEl.remove();
+      for (const c of controllers) c.hostUpdated?.();
+      expect(body.hasAttribute('tabindex')).to.equal(false);
+      controller.sync();
+      expect(controller.elements().length).to.equal(0);
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      for (const c of controllers) c.hostDisconnected?.();
+    }
   });
 });

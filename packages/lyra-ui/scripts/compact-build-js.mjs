@@ -277,6 +277,49 @@ export function compactLitStartTags(source, filename) {
  * Serialized bootstrap locals are shortened; module bindings keep their names without runtime
  * name setters that would prevent consumer tree-shaking. Declaration documentation
  * stays in `.d.ts`, and the unbundled ESM tree keeps every granular export boundary. */
+/**
+ * Collapses `const a=1,b=2;export{a,b};` (emitted by esbuild when `minifyIdentifiers: false`
+ * separates declarations from their export clause) back into `export const a=1,b=2;` when the
+ * module consists solely of a single `const` declaration and a 1:1 unaliased export list.
+ */
+export function inlineDirectExports(code, file) {
+  const parsed = parseSync(file, code);
+  if (parsed.errors.length || parsed.program.body.length !== 2) return code;
+  const [decl, exp] = parsed.program.body;
+  if (
+    decl.type !== 'VariableDeclaration' ||
+    decl.kind !== 'const' ||
+    decl.declarations.length === 0 ||
+    exp.type !== 'ExportNamedDeclaration' ||
+    exp.declaration !== null ||
+    exp.source !== null ||
+    exp.specifiers.length !== decl.declarations.length
+  ) {
+    return code;
+  }
+  const declared = new Set();
+  for (const item of decl.declarations) {
+    if (item.id.type !== 'Identifier') return code;
+    declared.add(item.id.name);
+  }
+  if (declared.size !== decl.declarations.length) return code;
+  const exported = new Set();
+  for (const spec of exp.specifiers) {
+    if (
+      spec.type !== 'ExportSpecifier' ||
+      spec.local.type !== 'Identifier' ||
+      spec.exported.type !== 'Identifier' ||
+      spec.local.name !== spec.exported.name ||
+      !declared.has(spec.local.name)
+    ) {
+      return code;
+    }
+    exported.add(spec.exported.name);
+  }
+  if (exported.size !== declared.size) return code;
+  return code.slice(0, decl.start) + 'export ' + code.slice(decl.start, decl.end) + code.slice(exp.end);
+}
+
 export async function compactBuildJavaScript(directory) {
   const files = await javascriptFiles(directory);
   const helper = path.join(directory, helperPath);
@@ -316,8 +359,10 @@ export async function compactBuildJavaScript(directory) {
     // entirely once asked to minify whitespace, since it exports nothing -- silently turning a
     // real (if inert) ES module into a 0-byte non-module file. Restore the marker whenever a
     // non-empty source would otherwise compact to nothing.
-    const code = result.code.trim() === '' && source.trim() !== '' ? 'export {};\n' : restoreSideEffectFreeAnnotations(
-      compactLitStartTags(result.code, file), path.relative(directory, file));
+    const code = result.code.trim() === '' && source.trim() !== '' ? 'export {};\n' : inlineDirectExports(
+      restoreSideEffectFreeAnnotations(compactLitStartTags(result.code, file), path.relative(directory, file)),
+      file,
+    );
     const compact = compactMemberDecorators(code, path.relative(directory, file));
     if (compact !== code) needsDecorator = true;
     afterBytes += Buffer.byteLength(compact);

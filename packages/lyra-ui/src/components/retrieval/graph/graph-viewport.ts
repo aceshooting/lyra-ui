@@ -4,7 +4,7 @@ import { layoutScale } from '../../../internal/layout-scale.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import type { D3Modules, D3ZoomBehavior, D3ZoomTransform } from './graph-loader.js';
+import type { D3AnyModules, D3ZoomBehavior, D3ZoomTransform } from './graph-loader.js';
 import type { CanvasCamera } from './graph-canvas.js';
 import { extent, finiteRange } from '../../../internal/numbers.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
@@ -60,7 +60,7 @@ export class GraphViewport {
   resumeMeasuredCamera(): void {
     if (this.deferredCamera && !this.cameraNeedsLayout()) this.finishDeferredCamera(true);
   }
-  d3?: D3Modules;
+  d3?: D3AnyModules;
   /** The `<svg>` (or, in `renderer="canvas"` mode, the `<canvas>`) currently wired up with d3-zoom
    *  (guards a one-time bind per element). */
   zoomedEl?: SVGSVGElement | HTMLCanvasElement;
@@ -455,6 +455,55 @@ export class GraphViewport {
     );
     if (arrived && options.currentSource()) options.onArrived(node);
     return arrived && options.currentSource();
+  }
+
+  /** Detaches d3-zoom listeners cleanly on disconnect so the element and simulation are GC-able. */
+  detachZoom(): void {
+    if (this.zoomedEl && this.d3) {
+      this.d3.select(this.zoomedEl).on?.('.zoom', null);
+    }
+    this.zoomedEl = undefined;
+    this.zoomBehavior = undefined;
+  }
+
+  /** Synchronously fits the 2D camera to `scene` bounds (used by initial `layout="preset"`). */
+  fitImmediate2d(scene: Fit2dScene, padding = 24): boolean {
+    if (!this.d3 || !this.zoomedEl || !this.zoomBehavior || !scene.simNodes.length) return false;
+    const safePadding = finiteRange(padding, 24, 0);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < scene.simNodes.length; i++) {
+      const n = scene.simNodes[i]!;
+      const x = n.x ?? 0;
+      const y = n.y ?? 0;
+      const r = scene.nodeRadius(n);
+      if (x - r < minX) minX = x - r;
+      if (y - r < minY) minY = y - r;
+      if (x + r > maxX) maxX = x + r;
+      if (y + r > maxY) maxY = y + r;
+    }
+    const hullPadding = scene.hullPadding;
+    for (const hull of scene.visibleCommunityHulls()) {
+      for (const p of hull) {
+        if (p.x - hullPadding < minX) minX = p.x - hullPadding;
+        if (p.y - hullPadding < minY) minY = p.y - hullPadding;
+        if (p.x + hullPadding > maxX) maxX = p.x + hullPadding;
+        if (p.y + hullPadding > maxY) maxY = p.y + hullPadding;
+      }
+    }
+    if (minX > maxX) return false;
+    const transform = fitTransform(
+      { minX, minY, maxX, maxY },
+      { width: this.safeWidth, height: this.safeHeight },
+      safePadding,
+      this.effectiveZoomBounds,
+    );
+    this.#applyZoomTransform(
+      this.d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.zoom),
+    );
+    return true;
   }
 
   fit2d(options: {

@@ -136,6 +136,7 @@ it('is accessible', async () => {
   // and reports a false "serious" violation. Finishing it outright matches the idiom
   // overlay.test.ts already uses for this same kind of reveal animation.
   await oneEvent(el, 'lr-show');
+  await nextFrame();
   el.shadowRoot!.querySelector('[part="toast-item"]')?.getAnimations().forEach((animation) => animation.finish());
   await expect(el).to.be.accessible();
 });

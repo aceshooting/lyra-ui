@@ -6,7 +6,8 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
-import type { Lyra3dHost, Lyra3dPickModifiers, Lyra3dStyle, Lyra3dWorldPoint } from './contract.js';
+import { Lyra3dUnsupportedError, type Lyra3dHost, type Lyra3dPickModifiers, type Lyra3dStyle, type Lyra3dWorldPoint } from './contract.js';
+export { Lyra3dUnsupportedError };
 import {
   DEFAULT_ORBIT_CAMERA,
   LYRA_3D_FIELD_OF_VIEW,
@@ -30,15 +31,6 @@ import {
 } from './viewport-resources.js';
 import { getViewportXrLifetimeStamp, invalidateViewportXr, registerViewportXr, unregisterViewportXr } from './viewport-xr.js';
 import { registerViewportTransaction, unregisterViewportTransaction, type ViewportTransactionCell } from './viewport-transaction.js';
-
-/** Thrown by {@link createLyra3dViewport} when the browser cannot create a WebGL2 context. */
-export class Lyra3dUnsupportedError extends Error {
-  readonly code = 'webgl-unavailable';
-  constructor(message = 'WebGL2 is not available.') {
-    super(message);
-    this.name = 'Lyra3dUnsupportedError';
-  }
-}
 
 /** Pointer movement, in CSS pixels, below which a press counts as a click rather than a drag. */
 const CLICK_SLOP = 5;

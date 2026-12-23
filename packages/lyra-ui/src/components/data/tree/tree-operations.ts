@@ -1,7 +1,6 @@
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { tag } from '../../../internal/prefix.js';
-import { inheritedPreference } from '../../../internal/preferences.js';
 import { isSafeIcon, normalizeBadges } from './tree-data-normalize.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeItem } from './tree-item.class.js';
@@ -9,6 +8,7 @@ import {
   configureTreeItemOwner,
   treeItemOwnerContext,
   withTreeItemMotionPreference,
+  type TreeBulkMotionBatch,
 } from './tree-owner-controller.js';
 import {
   TREE_MAX_RENDER_DEPTH,
@@ -88,14 +88,26 @@ export function normalizeTreeSourceValue(
   });
 }
 
-/** Runs one bulk expand/collapse action on `node` reusing the hoisted system reduced-motion check. */
+/** Runs one bulk expand/collapse action on `node` reusing the tree's hoisted motion preference
+ *  and batching post-render animation reads so style recalculation never interleaves with writes. */
 export function withHoistedTreeMotion(
   node: LyraTreeItem,
-  systemReduced: boolean,
+  batch: TreeBulkMotionBatch,
   run: () => void,
 ): void {
-  const reduced = systemReduced || inheritedPreference(node, 'data-lr-motion', 'reduce') === 'reduce';
-  withTreeItemMotionPreference(node, reduced, run);
+  let reduced = batch.reduced;
+  if (!batch.systemReduced) {
+    let resolved: string | undefined;
+    for (let current: Element | null = node; current && current !== batch.tree; current = composedParentElement(current)) {
+      const value = current.getAttribute('data-lr-motion');
+      if (value === 'reduce' || value === 'system') {
+        resolved = value;
+        break;
+      }
+    }
+    reduced = (resolved ?? batch.inheritedMotion) === 'reduce';
+  }
+  withTreeItemMotionPreference(node, reduced, run, batch);
 }
 
 /** Every item in document order, including descendants of collapsed branches. */

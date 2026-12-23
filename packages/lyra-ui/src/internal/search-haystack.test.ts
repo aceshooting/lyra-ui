@@ -17,6 +17,11 @@ describe('search haystacks', () => {
   it('normalizes accents, whitespace and malformed locale input', () => {
     expect(prepareNeedle('  ÉCOLE  ', 'en')).to.equal('ecole');
     expect(foldSearchText('İ', 'tr')).to.equal('i');
+    expect(foldSearchText('I', 'tr-TR')).to.equal('ı');
+    expect(foldSearchText('I', 'az')).to.equal('ı');
+    expect(foldSearchText('I', 'trv')).to.equal('i');
+    expect(foldSearchText('Service Node 42', 'en')).to.equal('service node 42');
+    expect(foldSearchText('', 'en')).to.equal('');
     expect(foldSearchText('ABC', 'not_a_locale@')).to.equal('abc');
   });
 });

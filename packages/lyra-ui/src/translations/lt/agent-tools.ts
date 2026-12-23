@@ -128,7 +128,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Veiksmas patvirtintas.',
   confirmDeniedAnnounce: 'Veiksmas atmestas.',
   deny: 'Atmesti',
-  edit: 'Redaguoti',
   approve: 'Patvirtinti',
   invalidJson: 'Netinkamas JSON.',
   fieldMustBeString: 'Turi būti eilutė.',

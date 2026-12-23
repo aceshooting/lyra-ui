@@ -51,6 +51,24 @@ export const styles = css`
     align-items: start;
     padding: var(--lr-space-s);
   }
+  .split-virtual-shell {
+    padding: var(--lr-space-s);
+  }
+  .split-virtual-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--lr-space-s);
+    align-items: start;
+  }
+  .split-virtual-cell {
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-inline-size: 0;
+  }
+  .diff-virtual-list {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
   [part="side"] {
     overflow-x: auto;
     overflow-y: hidden;
@@ -112,6 +130,14 @@ export const styles = css`
       var(--_lr-diff-view-remove-background)
     );
     color: var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color));
+  }
+  [part="inline-add"] {
+    background: color-mix(in srgb, var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color)) 22%, transparent);
+    border-radius: var(--lr-size-0-125rem);
+  }
+  [part="inline-remove"] {
+    background: color-mix(in srgb, var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color)) 22%, transparent);
+    border-radius: var(--lr-size-0-125rem);
   }
   [part="line"][data-type="fold"] {
     color: var(--lr-diff-view-fold-color, var(--_lr-diff-view-fold-color));

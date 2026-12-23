@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Прехвърлено към {agent}',
   handoffFromToAgent: 'Прехвърлено от {from} към {to}',
   thinking: 'Разсъждава…',
+  edit: 'Редактирай',
   fieldRequired: 'Това поле е задължително.',
   unsupportedFieldType: 'Неподдържан тип поле „{type}“.',
   valueInvalid: 'Стойността е невалидна.',

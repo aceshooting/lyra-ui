@@ -4,12 +4,12 @@ export * from './layout/filter-bar/filter-bar.class.js';
 import { LyraFilterBar } from './layout/filter-bar/filter-bar.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import './lr-chip.js';
-import './lr-chip-group.js';
 import './lr-button.js';
 
-// Each filter type's control registers the first time a bar renders it.
+// Each filter type's control and the active-filter chips register the first time a bar renders them.
 defineLazyChildren('filter-bar', {
+  chip: () => import('./lr-chip.js'),
+  'chip-group': () => import('./lr-chip-group.js'),
   select: () => import('./lr-select.js'),
   combobox: () => import('./lr-combobox.js'),
   option: () => import('./lr-option.js'),

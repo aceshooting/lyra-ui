@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: '작업이 승인되었습니다.',
   confirmDeniedAnnounce: '조치가 거부되었습니다.',
   deny: '거부',
-  edit: '편집',
   approve: '승인',
   invalidJson: '유효하지 않은 JSON입니다.',
   fieldMustBeString: '문자열이어야 합니다.',

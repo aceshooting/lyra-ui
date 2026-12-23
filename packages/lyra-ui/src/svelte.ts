@@ -172,6 +172,8 @@ export type LyraComboboxSvelteProps = LyraSvelteElementProps<'lr-combobox'>;
 
 export type LyraCommandPaletteSvelteProps = LyraSvelteElementProps<'lr-command-palette'>;
 
+export type LyraCommentThreadSvelteProps = LyraSvelteElementProps<'lr-comment-thread'>;
+
 export type LyraCommitCardSvelteProps = LyraSvelteElementProps<'lr-commit-card'>;
 
 export type LyraCommunityCardSvelteProps = LyraSvelteElementProps<'lr-community-card'>;
@@ -390,6 +392,8 @@ export type LyraLiveRegionSvelteProps = LyraSvelteElementProps<'lr-live-region'>
 
 export type LyraLocalePickerSvelteProps = LyraSvelteElementProps<'lr-locale-picker'>;
 
+export type LyraLogViewerSvelteProps = LyraSvelteElementProps<'lr-log-viewer'>;
+
 export type LyraMapSvelteProps = LyraSvelteElementProps<'lr-map'>;
 
 export type LyraMapAnchorSvelteProps = LyraSvelteElementProps<'lr-map-anchor'>;
@@ -570,6 +574,8 @@ export type LyraSchedulerSvelteProps = LyraSvelteElementProps<'lr-scheduler'>;
 
 export type LyraScrollerSvelteProps = LyraSvelteElementProps<'lr-scroller'>;
 
+export type LyraSearchQueryInputSvelteProps = LyraSvelteElementProps<'lr-search-query-input'>;
+
 export type LyraSectionNavSvelteProps = LyraSvelteElementProps<'lr-section-nav'>;
 
 export type LyraSegmentedSvelteProps = LyraSvelteElementProps<'lr-segmented'>;
@@ -708,6 +714,8 @@ export type LyraTreeSvelteProps = LyraSvelteElementProps<'lr-tree'>;
 
 export type LyraTreeItemSvelteProps = LyraSvelteElementProps<'lr-tree-item'>;
 
+export type LyraTreeSelectSvelteProps = LyraSvelteElementProps<'lr-tree-select'>;
+
 export type LyraTreemapSvelteProps = LyraSvelteElementProps<'lr-treemap'>;
 
 export type LyraTypingIndicatorSvelteProps = LyraSvelteElementProps<'lr-typing-indicator'>;
@@ -803,6 +811,7 @@ export interface LyraSvelteElements {
   'lr-color-picker': LyraColorPickerSvelteProps;
   'lr-combobox': LyraComboboxSvelteProps;
   'lr-command-palette': LyraCommandPaletteSvelteProps;
+  'lr-comment-thread': LyraCommentThreadSvelteProps;
   'lr-commit-card': LyraCommitCardSvelteProps;
   'lr-community-card': LyraCommunityCardSvelteProps;
   'lr-compare-panel': LyraComparePanelSvelteProps;
@@ -912,6 +921,7 @@ export interface LyraSvelteElements {
   'lr-lite-chart': LyraLiteChartSvelteProps;
   'lr-live-region': LyraLiveRegionSvelteProps;
   'lr-locale-picker': LyraLocalePickerSvelteProps;
+  'lr-log-viewer': LyraLogViewerSvelteProps;
   'lr-map': LyraMapSvelteProps;
   'lr-map-anchor': LyraMapAnchorSvelteProps;
   'lr-markdown': LyraMarkdownSvelteProps;
@@ -1002,6 +1012,7 @@ export interface LyraSvelteElements {
   'lr-scatter-chart': LyraScatterChartSvelteProps;
   'lr-scheduler': LyraSchedulerSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
+  'lr-search-query-input': LyraSearchQueryInputSvelteProps;
   'lr-section-nav': LyraSectionNavSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
   'lr-select': LyraSelectSvelteProps;
@@ -1071,6 +1082,7 @@ export interface LyraSvelteElements {
   'lr-transfer-manager': LyraTransferManagerSvelteProps;
   'lr-tree': LyraTreeSvelteProps;
   'lr-tree-item': LyraTreeItemSvelteProps;
+  'lr-tree-select': LyraTreeSelectSvelteProps;
   'lr-treemap': LyraTreemapSvelteProps;
   'lr-typing-indicator': LyraTypingIndicatorSvelteProps;
   'lr-unit-picker': LyraUnitPickerSvelteProps;
@@ -1154,6 +1166,7 @@ export interface LyraElementTagNameMap {
   'lr-color-picker': LyraComponentTypeMap['lr-color-picker']['element'];
   'lr-combobox': LyraComponentTypeMap['lr-combobox']['element'];
   'lr-command-palette': LyraComponentTypeMap['lr-command-palette']['element'];
+  'lr-comment-thread': LyraComponentTypeMap['lr-comment-thread']['element'];
   'lr-commit-card': LyraComponentTypeMap['lr-commit-card']['element'];
   'lr-community-card': LyraComponentTypeMap['lr-community-card']['element'];
   'lr-compare-panel': LyraComponentTypeMap['lr-compare-panel']['element'];
@@ -1263,6 +1276,7 @@ export interface LyraElementTagNameMap {
   'lr-lite-chart': LyraComponentTypeMap['lr-lite-chart']['element'];
   'lr-live-region': LyraComponentTypeMap['lr-live-region']['element'];
   'lr-locale-picker': LyraComponentTypeMap['lr-locale-picker']['element'];
+  'lr-log-viewer': LyraComponentTypeMap['lr-log-viewer']['element'];
   'lr-map': LyraComponentTypeMap['lr-map']['element'];
   'lr-map-anchor': LyraComponentTypeMap['lr-map-anchor']['element'];
   'lr-markdown': LyraComponentTypeMap['lr-markdown']['element'];
@@ -1353,6 +1367,7 @@ export interface LyraElementTagNameMap {
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
   'lr-scheduler': LyraComponentTypeMap['lr-scheduler']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
+  'lr-search-query-input': LyraComponentTypeMap['lr-search-query-input']['element'];
   'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];
   'lr-select': LyraComponentTypeMap['lr-select']['element'];
@@ -1422,6 +1437,7 @@ export interface LyraElementTagNameMap {
   'lr-transfer-manager': LyraComponentTypeMap['lr-transfer-manager']['element'];
   'lr-tree': LyraComponentTypeMap['lr-tree']['element'];
   'lr-tree-item': LyraComponentTypeMap['lr-tree-item']['element'];
+  'lr-tree-select': LyraComponentTypeMap['lr-tree-select']['element'];
   'lr-treemap': LyraComponentTypeMap['lr-treemap']['element'];
   'lr-typing-indicator': LyraComponentTypeMap['lr-typing-indicator']['element'];
   'lr-unit-picker': LyraComponentTypeMap['lr-unit-picker']['element'];

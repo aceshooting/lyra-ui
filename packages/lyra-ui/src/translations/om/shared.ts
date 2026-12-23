@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Gara {agent}tti dabarfame',
   handoffFromToAgent: '{from} irraa gara {to}tti dabarfame',
   thinking: 'Yaadaa jira…',
+  edit: 'Gulaali',
   fieldRequired: 'Dirreen kun guutamuu qaba.',
   unsupportedFieldType: 'Gosti dirree "{type}" deeggaramuu hin qabu.',
   valueInvalid: 'Gatiin kun sirrii miti.',

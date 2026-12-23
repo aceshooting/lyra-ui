@@ -278,6 +278,17 @@ export class MarkdownProgressiveSession {
   get source(): string { return this.suspendedSource ?? this.normalized.raw; }
   get end(): number { return this.committedEnd; }
   get failed(): boolean { return this.frozen; }
+  get isComplete(): boolean {
+    return (
+      !this.frozen &&
+      this.eof &&
+      this.recomputeFrom === undefined &&
+      this.planIndex >= this.plan.length &&
+      (this.suspendedSource !== undefined || this.committedEnd === this.normalized.text.length)
+    );
+  }
+  get hasDefinitions(): boolean { return Object.keys(this.definitions).length > 0; }
+  get hadMathFallback(): boolean { return this.blocks.some((block) => block.hadMathFallback); }
   get records(): MarkdownCodeBlockRecord[] { this.project(); return this.projectedRecords; }
   get headings(): MarkdownHeadingItem[] { this.project(); return this.projectedHeadings; }
   get pending(): boolean { return !this.frozen && (!this.waitForInput && this.planIndex < this.plan.length || this.recomputeFrom !== undefined || this.highlightQueue.size > 0); }
@@ -366,6 +377,13 @@ export class MarkdownProgressiveSession {
     this.highlightQueue.delete(entry[0]);
     this.stats.highlightDispatches++;
     return entry[1];
+  }
+  drainHighlights(): PendingHighlight[] {
+    if (this.highlightQueue.size === 0) return [];
+    const pending = [...this.highlightQueue.values()];
+    this.highlightQueue.clear();
+    this.stats.highlightDispatches += pending.length;
+    return pending;
   }
 
   private lexer() {

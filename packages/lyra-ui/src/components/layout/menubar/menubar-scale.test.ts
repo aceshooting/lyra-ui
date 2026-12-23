@@ -11,11 +11,13 @@ it('folds a 1000-item typeahead corpus once across distinct queries', () => {
   probe.items=items; probe.isNavigable=()=>true; probe.eventItem=()=>({item:items[0],path:[],inMenu:false});
   const key = (text: string) => { const event = new KeyboardEvent('keydown', {key:text}); Object.defineProperty(event, 'target', {value:items[0]}); return event; };
   probe.onKeyDown(key('z'));  probe.typeBuffer.clear();
-  const original=String.prototype.toLocaleLowerCase;
+  const originalLocaleLower=String.prototype.toLocaleLowerCase;
+  const originalLower=String.prototype.toLowerCase;
   let folds=0;
-  String.prototype.toLocaleLowerCase=function(...args){folds++;return original.apply(this,args);};
+  String.prototype.toLocaleLowerCase=function(...args){folds++;return originalLocaleLower.apply(this,args);};
+  String.prototype.toLowerCase=function(){folds++;return originalLower.call(this);};
   try {probe.onKeyDown(key('q'));expect(folds).to.equal(1);recordScaleMeasurement('lr-menubar','1000 items second typeahead query',{folds});}
-  finally {String.prototype.toLocaleLowerCase=original;probe.typeBuffer.clear();}
+  finally {String.prototype.toLocaleLowerCase=originalLocaleLower;String.prototype.toLowerCase=originalLower;probe.typeBuffer.clear();}
 });
 it('reads updated labels and locale before the next typeahead key',()=>{
   const el=document.createElement('lr-menubar') as LyraMenubar;

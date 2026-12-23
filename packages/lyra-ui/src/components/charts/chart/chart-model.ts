@@ -1,4 +1,4 @@
-import { MAX_CHART_INPUT_ENTRIES, MAX_CHART_CONFIGURATION_DEPTH, admitChartArray, canonicalChartDatasetValues, canonicalSeriesData, canonicalSeriesLower, canonicalSeriesPoints, chartRecordValue, projectChartPoint, projectChartDatum, projectChartStrings, projectChartAnnotations, isSafeChartConfigurationRecord, projectChartDataConfiguration } from './chart-input-projection.js';
+import { MAX_CHART_INPUT_ENTRIES, MAX_CHART_CONFIGURATION_DEPTH, admitChartArray, canonicalChartDatasetValues, canonicalChartLabelSnapshots, canonicalSeriesData, canonicalSeriesLower, canonicalSeriesPoints, chartRecordValue, projectChartPoint, projectChartDatum, projectChartStrings, projectChartAnnotations, isSafeChartConfigurationRecord, projectChartDataConfiguration } from './chart-input-projection.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
 import type { LyraSpatialChartPoint } from '../../../utilities/data-spatial.js';
@@ -195,6 +195,10 @@ export class ChartModel {
     const source = this.host.labels;
     if (this.#labelsSnapshot && Object.is(this.#labelsSnapshot.source, source))
       return this.#labelsSnapshot.value;
+    if (typeof source === 'object' && source !== null && canonicalChartLabelSnapshots.has(source)) {
+      this.#labelsSnapshot = { source, value: source };
+      return source;
+    }
     const value = projectChartStrings(source) ?? Object.freeze([]);
     this.#labelsSnapshot = { source, value };
     return value;

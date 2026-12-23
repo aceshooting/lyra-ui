@@ -128,10 +128,11 @@ function buildCartesianLegendGroups(
   for (const datasetIndex of legendIndexes) {
     if (model.boundOnly(datasetIndex) || model.seriesLegendOmitted(datasetIndex)) continue;
     const series = model.datasets[datasetIndex]!;
-    const sum = series.data.reduce<number>(
-      (acc, value) => (typeof value === 'number' && Number.isFinite(value) ? finiteAdd(acc, value) : acc),
-      0,
-    );
+    let sum = 0;
+    for (let i = 0; i < series.data.length; i += 1) {
+      const value = series.data[i];
+      if (typeof value === 'number' && Number.isFinite(value)) sum = finiteAdd(sum, value);
+    }
     const groupKey = model.seriesLegendGroup(datasetIndex);
     if (groupKey !== undefined) {
       const existing = byGroupKey.get(groupKey);

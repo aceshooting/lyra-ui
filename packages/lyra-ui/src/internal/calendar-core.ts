@@ -106,27 +106,60 @@ export function monthMatrix(year: number, month: number, firstDayOfWeek = 0): Da
   return weeks;
 }
 
+const weekdayLabelsMemo = new Map<string, readonly string[]>();
+const monthTitleMemo = new Map<string, string>();
+let cachedDateTimeFormatCtor: unknown;
+
+function syncDateTimeFormatCache(): void {
+  const ctor = Intl.DateTimeFormat;
+  if (ctor !== cachedDateTimeFormatCtor) {
+    cachedDateTimeFormatCtor = ctor;
+    weekdayLabelsMemo.clear();
+    monthTitleMemo.clear();
+  }
+}
+
 /** Localized weekday header labels, ordered from `firstDayOfWeek`. */
 export function weekdayLabels(firstDayOfWeek = 0, format: WeekdayFormat = 'short', locale?: string): string[] {
+  syncDateTimeFormatCache();
   const numericFirstDay = Number(firstDayOfWeek);
   const start = Number.isFinite(numericFirstDay)
     ? ((Math.trunc(numericFirstDay) % 7) + 7) % 7
     : 0;
-  const fmt = dateTimeFormat(locale, { weekday: normalizeWeekdayFormat(format) });
-  const labels: string[] = [];
-  // 2021-08-01 is a Sunday, so index i maps cleanly to a weekday.
-  for (let i = 0; i < 7; i++) {
-    const day = (start + i) % 7;
-    labels.push(fmt.format(new Date(2021, 7, 1 + day)));
+  const normalizedFormat = normalizeWeekdayFormat(format);
+  const localeKey = typeof locale === 'string' && locale ? locale : '';
+  const cacheKey = `${localeKey}\u001f${normalizedFormat}`;
+  let base = weekdayLabelsMemo.get(cacheKey);
+  if (!base) {
+    const fmt = dateTimeFormat(locale, { weekday: normalizedFormat });
+    const computed: string[] = [];
+    // 2021-08-01 is a Sunday, so index i maps cleanly to a weekday.
+    for (let day = 0; day < 7; day++) {
+      computed.push(fmt.format(new Date(2021, 7, 1 + day)));
+    }
+    base = Object.freeze(computed);
+    if (cacheKey.length <= 512) {
+      if (weekdayLabelsMemo.size > 64) weekdayLabelsMemo.clear();
+      weekdayLabelsMemo.set(cacheKey, base);
+    }
   }
-  return labels;
+  return start === 0 ? [...base] : [...base.slice(start), ...base.slice(0, start)];
 }
 
 /** Localized "Month YYYY" title. */
 export function monthTitle(year: number, month: number, locale?: string): string {
-  return dateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
-    localDate(year, month, 1),
-  );
+  syncDateTimeFormatCache();
+  const localeKey = typeof locale === 'string' && locale ? locale : '';
+  const date = localDate(year, month, 1);
+  const key = `${localeKey}\u001f${date.getFullYear()}\u001f${date.getMonth()}`;
+  const cached = monthTitleMemo.get(key);
+  if (cached !== undefined) return cached;
+  const formatted = dateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(date);
+  if (key.length <= 512) {
+    if (monthTitleMemo.size > 128) monthTitleMemo.clear();
+    monthTitleMemo.set(key, formatted);
+  }
+  return formatted;
 }
 
 const FDOW: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
@@ -165,6 +198,7 @@ function syncFirstDayCache(): void {
     cachedWeekInfo = weekInfo;
     cachedGetWeekInfo = getWeekInfo;
     firstDayOfWeekMemo.clear();
+    weekendMemo.clear();
   }
 }
 
@@ -201,12 +235,15 @@ const weekendMemo = new Map<string, readonly number[]>();
  * and Sunday when the runtime has no week info for it.
  */
 export function localeWeekend(locale?: string): readonly number[] {
-  const key = locale || 'en';
+  syncFirstDayCache();
+  const key = (locale ?? '').trim().toLowerCase() || 'en';
   const cached = weekendMemo.get(key);
   if (cached) return cached;
   const days = readLocaleWeekend(key);
-  if (weekendMemo.size > 64) weekendMemo.clear();
-  weekendMemo.set(key, days);
+  if (key.length <= 512) {
+    if (weekendMemo.size > 64) weekendMemo.clear();
+    weekendMemo.set(key, days);
+  }
   return days;
 }
 

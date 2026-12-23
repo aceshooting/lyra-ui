@@ -24,7 +24,7 @@ export class ChartInteraction {
     private readonly host: ChartHost,
     private readonly model: ChartModel,
     private readonly text: ChartText,
-    private readonly spatialPlot: ChartSpatialPlot,
+    private readonly spatialPlot: () => ChartSpatialPlot | undefined,
     private readonly controls: {
       emit<K extends keyof LyraChartEventMap>(name: K, ...args: LyraEmitArgs<LyraChartEventMap, K>): Event;
       activateBin(index: number): Pick<LyraChartDatumActivateDetail, 'binRange' | 'upperInclusive'> | undefined;
@@ -386,8 +386,9 @@ export class ChartInteraction {
   #keyboardDatumShown = false;
 
   readonly onCanvasBlur = (): void => {
-    if (this.spatialPlot.spatialKeyboardFocused) {
-      this.spatialPlot.spatialKeyboardFocused = false;
+    const spatialPlot = this.spatialPlot();
+    if (spatialPlot?.spatialKeyboardFocused) {
+      spatialPlot.spatialKeyboardFocused = false;
       this.host.chart?.render?.();
     }
     this.#showKeyboardDatum(undefined);
@@ -395,7 +396,7 @@ export class ChartInteraction {
 
   readonly onCanvasFocus = (event: FocusEvent): void => {
     if (this.model.spatialActive) {
-      if (isKeyboardFocusEvent(event)) this.spatialPlot.showSpatialKeyboardCue();
+      if (isKeyboardFocusEvent(event)) this.spatialPlot()?.showSpatialKeyboardCue();
       return;
     }
     const datums = this.chartDatums();
@@ -415,7 +416,7 @@ export class ChartInteraction {
   readonly onCanvasKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (this.model.spatialActive) { this.spatialPlot.spatialKeyDown(event); return; }
+    if (this.model.spatialActive) { this.spatialPlot()?.spatialKeyDown(event); return; }
     if (event.key === 'Escape' && this.#keyboardDatumShown) { this.#showKeyboardDatum(undefined); return; }
     const datums = this.chartDatums();
     if (!datums.length) return;

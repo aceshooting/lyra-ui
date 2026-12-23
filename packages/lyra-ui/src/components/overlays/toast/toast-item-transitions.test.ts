@@ -804,3 +804,29 @@ it('ignores unrelated document mutations for aria-labelledby messages while trac
     delete (el as unknown as { recomputeMessageText?: () => void }).recomputeMessageText;
   }
 });
+
+it('reveals without a synchronous offsetWidth reflow and releases its transition hold on the next animation frame', async () => {
+  const el = await fixture<LyraToastItem>(
+    html`<lr-toast-item duration="0" style="--lr-toast-show-duration: 0ms">No forced reflow</lr-toast-item>`,
+  );
+  const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+  let offsetWidthReads = 0;
+  const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!;
+  Object.defineProperty(surface, 'offsetWidth', {
+    configurable: true,
+    get: () => {
+      offsetWidthReads += 1;
+      return origOffsetWidth.call(surface);
+    },
+  });
+  try {
+    await oneEvent(el, 'lr-show');
+    expect(offsetWidthReads, 'show commit must not force synchronous layout via offsetWidth').to.equal(0);
+    expect(el.hasAttribute('data-visible')).to.equal(true);
+    await nextFrame();
+    expect(surface.style.getPropertyValue('opacity')).to.equal('');
+    expect(surface.style.getPropertyValue('transform')).to.equal('');
+  } finally {
+    delete (surface as { offsetWidth?: unknown }).offsetWidth;
+  }
+});

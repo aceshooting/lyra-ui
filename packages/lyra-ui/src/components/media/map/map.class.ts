@@ -5,6 +5,7 @@ import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -1042,10 +1043,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const { model } = this.session;
-    let complete = await super.getUpdateComplete();
+    let complete = await awaitLazyChildren(this, super.getUpdateComplete());
     while (model.load) {
       await model.load;
-      complete = await super.getUpdateComplete();
+      complete = await awaitLazyChildren(this, super.getUpdateComplete());
     }
     return complete;
   }

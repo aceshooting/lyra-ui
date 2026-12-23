@@ -339,13 +339,15 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   `withEdgeLabels`/`edgeLabelMinZoom`'s own mechanism — not a Lit re-render); `'none'` never renders
   them. Left unset (the default), each renderer keeps its own exact pre-existing behavior —
   `'always'` for `renderer="svg"`, `'zoom'` for `renderer="canvas"` — so this is purely additive
-- `layout: 'force' | 'layered' = 'force'` — `'force'` runs the `d3-force` simulation described
+- `layout: 'force' | 'layered' | 'preset' = 'force'` — `'force'` runs the `d3-force` simulation described
   throughout this section, unchanged. `'layered'` swaps in a deterministic Sugiyama-lite layered
   layout instead (longest-path layering, barycenter crossing reduction, cycle-safe — back edges are
   reversed only for layering, never mutating caller data): after the layout module loads, positions
   are computed synchronously with no settle animation, sized from each node's own radius and spaced by `edgeDistance` (the
-  layer gap) and a fixed 12px in-layer gap. Node drag is disabled in this mode (dragging would fight
-  a computed layout) and `chargeStrength` becomes a documented no-op; pan/zoom, keyboard roving,
+  layer gap) and a fixed 12px in-layer gap. `'preset'` places nodes directly at their caller-supplied
+  `x`/`y` coordinates without importing `d3-force` or `d3-drag` (loading only `d3-zoom` and `d3-selection`
+  via `loadD3Preset()`), enabling instant 2D rendering of pre-computed large graphs. Node drag is disabled in `'layered'` and `'preset'` modes (dragging would fight
+  a computed or caller-owned layout) and `chargeStrength` becomes a documented no-op; pan/zoom, keyboard roving,
   `focusNode()`/`fit()`, hulls, edge labels, and `hiddenTypes` filtering all work identically to
   force mode. Switching `layout` at runtime repositions every node without a tween. The layering
   algorithm itself lives in the standalone, dependency-free `layeredLayout()` export
@@ -462,7 +464,8 @@ adopted stylesheets, and media-query theme transitions); a host does not need to
 to make new token values visible.
 
 **Optional peer deps:** `d3-force`, `d3-drag`, `d3-zoom`, `d3-selection` (all four required
-together; lazy-`import()`ed once per page, and a failed load is retried by the next graph). Each loaded
+together for `layout="force"`; `layout="preset"` loads only `d3-zoom` and `d3-selection` via
+`loadD3Preset(): Promise<D3PresetModules | null>` / `loadD3PresetModules(importZoom?: () => Promise<unknown>, importSelection?: () => Promise<unknown>): Promise<D3PresetModules | null>` and checks force capability with `hasD3Force(modules: D3AnyModules | undefined): modules is D3Modules`; lazy-`import()`ed once per page, and a failed load is retried by the next graph). Each loaded
 module is validated for the named callable capabilities the graph uses; a missing package or malformed
 module fails closed through the localized `part="error"` alert. Install with
 `pnpm add d3-force d3-drag d3-zoom d3-selection`.

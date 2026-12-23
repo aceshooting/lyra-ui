@@ -993,27 +993,33 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     const label = resolveAccessibleName(this, this.label, this.localize('zoomableFrameLabel'))!;
     const zoom = this.safeZoom;
     const allow = safeZoomableFrameAllow(this.allow);
-    const frame = html`<iframe
-      ${ref(this.onFrameRef)}
-      part="iframe"
-      title=${label}
-      src=${src ?? nothing}
-      srcdoc=${inline ? this.safeSrcdoc : nothing}
-      ?allowfullscreen=${this.allowfullscreen && !allowsFullscreen(allow)}
-      allow=${allow ?? nothing}
-      name=${safeFrameName(this.name) ?? nothing}
-      loading=${safeLoading(this.loading)}
-      referrerpolicy=${referrerPolicy ?? nothing}
-      sandbox=${safeZoomableFrameSandbox(this.sandbox)}
-      tabindex=${this.withoutInteraction ? '-1' : '0'}
-      ?inert=${this.withoutInteraction}
-      style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
-      @load=${this.onFrameLoad}
-      @error=${this.onFrameError}
-      @focusin=${this.onFrameFocus}
-      @focusout=${this.onFrameBlur}
-      @pointerdown=${this.scheduleFrameFocusReconciliation}
-    ></iframe>`;
+    const frame = this.hasNavigation
+      ? html`<iframe
+          ${ref(this.onFrameRef)}
+          part="iframe"
+          title=${label}
+          src=${src ?? nothing}
+          srcdoc=${inline ? this.safeSrcdoc : nothing}
+          ?allowfullscreen=${this.allowfullscreen && !allowsFullscreen(allow)}
+          allow=${allow ?? nothing}
+          name=${safeFrameName(this.name) ?? nothing}
+          loading=${safeLoading(this.loading)}
+          referrerpolicy=${referrerPolicy ?? nothing}
+          sandbox=${safeZoomableFrameSandbox(this.sandbox)}
+          tabindex=${this.withoutInteraction ? '-1' : '0'}
+          ?inert=${this.withoutInteraction}
+          style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
+          @load=${this.onFrameLoad}
+          @error=${this.onFrameError}
+          @focusin=${this.onFrameFocus}
+          @focusout=${this.onFrameBlur}
+          @pointerdown=${this.scheduleFrameFocusReconciliation}
+        ></iframe>`
+      : html`<div
+          part="iframe"
+          title=${label}
+          style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
+        ></div>`;
     return html`${keyed(generation, frame)}${this.renderControls()}`;
   }
 }

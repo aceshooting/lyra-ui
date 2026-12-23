@@ -9,8 +9,15 @@ import type { LyraChartSourcePointSelectDetail, LyraChartSourceCategorySelectDet
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { LyraChartDatumActivateDetail, LyraChartFormatter, LyraChartLegendDisplay } from './chart-host.js';
+import type { LyraNumericTypedArray } from './chart-series-bounds.js';
 
 export type LyraLiteChartNullStyle = 'skip' | 'gap-mark';
+
+/** Rendering backend for `<lr-lite-chart>`: `'auto'` switches dense cartesian/scatter plots to Canvas 2D. */
+export type LyraLiteChartRenderer = 'auto' | 'svg' | 'canvas';
+
+/** Accepted series numeric storage: boxed array or zero-copy typed array (`NaN` represents missing). */
+export type LyraLiteChartNumericData = readonly (number | null)[] | LyraNumericTypedArray;
 
 /** Detail of `lr-zoom`: whether a category window is applied and, when it is, its inclusive original
  *  category indexes. Same shape as `lr-chart`'s category zoom detail. */
@@ -45,7 +52,7 @@ export interface LyraLiteChartSeries {
   /** Overrides the chart's missing-value display for this series. */
   readonly nullStyle?: LyraLiteChartNullStyle;
   readonly label: string;
-  readonly data: readonly (number | null)[];
+  readonly data: LyraLiteChartNumericData;
   /** Numeric `{ x, y }` coordinates for `type="scatter"`. When omitted on a scatter chart, `data`
    *  values are plotted against numeric `labels` or zero-based indexes. */
   readonly points?: readonly LyraLiteChartPoint[];
@@ -201,6 +208,8 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   legendText?: (label: string, datasetIndex: number) => string;
   syncGroup: string;
   withoutTooltip: boolean;
+  renderer: LyraLiteChartRenderer;
+  canvasThreshold: number;
 }
 
 export interface LiteChartPlotMetrics {

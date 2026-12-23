@@ -21,7 +21,7 @@ import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-table.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
-import { chartSeriesValueLimit } from './chart-series-bounds.js';
+import { chartSeriesValueLimit, isNumericTypedArray } from './chart-series-bounds.js';
 import { getRegisteredLyraLocaleKeys } from '../../../internal/localization-runtime.js';
 import { html, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -59,9 +59,11 @@ import { LiteChartTable } from './lite-chart-table.js';
 import { captureLiteChartPngSnapshot, exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
 import { renderLiteChartLegend } from './lite-chart-legend.js';
 import { LiteChartObserver, resolvedValueAxisGutter } from './lite-chart-observer.js';
+import type { CanvasHitResult, LiteChartCanvasFast, LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 import type {
   LyraLiteChartAxisScale,
   LyraLiteChartNullStyle,
+  LyraLiteChartRenderer,
   LyraLiteChartDefaultWindow,
   LyraLiteChartSeriesColors,
   LyraLiteChartSeries,
@@ -83,6 +85,8 @@ import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData,
 export type {
   LyraLiteChartAxisScale,
   LyraLiteChartNullStyle,
+  LyraLiteChartNumericData,
+  LyraLiteChartRenderer,
   LyraLiteChartZoomDetail,
   LyraLiteChartLastWindow,
   LyraLiteChartDefaultWindow,
@@ -125,7 +129,11 @@ const liteLabelKeys = new Set<PropertyKey>(['strings', 'locale', LYRA_CONTEXT_UP
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scroll'], 'fit');
+const LITE_CHART_RENDERER = literalSetConverter<LyraLiteChartRenderer>(['auto', 'svg', 'canvas'], 'auto');
 const LITE_CHART_LEGEND_DISPLAY = literalSetConverter<LyraChartLegendDisplay>(['auto', 'label', 'value', 'percentage', 'value-percentage'], 'auto');
+
+let canvasFastCtor: (typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast'] | undefined;
+let canvasFastLoad: Promise<(typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast']> | undefined;
 
 const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined> = {
   fromAttribute: (value) => {
@@ -163,6 +171,8 @@ const BAR_GROUP_GAP = 0.2;
  * @csspart overview-handle-start - Slider for the window's first category.
  * @csspart overview-handle-end - Slider for the window's last category.
  * @csspart base - Layout wrapper around the plot, legend, and data alternative.
+ * @csspart plot-canvas - Canvas 2D mark layer used for dense cartesian and scatter plots.
+ * @csspart canvas-crosshair - Transform-positioned crosshair overlay for the canvas mark layer.
  * @csspart loading - Decorative skeleton shown while `loading` is set.
  * @csspart description - Accessible chart summary or prepared-input message.
  * @csspart error - Visible prepared-input failure message.
@@ -639,6 +649,22 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.requestUpdate('layout', old);
   }
 
+  #renderer: LyraLiteChartRenderer = 'auto';
+  /** Rendering backend: `'auto'` uses SVG for compact charts and Canvas 2D for dense cartesian/scatter plots; `'svg'` or `'canvas'` forces that backend. */
+  @property({ reflect: true, converter: LITE_CHART_RENDERER })
+  get renderer(): LyraLiteChartRenderer { return this.#renderer; }
+  set renderer(next: LyraLiteChartRenderer) {
+    const normalized = LITE_CHART_RENDERER.normalizeReflected(this, 'renderer', next);
+    const old = this.#renderer;
+    if (old === normalized) return;
+    this.#renderer = normalized;
+    this.requestUpdate('renderer', old);
+  }
+
+  /** Point-count threshold above which `renderer="auto"` switches eligible dense plots to Canvas 2D. */
+  @property({ converter: blankNumberConverter(1_000), attribute: 'canvas-threshold' })
+  canvasThreshold = 1_000;
+
   /** Fixed per-category bar width in px when `layout="scroll"`. */
   @property({ converter: blankNumberConverter(32), attribute: 'bar-width' }) barWidth = 32;
   /** Maximum width in px for each individual bar mark. Overrides `--lr-lite-chart-max-bar-width` when set. */
@@ -735,13 +761,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   @query('svg') private svgEl?: SVGSVGElement;
+  @query('canvas[part="plot-canvas"]') private canvasEl?: HTMLCanvasElement;
+  @query('[part="canvas-crosshair"]') private crosshairEl?: HTMLElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   /** @internal */
   protected get resizeObserver(): ResizeObserver | undefined { return this.observer.resizeObserver; }
 
+  #canvasFast?: LiteChartCanvasFast;
+  #canvasGeometry?: LiteChartCanvasGeometry;
+  #canvasPendingPaint?: Promise<void>;
+  #canvasLastHit?: CanvasHitResult;
+  #canvasCursorIndex = 0;
+
   readonly #themeWatcher = new ThemeWatcher(this, () => {
-    if (this.labelsFit.styleChanged()) {
+    const canvasThemeChanged = this.#canvasFast?.hasThemeChanged() ?? false;
+    if (this.labelsFit.styleChanged() || canvasThemeChanged) {
       this.#directionCache = undefined;
+      this.#canvasFast?.clearThemeCache();
+      if (canvasThemeChanged && this.#canvasGeometry && this.canvasEl) this.#paintCanvas();
       requestContextUpdate(this);
     }
   });
@@ -795,7 +832,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       const previousLabels = inputs._labels;
       const labels = new Array<string>(retained);
       for (let i = 0; i < retained - 1; i++) labels[i] = previousLabels[start + i] ?? '';
-      labels[retained - 1] = snapshotPublicCollection(label, this.ownerDocument?.defaultView) as string;
+      labels[retained - 1] = typeof label === 'string'
+        ? label
+        : snapshotPublicCollection(label, this.ownerDocument?.defaultView) as string;
       inputs.seriesExtent = { count: this.datasets.length, domain: retained };
       inputs.setAppendedLabels(Object.freeze(labels));
       inputs.offsets.datasets = 0;
@@ -803,10 +842,23 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.requestUpdate('labels', previousLabels);
       const previous = inputs._datasets;
       inputs._datasets = Object.freeze(previous.map((series, index) => {
+        const rawNext = values[index] ?? null;
+        const nextValue = rawNext === null || typeof rawNext === 'number'
+          ? rawNext
+          : snapshotPublicCollection(rawNext, this.ownerDocument?.defaultView) as number | null;
+        const colors = start && Array.isArray(series.colors) ? Object.freeze(series.colors.slice(start)) : series.colors;
+        if (isNumericTypedArray(series.data)) {
+          const Ctor = series.data instanceof Float32Array ? Float32Array : Float64Array;
+          const nextTyped = new Ctor(retained);
+          const copyLen = Math.max(0, Math.min(retained - 1, series.data.length - start));
+          if (copyLen > 0) nextTyped.set(series.data.subarray(start, start + copyLen), 0);
+          if (copyLen < retained - 1) nextTyped.fill(Number.NaN, copyLen, retained - 1);
+          nextTyped[retained - 1] = typeof nextValue === 'number' && Number.isFinite(nextValue) ? nextValue : Number.NaN;
+          return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: nextTyped });
+        }
         const data = new Array<number | null>(retained);
         for (let i = 0; i < retained - 1; i++) data[i] = start + i < series.data.length ? series.data[start + i]! : null;
-        data[retained - 1] = snapshotPublicCollection(values[index] ?? null, this.ownerDocument?.defaultView) as number | null;
-        const colors = start && Array.isArray(series.colors) ? Object.freeze(series.colors.slice(start)) : series.colors;
+        data[retained - 1] = nextValue;
         return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: Object.freeze(data) });
       }));
       inputs.datasetsSources.isRebind('datasets', inputs._datasets, previous);
@@ -826,6 +878,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
     return captureLiteChartPngSnapshot(this, this.model, this.#snapshots, options, {
       svgEl: () => this.svgEl,
+      canvasEl: () => this.#canvasGeometry ? this.canvasEl : undefined,
       awaitingFitMeasurement: () => this.awaitingFitMeasurement(),
       preparedInvalid: () => this.#preparedInvalid,
       setPlotSize: (width, height) => { this.plotWidth = width; this.plotHeight = height; },
@@ -837,6 +890,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return exportLiteChartData(this, this.model, format, options, {
       locale: this.effectiveLocale,
       svgEl: this.svgEl,
+      canvasEl: this.#canvasGeometry ? this.canvasEl : undefined,
       awaitingFitMeasurement: this.awaitingFitMeasurement(),
       refreshPreparedModel: () => this.#refreshPreparedModel(),
     });
@@ -904,6 +958,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.#isMounting = true;
     this.#clearMarkFocusRing();
     this.#directionCache = undefined;
+    this.#canvasLastHit = undefined;
+    this.#canvasGeometry = undefined;
+    this.#canvasFast?.dispose();
+    this.#canvasFast = undefined;
     this.labelsFit.invalidateStyle();
     this.observer.reset();
     this.requestUpdate('preparedView', null);
@@ -1035,7 +1093,167 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.#preparedInvalid && this.model.prepared?.kind !== 'series', dataChanged);
+    this.#syncCanvasPaint();
   }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    if (this.#canvasPendingPaint) await this.#canvasPendingPaint;
+    return complete;
+  }
+
+  #useCanvasRenderer(): boolean {
+    if (this.#renderer === 'svg') return false;
+    if (this.loading || this.#preparedInvalid || this.awaitingFitMeasurement()) return false;
+    const { model } = this;
+    if (model.polar || this.#layout === 'scroll' || model.preparedActive) return false;
+    if (model.type === 'bar' && (this.barX !== undefined || model.categoryInteraction)) return false;
+    if (this.#renderer === 'canvas') return true;
+    const threshold = finiteCount(this.canvasThreshold, 1_000);
+    const zoom = model.zoomWindow();
+    const windowLen = zoom ? zoom.end - zoom.start + 1 : model.recordCount();
+    const visibleSeries = model.seriesVisibility().indexes.length;
+    const totalPoints = windowLen * visibleSeries;
+    if (totalPoints <= threshold) return false;
+    return (
+      this.inputs.hasTypedArrayData ||
+      threshold !== 1_000 ||
+      normalizeChartRecordLimit(this.maxRecords, MAX_LITE_CHART_RECORDS) > threshold ||
+      model.type === 'scatter' ||
+      (model.type === 'line' && !this.zoomable && !this.withOverview && totalPoints > 2_000)
+    );
+  }
+
+  #paintCanvas(): void {
+    const geom = this.#canvasGeometry;
+    const canvas = this.canvasEl;
+    if (!geom || !canvas || !this.#canvasFast) return;
+    this.#canvasFast.paint(canvas, geom, this.model, this, {
+      groupGap: finiteRange(this.barGapRatio ?? BAR_GROUP_GAP, BAR_GROUP_GAP, 0, 1),
+      maxBarWidth: this.#effectiveMaxBarWidth(),
+      minBarHeight: this.#effectiveMinBarHeight(),
+      pointRadius: 4,
+    });
+  }
+
+  #syncCanvasPaint(): void {
+    if (!this.#canvasGeometry || !this.canvasEl) {
+      this.#canvasLastHit = undefined;
+      this.#canvasFast?.hideCrosshair(this.crosshairEl);
+      return;
+    }
+    if (this.#canvasFast) {
+      this.#paintCanvas();
+      return;
+    }
+    if (canvasFastCtor) {
+      this.#canvasFast = new canvasFastCtor(this);
+      this.#paintCanvas();
+      return;
+    }
+    canvasFastLoad ??= import('./lite-chart-canvas-fast.js').then(
+      (mod) => (canvasFastCtor = mod.LiteChartCanvasFast),
+      (error) => {
+        canvasFastLoad = undefined;
+        throw error;
+      },
+    );
+    const pending = canvasFastLoad.then((Ctor) => {
+      if (!this.isConnected || !this.#canvasGeometry || !this.canvasEl) return;
+      this.#canvasFast ??= new Ctor(this);
+      this.#paintCanvas();
+    }, () => {});
+    this.#canvasPendingPaint = pending.finally(() => {
+      if (this.#canvasPendingPaint === pending) this.#canvasPendingPaint = undefined;
+    });
+  }
+
+  readonly #onCanvasPointerMove = (event: PointerEvent): void => {
+    const geom = this.#canvasGeometry;
+    if (!geom || !this.#canvasFast) return;
+    if (this.zoomable && this.model.zoomSupported) this.zoom.onPointerMove(event);
+    if (this.zoom.drag) return;
+    const pos = this.zoom.pointerSvgPosition(event);
+    if (!pos) return;
+    this.#canvasLastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.crosshairEl);
+  };
+
+  readonly #onCanvasPointerLeave = (): void => {
+    this.#canvasLastHit = undefined;
+    this.#canvasFast?.hideCrosshair(this.crosshairEl);
+  };
+
+  readonly #onCanvasClick = (event: MouseEvent): void => {
+    if (this.zoomable && this.model.zoomSupported) {
+      this.zoom.clickCapture.handleEvent(event);
+      if (event.defaultPrevented) return;
+    }
+    const geom = this.#canvasGeometry;
+    if (!geom || !this.#canvasFast) return;
+    const pos = this.zoom.pointerSvgPosition(event as PointerEvent);
+    const hit = pos
+      ? this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.crosshairEl)
+      : this.#canvasLastHit;
+    if (!hit) return;
+    this.#canvasLastHit = hit;
+    this.emitPoint(hit.datasetIndex, hit.index);
+  };
+
+  readonly #onCanvasKeyDown = (event: KeyboardEvent): void => {
+    const geom = this.#canvasGeometry;
+    if (!geom || !this.#canvasFast) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'Escape') {
+      this.#canvasLastHit = undefined;
+      this.#canvasFast.hideCrosshair(this.crosshairEl);
+      return;
+    }
+    const count = geom.endIndex - geom.startIndex + 1;
+    if (count <= 0) return;
+    const mirrored = this.model.categoriesReversed || (this.resolvedDirection() === 'rtl' && geom.kind === 'scatter');
+    const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
+    const current = Math.max(geom.startIndex, Math.min(geom.endIndex, this.#canvasCursorIndex));
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (isRepeatedActivationKey(event)) return;
+      const datasetIndex = this.#canvasLastHit?.datasetIndex ?? this.model.seriesVisibility().indexes[0] ?? 0;
+      this.emitPoint(datasetIndex, current);
+      return;
+    }
+    let next = current;
+    if (event.key === forwardKey || event.key === 'ArrowDown') next = Math.min(geom.endIndex, current + 1);
+    else if (event.key === backwardKey || event.key === 'ArrowUp') next = Math.max(geom.startIndex, current - 1);
+    else if (event.key === 'Home') next = geom.startIndex;
+    else if (event.key === 'End') next = geom.endIndex;
+    else return;
+    event.preventDefault();
+    this.#canvasCursorIndex = next;
+    const datasetIndex = this.model.seriesVisibility().indexes[0] ?? 0;
+    const rel = next - geom.startIndex;
+    const pos = geom.reversed ? count - 1 - rel : rel;
+    const x = geom.bandCentered
+      ? geom.plotX + ((pos + 0.5) * geom.plotW) / count
+      : count > 1
+        ? geom.plotX + (pos / (count - 1)) * geom.plotW
+        : geom.plotX + geom.plotW * 0.5;
+    this.#canvasLastHit = { datasetIndex, index: next, x };
+    this.#canvasFast.positionCrosshair(x, geom, this.crosshairEl);
+    const label = this.model.datumLabel(datasetIndex, next);
+    const rawVal = geom.kind === 'scatter'
+      ? this.model.scatterPointAt(datasetIndex, next)?.y ?? null
+      : this.model.datasets[datasetIndex]?.data[next] ?? null;
+    const seriesLabel = normalizeLabel(this.model.datasets[datasetIndex]?.label) ?? this.localize('chartSeriesLabel');
+    const announcement = this.localize('liteChartBarLabel', undefined, {
+      series: seriesLabel,
+      label,
+      value: typeof rawVal === 'number' && Number.isFinite(rawVal)
+        ? formatChartValue(rawVal, this.effectiveLocale)
+        : this.localize('noData'),
+    });
+    this.liveRegion?.announce(announcement, { force: true });
+  };
 
   #inputLimitMessage(): string {
     if (this.model.preparedActive) return '';
@@ -1292,11 +1510,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const awaitingFitMeasurement = this.awaitingFitMeasurement();
     const h = finiteRange(this.plotHeight || 200, 200, 0, MAX_SCROLL_CONTENT_WIDTH);
     const measuredWidth = finiteRange(this.plotWidth || 400, 400, 0, MAX_SCROLL_CONTENT_WIDTH);
+    const canvasActive = this.#useCanvasRenderer();
     const plot = model.polar
-      ? { width: measuredWidth, content: awaitingFitMeasurement ? nothing : this.plot.renderPolarPlot(measuredWidth, h) }
+      ? { width: measuredWidth, canvasGeometry: undefined, content: awaitingFitMeasurement ? nothing : this.plot.renderPolarPlot(measuredWidth, h) }
       : model.type === 'scatter'
-        ? renderScatterPlot(this.plot, measuredWidth, h, awaitingFitMeasurement)
-        : renderCartesianPlot(this.plot, measuredWidth, h, awaitingFitMeasurement);
+        ? renderScatterPlot(this.plot, measuredWidth, h, awaitingFitMeasurement, canvasActive)
+        : renderCartesianPlot(this.plot, measuredWidth, h, awaitingFitMeasurement, canvasActive);
+    this.#canvasGeometry = canvasActive ? plot.canvasGeometry : undefined;
+    const showCanvas = this.#canvasGeometry !== undefined;
     const datasetLabels = recordSample.seriesIndexes
       .filter((datasetIndex) => !model.boundOnly(datasetIndex))
       .map((datasetIndex) => normalizeLabel(model.datasets[datasetIndex]!.label))
@@ -1332,14 +1553,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         <svg
           @focusin=${(e: FocusEvent) => this.#syncMarkFocusRing(e.target)}
           @pointerdown=${zoomEnabled ? zoom.onPointerDown : nothing}
-          @pointermove=${this.plot.comparisonBounds ? this.#comparisonPointer : zoomEnabled ? zoom.onPointerMove : nothing}
+          @pointermove=${showCanvas ? this.#onCanvasPointerMove : this.plot.comparisonBounds ? this.#comparisonPointer : zoomEnabled ? zoom.onPointerMove : nothing}
           @pointerup=${zoomEnabled ? zoom.onPointerUp : nothing}
           @pointercancel=${zoomEnabled ? zoom.onPointerCancel : nothing}
-          @click=${zoomEnabled ? zoom.clickCapture : nothing}
+          @click=${showCanvas ? this.#onCanvasClick : zoomEnabled ? zoom.clickCapture : nothing}
           @dblclick=${zoomEnabled ? zoom.onDoubleClick : nothing}
-          @pointerleave=${this.plot.comparisonBounds ? () => this.#showTimeReading() : nothing}
+          @pointerleave=${showCanvas ? this.#onCanvasPointerLeave : this.plot.comparisonBounds ? () => this.#showTimeReading() : nothing}
+          @keydown=${showCanvas ? this.#onCanvasKeyDown : nothing}
           @focusout=${() => {
             this.#clearMarkFocusRing();
+            if (showCanvas) this.#canvasFast?.hideCrosshair(this.crosshairEl);
             if (this.plot.comparisonBounds) this.#showTimeReading();
           }}
           ?data-zoomable=${zoomEnabled}
@@ -1349,11 +1572,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           role="group"
           aria-label=${chartLabel}
           aria-describedby=${description ? this.plot.descriptionId : nothing}
-          tabindex=${!awaitingFitMeasurement && marksForA11y.length ? '-1' : '0'}
+          tabindex=${!awaitingFitMeasurement && !showCanvas && marksForA11y.length ? '-1' : '0'}
         >
           ${this.plot.renderForcedColorPatterns()}
           ${plot.content}
         </svg>
+        ${showCanvas ? html`<canvas part="plot-canvas" aria-hidden="true"></canvas><div part="canvas-crosshair" aria-hidden="true" hidden></div>` : nothing}
         ${overview}
         ${resettable ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}><span>${this.localize('resetZoom')}</span></button>` : nothing}
         ${this.plot.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.plot.comparisonOutputId}></output>` : nothing}

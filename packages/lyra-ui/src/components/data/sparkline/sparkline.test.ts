@@ -514,14 +514,13 @@ it('caps the number of points built for a line chart with a huge values array', 
 it('always includes the final sample when decimating', async () => {
   const values = Array.from({ length: 777 }, (_, i) => i);
   const el = (await fixture(html`<lr-sparkline mark="bar" .values=${values}></lr-sparkline>`)) as LyraSparkline;
-  const bars = el.shadowRoot!.querySelectorAll('[part="bar"]');
-  const lastBar = bars[bars.length - 1] as SVGRectElement;
-  // The last drawn bar's x should correspond to the series' actual final
-  // value (776), not an earlier one truncated by imprecise step sampling.
-  // Bar width is now dynamic (narrows as point count grows), so undo the
-  // actual rendered half-width rather than assuming the old fixed value.
-  const barWidth = Number(lastBar.getAttribute('width'));
-  const x = Number(lastBar.getAttribute('x')) + barWidth / 2;
+  const barPath = el.shadowRoot!.querySelector<SVGPathElement>('path[part="bar"]')!;
+  expect(barPath).to.exist;
+  const subpaths = [...barPath.getAttribute('d')!.matchAll(/M(-?[\d.]+),(-?[\d.]+)h([\d.]+)V100h-?[\d.]+Z/gu)];
+  expect(subpaths.length).to.be.greaterThan(64).and.at.most(500);
+  const last = subpaths.at(-1)!;
+  const barWidth = Number(last[3]);
+  const x = Number(last[1]) + barWidth / 2;
   expect(x).to.be.closeTo(100, 1); // VIEW = 100, last point sits at the right edge
 });
 
@@ -536,20 +535,38 @@ it('narrows bar width as bar count grows so bars do not overlap', async () => {
 });
 
 it('scales against the full pre-decimation value range, not just whatever the sampled subset kept', async () => {
-  // 600 values, all 0 except a single huge spike at index 3 -- with a
-  // ~1.2 step size (600 values decimated to 500), index 3 is one of the
-  // indices decimation actually drops (round(3*1.2)=4, so index 3 never
-  // survives into the sampled set). If auto min/max were scanned AFTER
-  // decimating, the spike would vanish entirely and every rendered point
-  // would sit at the flat mid-line (span=0 fallback); scanning the full
-  // raw array first still finds it, correctly pulling every surviving
-  // (all-zero) point down toward the bottom of the plot instead.
   const values = Array.from({ length: 600 }, () => 0);
   values[3] = 1000;
   const el = (await fixture(html`<lr-sparkline mark="bar" .values=${values}></lr-sparkline>`)) as LyraSparkline;
-  const bar = el.shadowRoot!.querySelector('[part="bar"]') as SVGRectElement;
-  const y = Number(bar.getAttribute('y'));
+  const barPath = el.shadowRoot!.querySelector<SVGPathElement>('path[part="bar"]')!;
+  const first = barPath.getAttribute('d')!.match(/M(-?[\d.]+),(-?[\d.]+)h([\d.]+)/u)!;
+  const y = Number(first[2]);
   expect(y).to.be.closeTo(100, 1); // VIEW = 100; a 0 value against a real [0, 1000] range sits at the bottom
+});
+
+it('merges dense bar series (>64 samples) into one SVG path and accepts TypedArray inputs', async () => {
+  const typed = new Float64Array(120);
+  for (let i = 0; i < typed.length; i++) typed[i] = i;
+  const el = (await fixture(html`<lr-sparkline mark="bar" .values=${typed as unknown as readonly number[]}></lr-sparkline>`)) as LyraSparkline;
+  expect(el.shadowRoot!.querySelectorAll('rect[part="bar"]').length).to.equal(0);
+  const path = el.shadowRoot!.querySelector<SVGPathElement>('path[part="bar"]')!;
+  expect(path).to.exist;
+  expect(path.getAttribute('d')!.match(/Z/gu)!.length).to.equal(120);
+  expect(el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.include('120');
+
+  // Throwing getter and custom-prototype arrays fall back safely without throwing.
+  const throwing = [1, 2, 3];
+  Object.defineProperty(throwing, '1', { get() { throw new Error('boom'); } });
+  el.mark = 'line';
+  el.values = throwing;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="line"]')).to.exist;
+
+  const inherited = new Array<number>(2);
+  Object.setPrototypeOf(inherited, Object.assign(Object.create(Array.prototype) as object, { 0: 10, 1: 20 }));
+  el.values = inherited;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="line"]') === null).to.equal(true);
 });
 
 it('lets a host aria-label outrank the label property, and falls back to label when the host carries none', async () => {

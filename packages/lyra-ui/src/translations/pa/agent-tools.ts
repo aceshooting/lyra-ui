@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'ਕਾਰਵਾਈ ਮਨਜ਼ੂਰ ਕੀਤੀ ਗਈ।',
   confirmDeniedAnnounce: 'ਕਾਰਵਾਈ ਰੱਦ ਕੀਤੀ ਗਈ।',
   deny: 'ਇਨਕਾਰ ਕਰੋ',
-  edit: 'ਸੋਧੋ',
   approve: 'ਮਨਜ਼ੂਰ ਕਰੋ',
   invalidJson: 'ਅਵੈਧ JSON।',
   fieldMustBeString: 'ਸਟ੍ਰਿੰਗ ਹੋਣੀ ਲਾਜ਼ਮੀ ਹੈ।',

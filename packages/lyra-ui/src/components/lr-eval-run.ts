@@ -10,9 +10,13 @@ export type { ToolTimelineActivateDetail, ToolTimelineApprovalDetail, ToolTimeli
 export * from './agent-tools/evaluation-run/evaluation-run.class.js';
 import './lr-live-region.js';
 import './lr-progress-bar.js';
-import './lr-empty.js';
-import './lr-details.js';
-import './lr-badge.js';
 import { LyraEvalRun } from './agent-tools/evaluation-run/evaluation-run.class.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 import { defineElement } from '../internal/prefix.js';
+
+defineLazyChildren('eval-run', {
+  empty: () => import('./lr-empty.js'),
+  details: () => import('./lr-details.js'),
+  badge: () => import('./lr-badge.js'),
+});
 defineElement('eval-run', LyraEvalRun);

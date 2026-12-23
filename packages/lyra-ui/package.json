@@ -212,6 +212,7 @@
     "./components/conversation/code-block/code-grammar-registry.js": "./dist/components/conversation/code-block/code-grammar-registry.js",
     "./components/conversation/code-block/code-loader.js": "./dist/components/conversation/code-block/code-loader.js",
     "./components/conversation/code-block/shiki-oniguruma.js": "./dist/components/conversation/code-block/shiki-oniguruma.js",
+    "./components/conversation/comment-thread/comment-thread.class.js": "./dist/components/conversation/comment-thread/comment-thread.class.js",
     "./components/conversation/conversation-item/conversation-item.class.js": "./dist/components/conversation/conversation-item/conversation-item.class.js",
     "./components/conversation/generation-metrics/generation-metrics.class.js": "./dist/components/conversation/generation-metrics/generation-metrics.class.js",
     "./components/conversation/handoff-divider/handoff-divider.class.js": "./dist/components/conversation/handoff-divider/handoff-divider.class.js",
@@ -270,6 +271,7 @@
     "./components/data/graph-query-builder/graph-query-builder.class.js": "./dist/components/data/graph-query-builder/graph-query-builder.class.js",
     "./components/data/heatmap/heatmap.class.js": "./dist/components/data/heatmap/heatmap.class.js",
     "./components/data/kanban/kanban.class.js": "./dist/components/data/kanban/kanban.class.js",
+    "./components/data/log-viewer/log-viewer.class.js": "./dist/components/data/log-viewer/log-viewer.class.js",
     "./components/data/pagination/pagination.class.js": "./dist/components/data/pagination/pagination.class.js",
     "./components/data/pivot-table/pivot-table.class.js": "./dist/components/data/pivot-table/pivot-table.class.js",
     "./components/data/radial-bar/radial-bar.class.js": "./dist/components/data/radial-bar/radial-bar.class.js",
@@ -322,6 +324,7 @@
     "./components/forms/radio/radio.class.js": "./dist/components/forms/radio/radio.class.js",
     "./components/forms/rich-text-editor/rich-text-editor.class.js": "./dist/components/forms/rich-text-editor/rich-text-editor.class.js",
     "./components/forms/rubric-form/rubric-form.class.js": "./dist/components/forms/rubric-form/rubric-form.class.js",
+    "./components/forms/search-query-input/search-query-input.class.js": "./dist/components/forms/search-query-input/search-query-input.class.js",
     "./components/forms/select/select.class.js": "./dist/components/forms/select/select.class.js",
     "./components/forms/signature-pad/signature-pad.class.js": "./dist/components/forms/signature-pad/signature-pad.class.js",
     "./components/forms/slider/slider.class.js": "./dist/components/forms/slider/slider.class.js",
@@ -334,6 +337,7 @@
     "./components/forms/toggle-group/toggle-group.class.js": "./dist/components/forms/toggle-group/toggle-group.class.js",
     "./components/forms/toggle/toggle.class.js": "./dist/components/forms/toggle/toggle.class.js",
     "./components/forms/token-input/token-input.class.js": "./dist/components/forms/token-input/token-input.class.js",
+    "./components/forms/tree-select/tree-select.class.js": "./dist/components/forms/tree-select/tree-select.class.js",
     "./components/forms/unit-picker/unit-picker-register.js": "./dist/components/forms/unit-picker/unit-picker-register.js",
     "./components/forms/unit-picker/unit-picker.class.js": "./dist/components/forms/unit-picker/unit-picker.class.js",
     "./components/layout": "./dist/components/layout/index.js",
@@ -645,6 +649,10 @@
     "./components/lr-command-palette.js": {
       "types": "./dist/components/lr-command-palette.d.ts",
       "default": "./dist/components/lr-command-palette.js"
+    },
+    "./components/lr-comment-thread.js": {
+      "types": "./dist/components/lr-comment-thread.d.ts",
+      "default": "./dist/components/lr-comment-thread.js"
     },
     "./components/lr-commit-card.js": {
       "types": "./dist/components/lr-commit-card.d.ts",
@@ -1083,6 +1091,10 @@
       "types": "./dist/components/lr-locale-picker.d.ts",
       "default": "./dist/components/lr-locale-picker.js"
     },
+    "./components/lr-log-viewer.js": {
+      "types": "./dist/components/lr-log-viewer.d.ts",
+      "default": "./dist/components/lr-log-viewer.js"
+    },
     "./components/lr-map-anchor.js": {
       "types": "./dist/components/lr-map-anchor.d.ts",
       "default": "./dist/components/lr-map-anchor.js"
@@ -1443,6 +1455,10 @@
       "types": "./dist/components/lr-scroller.d.ts",
       "default": "./dist/components/lr-scroller.js"
     },
+    "./components/lr-search-query-input.js": {
+      "types": "./dist/components/lr-search-query-input.d.ts",
+      "default": "./dist/components/lr-search-query-input.js"
+    },
     "./components/lr-section-nav.js": {
       "types": "./dist/components/lr-section-nav.d.ts",
       "default": "./dist/components/lr-section-nav.js"
@@ -1717,6 +1733,10 @@
     "./components/lr-tree-item.js": {
       "types": "./dist/components/lr-tree-item.d.ts",
       "default": "./dist/components/lr-tree-item.js"
+    },
+    "./components/lr-tree-select.js": {
+      "types": "./dist/components/lr-tree-select.d.ts",
+      "default": "./dist/components/lr-tree-select.js"
     },
     "./components/lr-tree.js": {
       "types": "./dist/components/lr-tree.d.ts",

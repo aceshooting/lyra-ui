@@ -937,6 +937,8 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   // Neighbor lists use the pager for centered sources and the virtualizer for long local lists.
   'src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-pagination.ts',
   'src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-virtual-list.ts',
+  // Large capped diffs lazily load the virtual list when rows exceed the virtualization threshold.
+  'src/components/utility/diff-view/diff-view.class.ts -> src/components/lr-virtual-list.ts',
   // A source-backed JSON viewer loads its virtual list with the hierarchy source runtime.
   'src/components/utility/json-viewer/json-viewer.class.ts -> src/components/lr-virtual-list.ts',
   // The custom-accent axis loads its picker on demand. Only the launcher needs the other controls.

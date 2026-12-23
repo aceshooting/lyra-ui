@@ -689,11 +689,18 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     }
     if (!this.expandedPaths.delete(nodeId)) return;
     // Forget expanded descendants too, so a re-expanded directory starts collapsed beneath.
-    for (const path of [...this.expandedPaths]) {
-      for (let parent = this.parentPathByPath.get(path); parent !== undefined; parent = this.parentPathByPath.get(parent)) {
-        if (parent === nodeId) {
-          this.expandedPaths.delete(path);
-          break;
+    if (this.expandedPaths.size > 0) {
+      const root = this.nodesByPath.get(nodeId);
+      if (root?.children?.length) {
+        const stack = [...root.children];
+        while (stack.length > 0) {
+          const current = stack.pop()!;
+          this.expandedPaths.delete(current.path);
+          if (current.children?.length) {
+            for (let index = 0; index < current.children.length; index++) {
+              stack.push(current.children[index]!);
+            }
+          }
         }
       }
     }

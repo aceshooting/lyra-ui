@@ -14,24 +14,14 @@ import {
 } from '../../../internal/rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import {
-  extendedToolbarButtonMeta,
-  isExtendedAction,
-  richTextShortcutAction,
-  type LyraRichTextTableOperation,
-  type RichTextAction,
-  type RichTextExtendedAction,
-  type RichTextFormatOptions,
+import type {
+  RichTextAction,
+  RichTextFormatOptions,
 } from './rich-text-toolbar.js';
 
-export {
-  extendedToolbarButtonMeta,
-  isExtendedAction,
-  richTextShortcutAction,
-  type LyraRichTextTableOperation,
-  type RichTextAction,
-  type RichTextExtendedAction,
-  type RichTextFormatOptions,
+export type {
+  RichTextAction,
+  RichTextFormatOptions,
 };
 
 /** Extended sanitization options enabling opt-in task lists and tables. */

@@ -76,6 +76,7 @@ export function registerFormControlLabelSupport(
 
 import {
   observeInheritedContext,
+  observedInheritedChannels,
   beginInheritedContextUpdate,
   finishInheritedContextUpdate,
   markInheritedContextUpdateRendered,
@@ -83,9 +84,8 @@ import {
   recordInheritedDirectionRead,
   recordInheritedLocaleRead,
 } from './inherited-context-observer.js';
-import { requestContextUpdate } from './context-update.js';
+import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from './context-update.js';
 import {
-  emptyLyraLocaleStrings,
   enableLyraLocaleCache,
   invalidateLyraLocaleCache,
   lyraLocaleCatalogVersion,
@@ -102,6 +102,10 @@ import {
 } from './localization-runtime.js';
 import type { LyraLocaleStrings } from './localization.js';
 import { trackInputModality } from './focus-modality.js';
+
+const EMPTY_LOCALE_STRINGS: LyraLocaleStrings = Object.freeze(
+  Object.create(null) as LyraLocaleStrings,
+);
 
 /** Internal opt-in contract; implementations live outside the base dependency graph. */
 export interface LyraCollectionSupport {
@@ -326,7 +330,7 @@ let scopeClasses: readonly string[] | undefined;
 
 /** Only a class list that names a theme-scope class can turn the host into a scope. */
 function namesScopeClass(value: string | null): boolean {
-  if (!value) return false;
+  if (!value || (!value.includes('light') && !value.includes('dark'))) return false;
   scopeClasses ??= Array.from(
     DOCUMENT_TOKEN_SCOPE_SELECTOR.matchAll(/\.([\w-]+)/g),
     (match) => match[1]!,
@@ -478,7 +482,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** Optional locale override. Otherwise the nearest `locale`/`lang` ancestor is used. */
   @property({ reflect: true, converter: localeAttributeConverter }) locale = '';
 
-  private stringsValue: LyraLocaleStrings = emptyLyraLocaleStrings();
+  private stringsValue?: LyraLocaleStrings;
   /** The source last assigned to `strings`, tracked weakly for objects so caller bags can be collected. */
   private stringsSource: WeakRef<object> | { readonly primitive: unknown } = { primitive: undefined };
   private stringsWriteGeneration = 0;
@@ -498,14 +502,15 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    */
   @property({ attribute: false })
   get strings(): LyraLocaleStrings {
-    return this.stringsValue;
+    return this.stringsValue ?? EMPTY_LOCALE_STRINGS;
   }
   set strings(value: LyraLocaleStrings) {
     // A declarative `.strings=${overrides}` binding re-commits the same object on every parent
     // render; re-snapshotting it would turn each of those into a full update of this element.
     if (this.matchesStringsSource(value)) return;
-    if (!this.stringsSnapshotting && Object.is(value, this.stringsValue)) return;
-    const previous = this.stringsValue;
+    const current = this.stringsValue ?? EMPTY_LOCALE_STRINGS;
+    if (!this.stringsSnapshotting && Object.is(value, current)) return;
+    const previous = current;
     const previousSource = this.stringsSource;
     const generation = ++this.stringsWriteGeneration;
     this.stringsSource =
@@ -531,6 +536,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   private stopLocaleSubscription?: () => void;
   private localeSubscriptionNeeded = false;
+  private localeCacheActive = false;
   private lastLocalizedCatalogVersion?: string;
   /** Locale of the last `localize()`; its catalog version is captured when it can next matter. */
   private lastLocalizedLocale?: string;
@@ -738,18 +744,18 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       warnUnknownAttributes(this);
       warnThemeScopeUsage(this);
     }
-    recordLyraOwnerDocumentConnection(this);
     trackInputModality(this.ownerDocument);
+    recordLyraOwnerDocumentConnection(this);
     // A reconnected element may sit under a different `lang`/`dir` ancestor,
     // and Lit schedules no update for a pure DOM move — the memo from the
     // previous tree must not carry over.
-    enableLyraLocaleCache(this);
-    invalidateLyraLocaleCache(this);
+    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
     this.stopInheritedContextObservation?.();
     this.stopInheritedContextObservation = undefined;
     if (this.inheritedContextObservationNeeded) this.ensureInheritedContextObservation();
     if (this.localeSubscriptionNeeded) this.ensureLocaleSubscription();
     if (this.lastLocalizedCatalogVersion !== undefined) {
+      this.ensureLocaleCache();
       const currentCatalogVersion = lyraLocaleCatalogVersion(
         resolveLyraLocale(this)
       );
@@ -802,7 +808,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     this.stopLocaleSubscription = undefined;
     this.stopInheritedContextObservation?.();
     this.stopInheritedContextObservation = undefined;
-    invalidateLyraLocaleCache(this);
+    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
     super.disconnectedCallback();
   }
 
@@ -816,7 +822,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     this.restoreAdoptedComponentStyles();
     this.stopLocaleSubscription?.();
     this.stopLocaleSubscription = undefined;
-    invalidateLyraLocaleCache(this);
+    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
     if (this.isConnected && this.localeSubscriptionNeeded)
       this.ensureLocaleSubscription();
   }
@@ -917,15 +923,34 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
 
   /**
-   * Every update cycle begins with at least one `requestUpdate()` call, and
-   * unlike `willUpdate()` (which subclasses routinely override without a
-   * `super` call) it cannot be bypassed — so this is the one reliable seam
-   * for dropping the memoized locale/direction. Resolution then happens at
-   * most once per update cycle no matter how many times a template loop calls
-   * `localize()`/`effectiveLocale`/`effectiveDirection`.
+   * Invalidates memoized locale/direction when an update can observe a different context. While
+   * connected with inherited-context observation active for a channel, unrelated reactive property
+   * writes retain that channel's memo so re-renders do not trigger redundant `getComputedStyle()`
+   * or ancestor walks; explicit context updates (`name === undefined`), `locale`/`lang`/`dir`
+   * changes, reconnects, adoptions, and observed ancestor mutations still invalidate immediately.
    */
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
-    invalidateLyraLocaleCache(this);
+    if (this.localeCacheActive) {
+      const name = args[0];
+      if (
+        name === undefined ||
+        name === LYRA_CONTEXT_UPDATE ||
+        name === 'locale' ||
+        name === 'lang' ||
+        name === 'dir' ||
+        !this.isConnected ||
+        !this.stopInheritedContextObservation
+      ) {
+        invalidateLyraLocaleCache(this);
+      } else {
+        const channels = observedInheritedChannels(this);
+        const keepLocale = (channels & 1) !== 0 && this.stopLocaleSubscription !== undefined;
+        const keepDirection = (channels & 2) !== 0;
+        if (!keepLocale || !keepDirection) {
+          invalidateLyraLocaleCache(this, !keepLocale, !keepDirection);
+        }
+      }
+    }
     // Forward every argument: standard (TC39) decorators pass `useNewValue`/`newValue` because a
     // private `accessor` cannot be read back through `this[name]`.
     super.requestUpdate(...args);
@@ -1019,6 +1044,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (this.inheritedContextObservationNeeded) markInheritedContextUpdateRendered(this);
   }
 
+  private ensureLocaleCache(): void {
+    if (this.localeCacheActive) return;
+    this.localeCacheActive = true;
+    enableLyraLocaleCache(this);
+  }
+
   private ensureInheritedContextObservation(): void {
     this.inheritedContextObservationNeeded = true;
     if (!this.isConnected || this.stopInheritedContextObservation) return;
@@ -1042,8 +1073,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   ): void {
     const directionHostAttribute =
       oldValue !== value && DIRECTION_HOST_ATTRIBUTES.has(name);
-    if (directionHostAttribute && this.inheritedContextObservationNeeded)
+    if (directionHostAttribute && this.inheritedContextObservationNeeded) {
       queueInheritedDirectionChange(this, name === 'slot');
+    }
     if (
       oldValue !== value &&
       this.isConnected &&
@@ -1064,7 +1096,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       } else {
         notifyHostAttributeCallbacks(otherHostAttributeObservers.get(this)?.get(name));
       }
-    } else if (directionHostAttribute) {
+    } else if (directionHostAttribute && this.localeCacheActive) {
       // Capture happened before invalidation, so a same-task getter cannot replace the rendered
       // baseline before the coalesced observer comparison runs.
       invalidateLyraLocaleCache(this);
@@ -1266,12 +1298,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     fallback?: string,
     values?: Record<string, string | number>
   ): string {
+    this.ensureLocaleCache();
     let effectiveLocale: string | undefined;
     const resolveLocale = () => (effectiveLocale ??= this.effectiveMessageLocale);
     const message = resolveLyraStringWithLocale(
       () => this.hydratingRenderLocale(resolveLocale()),
       key,
-      this.strings,
+      this.stringsValue,
       fallback,
       values,
       trustedLyraDefaultStrings((this.constructor as typeof LyraElement).defaultStrings)
@@ -1293,6 +1326,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   /** The canonical public locale used for message-catalog lookup and propagation to child controls. */
   protected get effectiveMessageLocale(): string {
+    this.ensureLocaleCache();
     const locale = resolveLyraLocaleWithHostOverride(this, this.locale);
     if (hasLocaleOverride(this.locale)) return locale;
     this.ensureInheritedContextObservation();
@@ -1338,6 +1372,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   /** The effective text direction, including inherited CSS direction. */
   protected get effectiveDirection(): 'ltr' | 'rtl' {
+    this.ensureLocaleCache();
     const direction = resolveLyraDirection(this);
     this.ensureInheritedContextObservation();
     recordInheritedDirectionRead(this, direction);

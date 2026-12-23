@@ -149,6 +149,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Transferit a {agent}',
   handoffFromToAgent: 'Transferit de {from} a {to}',
   thinking: 'Pensant…',
+  edit: 'Edita',
   fieldRequired: 'Aquest camp és obligatori.',
   unsupportedFieldType: 'El tipus de camp «{type}» no és compatible.',
   valueInvalid: 'El valor no és vàlid.',

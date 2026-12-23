@@ -398,6 +398,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncRegionLabel();
+    ensureLazyChildren(this, 'agent-workspace-shell');
     if (!this.withoutDetails && !this.slots.hasResolved('details') && this.hasBuiltInDetails) {
       ensureLazyChildren(this, 'agent-workspace');
     }

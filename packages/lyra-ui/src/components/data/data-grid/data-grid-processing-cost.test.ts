@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { aggregateValues, matchesFilter, searchRows } from './data-grid-processing.js';
+import { aggregateValues } from './data-grid-grouping.js';
+import { matchesFilter, searchRows } from './data-grid-processing.js';
 import type { DataGridAggregation, DataGridColumn } from './data-grid-types.js';
 
 it('computes non-median aggregates without sorting their numeric input', () => {
@@ -144,14 +145,22 @@ it('resolves one collator for a multi-candidate set comparison', () => {
 it('prepares text needles once for ten thousand rows', async () => {
   const { filterRows } = await import('./data-grid-processing.js');
   const rows = Array.from({ length: 10_000 }, () => ({ value: 'MATCH' }));
-  const original = String.prototype.toLocaleLowerCase;
+  const originalLocaleLower = String.prototype.toLocaleLowerCase;
+  const originalLower = String.prototype.toLowerCase;
   let needles = 0;
   try {
     String.prototype.toLocaleLowerCase = function (locale) {
       if (String(this) === 'needle') needles += 1;
-      return original.call(this, locale);
+      return originalLocaleLower.call(this, locale);
+    };
+    String.prototype.toLowerCase = function () {
+      if (String(this) === 'needle') needles += 1;
+      return originalLower.call(this);
     };
     filterRows(rows, [{ field: 'value', id: 'value' }], [{ id: 'value', value: 'needle' }], 'en');
-  } finally { String.prototype.toLocaleLowerCase = original; }
+  } finally {
+    String.prototype.toLocaleLowerCase = originalLocaleLower;
+    String.prototype.toLowerCase = originalLower;
+  }
   expect(needles).equal(1);
 });

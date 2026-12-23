@@ -6,6 +6,7 @@ import type { MarkdownDeps, MarkedModule } from './markdown-loader.js';
 import {
   addFailedHighlightKey,
   applyMarkdownFragmentAnchor,
+  clearCachedHighlights,
   createMarkdownParser,
   FAILED_HIGHLIGHT_MAX,
   finishMarkdownHtml,
@@ -1289,5 +1290,47 @@ describe('source-tab pairing with a parser that declines', () => {
       codeBlocksOut: records,
     });
     expect(records.map((record) => record.source)).to.deep.equal(['\tbuild']);
+  });
+});
+
+describe('Markdown DOM-fragment post-processing and highlight cache eviction', () => {
+  it('requests RETURN_DOM_FRAGMENT and post-processes the fragment without reparsing', () => {
+    let sawFragmentOption = false;
+    const html = finishMarkdownHtml(
+      {
+        marked: undefined,
+        DOMPurify: {
+          sanitize(dirty: string, options?: Record<string, unknown>) {
+            sawFragmentOption = options?.['RETURN_DOM_FRAGMENT'] === true;
+            const template = document.createElement('template');
+            template.innerHTML = dirty;
+            return template.content;
+          },
+        },
+      },
+      markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false }),
+      '<pre part="code-block" data-lr-shiki-light="#112233"><code><span data-lr-shiki-dark="#ddeeff">x</span></code></pre><a href="https://example.test" target="_blank">go</a>',
+      true,
+    );
+    expect(sawFragmentOption).to.equal(true);
+    const probe = document.createElement('template');
+    probe.innerHTML = html;
+    const pre = probe.content.querySelector('pre')!;
+    const span = probe.content.querySelector('span')!;
+    const link = probe.content.querySelector('a')!;
+    expect(pre.style.getPropertyValue('color')).to.not.equal('');
+    expect(span.style.getPropertyValue('--shiki-dark')).to.equal('#ddeeff');
+    expect(link.getAttribute('rel')).to.equal('noopener noreferrer');
+  });
+
+  it('resets incremental byte accounting when clearCachedHighlights empties a cache', () => {
+    const cache = new Map<string, string>();
+    expect(setCachedHighlight(cache, 'a', 'x'.repeat(40), 10, 120)).to.equal(true);
+    expect(setCachedHighlight(cache, 'b', 'y'.repeat(40), 10, 120)).to.equal(true);
+    expect(cache.size).to.equal(1);
+    clearCachedHighlights(cache);
+    expect(cache.size).to.equal(0);
+    expect(setCachedHighlight(cache, 'c', 'z'.repeat(40), 10, 120)).to.equal(true);
+    expect(cache.get('c')).to.equal('z'.repeat(40));
   });
 });

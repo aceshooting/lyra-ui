@@ -31,6 +31,13 @@ export class SlotPresenceController implements ReactiveController {
   #listeningRoot?: EventTarget;
   #reconcileQueued = false;
   #connected = false;
+  #seeded = false;
+  #reconciled = false;
+  #dirty = true;
+  #sawForwardingSlot = false;
+  #lastChildCount = -1;
+  #lastFirstChild: ChildNode | null = null;
+  #lastLastChild: ChildNode | null = null;
 
   constructor(
     private readonly host: SlotPresenceHost,
@@ -41,7 +48,10 @@ export class SlotPresenceController implements ReactiveController {
       new HostChildrenObserver(host as ReactiveControllerHost & HTMLElement, {
         subtree: true,
         attributeFilter: ['slot'],
-        onChange: () => this.#seedAvailablePresence(true),
+        onChange: () => {
+          this.#dirty = true;
+          this.#seedAvailablePresence(true);
+        },
       });
     }
   }
@@ -70,6 +80,7 @@ export class SlotPresenceController implements ReactiveController {
 
   hostConnected(): void {
     this.#connected = true;
+    this.#dirty = true;
     const seed = (): void => this.#seedAvailablePresence(true);
     if (this.host[SEED_FIRST_RENDER_STATE]) this.host[SEED_FIRST_RENDER_STATE](seed);
     else seed();
@@ -81,6 +92,7 @@ export class SlotPresenceController implements ReactiveController {
     // adapter that renders without delivering a browser `slotchange` event.
     // This runs before render, so the new map participates in the update already in progress and
     // must not schedule a redundant Lit update from inside the current cycle.
+    if (this.#isSteady()) return;
     const seed = (): void => this.#seedAvailablePresence(false);
     if (this.host[SEED_FIRST_RENDER_STATE]) this.host[SEED_FIRST_RENDER_STATE](seed);
     else seed();
@@ -91,7 +103,20 @@ export class SlotPresenceController implements ReactiveController {
     // A host with no children and no recorded content has nothing to reconcile; a later child
     // fires `slotchange`, which queues the reconciliation itself.
     if (this.#childless() && !this.#anyPresent()) return;
+    // Steady-state hosts without forwarding slots and unchanged light-DOM boundaries are kept in
+    // sync by the delegated `slotchange` listener without re-scanning thousands of children.
+    if (this.#reconciled && this.#isSteady() && this.#listeningRoot === this.host.renderRoot) return;
     this.#queueRenderedSlotReconciliation();
+  }
+
+  #isSteady(): boolean {
+    if (!this.#seeded || this.#dirty || this.#sawForwardingSlot) return false;
+    if (typeof Node === 'undefined' || !('childNodes' in this.host)) return false;
+    return (
+      this.host.childNodes.length === this.#lastChildCount &&
+      this.host.firstChild === this.#lastFirstChild &&
+      this.host.lastChild === this.#lastLastChild
+    );
   }
 
   #childless(): boolean {
@@ -105,13 +130,20 @@ export class SlotPresenceController implements ReactiveController {
 
   hostDisconnected(): void {
     this.#connected = false;
+    this.#seeded = false;
+    this.#reconciled = false;
+    this.#dirty = true;
+    this.#sawForwardingSlot = false;
+    this.#lastChildCount = -1;
+    this.#lastFirstChild = null;
+    this.#lastLastChild = null;
     this.#stopListening();
   }
 
   readonly #onSlotChange = (): void => {
     // Slot assignment can move one node between two names, so reseed every light-DOM group instead
-    // of trusting only event.target.name. The number of direct children on presence-driven
-    // controls is small, and this keeps both sides of a reassignment correct after one event.
+    // of trusting only event.target.name.
+    this.#dirty = true;
     this.#queueRenderedSlotReconciliation();
   };
 
@@ -158,30 +190,59 @@ export class SlotPresenceController implements ReactiveController {
     if (typeof Node === 'undefined' || !('childNodes' in this.host)) return;
     if (this.#childless()) {
       for (const name of [...this.#presence.keys()]) this.#setPresence(name, 0, requestUpdate);
+      this.#seeded = true;
+      if (expandForwardingSlots) this.#reconciled = true;
+      this.#dirty = false;
+      this.#sawForwardingSlot = false;
+      this.#lastChildCount = 0;
+      this.#lastFirstChild = null;
+      this.#lastLastChild = null;
       return;
     }
 
-    const groups = new Map<string, Node[]>();
-    for (const node of Array.from(this.host.childNodes)) {
-      const name =
-        node.nodeType === Node.ELEMENT_NODE ? ((node as Element).getAttribute('slot') ?? '') : '';
-      let nodes = groups.get(name);
-      if (!nodes) {
-        nodes = [];
-        groups.set(name, nodes);
+    const kinds = new Map<string, SlotContentKind>();
+    let sawForwardingSlot = false;
+    let childCount = 0;
+    for (let node = this.host.firstChild; node; node = node.nextSibling) {
+      childCount += 1;
+      const nodeType = node.nodeType;
+      if (nodeType !== 1 && nodeType !== 3) continue;
+      const name = nodeType === 1 ? ((node as Element).getAttribute('slot') ?? '') : '';
+      const current = kinds.get(name) ?? 0;
+      if (current === 1) {
+        if (!sawForwardingSlot && nodeType === 1 && isSlotElement(node)) sawForwardingSlot = true;
+        continue;
       }
-      if (expandForwardingSlots && isSlotElement(node)) {
-        nodes.push(...assignedConsumerNodes(node));
-      } else {
-        nodes.push(node);
+      if (nodeType === 1 && isSlotElement(node)) {
+        sawForwardingSlot = true;
+        if (expandForwardingSlots) {
+          const kind = slotContentKindOf(assignedConsumerNodes(node));
+          if (kind === 1 || (kind === 2 && current === 0)) kinds.set(name, kind);
+          continue;
+        }
+      }
+      const text = node.textContent;
+      if (text && text.trim().length > 0) {
+        kinds.set(name, 1);
+      } else if (nodeType === 1 && current === 0) {
+        kinds.set(name, 2);
       }
     }
 
     // Retain old names in the pass so removing the final node from a slot flips it back to false.
-    const names = new Set([...this.#presence.keys(), ...groups.keys()]);
-    for (const name of names) {
-      this.#setPresence(name, slotContentKindOf(groups.get(name) ?? []), requestUpdate);
+    for (const name of [...this.#presence.keys()]) {
+      if (!kinds.has(name)) this.#setPresence(name, 0, requestUpdate);
     }
+    for (const [name, kind] of kinds) {
+      this.#setPresence(name, kind, requestUpdate);
+    }
+    this.#seeded = true;
+    if (expandForwardingSlots) this.#reconciled = true;
+    this.#dirty = false;
+    this.#sawForwardingSlot = sawForwardingSlot;
+    this.#lastChildCount = childCount;
+    this.#lastFirstChild = this.host.firstChild;
+    this.#lastLastChild = this.host.lastChild;
   }
 
   #seedAvailablePresence(requestUpdate: boolean): void {

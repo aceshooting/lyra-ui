@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Tindakan diluluskan.',
   confirmDeniedAnnounce: 'Tindakan ditolak.',
   deny: 'Tolak',
-  edit: 'Sunting',
   approve: 'Luluskan',
   invalidJson: 'JSON tidak sah.',
   fieldMustBeString: 'Mestilah rentetan.',

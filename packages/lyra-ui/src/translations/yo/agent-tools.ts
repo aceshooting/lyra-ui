@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'A fọwọ́sí ìṣe náà.',
   confirmDeniedAnnounce: 'A kọ ìṣe náà.',
   deny: 'Kọ̀',
-  edit: 'Ṣàtúnṣe',
   approve: 'Fọwọ́sí',
   invalidJson: 'JSON tí kò tọ́.',
   fieldMustBeString: 'Ó gbọ́dọ̀ jẹ́ ọ̀rọ̀.',

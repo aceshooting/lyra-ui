@@ -161,6 +161,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Aistrithe chuig {agent}',
   handoffFromToAgent: 'Aistrithe ó {from} chuig {to}',
   thinking: 'Ag smaoineamh…',
+  edit: 'Cuir in eagar',
   fieldRequired: 'Tá an réimse seo riachtanach.',
   unsupportedFieldType: 'Cineál réimse nach dtacaítear leis: "{type}".',
   valueInvalid: 'Tá an luach neamhbhailí.',

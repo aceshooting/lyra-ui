@@ -475,7 +475,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     applyCodeBlockAriaBusy(this, !this.highlightLimited && this.showsSkeleton());
     this.syncHighlightStates(changed);
     this.patchLineState();
-    this.interactions.syncLineButtons(this.focusedLine, this.plainDomChanged);
+    this.interactions.syncLineButtons(this.focusedLine, this.plainDomChanged, this.activatableLines && this.lineNumbers);
     this.plainDomChanged = false;
     if (this.restoreFocusedLineAfterUpdate) {
       restoreCodeBlockLineFocus(this, this.focusedLine);
@@ -565,37 +565,51 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   private patchLineState(): void {
     const code = this.renderRoot.querySelector('code');
-    if (code !== this.paintedCode || this.plainDomChanged) {
+    const sourceReplaced = code !== this.paintedCode || this.plainDomChanged;
+    if (sourceReplaced) {
       this.paintedCode = code;
       this.paintedLines.clear();
-      for (const line of code?.querySelectorAll<HTMLElement>('.line[data-line]') ?? []) {
+      if (code) {
         // A cached plain template can remount attributes from an earlier highlight selection.
-        line.removeAttribute('data-highlighted');
-        line.removeAttribute('data-active');
-        // Test DOMs such as Happy DOM have no `Element.part`; parts only matter where CSS renders.
-        line.part?.remove('line-highlight');
-        this.paintedLines.set(Number(line.dataset['line']), line);
+        for (const line of code.querySelectorAll<HTMLElement>('.line[data-highlighted], .line[data-active], .line[part~="line-highlight"]')) {
+          line.removeAttribute('data-highlighted');
+          line.removeAttribute('data-active');
+          // Test DOMs such as Happy DOM have no `Element.part`; parts only matter where CSS renders.
+          line.part?.remove('line-highlight');
+          this.paintedLines.set(Number(line.dataset['line']), line);
+        }
       }
     }
     const highlighted = this.lineHighlightSet();
     const active = this.activeHighlightLineSet();
     const changed = new Set([...this.previousHighlighted, ...highlighted, ...this.previousActive, ...active]);
-    for (const number of changed) {
-      const line = this.paintedLines.get(number);
-      if (!line) continue;
-      line.toggleAttribute('data-highlighted', highlighted.has(number));
-      line.toggleAttribute('data-active', active.has(number));
-      line.part?.toggle('line-highlight', highlighted.has(number));
-      const gutter = line.querySelector('button.line-gutter');
-      if (highlighted.has(number)) {
-        const description = active.has(number) ? this.localize('codeBlockActiveLine') : this.localize('codeBlockHighlightedLine');
-        line.setAttribute('role', 'mark');
-        line.setAttribute('aria-roledescription', description);
-        gutter?.setAttribute('aria-description', description);
-      } else {
-        line.removeAttribute('role');
-        line.removeAttribute('aria-roledescription');
-        gutter?.removeAttribute('aria-description');
+    if (code && changed.size > 0) {
+      if (this.paintedLines.size === 0 && changed.size > 200) {
+        for (const line of code.querySelectorAll<HTMLElement>('.line[data-line]')) {
+          this.paintedLines.set(Number(line.dataset['line']), line);
+        }
+      }
+      for (const number of changed) {
+        let line = this.paintedLines.get(number);
+        if (!line) {
+          line = code.querySelector<HTMLElement>(`.line[data-line="${number}"]`) ?? undefined;
+          if (line) this.paintedLines.set(number, line);
+        }
+        if (!line) continue;
+        line.toggleAttribute('data-highlighted', highlighted.has(number));
+        line.toggleAttribute('data-active', active.has(number));
+        line.part?.toggle('line-highlight', highlighted.has(number));
+        const gutter = line.querySelector('button.line-gutter');
+        if (highlighted.has(number)) {
+          const description = active.has(number) ? this.localize('codeBlockActiveLine') : this.localize('codeBlockHighlightedLine');
+          line.setAttribute('role', 'mark');
+          line.setAttribute('aria-roledescription', description);
+          gutter?.setAttribute('aria-description', description);
+        } else {
+          line.removeAttribute('role');
+          line.removeAttribute('aria-roledescription');
+          gutter?.removeAttribute('aria-description');
+        }
       }
     }
     this.previousHighlighted = highlighted;

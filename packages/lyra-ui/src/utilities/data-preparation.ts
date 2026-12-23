@@ -140,8 +140,93 @@ function abortable<T>(value: LyraSourceValue<T>, signal: AbortSignal): Promise<T
     if (signal.aborted) aborted();
   });
 }
+const SLICE_BUDGET_MS = 10;
+
+interface SchedulerLike {
+  readonly yield?: () => Promise<void>;
+}
+
+interface UnrefablePort extends MessagePort {
+  unref?: () => void;
+}
+
+let sharedYieldChannel: MessageChannel | undefined;
+const yieldWaiters: Array<(() => void) | null> = [];
+let yieldWaiterHead = 0;
+
+function now(): number {
+  return performance.now();
+}
+
+function getYieldChannel(): MessageChannel | undefined {
+  if (typeof MessageChannel !== 'function') return undefined;
+  if (sharedYieldChannel) return sharedYieldChannel;
+  const channel = new MessageChannel();
+  (channel.port1 as UnrefablePort).unref?.();
+  (channel.port2 as UnrefablePort).unref?.();
+  channel.port1.onmessage = () => {
+    const callback = yieldWaiters[yieldWaiterHead];
+    yieldWaiters[yieldWaiterHead] = null;
+    yieldWaiterHead += 1;
+    if (yieldWaiterHead === yieldWaiters.length) {
+      yieldWaiters.length = 0;
+      yieldWaiterHead = 0;
+    }
+    callback?.();
+  };
+  sharedYieldChannel = channel;
+  return channel;
+}
+
 function yieldChunk(signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.reject(signal.reason);
+  const scheduler = (globalThis as { readonly scheduler?: SchedulerLike }).scheduler;
+  if (scheduler && typeof scheduler.yield === 'function') {
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const onAbort = (): void => {
+        if (settled) return;
+        settled = true;
+        reject(signal.reason);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      void scheduler.yield!().then(() => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) reject(signal.reason);
+        else resolve();
+      }, () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) reject(signal.reason);
+        else resolve();
+      });
+    });
+  }
+  const channel = getYieldChannel();
+  if (channel) {
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const slot = yieldWaiters.length;
+      const onAbort = (): void => {
+        if (settled) return;
+        settled = true;
+        yieldWaiters[slot] = null;
+        reject(signal.reason);
+      };
+      yieldWaiters.push(() => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) reject(signal.reason);
+        else resolve();
+      });
+      signal.addEventListener('abort', onAbort, { once: true });
+      channel.port2.postMessage(undefined);
+    });
+  }
   return new Promise<void>((resolve, reject) => {
     const onAbort = (): void => {
       clearTimeout(timer);
@@ -162,26 +247,44 @@ function yieldChunk(signal: AbortSignal): Promise<void> {
 }
 async function read<T>(source: Snapshot<T>, start: number, count: number, signal: AbortSignal): Promise<readonly T[]> {
   current(source, signal);
-  const values = await abortable(source.read.call(source.input, start, count, { signal }), signal);
+  const raw = source.read.call(source.input, start, count, { signal });
+  if (Array.isArray(raw)) {
+    current(source, signal);
+    if (raw.length !== count) throw new TypeError('Invalid source range response');
+    return raw;
+  }
+  const values = await abortable(raw, signal);
   current(source, signal);
   if (!Array.isArray(values) || values.length !== count) throw new TypeError('Invalid source range response');
   return values;
 }
 async function scan<T>(source: Snapshot<T>, state: Preparation, visit: (value: T, index: number, present: boolean) => void): Promise<void> {
   current(source, state.signal);
+  let sliceStart = now();
   for (let start = 0; start < source.count;) {
     const size = Math.min(state.batchSize, source.count - start);
     // Keep only this bounded source range, including holes as invalid positions.
     const values = await read(source, start, size, state.signal);
-    for (let offset = 0; offset < size; offset++) {
-      state.signal.throwIfAborted();
-      const present = Object.hasOwn(values, offset);
-      visit(present ? values[offset]! : undefined as T, start + offset, present);
+    const plainProto = Object.getPrototypeOf(values) === Array.prototype;
+    if (plainProto) {
+      for (let offset = 0; offset < size; offset++) {
+        if ((offset & 4095) === 0) state.signal.throwIfAborted();
+        const value = values[offset];
+        if (value !== undefined) visit(value, start + offset, true);
+        else visit(undefined as T, start + offset, Object.hasOwn(values, offset));
+      }
+    } else {
+      for (let offset = 0; offset < size; offset++) {
+        if ((offset & 4095) === 0) state.signal.throwIfAborted();
+        const present = Object.hasOwn(values, offset);
+        visit(present ? values[offset]! : undefined as T, start + offset, present);
+      }
     }
     start += size;
     current(source, state.signal);
-    if (start < source.count) {
+    if (start < source.count && now() - sliceStart >= SLICE_BUDGET_MS) {
       await yieldChunk(state.signal);
+      sliceStart = now();
       current(source, state.signal);
     }
   }
@@ -509,21 +612,37 @@ export async function prepareLyraHistogram(
   if (explicit) edges = checkedEdges((options as { readonly edges: readonly number[] }).edges);
   else {
     const bins = budget((options as { readonly binCount?: number | undefined }).binCount, 10, 1, 1000);
-    await scan(source, state, value => { if (finite(value)) { min = Math.min(min, value); max = Math.max(max, value); } });
+    await scan(source, state, value => {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        if (value < min) min = value;
+        if (value > max) max = value;
+      }
+    });
     edges = automaticEdges(min, max, bins);
   }
-  const binCounts = new Array<number>(Math.max(0, edges.length - 1)).fill(0);
+  const edgeCount = edges.length;
+  const binCounts = new Array<number>(Math.max(0, edgeCount - 1)).fill(0);
+  const firstEdge = edges[0]!;
+  const lastEdge = edges[edgeCount - 1]!;
+  const lastBin = binCounts.length - 1;
   let belowCount = 0, aboveCount = 0;
   await scan(source, state, value => {
-    if (!finite(value)) return;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return;
     valid++;
-    if (explicit) { min = Math.min(min, value); max = Math.max(max, value); }
-    if (!edges.length) throw new Error('Source snapshot values changed between passes');
-    if (value < edges[0]!) { belowCount++; return; }
-    if (value > edges[edges.length - 1]!) { aboveCount++; return; }
-    let low = 0, high = edges.length - 1;
-    while (low + 1 < high) { const middle = Math.floor((low + high) / 2); if (value < edges[middle]!) high = middle; else low = middle; }
-    const position = Math.min(low, binCounts.length - 1);
+    if (explicit) {
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+    if (!edgeCount) throw new Error('Source snapshot values changed between passes');
+    if (value < firstEdge) { belowCount++; return; }
+    if (value > lastEdge) { aboveCount++; return; }
+    let low = 0, high = edgeCount - 1;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if (value < edges[middle]!) high = middle;
+      else low = middle;
+    }
+    const position = low < lastBin ? low : lastBin;
     binCounts[position] = binCounts[position]! + 1;
   });
   current(source, state.signal);

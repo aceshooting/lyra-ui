@@ -31,6 +31,7 @@ assert.deepEqual(manifest.sideEffects, ['./dist/**/*.worker.js']);
 assert.deepEqual(manifest.files, [
   'dist/core',
   'dist/graph',
+  'dist/graph-gl2',
   'dist/graph-layout',
   'dist/map',
   'dist/model',
@@ -45,6 +46,7 @@ assert.deepEqual(manifest.files, [
 assert.deepEqual(manifest.exports, {
   './core': { types: './dist/core/index.d.ts', default: './dist/core/index.js' },
   './graph': { types: './dist/graph/index.d.ts', default: './dist/graph/index.js' },
+  './graph-gl2': { types: './dist/graph-gl2/index.d.ts', default: './dist/graph-gl2/index.js' },
   './points': { types: './dist/points/index.d.ts', default: './dist/points/index.js' },
   './panorama': { types: './dist/panorama/index.d.ts', default: './dist/panorama/index.js' },
   './model': { types: './dist/model/index.d.ts', default: './dist/model/index.js' },
@@ -130,6 +132,10 @@ if (existsSync(path.join(packageRoot, 'dist'))) {
           && path.dirname(path.resolve(path.dirname(file), specifier)) === path.dirname(file);
         assert(siblingHelper || signalAdapter || nodeSignalBrand,
           `Graph layout must not import renderer dependencies: ${specifier} in ${file}`);
+      }
+      if (relativeFile.startsWith('dist/graph-gl2/')) {
+        assert(specifier !== 'three' && !specifier.startsWith('three/'),
+          `Raw WebGL2 graph engine must not import three: ${specifier} in ${file}`);
       }
       assert(specifier.startsWith('./') || specifier.startsWith('../') || specifier === 'three' || specifier.startsWith('three/') || signalAdapter || nodeSignalBrand,
         `Unexpected import ${specifier} in ${file}`);

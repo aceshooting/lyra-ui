@@ -50,6 +50,7 @@ import { DEFAULT_WIDGET_TYPE_REGISTRY } from '../../../internal/widget-default-r
 import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-registry.js';
 import type { LyraWidgetDocument, LyraWidgetNode } from '../../../internal/widget-document.js';
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraWidgetRendererEventMap } from '../widget-renderer/widget-renderer.class.js';
 import { isNonBlankIdentity, isRecord } from '../../retrieval/retrieval-identity.js';
 import { styles } from './message-parts.styles.js';
@@ -418,21 +419,23 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   /** Settles after every renderer registration in flight and the render it requested. */
   protected override getUpdateComplete(): Promise<boolean> {
     const base = super.getUpdateComplete();
-    if (!this.isUpdatePending && this.rendererLoads.size === 0) return base;
+    if (!this.isUpdatePending && this.rendererLoads.size === 0) {
+      return awaitLazyChildren(this, base);
+    }
     const cached = wrappedUpdateCompletes.get(base);
     if (cached) return cached;
     // The async body reads its own promise only after its first await, once the holder is filled.
     const self: { promise?: Promise<boolean> } = {};
     const wrapped: Promise<boolean> = (async () => {
       try {
-        let complete = await base;
+        let complete = await awaitLazyChildren(this, base);
         const settled = new Set<Promise<void>>();
         for (;;) {
           const pending = [...this.rendererLoads.values()].filter((load) => !settled.has(load));
           if (pending.length === 0) return complete;
           await Promise.all(pending);
           for (const load of pending) settled.add(load);
-          complete = await super.getUpdateComplete();
+          complete = await awaitLazyChildren(this, super.getUpdateComplete());
         }
       } finally {
         if (wrappedUpdateCompletes.get(base) === self.promise) {
@@ -588,6 +591,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
+    if (this.contentMode === 'markdown') ensureLazyChildren(this, 'message-parts');
     this.announcements.transition('render-window', this.windowNotice ? 'window' : 'none', this.windowNotice, 'polite', true);
     this.suppressNextErrorAnnouncement = false;
   }

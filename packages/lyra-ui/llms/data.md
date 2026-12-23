@@ -49,3 +49,4 @@
 - [lr-kanban.md](./data/lr-kanban.md) — `lr-kanban`
 - [lr-scheduler.md](./data/lr-scheduler.md) — `lr-scheduler`
 - [lr-gantt.md](./data/lr-gantt.md) — `lr-gantt`
+- [lr-log-viewer.md](./data/lr-log-viewer.md) — `lr-log-viewer`

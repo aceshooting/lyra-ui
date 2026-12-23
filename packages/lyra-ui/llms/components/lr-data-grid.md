@@ -237,8 +237,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 - `startEditing(rowKey, columnId): boolean`, `stopEditing({ cancel? }): boolean` (returns `false`
   and keeps the editor open when the draft is invalid), `undo(): boolean`, `redo(): boolean`,
   `clearEditHistory()`, `pasteText(text): number` (TSV at the range or active cell; returns committed
-  cells) and `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
-  `lr-copy-error`; returns the copied cell count).
+  cells), `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
+  `lr-copy-error`; returns the copied cell count), and `updateCells(patches: readonly DataGridCellPatch[]): number`
+  (applies pointed in-place updates to rendered text cells in O(k) time without re-running full row projection, where each entry is
+  `DataGridCellPatch { readonly rowKey: DataGridKey; readonly columnId: string; readonly value: unknown }`).
 - Keys on an editable cell: Enter or F2 (or double-click) opens the editor — Enter then no longer
   emits `lr-cell-click` — and a typed character (not Space) opens a text/number editor seeded with
   it. In the editor, Enter commits and moves down, Shift+Enter commits and moves up, Tab/Shift+Tab

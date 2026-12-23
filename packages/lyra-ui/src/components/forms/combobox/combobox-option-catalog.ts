@@ -8,7 +8,11 @@ import {
 import { MAX_SOURCE_ROWS } from './combobox-source-rows.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
-import { isCatalogOptionAvailable } from '../../../internal/list-navigation.js';
+import {
+  isCatalogOptionAvailable,
+  isCatalogOptionAvailableWithinOwner,
+  isCatalogOwnerInertOrHidden,
+} from '../../../internal/list-navigation.js';
 import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
 import {
   OccurrenceQueue,
@@ -279,9 +283,13 @@ export class ComboboxOptionCatalog {
   #localRowsByValue(values: ReadonlySet<string>, options: readonly LyraOption[]): Map<string, ComboboxSourceRow> {
     const rows = new Map<string, ComboboxSourceRow>();
     if (values.size === 0) return rows;
+    let ownerUnavailable: boolean | undefined;
     for (const option of options) {
       const value = option.value;
-      if (values.has(value) && !rows.has(value)) rows.set(value, this.#rowForOption(option, false));
+      if (values.has(value) && !rows.has(value)) {
+        ownerUnavailable ??= isCatalogOwnerInertOrHidden(this.host);
+        rows.set(value, this.#rowForOption(option, false, ownerUnavailable));
+      }
     }
     return rows;
   }
@@ -697,8 +705,11 @@ export class ComboboxOptionCatalog {
     );
   }
 
-  #rowForOption(option: LyraOption, withAdornments = true): ComboboxSourceRow {
+  #rowForOption(option: LyraOption, withAdornments = true, ownerUnavailable?: boolean): ComboboxSourceRow {
     const adornments = withAdornments ? this.adornments.get(option) : {};
+    const disabled = ownerUnavailable === undefined
+      ? !isCatalogOptionAvailable(option, this.host)
+      : ownerUnavailable || !isCatalogOptionAvailableWithinOwner(option, this.host);
     const row: ComboboxSourceRow = {
       value: option.value,
       label: option.label || option.value,
@@ -706,7 +717,7 @@ export class ComboboxOptionCatalog {
       dotColor: option.dotColor || undefined,
       title: option.title || undefined,
       group: option.group || undefined,
-      disabled: !isCatalogOptionAvailable(option, this.host),
+      disabled,
       // Keep opaque option data by reference, as with async rows.
       data: option.data,
       ...(adornments.start === undefined ? {} : { start: adornments.start }),
@@ -801,7 +812,8 @@ export class ComboboxOptionCatalog {
       overflow += Math.max(0, this.host.sourceTotal - this.bindings.rows().length);
     } else {
       const capped = this.#capRows(this.filtered, active);
-      rows = capped.rows.map((option) => this.#rowForOption(option));
+      const ownerUnavailable = capped.rows.length > 0 && isCatalogOwnerInertOrHidden(this.host);
+      rows = capped.rows.map((option) => this.#rowForOption(option, true, ownerUnavailable));
       overflow = capped.overflow;
     }
     const create = this.#createRow;

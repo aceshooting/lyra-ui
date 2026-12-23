@@ -1,5 +1,7 @@
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from '@open-wc/testing';
+import { property } from 'lit/decorators.js';
+import { LyraElement } from './lyra-element.js';
 import { observeInheritedContext, recordInheritedDirectionRead } from './inherited-context-observer.js';
 import { tag } from './prefix.js';
 import '../components/lr-heatmap.js';
@@ -907,3 +909,82 @@ it("rolls back multi-root observation transactionally when an owner observer fai
 });
 
 customElements.define(tag("demo-after-update"), DemoAfterUpdate);
+
+class DemoReactiveContext extends LyraElement {
+  @property({ type: Number }) count = 0;
+
+  override render() {
+    return html`<span>${this.effectiveDirection}|${this.effectiveMessageLocale}|${this.count}</span>`;
+  }
+}
+
+customElements.define(tag('demo-reactive-context'), DemoReactiveContext);
+
+it('retains cached locale and direction across unrelated reactive property updates', async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div lang="x-memo" dir="ltr"><lr-demo-reactive-context></lr-demo-reactive-context></div>`
+  );
+  const el = wrapper.querySelector(tag('demo-reactive-context')) as DemoReactiveContext;
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal('ltr|x-memo|0');
+
+  const getComputedStyleDescriptor = Object.getOwnPropertyDescriptor(window, 'getComputedStyle');
+  const nativeGetComputedStyle = window.getComputedStyle.bind(window);
+  let computedStyleReads = 0;
+  Object.defineProperty(window, 'getComputedStyle', {
+    configurable: true,
+    value(target: Element, pseudo?: string | null) {
+      if (target === el) computedStyleReads += 1;
+      return nativeGetComputedStyle(target, pseudo);
+    },
+  });
+
+  let ancestorAttributeReads = 0;
+  const originalGetAttribute = wrapper.getAttribute.bind(wrapper);
+  wrapper.getAttribute = (name: string) => {
+    if (name === 'lang' || name === 'locale') ancestorAttributeReads += 1;
+    return originalGetAttribute(name);
+  };
+
+  try {
+    for (let next = 1; next <= 10; next += 1) {
+      el.count = next;
+      await el.updateComplete;
+    }
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('ltr|x-memo|10');
+    expect(
+      computedStyleReads,
+      'unrelated reactive updates must not wipe cached direction or force getComputedStyle()'
+    ).to.equal(0);
+    expect(
+      ancestorAttributeReads,
+      'unrelated reactive updates must not wipe cached locale or re-walk ancestors'
+    ).to.equal(0);
+
+    el.locale = 'tr';
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('ltr|tr|10');
+
+    el.locale = '';
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('ltr|x-memo|10');
+
+    wrapper.setAttribute('dir', 'rtl');
+    wrapper.setAttribute('lang', 'lt');
+    await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal('rtl|lt|10');
+
+    computedStyleReads = 0;
+    ancestorAttributeReads = 0;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(computedStyleReads, 'explicit requestUpdate() still re-reads direction').to.be.greaterThan(0);
+    expect(ancestorAttributeReads, 'explicit requestUpdate() still re-walks locale').to.be.greaterThan(0);
+  } finally {
+    wrapper.getAttribute = originalGetAttribute;
+    if (getComputedStyleDescriptor) {
+      Object.defineProperty(window, 'getComputedStyle', getComputedStyleDescriptor);
+    }
+  }
+});

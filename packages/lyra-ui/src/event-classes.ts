@@ -920,6 +920,50 @@ export class LyraColumnVisibilityChangeEvent extends LyraEvent<LyraEventDetailOf
 }
 
 /**
+ * Class of every `lr-comment-delete` event; `event instanceof LyraCommentDeleteEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentDeleteEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-delete']>> {
+  static override get eventName(): 'lr-comment-delete' { return 'lr-comment-delete'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-delete']>, options?: LyraEventOptions) {
+    super('lr-comment-delete', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-comment-edit` event; `event instanceof LyraCommentEditEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraCommentEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-edit']>> {
+  static override get eventName(): 'lr-comment-edit' { return 'lr-comment-edit'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-edit']>, options?: LyraEventOptions) {
+    super('lr-comment-edit', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-comment-react` event; `event instanceof LyraCommentReactEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentReactEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-react']>> {
+  static override get eventName(): 'lr-comment-react' { return 'lr-comment-react'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-react']>, options?: LyraEventOptions) {
+    super('lr-comment-react', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-comment-submit` event; `event instanceof LyraCommentSubmitEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentSubmitEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-submit']>> {
+  static override get eventName(): 'lr-comment-submit' { return 'lr-comment-submit'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-submit']>, options?: LyraEventOptions) {
+    super('lr-comment-submit', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-community-activate` event; `event instanceof LyraCommunityActivateEvent` is
  * true for the events components dispatch and narrows `detail`.
  */
@@ -2316,6 +2360,39 @@ export class LyraLocationChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlo
   static override get eventName(): 'lr-location-change' { return 'lr-location-change'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-location-change']>, options?: LyraEventOptions) {
     super('lr-location-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-log-copy` event; `event instanceof LyraLogCopyEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraLogCopyEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-log-copy']>> {
+  static override get eventName(): 'lr-log-copy' { return 'lr-log-copy'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-log-copy']>, options?: LyraEventOptions) {
+    super('lr-log-copy', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-log-export` event; `event instanceof LyraLogExportEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraLogExportEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-log-export']>> {
+  static override get eventName(): 'lr-log-export' { return 'lr-log-export'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-log-export']>, options?: LyraEventOptions) {
+    super('lr-log-export', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-log-select` event; `event instanceof LyraLogSelectEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraLogSelectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-log-select']>> {
+  static override get eventName(): 'lr-log-select' { return 'lr-log-select'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-log-select']>, options?: LyraEventOptions) {
+    super('lr-log-select', detail, options);
   }
 }
 
@@ -5305,6 +5382,17 @@ export class LyraThreadRenameEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
   static override get eventName(): 'lr-thread-rename' { return 'lr-thread-rename'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-thread-rename']>, options?: LyraEventOptions) {
     super('lr-thread-rename', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-thread-resolve` event; `event instanceof LyraThreadResolveEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraThreadResolveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-thread-resolve']>> {
+  static override get eventName(): 'lr-thread-resolve' { return 'lr-thread-resolve'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-thread-resolve']>, options?: LyraEventOptions) {
+    super('lr-thread-resolve', detail, options);
   }
 }
 

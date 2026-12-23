@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent}కు బదిలీ చేశారు',
   handoffFromToAgent: '{from} నుంచి {to}కు బదిలీ చేశారు',
   thinking: 'ఆలోచిస్తోంది…',
+  edit: 'సవరించండి',
   fieldRequired: 'ఈ ఫీల్డ్ తప్పనిసరిగా నింపాలి.',
   unsupportedFieldType: '"{type}" ఫీల్డ్ రకానికి మద్దతు లేదు.',
   valueInvalid: 'ఈ విలువ చెల్లదు.',

@@ -167,6 +167,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'تم التحويل إلى {agent}',
   handoffFromToAgent: 'تم التحويل من {from} إلى {to}',
   thinking: 'جارٍ التفكير…',
+  edit: 'تعديل',
   fieldRequired: 'هذا الحقل مطلوب.',
   unsupportedFieldType: 'نوع الحقل "{type}" غير مدعوم.',
   valueInvalid: 'القيمة غير صالحة.',

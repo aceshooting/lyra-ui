@@ -1,8 +1,36 @@
 import { resolveIntlLocale } from './intl-cache.js';
 
+const COMBINING_MARKS = /\p{M}/gu;
+
+let lastRawLocale: string | undefined;
+let lastAsciiLowerSafe = true;
+
+function syncSearchLocale(locale: string): void {
+  const resolved = resolveIntlLocale(locale);
+  const primary = resolved.slice(0, 2).toLowerCase();
+  const third = resolved.charCodeAt(2);
+  // Only Turkish (tr) and Azerbaijani (az) map ASCII 'I' to dotless 'ı' in Unicode SpecialCasing.
+  const turkic = (primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45);
+  lastRawLocale = locale;
+  lastAsciiLowerSafe = !turkic;
+}
+
+function isAscii(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) > 0x7f) return false;
+  }
+  return true;
+}
+
 /** Locale-aware, accent-insensitive search text. */
 export function foldSearchText(text: string, locale: string): string {
-  return text.toLocaleLowerCase(resolveIntlLocale(locale)).normalize('NFKD').replace(/\p{M}/gu, '');
+  if (text.length === 0) return '';
+  if (locale !== lastRawLocale) syncSearchLocale(locale);
+  const ascii = isAscii(text);
+  if (ascii && lastAsciiLowerSafe) return text.toLowerCase();
+  const intlLocale = resolveIntlLocale(locale);
+  if (ascii) return text.toLocaleLowerCase(intlLocale);
+  return text.toLocaleLowerCase(intlLocale).normalize('NFKD').replace(COMBINING_MARKS, '');
 }
 
 /** Prepare the query once before scanning a folded corpus. */

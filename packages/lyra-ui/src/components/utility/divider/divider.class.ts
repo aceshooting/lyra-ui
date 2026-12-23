@@ -1,13 +1,31 @@
 import { literalSetConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
-import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import type { DividerLabelRuntime } from './divider-label-runtime.js';
 import { styles } from './divider.styles.js';
+
+type DividerLabelModule = typeof import('./divider-label-runtime.js');
+let dividerLabelModule: DividerLabelModule | undefined;
+let dividerLabelLoad: Promise<DividerLabelModule | undefined> | undefined;
+
+function loadDividerLabelModule(): Promise<DividerLabelModule | undefined> {
+  if (dividerLabelModule) return Promise.resolve(dividerLabelModule);
+  dividerLabelLoad ??= import('./divider-label-runtime.js').then(
+    (mod) => {
+      dividerLabelModule = mod;
+      return mod;
+    },
+    () => {
+      dividerLabelLoad = undefined;
+      return undefined;
+    },
+  );
+  return dividerLabelLoad;
+}
 
 export type LyraDividerOrientation = LyraOrientation;
 const orientationValues = literalSetConverter(['horizontal', 'vertical'], 'horizontal');
@@ -66,30 +84,65 @@ export class LyraDivider extends LyraElement {
   @property({ attribute: 'with-label', type: Boolean, reflect: true }) withLabel = false;
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   // A labeled divider names its separator from the label text, so every later edit to that text
-  // (not only its presence) re-renders. Observation runs only while a label is slotted.
-  private readonly labelText = new AccessibleTextController(
-    this, [''], () => this.requestUpdate(), [], false, false, false,
-  );
+  // (not only its presence) re-renders. Loaded lazily only once a label is actually slotted.
+  private labelRuntime?: DividerLabelRuntime;
+  private labelRuntimeLoad?: Promise<void>;
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.labelText.adopted();
+    this.labelRuntime?.adopted();
   }
 
-  protected override willUpdate(_changedProperties: PropertyValues): void {
-    super.willUpdate(_changedProperties);
+  protected override willUpdate(changedProperties: PropertyValues): void {
+    super.willUpdate(changedProperties);
     if (isServer) return;
     this.withLabel = this.slotPresence.hasResolved();
-    this.labelText.setEnabled(this.withLabel);
+    if (this.withLabel) {
+      this.ensureLabelRuntime();
+    } else {
+      this.labelRuntime?.setEnabled(false);
+    }
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    if (dividerLabelModule) return super.getUpdateComplete();
+    return super.getUpdateComplete().then(async (result) => {
+      if (this.labelRuntimeLoad) {
+        await this.labelRuntimeLoad;
+        if (this.isUpdatePending) return super.getUpdateComplete();
+      }
+      return result;
+    });
+  }
+
+  private ensureLabelRuntime(): void {
+    if (this.labelRuntime) {
+      this.labelRuntime.setEnabled(true);
+      return;
+    }
+    if (dividerLabelModule) {
+      this.labelRuntime = dividerLabelModule.createDividerLabelRuntime(this, () => this.requestUpdate());
+      return;
+    }
+    if (this.labelRuntimeLoad) return;
+    this.labelRuntimeLoad = loadDividerLabelModule().then((mod) => {
+      this.labelRuntimeLoad = undefined;
+      if (!mod || !this.isConnected || !this.withLabel || this.labelRuntime) return;
+      this.labelRuntime = mod.createDividerLabelRuntime(this, () => this.requestUpdate());
+      this.requestUpdate();
+    });
   }
 
   /** The visible text of the default-slot content: hidden, `aria-hidden` and other-slot content
    *  never names the separator. */
   private slottedLabel(): string | undefined {
     if (isServer) return undefined;
-    const nodes = Array.from(this.childNodes).filter((node) =>
-      node.nodeType === 3 || (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === ''));
-    const text = composedAccessibilityText(nodes, { skipRootAncestorValidation: true, requireRendered: false });
+    if (this.labelRuntime) return this.labelRuntime.slottedLabel();
+    let text = '';
+    for (const node of Array.from(this.childNodes)) {
+      if (node.nodeType === 3) text += node.textContent ?? '';
+      else if (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '') return undefined;
+    }
     return normalizeLabel(text.replace(/\s+/g, ' '));
   }
 

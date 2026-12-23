@@ -149,6 +149,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Preneto agentu {agent}',
   handoffFromToAgent: 'Preneto sa agenta {from} na agenta {to}',
   thinking: 'Razmišljanje…',
+  edit: 'Izmeni',
   fieldRequired: 'Ovo polje je obavezno.',
   unsupportedFieldType: 'Nepodržan tip polja „{type}“.',
   valueInvalid: 'Vrednost nije ispravna.',

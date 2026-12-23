@@ -20,9 +20,13 @@ export * from './conversation/message-parts/message-parts.class.js';
 export type {} from './lr-button.js';
 export type {} from './lr-details.js';
 export type {} from './lr-icon-button.js';
+export type {} from './lr-markdown.js';
 export type {} from './overlays/overlay/tooltip.class.js';
-import './lr-markdown.js';
 import { defineElement } from '../internal/prefix.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 import { LyraMessageParts } from './conversation/message-parts/message-parts.class.js';
 
+defineLazyChildren('message-parts', {
+  markdown: () => import('./lr-markdown.js'),
+});
 defineElement('message-parts', LyraMessageParts);

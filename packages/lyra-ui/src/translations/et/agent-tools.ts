@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Toiming kinnitatud.',
   confirmDeniedAnnounce: 'Toiming keelatud.',
   deny: 'Keela',
-  edit: 'Muuda',
   approve: 'Kinnita',
   invalidJson: 'Kehtetu JSON.',
   fieldMustBeString: 'Peab olema string.',

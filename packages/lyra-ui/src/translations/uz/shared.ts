@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent}ga topshirildi',
   handoffFromToAgent: '{from}dan {to}ga topshirildi',
   thinking: 'Fikrlanmoqda…',
+  edit: 'Tahrirlash',
   fieldRequired: 'Bu maydonni toʻldirish shart.',
   unsupportedFieldType: '“{type}” maydon turini qoʻllab-quvvatlab boʻlmaydi.',
   valueInvalid: 'Qiymat yaroqsiz.',

@@ -23,6 +23,8 @@ export interface D3SimulationLinkDatum<Node extends D3SimulationNodeDatum> {
 
 export interface D3ForceManyBody<Node extends D3SimulationNodeDatum> {
   strength(value: number | ((node: Node) => number)): this;
+  theta?(value: number): this;
+  distanceMax?(value: number): this;
 }
 
 export interface D3ForceLink<
@@ -52,8 +54,10 @@ export interface D3Simulation<
       | D3ForceCollide<Node>
       | D3ForceCenter,
   ): this;
-  on(type: 'tick', listener: () => void): this;
+  on(type: 'tick', listener: (() => void) | null): this;
   alphaTarget(value: number): this;
+  alphaDecay?(value: number): this;
+  velocityDecay?(value: number): this;
   restart(): this;
   stop(): this;
   alpha(): number;
@@ -73,6 +77,7 @@ export interface D3ZoomTransform {
 
 export interface D3Selection<ElementType extends Element, Datum> {
   call(behavior: unknown): this;
+  on?(type: string, listener: null): this;
   node?(): ElementType | null;
   datum?(): Datum;
 }
@@ -118,6 +123,23 @@ export interface D3Modules {
    *  datum) — used to read the current scale/position before tweening to a new one. */
   zoomTransform(node: Element): D3ZoomTransform;
   select<ElementType extends Element, Datum>(node: ElementType): D3Selection<ElementType, Datum>;
+}
+
+/** Zoom and selection subset used by `layout="preset"` without importing `d3-force` or `d3-drag`. */
+export type D3PresetModules = Pick<
+  D3Modules,
+  'zoom' | 'zoomIdentity' | 'zoomTransform' | 'select'
+>;
+
+export type D3AnyModules = D3Modules | D3PresetModules;
+
+export function hasD3Force(modules: D3AnyModules | undefined): modules is D3Modules {
+  return Boolean(
+    modules &&
+      typeof (modules as Partial<D3Modules>).forceSimulation === 'function' &&
+      typeof (modules as Partial<D3Modules>).forceLink === 'function' &&
+      typeof (modules as Partial<D3Modules>).forceManyBody === 'function',
+  );
 }
 
 function optionalPeerRecord(value: unknown): Record<string, unknown> {
@@ -241,4 +263,54 @@ const d3 = /* @__PURE__ */ createOptionalPeerLoader<D3Modules>({
 /** Loads the d3 peers once for every graph; a failed load resolves `null` and the next call retries. */
 export function loadD3(): Promise<D3Modules | null> {
   return d3.get();
+}
+
+/**
+ * Resolves only `d3-zoom` and `d3-selection` for `layout="preset"`, skipping `d3-force` and
+ * `d3-drag` entirely. Dependency-injectable for unit testing.
+ */
+export async function loadD3PresetModules(
+  importZoom: () => Promise<unknown> = () => import('d3-zoom'),
+  importSelection: () => Promise<unknown> = () => import('d3-selection'),
+): Promise<D3PresetModules | null> {
+  try {
+    const [zoomMod, selectionMod] = await Promise.all([importZoom(), importSelection()]);
+    const zoomApi = optionalPeerRecord(resolveOptionalPeerCapability(zoomMod, isD3ZoomApi));
+    const selectionApi = optionalPeerRecord(
+      resolveOptionalPeerCapability(selectionMod, isD3SelectionApi),
+    );
+    const modules = {
+      zoom: zoomApi['zoom'],
+      zoomIdentity: zoomApi['zoomIdentity'],
+      zoomTransform: zoomApi['zoomTransform'],
+      select: selectionApi['select'],
+    };
+    const identity = modules.zoomIdentity as { translate?: unknown; scale?: unknown } | undefined;
+    if (
+      typeof modules.zoom !== 'function' ||
+      typeof modules.zoomTransform !== 'function' ||
+      typeof modules.select !== 'function' ||
+      typeof identity?.translate !== 'function' ||
+      typeof identity.scale !== 'function'
+    ) {
+      return null;
+    }
+    return modules as unknown as D3PresetModules;
+  } catch {
+    return null;
+  }
+}
+
+const d3Preset = /* @__PURE__ */ createOptionalPeerLoader<D3PresetModules>({
+  load: () => loadD3PresetModules(),
+  isCapability: (candidate): candidate is D3PresetModules => candidate !== null,
+  warningKey: 'lyra-graph-d3-preset-unavailable',
+  warning:
+    '<lr-graph layout="preset"> needs the optional peers d3-zoom and d3-selection ' +
+    '(pnpm add d3-zoom d3-selection).',
+});
+
+/** Loads only `d3-zoom` and `d3-selection` once for `layout="preset"`, skipping `d3-force`. */
+export function loadD3Preset(): Promise<D3PresetModules | null> {
+  return d3Preset.get();
 }

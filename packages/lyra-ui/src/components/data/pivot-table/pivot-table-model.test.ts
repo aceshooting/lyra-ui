@@ -4,6 +4,7 @@ import {
   buildPivotGrid,
   buildPivotModel,
   pivotMatrix,
+  sortPivotModel,
   type LyraPivotField,
   type LyraPivotMeasure,
   type PivotInput,
@@ -282,4 +283,36 @@ it('counts distinct instants separately from numeric epoch values and groups off
     data: [{ date: '2024-12-31T23:15:00-02:00' }, { date: a }, { date: false }, { date: ' ' }] });
   expect(m.rowRoot.children.map(node => [node.blank ? null : (node.value as Date).toISOString(), node.records]))
     .to.deep.equal([['2025-01-01T00:00:00.000Z', 2], [null, 2]]);
+});
+
+it('re-sorts an aggregated model via sortPivotModel without re-running field accessors or re-aggregating', () => {
+  let reads = 0;
+  const countedFields: LyraPivotField[] = [
+    { id: 'region', accessor: (row: { region: string }) => { reads += 1; return row.region; } },
+    { id: 'city' },
+    { id: 'year', type: 'number' },
+    { id: 'revenue', type: 'number' },
+  ];
+  const base = buildPivotModel({
+    data: sales,
+    fields: countedFields,
+    rows: ['region', 'city'],
+    columns: ['year'],
+    measures: [sum],
+    sort: null,
+    locale: 'en',
+  });
+  expect(reads).to.equal(sales.length);
+  const baseGrid = buildPivotGrid(base, new Set(), caps);
+  const desc = sortPivotModel(base, { measure: 'rev', direction: 'desc' }, 'en');
+  expect(reads, 'sortPivotModel never re-reads raw records').to.equal(sales.length);
+  expect(labels(desc.rowRoot.children)).to.deep.equal(['South', 'North']);
+  expect(desc.rowRoot.children[0]!.parent).to.equal(desc.rowRoot);
+  const descGrid = buildPivotGrid(desc, new Set(), caps);
+  expect(descGrid.value(desc.rowRoot.children[0]!, descGrid.columns.at(-1)!, 0)).to.equal(40);
+  expect(descGrid.value(desc.rowRoot.children[1]!, descGrid.columns.at(-1)!, 0)).to.equal(35);
+  // Base model stays untouched when cleared back to null sort.
+  const cleared = sortPivotModel(base, null, 'en');
+  expect(cleared).to.equal(base);
+  expect(labels(baseGrid.rows)).to.deep.equal(['North', 'Bergen', 'Oslo', 'South', 'Rome']);
 });

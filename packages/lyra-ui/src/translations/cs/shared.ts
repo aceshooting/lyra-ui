@@ -155,6 +155,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Předáno agentovi {agent}',
   handoffFromToAgent: 'Předáno od agenta {from} agentovi {to}',
   thinking: 'Uvažuji…',
+  edit: 'Upravit',
   fieldRequired: 'Toto pole je povinné.',
   unsupportedFieldType: 'Nepodporovaný typ pole „{type}“.',
   valueInvalid: 'Hodnota je neplatná.',

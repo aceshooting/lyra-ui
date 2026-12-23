@@ -284,6 +284,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     return this.dismissTimer.isStarted;
   }
   private readonly showFrame = new OwnedFrame(this);
+  private showScheduled = false;
   private showGeneration = 0;
   private showCompletionGeneration = 0;
   private showCompletionRunning = false;
@@ -566,6 +567,15 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     if (this.parentElement === owner) this.remove();
   }
 
+  private clearShowTransitionHold(): void {
+    const surface = this.shadowRoot?.querySelector<HTMLElement>(
+      '[part="toast-item"]'
+    );
+    if (!surface) return;
+    surface.style.removeProperty('opacity');
+    surface.style.removeProperty('transform');
+  }
+
   private setSurfaceAvailability(available: boolean): void {
     this.surfaceMounted = available;
     this.interactionReady = available;
@@ -573,24 +583,49 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       '[part="toast-item"]'
     );
     if (!surface) return;
+    if (!available) this.clearShowTransitionHold();
     surface.hidden = !available;
     surface.inert = !available;
   }
 
   private cancelPendingShow(): void {
+    this.showScheduled = false;
     this.showGeneration += 1;
     if (this.showAccepted && !this.afterShowEmitted)
       this.showCompletionGeneration += 1;
     this.showFrame.cancel();
+    this.clearShowTransitionHold();
     this.cancelShowAnimation?.();
     this.cancelShowAnimation = undefined;
   }
 
   private scheduleShow(): void {
-    if (this.showFrame.pending || this.hiding || !this.admitted) return;
+    if (
+      this.showScheduled ||
+      this.showFrame.pending ||
+      this.hiding ||
+      !this.admitted
+    ) {
+      return;
+    }
+    this.showScheduled = true;
     const generation = ++this.showGeneration;
-    this.showFrame.schedule(() => {
-      void this.prepareShow(generation);
+    // Wait for `updateComplete` before arming the entrance animation frame so an async
+    // `getUpdateComplete()` extension cannot let `lr-show` fire before callers awaiting
+    // `updateComplete` can attach their listeners.
+    void this.updateComplete.then(() => {
+      if (
+        generation !== this.showGeneration ||
+        !this.isConnected ||
+        !this.admitted ||
+        this.hiding
+      ) {
+        return;
+      }
+      this.showFrame.schedule(() => {
+        this.showScheduled = false;
+        void this.prepareShow(generation);
+      });
     });
   }
 
@@ -629,7 +664,17 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       // Reactive rendering follows on the next microtask; synchronously release the already-
       // rendered surface after the event so lifecycle listeners observe an atomic commit.
       surface.hidden = false;
-      void surface.offsetWidth;
+      // Hold the initial keyframe via CSSOM until the next animation frame so the browser paints
+      // the unhidden start state and transitions into `[data-visible]` without forcing a
+      // synchronous layout reflow (`offsetWidth`).
+      if (!prefersReducedMotion(this) && this.ownerDocument.defaultView) {
+        surface.style.setProperty('opacity', '0');
+        surface.style.setProperty('transform', 'translateY(var(--lr-size-neg-8px))');
+        this.showFrame.schedule(() => {
+          if (generation !== this.showGeneration || !this.isConnected || this.hiding) return;
+          this.clearShowTransitionHold();
+        });
+      }
     }
     this.setAttribute('data-visible', '');
     this.bindMessageObserverTargets();
@@ -1022,6 +1067,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       return completion;
     }
     this.hiding = true;
+    this.showGeneration += 1;
+    this.showFrame.cancel();
+    this.clearShowTransitionHold();
     this.showAccepted = false;
     this.showCompletionGeneration += 1;
     // Reflect the disabled state on the DOM node synchronously, not just via the reactive binding

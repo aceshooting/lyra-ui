@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Әрекет мақұлданды.',
   confirmDeniedAnnounce: 'Әрекет қабылданбады.',
   deny: 'Қабылдамау',
-  edit: 'Өңдеу',
   approve: 'Мақұлдау',
   invalidJson: 'JSON жарамсыз.',
   fieldMustBeString: 'Мәтін жолы болуы керек.',

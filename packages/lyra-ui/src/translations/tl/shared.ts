@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Inilipat kay {agent}',
   handoffFromToAgent: 'Inilipat mula kay {from} papunta kay {to}',
   thinking: 'Nag-iisip…',
+  edit: 'I-edit',
   fieldRequired: 'Kinakailangan ang field na ito.',
   unsupportedFieldType: 'Hindi suportadong uri ng field na "{type}".',
   valueInvalid: 'Hindi wasto ang value.',

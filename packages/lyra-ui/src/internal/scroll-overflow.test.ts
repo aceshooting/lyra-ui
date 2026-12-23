@@ -132,10 +132,24 @@ describe('ScrollOverflowController', () => {
       await nextFrame();
       expect(layoutReads).to.be.greaterThan(beforeReconnect);
 
-      // Direct measure() and subsequent updates on an already-bound track stay synchronous.
+      // Subsequent host updates also defer and coalesce into a single animation frame instead of
+      // forcing synchronous layout inside Lit's update microtask.
+      const beforeUpdates = layoutReads;
+      host.update();
+      host.update();
+      host.update();
+      expect(layoutReads, 'subsequent hostUpdated() calls must not synchronously read layout').to.equal(beforeUpdates);
+      await nextFrame();
+      expect(layoutReads - beforeUpdates, 'coalesced hostUpdated() burst performs one measurement').to.equal(2);
+
+      // Direct measure() stays synchronous and cancels any pending animation frame.
+      host.update();
       const beforeDirect = layoutReads;
       controller.measure();
       expect(layoutReads).to.be.greaterThan(beforeDirect);
+      const afterDirect = layoutReads;
+      await nextFrame();
+      expect(layoutReads, 'explicit measure() cancelled the pending frame').to.equal(afterDirect);
     } finally {
       host.disconnect();
       delete (track as { scrollWidth?: unknown }).scrollWidth;
@@ -556,6 +570,85 @@ describe('ScrollOverflowController', () => {
     child.style.inlineSize = '400px';
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
+  });
+
+  it('syncs immediately only when a custom resize scheduler sees child-count changes and defers steady-state updates', async () => {
+    const track = (await fixture(html`
+      <div style="inline-size: 100px; overflow-x: auto; white-space: nowrap;"></div>
+    `)) as HTMLElement;
+    let layoutReads = 0;
+    const origScrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!.get!;
+    const origClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!.get!;
+    Object.defineProperties(track, {
+      scrollWidth: { configurable: true, get: () => { layoutReads += 1; return origScrollWidth.call(track); } },
+      clientWidth: { configurable: true, get: () => { layoutReads += 1; return origClientWidth.call(track); } },
+    });
+    const host = makeHost();
+    new ScrollOverflowController(host, () => track, undefined, (measure) => measure());
+    try {
+      // Empty track defers initial measurement.
+      host.update();
+      expect(layoutReads, 'empty track must defer even with a custom resize scheduler').to.equal(0);
+
+      // Populating children measures synchronously so multi-pass reveal sees overflow immediately.
+      const wide = document.createElement('div');
+      wide.style.inlineSize = '400px';
+      wide.style.blockSize = '10px';
+      track.append(wide);
+      host.update();
+      expect(layoutReads, 'child-count transition measures synchronously').to.be.greaterThan(0);
+      expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
+
+      // Subsequent updates with the same child count defer to the next animation frame.
+      const afterPopulated = layoutReads;
+      host.update();
+      host.update();
+      expect(layoutReads, 'steady-state updates must defer to rAF').to.equal(afterPopulated);
+      await nextFrame();
+      expect(layoutReads - afterPopulated).to.equal(2);
+    } finally {
+      host.disconnect();
+      delete (track as { scrollWidth?: unknown }).scrollWidth;
+      delete (track as { clientWidth?: unknown }).clientWidth;
+    }
+  });
+
+  it('measures synchronously when requestAnimationFrame is unavailable and ignores stale scheduled frames', async () => {
+    const track = await makeTrack('400px');
+    const originalRaf = window.requestAnimationFrame;
+    const originalCancelRaf = window.cancelAnimationFrame;
+    let resizeCalls = 0;
+    const host = makeHost();
+    new ScrollOverflowController(host, () => track, () => {
+      resizeCalls += 1;
+    });
+    try {
+      (window as unknown as { requestAnimationFrame?: typeof window.requestAnimationFrame }).requestAnimationFrame = undefined;
+      host.update();
+      expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(true);
+      expect(resizeCalls).to.equal(1);
+
+      // Capture a scheduled rAF callback, disconnect the track before it runs, and verify the
+      // callback exits cleanly without re-measuring or firing onResize.
+      host.disconnect();
+      track.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
+      let captured: FrameRequestCallback | undefined;
+      window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+        captured = cb;
+        return 1;
+      }) as typeof window.requestAnimationFrame;
+      window.cancelAnimationFrame = () => {};
+      host.update();
+      expect(captured).to.be.a('function');
+      track.remove();
+      captured!(performance.now());
+      expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(false);
+      expect(resizeCalls).to.equal(1);
+    } finally {
+      host.disconnect();
+      window.requestAnimationFrame = originalRaf;
+      window.cancelAnimationFrame = originalCancelRaf;
+    }
   });
 });
 

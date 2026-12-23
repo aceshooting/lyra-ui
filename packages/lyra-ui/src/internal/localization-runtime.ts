@@ -1010,12 +1010,19 @@ export function enableLyraLocaleCache(host: Element): void {
   if (!hostContextCaches.has(host)) hostContextCaches.set(host, {});
 }
 
-/** Drops a host's memoized locale/direction so the next read re-resolves. */
-export function invalidateLyraLocaleCache(host: Element): void {
+/** Drops a host's memoized locale and/or direction so the next read re-resolves. */
+export function invalidateLyraLocaleCache(
+  host: Element,
+  locale = true,
+  direction = true
+): void {
   const cache = hostContextCaches.get(host);
-  if (cache) {
+  if (!cache) return;
+  if (locale) {
     cache.attribute = undefined;
     cache.locale = undefined;
+  }
+  if (direction) {
     cache.direction = undefined;
   }
 }

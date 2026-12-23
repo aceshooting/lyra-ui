@@ -321,7 +321,7 @@ for (const [source, retired, canonical] of [
   ['src/components/retrieval/graph/graph.class.ts', 'LyraGraphLink', 'LyraGraphEdge'],
   ['src/components/viewers/document-viewer/registry.ts', 'DocumentFile', 'LyraDocumentFile'],
   ['src/components/viewers/document-viewer/registry.ts', 'DocumentRendererDefinition', 'LyraDocumentRendererDefinition'],
-  ['src/lyra.ts', 'LyraGeojsonViewEventMap', 'LyraGeoJsonViewerEventMap'],
+  ['src/lyra-domain-types.ts', 'LyraGeojsonViewEventMap', 'LyraGeoJsonViewerEventMap'],
 ]) {
   const contract = sourceExportContract(source);
   assert.ok(!contract.types.includes(retired), `${source} must not export ${retired}`);

@@ -140,11 +140,41 @@ export function isRovingTargetAvailable(element: HTMLElement | SVGElement, bound
 function isDisabledTarget(element: Element): boolean {
   if ('disabled' in element && Boolean((element as { disabled?: unknown }).disabled)) return true;
   if (element.hasAttribute('disabled')) return true;
+  // Non-form-associated custom elements (e.g. `<lr-option>`) never match `:disabled` via
+  // `<fieldset disabled>`, so skip selector matching in hot catalog scans.
+  if (
+    element.localName.includes('-') &&
+    !(element.constructor as { formAssociated?: boolean } | null)?.formAssociated
+  ) {
+    return false;
+  }
   try {
     return element.matches(':disabled');
   } catch {
     return false;
   }
+}
+
+/** Whether a catalog `owner` or any composed ancestor excludes every projected option through
+ *  `inert` or `aria-hidden="true"`. Call once before scanning a large option catalog. */
+export function isCatalogOwnerInertOrHidden(owner: Element): boolean {
+  for (let node: Element | null = owner; node; node = composedParentElement(node)) {
+    if (node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) return true;
+  }
+  return false;
+}
+
+/** Option-local half of {@link isCatalogOptionAvailable} for callers that already checked
+ *  {@link isCatalogOwnerInertOrHidden}. */
+export function isCatalogOptionAvailableWithinOwner(option: HTMLElement, owner: Element): boolean {
+  if (isDisabledTarget(option)) return false;
+  if (isAriaTrue(option.getAttribute('aria-disabled'))) return false;
+  for (let node: Element | null = option; node && node !== owner; node = node.parentElement) {
+    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -154,15 +184,6 @@ function isDisabledTarget(element: Element): boolean {
  * on the owner or any composed ancestor still excludes it.
  */
 export function isCatalogOptionAvailable(option: HTMLElement, owner: Element): boolean {
-  if (isDisabledTarget(option)) return false;
-  if (isAriaTrue(option.getAttribute('aria-disabled'))) return false;
-  for (let node: Element | null = option; node && node !== owner; node = node.parentElement) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
-      return false;
-    }
-  }
-  for (let node: Element | null = owner; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) return false;
-  }
-  return true;
+  if (!isCatalogOptionAvailableWithinOwner(option, owner)) return false;
+  return !isCatalogOwnerInertOrHidden(owner);
 }

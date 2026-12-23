@@ -16,6 +16,7 @@ import { chartValueFractionDigits } from '../../../internal/chart-number-format.
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
 import { resolveThresholdVariant } from '../../../internal/thresholds.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 // Through the progress bar's class module, so the gauge's declarations keep its published tag-map entry.
 import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
 import { styles } from './gauge.styles.js';
@@ -100,6 +101,13 @@ function measureBBox(el: SVGTextElement): DOMRect | null {
   } catch {
     return null;
   }
+}
+
+function captionBoxFits(box: DOMRect, round: boolean, available: number): boolean {
+  if (!round) return box.width <= available;
+  const dx = Math.max(Math.abs(box.x - CENTER), Math.abs(box.x + box.width - CENTER));
+  const dy = Math.max(Math.abs(box.y - CENTER), Math.abs(box.y + box.height - CENTER));
+  return Math.hypot(dx, dy) <= ARC_CAPTION_RADIUS;
 }
 
 function polarToCartesian(angleDeg: number): [number, number] {
@@ -285,8 +293,29 @@ export class LyraGauge extends LyraElement {
   #uncertaintyText = '';
   @state() private labelFit?: CaptionFit;
   @state() private valueFit?: CaptionFit;
+  #hasObservedSize = false;
+  readonly #fitFrame = new OwnedFrame(this);
+  #pendingObservedWidth?: number;
   /** Owner-realm observer, so an adopted gauge re-arms in its new document's realm. */
-  readonly #captionObserver = new OwnedResizeObserver(this, () => this.#fitCaptions());
+  readonly #captionObserver = new OwnedResizeObserver(this, (entries) => {
+    this.#hasObservedSize = true;
+    let hostWidth: number | undefined;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i]!.target === this) {
+        hostWidth = entries[i]!.contentBoxSize?.[0]?.inlineSize ?? entries[i]!.contentRect.width;
+        break;
+      }
+    }
+    if (this.#captionsAlreadyFit(hostWidth)) return;
+    this.#pendingObservedWidth = hostWidth;
+    if (!this.#fitFrame.pending) {
+      this.#fitFrame.schedule(() => {
+        const width = this.#pendingObservedWidth;
+        this.#pendingObservedWidth = undefined;
+        this.#fitCaptions(width);
+      });
+    }
+  });
   #observedCaptions: SVGTextElement[] = [];
 
   override connectedCallback(): void {
@@ -296,8 +325,11 @@ export class LyraGauge extends LyraElement {
   }
 
   override disconnectedCallback(): void {
+    this.#fitFrame.cancel();
+    this.#pendingObservedWidth = undefined;
     this.#captionObserver.clear();
     this.#observedCaptions = [];
+    this.#hasObservedSize = false;
     super.disconnectedCallback();
   }
 
@@ -321,12 +353,65 @@ export class LyraGauge extends LyraElement {
     const onlyFitChanged = changed.size > 0 &&
       [...changed.keys()].every((key) => key === 'valueFit' || key === 'labelFit');
     if (onlyFitChanged && this.shape !== 'linear') return;
+    // On first connect, let the freshly armed ResizeObserver deliver the post-layout measurement
+    // in the browser's own layout pass instead of forcing a synchronous reflow before paint.
+    if (!this.#hasObservedSize && this.#captionObserver.active) return;
     queueMicrotask(() => this.#fitCaptions());
   }
 
-  #fitCaptions(): void {
-    if (!this.isConnected || !this.getClientRects().length) return;
-    const width = this.#observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
+  /** Read-only check used inside ResizeObserver delivery to skip probe DOM mutations when captions already fit. */
+  #captionsAlreadyFit(observedHostWidth?: number): boolean {
+    if (!this.isConnected || observedHostWidth === undefined) return false;
+    if (observedHostWidth <= 0) return true;
+    const { shape } = this;
+    const round = shape !== 'linear';
+    for (const caption of this.#observedCaptions) {
+      if (typeof caption.getBBox !== 'function') continue;
+      const isValue = caption.getAttribute('part') === 'value';
+      const source = isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
+      let available = observedHostWidth;
+      if (!round && this.#observedCaptions.length > 1) {
+        const other = this.#observedCaptions.find(text => text !== caption)!;
+        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.#displayText;
+        const otherBox = measureBBox(other);
+        const reserved = otherBox === null
+          ? 0
+          : other.textContent === otherSource ? Math.min(observedHostWidth / 2, otherBox.width) : observedHostWidth / 2;
+        available = Math.max(0, observedHostWidth - reserved - 2);
+      }
+      const previous = isValue ? this.valueFit : this.labelFit;
+      const targetY = isValue ? VALUE_Y : LABEL_Y;
+      const liveMatchesResting =
+        caption.textContent === source &&
+        !caption.hasAttribute('data-compact') &&
+        (!round || caption.getAttribute('y') === String(targetY)) &&
+        (isValue || this.labelFit?.rest === undefined);
+      if (!liveMatchesResting) return false;
+      if (
+        previous !== undefined &&
+        !(previous.source === source && previous.shape === shape && previous.display === source &&
+          previous.rest === undefined && !previous.compact)
+      ) {
+        return false;
+      }
+      if (!source) continue;
+      const liveBox = measureBBox(caption);
+      if (liveBox === null) continue;
+      if (!captionBoxFits(liveBox, round, available)) return false;
+    }
+    return true;
+  }
+
+  #fitCaptions(observedHostWidth?: number): void {
+    if (!this.isConnected) return;
+    let width: number;
+    if (observedHostWidth !== undefined) {
+      if (observedHostWidth <= 0) return;
+      width = observedHostWidth;
+    } else {
+      if (!this.getClientRects().length) return;
+      width = this.#observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
+    }
     const { shape } = this;
     const round = shape !== 'linear';
     // Inside an arc the label comes first in the template: its lines decide where the value sits.
@@ -344,6 +429,38 @@ export class LyraGauge extends LyraElement {
           ? 0
           : other.textContent === otherSource ? Math.min(width / 2, otherBox.width) : width / 2;
         available = Math.max(0, width - reserved - 2);
+      }
+      const previous = isValue ? this.valueFit : this.labelFit;
+      const targetY = isValue ? (raised ? RAISED_VALUE_Y : VALUE_Y) : LABEL_Y;
+      // Fast path: if the live caption already renders the un-abbreviated resting text at the
+      // target position, measure it directly with zero probe clone/insertion/removal DOM churn.
+      const liveMatchesResting =
+        caption.textContent === source &&
+        !caption.hasAttribute('data-compact') &&
+        (!round || caption.getAttribute('y') === String(targetY)) &&
+        (isValue || this.labelFit?.rest === undefined);
+      if (liveMatchesResting) {
+        if (!source) {
+          if (previous !== undefined) {
+            if (isValue) this.valueFit = { source, shape, display: source, compact: false };
+            else this.labelFit = { source, shape, display: source, compact: false };
+          }
+          continue;
+        }
+        const liveBox = measureBBox(caption);
+        if (liveBox === null) continue;
+        if (captionBoxFits(liveBox, round, available)) {
+          if (
+            previous === undefined ||
+            (previous.source === source && previous.shape === shape && previous.display === source &&
+              previous.rest === undefined && !previous.compact)
+          ) {
+            continue;
+          }
+          if (isValue) this.valueFit = { source, shape, display: source, compact: false };
+          else this.labelFit = { source, shape, display: source, compact: false };
+          continue;
+        }
       }
       const probe = caption.cloneNode(false) as SVGTextElement;
       const place = (y: number, dy: string): void => {
@@ -366,10 +483,7 @@ export class LyraGauge extends LyraElement {
             unmeasurable = true;
             return false;
           }
-          if (!round) return box.width <= available;
-          const dx = Math.max(Math.abs(box.x - CENTER), Math.abs(box.x + box.width - CENTER));
-          const dy = Math.max(Math.abs(box.y - CENTER), Math.abs(box.y + box.height - CENTER));
-          return Math.hypot(dx, dy) <= ARC_CAPTION_RADIUS;
+          return captionBoxFits(box, round, available);
         };
         /** `text`, or as much of it as fits before an ellipsis. */
         const shorten = (text: string): string => {
@@ -390,7 +504,7 @@ export class LyraGauge extends LyraElement {
           }
           return shortened;
         };
-        place(isValue ? (raised ? RAISED_VALUE_Y : VALUE_Y) : LABEL_Y, '0');
+        place(targetY, '0');
         if (source && !fits(source)) {
           let end = 0;
           if (round && isValue) {
@@ -411,7 +525,6 @@ export class LyraGauge extends LyraElement {
         probe.remove();
       }
       if (unmeasurable) continue;
-      const previous = isValue ? this.valueFit : this.labelFit;
       if (
         previous?.source === source && previous.shape === shape && previous.display === display &&
         previous.rest === rest && previous.compact === compact

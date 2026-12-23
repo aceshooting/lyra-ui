@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Üle antud agendile {agent}',
   handoffFromToAgent: 'Üle antud: {from} → {to}',
   thinking: 'Mõtlen…',
+  edit: 'Muuda',
   fieldRequired: 'See väli on kohustuslik.',
   unsupportedFieldType: 'Toetamata välja tüüp „{type}”.',
   valueInvalid: 'Väärtus on kehtetu.',

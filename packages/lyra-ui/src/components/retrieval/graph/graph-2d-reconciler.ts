@@ -3,10 +3,11 @@ import { activeElementIn, shadowFocusTarget } from '../../../internal/active-ele
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
+import { hasD3Force } from './graph-loader.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphCanvasSurface } from './graph-canvas-surface.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
-import type { GraphScene } from './graph-scene.js';
+import { HULL_PADDING, type GraphScene, type SimNode } from './graph-scene.js';
 import type { GraphSourceNavigator } from './graph-source-navigator.js';
 import type { GraphSvgSurface } from './graph-svg-surface.js';
 import type { GraphViewport } from './graph-viewport.js';
@@ -134,17 +135,25 @@ export class Graph2dReconciler {
   reconcileUpdated(changed: PropertyValues, cursorOnly: boolean, paintUpdate: boolean): void {
     if (!this.viewport.d3) return;
     if (!changed.has('nodes') && !changed.has('edges') && !changed.has('hiddenTypes')) {
-      if (changed.has('width') || changed.has('height') || changed.has('containerSize') || changed.has('fitTo')) {
-        this.scene.simulation?.force(
+      if (
+        hasD3Force(this.viewport.d3) &&
+        this.scene.simulation &&
+        (changed.has('width') || changed.has('height') || changed.has('containerSize') || changed.has('fitTo'))
+      ) {
+        this.scene.simulation.force(
           'center',
           this.viewport.d3.forceCenter(this.viewport.safeWidth / 2, this.viewport.safeHeight / 2),
         );
-        this.scene.simulation?.alpha(0.1).restart();
+        this.scene.simulation.alpha(0.1);
+        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+        else this.scene.simulation.restart();
       }
-      if (changed.has('chargeStrength') || changed.has('edgeDistance')) {
+      if (this.scene.simulation && (changed.has('chargeStrength') || changed.has('edgeDistance'))) {
         if (changed.has('chargeStrength')) this.scene.chargeForce?.strength(this.scene.safeChargeStrength);
         if (changed.has('edgeDistance')) this.scene.linkForce?.distance(this.scene.safeLinkDistance);
-        this.scene.simulation?.alpha(0.3).restart();
+        this.scene.simulation.alpha(0.3);
+        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+        else this.scene.simulation.restart();
       }
     }
     this.svgSurface.applyInteractions(changed);
@@ -163,6 +172,15 @@ export class Graph2dReconciler {
     }
     if (this.host.renderer === 'canvas' && cursorOnly) this.canvasSurface.scheduleCanvasDraw();
     else this.canvasSurface.applyCanvasInteractions(changed, paintUpdate);
+    if (this.scene.pendingPresetFit && this.viewport.zoomedEl && this.viewport.zoomBehavior) {
+      this.scene.pendingPresetFit = false;
+      this.viewport.fitImmediate2d({
+        simNodes: this.scene.simNodes,
+        nodeRadius: (node) => this.scene.nodeRadius(node as SimNode),
+        visibleCommunityHulls: () => this.scene.visibleCommunities().map((entry) => this.scene.communityHull(entry.members)),
+        hullPadding: HULL_PADDING,
+      });
+    }
     this.viewport.resumeMeasuredCamera();
     if (this.host.focusNodeId == null) {
       this.hooks.setLastAppliedFocusNodeId(null);

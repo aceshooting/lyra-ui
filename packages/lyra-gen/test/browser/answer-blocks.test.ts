@@ -79,6 +79,32 @@ describe('composite answer blocks rendered qualification', () => {
     });
   }
 
+  it('stretches kpi-row stat cards with mixed optional fields to equal height and aligned baselines', async () => {
+    const mixed: LyraGenNode = {
+      id: 'kpis',
+      type: 'kpi-row',
+      props: {
+        items: [
+          { label: 'Revenue', value: 1200, caption: 'Monthly', deltaPercent: 4.5 },
+          { label: 'Active users', value: 840, caption: 'Last 30 days' },
+          { label: 'Regions', value: 12 },
+        ],
+      },
+    };
+    const host = await mount(mixed, 'ltr', '720px');
+    const stats = [...host.shadowRoot!.querySelectorAll<HTMLElement>('lr-stat')];
+    expect(stats.length).to.equal(3);
+    const baseRects = stats.map(stat => stat.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect());
+    const labelRects = stats.map(stat => stat.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!.getBoundingClientRect());
+    const valueRects = stats.map(stat => stat.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!.getBoundingClientRect());
+    for (let i = 1; i < stats.length; i += 1) {
+      expect(Math.abs(baseRects[i]!.height - baseRects[0]!.height)).to.be.at.most(1);
+      expect(Math.abs(baseRects[i]!.top - baseRects[0]!.top)).to.be.at.most(1);
+      expect(Math.abs(labelRects[i]!.top - labelRects[0]!.top)).to.be.at.most(1);
+      expect(Math.abs(valueRects[i]!.top - valueRects[0]!.top)).to.be.at.most(1);
+    }
+  });
+
   it('rejects a mismatched comparison row without rendering a partial table', async () => {
     const bad: LyraGenNode = { ...blocks['comparison']!, props: { ...blocks['comparison']!.props!, rows: [{ label: 'Seats', values: [1] }] } };
     const host = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${documentFor(bad)} .catalog=${catalog}></lr-gen-view>`);

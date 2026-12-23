@@ -21,6 +21,9 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-m);
   }
+  :where([data-gen-type='row']:not([hidden]) > [data-gen-type='stat'], [data-gen-type='row']:not([hidden]) > [part='node'] > [data-gen-type='stat']) {
+    align-self: stretch;
+  }
   :where([data-gen-type='board']):has(> [data-gen-board-grid]) {
     container: lr-gen-board / inline-size;
     contain-intrinsic-inline-size: var(--lr-gen-board-intrinsic-inline-size, var(--lr-size-20rem));

@@ -161,6 +161,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Ittrasferit lil {agent}',
   handoffFromToAgent: 'Ittrasferit minn {from} lil {to}',
   thinking: 'Qed jaħseb…',
+  edit: 'Editja',
   fieldRequired: 'Dan il-qasam huwa meħtieġ.',
   unsupportedFieldType: 'Tip ta’ qasam mhux appoġġat "{type}".',
   valueInvalid: 'Il-valur mhuwiex validu.',

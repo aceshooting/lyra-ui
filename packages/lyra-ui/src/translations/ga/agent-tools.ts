@@ -129,7 +129,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Gníomh ceadaithe.',
   confirmDeniedAnnounce: 'Gníomh diúltaithe.',
   deny: 'Diúltaigh',
-  edit: 'Cuir in eagar',
   approve: 'Ceadaigh',
   invalidJson: 'JSON neamhbhailí.',
   fieldMustBeString: 'Caithfidh sé a bheith ina theaghrán.',

@@ -11,11 +11,13 @@ it('folds a 1000-item typeahead corpus once while reading changed labels live', 
   const probe = el as unknown as { items: LyraMenuItem[]; isNavigable(item: LyraMenuItem): boolean; setActiveItem(item: LyraMenuItem): void; typeAhead(key: string): void; typeBuffer: { clear(): void } };
   probe.items = items; probe.isNavigable = () => true; probe.setActiveItem = () => {};
   probe.typeAhead('z'); probe.typeBuffer.clear();
-  const original = String.prototype.toLocaleLowerCase;
+  const originalLocaleLower = String.prototype.toLocaleLowerCase;
+  const originalLower = String.prototype.toLowerCase;
   let folds = 0;
-  String.prototype.toLocaleLowerCase = function (...args) { folds++; return original.apply(this, args); };
+  String.prototype.toLocaleLowerCase = function (...args) { folds++; return originalLocaleLower.apply(this, args); };
+  String.prototype.toLowerCase = function () { folds++; return originalLower.call(this); };
   try { probe.typeAhead('q'); expect(folds).to.equal(1); recordScaleMeasurement('lr-menu','1000 items second typeahead query',{folds}); }
-  finally { String.prototype.toLocaleLowerCase = original; probe.typeBuffer.clear(); }
+  finally { String.prototype.toLocaleLowerCase = originalLocaleLower; String.prototype.toLowerCase = originalLower; probe.typeBuffer.clear(); }
 });
 it('refreshes folded labels after raw label or locale changes', () => {
   const el = document.createElement('lr-menu') as LyraMenu;

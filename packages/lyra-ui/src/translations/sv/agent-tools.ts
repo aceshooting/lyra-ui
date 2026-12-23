@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Åtgärden godkändes.',
   confirmDeniedAnnounce: 'Åtgärden nekades.',
   deny: 'Neka',
-  edit: 'Redigera',
   approve: 'Godkänn',
   invalidJson: 'Ogiltig JSON.',
   fieldMustBeString: 'Måste vara en sträng.',

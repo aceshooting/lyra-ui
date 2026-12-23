@@ -34,7 +34,7 @@ export async function assertAgenticSsrFixtures(elementRenderers) {
           { id: 'hunk-1', before: 'Before review', after: 'After review', decision: 'keep' },
         ] },
       ]}></lr-change-review>`,
-      patterns: [/sample\.txt/, /Before review/, /After review/, /aria-pressed="true"/],
+      patterns: [/sample\.txt/, /Before(?:<!--\/?lit-part[^>]*-->|<\/span>)*\s+review/, /After(?:<!--\/?lit-part[^>]*-->|<\/span>)*\s+review/, /aria-pressed="true"/],
     },
     {
       tag: 'lr-connector-manager',

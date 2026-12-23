@@ -59,3 +59,24 @@ it('renders a chevron only where a row can expand, keeping leaf keys aligned wit
   expect(left('leaf')).to.be.closeTo(left('branch'), 0.5);
   expect(left('empty')).to.be.closeTo(left('branch'), 0.5);
 });
+
+it('virtualizes height-capped legacy JSON beyond 250 rows and reveals off-screen search matches', async () => {
+  const data = Array.from({ length: 1_000 }, (_, i) => ({ id: i, label: `Match ${i}` }));
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-height="320px" expand-depth="3" .data=${data}></lr-json-viewer>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.lessThan(150);
+
+  expect(await el.runSearch('Match 900')).to.equal(1);
+  await el.searchNext();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="value"][data-active]')?.textContent).to.include('Match 900');
+
+  el.clearSearch();
+  await el.updateComplete;
+
+  const small = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-height="320px" .data=${Array.from({ length: 50 }, (_, i) => i)}></lr-json-viewer>`);
+  await small.updateComplete;
+  expect(small.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+  expect(small.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(52);
+});

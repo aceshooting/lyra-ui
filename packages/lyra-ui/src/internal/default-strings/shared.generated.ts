@@ -46,6 +46,7 @@ export const LYRA_DEFAULT_download: LyraMessage = 'Download';
 export const LYRA_DEFAULT_duration: LyraMessage = 'Duration';
 export const LYRA_DEFAULT_durationMilliseconds: LyraMessage = '{value}ms';
 export const LYRA_DEFAULT_durationSeconds: LyraMessage = '{value}s';
+export const LYRA_DEFAULT_edit: LyraMessage = 'Edit';
 export const LYRA_DEFAULT_engine3dContextLost: LyraMessage = 'The 3D view lost its graphics context.';
 export const LYRA_DEFAULT_engine3dError: LyraMessage = 'The 3D view stopped because of an error.';
 export const LYRA_DEFAULT_engine3dLoading: LyraMessage = 'Loading the 3D view…';

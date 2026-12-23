@@ -74,6 +74,10 @@ export const styles = css`
        algorithm; only the scaffolding is pinned. Matches code-block's [part='pre'] lock. */
     direction: ltr;
   }
+  .legacy-virtual-list {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
   .row {
     display: flex;
     flex-wrap: var(--_lr-json-viewer-row-wrap, nowrap);
@@ -108,16 +112,16 @@ export const styles = css`
   /* Align the first line of row text with the centre of an icon-button-sized toggle or copy
      control without stretching text highlight/focus boxes or floating keys beside multi-line
      values. Stacked values start on the next flex line and clear the offset. */
-  .row.has-control > :where([part='key'], .colon, [part='bracket'], .preview, [part='value']) {
+  .row.has-control > :where([part='key'], .colon, [part='bracket'], .preview, [part='value']) { /* policy-allow(cross-root-part): row-projection="light" */
     margin-block-start: max(0px, calc((var(--lr-icon-button-size) - 1lh) / 2));
   }
   /* Only a value that follows a key stacks: a keyless root scalar has nothing to sit under. */
-  [part='key'] ~ [part='value'] {
+  [part='key'] ~ [part='value'] { /* policy-allow(cross-root-part): row-projection="light" */
     flex-basis: var(--_lr-json-viewer-value-basis, auto);
     order: var(--_lr-json-viewer-value-order, 0);
     margin-inline-start: var(--_lr-json-viewer-value-indent, 0);
   }
-  .row.has-control > [part='key'] ~ [part='value'] {
+  .row.has-control > [part='key'] ~ [part='value'] { /* policy-allow(cross-root-part): row-projection="light" */
     margin-block-start: var(
       --_lr-json-viewer-stacked-value-margin-start,
       max(0px, calc((var(--lr-icon-button-size) - 1lh) / 2))
@@ -131,18 +135,18 @@ export const styles = css`
      either compound drops the selector to (0,1,0); the resting rule then wins from any source
      position and the button never fades in at all, on hover or on focus. */
   /* no-pressed-state: this only reveals the button; its own press fill comes from the shared icon action recipe below. */
-  .row:hover [part="copy-button"],
-  .row:focus-within [part="copy-button"] {
+  .row:hover [part="copy-button"], /* policy-allow(cross-root-part): row-projection="light" */
+  .row:focus-within [part="copy-button"] { /* policy-allow(cross-root-part): row-projection="light" */
     opacity: 1;
   }
-  ${iconActionStyles('[part="toggle"]', {
+  ${iconActionStyles('[part="toggle"]', { // policy-allow(cross-root-part): row-projection="light"
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: `var(--lr-json-viewer-toggle-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)').cssText})`,
     hoverColor: 'var(--lr-json-viewer-toggle-hover-color, var(--lr-color-brand))',
     activeBackground: `var(--lr-json-viewer-toggle-active-bg, ${activeFill('var(--lr-json-viewer-toggle-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
     activeColor: 'var(--lr-json-viewer-toggle-active-color, var(--lr-color-brand))',
   })}
-  [part="toggle"] {
+  [part="toggle"] { /* policy-allow(cross-root-part): row-projection="light" */
     /* Compact glyph, while the interactive box keeps the shared minimum target size even in deeply
        nested rows. */
     inline-size: var(--lr-icon-button-size);
@@ -154,16 +158,16 @@ export const styles = css`
      rather than display:none preserves this leaf/empty row's inline alignment with sibling rows
      that do have a chevron, while negative block margins drop its icon-button-sized floor from
      leaf row height in every layout. */
-  [part="toggle"][hidden] {
+  [part="toggle"][hidden] { /* policy-allow(cross-root-part): row-projection="light" */
     visibility: hidden;
     margin-block: calc(var(--lr-icon-button-size) / -2);
   }
-  [part="toggle"] .chevron {
+  [part="toggle"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
     display: inline-flex;
     transform: rotate(0deg);
     transition: transform var(--lr-transition-fast);
   }
-  [part="toggle"][aria-expanded="true"] .chevron {
+  [part="toggle"][aria-expanded="true"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
     transform: rotate(90deg);
   }
   /* No RTL chevron override: [part='tree'] above is pinned direction:ltr, so a collapsed row's
@@ -175,7 +179,7 @@ export const styles = css`
     inline-size: var(--lr-icon-button-size);
     flex: 0 0 auto;
   }
-  [part="key"] {
+  [part="key"] { /* policy-allow(cross-root-part): row-projection="light" */
     flex: 0 1 auto;
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -187,52 +191,52 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     margin-inline-end: var(--lr-space-xs);
   }
-  [part="bracket"] {
+  [part="bracket"] { /* policy-allow(cross-root-part): row-projection="light" */
     flex: 0 0 auto;
     color: var(--lr-color-text-quiet);
   }
   /* The --lr-json-viewer-match-bg indirection lets a consumer retheme this search-match highlight
      alone, without repainting every other warning-toned surface reading the shared
      --lr-color-warning-quiet token. */
-  [part="key"][data-match],
-  [part="value"][data-match] {
+  [part="key"][data-match], /* policy-allow(cross-root-part): row-projection="light" */
+  [part="value"][data-match] { /* policy-allow(cross-root-part): row-projection="light" */
     background: var(--lr-json-viewer-match-bg, var(--lr-color-warning-quiet));
     border-radius: var(--lr-size-0-1875rem);
     box-shadow: 0 0 0 var(--lr-size-0-125rem)
       var(--lr-json-viewer-match-bg, var(--lr-color-warning-quiet));
   }
-  [part="value"] {
+  [part="value"] { /* policy-allow(cross-root-part): row-projection="light" */
     min-inline-size: 0;
     overflow-wrap: anywhere;
     word-break: break-word;
     white-space: pre-wrap;
   }
-  [part="value"][data-type="string"] {
+  [part="value"][data-type="string"] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(
       --lr-json-viewer-string-color,
       var(--_lr-json-viewer-string-color)
     );
   }
-  [part="value"][data-type="number"] {
+  [part="value"][data-type="number"] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(
       --lr-json-viewer-number-color,
       var(--_lr-json-viewer-number-color)
     );
   }
-  [part="value"][data-type="boolean"] {
+  [part="value"][data-type="boolean"] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(
       --lr-json-viewer-boolean-color,
       var(--_lr-json-viewer-boolean-color)
     );
   }
-  [part="value"][data-type="null"],
-  [part="value"][data-type="undefined"],
-  [part="value"][data-type="circular"] {
+  [part="value"][data-type="null"], /* policy-allow(cross-root-part): row-projection="light" */
+  [part="value"][data-type="undefined"], /* policy-allow(cross-root-part): row-projection="light" */
+  [part="value"][data-type="circular"] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(--lr-json-viewer-null-color, var(--_lr-json-viewer-null-color));
     font-style: italic;
   }
-  [part="key"][data-active],
-  [part="value"][data-active] {
+  [part="key"][data-active], /* policy-allow(cross-root-part): row-projection="light" */
+  [part="value"][data-active] { /* policy-allow(cross-root-part): row-projection="light" */
     ${focusRingOutline('var( --lr-json-viewer-active-outline, var(--_lr-json-viewer-active-outline) )')}
     ${focusRingOffset}
   }
@@ -242,14 +246,14 @@ export const styles = css`
     font-style: italic;
     margin-inline: var(--lr-space-xs);
   }
-  ${iconActionStyles('[part="copy-button"]', {
+  ${iconActionStyles('[part="copy-button"]', { // policy-allow(cross-root-part): row-projection="light"
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: `var(--lr-json-viewer-copy-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)').cssText})`,
     hoverColor: 'var(--lr-json-viewer-copy-hover-color, var(--lr-color-brand))',
     activeBackground: `var(--lr-json-viewer-copy-active-bg, ${activeFill('var(--lr-json-viewer-copy-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
     activeColor: 'var(--lr-json-viewer-copy-active-color, var(--lr-color-brand))',
   })}
-  [part="copy-button"] {
+  [part="copy-button"] { /* policy-allow(cross-root-part): row-projection="light" */
     flex: 0 0 auto;
     margin-inline-start: auto;
     font-size: var(--lr-font-size-xs);
@@ -258,33 +262,33 @@ export const styles = css`
   }
   /* Per-node copy buttons stay out of the way until the row is interacted with; the toolbar's own
      top-level copy button has no ancestor .row, so this rule never matches it. */
-  .row [part="copy-button"] {
+  .row [part="copy-button"] { /* policy-allow(cross-root-part): row-projection="light" */
     opacity: 0;
   }
-  .row [part="copy-button"]:focus-visible {
+  .row [part="copy-button"]:focus-visible { /* policy-allow(cross-root-part): row-projection="light" */
     opacity: 1;
   }
   @media (hover: none), (pointer: coarse) {
-    .row [part="copy-button"] {
+    .row [part="copy-button"] { /* policy-allow(cross-root-part): row-projection="light" */
       opacity: 1;
     }
   }
   @media (forced-colors: active) {
-    [part="key"][data-match],
-    [part="value"][data-match] {
+    [part="key"][data-match], /* policy-allow(cross-root-part): row-projection="light" */
+    [part="value"][data-match] { /* policy-allow(cross-root-part): row-projection="light" */
       outline: var(--lr-border-width-thin) dashed Highlight;
     }
-    [part="key"][data-active],
-    [part="value"][data-active] {
+    [part="key"][data-active], /* policy-allow(cross-root-part): row-projection="light" */
+    [part="value"][data-active] { /* policy-allow(cross-root-part): row-projection="light" */
       background-color: Highlight;
       color: HighlightText;
       outline: var(--lr-border-width-medium) solid Highlight;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    [part="toggle"],
-    [part="copy-button"],
-    [part="toggle"] .chevron {
+    [part="toggle"], /* policy-allow(cross-root-part): row-projection="light" */
+    [part="copy-button"], /* policy-allow(cross-root-part): row-projection="light" */
+    [part="toggle"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
       transition: none !important;
     }
   }

@@ -51,6 +51,23 @@ export class DataGridSelection<Row> {
       const selectedKeys = this.host.selectedKeys;
       if (selectedKeys.length === 0 || total === 0) return { total, selected: 0 };
       return this.model.memoize('selectAllFlat', [rows, this.model.epoch, selectedKeys, total], () => {
+        const byKey = this.model.flatPageKeyMap();
+        if (byKey && byKey.size === total && selectedKeys.length < total) {
+          let selected = 0;
+          if (selectedKeys.length === 1) {
+            if (byKey.has(selectedKeys[0]!)) selected = 1;
+          } else {
+            const seen = new Set<DataGridKey>();
+            for (let index = 0; index < selectedKeys.length; index += 1) {
+              const key = selectedKeys[index]!;
+              if (byKey.has(key) && !seen.has(key)) {
+                seen.add(key);
+                selected += 1;
+              }
+            }
+          }
+          return { total, selected };
+        }
         let selected = 0;
         for (let index = 0; index < total; index += 1) {
           if (arrayHasKey(selectedKeys, this.model.keyForRow(rows[index]!))) selected += 1;

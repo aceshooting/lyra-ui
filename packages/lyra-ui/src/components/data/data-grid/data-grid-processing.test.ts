@@ -2,7 +2,8 @@ import { expect } from '@open-wc/testing';
 import '../../lr-data-grid.js';
 import type { DataGridColumn, DataGridFilterType } from './data-grid-types.js';
 import * as processing from './data-grid-processing.js';
-import { aggregateValues, columnId, columnValue, filterRows, matchesFilter, pathValue, rowsAsDelimited, searchRows, sortRows } from './data-grid-processing.js';
+import { aggregateValues } from './data-grid-grouping.js';
+import { columnId, columnValue, filterRows, matchesFilter, pathValue, rowsAsDelimited, searchRows, sortRows } from './data-grid-processing.js';
 import { safeText } from './data-grid-support.js';
 import { type Person, columns, rows } from '../../../../test/data-grid.js';
 

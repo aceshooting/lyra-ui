@@ -1,0 +1,189 @@
+import { html, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { callerFormatted } from '../../../internal/caller-format.js';
+import { chevronIcon } from '../../../internal/icons.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
+import { styleMap } from '../../../internal/style-map.js';
+import type { DataGridCells } from './data-grid-cells.js';
+import { columnValue, finiteValue } from './data-grid-processing.js';
+import type { DataGridProjection, GridFocus, GridHost, GridServices } from './data-grid-projection.js';
+import type { DataGridSelection } from './data-grid-selection.js';
+import {
+  arrayHasKey,
+  checkableControl,
+  displayItemKey,
+  safeText,
+  type DataDisplayGroup,
+} from './data-grid-support.js';
+import type { DataGridAggregation } from './data-grid-types.js';
+
+export interface GroupRowPoolPosition {
+  readonly slotIndex: number;
+  readonly visualY: number;
+}
+
+export interface GroupRowRenderContext<Row> {
+  readonly host: GridHost<Row>;
+  readonly services: GridServices<Row>;
+  readonly cursor: GridFocus<Row>;
+  readonly model: DataGridProjection<Row>;
+  readonly selection: DataGridSelection<Row>;
+  readonly cells: DataGridCells<Row>;
+}
+
+/** Computes a column group aggregation over a bucket's rows and extracted column values. */
+export function aggregateValues<Row>(
+  aggregation: DataGridAggregation<Row>,
+  rows: readonly Row[],
+  values: readonly unknown[],
+): unknown {
+  if (typeof aggregation === 'function') return aggregation(rows, values);
+  if (aggregation === 'count') return rows.length;
+  const defined = values.filter((value) => value !== null && value !== undefined);
+  if (aggregation === 'unique') return [...new Set(defined)];
+  if (aggregation === 'uniqueCount') return new Set(defined).size;
+  const numeric = defined.map(finiteValue).filter((value): value is number => value !== undefined);
+  if (numeric.length === 0) return aggregation === 'extent' ? [] : undefined;
+  if (aggregation === 'sum' || aggregation === 'mean') {
+    let scale = 0;
+    for (const value of numeric) scale = Math.max(scale, Math.abs(value));
+    let scaledTotal = 0;
+    if (scale > 0) {
+      for (const value of numeric) scaledTotal += value / scale;
+    }
+    const result = scale === 0 ? 0 : aggregation === 'sum'
+      ? scaledTotal * scale
+      : (scaledTotal / numeric.length) * scale;
+    return Number.isFinite(result) ? result : undefined;
+  }
+  if (aggregation === 'median') {
+    const sorted = [...numeric].sort((left, right) => left - right);
+    const middle = Math.floor(sorted.length / 2);
+    if (sorted.length % 2 !== 0) return sorted[middle];
+    // An even, non-empty list has both middle entries.
+    const left = sorted[middle - 1]!;
+    const right = sorted[middle]!;
+    const median = Math.sign(left) === Math.sign(right)
+      ? left + (right - left) / 2
+      : left / 2 + right / 2;
+    return Number.isFinite(median) ? median : undefined;
+  }
+  let minimum = numeric[0]!;
+  let maximum = minimum;
+  for (const value of numeric) {
+    // Stable sorting previously kept the first minimum and last maximum, including -0/0 ties.
+    if (value < minimum) minimum = value;
+    if (value >= maximum) maximum = value;
+  }
+  if (aggregation === 'min') return minimum;
+  if (aggregation === 'max') return maximum;
+  return [minimum, maximum];
+}
+
+/** Renders one grouped row with group selection, disclosure toggle, count, and column aggregates. */
+export function renderGroupRow<Row>(
+  context: GroupRowRenderContext<Row>,
+  item: DataDisplayGroup<Row>,
+  rowPosition: number,
+  ariaRowIndex: number,
+  pooled?: GroupRowPoolPosition,
+): TemplateResult {
+  const { host, services, cursor, model, selection, cells } = context;
+  const expanded = arrayHasKey(host.expandedKeys, item.key);
+  const eligible = model.memoize(
+    `eligible:${item.key}`,
+    [item.rows, host.selectable, host.selectableRows],
+    () => item.rows.filter((row) => selection.canSelect(row)),
+  );
+  const selected = model.memoize(
+    `groupSelected:${item.key}`,
+    [eligible, host.selectedKeys],
+    () => eligible.filter((row) => arrayHasKey(host.selectedKeys, model.keyForRow(row))).length,
+  );
+  const rowStyle = pooled ? { transform: `translate3d(0, ${pooled.visualY}px, 0)` } : {};
+  return html`
+    <div
+      part="group-row"
+      role="row"
+      aria-rowindex=${ariaRowIndex}
+      aria-level=${item.depth + 1}
+      aria-expanded=${expanded ? 'true' : 'false'}
+      data-visible-index=${rowPosition}
+      data-virtual-item-key=${displayItemKey(item)}
+      ?data-virtual-pooled=${pooled !== undefined}
+      data-virtual-slot=${pooled ? pooled.slotIndex : nothing}
+      style=${styleMap(rowStyle)}
+    >
+      <div
+        part="group-value"
+        role="gridcell"
+        aria-colspan=${model.ariaColumnCount}
+        tabindex=${cursor.row === rowPosition ? '0' : '-1'}
+        data-focus-cell
+        data-row-position=${rowPosition}
+        data-column-position="0"
+        @focus=${() => {
+          cursor.row = rowPosition;
+          cursor.column = 0;
+        }}
+        @keydown=${(event: KeyboardEvent) =>
+          cells.onGridKeyDown(event, rowPosition, 0)}
+      >
+        ${host.selectionMode === 'multiple'
+          // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
+          ? html`
+              <input
+                type="checkbox"
+                aria-labelledby=${`select-row-label group-${rowPosition}-label`}
+                tabindex="-1"
+                .checked=${liveBooleanProperty(eligible.length > 0 &&
+                selected === eligible.length)}
+                .indeterminate=${live(selected > 0 && selected < eligible.length)}
+                ?disabled=${eligible.length === 0}
+                @input=${stopChildEvent}
+                @change=${(event: Event) => {
+                  const control = checkableControl(event.currentTarget);
+                  if (control) selection.setGroupSelected(item, control.checked);
+                }}
+              />
+            `
+          : nothing}
+        <button
+          part="expand-button"
+          type="button"
+          style=${styleMap({ '--depth': String(item.depth) })}
+          aria-label=${services.localize('dataGridToggleRow', undefined, { row: safeText(item.value) })}
+          tabindex="-1"
+          @click=${() => selection.toggleGroupExpanded(item)}
+        >
+          <span data-expanded=${expanded ? 'true' : 'false'}
+            >${chevronIcon()}</span
+          >
+        </button>
+        <span id=${`group-${rowPosition}-label`}>${safeText(item.value)}</span>
+        <span part="group-count"
+          >${getNumberFormat(services.effectiveLocale).format(
+            item.rows.length
+          )}</span
+        >
+        ${model.visibleColumns.map(({ column, id }) => {
+          if (!column.aggregation) return nothing;
+          const aggregate = model.memoize(
+            `aggregate:${item.key}:${id}`,
+            [item.rows, column, model.epoch],
+            () => aggregateValues(
+              column.aggregation!,
+              item.rows,
+              item.rows.map((row) => columnValue(column, row)),
+            ),
+          );
+          return html`<span
+            >${callerFormatted(column.aggregatedFormatter, [aggregate, item.rows], () => safeText(aggregate))}</span
+          >`;
+        })}
+      </div>
+    </div>
+  `;
+}

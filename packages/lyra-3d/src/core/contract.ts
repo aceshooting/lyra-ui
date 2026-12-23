@@ -11,6 +11,15 @@ export const LYRA_3D_CONTRACT = 1;
 
 export type Lyra3dContractVersion = typeof LYRA_3D_CONTRACT;
 
+/** Thrown when the browser cannot create a WebGL2 context. */
+export class Lyra3dUnsupportedError extends Error {
+  readonly code = 'webgl-unavailable';
+  constructor(message = 'WebGL2 is not available.') {
+    super(message);
+    this.name = 'Lyra3dUnsupportedError';
+  }
+}
+
 /** Keyboard modifiers and click count of a pointer activation. */
 export interface Lyra3dPickModifiers {
   readonly shift: boolean;

@@ -45,5 +45,6 @@
   "lr-data-view",
   "lr-kanban",
   "lr-scheduler",
-  "lr-gantt"
+  "lr-gantt",
+  "lr-log-viewer"
 ]

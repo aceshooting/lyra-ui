@@ -58,6 +58,7 @@ import type { LyraChatViewportEventMap } from '../components/conversation/chat-v
 import type { LyraCheckpointEventMap } from '../components/conversation/checkpoint/checkpoint.class.js';
 import type { LyraCodeBlockCoreEventMap } from '../components/conversation/code-block/code-block-core.class.js';
 import type { LyraCodeBlockEventMap } from '../components/conversation/code-block/code-block.class.js';
+import type { LyraCommentThreadEventMap } from '../components/conversation/comment-thread/comment-thread-model.js';
 import type { LyraConversationItemEventMap } from '../components/conversation/conversation-item/conversation-item.class.js';
 import type { LyraGenerationMetricsEventMap } from '../components/conversation/generation-metrics/generation-metrics.class.js';
 import type { LyraMarkdownCoreEventMap } from '../components/conversation/markdown/markdown-core.class.js';
@@ -97,6 +98,7 @@ import type { LyraGanttEventMap } from '../components/data/gantt/gantt.class.js'
 import type { LyraGraphQueryBuilderEventMap } from '../components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmapEventMap } from '../components/data/heatmap/heatmap-model.js';
 import type { LyraKanbanEventMap } from '../components/data/kanban/kanban.class.js';
+import type { LyraLogViewerEventMap } from '../components/data/log-viewer/log-viewer-model.js';
 import type { LyraPaginationEventMap } from '../components/data/pagination/pagination.class.js';
 import type { LyraPivotTableEventMap } from '../components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.js';
@@ -137,6 +139,7 @@ import type { LyraRadioGroupEventMap } from '../components/forms/radio/radio-gro
 import type { LyraRadioEventMap } from '../components/forms/radio/radio.class.js';
 import type { LyraRichTextEditorEventMap } from '../components/forms/rich-text-editor/rich-text-editor.class.js';
 import type { LyraRubricFormEventMap } from '../components/forms/rubric-form/rubric-form.class.js';
+import type { LyraSearchQueryInputEventMap } from '../components/forms/search-query-input/search-query-input.class.js';
 import type { LyraSelectEventMap } from '../components/forms/select/select.class.js';
 import type { LyraSignaturePadEventMap } from '../components/forms/signature-pad/signature-pad.class.js';
 import type { LyraSliderEventMap } from '../components/forms/slider/slider.class.js';
@@ -148,6 +151,7 @@ import type { LyraTimeZonePickerEventMap } from '../components/forms/time-zone-p
 import type { LyraToggleGroupEventMap } from '../components/forms/toggle-group/toggle-group.class.js';
 import type { LyraToggleEventMap } from '../components/forms/toggle/toggle.class.js';
 import type { LyraTokenInputEventMap } from '../components/forms/token-input/token-input.class.js';
+import type { LyraTreeSelectEventMap } from '../components/forms/tree-select/tree-select-model.js';
 import type { LyraUnitPickerEventMap } from '../components/forms/unit-picker/unit-picker.class.js';
 import type { LyraAppRailGroupEventMap } from '../components/layout/app-rail-group/app-rail-group.class.js';
 import type { LyraAppRailItemEventMap } from '../components/layout/app-rail/app-rail-item.class.js';
@@ -353,6 +357,7 @@ export interface LyraTagEventTypes {
   'lr-color-picker': LyraColorPickerEventMap;
   'lr-combobox': LyraComboboxEventMap;
   'lr-command-palette': LyraCommandPaletteEventMap;
+  'lr-comment-thread': LyraCommentThreadEventMap;
   'lr-commit-card': LyraCommitCardEventMap;
   'lr-community-card': LyraCommunityCardEventMap;
   'lr-compare-panel': LyraComparePanelEventMap;
@@ -442,6 +447,7 @@ export interface LyraTagEventTypes {
   'lr-line-chart': LyraChartEventMap;
   'lr-lite-chart': LyraLiteChartEventMap;
   'lr-locale-picker': LyraLocalePickerEventMap;
+  'lr-log-viewer': LyraLogViewerEventMap;
   'lr-map': LyraMapEventMap;
   'lr-map-anchor': LyraMapAnchorEventMap;
   'lr-markdown': LyraMarkdownEventMap;
@@ -521,6 +527,7 @@ export interface LyraTagEventTypes {
   'lr-scatter-chart': LyraChartEventMap;
   'lr-scheduler': LyraSchedulerEventMap;
   'lr-scroller': LyraScrollerEventMap;
+  'lr-search-query-input': LyraSearchQueryInputEventMap;
   'lr-segmented': LyraSegmentedEventMap;
   'lr-select': LyraSelectEventMap;
   'lr-selection-toolbar': LyraSelectionToolbarEventMap;
@@ -580,6 +587,7 @@ export interface LyraTagEventTypes {
   'lr-transfer-manager': LyraTransferManagerEventMap;
   'lr-tree': LyraTreeEventMap;
   'lr-tree-item': LyraTreeItemEventMap;
+  'lr-tree-select': LyraTreeSelectEventMap;
   'lr-treemap': LyraTreemapEventMap;
   'lr-unit-picker': LyraUnitPickerEventMap;
   'lr-video': LyraVideoEventMap;
@@ -626,6 +634,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-color-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-combobox': { 'lr-change-request': true, 'lr-create': true, 'lr-hide': true, 'lr-invalid': true, 'lr-retry-request': true, 'lr-show': true },
   'lr-command-palette': { 'lr-close-request': true, 'lr-show': true },
+  'lr-comment-thread': { 'lr-thread-resolve': true },
   'lr-commit-card': { 'lr-toggle-request': true },
   'lr-compare-panel': { 'lr-vote-request': true },
   'lr-confirm-bar': { 'lr-approve-request': true, 'lr-deny-request': true },
@@ -673,6 +682,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-line-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-lite-chart': { 'lr-legend-visibility-change-request': true, 'lr-zoom': true },
   'lr-locale-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
+  'lr-log-viewer': { 'lr-log-export': true },
   'lr-map': { 'lr-map-anchor-close-request': true, 'lr-map-contextmenu': true, 'lr-map-legend-panel-toggle-request': true, 'lr-map-legend-toggle-request': true, 'lr-map-marker-activate': true, 'lr-map-pick-cancel-request': true, 'lr-map-projection-change-request': true, 'lr-map-terrain-change-request': true },
   'lr-map-anchor': { 'lr-map-anchor-dismiss-request': true },
   'lr-markdown-editor': { 'lr-invalid': true },
@@ -716,6 +726,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-rubric-form': { 'lr-invalid': true },
   'lr-scatter-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-scheduler': { 'lr-event-create': true, 'lr-event-move': true, 'lr-event-resize': true },
+  'lr-search-query-input': { 'lr-invalid': true },
   'lr-segmented': { 'lr-change-request': true },
   'lr-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-signature-pad': { 'lr-invalid': true },
@@ -748,6 +759,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-tool-timeline': { 'lr-tool-approval-decide-request': true },
   'lr-tooltip': { 'lr-hide': true, 'lr-show': true },
   'lr-tour': { 'lr-tour-end-request': true, 'lr-tour-step-change-request': true },
+  'lr-tree-select': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-unit-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
   'lr-voice-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-preview-request': true, 'lr-show': true },
   'lr-widget': { 'lr-fullscreen-request': true, 'lr-toggle-request': true, 'lr-widget-view-change-request': true },

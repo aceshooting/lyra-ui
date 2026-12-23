@@ -104,24 +104,53 @@ export function renderedSpan(
   return { from: Math.max(origin, origin + (first - chartUnits) * unit), to: Math.min(end, origin + (first + 2 * chartUnits) * unit) };
 }
 
+const FORMAT_CACHE_LIMIT = 512;
+const formattedDateCache = new WeakMap<Intl.DateTimeFormat, Map<number, string>>();
+const formattedRangeCache = new WeakMap<Intl.DateTimeFormat, Map<string, string>>();
+
 function wallFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   return dateTimeFormat(locale, { ...options, timeZone: 'UTC' });
 }
 
 function safeFormatDate(format: Intl.DateTimeFormat, wall: number): string {
   if (!isValidWall(wall)) return '';
-  try { return format.format(new Date(wall)); } catch { return ''; }
+  let cache = formattedDateCache.get(format);
+  const hit = cache?.get(wall);
+  if (hit !== undefined) return hit;
+  let value: string;
+  try { value = format.format(new Date(wall)); } catch { value = ''; }
+  if (!cache) {
+    cache = new Map();
+    formattedDateCache.set(format, cache);
+  } else if (cache.size >= FORMAT_CACHE_LIMIT) {
+    cache.clear();
+  }
+  cache.set(wall, value);
+  return value;
 }
 
 function safeFormatRange(format: Intl.DateTimeFormat, start: number, end: number): string {
   if (!isValidWall(start)) return '';
   if (!isValidWall(end)) return safeFormatDate(format, start);
   const [from, to] = start <= end ? [start, end] : [end, start];
+  const key = `${from}:${to}`;
+  let cache = formattedRangeCache.get(format);
+  const hit = cache?.get(key);
+  if (hit !== undefined) return hit;
+  let value: string;
   try {
-    return format.formatRange(new Date(from), new Date(to)).replace(/\p{Zs}/gu, ' ');
+    value = format.formatRange(new Date(from), new Date(to)).replace(/\p{Zs}/gu, ' ');
   } catch {
-    return safeFormatDate(format, from);
+    value = safeFormatDate(format, from);
   }
+  if (!cache) {
+    cache = new Map();
+    formattedRangeCache.set(format, cache);
+  } else if (cache.size >= FORMAT_CACHE_LIMIT) {
+    cache.clear();
+  }
+  cache.set(key, value);
+  return value;
 }
 
 /** Wall times format as UTC so the shown fields are exactly the wall-clock fields. */

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LYRA_3D_CONTRACT, Lyra3dUnsupportedError } from '../dist/core/index.js';
 import * as graph from '../dist/graph/index.js';
+import * as graphGl2 from '../dist/graph-gl2/index.js';
 import * as model from '../dist/model/index.js';
 import * as panorama from '../dist/panorama/index.js';
 import * as points from '../dist/points/index.js';
@@ -11,7 +12,7 @@ import { installFakeBrowser } from './fake-browser.mjs';
 import { waitUntil } from './wait-until.mjs';
 
 const REQUIRED = ['mount', 'setData', 'setStyle', 'setCamera', 'resize', 'dispose'];
-const entries = { graph, points, panorama, model };
+const entries = { graph, graphGl2, points, panorama, model };
 
 for (const [name, entry] of Object.entries(entries)) {
   test(`the ${name} entry point creates engines that speak the shared contract`, () => {

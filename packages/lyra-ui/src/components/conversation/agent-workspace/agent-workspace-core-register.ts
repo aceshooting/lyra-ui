@@ -1,14 +1,11 @@
 import { html, type TemplateResult } from 'lit';
 import type { ChatMessage } from '../../../ai/types.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import { defineElement } from '../../../internal/prefix.js';
 import { LyraAgentWorkspace as Workspace } from './agent-workspace.class.js';
 import './agent-workspace-panels.js';
 import '../../lr-chat-viewport.js';
-import '../../lr-chat-message.js';
-import '../../lr-chat-composer.js';
-import '../../lr-empty.js';
-import '../../lr-markdown-core.js';
 
 /** Registers the workspace with Markdown Core for text messages and ordered text parts. */
 export class LyraAgentWorkspace extends Workspace {
@@ -26,4 +23,10 @@ export class LyraAgentWorkspace extends Workspace {
     ></lr-markdown-core>`)}`;
   }
 }
+defineLazyChildren('agent-workspace-shell', {
+  'chat-message': () => import('../../lr-chat-message.js'),
+  'chat-composer': () => import('../../lr-chat-composer.js'),
+  empty: () => import('../../lr-empty.js'),
+  'markdown-core': () => import('../../lr-markdown-core.js'),
+});
 defineElement('agent-workspace', LyraAgentWorkspace);

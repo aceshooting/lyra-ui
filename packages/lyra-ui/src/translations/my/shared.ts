@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent} ထံ လွှဲပြောင်းပြီးပါပြီ',
   handoffFromToAgent: '{from} မှ {to} သို့ လွှဲပြောင်းပြီးပါပြီ',
   thinking: 'စဉ်းစားနေသည်…',
+  edit: 'တည်းဖြတ်ရန်',
   fieldRequired: 'ဤအကွက်ကို ဖြည့်ရန် လိုအပ်သည်။',
   unsupportedFieldType: '"{type}" အကွက်အမျိုးအစားကို မပံ့ပိုးပါ။',
   valueInvalid: 'တန်ဖိုး မမှန်ကန်ပါ။',

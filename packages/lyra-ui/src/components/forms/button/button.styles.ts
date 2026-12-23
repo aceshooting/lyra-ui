@@ -9,73 +9,35 @@ export const styles = css`
     display: inline-block;
     min-inline-size: 0;
     max-inline-size: 100%;
-    /* The native button follows a host width, which is meaningful on the public component; the
-       variable opts out for compact inline compositions. */
-    --_lr-button-width: 100%;
-    /* The size scale comes from the shared form-control ladder (internal/sizes.styles.ts, loaded
-       ahead of this sheet by button.class.ts), so a button shares each same-tier control's
-       minimum-height floor instead of maintaining a second list. Content and nested action floors
-       can still make a composed control taller. The per-tier names survive as override points. */
-    --_lr-button-size-2xs: var(--lr-form-control-height-2xs);
-    --_lr-button-size-xs: var(--lr-form-control-height-xs);
-    --_lr-button-size-s: var(--lr-form-control-height-s);
-    --_lr-button-size-m: var(--lr-form-control-height-m);
-    --_lr-button-size-l: var(--lr-form-control-height-l);
-    --_lr-button-size-xl: var(--lr-form-control-height-xl);
-    /* Geometry knobs pointed at the ladder's active-tier value. No per-tier rule declares a CSS
-       property on [part~='base'], so a consumer can retune a tier without a ::part(base) rule. The
-       ladder matches both tier spellings, so size="small" is size="s" for free. */
-    --_lr-button-padding-block: var(--lr-form-control-padding-block);
-    --_lr-button-padding-inline: var(--lr-form-control-padding-inline);
-    --_lr-button-font-size: var(--lr-form-control-font-size);
-    --_lr-button-min-height: var(--lr-button-size-m, var(--_lr-button-size-m));
-    --_lr-button-gap: var(--lr-form-control-gap);
+    /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
+       --lr-button-size-* override points stay live while defaulting to internal/sizes.styles.ts. */
+    --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height-m));
     --_lr-button-radius: var(--lr-radius-button);
-    /* Relative to the button's own font-size, so the with-caret chevron tracks every tier without a
-       per-tier rule -- as lr-attachment-trigger's expand-icon does. */
-    --_lr-button-caret-size: var(--lr-size-0-75em);
     /* internal/variants.styles.ts re-points the nine colour slots below at the active variant's
-       row, so no :host([variant='...']) block is needed -- there were five before 8.0.0. "filled"
-       reads the QUIET tier, "accent" the LOUD one; they used to share one loud token per chromatic
-       variant (identical rendering) while neutral's "filled" was the page surface, i.e. no fill. */
+       row, so no :host([variant='...']) block is needed. --_lr-button-glass-accent remains a
+       dedicated variable so an unset --_lr-glass-foreground-weight makes only that variable
+       invalid and falls through to --lr-color-fill-loud outside glass surfaces. */
     --_lr-button-glass-accent: color-mix(in srgb, var(--lr-color-fill-loud), var(--lr-color-text) var(--_lr-glass-foreground-weight));
     --_lr-button-accent: var(--_lr-button-glass-chromatic, var(--_lr-button-glass-accent, var(--lr-color-fill-loud)));
-    --_lr-button-fill: var(--lr-color-fill-quiet);
-    --_lr-button-on-fill: var(--lr-color-on-quiet);
-    --_lr-button-border: var(--lr-color-border-normal);
-    --_lr-button-outlined-border: var(--lr-color-border-strong);
-    /* Transparent by default (byte-identical to the old hardcoded background: transparent); set it
-       to tint an outlined button without a ::part(base) rule. Like --lr-button-quiet-*,
-       deliberately NOT swapped per variant: an outlined fill is a surface decision, not a semantic
-       tone. */
-    --_lr-button-outlined-fill: transparent;
-    --_lr-button-quiet-border: var(--lr-color-border);
-    --_lr-button-quiet-text: var(--lr-color-text-quiet);
     --_lr-button-accent-fill: var(--lr-color-fill-loud);
-    --_lr-button-accent-on-fill: var(--lr-color-on-loud);
     /* What colour/border-colour THIS appearance is actually painting at rest, mirrored into a
        private var exactly the way --_lr-button-hover-base tracks the resting fill below. The
        shared hover rule reads these as its text/border fallback. Quiet and chromatic plain text
        have private contrast mixes; other tiers retain their resting foreground. This bare
        default covers "filled" (which
        overrides neither) and a host whose appearance attribute was removed by hand. */
-    --_lr-button-resolved-color: var(--lr-button-on-fill, var(--_lr-button-on-fill));
-    --_lr-button-resolved-border: var(--lr-button-border, var(--_lr-button-border));
-    /* Hover/press is a colour MIX, not the pre-8.0.0 filter: brightness(): a filter multiplies
-       every channel, so it moved dark and light fills only by luck, no-op'd on pure white or black,
-       and dimmed the label and icons with the box. Mixing toward --lr-color-mix-partner (which
-       follows the text colour) always moves the way the surface needs. --lr-button-hover-base is
-       what both mixes move AWAY from -- the fill the active appearance paints. The chrome-less
-       tiers (outlined, plain, quiet, link) paint none, so they mix from the page surface; quiet's
-       hover used to BE var(--lr-color-surface), i.e. no hover at all. Tint
-       --lr-button-outlined-fill and point this at the same colour. */
+    --_lr-button-resolved-color: var(--lr-button-on-fill, var(--lr-color-on-quiet));
+    --_lr-button-resolved-border: var(--lr-button-border, var(--lr-color-border-normal));
+    /* Hover/press is a colour MIX toward --lr-color-mix-partner. --_lr-button-hover-base is what
+       both mixes move AWAY from -- the fill the active appearance paints. The chrome-less tiers
+       (outlined, plain, quiet, link) paint none, so they mix from the page surface. */
     --_lr-button-hover-base: var(--lr-color-surface);
   }
   /* Each painted tier names its own fill as the mix base, so retuning --lr-button-fill or
      --lr-button-accent-fill retunes that tier's hover and press with it. */
   :host([appearance="filled"]),
   :host([appearance="filled-outlined"]) {
-    --_lr-button-hover-base: var(--lr-button-fill, var(--_lr-button-fill));
+    --_lr-button-hover-base: var(--lr-button-fill, var(--lr-color-fill-quiet));
   }
   :host([appearance="accent"]) {
     --_lr-button-hover-base: var(
@@ -84,7 +46,7 @@ export const styles = css`
     );
     --_lr-button-resolved-color: var(
       --lr-button-accent-on-fill,
-      var(--_lr-button-accent-on-fill)
+      var(--lr-color-on-loud)
     );
     --_lr-button-resolved-border: var(
       --lr-button-accent-fill,
@@ -105,13 +67,13 @@ export const styles = css`
     --_lr-button-resolved-color: var(--lr-button-accent, var(--_lr-button-accent));
     --_lr-button-resolved-border: var(
       --lr-button-outlined-border,
-      var(--_lr-button-outlined-border)
+      var(--lr-color-border-strong)
     );
   }
   :host([appearance="filled-outlined"]) {
     --_lr-button-resolved-border: var(
       --lr-button-outlined-border,
-      var(--_lr-button-outlined-border)
+      var(--lr-color-border-strong)
     );
   }
   :host([appearance="plain"]) {
@@ -132,11 +94,11 @@ export const styles = css`
   :host([appearance="quiet"]) {
     --_lr-button-resolved-color: var(
       --lr-button-quiet-color,
-      var(--_lr-button-quiet-text)
+      var(--lr-color-text-quiet)
     );
     --_lr-button-resolved-border: var(
       --lr-button-quiet-border,
-      var(--_lr-button-quiet-border)
+      var(--lr-color-border)
     );
   }
   /* The four chromatic variants use their loud fill as
@@ -151,9 +113,7 @@ export const styles = css`
      [part~='base'] keeps one corner-radius declaration, lets an inherited or public radius win, and
      leaves appearance="link"'s literal border-radius: 0 intact -- a pill inline link is the
      button-shaped box that appearance exists to avoid. */
-  :host([pill]) {
-    --_lr-button-radius: var(--lr-radius-pill);
-  }
+  :host([pill]),
   :host([circle]) {
     --_lr-button-radius: var(--lr-radius-pill);
   }
@@ -161,7 +121,7 @@ export const styles = css`
     display: inline-flex;
     position: relative;
     box-sizing: border-box;
-    inline-size: var(--lr-button-width, var(--_lr-button-width));
+    inline-size: var(--lr-button-width, 100%);
     /* Opt-in floor (equal-width Cancel/Save pairs); unset it stays 0, as before. */
     min-inline-size: var(--lr-button-min-inline-size, 0);
     max-inline-size: 100%;
@@ -177,25 +137,27 @@ export const styles = css`
     block-size: var(--lr-button-height, auto);
     align-items: center;
     justify-content: var(--lr-button-justify, center);
-    gap: var(--lr-button-gap, var(--_lr-button-gap));
+    gap: var(--lr-button-gap, var(--lr-form-control-gap));
     padding-inline: var(
       --lr-button-padding-inline,
-      var(--_lr-button-padding-inline)
+      var(--lr-form-control-padding-inline)
     );
     padding-block: var(
       --lr-button-padding-block,
-      var(--_lr-button-padding-block)
+      var(--lr-form-control-padding-block)
     );
     border-radius: var(--lr-button-radius, var(--_lr-button-radius));
     border: var(--lr-button-border-width, var(--lr-border-width-thin)) solid
       var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
     background: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
-    color: var(--lr-button-accent-on-fill, var(--_lr-button-accent-on-fill));
+    color: var(--lr-button-accent-on-fill, var(--lr-color-on-loud));
     font: inherit;
     font-family: var(--lr-button-font-family, inherit);
     font-weight: var(--lr-button-font-weight, var(--lr-font-weight-semibold));
-    /* After the "font" shorthand, which would otherwise reset font-size back to the inherited one. */
-    font-size: var(--lr-button-font-size, var(--_lr-button-font-size));
+    /* After the "font" shorthand, which would otherwise reset font-size back to the inherited one.
+       Reads --_lr-button-font-size as a private composition fallback (used by filter-bar) without
+       declaring it on :host. */
+    font-size: var(--lr-button-font-size, var(--_lr-button-font-size, var(--lr-form-control-font-size)));
     line-height: var(--lr-button-line-height, inherit);
     /* In href mode the root is an <a>, which the UA stylesheet underlines while a native <button>
        is not, so every non-link appearance rendered an underline only as a link. appearance="link"
@@ -207,29 +169,22 @@ export const styles = css`
     box-shadow: var(--lr-button-shadow, none);
   }
   :host([appearance="filled"]) [part~="base"] {
-    background: var(--lr-button-fill, var(--_lr-button-fill));
-    color: var(--lr-button-on-fill, var(--_lr-button-on-fill));
-    border-color: var(--lr-button-border, var(--_lr-button-border));
+    background: var(--lr-button-fill, var(--lr-color-fill-quiet));
+    color: var(--lr-button-on-fill, var(--lr-color-on-quiet));
+    border-color: var(--lr-button-border, var(--lr-color-border-normal));
   }
   :host([appearance="accent"]) [part~="base"] {
     background: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
-    color: var(--lr-button-accent-on-fill, var(--_lr-button-accent-on-fill));
+    color: var(--lr-button-accent-on-fill, var(--lr-color-on-loud));
     border-color: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
   }
-  :host([appearance="outlined"]) [part~="base"] {
-    background: var(--lr-button-outlined-fill, var(--_lr-button-outlined-fill));
-    color: var(--lr-button-accent, var(--_lr-button-accent));
-    border-color: var(
-      --lr-button-outlined-border,
-      var(--_lr-button-outlined-border)
-    );
-  }
+  :host([appearance="outlined"]) [part~="base"],
   :host([outline]) [part~="base"] {
-    background: var(--lr-button-outlined-fill, var(--_lr-button-outlined-fill));
+    background: var(--lr-button-outlined-fill, transparent);
     color: var(--lr-button-accent, var(--_lr-button-accent));
     border-color: var(
       --lr-button-outlined-border,
-      var(--_lr-button-outlined-border)
+      var(--lr-color-border-strong)
     );
   }
   /* The filled fill and foreground, but with the outlined tier's border color instead of the
@@ -237,11 +192,11 @@ export const styles = css`
      same-toned surface. Both halves stay on their own knobs, so retuning either tier retunes this
      one. */
   :host([appearance="filled-outlined"]) [part~="base"] {
-    background: var(--lr-button-fill, var(--_lr-button-fill));
-    color: var(--lr-button-on-fill, var(--_lr-button-on-fill));
+    background: var(--lr-button-fill, var(--lr-color-fill-quiet));
+    color: var(--lr-button-on-fill, var(--lr-color-on-quiet));
     border-color: var(
       --lr-button-outlined-border,
-      var(--_lr-button-outlined-border)
+      var(--lr-color-border-strong)
     );
   }
   :host([appearance="plain"]) [part~="base"] {
@@ -251,8 +206,8 @@ export const styles = css`
   }
   :host([appearance="quiet"]) [part~="base"] {
     background: transparent;
-    color: var(--lr-button-quiet-color, var(--_lr-button-quiet-text));
-    border-color: var(--lr-button-quiet-border, var(--_lr-button-quiet-border));
+    color: var(--lr-button-quiet-color, var(--lr-color-text-quiet));
+    border-color: var(--lr-button-quiet-border, var(--lr-color-border));
   }
   /* Two selectors for one state: the native <button> matches :disabled (own attribute or fieldset
      cascade), but an <a> is not a form control, so :disabled never matches it whatever
@@ -395,7 +350,7 @@ export const styles = css`
     aspect-ratio: 1;
     padding-inline: var(
       --lr-button-padding-block,
-      var(--_lr-button-padding-block)
+      var(--lr-form-control-padding-block)
     );
   }
   /* A detected icon-only label holds one glyph and no text, so the truncation clip above has
@@ -419,7 +374,7 @@ export const styles = css`
     display: var(--lr-button-caret-display, inline-flex);
     flex: 0 0 auto;
     align-items: center;
-    font-size: var(--lr-button-caret-size, var(--_lr-button-caret-size));
+    font-size: var(--lr-button-caret-size, var(--lr-size-0-75em));
   }
   [part="caret"] svg {
     transform: rotate(90deg);
@@ -433,27 +388,27 @@ export const styles = css`
   :host([size="2xs"]) {
     --_lr-button-min-height: var(
       --lr-button-size-2xs,
-      var(--_lr-button-size-2xs)
+      var(--lr-form-control-height-2xs)
     );
   }
   :host([size="xs"]) {
     --_lr-button-min-height: var(
       --lr-button-size-xs,
-      var(--_lr-button-size-xs)
+      var(--lr-form-control-height-xs)
     );
   }
   :host([size="s"]),
   :host([size="small"]) {
-    --_lr-button-min-height: var(--lr-button-size-s, var(--_lr-button-size-s));
+    --_lr-button-min-height: var(--lr-button-size-s, var(--lr-form-control-height-s));
   }
   :host([size="l"]),
   :host([size="large"]) {
-    --_lr-button-min-height: var(--lr-button-size-l, var(--_lr-button-size-l));
+    --_lr-button-min-height: var(--lr-button-size-l, var(--lr-form-control-height-l));
   }
   :host([size="xl"]) {
     --_lr-button-min-height: var(
       --lr-button-size-xl,
-      var(--_lr-button-size-xl)
+      var(--lr-form-control-height-xl)
     );
   }
   /* A true inline-link appearance: zero chrome (no padding, border, radius or min-height floor),

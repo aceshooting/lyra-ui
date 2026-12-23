@@ -30,7 +30,7 @@ import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../int
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { AllocationObserverController } from '../../../internal/owned-observer.js';
-import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
@@ -302,6 +302,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private readonly foregrounds = new EventForegroundResolver(this);
   private readonly minuteTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
+  private readonly initialScrollFrame = new OwnedFrame(this);
   private gesture?: SchedulerGesture;
   private readonly dragClickKey = nextId('scheduler-drag');
   private disarmDragClick?: () => void;
@@ -353,6 +354,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     super.disconnectedCallback();
     this.minuteTimer.cancel();
     this.focusCheck.cancel();
+    this.initialScrollFrame.cancel();
     this.disarmDragClick?.();
     this.disarmDragClick = undefined;
     this.endGesture();
@@ -542,7 +544,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.scrollToBusinessHours();
+    this.initialScrollFrame.schedule(() => this.scrollToBusinessHours());
     // The probe exists from here on.
     this.allocation.refresh();
     // A platform without a working ResizeObserver delivers no first size.

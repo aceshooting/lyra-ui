@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'به {agent} سپرده شد',
   handoffFromToAgent: 'از {from} به {to} سپرده شد',
   thinking: 'در حال تفکر…',
+  edit: 'ویرایش',
   fieldRequired: 'این خانه الزامی است.',
   unsupportedFieldType: 'نوع خانهٔ "{type}" پشتیبانی نمی‌شود.',
   valueInvalid: 'مقدار نامعتبر است.',

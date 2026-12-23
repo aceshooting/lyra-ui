@@ -1,4 +1,4 @@
-import { expect, fixture } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import { recordScaleMeasurement, renderedNodeCount } from '../../../../test/scale-budgets.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { publicCollectionTruncation, collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -88,3 +88,13 @@ for (const property of ['attachments', 'attachmentCapabilities', 'queue', 'sourc
     }
   });
 }
+
+it('omits empty chips/controls slots by default and skips the fallback attachment trigger when start is slotted', async () => {
+  const bare = await fixture<HTMLElement>(html`<lr-prompt-input></lr-prompt-input>`);
+  expect(bare.shadowRoot!.querySelector('slot[name="chips"]') === null).to.equal(true);
+  expect(bare.shadowRoot!.querySelector('slot[name="controls"]') === null).to.equal(true);
+  expect(bare.shadowRoot!.querySelector(tag('attachment-trigger')) !== null).to.equal(true);
+
+  const customStart = await fixture<HTMLElement>(html`<lr-prompt-input><button slot="start" type="button">Custom</button></lr-prompt-input>`);
+  expect(customStart.shadowRoot!.querySelector(tag('attachment-trigger')) === null).to.equal(true);
+});

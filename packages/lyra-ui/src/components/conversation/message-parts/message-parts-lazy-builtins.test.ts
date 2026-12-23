@@ -8,7 +8,7 @@ import '../../lr-message-parts.js';
 it('loads newly encountered tool, attachment, JSON and retry renderers while retaining ordered content', async function () {
   oncePerPage(this);
   const tags = ['lr-tool-call-block', 'lr-tool-result-view', 'lr-attachment-chip', 'lr-json-viewer', 'lr-button'];
-  for (const name of tags) expect(customElements.get(name) === undefined, `${name} is initially deferred`).to.equal(true);
+  for (const name of [...tags, 'lr-markdown']) expect(customElements.get(name) === undefined, `${name} is initially deferred`).to.equal(true);
   const element = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain" tool-display="block"
     .strings=${{ loading: 'Loading message content' }}></lr-message-parts>`);
   let sawLoading = false;
@@ -42,6 +42,7 @@ it('loads newly encountered tool, attachment, JSON and retry renderers while ret
     expect((element.shadowRoot!.querySelector('lr-attachment-chip') as HTMLElement & { name: string }).name).to.equal('Notes.txt');
     expect((element.shadowRoot!.querySelector('lr-json-viewer') as HTMLElement & { data: unknown }).data).to.deep.equal({ total: 3 });
     expect(element.shadowRoot!.querySelectorAll('[aria-busy="true"]').length).to.equal(0);
+    expect(customElements.get('lr-markdown') === undefined, 'plain mode never loads lr-markdown').to.equal(true);
     const retry = oneEvent(element, 'lr-part-retry');
     element.shadowRoot!.querySelector<HTMLElement>('lr-button')!.click();
     expect((await retry).detail.part.id).to.equal('retry');

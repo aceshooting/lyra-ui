@@ -129,7 +129,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Azzjoni approvata.',
   confirmDeniedAnnounce: 'Azzjoni miċħuda.',
   deny: 'Iċħad',
-  edit: 'Editja',
   approve: 'Approva',
   invalidJson: 'JSON invalidu.',
   fieldMustBeString: 'Irid ikun string.',

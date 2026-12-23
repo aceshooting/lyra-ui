@@ -125,7 +125,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'လုပ်ဆောင်မှုကို အတည်ပြုပြီးပါပြီ။',
   confirmDeniedAnnounce: 'လုပ်ဆောင်မှုကို ငြင်းပယ်လိုက်သည်။',
   deny: 'ငြင်းပယ်ရန်',
-  edit: 'တည်းဖြတ်ရန်',
   approve: 'အတည်ပြုရန်',
   invalidJson: 'JSON မမှန်ကန်ပါ။',
   fieldMustBeString: 'စာသားဖြစ်ရမည်။',

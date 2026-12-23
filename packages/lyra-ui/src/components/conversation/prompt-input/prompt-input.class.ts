@@ -309,10 +309,17 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     }
     return hasLoss ? this.localize('promptInputInputLimit') : '';
   }
+  private hasAnyCollectionLoss(): boolean {
+    for (const name of LyraPromptInput.ownedCollectionProperties) {
+      if (publicCollectionTruncation(this, name)) return true;
+    }
+    return false;
+  }
   private get inputLimitMessage(): string {
-    if (this.projectedQueue().omittedAttachments > 0) {
+    if (Array.isArray(this.queue) && this.queue.length > 0 && this.projectedQueue().omittedAttachments > 0) {
       return this.localize('promptInputCollectionLimit');
     }
+    if (!this.hasAnyCollectionLoss()) return '';
     for (const name of PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES) {
       if (publicCollectionTruncation(this, name)) {
         return this.localize('promptInputCollectionLimit');
@@ -325,12 +332,22 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     }
     return '';
   }
+  private lastInputLimitKey = '';
   private syncInputLimitAnnouncement(): void {
+    const queueAttachmentLoss = Array.isArray(this.queue) && this.queue.length > 0 ? this.projectedQueue().omittedAttachments : 0;
+    if (queueAttachmentLoss === 0 && !this.hasAnyCollectionLoss()) {
+      if (this.lastInputLimitKey !== '') {
+        this.lastInputLimitKey = '';
+        syncInputLimit(this.inputLimitAnnouncements, '|||||||||0', '');
+      }
+      return;
+    }
     const losses = this.inputLosses;
-    const queueAttachmentLoss = this.projectedQueue().omittedAttachments;
+    const key = `${losses.map((loss) => inputLossKey(loss)).join('|')}|${queueAttachmentLoss}`;
+    this.lastInputLimitKey = key;
     syncInputLimit(
       this.inputLimitAnnouncements,
-      `${losses.map((loss) => inputLossKey(loss)).join('|')}|${queueAttachmentLoss}`,
+      key,
       this.inputLimitMessageFor(losses, queueAttachmentLoss),
     );
   }
@@ -618,9 +635,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  private hasLazyChildrenRendered = false;
+
   protected override updated(_changed: PropertyValues): void {
     super.updated(_changed);
-    ensureLazyChildren(this, 'prompt-input');
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'prompt-input');
     this.syncInputLimitAnnouncement();
     const focused = this.focusedBeforeReadOnly;
     this.focusedBeforeReadOnly = undefined;
@@ -972,15 +991,55 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     return this.projectedQueue().items;
   }
 
+  private readonly onCameraRequest = (event: CustomEvent<null>): void => {
+    this.reemit(event, 'lr-camera-request');
+  };
+
+  private readonly onAudioRequest = (event: CustomEvent<null>): void => {
+    this.reemit(event, 'lr-audio-request');
+  };
+
+  private readonly onQueueChange = (event: CustomEvent<PromptQueueChangeDetail>): void => {
+    this.reemit(event, 'lr-queue-change');
+  };
+
+  private readonly onSendNow = (event: CustomEvent<{ item: PromptQueueItem }>): void => {
+    this.reemit(event, 'lr-send-now');
+  };
+
+  private readonly onModelChange = (
+    event: CustomEvent<{ value: string; inCatalog: boolean }>
+  ): void => {
+    if (this.acceptsPickerCommit) this.model = event.detail.value;
+    this.reemit(event, 'lr-model-change');
+  };
+
+  private readonly onVoiceChange = (
+    event: CustomEvent<{ value: string; inCatalog: boolean }>
+  ): void => {
+    if (this.acceptsPickerCommit) this.voice = event.detail.value;
+    this.reemit(event, 'lr-voice-change');
+  };
+
+  private readonly onSourcesChange = (
+    event: CustomEvent<{ selectedSourceIds: string[] }>
+  ): void => {
+    if (this.acceptsPickerCommit) this.selectedSourceIds = event.detail.selectedSourceIds;
+    this.reemit(event, 'lr-sources-change');
+  };
+
+  private readonly onMentionClose = (event: Event): void => {
+    event.stopPropagation();
+    this.closeSuggestions();
+  };
+
   private renderDefaultAttachmentTrigger(): TemplateResult {
     return html`<lr-attachment-trigger .strings=${this.strings} multiple
       .capabilities=${this.attachmentCapabilities}
       .disabled=${this.disabled || this.readOnly}
       @lr-files=${this.onFiles}
-      @lr-camera-request=${(event: CustomEvent<null>) =>
-        this.reemit(event, 'lr-camera-request')}
-      @lr-audio-request=${(event: CustomEvent<null>) =>
-        this.reemit(event, 'lr-audio-request')}
+      @lr-camera-request=${this.onCameraRequest}
+      @lr-audio-request=${this.onAudioRequest}
     ></lr-attachment-trigger>`;
   }
 
@@ -1047,15 +1106,20 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   private renderControls(): TemplateResult | typeof nothing {
-    const modelCatalog = normalizeCatalog<LyraModelCatalogEntry>(this.modelCatalog);
-    const voiceCatalog = normalizeCatalog<LyraVoiceCatalogEntry>(this.voiceCatalog);
-    const sources = this.effectiveSources;
+    const hasSources = Array.isArray(this.sources) && this.sources.length > 0;
+    if (!this.modelCatalog && !this.voiceCatalog && !hasSources) {
+      return nothing;
+    }
+    const modelCatalog = this.modelCatalog ? normalizeCatalog<LyraModelCatalogEntry>(this.modelCatalog) : [];
+    const voiceCatalog = this.voiceCatalog ? normalizeCatalog<LyraVoiceCatalogEntry>(this.voiceCatalog) : [];
+    const sources = hasSources ? this.effectiveSources : [];
     if (
       modelCatalog.length === 0 &&
       voiceCatalog.length === 0 &&
       sources.length === 0
     )
       return nothing;
+    this.hasLazyChildrenRendered = true;
     return html`<div
       part="controls"
       role="group"
@@ -1067,12 +1131,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
             .catalog=${this.modelCatalog}
             .value=${live(this.model)}
             .disabled=${this.disabled}
-            @lr-change=${(
-              event: CustomEvent<{ value: string; inCatalog: boolean }>
-            ) => {
-              if (this.acceptsPickerCommit) this.model = event.detail.value;
-              this.reemit(event, 'lr-model-change');
-            }}
+            @lr-change=${this.onModelChange}
           ></lr-model-select>`
         : nothing}
       ${voiceCatalog.length
@@ -1081,12 +1140,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
             .catalog=${this.voiceCatalog}
             .value=${live(this.voice)}
             .disabled=${this.disabled}
-            @lr-change=${(
-              event: CustomEvent<{ value: string; inCatalog: boolean }>
-            ) => {
-              if (this.acceptsPickerCommit) this.voice = event.detail.value;
-              this.reemit(event, 'lr-voice-change');
-            }}
+            @lr-change=${this.onVoiceChange}
           ></lr-voice-picker>`
         : nothing}
       ${sources.length
@@ -1104,12 +1158,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
               .readonly=${this.readOnly}
               .sources=${sources}
               .selectedSourceIds=${live(this.effectiveSelectedSourceIds)}
-              @lr-selection-change=${(
-                event: CustomEvent<{ selectedSourceIds: string[] }>
-              ) => {
-                if (this.acceptsPickerCommit) this.selectedSourceIds = event.detail.selectedSourceIds;
-                this.reemit(event, 'lr-sources-change');
-              }}
+              @lr-selection-change=${this.onSourcesChange}
             ></lr-source-picker>
           </details>`
         : nothing}
@@ -1120,10 +1169,19 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     const hostLabel = this.accessibleLabel;
     const label = hostLabel === '' ? '' : normalizeLabel(hostLabel) ??
       (this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('promptInputLabel'));
-    const attachments = this.effectiveAttachments;
-    const queue = this.effectiveQueue;
+    const attachments = Array.isArray(this.attachments) && this.attachments.length > 0 ? this.effectiveAttachments : [];
+    const queue = Array.isArray(this.queue) && this.queue.length > 0 ? this.effectiveQueue : [];
     const hasChips = attachments.length > 0 || this.slotPresence.has('chips');
     const hasFooter = this.slotPresence.has('footer');
+    const hasCustomStart = this.slotPresence.hasResolved('start');
+    const hasSuggestions = Boolean(
+      (Array.isArray(this.mentionItems) && this.mentionItems.length > 0) ||
+      (Array.isArray(this.commandItems) && this.commandItems.length > 0) ||
+      this.activeSuggestion,
+    );
+    this.hasLazyChildrenRendered = queue.length > 0 || hasSuggestions;
+    const controls = this.renderControls();
+    const hasControlsSlot = controls !== nothing || this.slotPresence.has('controls');
     return html`<section
       part="base"
       aria-label=${label}
@@ -1139,13 +1197,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
             .readonly=${this.readOnly}
             .items=${queue}
             .disabled=${this.disabled}
-            @lr-queue-change=${(event: CustomEvent<PromptQueueChangeDetail>) =>
-              this.reemit(event, 'lr-queue-change')}
-            @lr-send-now=${(event: CustomEvent<{ item: PromptQueueItem }>) =>
-              this.reemit(event, 'lr-send-now')}
+            @lr-queue-change=${this.onQueueChange}
+            @lr-send-now=${this.onSendNow}
           ></lr-prompt-queue>`
         : nothing}
-      <slot name="controls">${this.renderControls()}</slot>
+      ${hasControlsSlot ? html`<slot name="controls">${controls}</slot>` : nothing}
       ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
       <lr-chat-composer .strings=${this.strings}
         part="composer"
@@ -1182,7 +1238,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
           ? html`<slot name="toolbar" slot="toolbar"></slot>`
           : nothing}
         <span slot="start" part="start">
-          <slot name="start">${this.renderDefaultAttachmentTrigger()}</slot>
+          <slot name="start">${hasCustomStart ? nothing : this.renderDefaultAttachmentTrigger()}</slot>
         </span>
         ${hasChips
           ? html`<div
@@ -1199,12 +1255,12 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
                 )}</slot
               >
             </div>`
-          : html`<slot name="chips" hidden aria-hidden="true"></slot>`}
+          : nothing}
         ${this.slotPresence.has('end')
           ? html`<slot name="end" slot="end"></slot>`
           : nothing}
       </lr-chat-composer>
-      ${this.mentionItems?.length || this.commandItems?.length || this.activeSuggestion
+      ${hasSuggestions
         ? html`<lr-mention-popover
         .strings=${this.strings}
         .anchor=${this.suggestionAnchor}
@@ -1214,10 +1270,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
         !this.readOnly &&
         this.activeSuggestion !== null}
         @lr-mention-select=${this.onSuggestionSelect}
-        @lr-mention-close=${(event: Event) => {
-          event.stopPropagation();
-          this.closeSuggestions();
-        }}
+        @lr-mention-close=${this.onMentionClose}
       ></lr-mention-popover>`
         : nothing}
       <div part=${hasFooter ? 'footer' : nothing} ?hidden=${!hasFooter}>

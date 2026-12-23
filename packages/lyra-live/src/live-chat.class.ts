@@ -1010,6 +1010,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private onReady(event: Event): void {
     const detail = (event as CustomEvent<LyraGenReady>).detail;
+    this.focusLink.noteReady(detail, this.liveView);
     if (this.showMetrics && this.renderStarted !== undefined) {
       const ms = Math.max(0, performance.now() - this.renderStarted);
       this.renderMs = Math.round(ms);

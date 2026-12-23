@@ -68,6 +68,7 @@ import type { LyraChatViewport, LyraChatViewportEventMap } from './components/co
 import type { LyraCheckpoint, LyraCheckpointEventMap } from './components/conversation/checkpoint/checkpoint.class.js';
 import type { LyraCodeBlockCore, LyraCodeBlockCoreEventMap } from './components/conversation/code-block/code-block-core.class.js';
 import type { LyraCodeBlock, LyraCodeBlockEventMap } from './components/conversation/code-block/code-block.class.js';
+import type { LyraCommentThread, LyraCommentThreadEventMap } from './components/conversation/comment-thread/comment-thread.class.js';
 import type { LyraConversationItem, LyraConversationItemEventMap } from './components/conversation/conversation-item/conversation-item.class.js';
 import type { LyraGenerationMetrics, LyraGenerationMetricsEventMap } from './components/conversation/generation-metrics/generation-metrics.class.js';
 import type { LyraHandoffDivider } from './components/conversation/handoff-divider/handoff-divider.class.js';
@@ -117,6 +118,7 @@ import type { LyraGauge } from './components/data/gauge/gauge.class.js';
 import type { LyraGraphQueryBuilder, LyraGraphQueryBuilderEventMap } from './components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmap, LyraHeatmapEventMap } from './components/data/heatmap/heatmap.class.js';
 import type { LyraKanban, LyraKanbanEventMap } from './components/data/kanban/kanban.class.js';
+import type { LyraLogViewer, LyraLogViewerEventMap } from './components/data/log-viewer/log-viewer.class.js';
 import type { LyraPagination, LyraPaginationEventMap } from './components/data/pagination/pagination.class.js';
 import type { LyraPivotTable, LyraPivotTableEventMap } from './components/data/pivot-table/pivot-table.class.js';
 import type { LyraRadialBar } from './components/data/radial-bar/radial-bar.class.js';
@@ -165,6 +167,7 @@ import type { LyraRadioGroup, LyraRadioGroupEventMap } from './components/forms/
 import type { LyraRadio, LyraRadioEventMap } from './components/forms/radio/radio.class.js';
 import type { LyraRichTextEditor, LyraRichTextEditorEventMap } from './components/forms/rich-text-editor/rich-text-editor.class.js';
 import type { LyraRubricForm, LyraRubricFormEventMap } from './components/forms/rubric-form/rubric-form.class.js';
+import type { LyraSearchQueryInput, LyraSearchQueryInputEventMap } from './components/forms/search-query-input/search-query-input.class.js';
 import type { LyraSelect, LyraSelectEventMap } from './components/forms/select/select.class.js';
 import type { LyraSignaturePad, LyraSignaturePadEventMap } from './components/forms/signature-pad/signature-pad.class.js';
 import type { LyraSlider, LyraSliderEventMap } from './components/forms/slider/slider.class.js';
@@ -176,6 +179,7 @@ import type { LyraTimeZoneCatalog, LyraTimeZonePicker, LyraTimeZonePickerEventMa
 import type { LyraToggleGroup, LyraToggleGroupEventMap } from './components/forms/toggle-group/toggle-group.class.js';
 import type { LyraToggle, LyraToggleEventMap } from './components/forms/toggle/toggle.class.js';
 import type { LyraTokenInput, LyraTokenInputEventMap } from './components/forms/token-input/token-input.class.js';
+import type { LyraTreeSelect, LyraTreeSelectEventMap } from './components/forms/tree-select/tree-select.class.js';
 import type { LyraUnitCatalog, LyraUnitPicker, LyraUnitPickerEventMap } from './components/forms/unit-picker/unit-picker.class.js';
 import type { LyraAppRailGroup, LyraAppRailGroupEventMap } from './components/layout/app-rail-group/app-rail-group.class.js';
 import type { LyraAppRailItem, LyraAppRailItemEventMap } from './components/layout/app-rail/app-rail-item.class.js';
@@ -3991,6 +3995,76 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraCommandPalette['accessibleLabel'];
       'manual-filter'?: LyraCommandPalette['manualFilter'];
+    };
+  };
+  'lr-comment-thread': {
+    element: LyraCommentThread;
+    properties: LyraElementProperties<
+      LyraCommentThread,
+      | 'allowReply'
+      | 'allowResolve'
+      | 'comments'
+      | 'disabled'
+      | 'label'
+      | 'locale'
+      | 'maxDepth'
+      | 'placeholder'
+      | 'readonly'
+      | 'resolved'
+      | 'strings',
+      {}
+    >;
+    events: LyraCommentThreadEventMap;
+    eventNames:       | 'lr-comment-delete'
+      | 'lr-comment-edit'
+      | 'lr-comment-react'
+      | 'lr-comment-submit'
+      | 'lr-thread-resolve';
+    cssNames:       | '--lr-comment-thread-avatar-bg'
+      | '--lr-comment-thread-avatar-color'
+      | '--lr-comment-thread-avatar-size'
+      | '--lr-comment-thread-bg'
+      | '--lr-comment-thread-border-color'
+      | '--lr-comment-thread-gap'
+      | '--lr-comment-thread-indent'
+      | '--lr-comment-thread-input-bg'
+      | '--lr-comment-thread-input-border-color'
+      | '--lr-comment-thread-input-color'
+      | '--lr-comment-thread-input-hover-border-color'
+      | '--lr-comment-thread-item-gap'
+      | '--lr-comment-thread-padding'
+      | '--lr-comment-thread-radius'
+      | '--lr-comment-thread-rail-color'
+      | '--lr-comment-thread-reaction-active-bg'
+      | '--lr-comment-thread-reaction-bg'
+      | '--lr-comment-thread-reaction-border-color'
+      | '--lr-comment-thread-reaction-color'
+      | '--lr-comment-thread-reaction-hover-bg'
+      | '--lr-comment-thread-reaction-reacted-bg'
+      | '--lr-comment-thread-reaction-reacted-border-color'
+      | '--lr-comment-thread-reaction-reacted-color'
+      | '--lr-comment-thread-resolved-bg'
+      | '--lr-comment-thread-resolved-border-color'
+      | '--lr-comment-thread-resolved-color'
+      | '--lr-comment-thread-submit-active-bg'
+      | '--lr-comment-thread-submit-bg'
+      | '--lr-comment-thread-submit-border-color'
+      | '--lr-comment-thread-submit-color'
+      | '--lr-comment-thread-submit-hover-bg'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius';
+    attributeAliases: {
+      'allow-reply'?: LyraCommentThread['allowReply'];
+      'allow-resolve'?: LyraCommentThread['allowResolve'];
+      'max-depth'?: LyraCommentThread['maxDepth'];
     };
   };
   'lr-commit-card': {
@@ -9547,6 +9621,7 @@ export interface LyraComponentTypeMap {
       | 'barSlotWidth'
       | 'barWidth'
       | 'barX'
+      | 'canvasThreshold'
       | 'categoryAlignment'
       | 'categoryBands'
       | 'categoryText'
@@ -9575,6 +9650,7 @@ export interface LyraComponentTypeMap {
       | 'nullStyle'
       | 'pointText'
       | 'preparedData'
+      | 'renderer'
       | 'reverseCategories'
       | 'roundedBars'
       | 'scale'
@@ -9678,6 +9754,7 @@ export interface LyraComponentTypeMap {
       'bar-interaction'?: LyraLiteChart['barInteraction'];
       'bar-slot-width'?: LyraLiteChart['barSlotWidth'];
       'bar-width'?: LyraLiteChart['barWidth'];
+      'canvas-threshold'?: LyraLiteChart['canvasThreshold'];
       'category-alignment'?: LyraLiteChart['categoryAlignment'];
       'data-table-toggle'?: LyraLiteChart['dataTableToggle'];
       'follow-latest'?: LyraLiteChart['followLatest'];
@@ -9838,6 +9915,55 @@ export interface LyraComponentTypeMap {
       'trigger-display'?: LyraLocalePicker['triggerDisplay'];
       'value'?: LyraLocalePicker['defaultValue'];
       'without-flags'?: LyraLocalePicker['withoutFlags'];
+    };
+  };
+  'lr-log-viewer': {
+    element: LyraLogViewer;
+    properties: LyraElementProperties<
+      LyraLogViewer,
+      | 'emptyLabel'
+      | 'entries'
+      | 'follow'
+      | 'label'
+      | 'levels'
+      | 'locale'
+      | 'maxEntries'
+      | 'regex'
+      | 'search'
+      | 'showSources'
+      | 'showTimestamps'
+      | 'strings'
+      | 'wrap',
+      {}
+    >;
+    events: LyraLogViewerEventMap;
+    eventNames:       | 'lr-filter-change'
+      | 'lr-follow-change'
+      | 'lr-log-copy'
+      | 'lr-log-export'
+      | 'lr-log-select';
+    cssNames:       | '--lr-log-viewer-border-color'
+      | '--lr-log-viewer-button-active-bg'
+      | '--lr-log-viewer-button-hover-bg'
+      | '--lr-log-viewer-error-row-bg'
+      | '--lr-log-viewer-height'
+      | '--lr-log-viewer-jump-active-bg'
+      | '--lr-log-viewer-jump-bg'
+      | '--lr-log-viewer-jump-hover-bg'
+      | '--lr-log-viewer-radius'
+      | '--lr-log-viewer-row-active-bg'
+      | '--lr-log-viewer-row-border-color'
+      | '--lr-log-viewer-row-hover-bg'
+      | '--lr-log-viewer-row-selected-bg'
+      | '--lr-log-viewer-surface-color'
+      | '--lr-log-viewer-toggle-active-bg'
+      | '--lr-log-viewer-toolbar-bg'
+      | '--lr-log-viewer-warn-row-bg';
+    attributeAliases: {
+      'empty-label'?: LyraLogViewer['emptyLabel'];
+      'max-entries'?: LyraLogViewer['maxEntries'];
+      'show-sources'?: LyraLogViewer['showSources'];
+      'show-timestamps'?: LyraLogViewer['showTimestamps'];
     };
   };
   'lr-map': {
@@ -15041,6 +15167,125 @@ export interface LyraComponentTypeMap {
       'without-shadow'?: LyraScroller['withoutShadow'];
     };
   };
+  'lr-search-query-input': {
+    element: LyraSearchQueryInput;
+    properties: LyraElementProperties<
+      LyraSearchQueryInput,
+      | 'accessibleLabel'
+      | 'appearance'
+      | 'autocapitalize'
+      | 'autocomplete'
+      | 'autocorrect'
+      | 'clearable'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'enterKeyHint'
+      | 'enterkeyhint'
+      | 'errorText'
+      | 'facets'
+      | 'form'
+      | 'hint'
+      | 'inputMode'
+      | 'inputmode'
+      | 'label'
+      | 'labelDisplay'
+      | 'labelPlacement'
+      | 'locale'
+      | 'maxTokens'
+      | 'name'
+      | 'pill'
+      | 'placeholder'
+      | 'readonly'
+      | 'required'
+      | 'selectionDirection'
+      | 'selectionEnd'
+      | 'selectionStart'
+      | 'size'
+      | 'spellcheck'
+      | 'strings'
+      | 'tokens'
+      | 'value'
+      | 'withClear',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraSearchQueryInputEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-change'
+      | 'lr-clear'
+      | 'lr-input'
+      | 'lr-invalid'
+      | 'lr-search';
+    cssNames:       | '--lr-form-control-focus-outline'
+      | '--lr-form-control-focus-shadow'
+      | '--lr-form-control-font-size'
+      | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-collapse-inline-size'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-padding-block'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
+      | '--lr-overlay-border'
+      | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-anchored'
+      | '--lr-overlay-surface'
+      | '--lr-search-query-input-action-hover-bg'
+      | '--lr-search-query-input-border-color'
+      | '--lr-search-query-input-control-height'
+      | '--lr-search-query-input-control-min-height'
+      | '--lr-search-query-input-fill'
+      | '--lr-search-query-input-focus-border-color'
+      | '--lr-search-query-input-font-size'
+      | '--lr-search-query-input-gap'
+      | '--lr-search-query-input-input-inline-size'
+      | '--lr-search-query-input-invalid-border-color'
+      | '--lr-search-query-input-min-input-inline-size'
+      | '--lr-search-query-input-negated-token-bg'
+      | '--lr-search-query-input-negated-token-color'
+      | '--lr-search-query-input-option-hover-bg'
+      | '--lr-search-query-input-padding'
+      | '--lr-search-query-input-placeholder-color'
+      | '--lr-search-query-input-radius'
+      | '--lr-search-query-input-shadow'
+      | '--lr-search-query-input-token-bg'
+      | '--lr-search-query-input-token-color'
+      | '--lr-search-query-input-token-gap'
+      | '--lr-search-query-input-token-key-color'
+      | '--lr-search-query-input-token-padding'
+      | '--lr-search-query-input-token-radius'
+      | '--lr-select-listbox-padding'
+      | '--lr-select-option-min-block-size'
+      | '--lr-select-option-padding'
+      | '--lr-select-option-radius';
+    attributeAliases: {
+      'aria-label'?: LyraSearchQueryInput['accessibleLabel'];
+      'custom-error'?: LyraSearchQueryInput['customError'];
+      'enterkeyhint'?: LyraSearchQueryInput['enterKeyHint'];
+      'error-text'?: LyraSearchQueryInput['errorText'];
+      'inputmode'?: LyraSearchQueryInput['inputMode'];
+      'label-display'?: LyraSearchQueryInput['labelDisplay'];
+      'label-placement'?: LyraSearchQueryInput['labelPlacement'];
+      'max-tokens'?: LyraSearchQueryInput['maxTokens'];
+      'value'?: LyraSearchQueryInput['defaultValue'];
+      'with-clear'?: LyraSearchQueryInput['withClear'];
+    };
+  };
   'lr-section-nav': {
     element: LyraSectionNav;
     properties: LyraElementProperties<
@@ -18756,6 +19001,119 @@ export interface LyraComponentTypeMap {
       | '--lr-tree-toggle-size'
       | '--show-duration';
     attributeAliases: {};
+  };
+  'lr-tree-select': {
+    element: LyraTreeSelect;
+    properties: LyraElementProperties<
+      LyraTreeSelect,
+      | 'appearance'
+      | 'cascade'
+      | 'clearable'
+      | 'customError'
+      | 'defaultValue'
+      | 'defaultValues'
+      | 'disabled'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'label'
+      | 'labelDisplay'
+      | 'labelPlacement'
+      | 'leafOnly'
+      | 'loadChildren'
+      | 'locale'
+      | 'maxTagCount'
+      | 'multiple'
+      | 'name'
+      | 'nodes'
+      | 'open'
+      | 'pill'
+      | 'placeholder'
+      | 'readonly'
+      | 'required'
+      | 'searchable'
+      | 'size'
+      | 'strings'
+      | 'value'
+      | 'values'
+      | 'withClear',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraTreeSelectEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-after-hide'
+      | 'lr-after-show'
+      | 'lr-change'
+      | 'lr-clear'
+      | 'lr-collapse'
+      | 'lr-expand'
+      | 'lr-hide'
+      | 'lr-input'
+      | 'lr-invalid'
+      | 'lr-show';
+    cssNames:       | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-collapse-inline-size'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-overlay-border'
+      | '--lr-overlay-radius'
+      | '--lr-overlay-surface'
+      | '--lr-tree-select-clear-hover-bg'
+      | '--lr-tree-select-font-size'
+      | '--lr-tree-select-gap'
+      | '--lr-tree-select-indent'
+      | '--lr-tree-select-node-active-bg'
+      | '--lr-tree-select-node-selected-bg'
+      | '--lr-tree-select-node-selected-border-color'
+      | '--lr-tree-select-node-selected-color'
+      | '--lr-tree-select-open-border-color'
+      | '--lr-tree-select-open-shadow'
+      | '--lr-tree-select-popup-max-height'
+      | '--lr-tree-select-popup-padding'
+      | '--lr-tree-select-radius'
+      | '--lr-tree-select-retry-hover-bg'
+      | '--lr-tree-select-search-clear-hover-bg'
+      | '--lr-tree-select-tag-bg'
+      | '--lr-tree-select-tag-color'
+      | '--lr-tree-select-tag-font-size'
+      | '--lr-tree-select-tag-max-size'
+      | '--lr-tree-select-tag-padding'
+      | '--lr-tree-select-tag-radius'
+      | '--lr-tree-select-tag-remove-hover-bg'
+      | '--lr-tree-select-toggle-hover-bg'
+      | '--lr-tree-select-trigger-active-bg'
+      | '--lr-tree-select-trigger-border-color'
+      | '--lr-tree-select-trigger-fill'
+      | '--lr-tree-select-trigger-hover-bg'
+      | '--lr-tree-select-trigger-hover-border-color'
+      | '--lr-tree-select-trigger-min-height'
+      | '--lr-tree-select-trigger-padding';
+    attributeAliases: {
+      'custom-error'?: LyraTreeSelect['customError'];
+      'error-text'?: LyraTreeSelect['errorText'];
+      'label-display'?: LyraTreeSelect['labelDisplay'];
+      'label-placement'?: LyraTreeSelect['labelPlacement'];
+      'leaf-only'?: LyraTreeSelect['leafOnly'];
+      'max-tag-count'?: LyraTreeSelect['maxTagCount'];
+      'value'?: LyraTreeSelect['defaultValue'];
+      'with-clear'?: LyraTreeSelect['withClear'];
+    };
   };
   'lr-treemap': {
     element: LyraTreemap;

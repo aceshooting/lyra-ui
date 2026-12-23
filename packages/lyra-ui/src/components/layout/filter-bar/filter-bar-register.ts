@@ -1,10 +1,10 @@
 // Lean registration entry for `<lr-filter-bar>`: it registers the tag and nothing else.
 //
-// `lr-filter-bar.js` (the default entry) registers `<lr-button>` and `<lr-chip>`/`<lr-chip-group>`
-// up front and each filter type's control -- `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
-// `<lr-dropdown-item>` (the `'checkbox-menu'` branch), `<lr-date-input>`, `<lr-input>` -- plus
-// `<lr-spinner>` (the `loading` status) the first time a bar renders it, because `filters` is a
-// runtime value this component cannot inspect ahead of time.
+// `lr-filter-bar.js` (the default entry) registers `<lr-button>` up front and defers each filter
+// type's control -- `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` + `<lr-dropdown-item>` (the
+// `'checkbox-menu'` branch), `<lr-date-input>`, `<lr-input>` -- plus `<lr-chip>`/`<lr-chip-group>`
+// (active-filter chips) and `<lr-spinner>` (the `loading` status) until a bar first renders them,
+// because `filters` and `value` are runtime inputs this component cannot inspect ahead of time.
 //
 // This entry registers nothing on demand. Import it INSTEAD of `lr-filter-bar.js` when every control
 // must be defined synchronously (or a bundler must not see the deferred imports), then import each

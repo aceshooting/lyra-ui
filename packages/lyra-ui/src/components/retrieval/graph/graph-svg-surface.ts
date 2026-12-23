@@ -6,6 +6,7 @@ import { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide } from './graph-canv
 import { finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { admittedLinkDash, ownGraphText } from './graph-model.js';
+import { hasD3Force } from './graph-loader.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
 import { type GraphScene, type SimNode, FOCUS_HALO_PADDING, HULL_PADDING, NODE_LABEL_MIN_ZOOM, sanitizeNodeColor } from './graph-scene.js';
 import type { GraphViewport } from './graph-viewport.js';
@@ -192,7 +193,7 @@ export class GraphSvgSurface {
       this.host.renderRoot.querySelectorAll('[part="community-label"]')
     ) as SVGTextElement[];
 
-    if (this.host.layout !== 'layered') {
+    if (this.host.layout === 'force' && hasD3Force(this.viewport.d3)) {
       const { simNodes } = this.scene;
       nodeEls.forEach((el, i) => {
         const id = simNodes[i]?.id;
@@ -201,7 +202,7 @@ export class GraphSvgSurface {
           if (!dragTarget || this.scene.boundNodeEls.has(dragTarget)) continue;
           this.scene.boundNodeEls.add(dragTarget);
           this.viewport.d3!.select<Element, SimNode>(dragTarget).call(
-            this.viewport.d3!.drag<Element, SimNode>()
+            (this.viewport.d3 as import('./graph-loader.js').D3Modules).drag<Element, SimNode>()
               .on('start', (event) => {
                 this.viewport.isDragging = true;
                 // Keep a node drag from also triggering the svg's own pan gesture, and end any
@@ -250,6 +251,30 @@ export class GraphSvgSurface {
 
   /** Whether any rendered node may still carry a d3-drag binding from a force layout. */
   #hasNodeDragBindings = false;
+
+  /** Detaches drag bindings and drops cached SVG element arrays on confirmed disconnect. */
+  releaseDetachedDom(): void {
+    if (this.#hasNodeDragBindings && this.viewport.d3) {
+      this.#hasNodeDragBindings = false;
+      for (const target of [...this.nodeEls, ...this.#nodeHitEls]) {
+        this.viewport.d3.select(target).on?.('.drag', null);
+      }
+    }
+    this.gEl = undefined;
+    this.#focusHaloEl = undefined;
+    this.nodeEls = [];
+    this.#nodeHitEls = [];
+    this.#nodeLabelEls = [];
+    this.#expandIndicatorEls = [];
+    this.#communityHullEls = [];
+    this.#communityHullHitEls = [];
+    this.#communityLabelEls = [];
+    this.linkEls = [];
+    this.#linkHitEls = [];
+    this.linkLabelEls = [];
+    this.#linkLabelHiddenByLength = [];
+    this.danglingLinkEls = [];
+  }
 
   /**
    * Invert zoom explicitly. WebKit paints non-scaling strokes correctly but hit-tests their

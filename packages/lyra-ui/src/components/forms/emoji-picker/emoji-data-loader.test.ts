@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
+  importJsonWithJsFallback,
   loadEmojiData,
   loadEmojiDataCached,
   loadEmojiDataOutcome,
@@ -330,5 +331,62 @@ describe('peer missing vs. peer failed', () => {
       expect(Array.isArray(groups)).to.be.true;
     });
     expect(calls).to.equal(2);
+  });
+
+  it('falls back to a plain dynamic import when the JSON-attribute import rejects with a MIME/TypeError, but not when missing', async () => {
+    const sample = { default: [{ emoji: '😀', group: 0, annotation: 'grinning face' }] };
+
+    // Primary succeeds: fallback is never invoked.
+    let fallbackCalls = 0;
+    const direct = await importJsonWithJsFallback(
+      () => Promise.resolve(sample),
+      () => {
+        fallbackCalls += 1;
+        return Promise.resolve([]);
+      },
+    );
+    expect(direct).to.equal(sample);
+    expect(fallbackCalls).to.equal(0);
+
+    // Primary fails with MIME/TypeError (e.g. dev server serving JSON as text/javascript): fallback succeeds.
+    const mimeError = new TypeError(
+      'Failed to load module script: Expected a JSON module script but the server responded with a MIME type of "text/javascript".',
+    );
+    const recovered = await loadEmojiDataOutcome('en', () =>
+      importJsonWithJsFallback(
+        () => Promise.reject(mimeError),
+        () => {
+          fallbackCalls += 1;
+          return Promise.resolve(sample);
+        },
+      ),
+    );
+    expect(Array.isArray(recovered)).to.equal(true);
+    expect(fallbackCalls).to.equal(1);
+
+    // Primary fails with missing-peer error: fallback is skipped and missing reason is preserved.
+    let missingOutcome: unknown;
+    await captureWarnings(async () => {
+      missingOutcome = await loadEmojiDataOutcome('en', () =>
+        importJsonWithJsFallback(notInstalled, () => {
+          fallbackCalls += 1;
+          return Promise.resolve(sample);
+        }),
+      );
+    });
+    expect(missingOutcome).to.deep.equal({ reason: 'missing' });
+    expect(fallbackCalls).to.equal(1);
+
+    // Both primary and fallback fail: original failure propagates.
+    let bothFailedOutcome: unknown;
+    await captureWarnings(async () => {
+      bothFailedOutcome = await loadEmojiDataOutcome('en', () =>
+        importJsonWithJsFallback(
+          () => Promise.reject(mimeError),
+          () => Promise.reject(new Error('fallback also failed')),
+        ),
+      );
+    });
+    expect(bothFailedOutcome).to.deep.equal({ reason: 'failed' });
   });
 });

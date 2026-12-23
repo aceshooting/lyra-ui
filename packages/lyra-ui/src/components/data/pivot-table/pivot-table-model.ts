@@ -135,6 +135,9 @@ interface MutableNode extends PivotNode {
   readonly rank: number;
   readonly sortValue: unknown;
   readonly byKey: Map<string, MutableNode>;
+  byString?: Map<string, MutableNode>;
+  byNumber?: Map<number, MutableNode>;
+  blankChild?: MutableNode;
 }
 
 interface Member {
@@ -180,14 +183,21 @@ export interface PivotModel {
   memberPath(record: object, axis: LyraPivotAxis, depth: number): string;
 }
 
+interface InteriorCache {
+  readonly values: Map<number, readonly (number | null)[]>;
+  readonly computedDense: Uint8Array | undefined;
+  readonly computedSparse: Set<number> | undefined;
+}
+
 interface ModelInternals extends PivotModel {
-  readonly rowNodes: readonly MutableNode[];
-  readonly colNodes: readonly MutableNode[];
+  readonly rowNodes: readonly PivotNode[];
+  readonly colNodes: readonly PivotNode[];
   readonly rowPaths: Int32Array;
   readonly colPaths: Int32Array;
   readonly values: readonly unknown[];
-  readonly rowMargin: (Accumulator | undefined)[];
-  readonly colMargin: (Accumulator | undefined)[];
+  readonly rowMarginValues: readonly (number | null)[];
+  readonly colMarginValues: readonly (number | null)[];
+  readonly interiorCache: InteriorCache;
 }
 
 /** The one definition of a missing value, shared by grouping and every aggregation. */
@@ -240,8 +250,10 @@ function readKey(entry: object, key: string): unknown {
 /** A record's own value for `key`, or a class getter's, never an inherited method or prototype link. */
 function ownValue(record: object, key: string): unknown {
   const value = (record as Record<string, unknown>)[key];
-  if (value === undefined || Object.hasOwn(record, key)) return value;
-  return typeof value === 'function' || key === '__proto__' ? undefined : value;
+  if (value === undefined) return undefined;
+  if (key === '__proto__') return Object.hasOwn(record, key) ? value : undefined;
+  if (typeof value !== 'function') return value;
+  return Object.hasOwn(record, key) ? value : undefined;
 }
 
 function readField(field: PivotFieldInfo, record: object): unknown {
@@ -250,6 +262,39 @@ function readField(field: PivotFieldInfo, record: object): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** Pre-compiles a field reader outside the 50k aggregation loop to avoid per-cell Map/accessor branching. */
+function compileFieldReader(field: PivotFieldInfo): (record: object) => unknown {
+  if (field.accessor) {
+    const accessor = field.accessor;
+    return (record) => {
+      try {
+        return accessor(record);
+      } catch {
+        return undefined;
+      }
+    };
+  }
+  const key = field.id;
+  if (key === '__proto__') {
+    return (record) => {
+      try {
+        return Object.hasOwn(record, key) ? (record as Record<string, unknown>)[key] : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+  }
+  return (record) => {
+    try {
+      const value = (record as Record<string, unknown>)[key];
+      if (typeof value !== 'function') return value;
+      return Object.hasOwn(record, key) ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  };
 }
 
 function dateTime(value: unknown): number | undefined {
@@ -297,7 +342,7 @@ const ROOT: Member = Object.freeze({ key: '', value: undefined, blank: false, ra
 /** Groups a raw value into a type-tagged member: `-0` folds into `0`, Dates into calendar days, and
  *  `1` and `'1'` stay apart unless the field is numeric. */
 function memberOf(value: unknown, field: PivotFieldInfo): Member {
-  if (field.type === 'date' || isDateObject(value)) {
+  if (field.type === 'date' || (typeof value === 'object' && value !== null && isDateObject(value))) {
     const day = calendarDay(value, field.zoneOffset);
     return day === undefined ? BLANK : { key: `d:${day}`, value: new Date(day), blank: false, rank: 1, sortValue: day };
   }
@@ -306,8 +351,8 @@ function memberOf(value: unknown, field: PivotFieldInfo): Member {
   if (field.type === 'number' && typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw))) raw = Number(raw);
   switch (typeof raw) {
     case 'number': {
-      const value = raw === 0 ? 0 : raw;
-      return { key: `n:${value}`, value, blank: false, rank: 0, sortValue: value };
+      const normalized = raw === 0 ? 0 : raw;
+      return { key: `n:${normalized}`, value: normalized, blank: false, rank: 0, sortValue: normalized };
     }
     case 'boolean':
       return { key: `b:${raw}`, value: raw, blank: false, rank: 2, sortValue: raw ? 1 : 0 };
@@ -334,53 +379,74 @@ const RECORD_PRESENT = true;
 const LARGE = 2 ** 900;
 const SCALE = 2 ** 100;
 
-/** A running sum with Neumaier's compensation, which keeps the low-order bits a plain sum drops. */
-class CompensatedSum {
-  private sum = 0;
-  private compensation = 0;
-
-  add(value: number): void {
-    const total = this.sum + value;
-    this.compensation += Math.abs(this.sum) >= Math.abs(value) ? (this.sum - total) + value : (value - total) + this.sum;
-    this.sum = total;
-  }
-
-  get value(): number {
-    return this.sum + this.compensation;
-  }
-}
-
-/** One measure's running state for one cell. */
+/** One measure's running state for one cell, with Neumaier compensation inlined to avoid per-cell sub-objects. */
 class Accumulator {
   present = 0;
   finite = 0;
-  readonly sum = new CompensatedSum();
-  large?: CompensatedSum;
+  private sum = 0;
+  private comp = 0;
+  private largeSum = 0;
+  private largeComp = 0;
+  private hasLarge = false;
   min = Number.POSITIVE_INFINITY;
   max = Number.NEGATIVE_INFINITY;
   distinct?: Set<unknown>;
   dates?: Set<number>;
 
   add(value: unknown, aggregation: LyraPivotAggregation): void {
-    if (isMissing(value)) return;
+    if (value === null || value === undefined || value === '') return;
+    if (typeof value === 'number') {
+      if (Number.isNaN(value)) return;
+      if (aggregation === 'distinct') {
+        (this.distinct ??= new Set()).add(value);
+        this.present += 1;
+        return;
+      }
+      this.present += 1;
+      if (aggregation === 'count' || !Number.isFinite(value)) return;
+      this.finite += 1;
+      // -0 folds into 0, so min and max never depend on which zero came first.
+      const number = value === 0 ? 0 : value;
+      if (aggregation === 'min') {
+        if (number < this.min) this.min = number;
+        return;
+      }
+      if (aggregation === 'max') {
+        if (number > this.max) this.max = number;
+        return;
+      }
+      if (Math.abs(number) > LARGE) {
+        this.hasLarge = true;
+        const scaled = number / SCALE;
+        const total = this.largeSum + scaled;
+        this.largeComp += Math.abs(this.largeSum) >= Math.abs(scaled)
+          ? (this.largeSum - total) + scaled
+          : (scaled - total) + this.largeSum;
+        this.largeSum = total;
+      } else {
+        const total = this.sum + number;
+        this.comp += Math.abs(this.sum) >= Math.abs(number)
+          ? (this.sum - total) + number
+          : (number - total) + this.sum;
+        this.sum = total;
+      }
+      return;
+    }
     if (aggregation === 'distinct') {
-      const epoch = readDateEpochMs(value);
-      if (epoch !== undefined) {
-        if (!Number.isFinite(epoch) || Math.abs(epoch) > 8.64e15) return;
-        (this.dates ??= new Set()).add(epoch);
-      } else (this.distinct ??= new Set()).add(value);
+      if (typeof value === 'object') {
+        const epoch = readDateEpochMs(value);
+        if (epoch !== undefined) {
+          if (!Number.isFinite(epoch) || Math.abs(epoch) > 8.64e15) return;
+          (this.dates ??= new Set()).add(epoch);
+          this.present += 1;
+          return;
+        }
+      }
+      (this.distinct ??= new Set()).add(value);
       this.present += 1;
       return;
     }
     this.present += 1;
-    if (aggregation === 'count' || typeof value !== 'number' || !Number.isFinite(value)) return;
-    this.finite += 1;
-    // -0 folds into 0, so min and max never depend on which zero came first.
-    const number = value === 0 ? 0 : value;
-    if (Math.abs(number) > LARGE) (this.large ??= new CompensatedSum()).add(number / SCALE);
-    else this.sum.add(number);
-    if (number < this.min) this.min = number;
-    if (number > this.max) this.max = number;
   }
 
   result(aggregation: LyraPivotAggregation): number | null {
@@ -396,7 +462,8 @@ class Accumulator {
     if (aggregation === 'min') return this.min;
     if (aggregation === 'max') return this.max;
     const divisor = aggregation === 'avg' ? this.finite : 1;
-    const total = ((this.large?.value ?? 0) / divisor) * SCALE + this.sum.value / divisor;
+    const largeTotal = this.hasLarge ? ((this.largeSum + this.largeComp) / divisor) * SCALE : 0;
+    const total = largeTotal + (this.sum + this.comp) / divisor;
     // Only a true total beyond the number range saturates; a zero total is never -0.
     return Math.min(Number.MAX_VALUE, Math.max(-Number.MAX_VALUE, total)) || 0;
   }
@@ -522,6 +589,78 @@ function compareMembers(left: MutableNode, right: MutableNode, order: LyraPivotM
   return compared || left.seen - right.seen;
 }
 
+const MAX_DENSE_INTERIOR_CELLS = 262_144;
+
+function finalizeMargin(
+  margin: readonly (Accumulator | undefined)[],
+  nodeCount: number,
+  measures: readonly PivotMeasureInfo[],
+): (number | null)[] {
+  const M = measures.length;
+  const finalized = new Array<number | null>(nodeCount * M);
+  for (let n = 0; n < nodeCount; n += 1) {
+    const base = n * M;
+    for (let m = 0; m < M; m += 1) {
+      const accumulator = margin[base + m];
+      finalized[base + m] = accumulator ? accumulator.result(measures[m]!.aggregation) : null;
+    }
+  }
+  return finalized;
+}
+
+/**
+ * Applies a measure sort over an already-aggregated model by reordering only its row-member tree,
+ * leaving raw-record aggregation, margins, and cached interior cells untouched.
+ */
+export function sortPivotModel(base: PivotModel, rawSort: unknown, locale: string): PivotModel {
+  const internals = base as ModelInternals;
+  const sort = admitSort(rawSort, internals.measures);
+  if (!sort) {
+    return internals.sort === null ? internals : { ...internals, sort: null };
+  }
+  const M = internals.measures.length;
+  const m = internals.measures.findIndex((entry) => entry.id === sort.measure);
+  const direction = sort.direction === 'asc' ? 1 : -1;
+  const rowMarginValues = internals.rowMarginValues;
+  const sortedNodes = new Array<PivotNode>(internals.rowNodes.length);
+  const cloneSorted = (source: PivotNode, parent: PivotNode | null): PivotNode => {
+    const children: PivotNode[] = [];
+    const cloned: PivotNode = {
+      index: source.index,
+      depth: source.depth,
+      key: source.key,
+      value: source.value,
+      blank: source.blank,
+      parent,
+      children,
+      records: source.records,
+    };
+    sortedNodes[source.index] = cloned;
+    if (source.children.length > 0) {
+      const ranked = source.children.map((child, position) => ({
+        child,
+        position,
+        value: rowMarginValues[child.index * M + m] ?? null,
+      }));
+      // The blank member stays last whatever its total, as it does without a sort.
+      ranked.sort((left, right) => Number(left.child.blank) - Number(right.child.blank) ||
+        compareNullable(left.value, right.value, direction, locale) || left.position - right.position);
+      for (let index = 0; index < ranked.length; index += 1) {
+        children.push(cloneSorted(ranked[index]!.child, cloned));
+      }
+    }
+    return cloned;
+  };
+  const rowRoot = cloneSorted(internals.rowRoot, null);
+  const sorted: ModelInternals = {
+    ...internals,
+    sort,
+    rowRoot,
+    rowNodes: sortedNodes,
+  };
+  return sorted;
+}
+
 /** Builds the trees and margins. Pure: equal input yields an equal model. */
 export function buildPivotModel(input: PivotInput): PivotModel {
   const fields = admitFields(input.fields);
@@ -531,7 +670,6 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   const admitted = admitMeasures(input.measures, fields);
   const implicitCount = admitted.length === 0;
   const measures = implicitCount ? [IMPLICIT_COUNT] : admitted;
-  const sort = admitSort(input.sort, measures);
   const limit = typeof input.recordLimit === 'number' && Number.isFinite(input.recordLimit) && input.recordLimit >= 0
     ? Math.min(Math.floor(input.recordLimit), PIVOT_MAX_RECORDS) : PIVOT_MAX_RECORDS;
   const { entries: data, length: sourceCount } = pivotArraySnapshot(input.data, limit);
@@ -542,54 +680,119 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   const rowNodes: MutableNode[] = [rowRoot];
   const colNodes: MutableNode[] = [colRoot];
   const M = measures.length;
-  const rowPaths: number[] = [];
-  const colPaths: number[] = [];
-  const values: unknown[] = [];
+  const R = rowFields.length;
+  const C = columnFields.length;
+  const rowPaths = new Int32Array(scanned * R);
+  const colPaths = new Int32Array(scanned * C);
+  const values = new Array<unknown>(scanned * M);
   const rowMargin: (Accumulator | undefined)[] = [];
   const colMargin: (Accumulator | undefined)[] = [];
+
+  // Pre-compile every referenced field reader and assign each unique field an integer slot.
+  const activeFieldSlots = new Map<PivotFieldInfo, number>();
+  const readers: ((record: object) => unknown)[] = [];
+  const slotOf = (field: PivotFieldInfo): number => {
+    let slot = activeFieldSlots.get(field);
+    if (slot === undefined) {
+      slot = readers.length;
+      activeFieldSlots.set(field, slot);
+      readers.push(compileFieldReader(field));
+    }
+    return slot;
+  };
+  const measureSlots = measures.map((measure) => (measure.field ? slotOf(measure.field) : -1));
+  const measureAggregations = measures.map((measure) => measure.aggregation);
+  const rowSlots = rowFields.map(slotOf);
+  const colSlots = columnFields.map(slotOf);
+  const fieldCount = readers.length;
+  const slotValues = new Array<unknown>(fieldCount);
+
   const accumulate = (margin: (Accumulator | undefined)[], index: number, offset: number): void => {
+    const base = index * M;
     for (let m = 0; m < M; m += 1) {
-      const slot = index * M + m;
-      (margin[slot] ??= new Accumulator()).add(values[offset + m], measures[m]!.aggregation);
+      const slot = base + m;
+      let acc = margin[slot];
+      if (!acc) margin[slot] = acc = new Accumulator();
+      acc.add(values[offset + m], measureAggregations[m]!);
     }
   };
-  const descend = (parent: MutableNode, member: Member, nodes: MutableNode[]): MutableNode => {
+
+  const descendMember = (parent: MutableNode, member: Member, nodes: MutableNode[]): MutableNode => {
     let child = parent.byKey.get(member.key);
     if (!child) {
       child = createNode(nodes.length, parent.depth + 1, parent, member, parent.children.length);
       parent.byKey.set(member.key, child);
       parent.children.push(child);
       nodes.push(child);
+      if (member.blank) parent.blankChild = child;
+      else if (member.rank === 4 && typeof member.value === 'string') (parent.byString ??= new Map()).set(member.value, child);
+      else if (member.rank === 0 && typeof member.value === 'number') (parent.byNumber ??= new Map()).set(member.value, child);
     }
     child.records += 1;
     return child;
   };
 
+  const descendValue = (parent: MutableNode, raw: unknown, field: PivotFieldInfo, nodes: MutableNode[]): MutableNode => {
+    if (field.type === 'string') {
+      if (typeof raw === 'string') {
+        if (raw.length === 0) {
+          if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+        } else {
+          const hit = parent.byString?.get(raw);
+          if (hit) { hit.records += 1; return hit; }
+        }
+      } else if (raw === null || raw === undefined) {
+        if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+      } else if (typeof raw === 'number') {
+        if (Number.isNaN(raw)) {
+          if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+        } else {
+          const hit = parent.byNumber?.get(raw === 0 ? 0 : raw);
+          if (hit) { hit.records += 1; return hit; }
+        }
+      }
+    } else if (field.type === 'number') {
+      if (typeof raw === 'number') {
+        if (Number.isNaN(raw)) {
+          if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+        } else {
+          const hit = parent.byNumber?.get(raw === 0 ? 0 : raw);
+          if (hit) { hit.records += 1; return hit; }
+        }
+      } else if (raw === null || raw === undefined || raw === '') {
+        if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+      }
+    } else if (raw === null || raw === undefined || raw === '' || (typeof raw === 'number' && Number.isNaN(raw))) {
+      if (parent.blankChild) { parent.blankChild.records += 1; return parent.blankChild; }
+    }
+    return descendMember(parent, memberOf(raw, field), nodes);
+  };
+
   let recordCount = 0;
-  const fieldValues = new Map<PivotFieldInfo, unknown>();
   for (let i = 0; i < scanned; i += 1) {
     const record = data[i];
     if (!isRecord(record)) continue;
-    fieldValues.clear();
-    const read = (field: PivotFieldInfo): unknown => {
-      if (!fieldValues.has(field)) fieldValues.set(field, readField(field, record));
-      return fieldValues.get(field);
-    };
+    for (let f = 0; f < fieldCount; f += 1) slotValues[f] = readers[f]!(record);
     const offset = recordCount * M;
-    for (const measure of measures) values.push(measure.field ? read(measure.field) : RECORD_PRESENT);
+    for (let m = 0; m < M; m += 1) {
+      const slot = measureSlots[m]!;
+      values[offset + m] = slot >= 0 ? slotValues[slot] : RECORD_PRESENT;
+    }
     rowRoot.records += 1;
     colRoot.records += 1;
     accumulate(rowMargin, 0, offset);
     let node = rowRoot;
-    for (const field of rowFields) {
-      node = descend(node, memberOf(read(field), field), rowNodes);
-      rowPaths.push(node.index);
+    const rowBase = recordCount * R;
+    for (let r = 0; r < R; r += 1) {
+      node = descendValue(node, slotValues[rowSlots[r]!], rowFields[r]!, rowNodes);
+      rowPaths[rowBase + r] = node.index;
       accumulate(rowMargin, node.index, offset);
     }
     node = colRoot;
-    for (const field of columnFields) {
-      node = descend(node, memberOf(read(field), field), colNodes);
-      colPaths.push(node.index);
+    const colBase = recordCount * C;
+    for (let c = 0; c < C; c += 1) {
+      node = descendValue(node, slotValues[colSlots[c]!], columnFields[c]!, colNodes);
+      colPaths[colBase + c] = node.index;
       accumulate(colMargin, node.index, offset);
     }
     recordCount += 1;
@@ -604,22 +807,6 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   };
   orderTree(rowRoot, rowFields);
   orderTree(colRoot, columnFields);
-  if (sort) {
-    const m = measures.findIndex((entry) => entry.id === sort.measure);
-    const aggregation = measures[m]!.aggregation;
-    const direction = sort.direction === 'asc' ? 1 : -1;
-    const sortTree = (node: MutableNode): void => {
-      const ranked = node.children.map((child, position) => ({
-        child, position, value: rowMargin[child.index * M + m]?.result(aggregation) ?? null,
-      }));
-      // The blank member stays last whatever its total, as it does without a sort.
-      ranked.sort((left, right) => Number(left.child.blank) - Number(right.child.blank) ||
-        compareNullable(left.value, right.value, direction, input.locale) || left.position - right.position);
-      node.children.splice(0, node.children.length, ...ranked.map((entry) => entry.child));
-      for (const child of node.children) sortTree(child);
-    };
-    sortTree(rowRoot);
-  }
 
   const memberPath = (record: object, axis: LyraPivotAxis, depth: number): string => {
     const axisFields = axis === 'row' ? rowFields : columnFields;
@@ -627,13 +814,25 @@ export function buildPivotModel(input: PivotInput): PivotModel {
     return JSON.stringify(keys);
   };
 
-  const model: ModelInternals = {
-    fields, rowFields, columnFields, measures, implicitCount, sort, rowRoot, colRoot,
-    recordCount, sourceCount, recordLimited: sourceCount > limit, memberPath,
-    rowNodes, colNodes, rowPaths: Int32Array.from(rowPaths), colPaths: Int32Array.from(colPaths),
-    values, rowMargin, colMargin,
+  const rowMarginValues = finalizeMargin(rowMargin, rowNodes.length, measures);
+  const colMarginValues = finalizeMargin(colMargin, colNodes.length, measures);
+  const cellCapacity = rowNodes.length * colNodes.length;
+  const interiorCache: InteriorCache = {
+    values: new Map(),
+    computedDense: cellCapacity <= MAX_DENSE_INTERIOR_CELLS ? new Uint8Array(cellCapacity) : undefined,
+    computedSparse: cellCapacity > MAX_DENSE_INTERIOR_CELLS ? new Set<number>() : undefined,
   };
-  return model;
+
+  const baseModel: ModelInternals = {
+    fields, rowFields, columnFields, measures, implicitCount, sort: null, rowRoot, colRoot,
+    recordCount, sourceCount, recordLimited: sourceCount > limit, memberPath,
+    rowNodes, colNodes,
+    rowPaths: recordCount === scanned ? rowPaths : rowPaths.subarray(0, recordCount * R),
+    colPaths: recordCount === scanned ? colPaths : colPaths.subarray(0, recordCount * C),
+    values: recordCount === scanned ? values : values.slice(0, recordCount * M),
+    rowMarginValues, colMarginValues, interiorCache,
+  };
+  return input.sort == null ? baseModel : sortPivotModel(baseModel, input.sort, input.locale);
 }
 
 /** One value-column group of the grid: a leaf column member, a column subtotal, or the grand total. */
@@ -672,7 +871,7 @@ export function ancestorAt(node: PivotNode, depth: number): PivotNode {
   return current;
 }
 
-/** Applies collapse and the render caps, then aggregates the cells the grid shows. */
+/** Applies collapse and the render caps, then aggregates any visible interior cells not yet cached. */
 export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string>, caps: PivotGridCaps): PivotGrid {
   const model = source as ModelInternals;
   const { maxRows, maxColumns } = caps;
@@ -682,7 +881,7 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
 
   const rows: PivotNode[] = [];
   let totalRows = 0;
-  const walk = (node: MutableNode): void => {
+  const walk = (node: PivotNode): void => {
     for (const child of node.children) {
       totalRows += 1;
       if (rows.length < maxRows) rows.push(child);
@@ -692,7 +891,7 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
   walk(model.rowNodes[0]!);
 
   const all: PivotColumn[] = [];
-  const visit = (node: MutableNode): void => {
+  const visit = (node: PivotNode): void => {
     if (node.depth === C) {
       all.push({ kind: 'member', node });
       return;
@@ -710,36 +909,77 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
   }
 
   const colCount = model.colNodes.length;
-  const interior = new Map<number, Accumulator[]>();
-  if (R > 0 && C > 0) {
-    const rowShown = new Uint8Array(model.rowNodes.length);
-    for (const row of rows) rowShown[row.index] = 1;
-    const colShown = new Uint8Array(colCount);
-    for (const column of columns) colShown[column.node.index] = 1;
-    for (let i = 0; i < model.recordCount; i += 1) {
-      for (let k = 0; k < R; k += 1) {
-        const row = model.rowPaths[i * R + k]!;
-        if (!rowShown[row]) continue;
-        for (let j = 0; j < C; j += 1) {
-          const col = model.colPaths[i * C + j]!;
-          if (!colShown[col]) continue;
-          const key = row * colCount + col;
-          let cell = interior.get(key);
-          if (!cell) interior.set(key, (cell = model.measures.map(() => new Accumulator())));
-          for (let m = 0; m < M; m += 1) cell[m]!.add(model.values[i * M + m], model.measures[m]!.aggregation);
+  const { values: interiorValues, computedDense, computedSparse } = model.interiorCache;
+  if (R > 0 && C > 0 && rows.length > 0 && columns.length > 1) {
+    let rowNeeded: Uint8Array | undefined;
+    let colNeeded: Uint8Array | undefined;
+    let missingCount = 0;
+    for (let ri = 0; ri < rows.length; ri += 1) {
+      const rowIndex = rows[ri]!.index;
+      const rowBase = rowIndex * colCount;
+      for (let ci = 0; ci < columns.length; ci += 1) {
+        const colIndex = columns[ci]!.node.index;
+        if (colIndex === 0) continue;
+        const key = rowBase + colIndex;
+        const computed = computedDense ? computedDense[key] === 1 : computedSparse!.has(key);
+        if (!computed) {
+          rowNeeded ??= new Uint8Array(model.rowNodes.length);
+          colNeeded ??= new Uint8Array(colCount);
+          rowNeeded[rowIndex] = 1;
+          colNeeded[colIndex] = 1;
+          missingCount += 1;
+        }
+      }
+    }
+    if (missingCount > 0 && rowNeeded && colNeeded) {
+      const pending = new Map<number, Accumulator[]>();
+      const measureAggregations = model.measures.map((measure) => measure.aggregation);
+      const { rowPaths, colPaths, values: recordValues, recordCount } = model;
+      for (let i = 0; i < recordCount; i += 1) {
+        const rBase = i * R;
+        const cBase = i * C;
+        const vBase = i * M;
+        for (let k = 0; k < R; k += 1) {
+          const row = rowPaths[rBase + k]!;
+          if (!rowNeeded[row]) continue;
+          const rowKeyBase = row * colCount;
+          for (let j = 0; j < C; j += 1) {
+            const col = colPaths[cBase + j]!;
+            if (!colNeeded[col]) continue;
+            const key = rowKeyBase + col;
+            if (computedDense ? computedDense[key] === 1 : computedSparse!.has(key)) continue;
+            let cell = pending.get(key);
+            if (!cell) {
+              cell = new Array<Accumulator>(M);
+              for (let m = 0; m < M; m += 1) cell[m] = new Accumulator();
+              pending.set(key, cell);
+            }
+            for (let m = 0; m < M; m += 1) cell[m]!.add(recordValues[vBase + m], measureAggregations[m]!);
+          }
+        }
+      }
+      for (const [key, cell] of pending) {
+        const finalized = new Array<number | null>(M);
+        for (let m = 0; m < M; m += 1) finalized[m] = cell[m]!.result(measureAggregations[m]!);
+        interiorValues.set(key, finalized);
+      }
+      for (let ri = 0; ri < rows.length; ri += 1) {
+        const rowBase = rows[ri]!.index * colCount;
+        for (let ci = 0; ci < columns.length; ci += 1) {
+          const colIndex = columns[ci]!.node.index;
+          if (colIndex === 0) continue;
+          const key = rowBase + colIndex;
+          if (computedDense) computedDense[key] = 1;
+          else computedSparse!.add(key);
         }
       }
     }
   }
 
   const value = (row: PivotNode, column: PivotColumn, measure: number): number | null => {
-    // Callers pass a measure position of this model.
-    const aggregation = model.measures[measure]!.aggregation;
-    let accumulator: Accumulator | undefined;
-    if (column.node.depth === 0) accumulator = model.rowMargin[row.index * M + measure];
-    else if (row.depth === 0) accumulator = model.colMargin[column.node.index * M + measure];
-    else accumulator = interior.get(row.index * colCount + column.node.index)?.[measure];
-    return accumulator ? accumulator.result(aggregation) : null;
+    if (column.node.depth === 0) return model.rowMarginValues[row.index * M + measure] ?? null;
+    if (row.depth === 0) return model.colMarginValues[column.node.index * M + measure] ?? null;
+    return interiorValues.get(row.index * colCount + column.node.index)?.[measure] ?? null;
   };
 
   return { rows, totalRows, columns, totalValueColumns, shownValueColumns: columns.length * M, value };

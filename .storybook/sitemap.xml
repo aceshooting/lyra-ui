@@ -78,6 +78,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/confirmbar--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/contextinspector--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/contextmeter--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/conversation-chat-comment-thread--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/conversation-realtime-session--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/conversationitem--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/copybutton--docs</loc></url>
@@ -93,6 +94,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-funnel--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-gantt--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-kanban--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-log-viewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-pivot-table--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-radial-bar--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-sankey--docs</loc></url>
@@ -175,10 +177,12 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-markdown-editor--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-period-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-rich-text-editor--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-search-query-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-signature-pad--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-time-zone-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-toggle--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-toggle-group--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-tree-select--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-inputs-unit-picker--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-knowndate--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/forms-otp-input--docs</loc></url>

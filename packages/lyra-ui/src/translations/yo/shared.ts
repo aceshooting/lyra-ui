@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'A gbé lọ sí {agent}',
   handoffFromToAgent: 'A gbé láti {from} sí {to}',
   thinking: 'Ń ronú…',
+  edit: 'Ṣàtúnṣe',
   fieldRequired: 'A nílò pápá yìí.',
   unsupportedFieldType: 'Irú pápá "{type}" kò ṣe àtìlẹ́yìn.',
   valueInvalid: 'Iye náà kò bófin mu.',

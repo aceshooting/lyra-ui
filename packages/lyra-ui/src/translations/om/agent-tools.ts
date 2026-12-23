@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Gochaaf eeyyamameera.',
   confirmDeniedAnnounce: 'Gochaaf eeyyamni dhoorkameera.',
   deny: 'Diddisi',
-  edit: 'Gulaali',
   approve: 'Mirkaneessi',
   invalidJson: 'JSON sirrii hin taane.',
   fieldMustBeString: 'Tarree ta\'uu qaba.',

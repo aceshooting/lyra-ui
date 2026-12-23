@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '已轉交給{agent}',
   handoffFromToAgent: '已從{from}轉交給{to}',
   thinking: '思考中…',
+  edit: '編輯',
   fieldRequired: '此欄位為必填項。',
   unsupportedFieldType: '不支援的欄位型別“{type}”。',
   valueInvalid: '該值無效。',

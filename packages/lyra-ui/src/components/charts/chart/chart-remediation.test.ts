@@ -325,7 +325,7 @@ async function liteChart(datasets: LyraLiteChartSeries[], options: { gap?: numbe
     type="bar" scale=${options.scale ?? 'linear'} .stacked=${options.stacked ?? false}
     .barGapRatio=${options.gap} .minBarHeight=${options.floor}
     style="inline-size: 600px; block-size: 300px"
-    .labels=${datasets[0]!.data.map((_, index) => String(index))} .datasets=${datasets}
+    .labels=${Array.from({ length: datasets[0]!.data.length }, (_, index) => String(index))} .datasets=${datasets}
   ></lr-lite-chart>`);
   await waitUntil(() => (el as unknown as { plotWidth: number }).plotWidth > 0, 'SVG plot was not measured');
   await el.updateComplete;

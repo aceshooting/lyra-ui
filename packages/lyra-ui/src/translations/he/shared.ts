@@ -149,6 +149,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'הועבר אל {agent}',
   handoffFromToAgent: 'הועבר מ-{from} ל-{to}',
   thinking: 'חשיבה…',
+  edit: 'ערוך',
   fieldRequired: 'שדה זה חובה.',
   unsupportedFieldType: 'סוג שדה לא נתמך "{type}".',
   valueInvalid: 'הערך לא חוקי.',

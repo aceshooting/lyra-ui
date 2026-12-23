@@ -55,10 +55,12 @@ interface CanvasNode {
   selected?: boolean;
   dimmed?: boolean;
 }
-interface CanvasNodeLabel {
+export interface CanvasNodeLabel {
   x: number;
   y: number;
   text: string;
+  /** Higher values win cell slots in dense graphs (`selected > hovered > degree/radius`). */
+  priority?: number;
 }
 interface CanvasRing {
   x: number;
@@ -92,6 +94,10 @@ export interface CanvasScene {
   edgeLabels: CanvasEdgeLabel[];
   nodes: CanvasNode[];
   nodeLabels: CanvasNodeLabel[];
+  /** Optional world-space spatial grid built per layout revision to accelerate dense label draws. */
+  labelGrid?: LabelGrid;
+  /** Maximum labels rendered per visible world cell at `k = 1` when dense culling is active. */
+  labelDensity?: number;
   expandIndicators?: CanvasExpandIndicator[];
   focusHalo?: CanvasRing;
   keyboardFocusRing?: CanvasRing;
@@ -136,6 +142,171 @@ export const EXPAND_BADGE_R = 5;
 /** Places the expand badge at the node's edge, diagonally upper-right. */
 export const EXPAND_BADGE_OFFSET = Math.SQRT1_2;
 
+/** Maximum entries retained in the shared text-width LRU cache. */
+export const LABEL_WIDTH_CACHE_MAX = 4096;
+/** World-space grid cell edge length for `LabelGrid` spatial bucketing. */
+const DEFAULT_LABEL_CELL_SIZE = 128;
+/** Default label cap per visible grid cell at `k = 1` for dense graphs. */
+const DEFAULT_LABEL_DENSITY = 4;
+/** Small graphs below this count draw every visible label without cell capping. */
+const DENSE_LABEL_THRESHOLD = 64;
+
+/** Bounded LRU text-width cache keyed on `${font}\0${text}`. */
+const labelWidthCache = new Map<string, number>();
+
+export function measuredLabelWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+): number {
+  const key = `${font}\0${text}`;
+  const cached = labelWidthCache.get(key);
+  if (cached !== undefined) {
+    labelWidthCache.delete(key);
+    labelWidthCache.set(key, cached);
+    return cached;
+  }
+  const width = ctx.measureText(text).width;
+  if (labelWidthCache.size >= LABEL_WIDTH_CACHE_MAX) {
+    const oldest = labelWidthCache.keys().next().value;
+    if (oldest !== undefined) labelWidthCache.delete(oldest);
+  }
+  labelWidthCache.set(key, width);
+  return width;
+}
+
+/** Exposes current bounded text-width cache occupancy for diagnostics and tests. */
+export function labelWidthCacheSize(): number {
+  return labelWidthCache.size;
+}
+
+export function clearLabelWidthCache(): void {
+  labelWidthCache.clear();
+}
+
+/**
+ * World-space spatial grid built per layout revision to bucket node labels by cell and priority
+ * (`selected > hovered > degree/radius`). Pan/zoom frames query only visible cells and cap labels
+ * drawn per cell, avoiding O(N) label shaping on 10k+ node graphs.
+ */
+export class LabelGrid {
+  readonly cellSize: number;
+  readonly revision: number;
+  readonly size: number;
+  private readonly buckets = new Map<number, CanvasNodeLabel[]>();
+  private minCx = Infinity;
+  private maxCx = -Infinity;
+  private minCy = Infinity;
+  private maxCy = -Infinity;
+
+  constructor(
+    labels: readonly CanvasNodeLabel[],
+    revision = 0,
+    cellSize = DEFAULT_LABEL_CELL_SIZE,
+  ) {
+    this.cellSize = Math.max(32, cellSize);
+    this.revision = revision;
+    this.size = labels.length;
+    const inv = 1 / this.cellSize;
+    for (let i = 0; i < labels.length; i++) {
+      const label = labels[i]!;
+      const cx = Math.floor(label.x * inv);
+      const cy = Math.floor(label.y * inv);
+      if (cx < this.minCx) this.minCx = cx;
+      if (cx > this.maxCx) this.maxCx = cx;
+      if (cy < this.minCy) this.minCy = cy;
+      if (cy > this.maxCy) this.maxCy = cy;
+      const key = ((cx + 0x40000) * 0x80000) + (cy + 0x40000);
+      let bucket = this.buckets.get(key);
+      if (!bucket) {
+        bucket = [];
+        this.buckets.set(key, bucket);
+      }
+      bucket.push(label);
+    }
+    for (const bucket of this.buckets.values()) {
+      if (bucket.length > 1) {
+        bucket.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+      }
+    }
+  }
+
+  /** Visits visible cell winners in priority order; returns count of visited candidates. */
+  forEachVisible(
+    viewMinX: number,
+    viewMinY: number,
+    viewMaxX: number,
+    viewMaxY: number,
+    k: number,
+    labelDensity: number,
+    visit: (label: CanvasNodeLabel) => void,
+  ): number {
+    if (this.size === 0 || this.minCx > this.maxCx) return 0;
+    const safeK = Number.isFinite(k) && k > 0 ? k : 1;
+    const inv = 1 / this.cellSize;
+    const startCx = Math.max(this.minCx, Math.floor(viewMinX * inv));
+    const endCx = Math.min(this.maxCx, Math.floor(viewMaxX * inv));
+    const startCy = Math.max(this.minCy, Math.floor(viewMinY * inv));
+    const endCy = Math.min(this.maxCy, Math.floor(viewMaxY * inv));
+    if (startCx > endCx || startCy > endCy) return 0;
+
+    const dense = this.size > DENSE_LABEL_THRESHOLD;
+    // Scale visible cell density cleanly with zoom while bounding zoomed-out cell storms.
+    const perCell = dense
+      ? Math.max(1, Math.min(labelDensity, Math.ceil(labelDensity * safeK * safeK)))
+      : Number.POSITIVE_INFINITY;
+    const screenCellPx = this.cellSize * safeK;
+    const stride = dense && screenCellPx < 48 ? Math.max(1, Math.floor(48 / Math.max(screenCellPx, 1))) : 1;
+    const totalCap = dense ? Math.max(64, Math.ceil((labelDensity * 64) / Math.max(safeK * safeK, 0.25))) : Number.POSITIVE_INFINITY;
+    const maxDrawn = dense ? Math.min(totalCap, 400) : Number.POSITIVE_INFINITY;
+
+    let drawn = 0;
+    // Always honor top-priority selected/hovered labels even when strided out.
+    const visibleCols = endCx - startCx + 1;
+    const visibleRows = endCy - startCy + 1;
+    if (visibleCols * visibleRows > this.buckets.size * 2) {
+      for (const bucket of this.buckets.values()) {
+        const first = bucket[0]!;
+        const cx = Math.floor(first.x * inv);
+        const cy = Math.floor(first.y * inv);
+        if (cx < startCx || cx > endCx || cy < startCy || cy > endCy) continue;
+        if (stride > 1 && ((cx - startCx) % stride !== 0 || (cy - startCy) % stride !== 0)) {
+          if ((first.priority ?? 0) < 500_000) continue;
+        }
+        const limit = Math.min(bucket.length, perCell);
+        for (let i = 0; i < limit; i++) {
+          visit(bucket[i]!);
+          if (++drawn >= maxDrawn) return drawn;
+        }
+      }
+      return drawn;
+    }
+
+    for (let cy = startCy; cy <= endCy; cy++) {
+      const rowStrided = stride > 1 && (cy - startCy) % stride !== 0;
+      const rowOffset = (cy + 0x40000);
+      for (let cx = startCx; cx <= endCx; cx++) {
+        const bucket = this.buckets.get(((cx + 0x40000) * 0x80000) + rowOffset);
+        if (!bucket) continue;
+        if (rowStrided || (stride > 1 && (cx - startCx) % stride !== 0)) {
+          const top = bucket[0]!;
+          if ((top.priority ?? 0) >= 500_000) {
+            visit(top);
+            if (++drawn >= maxDrawn) return drawn;
+          }
+          continue;
+        }
+        const limit = Math.min(bucket.length, perCell);
+        for (let i = 0; i < limit; i++) {
+          visit(bucket[i]!);
+          if (++drawn >= maxDrawn) return drawn;
+        }
+      }
+    }
+    return drawn;
+  }
+}
+
 /** Half the side of a square area-matched to a circle of radius `r` (side^2 = pi * r^2). */
 export function shapeHalfSide(r: number): number {
   return (r * Math.sqrt(Math.PI)) / 2;
@@ -147,7 +318,7 @@ function traceShape(
   x: number,
   y: number,
   r: number,
-  shape: CanvasNode['shape']
+  shape: CanvasNode['shape'],
 ): void {
   if (shape === 'circle') {
     path.arc(x, y, r, 0, Math.PI * 2);
@@ -190,7 +361,7 @@ function drawRing(
   ctx: CanvasRenderingContext2D,
   ring: CanvasRing,
   color: string,
-  width: number
+  width: number,
 ): void {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
@@ -201,7 +372,7 @@ function drawRing(
 
 function drawKeyboardFocusCue(
   ctx: CanvasRenderingContext2D,
-  scene: CanvasScene
+  scene: CanvasScene,
 ): void {
   ctx.strokeStyle = scene.haloColor;
   ctx.setLineDash([4, 3]);
@@ -222,15 +393,6 @@ function drawKeyboardFocusCue(
     drawRing(ctx, scene.keyboardFocusRing, scene.haloColor, scene.borderWidths?.[1] ?? 2);
 }
 
-const labelWidths = new WeakMap<object, { text: string; font: string; width: number }>();
-function measuredLabelWidth(ctx: CanvasRenderingContext2D, label: { text: string }, font: string): number {
-  const cached = labelWidths.get(label);
-  if (cached?.text === label.text && cached.font === font) return cached.width;
-  const width = ctx.measureText(label.text).width;
-  labelWidths.set(label, { text: label.text, font, width });
-  return width;
-}
-
 /**
  * Draws one full frame: hulls -> links (+arrowheads) -> edge labels (halo then fill) -> nodes
  * (+selection stroke) -> node labels -> expand badges -> focus halo -> keyboard focus ring. `ctx` is expected to
@@ -242,15 +404,24 @@ export function drawGraphScene(
   ctx: CanvasRenderingContext2D,
   camera: CanvasCamera,
   scene: CanvasScene,
-  viewport?: { width: number; height: number }
+  viewport?: { width: number; height: number },
 ): void {
+  const hasViewport = Boolean(viewport);
+  const invK = camera.k > 0 ? 1 / camera.k : 1;
+  const viewMinX = hasViewport ? -camera.x * invK : -Infinity;
+  const viewMinY = hasViewport ? -camera.y * invK : -Infinity;
+  const viewMaxX = hasViewport ? (viewport!.width - camera.x) * invK : Infinity;
+  const viewMaxY = hasViewport ? (viewport!.height - camera.y) * invK : Infinity;
+
   const outside = (x1: number, y1: number, x2: number, y2: number, padding = 0): boolean => {
-    if (!viewport) return false;
-    const left = Math.min(x1, x2) - padding, right = Math.max(x1, x2) + padding;
-    const top = Math.min(y1, y2) - padding, bottom = Math.max(y1, y2) + padding;
-    return right * camera.k + camera.x < 0 || bottom * camera.k + camera.y < 0 ||
-      left * camera.k + camera.x > viewport.width || top * camera.k + camera.y > viewport.height;
+    if (!hasViewport) return false;
+    const left = (x1 < x2 ? x1 : x2) - padding;
+    const right = (x1 > x2 ? x1 : x2) + padding;
+    const top = (y1 < y2 ? y1 : y2) - padding;
+    const bottom = (y1 > y2 ? y1 : y2) + padding;
+    return right < viewMinX || bottom < viewMinY || left > viewMaxX || top > viewMaxY;
   };
+
   ctx.save();
   ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
 
@@ -276,51 +447,94 @@ export function drawGraphScene(
     ctx.setLineDash((link.dash ?? NO_DASH) as number[]);
     ctx.globalAlpha = link.dimmed ? dimmedOpacity : 1;
   };
-  // Same-style runs share one stroke; skip width 0, which canvas ignores (keeping the last width).
-  let style = '';
+  // Same-style runs share one stroke with zero per-link array/string allocations.
+  let hasActivePath = false;
+  let lastColor = '';
+  let lastWidth = -1;
+  let lastDash: readonly number[] | undefined;
+  let lastDimmed = false;
+  let hasDirected = false;
   ctx.beginPath();
-  for (const link of scene.links) {
-    if (link.width <= 0 || outside(link.x1, link.y1, link.x2, link.y2, Math.max(thick, link.width) * 3)) continue;
-    const linkStyle = [link.selected || link.color, link.selected || link.width, link.dash, link.dimmed].join('|');
-    if (linkStyle !== style) {
-      ctx.stroke();
-      ctx.beginPath();
-      styleLink(link);
-      style = linkStyle;
+  for (let i = 0; i < scene.links.length; i++) {
+    const link = scene.links[i]!;
+    if (link.width <= 0) continue;
+    if (link.directed) hasDirected = true;
+    const pad = (thick > link.width ? thick : link.width) * 3;
+    if (outside(link.x1, link.y1, link.x2, link.y2, pad)) continue;
+    const color = link.selected ? scene.selectedColor : link.color;
+    const width = link.selected ? thick : link.width;
+    const dash = link.dash ?? NO_DASH;
+    const dimmed = Boolean(link.dimmed);
+    if (!hasActivePath || color !== lastColor || width !== lastWidth || dash !== lastDash || dimmed !== lastDimmed) {
+      if (hasActivePath) {
+        ctx.stroke();
+        ctx.beginPath();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash as number[]);
+      ctx.globalAlpha = dimmed ? dimmedOpacity : 1;
+      lastColor = color;
+      lastWidth = width;
+      lastDash = dash;
+      lastDimmed = dimmed;
+      hasActivePath = true;
     }
     ctx.moveTo(link.x1, link.y1);
     ctx.lineTo(link.x2, link.y2);
   }
-  ctx.stroke();
-  for (const link of scene.links) {
-    if (link.width <= 0 || !link.directed || outside(link.x1, link.y1, link.x2, link.y2, Math.max(6, link.width * 3))) continue;
-    styleLink(link);
-    drawArrowhead(ctx, link);
+  if (hasActivePath) ctx.stroke();
+  if (hasDirected) {
+    for (let i = 0; i < scene.links.length; i++) {
+      const link = scene.links[i]!;
+      if (link.width <= 0 || !link.directed || outside(link.x1, link.y1, link.x2, link.y2, Math.max(6, link.width * 3))) continue;
+      styleLink(link);
+      drawArrowhead(ctx, link);
+    }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
 
   // One cull margin per frame: the font size does not change between labels.
-  const labelCullMargin = Math.max(16, parseFloat(scene.font) || 16);
+  const fontPx = parseFloat(scene.font) || 12;
+  const labelCullMargin = Math.max(16, fontPx);
   if (scene.edgeLabels.length) {
     ctx.font = scene.font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = thick;
-    for (const label of scene.edgeLabels) {
-      const width = measuredLabelWidth(ctx, label, scene.font);
-      if (outside(label.x - width / 2, label.y, label.x + width / 2, label.y, labelCullMargin + thick)) continue;
-      ctx.strokeStyle = scene.labelHaloColor;
+    ctx.strokeStyle = scene.labelHaloColor;
+    ctx.fillStyle = scene.labelColor;
+    const edgePad = labelCullMargin + thick;
+    for (let i = 0; i < scene.edgeLabels.length; i++) {
+      const label = scene.edgeLabels[i]!;
+      // Pre-cull vertically and with a generous horizontal bound BEFORE calling ctx.measureText().
+      if (hasViewport) {
+        if (label.y + edgePad < viewMinY || label.y - edgePad > viewMaxY) continue;
+        const approxHalf = label.text.length * fontPx * 0.65 + edgePad;
+        if (label.x + approxHalf < viewMinX || label.x - approxHalf > viewMaxX) continue;
+      }
+      const width = measuredLabelWidth(ctx, label.text, scene.font);
+      if (outside(label.x - width / 2, label.y, label.x + width / 2, label.y, edgePad)) continue;
       ctx.strokeText(label.text, label.x, label.y);
-      ctx.fillStyle = scene.labelColor;
       ctx.fillText(label.text, label.x, label.y);
     }
   }
 
-  for (const node of scene.nodes) {
+  let lastNodeFill = '';
+  let lastNodeAlpha = -1;
+  for (let i = 0; i < scene.nodes.length; i++) {
+    const node = scene.nodes[i]!;
     if (outside(node.x, node.y, node.x, node.y, node.r * Math.SQRT2 + medium)) continue;
-    ctx.globalAlpha = node.dimmed ? dimmedOpacity : 1;
-    ctx.fillStyle = node.fill;
+    const alpha = node.dimmed ? dimmedOpacity : 1;
+    if (alpha !== lastNodeAlpha) {
+      ctx.globalAlpha = alpha;
+      lastNodeAlpha = alpha;
+    }
+    if (node.fill !== lastNodeFill) {
+      ctx.fillStyle = node.fill;
+      lastNodeFill = node.fill;
+    }
     ctx.beginPath();
     traceShape(ctx, node.x, node.y, node.r, node.shape);
     ctx.fill();
@@ -339,14 +553,41 @@ export function drawGraphScene(
     // anchor physical while the canvas bidi algorithm still shapes the label text itself.
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
+    ctx.lineWidth = thick;
+    ctx.strokeStyle = scene.labelHaloColor;
     ctx.fillStyle = scene.labelColor;
-    for (const label of scene.nodeLabels) {
-      const width = measuredLabelWidth(ctx, label, scene.font);
-      if (outside(label.x, label.y, label.x + width, label.y, labelCullMargin)) continue;
-      ctx.lineWidth = thick;
-      ctx.strokeStyle = scene.labelHaloColor;
+
+    const paintNodeLabel = (label: CanvasNodeLabel): void => {
+      // Pre-cull against visible viewport BEFORE calling ctx.measureText().
+      if (hasViewport) {
+        if (label.y + labelCullMargin < viewMinY || label.y - labelCullMargin > viewMaxY) return;
+        if (label.x - labelCullMargin > viewMaxX) return;
+        const maxWidth = label.text.length * fontPx * 1.2 + labelCullMargin;
+        if (label.x + maxWidth < viewMinX) return;
+      }
+      const width = measuredLabelWidth(ctx, label.text, scene.font);
+      if (outside(label.x, label.y, label.x + width, label.y, labelCullMargin)) return;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillText(label.text, label.x, label.y);
+    };
+
+    const grid = scene.labelGrid;
+    if (grid && hasViewport) {
+      // Expand left bound slightly so labels starting just off-left whose text enters viewport still paint.
+      const leftPad = Math.max(labelCullMargin, fontPx * 24);
+      grid.forEachVisible(
+        viewMinX - leftPad,
+        viewMinY - labelCullMargin,
+        viewMaxX + labelCullMargin,
+        viewMaxY + labelCullMargin,
+        camera.k,
+        scene.labelDensity ?? DEFAULT_LABEL_DENSITY,
+        paintNodeLabel,
+      );
+    } else {
+      for (let i = 0; i < scene.nodeLabels.length; i++) {
+        paintNodeLabel(scene.nodeLabels[i]!);
+      }
     }
   }
 
@@ -414,7 +655,7 @@ export interface PickingScene {
 }
 
 /** The smallest link width, hull stroke or node diameter, in world units under `camera`. */
-function minimumPickTarget(camera: CanvasCamera): number {
+export function minimumPickTarget(camera: CanvasCamera): number {
   const cameraScale =
     Number.isFinite(camera.k) && Math.abs(camera.k) > 0
       ? Math.abs(camera.k)
@@ -453,15 +694,12 @@ function traceNodeTarget(ctx: CanvasRenderingContext2D, node: PickableNode, mini
  * overwrite earlier pixels, giving "topmost wins"), each item filled with its
  * `indexToPickColor(pickIndex)` (a flat 0-based index across hulls-then-links-then-nodes, the
  * caller's responsibility to keep in sync with the same ordering it fed to `drawGraphScene`).
- * Picking geometry is drawn slightly fat (a caller typically pads node radius/link width a couple
- * of px) for touch/pointer comfort. Canvas always anti-aliases path edges, so an edge pixel holds a
- * blend of two pick colors that can spell an unrelated item: read a hit with `pickTargetAt()`,
- * never from a single pixel.
  */
 export function drawPickingScene(
   ctx: CanvasRenderingContext2D,
   camera: CanvasCamera,
-  scene: PickingScene
+  scene: PickingScene,
+  viewport?: { width: number; height: number },
 ): void {
   // Clear the whole backing store in device pixels: under the caller's downscaled transform a
   // backing-size rectangle would leave stale pick colors outside it.
@@ -472,6 +710,13 @@ export function drawPickingScene(
   ctx.save();
   ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
   const minimum = minimumPickTarget(camera);
+  const hasViewport = Boolean(viewport);
+  const invK = camera.k > 0 ? 1 / camera.k : 1;
+  const viewMinX = hasViewport ? -camera.x * invK : -Infinity;
+  const viewMinY = hasViewport ? -camera.y * invK : -Infinity;
+  const viewMaxX = hasViewport ? (viewport!.width - camera.x) * invK : Infinity;
+  const viewMaxY = hasViewport ? (viewport!.height - camera.y) * invK : Infinity;
+
   let idx = 0;
   for (const hull of scene.hulls) {
     const color = indexToPickColor(idx++);
@@ -482,12 +727,26 @@ export function drawPickingScene(
     ctx.stroke(path);
   }
   for (const link of scene.links) {
-    ctx.strokeStyle = indexToPickColor(idx++);
+    const pickIdx = idx++;
+    if (hasViewport) {
+      const pad = Math.max(link.width + 6, 8, minimum) * 0.5;
+      const left = (link.x1 < link.x2 ? link.x1 : link.x2) - pad;
+      const right = (link.x1 > link.x2 ? link.x1 : link.x2) + pad;
+      const top = (link.y1 < link.y2 ? link.y1 : link.y2) - pad;
+      const bottom = (link.y1 > link.y2 ? link.y1 : link.y2) + pad;
+      if (right < viewMinX || bottom < viewMinY || left > viewMaxX || top > viewMaxY) continue;
+    }
+    ctx.strokeStyle = indexToPickColor(pickIdx);
     traceLinkTarget(ctx, link, minimum);
     ctx.stroke();
   }
   for (const node of scene.nodes) {
-    ctx.fillStyle = indexToPickColor(idx++);
+    const pickIdx = idx++;
+    if (hasViewport) {
+      const pad = Math.max(node.r, minimum * 0.5) * Math.SQRT2;
+      if (node.x + pad < viewMinX || node.x - pad > viewMaxX || node.y + pad < viewMinY || node.y - pad > viewMaxY) continue;
+    }
+    ctx.fillStyle = indexToPickColor(pickIdx);
     traceNodeTarget(ctx, node, minimum);
     ctx.fill();
   }
@@ -502,7 +761,7 @@ function pickTargetContains(
   scene: PickingScene,
   index: number,
   x: number,
-  y: number
+  y: number,
 ): boolean {
   const { hulls, links, nodes } = scene;
   const hull = hulls[index];
@@ -536,7 +795,7 @@ export function pickTargetAt(
   camera: CanvasCamera,
   scene: PickingScene,
   x: number,
-  y: number
+  y: number,
 ): number {
   const size = PICK_SEARCH_RADIUS_PX * 2 + 1;
   const { data } = ctx.getImageData(

@@ -170,6 +170,8 @@ export type LyraComboboxReactProps = LyraReactElementProps<'lr-combobox'>;
 
 export type LyraCommandPaletteReactProps = LyraReactElementProps<'lr-command-palette'>;
 
+export type LyraCommentThreadReactProps = LyraReactElementProps<'lr-comment-thread'>;
+
 export type LyraCommitCardReactProps = LyraReactElementProps<'lr-commit-card'>;
 
 export type LyraCommunityCardReactProps = LyraReactElementProps<'lr-community-card'>;
@@ -388,6 +390,8 @@ export type LyraLiveRegionReactProps = LyraReactElementProps<'lr-live-region'>;
 
 export type LyraLocalePickerReactProps = LyraReactElementProps<'lr-locale-picker'>;
 
+export type LyraLogViewerReactProps = LyraReactElementProps<'lr-log-viewer'>;
+
 export type LyraMapReactProps = LyraReactElementProps<'lr-map'>;
 
 export type LyraMapAnchorReactProps = LyraReactElementProps<'lr-map-anchor'>;
@@ -568,6 +572,8 @@ export type LyraSchedulerReactProps = LyraReactElementProps<'lr-scheduler'>;
 
 export type LyraScrollerReactProps = LyraReactElementProps<'lr-scroller'>;
 
+export type LyraSearchQueryInputReactProps = LyraReactElementProps<'lr-search-query-input'>;
+
 export type LyraSectionNavReactProps = LyraReactElementProps<'lr-section-nav'>;
 
 export type LyraSegmentedReactProps = LyraReactElementProps<'lr-segmented'>;
@@ -706,6 +712,8 @@ export type LyraTreeReactProps = LyraReactElementProps<'lr-tree'>;
 
 export type LyraTreeItemReactProps = LyraReactElementProps<'lr-tree-item'>;
 
+export type LyraTreeSelectReactProps = LyraReactElementProps<'lr-tree-select'>;
+
 export type LyraTreemapReactProps = LyraReactElementProps<'lr-treemap'>;
 
 export type LyraTypingIndicatorReactProps = LyraReactElementProps<'lr-typing-indicator'>;
@@ -801,6 +809,7 @@ export interface LyraReactIntrinsicElements {
   'lr-color-picker': LyraColorPickerReactProps;
   'lr-combobox': LyraComboboxReactProps;
   'lr-command-palette': LyraCommandPaletteReactProps;
+  'lr-comment-thread': LyraCommentThreadReactProps;
   'lr-commit-card': LyraCommitCardReactProps;
   'lr-community-card': LyraCommunityCardReactProps;
   'lr-compare-panel': LyraComparePanelReactProps;
@@ -910,6 +919,7 @@ export interface LyraReactIntrinsicElements {
   'lr-lite-chart': LyraLiteChartReactProps;
   'lr-live-region': LyraLiveRegionReactProps;
   'lr-locale-picker': LyraLocalePickerReactProps;
+  'lr-log-viewer': LyraLogViewerReactProps;
   'lr-map': LyraMapReactProps;
   'lr-map-anchor': LyraMapAnchorReactProps;
   'lr-markdown': LyraMarkdownReactProps;
@@ -1000,6 +1010,7 @@ export interface LyraReactIntrinsicElements {
   'lr-scatter-chart': LyraScatterChartReactProps;
   'lr-scheduler': LyraSchedulerReactProps;
   'lr-scroller': LyraScrollerReactProps;
+  'lr-search-query-input': LyraSearchQueryInputReactProps;
   'lr-section-nav': LyraSectionNavReactProps;
   'lr-segmented': LyraSegmentedReactProps;
   'lr-select': LyraSelectReactProps;
@@ -1069,6 +1080,7 @@ export interface LyraReactIntrinsicElements {
   'lr-transfer-manager': LyraTransferManagerReactProps;
   'lr-tree': LyraTreeReactProps;
   'lr-tree-item': LyraTreeItemReactProps;
+  'lr-tree-select': LyraTreeSelectReactProps;
   'lr-treemap': LyraTreemapReactProps;
   'lr-typing-indicator': LyraTypingIndicatorReactProps;
   'lr-unit-picker': LyraUnitPickerReactProps;

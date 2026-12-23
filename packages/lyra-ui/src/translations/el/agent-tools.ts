@@ -126,7 +126,6 @@ const strings: LyraLocaleStrings = {
   confirmApprovedAnnounce: 'Η ενέργεια εγκρίθηκε.',
   confirmDeniedAnnounce: 'Η ενέργεια απορρίφθηκε.',
   deny: 'Απόρριψη',
-  edit: 'Επεξεργασία',
   approve: 'Έγκριση',
   invalidJson: 'Μη έγκυρο JSON.',
   fieldMustBeString: 'Πρέπει να είναι συμβολοσειρά.',

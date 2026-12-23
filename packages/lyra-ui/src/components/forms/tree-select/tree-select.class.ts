@@ -1,0 +1,1374 @@
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property, query, state } from 'lit/decorators.js';
+import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import {
+  blankNumberConverter,
+  literalSetConverter,
+} from '../../../internal/converters.js';
+import { setCustomState } from '../../../internal/custom-states.js';
+import {
+  FormAssociated,
+  isBarredFromValidation,
+  isLiveDisabled,
+  type FormSubmissionValue,
+} from '../../../internal/form-associated.js';
+import { formControlSupportingState } from '../../../internal/form-control-template.js';
+import { getListFormat } from '../../../internal/intl-cache.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import {
+  acquireNativeControlDescription,
+  type NativeControlDescriptionLease,
+} from '../../../internal/native-control-description.js';
+import {
+  dispatchNativeEvent,
+  dispatchNativeInputEvent,
+  relayNativeEvent,
+} from '../../../internal/native-event-relay.js';
+import { finiteCount } from '../../../internal/numbers.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import {
+  deferredPlaceReady,
+  waitForDeferredPlacement,
+  type DeferredOperationHandle,
+} from '../../../internal/anchored-overlay-runtime.js';
+import { PopupController, emitPopupEvent } from '../../../internal/popup-controller.js';
+import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { sizes } from '../../../internal/sizes.styles.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';import {
+  EMPTY_TREE_SELECT_INDEX,
+  EMPTY_TREE_SELECT_NODES,
+  EMPTY_TREE_SELECT_VALUES,
+  LYRA_TREE_SELECT_CASCADE_VALUES,
+  computeTreeSelectCheckStates,
+  isNodeSelectable,
+  normalizeTreeSelectNodes,
+  normalizeTreeSelectValues,
+  projectVisibleRows,
+  toggleTreeSelectNode,
+  type LyraTreeSelectBranchDetail,
+  type LyraTreeSelectCascade,
+  type LyraTreeSelectChildLoader,
+  type LyraTreeSelectEventMap,
+  type LyraTreeSelectNode,
+  type LyraTreeSelectValueDetail,
+  type NormalizedTreeSelectNode,
+  type TreeSelectIndex,
+  type VisibleTreeSelectRow,
+} from './tree-select-model.js';
+import {
+  TreeSelectLazyLoader,
+  commitTreeSelectFormValue,
+  handleTreeSelectKeyDown,
+  measureTreeSelectAdornmentInsets,
+  restoreTreeSelectMultipleState,
+  revealTreeSelectActiveRow,
+} from './tree-select-overlay.js';
+import {
+  renderTreeSelectClearButton,
+  renderTreeSelectPopup,
+  renderTreeSelectTags,
+  renderTreeSelectTrigger,
+  type TreeSelectTagEntry,
+} from './tree-select-render.js';
+import { styles } from './tree-select.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+
+export type {
+  LyraTreeSelectBranchDetail,
+  LyraTreeSelectCascade,
+  LyraTreeSelectChildLoader,
+  LyraTreeSelectEventMap,
+  LyraTreeSelectNode,
+  LyraTreeSelectValueDetail,
+};
+export { LYRA_TREE_SELECT_CASCADE_VALUES };
+
+const TREE_SELECT_CASCADE = literalSetConverter<LyraTreeSelectCascade>(
+  LYRA_TREE_SELECT_CASCADE_VALUES,
+  'none',
+);
+const TREE_SELECT_APPEARANCE = appearanceConverter('outlined');
+
+/** Component-local English defaults for proposed localization keys pending catalog promotion. */
+const DEFAULT_TREE_SELECT_STRINGS = Object.freeze({
+  treeSelectTreeLabel: 'Options tree',
+  treeSelectSearchPlaceholder: 'Search…',
+  treeSelectSearchLabel: 'Search options',
+  treeSelectLoadChildrenError: 'Could not load child items.',
+  treeSelectSelectionCleared: 'Selection cleared',
+});
+
+type TreeSelectLocalStringKey = keyof typeof DEFAULT_TREE_SELECT_STRINGS;
+
+class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
+
+/**
+ * `<lr-tree-select>` — a form-associated hierarchical tree selector supporting single and
+ * multiple selection, optional descendant/ancestor cascade with tri-state checks, leaf-only
+ * selection, ancestor-preserving search filtering, async lazy branch loading, and full WAI-ARIA
+ * combobox + tree keyboard navigation.
+ *
+ * @customElement lr-tree-select
+ * @summary Hierarchical form-associated tree selector with search, cascade, and lazy loading.
+ * @slot label - Custom label content.
+ * @slot hint - Supporting hint text.
+ * @slot error-text - Custom validation error content.
+ * @slot error - Alias for `error-text`.
+ * @slot start - Decorative adornment at the inline-start of the trigger.
+ * @slot end - Decorative adornment at the inline-end of the trigger, before the expand icon.
+ * @event lr-input - Fired on user selection changes with `{ value, values }`.
+ * @event lr-change - Fired after `lr-input` on user selection changes with `{ value, values }`.
+ * @event lr-clear - Fired after the clear button empties the selection.
+ * @event lr-show - Cancelable event fired before the popup opens.
+ * @event lr-hide - Cancelable event fired before the popup closes.
+ * @event lr-after-show - Fired once the popup has opened and positioned.
+ * @event lr-after-hide - Fired once the popup has closed.
+ * @event lr-expand - Fired when a branch node expands with `{ id, node }`.
+ * @event lr-collapse - Fired when a branch node collapses with `{ id, node }`.
+ * @event lr-invalid - Cancelable event fired when constraint validation fails.
+ * @event input - Native `input` event dispatched on user selection changes.
+ * @event change - Native `change` event dispatched on user selection changes.
+ * @event focus - Re-dispatched from the trigger button.
+ * @event blur - Re-dispatched from the trigger button.
+ * @cssstate disabled - Matches while disabled directly or via an ancestor `<fieldset disabled>`.
+ * @cssstate required - Matches while `required` is set.
+ * @cssstate optional - Matches while `required` is not set.
+ * @cssstate valid - Matches while constraint validation succeeds.
+ * @cssstate invalid - Matches while constraint validation fails.
+ * @cssstate user-valid - Matches `valid` after user interaction.
+ * @cssstate user-invalid - Matches `invalid` after user interaction.
+ * @cssstate blank - Matches while nothing is selected.
+ * @csspart form-control - Outer wrapper containing label, field control, popup, error, and hint.
+ * @csspart form-control-label - The `<label>` element associated with the trigger.
+ * @csspart label - Alias token on the `<label>` element.
+ * @csspart trigger - The combobox trigger button.
+ * @csspart display-input - Selected label or placeholder text inside the trigger.
+ * @csspart start - Inert wrapper around the `start` slot.
+ * @csspart end - Inert wrapper around the `end` slot.
+ * @csspart expand-icon - Dropdown chevron indicator.
+ * @csspart tags - Multi-select chip container overlaid on the trigger.
+ * @csspart tag - A multi-select value chip (and overflow chip).
+ * @csspart tag-label - Ellipsis-safe label wrapper inside a chip.
+ * @csspart tag-remove - Remove button inside a chip.
+ * @csspart tag-overflow - The `+N more` overflow chip.
+ * @csspart clear-button - Button that clears the current selection.
+ * @csspart popup - Positioned floating popup surface.
+ * @csspart search - Search bar wrapper when `searchable` is set.
+ * @csspart search-input - Native search `<input>` inside the popup.
+ * @csspart search-clear - Button that clears the active search query.
+ * @csspart load-error - Visible error banner when lazy child loading fails.
+ * @csspart retry-button - Button that retries a failed lazy branch load.
+ * @csspart tree - The `role="tree"` scroll container.
+ * @csspart node - One `role="treeitem"` row.
+ * @csspart toggle - Clickable disclosure chevron container on branch nodes.
+ * @csspart checkbox - Decorative checkbox box in `multiple` mode.
+ * @csspart node-label - Primary text of a tree node.
+ * @csspart node-description - Optional secondary description of a tree node.
+ * @csspart empty - Empty or no-matches state inside the tree container.
+ * @csspart hint - Hint text container.
+ * @csspart error - Error text container.
+ * @cssprop [--lr-tree-select-trigger-fill=var(--lr-color-surface)] - Resting trigger background.
+ * @cssprop [--lr-tree-select-trigger-border-color=var(--lr-color-border)] - Resting trigger border color.
+ * @cssprop [--lr-tree-select-trigger-hover-bg=var(--lr-color-brand-quiet)] - Hovered trigger background.
+ * @cssprop [--lr-tree-select-trigger-active-bg] - Pressed trigger background.
+ * @cssprop [--lr-tree-select-open-border-color=var(--lr-color-brand)] - Trigger border while open.
+ * @cssprop [--lr-tree-select-radius=var(--lr-form-control-radius)] - Trigger corner radius.
+ * @cssprop [--lr-tree-select-popup-max-height=var(--lr-size-20rem)] - Maximum block size of the popup.
+ * @cssprop [--lr-tree-select-indent=var(--lr-size-1-25rem)] - Per-level indentation width.
+ * @cssprop [--lr-tree-select-node-active-bg=var(--lr-color-brand-quiet)] - Active/hovered tree row background.
+ * @cssprop [--lr-tree-select-node-selected-border-color=var(--lr-color-brand)] - Selected tree row border color.
+ * @cssprop [--lr-tree-select-node-selected-color=var(--lr-color-brand)] - Selected tree row text color.
+ * @cssprop [--lr-tree-select-tag-bg=var(--lr-color-brand-quiet)] - Multi-select chip background.
+ * @cssprop [--lr-tree-select-tag-color=var(--lr-color-text)] - Multi-select chip text color.
+ * @cssprop [--lr-tree-select-tag-max-size=var(--lr-size-12rem)] - Maximum inline size of one chip.
+ * @cssprop [--lr-form-control-required-content=' *'] - Marker appended to required field labels.
+ * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required marker color.
+ * @cssprop [--lr-form-control-required-offset=0] - Inline offset before the required marker.
+ * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Invalid resting border color.
+ * @cssprop [--lr-form-control-height=var(--lr-size-2-5rem)] - Shared form-control minimum block size.
+ * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Field label font size.
+ * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Field label font weight.
+ * @cssprop [--lr-form-control-label-color=inherit] - Field label text color.
+ * @cssprop [--lr-form-control-label-line-height=inherit] - Field label line height.
+ * @cssprop [--lr-form-control-label-text-align=inherit] - Field label text alignment.
+ * @cssprop [--lr-form-control-label-text-transform=inherit] - Field label text transform.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width under `label-placement="start"`.
+ * @cssprop [--lr-form-control-label-gap] - Space between label and field.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Width below which start-placed labels stack above the field.
+ * @cssprop [--lr-form-control-touch-font-size-min=16px] - Touch-pointer minimum font size preventing mobile zoom on focus.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-overlay)] - Shared overlay popup surface background.
+ * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared overlay popup border color.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared overlay popup border radius.
+ * @cssprop [--lr-tree-select-gap=var(--lr-space-xs)] - Gap between trigger contents.
+ * @cssprop [--lr-tree-select-font-size=var(--lr-font-size-sm)] - Trigger text font size.
+ * @cssprop [--lr-tree-select-trigger-min-height=var(--lr-form-control-height)] - Minimum trigger block size.
+ * @cssprop [--lr-tree-select-trigger-padding] - Trigger internal padding.
+ * @cssprop [--lr-tree-select-trigger-hover-border-color=var(--lr-color-border-strong)] - Hovered trigger border color.
+ * @cssprop [--lr-tree-select-open-shadow=var(--lr-shadow-xs)] - Trigger shadow while popup is open.
+ * @cssprop [--lr-tree-select-popup-padding=var(--lr-space-2xs)] - Inner padding of the tree popup.
+ * @cssprop [--lr-tree-select-node-selected-bg=var(--lr-color-brand-quiet)] - Selected tree row background.
+ * @cssprop [--lr-tree-select-tag-padding] - Padding inside multi-select chips.
+ * @cssprop [--lr-tree-select-tag-radius=var(--lr-radius)] - Corner radius of multi-select chips.
+ * @cssprop [--lr-tree-select-tag-font-size=var(--lr-font-size-xs)] - Font size of multi-select chips.
+ * @cssprop [--lr-tree-select-tag-remove-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of chip remove buttons.
+ * @cssprop [--lr-tree-select-clear-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the clear button.
+ * @cssprop [--lr-tree-select-search-clear-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the popup search clear button.
+ * @cssprop [--lr-tree-select-retry-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the lazy-load retry button.
+ * @cssprop [--lr-tree-select-toggle-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of branch expand/collapse toggles.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    clear: LYRA_DEFAULT_clear,
+    fieldRequired: LYRA_DEFAULT_fieldRequired,
+    loading: LYRA_DEFAULT_loading,
+    noData: LYRA_DEFAULT_noData,
+    noMatches: LYRA_DEFAULT_noMatches,
+    removeWithContext: LYRA_DEFAULT_removeWithContext,
+    retry: LYRA_DEFAULT_retry,
+    select: LYRA_DEFAULT_select,
+    selectSelectedOverflow: LYRA_DEFAULT_selectSelectedOverflow,
+    selectValueMissing: LYRA_DEFAULT_selectValueMissing,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  protected static override collectionSupport = collectionSupport;
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-input',
+    'lr-change',
+    'lr-expand',
+    'lr-collapse',
+  ]);
+
+  static override styles = [LyraElement.styles, sizes, styles, srOnly];
+
+  private _rawNodesInput: unknown = EMPTY_TREE_SELECT_NODES;
+  private _index: TreeSelectIndex = EMPTY_TREE_SELECT_INDEX;
+  private _values: readonly string[] = EMPTY_TREE_SELECT_VALUES;
+  private _defaultValues?: readonly string[];
+  private _syncingValue = false;
+  private _multiple = false;
+  private _cascade: LyraTreeSelectCascade = 'none';
+  private _size: LyraSize = 'm';
+  private _appearance: LyraAppearance = 'outlined';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  private _open = false;
+  private _readonly = false;
+  private _loadChildren?: LyraTreeSelectChildLoader;
+
+  private readonly lazyLoader = new TreeSelectLazyLoader();
+
+  @state() private _expandedIds: ReadonlySet<string> = new Set();
+  @state() private _searchQuery = '';
+  @state() private _activeIndex = -1;
+  @state() private _popupHidden = true;
+  @state() private _popupPositioned = false;
+  @state() private _loadErrorNodeId: string | null = null;
+  @state() private _treeRevision = 0;
+
+  private readonly triggerId = nextId('tree-select-trigger');
+  private readonly popupId = nextId('tree-select-popup');
+  private readonly treeId = nextId('tree-select-tree');
+  private readonly rowIdPrefix = nextId('tree-select-row');
+  private readonly idPrefix = nextId('tree-select');
+
+  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly announcer = new AnnouncementSinkController(this);
+  private readonly focusFrame = new OwnedFrame(this);
+  private readonly adornmentObserver = new OwnedResizeObserver(this, () =>
+    this.measureAdornmentInsets(),
+  );
+
+  private overlayHandle?: OverlayHandle;
+  private stopPlacement?: DeferredOperationHandle;
+  private restoreFocusOnClose = true;
+  private localDescriptionIds = '';
+  private externalDescriptionLease?: NativeControlDescriptionLease;
+  private _isFirstUpdate = true;
+  private openVetoed = false;
+  private openStateGeneration = 0;
+  private suppressedOpenLifecycleGeneration?: number;
+
+  private readonly popupController = new PopupController({
+    host: this,
+    popup: () => this.renderRoot.querySelector<HTMLElement>('[part="popup"]'),
+    emit: (name, cancelable) => emitPopupEvent(this, name, cancelable),
+    onPointer: (event: PointerEvent) => {
+      if (event.composedPath().includes(this)) return;
+      this.overlayHandle?.dismissBackdrop();
+    },
+  });
+
+  @query('[part="trigger"]') private triggerElement?: HTMLButtonElement;
+  @query('[part="popup"]') private popupElement?: HTMLElement;
+  @query('[part="search-input"]') private searchInputElement?: HTMLInputElement;
+  @query('[part="tree"]') private treeElement?: HTMLElement;
+
+  /** Hierarchical tree nodes rendered inside the popup. Detached, cycle-safe, and frozen on write. */
+  @property({ attribute: false })
+  get nodes(): readonly LyraTreeSelectNode[] {
+    return this._index.publicRoots;
+  }
+  set nodes(next: readonly LyraTreeSelectNode[]) {
+    const previous = this._index.publicRoots;
+    this._rawNodesInput = next;
+    this.lazyLoader.resetAll();
+    this._loadErrorNodeId = null;
+    this._index = normalizeTreeSelectNodes(next);
+    this._treeRevision += 1;
+    this.requestUpdate('nodes', previous);
+  }
+
+  /** Selected values array. In `multiple` mode, each entry submits under `name` in `FormData`. */
+  @property({ attribute: false })
+  get values(): readonly string[] {
+    return this._values;
+  }
+  set values(next: readonly string[]) {
+    const old = this._values;
+    const normalized = normalizeTreeSelectValues(next);
+    const resolved =
+      !this._multiple && this.hasUpdated && normalized.length > 1
+        ? Object.freeze([normalized[0]!])
+        : normalized;
+    this._values = resolved;
+    this._syncingValue = true;
+    try {
+      super.value = resolved[0] ?? '';
+    } finally {
+      this._syncingValue = false;
+    }
+    this.commitFormValue(this.value);
+    this.updateValidity();
+    this.requestUpdate('values', old);
+  }
+
+  /** Optional multi-select reset default used by `formResetCallback()`. */
+  @property({ attribute: false })
+  get defaultValues(): readonly string[] | undefined {
+    return this._defaultValues;
+  }
+  set defaultValues(next: readonly string[] | undefined) {
+    const old = this._defaultValues;
+    this._defaultValues = next === undefined ? undefined : normalizeTreeSelectValues(next);
+    this.requestUpdate('defaultValues', old);
+  }
+
+  /** Selected value string (single mode value, or first selected value in `multiple` mode). */
+  override get value(): string {
+    return super.value;
+  }
+  override set value(next: string | null) {
+    const normalized = typeof next === 'string' ? next : '';
+    if (!this._syncingValue) {
+      this._values =
+        normalized.length > 0 ? Object.freeze([normalized]) : EMPTY_TREE_SELECT_VALUES;
+    }
+    super.value = normalized;
+  }
+
+  /** Submission name. Rebuilds multi-value `FormData` synchronously when changed. */
+  override get name(): string {
+    return super.name;
+  }
+  override set name(next: string | null) {
+    super.name = next;
+    this.commitFormValue(this.value);
+  }
+
+  /** Disabling the control synchronously closes any open popup. */
+  override get disabled(): boolean {
+    return super.disabled;
+  }
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (super.disabled) this.forceCloseOpenState();
+  }
+
+  /** Enables multi-selection with checkboxes, chips, and multi-entry `FormData` submission. */
+  @property({ type: Boolean, reflect: true })
+  get multiple(): boolean {
+    return this._multiple;
+  }
+  set multiple(next: boolean) {
+    const old = this._multiple;
+    const resolved = Boolean(next);
+    if (old === resolved) return;
+    this._multiple = resolved;
+    if (!resolved && this._values.length > 1) {
+      this._values = Object.freeze([this._values[0]!]);
+      this._syncingValue = true;
+      try {
+        super.value = this._values[0]!;
+      } finally {
+        this._syncingValue = false;
+      }
+    }
+    this.commitFormValue(this.value);
+    this.updateValidity();
+    this.requestUpdate('multiple', old);
+  }
+
+  /** Selection cascade behavior in `multiple` mode (`'none'`, `'down'`, or `'both'`). */
+  @property({ reflect: true, converter: TREE_SELECT_CASCADE })
+  get cascade(): LyraTreeSelectCascade {
+    return this._cascade;
+  }
+  set cascade(next: LyraTreeSelectCascade) {
+    const normalized = TREE_SELECT_CASCADE.normalizeReflected(this, 'cascade', next);
+    const old = this._cascade;
+    if (old === normalized) return;
+    this._cascade = normalized;
+    this.requestUpdate('cascade', old);
+  }
+
+  /** When set, activating branch nodes toggles expand/collapse instead of selecting them. */
+  @property({ type: Boolean, attribute: 'leaf-only', reflect: true }) leafOnly = false;
+
+  /** Renders a filter input inside the popup that preserves and auto-expands ancestor paths. */
+  @property({ type: Boolean, reflect: true }) searchable = false;
+
+  /** Shows a clear button while a selection is present. */
+  @property({ type: Boolean, reflect: true }) clearable = false;
+
+  /** Dual alias for `clearable`. */
+  @property({ type: Boolean, attribute: 'with-clear', reflect: true }) withClear = false;
+
+  /** Placeholder text shown when nothing is selected. */
+  @property() placeholder = '';
+
+  /** Whether the tree popup is open. */
+  @property({ type: Boolean, reflect: true })
+  get open(): boolean {
+    return this._open;
+  }
+  set open(next: boolean) {
+    const requested = Boolean(next);
+    const normalized = requested && !this.isInteractionBlocked();
+    if (normalized === this._open) {
+      if (requested !== normalized && this.hasAttribute('open')) {
+        this.removeAttribute('open');
+      }
+      return;
+    }
+    this.applyOpenState(normalized);
+  }
+
+  /** Maximum number of chips shown in `multiple` mode before collapsing into `+N more` (`0` = unlimited). */
+  @property({ attribute: 'max-tag-count', converter: blankNumberConverter(3) }) maxTagCount = 3;
+
+  /** Visual size on the shared Lyra control ladder. */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+
+  /** Visual fill/border treatment of the trigger surface. */
+  @property({ reflect: true, converter: TREE_SELECT_APPEARANCE })
+  get appearance(): LyraAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraAppearance) {
+    const normalized = TREE_SELECT_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
+
+  /** Fully rounded trigger corners. */
+  @property({ type: Boolean, reflect: true }) pill = false;
+
+  /** Prevents interactive changes while keeping the trigger focusable and readable. */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean {
+    return this._readonly;
+  }
+  set readonly(next: boolean) {
+    const old = this._readonly;
+    const resolved = Boolean(next);
+    if (old === resolved) return;
+    this._readonly = resolved;
+    if (resolved) this.forceCloseOpenState();
+    this.requestUpdate('readonly', old);
+  }
+
+  /** Async lazy branch loader invoked when expanding a node with `hasChildren: true`. */
+  @property({ attribute: false })
+  get loadChildren(): LyraTreeSelectChildLoader | undefined {
+    return this._loadChildren;
+  }
+  set loadChildren(next: LyraTreeSelectChildLoader | undefined) {
+    const old = this._loadChildren;
+    this._loadChildren = typeof next === 'function' ? next : undefined;
+    this.lazyLoader.cancelInFlight();
+    this.requestUpdate('loadChildren', old);
+  }
+
+  /** Visible label rendered above or beside the field. */
+  @property() label = '';
+
+  /** Supporting hint text rendered below the field. */
+  @property() hint = '';
+
+  /** Author-supplied error guidance rendered below the field. */
+  @property({ attribute: 'error-text' }) errorText = '';
+
+  /** Controls whether the label renders visibly or as screen-reader-only text. */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+
+  /** Controls whether the label sits above (`top`) or inline-start beside (`start`) the field. */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
+
+  /** @internal */
+  [VALIDITY_ANCHOR](): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="trigger"]') ?? null;
+  }
+
+  /** Opens the popup and resolves once it has settled. */
+  show(): Promise<void> {
+    if (this.open || this.isInteractionBlocked()) return Promise.resolve();
+    const settled = this.popupController.wait(true);
+    this.open = true;
+    return settled;
+  }
+
+  /** Closes the popup and resolves once it has settled. */
+  hide(): Promise<void> {
+    if (!this.open) return Promise.resolve();
+    const settled = this.popupController.wait(false);
+    this.open = false;
+    return settled;
+  }
+
+  /** Focuses the internal combobox trigger unless disabled. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (!isLiveDisabled(this)) this.triggerElement?.focus(options);
+  }
+
+  /** Blurs the internal combobox trigger. */
+  override blur(): void {
+    this.triggerElement?.blur();
+  }
+
+  /** Forwards host clicks to the internal trigger unless disabled. */
+  override click(): void {
+    if (!isLiveDisabled(this)) this.triggerElement?.click();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.syncExternalDescription();
+    if (this.hasUpdated && this._multiple) this.adornmentObserver.resume();
+    if (this.hasUpdated && this._open) {
+      this.activatePopup();
+    }
+  }
+
+  override disconnectedCallback(): void {
+    this.lazyLoader.cancelInFlight();
+    this.focusFrame.cancel();
+    this.adornmentObserver.disconnect();
+    this.releaseExternalDescription();
+    this.teardownPopup(false);
+    this.popupController.cancel();
+    this._popupHidden = true;
+    this._popupPositioned = false;
+    if (this._open) {
+      this._open = false;
+      this.removeAttribute('open');
+    }
+    super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.focusFrame.cancel();
+    this.releaseExternalDescription();
+    if (this.hasUpdated) this.syncExternalDescription();
+    this.teardownPopup(false);
+    this.popupController.cancel();
+    this._popupPositioned = false;
+  }
+
+  override formDisabledCallback(disabled: boolean): void {
+    super.formDisabledCallback(disabled);
+    if (this.effectiveDisabled) this.forceCloseOpenState();
+  }
+
+  override formResetCallback(): void {
+    this._searchQuery = '';
+    if (this._defaultValues !== undefined) {
+      this._values = this._defaultValues;
+      super.formResetCallback();
+      this._values = this._defaultValues;
+      this._syncingValue = true;
+      try {
+        super.value = this._defaultValues[0] ?? '';
+      } finally {
+        this._syncingValue = false;
+      }
+      this.commitFormValue(this.value);
+      this.updateValidity();
+      this.syncValidityStates();
+      this.requestUpdate('values');
+      return;
+    }
+    super.formResetCallback();
+  }
+
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
+    reason: 'autocomplete' | 'restore',
+  ): void {
+    void reason;
+    if (!this._multiple) {
+      this.value = typeof state === 'string' ? state : '';
+      return;
+    }
+    this.values = restoreTreeSelectMultipleState(state);
+  }
+
+  protected override commitFormValue(value: string): void {
+    commitTreeSelectFormValue(this.internals, this._multiple, this.name, value, this._values);
+  }
+
+  protected override isMissingValue(): boolean {
+    return this._multiple ? this._values.length === 0 : this.value === '';
+  }
+
+  protected requiredMessage(): string {
+    return this.localize('selectValueMissing');
+  }
+
+  protected override publishCustomStates(): void {
+    super.publishCustomStates();
+    setCustomState(this.internals, 'blank', this.isMissingValue());
+  }
+
+  protected override countsAsInteraction(event: Event): boolean {
+    const path = event.composedPath();
+    if (this.searchInputElement && path.includes(this.searchInputElement)) {
+      return event.type === 'focusout';
+    }
+    return true;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this._isFirstUpdate = !this.hasUpdated;
+
+    if (this._isFirstUpdate && !this._multiple && this._values.length > 1) {
+      this._values = Object.freeze([this._values[0]!]);
+      this._syncingValue = true;
+      try {
+        super.value = this._values[0]!;
+      } finally {
+        this._syncingValue = false;
+      }
+      this.commitFormValue(this.value);
+    }
+
+    this.announceOpenTransition(changed);
+    if (changed.has('open') && !this.openVetoed) {
+      this._popupPositioned = false;
+      if (this._open) {
+        this._popupHidden = false;
+        this.syncInitialActiveRow();
+      } else {
+        this._activeIndex = -1;
+        this._searchQuery = '';
+      }
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.syncExternalDescription();
+
+    if (changed.has('multiple') || this._isFirstUpdate) {
+      this.syncAdornmentObservation();
+    }
+    if (this._multiple) {
+      this.measureAdornmentInsets();
+    }
+
+    if (changed.has('open') && !this.openVetoed) {
+      if (this._open) {
+        this.activatePopup();
+        void this.popupController.settle('lr-after-show', {
+          waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
+        });
+      } else {
+        const shouldRestore = this.restoreFocusOnClose;
+        this.restoreFocusOnClose = true;
+        this.teardownPopup(shouldRestore);
+        void this.popupController.settle('lr-after-hide', {
+          conceal: () => {
+            if (!this._open) this._popupHidden = true;
+          },
+        });
+      }
+    }
+
+    if (this._open && changed.has('_activeIndex')) {
+      this.revealActiveRow();
+    }
+  }
+
+  private componentText(key: TreeSelectLocalStringKey): string {
+    const override = (this.strings as Readonly<Record<string, unknown>>)[key];
+    return typeof override === 'string' && override.length > 0
+      ? override
+      : DEFAULT_TREE_SELECT_STRINGS[key];
+  }
+
+  private isInteractionBlocked(): boolean {
+    return isLiveDisabled(this) || this._readonly;
+  }
+
+  private applyOpenState(next: boolean): void {
+    const old = this._open;
+    this.openStateGeneration += 1;
+    this._open = next;
+    this.requestUpdate('open', old);
+  }
+
+  private forceCloseOpenState(): void {
+    this._popupHidden = true;
+    this._popupPositioned = false;
+    this.teardownPopup(false);
+    this.popupController.cancel();
+    if (!this._open) {
+      if (this.hasAttribute('open')) this.removeAttribute('open');
+      return;
+    }
+    this.applyOpenState(false);
+    this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
+  }
+
+  private announceOpenTransition(changed: PropertyValues): void {
+    this.openVetoed = false;
+    if (
+      !changed.has('open') ||
+      this._isFirstUpdate ||
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
+    ) {
+      return;
+    }
+    if (!this.isConnected) {
+      emitPopupEvent(this, 'lr-hide', false);
+      return;
+    }
+    this.openVetoed = this.popupController.announce(this._open, () => {
+      this._open = !this._open;
+      this.toggleAttribute('open', this._open);
+    });
+  }
+
+  private activatePopup(): void {
+    if (!this.isConnected) return;
+    this.teardownPopup(false);
+    this.restoreFocusOnClose = true;
+    this.overlayHandle = activateOverlay({
+      host: this,
+      panel: () => this.popupElement ?? null,
+      modal: false,
+      trapFocus: false,
+      onEscape: () => {
+        this.restoreFocusOnClose = true;
+        void this.hide();
+      },
+      onBackdrop: () => {
+        this.restoreFocusOnClose = false;
+        void this.hide();
+      },
+      restoreFocusTo: () => this.triggerElement ?? null,
+    });
+    this.popupController.bindPointer();
+    const anchor = this.triggerElement;
+    const popup = this.popupElement;
+    if (anchor && popup) {
+      this.stopPlacement = deferredPlaceReady(anchor, popup, {
+        placement: rtlAwarePlacement('bottom-start', this),
+        strategy: 'fixed',
+        sync: 'width',
+        onPlaced: () => {
+          if (this._open && !this._popupPositioned) {
+            this._popupPositioned = true;
+          }
+        },
+      });
+    }
+    if (this.searchable) {
+      this.focusFrame.schedule(() => {
+        if (this._open && !this.isInteractionBlocked()) {
+          this.searchInputElement?.focus();
+        }
+      });
+    }
+  }
+
+  private teardownPopup(restoreFocus: boolean): void {
+    this.focusFrame.cancel();
+    this.stopPlacement?.();
+    this.stopPlacement = undefined;
+    this.popupController.unbindPointer();
+    const handle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    handle?.deactivate({ restoreFocus });
+    if (restoreFocus && !isLiveDisabled(this) && this.isConnected) {
+      this.triggerElement?.focus();
+    }
+  }
+
+  private syncExternalDescription(): void {
+    if (!this.isConnected) return;
+    const target = this.triggerElement;
+    if (!target) return;
+    if (this.externalDescriptionLease) {
+      this.externalDescriptionLease.update(target);
+    } else {
+      this.externalDescriptionLease = acquireNativeControlDescription(
+        this,
+        target,
+        () => this.localDescriptionIds,
+      );
+    }
+  }
+
+  private releaseExternalDescription(): void {
+    this.externalDescriptionLease?.release();
+    this.externalDescriptionLease = undefined;
+  }
+
+  private syncAdornmentObservation(): void {
+    this.adornmentObserver.disconnect();
+    if (!this._multiple) return;
+    const start = this.renderRoot.querySelector<HTMLElement>('[part="start"]');
+    const end = this.renderRoot.querySelector<HTMLElement>('[part="end"]');
+    if (start) this.adornmentObserver.observe(start);
+    if (end) this.adornmentObserver.observe(end);
+  }
+
+  private measureAdornmentInsets(): void {
+    measureTreeSelectAdornmentInsets(this.renderRoot);
+  }
+
+  private currentVisibleProjection(): {
+    readonly rows: readonly VisibleTreeSelectRow[];
+    readonly autoExpandedIds: ReadonlySet<string>;
+  } {
+    void this._treeRevision;
+    return projectVisibleRows(
+      this._index,
+      this._expandedIds,
+      this._searchQuery,
+      this.effectiveLocale,
+      this.lazyLoader.loadingIds,
+      this.lazyLoader.errorIds,
+    );
+  }
+
+  private syncInitialActiveRow(): void {
+    const { rows } = this.currentVisibleProjection();
+    if (rows.length === 0) {
+      this._activeIndex = -1;
+      return;
+    }
+    const selectedSet = new Set(this._values);
+    const match = rows.findIndex((row) => selectedSet.has(row.node.value));
+    this._activeIndex = match >= 0 ? match : 0;
+  }
+
+  private revealActiveRow(): void {
+    revealTreeSelectActiveRow(this.treeElement, this._activeIndex);
+  }
+
+  private commitUserValues(nextValues: readonly string[]): void {
+    const oldValues = this._values;
+    const changed =
+      nextValues.length !== oldValues.length ||
+      nextValues.some((entry, idx) => entry !== oldValues[idx]);
+    if (!changed) return;
+
+    this._values = nextValues;
+    this._syncingValue = true;
+    try {
+      super.value = nextValues[0] ?? '';
+    } finally {
+      this._syncingValue = false;
+    }
+    this.commitFormValue(this.value);
+    this.setInteracted(true);
+    this.updateValidity();
+    this.requestUpdate('values', oldValues);
+
+    const detail: LyraTreeSelectValueDetail = Object.freeze({
+      value: this.value,
+      values: this._values,
+    });
+    dispatchNativeInputEvent(this);
+    this.emit('lr-input', detail);
+    dispatchNativeEvent(this, 'change');
+    this.emit('lr-change', detail);
+  }
+
+  private activateNode(row: VisibleTreeSelectRow): void {
+    if (this.isInteractionBlocked() || row.node.disabled) return;
+    if (this.leafOnly && row.node.isBranch) {
+      this.toggleBranch(row.node);
+      return;
+    }
+    if (!isNodeSelectable(row.node, this.leafOnly)) return;
+
+    const result = toggleTreeSelectNode(this._index, row.node.id, this._values, {
+      multiple: this._multiple,
+      cascade: this._cascade,
+      leafOnly: this.leafOnly,
+    });
+    if (result.changed) {
+      this.commitUserValues(result.values);
+    }
+    if (!this._multiple) {
+      this.restoreFocusOnClose = true;
+      void this.hide();
+    }
+  }
+
+  private toggleBranch(node: NormalizedTreeSelectNode): void {
+    if (node.disabled || !node.isBranch) return;
+    if (this._expandedIds.has(node.id)) {
+      this.collapseBranch(node);
+    } else {
+      this.expandBranch(node);
+    }
+  }
+
+  private expandBranch(node: NormalizedTreeSelectNode): void {
+    if (node.disabled || !node.isBranch) return;
+    const needsLazyLoad =
+      node.hasChildren &&
+      node.children.length === 0 &&
+      !this.lazyLoader.loadedChildren.has(node.id) &&
+      typeof this._loadChildren === 'function';
+
+    if (needsLazyLoad) {
+      void this.loadBranchChildren(node);
+      return;
+    }
+
+    if (this._expandedIds.has(node.id)) return;
+    const next = new Set(this._expandedIds);
+    next.add(node.id);
+    this._expandedIds = next;
+    this.emit('lr-expand', Object.freeze({ id: node.id, node: node.snapshot }));
+  }
+
+  private collapseBranch(node: NormalizedTreeSelectNode): void {
+    if (!this._expandedIds.has(node.id)) return;
+    const next = new Set(this._expandedIds);
+    next.delete(node.id);
+    this._expandedIds = next;
+    this.emit('lr-collapse', Object.freeze({ id: node.id, node: node.snapshot }));
+  }
+
+  private async loadBranchChildren(node: NormalizedTreeSelectNode): Promise<void> {
+    const loader = this._loadChildren;
+    if (!loader) return;
+    await this.lazyLoader.load(node, loader, {
+      isConnected: () => this.isConnected,
+      onStart: () => {
+        if (this._loadErrorNodeId === node.id) this._loadErrorNodeId = null;
+        this._treeRevision += 1;
+        this.announcer.announcePolite(this.localize('loading'));
+      },
+      onSuccess: () => {
+        this._index = normalizeTreeSelectNodes(this._rawNodesInput, this.lazyLoader.loadedChildren);
+        const nextExpanded = new Set(this._expandedIds);
+        nextExpanded.add(node.id);
+        this._expandedIds = nextExpanded;
+        this._treeRevision += 1;
+        const updatedNode = this._index.byId.get(node.id) ?? node;
+        this.emit('lr-expand', Object.freeze({ id: updatedNode.id, node: updatedNode.snapshot }));
+      },
+      onError: () => {
+        this._loadErrorNodeId = node.id;
+        this._treeRevision += 1;
+        this.announcer.announceAssertive(this.componentText('treeSelectLoadChildrenError'));
+      },
+    });
+  }
+
+  private handleTriggerClick = (): void => {
+    if (this.isInteractionBlocked()) return;
+    if (this._open) {
+      this.restoreFocusOnClose = true;
+      void this.hide();
+    } else {
+      void this.show();
+    }
+  };
+
+  private handleTriggerFocus = (event: FocusEvent): void => {
+    if (isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
+
+  private handleTriggerBlur = (event: FocusEvent): void => {
+    relayNativeEvent(this, event);
+  };
+
+  private handleClearClick = (event: Event): void => {
+    event.stopPropagation();
+    if (this.isInteractionBlocked() || this._values.length === 0) return;
+    this.commitUserValues(EMPTY_TREE_SELECT_VALUES);
+    this.emit('lr-clear', null);
+    this.announcer.announcePolite(this.componentText('treeSelectSelectionCleared'));
+    this.triggerElement?.focus();
+  };
+
+  private handleRemoveTag = (value: string, event: Event): void => {
+    event.stopPropagation();
+    if (this.isInteractionBlocked()) return;
+    const matchedNode = this._index.primaryByValue.get(value);
+    if (matchedNode && this._multiple && this._cascade !== 'none') {
+      const toggled = toggleTreeSelectNode(this._index, matchedNode.id, this._values, {
+        multiple: true,
+        cascade: this._cascade,
+        leafOnly: this.leafOnly,
+      });
+      if (toggled.changed) {
+        this.commitUserValues(toggled.values);
+        this.triggerElement?.focus();
+        return;
+      }
+    }
+    const next = this._values.filter((entry) => entry !== value);
+    this.commitUserValues(next.length === 0 ? EMPTY_TREE_SELECT_VALUES : Object.freeze(next));
+    this.triggerElement?.focus();
+  };
+
+  private handleSearchInput = (event: Event): void => {
+    event.stopPropagation();
+    const input = event.target as HTMLInputElement;
+    this._searchQuery = input.value;
+    const { rows } = this.currentVisibleProjection();
+    this._activeIndex = rows.length > 0 ? 0 : -1;
+  };
+
+  private handleSearchClear = (event: Event): void => {
+    event.stopPropagation();
+    this._searchQuery = '';
+    const { rows } = this.currentVisibleProjection();
+    this._activeIndex = rows.length > 0 ? 0 : -1;
+    this.searchInputElement?.focus();
+  };
+
+  private handleRetryLoad = (nodeId: string, event: Event): void => {
+    event.stopPropagation();
+    const node = this._index.byId.get(nodeId);
+    if (node) void this.loadBranchChildren(node);
+  };
+
+  private handleRowClick = (row: VisibleTreeSelectRow, event: Event): void => {
+    event.stopPropagation();
+    if (this.isInteractionBlocked()) return;
+    const { rows } = this.currentVisibleProjection();
+    const idx = rows.findIndex((candidate) => candidate.node.id === row.node.id);
+    if (idx >= 0) this._activeIndex = idx;
+    this.activateNode(row);
+  };
+
+  private handleToggleClick = (row: VisibleTreeSelectRow, event: Event): void => {
+    event.stopPropagation();
+    if (this.isInteractionBlocked()) return;
+    this.toggleBranch(row.node);
+  };
+
+  private handleNavigationKey(event: KeyboardEvent, source: 'trigger' | 'search' | 'tree'): void {
+    if (this.isInteractionBlocked()) return;
+    const { rows } = this._open ? this.currentVisibleProjection() : { rows: [] as readonly VisibleTreeSelectRow[] };
+    handleTreeSelectKeyDown(event, {
+      source,
+      open: this._open,
+      multiple: this._multiple,
+      isRtl: this.effectiveDirection === 'rtl',
+      searchQuery: this._searchQuery,
+      hasSelection: this._values.length > 0,
+      activeIndex: this._activeIndex,
+      rows,
+      show: () => void this.show(),
+      hide: () => {
+        this.restoreFocusOnClose = true;
+        void this.hide();
+      },
+      setActiveIndex: (next, focusRow) => {
+        this._activeIndex = next;
+        if (focusRow) this.focusActiveRowElement();
+      },
+      expandBranch: (node) => this.expandBranch(node),
+      collapseBranch: (node) => this.collapseBranch(node),
+      activateNode: (row) => this.activateNode(row),
+      removeLastSelection: () => {
+        const next = this._values.slice(0, -1);
+        this.commitUserValues(next.length === 0 ? EMPTY_TREE_SELECT_VALUES : Object.freeze(next));
+      },
+    });
+  }
+
+  private focusActiveRowElement(): void {
+    const row = this.treeElement?.querySelector<HTMLElement>(
+      `[part~="node"][data-index="${this._activeIndex}"]`,
+    );
+    row?.focus();
+  }
+
+  private handleTriggerKeyDown = (event: KeyboardEvent): void => {
+    this.handleNavigationKey(event, 'trigger');
+  };
+
+  private handleSearchKeyDown = (event: KeyboardEvent): void => {
+    this.handleNavigationKey(event, 'search');
+  };
+
+  private handleTreeKeyDown = (event: KeyboardEvent): void => {
+    this.handleNavigationKey(event, 'tree');
+  };
+
+  private labelForValue(value: string): string {
+    return this._index.primaryByValue.get(value)?.label ?? value;
+  }
+
+  private selectedTagEntries(): TreeSelectTagEntry[] {
+    return this._values.map((value) => ({
+      value,
+      label: this.labelForValue(value),
+    }));
+  }
+
+  override render(): TemplateResult {
+    const hasLabel = this.label.length > 0 || this.slotPresence.has('label');
+    const hasStart = this.slotPresence.has('start');
+    const hasEnd = this.slotPresence.has('end');
+    const hasCustomErrorSlot = this.slotPresence.has('error-text') || this.slotPresence.has('error');
+    const supporting = formControlSupportingState({
+      presence: this.slotPresence,
+      idPrefix: this.idPrefix,
+      hint: this.hint,
+      errorText: this.errorText,
+      helpTextSlot: false,
+    });
+    const hasError = supporting.hasError || hasCustomErrorSlot;
+    const describedByParts = [
+      hasError ? supporting.errorId : '',
+      supporting.hasHint ? supporting.hintId : '',
+    ].filter(Boolean);
+    this.localDescriptionIds = describedByParts.join(' ');
+    const describedBy = this.localDescriptionIds || undefined;
+
+    const labelId = `${this.idPrefix}-label`;
+    const explicitAriaLabel = hostAriaLabel(this);
+    const triggerAriaLabel =
+      explicitAriaLabel !== null
+        ? explicitAriaLabel
+        : hasLabel
+        ? undefined
+        : this.placeholder || this.localize('select');
+    const triggerAriaLabelledBy =
+      explicitAriaLabel === null && hasLabel ? labelId : undefined;
+    const treeAriaLabel =
+      explicitAriaLabel || this.label || this.componentText('treeSelectTreeLabel');
+
+    const hasSelection = this._values.length > 0;
+    const entries = this.selectedTagEntries();
+    const joinedSelectedLabels =
+      entries.length > 0
+        ? getListFormat(this.effectiveLocale, { type: 'unit' }).format(
+            entries.map((entry) => entry.label),
+          )
+        : '';
+    const displayText = hasSelection
+      ? this.labelForValue(this._values[0]!)
+      : this.placeholder || this.localize('select');
+
+    const maxTags = finiteCount(this.maxTagCount, 3);
+    const visibleTags = maxTags > 0 ? entries.slice(0, maxTags) : entries;
+    const overflowCount = maxTags > 0 ? Math.max(0, entries.length - maxTags) : 0;
+    const overflowText =
+      overflowCount > 0
+        ? this.localize('selectSelectedOverflow', undefined, { n: overflowCount })
+        : '';
+
+    const showClear =
+      (this.clearable || this.withClear) &&
+      hasSelection &&
+      !this.effectiveDisabled &&
+      !this._readonly;
+
+    const { rows } = this.currentVisibleProjection();
+    const clampedActive =
+      rows.length === 0 ? -1 : this._activeIndex >= rows.length ? rows.length - 1 : this._activeIndex;
+    const activeRowId = clampedActive >= 0 ? `${this.rowIdPrefix}-${clampedActive}` : undefined;
+    const checkStates = computeTreeSelectCheckStates(
+      this._index,
+      this._values,
+      this._cascade,
+      this._multiple,
+    );
+
+    const invalid =
+      !isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid;
+    const emptyText =
+      this._searchQuery.trim().length > 0 ? this.localize('noMatches') : this.localize('noData');
+
+    return html`<div part="form-control">
+      <label
+        id=${labelId}
+        part="label form-control-label"
+        for=${this.triggerId}
+        ?hidden=${!hasLabel}
+      >${this.label}<slot name="label"></slot></label>
+      <div class="control" ?data-clearable=${showClear}>
+        ${renderTreeSelectTrigger({
+          triggerId: this.triggerId,
+          popupId: this.popupId,
+          treeId: this.treeId,
+          activeRowId: this.searchable ? undefined : activeRowId,
+          open: this._open,
+          multiple: this._multiple,
+          required: this.required,
+          invalid,
+          disabled: this.effectiveDisabled,
+          readonly: this._readonly,
+          hasSelection,
+          hasStart,
+          hasEnd,
+          ariaLabel: triggerAriaLabel,
+          ariaLabelledBy: triggerAriaLabelledBy,
+          describedBy,
+          displayText,
+          joinedSelectedLabels,
+          onClick: this.handleTriggerClick,
+          onKeyDown: this.handleTriggerKeyDown,
+          onFocus: this.handleTriggerFocus,
+          onBlur: this.handleTriggerBlur,
+        })}
+        ${this._multiple && hasSelection
+          ? renderTreeSelectTags({
+              visibleTags,
+              overflowCount,
+              overflowText,
+              interactive: !this.effectiveDisabled && !this._readonly,
+              removeLabel: (label) =>
+                this.localize('removeWithContext', undefined, { label }),
+              onRemove: this.handleRemoveTag,
+            })
+          : nothing}
+        ${showClear
+          ? renderTreeSelectClearButton(
+              this.localize('clear'),
+              this.effectiveDisabled,
+              this.handleClearClick,
+            )
+          : nothing}
+      </div>
+      ${renderTreeSelectPopup({
+        popupId: this.popupId,
+        treeId: this.treeId,
+        rowIdPrefix: this.rowIdPrefix,
+        hidden: this._popupHidden,
+        positioned: this._popupPositioned,
+        searchable: this.searchable,
+        searchQuery: this._searchQuery,
+        searchPlaceholder: this.componentText('treeSelectSearchPlaceholder'),
+        searchAriaLabel: this.componentText('treeSelectSearchLabel'),
+        clearLabel: this.localize('clear'),
+        multiple: this._multiple,
+        treeAriaLabel,
+        rows,
+        activeIndex: clampedActive,
+        checkStates,
+        emptyText,
+        loadingLabel: this.localize('loading'),
+        loadErrorNodeId: this._loadErrorNodeId,
+        loadErrorText: this.componentText('treeSelectLoadChildrenError'),
+        retryLabel: this.localize('retry'),
+        onSearchInput: this.handleSearchInput,
+        onSearchKeyDown: this.handleSearchKeyDown,
+        onSearchClear: this.handleSearchClear,
+        onTreeKeyDown: this.handleTreeKeyDown,
+        onRowClick: this.handleRowClick,
+        onToggleClick: this.handleToggleClick,
+        onRetryLoad: this.handleRetryLoad,
+      })}
+      <div id=${supporting.errorId} part="error" ?hidden=${!hasError}
+        >${this.errorText}<slot name="error-text"></slot><slot name="error"></slot></div
+      ><div id=${supporting.hintId} part="hint" ?hidden=${!supporting.hasHint}
+        >${this.hint}<slot name="hint"></slot></div>
+    </div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-tree-select': LyraTreeSelect;
+  }
+}

@@ -54,7 +54,11 @@ import {
 import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { isCatalogOptionAvailable } from '../../../internal/list-navigation.js';
+import {
+  isCatalogOptionAvailable,
+  isCatalogOptionAvailableWithinOwner,
+  isCatalogOwnerInertOrHidden,
+} from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
@@ -1915,12 +1919,12 @@ export class LyraSelect<
    * there's exactly one.
    */
   private get onlyOption(): LyraOption | undefined {
-    if (!this.autoCommitSingleOption) return undefined;
+    if (!this.autoCommitSingleOption || isCatalogOwnerInertOrHidden(this)) return undefined;
     // Count only authored choices and stop at the second available
     // option. Synthetic unmatched rows do not affect availability.
     let only: LyraOption | undefined;
     for (const option of this.options) {
-      if (!isCatalogOptionAvailable(option, this)) continue;
+      if (!isCatalogOptionAvailableWithinOwner(option, this)) continue;
       if (only) return undefined;
       only = option;
     }
@@ -1933,7 +1937,8 @@ export class LyraSelect<
    *  answer would let the cursor land on (and Enter try to commit) a row that is no longer
    *  available. Bounded by the rendered row window (see `maxRender`). */
   private navigableOptions(options: readonly LyraOption[] = this.listboxOptions): LyraOption[] {
-    return options.filter((option) => isCatalogOptionAvailable(option, this));
+    if (options.length === 0 || isCatalogOwnerInertOrHidden(this)) return [];
+    return options.filter((option) => isCatalogOptionAvailableWithinOwner(option, this));
   }
 
   /**

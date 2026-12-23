@@ -1,9 +1,9 @@
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
-import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
-import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, LONG_CHART_SNAPSHOT_CEILINGS } from './chart-series-bounds.js';
+import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, isNumericTypedArray, LONG_CHART_SNAPSHOT_CEILINGS, type LyraNumericTypedArray } from './chart-series-bounds.js';
 import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
 
@@ -21,13 +21,41 @@ function normalizeLiteChartSeriesRows(value: unknown): readonly LyraLiteChartSer
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
     const record = entry as Record<string, unknown>;
-    const hasData = Array.isArray(record['data']);
+    const hasData = Array.isArray(record['data']) || isNumericTypedArray(record['data']);
     const hasPoints = Array.isArray(record['points']);
     if (!hasData && !hasPoints) continue;
     if (hasData) rows.push(entry as LyraLiteChartSeries);
     else rows.push(Object.freeze({ ...(entry as object), data: Object.freeze([]) }) as unknown as LyraLiteChartSeries);
   }
   return Object.freeze(rows);
+}
+
+function hasAnyTypedArraySeries(value: unknown): boolean {
+  try {
+    if (!Array.isArray(value)) return false;
+    const count = Math.min(readOwnArrayLength(value) ?? 0, PUBLIC_COLLECTION_ENTRY_LIMIT);
+    for (let i = 0; i < count; i += 1) {
+      const series = readOwnDataValue(value, String(i));
+      if (typeof series === 'object' && series !== null && isNumericTypedArray(readOwnDataValue(series, 'data'))) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function shiftTypedArray(data: LyraNumericTypedArray, delta: number): LyraNumericTypedArray {
+  const Ctor = data instanceof Float32Array ? Float32Array : Float64Array;
+  if (delta >= 0) {
+    return data.slice(Math.min(delta, data.length));
+  }
+  const pad = -delta;
+  const next = new Ctor(pad + data.length);
+  next.fill(Number.NaN, 0, pad);
+  next.set(data, pad);
+  return next;
 }
 
 /** Align the retained label and dataset windows while their source arrays change independently. */
@@ -38,6 +66,7 @@ export class LiteChartInputs {
   labelsTruncated = false;
   _datasets: readonly LyraLiteChartSeries[] = Object.freeze([]);
   datasetsTruncated = false;
+  hasTypedArrayData = false;
   readonly datasetsSources = new CollectionSourceTracker();
 
   /** The bound and retained end that `labels` and `datasets` were last admitted with. */
@@ -118,9 +147,17 @@ export class LiteChartInputs {
     const mode = this.mode();
     this.seriesExtent = chartSeriesExtent(value);
     const offset = this.#newestOffset();
+    this.model.polarScale = undefined;
+    if (hasAnyTypedArraySeries(value)) {
+      this.#admitTypedDatasets(value as readonly unknown[], mode, offset);
+      this.offsets.datasets = offset;
+      this.#rememberSource('datasets', value);
+      this.#align('labels');
+      return;
+    }
+    this.hasTypedArrayData = false;
     const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
     this.datasetsTruncated = bounded !== undefined;
-    this.model.polarScale = undefined;
     const snapped = snapshotPublicCollection(
       bounded ?? value,
       this.host.ownerDocument?.defaultView,
@@ -130,6 +167,75 @@ export class LiteChartInputs {
     this.offsets.datasets = offset;
     this.#rememberSource('datasets', value);
     this.#align('labels');
+  }
+
+  #admitTypedDatasets(
+    value: readonly unknown[],
+    mode: { long: boolean; retain: 'oldest' | 'newest'; key: string },
+    offset: number,
+  ): void {
+    const rawCount = readOwnArrayLength(value) ?? 0;
+    const count = Math.min(rawCount, PUBLIC_COLLECTION_ENTRY_LIMIT);
+    const limit = chartSeriesValueLimit(count, 1, mode.long);
+    const newest = mode.retain === 'newest';
+    const common = newest ? Math.max(0, Math.floor(offset)) : 0;
+    const options = this.#snapshotOptions();
+    const view = this.host.ownerDocument?.defaultView;
+    let truncated = rawCount > count;
+    const rows: LyraLiteChartSeries[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const series = readOwnDataValue(value, String(i));
+      if (typeof series !== 'object' || series === null || Array.isArray(series)) continue;
+      const rawData = readOwnDataValue(series, 'data');
+      if (isNumericTypedArray(rawData)) {
+        const len = rawData.length;
+        const seriesOffset = newest ? Math.min(common, len) : 0;
+        const kept = Math.min(limit, Math.max(0, len - seriesOffset));
+        if (seriesOffset > 0 || kept < len) truncated = true;
+        const detached = rawData.slice(seriesOffset, seriesOffset + kept);
+        const meta: Record<string, unknown> = {};
+        for (const key of Object.keys(series)) {
+          if (key === 'data') continue;
+          const desc = getOwnDataDescriptor(series, key);
+          if (typeof desc !== 'object') continue;
+          if (key === 'colors' && seriesOffset > 0 && Array.isArray(desc.value)) {
+            const rawColors = desc.value;
+            const colorsLen = Math.max(0, Math.min(kept, (readOwnArrayLength(rawColors) ?? 0) - seriesOffset));
+            meta[key] = Array.from({ length: colorsLen }, (_, idx) => readOwnDataValue(rawColors, String(idx + seriesOffset)));
+          } else {
+            meta[key] = desc.value;
+          }
+        }
+        const snappedMeta = snapshotPublicCollection(meta, view, {
+          ...options,
+          onResult: result => { truncated ||= result.truncated; },
+        });
+        const cleanMeta = typeof snappedMeta === 'object' && snappedMeta !== null && !Array.isArray(snappedMeta)
+          ? snappedMeta as Record<string, unknown>
+          : {};
+        rows.push(Object.freeze({ label: '', ...cleanMeta, data: detached }) as unknown as LyraLiteChartSeries);
+        continue;
+      }
+      const rawPoints = readOwnDataValue(series, 'points');
+      if (!Array.isArray(rawData) && !Array.isArray(rawPoints)) continue;
+      const single = [series];
+      const bounded = boundChartSeriesValues(single, 1, { ...mode, offset: common });
+      if (bounded) truncated = true;
+      const snapped = snapshotPublicCollection(bounded ?? single, view, {
+        ...options,
+        onResult: result => { truncated ||= result.truncated; },
+      });
+      const normalized = normalizeLiteChartSeriesRows(snapped);
+      if (normalized[0]) rows.push(normalized[0]);
+    }
+    if (truncated && DEV_DIAGNOSTICS) {
+      devWarnOnce('lr-chart-series-cap', newest
+        ? 'A chart series past the value bound kept only its newest values.'
+        : 'A chart series past the value bound kept only its first values.');
+    }
+    this.hasTypedArrayData = true;
+    this.datasetsTruncated = truncated;
+    this._datasets = Object.freeze(rows);
   }
 
   /** Commits an already-owned frozen labels array produced by `appendData()` without re-walking descriptors. */
@@ -175,7 +281,7 @@ export class LiteChartInputs {
         this._datasets = Object.freeze(previous.map(series => Object.freeze({
           ...series,
           ...(Array.isArray(series.colors) ? { colors: shift(series.colors, '') } : {}),
-          data: shift(series.data, null),
+          data: isNumericTypedArray(series.data) ? shiftTypedArray(series.data, delta) : shift(series.data, null),
         })));
         this.datasetsSources.isRebind('datasets', this._datasets, previous);
         this.offsets.datasets = offset;

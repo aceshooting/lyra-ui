@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: 'Μεταφέρθηκε στον πράκτορα {agent}',
   handoffFromToAgent: 'Μεταφέρθηκε από {from} στον {to}',
   thinking: 'Σκέψη…',
+  edit: 'Επεξεργασία',
   fieldRequired: 'Αυτό το πεδίο είναι υποχρεωτικό.',
   unsupportedFieldType: 'Μη υποστηριζόμενος τύπος πεδίου "{type}".',
   valueInvalid: 'Η τιμή δεν είναι έγκυρη.',

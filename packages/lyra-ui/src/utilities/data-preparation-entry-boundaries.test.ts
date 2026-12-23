@@ -23,15 +23,23 @@ describe('data preparation entries', () => {
   it('stops between batches with the abort reason and reads nothing more', async () => {
     const controller = new AbortController();
     const reason = new Error('superseded');
+    const originalNow = performance.now;
+    let fakeClock = 0;
+    performance.now = () => fakeClock;
     let reads = 0;
     const source: LyraIndexedInput<number> = { revision: 1, count: 1_000, read: (start, count) => {
       reads++;
+      fakeClock += 15;
       // A task later than the read: the preparation is then waiting between two batches.
-      if (reads === 2) setTimeout(() => controller.abort(reason), 0);
+      if (reads === 2) queueMicrotask(() => controller.abort(reason));
       return Array.from({ length: count }, (_, index) => start + index);
     } };
-    const result = rejection(prepareLyraHistogram(source, { edges: [0, 1_000], batchSize: 1, signal: controller.signal }));
-    expect(await result === reason).to.equal(true);
-    expect(reads).to.be.lessThan(1_000);
+    try {
+      const result = rejection(prepareLyraHistogram(source, { edges: [0, 1_000], batchSize: 1, signal: controller.signal }));
+      expect(await result === reason).to.equal(true);
+      expect(reads).to.be.lessThan(1_000);
+    } finally {
+      performance.now = originalNow;
+    }
   });
 });

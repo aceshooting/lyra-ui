@@ -7,7 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { hullPathD } from './graph-hull.js';
-import { drawGraphScene, drawPickingScene, pickTargetAt, type CanvasScene, type PickingScene } from './graph-canvas.js';
+import { drawGraphScene, drawPickingScene, LabelGrid, minimumPickTarget, pickTargetAt, shapeHalfSide, type CanvasScene, type PickingScene } from './graph-canvas.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { admittedLinkDash, ownGraphText, type LyraGraphCommunity } from './graph-model.js';
@@ -64,6 +64,8 @@ export class GraphCanvasSurface {
   canvasScene?: CanvasScene;
   /** Rebuild on crossing the edge or node label zoom thresholds, which affect scene contents. */
   #canvasSceneHasEdgeLabels = false;
+  #pointerBoundCanvas?: HTMLCanvasElement;
+  #labelGridDirty = true;
 
   /** Building the scene and reusing a cached scene must apply the same node-label gate. */
   private canvasNodeLabelsVisible(): boolean {
@@ -126,6 +128,34 @@ export class GraphCanvasSurface {
     this.actions.canvasHover = undefined;
   }
 
+  /** Frees offscreen buffers and scene mirrors while keeping the live surface re-armable. */
+  releaseOffscreenResources(): void {
+    this.canvasScene = undefined;
+    this.#labelGridDirty = true;
+    this.pickDirty = true;
+    this.pickItems = [];
+    this.#pickScene = { hulls: [], links: [], nodes: [] };
+    this.#canvasNodesById.clear();
+    this.#canvasLinksById.clear();
+    this.#canvasLabelNodes = [];
+    this.#canvasExpandableNodes = [];
+    if (this.pickCanvas) {
+      this.pickCanvas.width = 0;
+      this.pickCanvas.height = 0;
+    }
+  }
+
+  /** Full teardown on confirmed disconnect so the detached element and canvases can be GC'd. */
+  releaseDetachedResources(): void {
+    this.retire();
+    this.#unbindCanvasPointer();
+    this.releaseOffscreenResources();
+    this.canvasCtx = undefined;
+    this.canvasTooltipEl = undefined;
+    this.pickCanvas = undefined;
+    this.pickCtx = undefined;
+  }
+
   /** Renderer replacement discards pending paint and drag state as well. */
   retire(): void {
     this.stopDprWatch();
@@ -136,6 +166,7 @@ export class GraphCanvasSurface {
     this.hoverFrame.cancel();
     this.pendingHover = undefined;
     this.canvasScene = undefined;
+    this.#labelGridDirty = true;
   }
 
   watchCanvasDpr(): void {
@@ -179,12 +210,13 @@ export class GraphCanvasSurface {
       scene.nodes[i]!.y = node.y ?? 0;
     }
     for (let i = 0; i < simLinks.length; i++)
-      Object.assign(scene.links[i]!, this.scene.linkCoordinates(simLinks[i]!));
+      this.scene.writeLinkCoordinates(simLinks[i]!, scene.links[i]!);
     for (let i = 0; i < this.#canvasLabelNodes.length; i++) {
       const node = this.#canvasLabelNodes[i]!;
       scene.nodeLabels[i]!.x = (node.x ?? 0) + this.scene.nodeRadius(node) + 2;
       scene.nodeLabels[i]!.y = node.y ?? 0;
     }
+    this.#labelGridDirty = true;
     for (let i = 0; i < this.#canvasExpandableNodes.length; i++) {
       const node = this.#canvasExpandableNodes[i]!;
       const indicator = scene.expandIndicators![i]!;
@@ -267,18 +299,36 @@ export class GraphCanvasSurface {
           dimmed: this.scene.isDimmed('node', n.id),
         };
       });
+      const degreeById = new Map<string, number>();
+      for (let i = 0; i < simLinks.length; i++) {
+        const l = simLinks[i]!;
+        const sId = (l.source as SimNode).id;
+        const tId = (l.target as SimNode).id;
+        degreeById.set(sId, (degreeById.get(sId) ?? 0) + 1);
+        if (tId !== sId) degreeById.set(tId, (degreeById.get(tId) ?? 0) + 1);
+      }
+      const hoveredNodeId = this.actions.canvasHover?.kind === 'node' ? this.actions.canvasHover.id : undefined;
       const nodeLabels = simNodes.flatMap((n) => {
         const label = ownGraphText(n, 'label');
-        return label
-          ? [
-              {
-                x: (n.x ?? 0) + this.scene.nodeRadius(n) + 2,
-                y: n.y ?? 0,
-                text: label,
-              },
-            ]
-          : [];
+        if (!label) return [];
+        const r = this.scene.nodeRadius(n);
+        const selected = this.scene.isSelected('node', n.id);
+        const hovered = hoveredNodeId === n.id;
+        const priority =
+          (selected ? 1_000_000 : 0) +
+          (hovered ? 500_000 : 0) +
+          (degreeById.get(n.id) ?? 0) * 100 +
+          r;
+        return [
+          {
+            x: (n.x ?? 0) + r + 2,
+            y: n.y ?? 0,
+            text: label,
+            priority,
+          },
+        ];
       });
+      this.#labelGridDirty = false;
       const expandIndicators = simNodes
         .filter((n) => n.expandable)
         .map((n) => ({ x: n.x ?? 0, y: n.y ?? 0, r: this.scene.nodeRadius(n) }));
@@ -294,6 +344,7 @@ export class GraphCanvasSurface {
         edgeLabels,
         nodes,
         nodeLabels,
+        labelGrid: nodeLabels.length > 0 ? new LabelGrid(nodeLabels, this.scene.layoutRevision) : undefined,
         expandIndicators,
         focusHalo: focusNode
           ? {
@@ -390,6 +441,13 @@ export class GraphCanvasSurface {
     ) {
       this.canvasScene = this.buildCanvasScene(this.viewport.computedStyle());
       this.#canvasSceneHasEdgeLabels = edgeLabelsVisible;
+    } else if (
+      nodeLabelsVisible &&
+      this.canvasScene.nodeLabels.length > 0 &&
+      (this.#labelGridDirty || this.canvasScene.labelGrid?.revision !== this.scene.layoutRevision)
+    ) {
+      this.canvasScene.labelGrid = new LabelGrid(this.canvasScene.nodeLabels, this.scene.layoutRevision);
+      this.#labelGridDirty = false;
     }
     this.#updateCanvasFocus(this.canvasScene);
     drawGraphScene(ctx, this.viewport.canvasCamera, this.canvasScene, { width: w, height: h });
@@ -419,27 +477,81 @@ export class GraphCanvasSurface {
       this.pickCanvas.height = canvas.height;
     }
     this.#rebuildPickItems();
-    const scaleX = this.pickCanvas.width / (canvas.clientWidth || this.viewport.safeWidth);
-    const scaleY = this.pickCanvas.height / (canvas.clientHeight || this.viewport.safeHeight);
+    const cssW = canvas.clientWidth || this.viewport.safeWidth;
+    const cssH = canvas.clientHeight || this.viewport.safeHeight;
+    const scaleX = this.pickCanvas.width / cssW;
+    const scaleY = this.pickCanvas.height / cssH;
     this.pickCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    this.#pickScene = {
-      hulls: this.pickItems
-        .filter(i => i.kind === 'hull')
-        .map((i) => ({ d: hullPathD(this.scene.communityHull(i.entry.members)) })),
-      links: this.pickItems
-        .filter(i => i.kind === 'link')
-        .map((i) => ({ ...this.scene.linkCoordinates(i.link), width: this.scene.safeLinkWidth(i.link) })),
-      nodes: this.pickItems
-        .filter(i => i.kind === 'node')
-        .map((i) => ({
-          x: i.node.x ?? 0,
-          y: i.node.y ?? 0,
-          r: this.scene.nodeRadius(i.node) + 2,
-          shape: this.scene.nodeShape(i.node),
-        })),
-    };
-    drawPickingScene(this.pickCtx, this.viewport.canvasCamera, this.#pickScene);
+    const hulls: PickingScene['hulls'] = [];
+    const links: PickingScene['links'] = [];
+    const nodes: PickingScene['nodes'] = [];
+    for (let i = 0; i < this.pickItems.length; i++) {
+      const item = this.pickItems[i]!;
+      if (item.kind === 'hull') hulls.push({ d: hullPathD(this.scene.communityHull(item.entry.members)) });
+      else if (item.kind === 'link') links.push({ ...this.scene.linkCoordinates(item.link), width: this.scene.safeLinkWidth(item.link) });
+      else nodes.push({ x: item.node.x ?? 0, y: item.node.y ?? 0, r: this.scene.nodeRadius(item.node) + 2, shape: this.scene.nodeShape(item.node) });
+    }
+    this.#pickScene = { hulls, links, nodes };
+    drawPickingScene(this.pickCtx, this.viewport.canvasCamera, this.#pickScene, { width: cssW, height: cssH });
     this.pickDirty = false;
+  }
+
+  /** Analytical world-space hit-test used for large graphs (`N+E >= 1000`) when pick buffer is dirty. */
+  #analyticalHitTest(
+    clientX: number,
+    clientY: number,
+  ): (typeof this.pickItems)[number] | undefined {
+    const canvas = this.#canvasEl;
+    if (!canvas) return undefined;
+    const point = this.#canvasLayoutPoint(clientX, clientY);
+    const camera = this.viewport.canvasCamera;
+    const invK = camera.k > 0 ? 1 / camera.k : 1;
+    const wx = (point.x - camera.x) * invK;
+    const wy = (point.y - camera.y) * invK;
+    const minimum = minimumPickTarget(camera);
+
+    // Reverse draw order: topmost node wins over links and hulls.
+    const { simNodes } = this.scene;
+    for (let i = simNodes.length - 1; i >= 0; i--) {
+      const node = simNodes[i]!;
+      const nx = node.x ?? 0;
+      const ny = node.y ?? 0;
+      const r = Math.max(this.scene.nodeRadius(node) + 2, minimum * 0.5);
+      const dx = wx - nx;
+      const dy = wy - ny;
+      if (Math.abs(dx) > r * Math.SQRT2 || Math.abs(dy) > r * Math.SQRT2) continue;
+      const shape = this.scene.nodeShape(node);
+      if (shape === 'circle') {
+        if (dx * dx + dy * dy <= r * r) return { kind: 'node', node };
+      } else if (shape === 'square') {
+        const s = shapeHalfSide(r);
+        if (Math.abs(dx) <= s && Math.abs(dy) <= s) return { kind: 'node', node };
+      } else {
+        const d = shapeHalfSide(r) * Math.SQRT2;
+        if (Math.abs(dx) + Math.abs(dy) <= d) return { kind: 'node', node };
+      }
+    }
+
+    const links = this.scene.navigableLinks();
+    const coords = { x1: 0, y1: 0, x2: 0, y2: 0 };
+    for (let i = links.length - 1; i >= 0; i--) {
+      const link = links[i]!;
+      this.scene.writeLinkCoordinates(link, coords);
+      const halfW = Math.max(this.scene.safeLinkWidth(link) + 6, 8, minimum) * 0.5;
+      const minX = (coords.x1 < coords.x2 ? coords.x1 : coords.x2) - halfW;
+      const maxX = (coords.x1 > coords.x2 ? coords.x1 : coords.x2) + halfW;
+      const minY = (coords.y1 < coords.y2 ? coords.y1 : coords.y2) - halfW;
+      const maxY = (coords.y1 > coords.y2 ? coords.y1 : coords.y2) + halfW;
+      if (wx < minX || wx > maxX || wy < minY || wy > maxY) continue;
+      const lx = coords.x2 - coords.x1;
+      const ly = coords.y2 - coords.y1;
+      const lenSq = lx * lx + ly * ly;
+      const t = lenSq > 0 ? Math.max(0, Math.min(1, ((wx - coords.x1) * lx + (wy - coords.y1) * ly) / lenSq)) : 0;
+      const px = coords.x1 + lx * t - wx;
+      const py = coords.y1 + ly * t - wy;
+      if (px * px + py * py <= halfW * halfW) return { kind: 'link', link };
+    }
+    return undefined;
   }
 
   private hitTest(
@@ -450,6 +562,13 @@ export class GraphCanvasSurface {
     if (!canvas || !this.pickCtx) return undefined;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return undefined;
+    if (
+      this.pickDirty &&
+      this.scene.simNodes.length + this.scene.simLinks.length >= 1000 &&
+      this.scene.visibleCommunities().length === 0
+    ) {
+      return this.#analyticalHitTest(clientX, clientY);
+    }
     if (this.pickDirty) this.redrawPickCanvas();
     const x = (clientX - rect.left) * this.pickCtx.canvas.width / rect.width;
     const y = (clientY - rect.top) * this.pickCtx.canvas.height / rect.height;
@@ -491,8 +610,23 @@ export class GraphCanvasSurface {
       .call(zoomBehavior);
   }
 
+  #unbindCanvasPointer(): void {
+    const canvas = this.#pointerBoundCanvas;
+    if (!canvas) return;
+    this.#pointerBoundCanvas = undefined;
+    canvas.removeEventListener('pointerdown', this.onCanvasPointerDown);
+    canvas.removeEventListener('pointermove', this.onCanvasPointerMove);
+    canvas.removeEventListener('pointerup', this.#onCanvasPointerUp);
+    canvas.removeEventListener('pointercancel', this.#onCanvasPointerCancel);
+    canvas.removeEventListener('lostpointercapture', this.#onCanvasLostPointerCapture);
+    canvas.removeEventListener('pointerleave', this.#onCanvasPointerLeave);
+    canvas.removeEventListener('dblclick', this.onCanvasDblClick);
+  }
+
   #bindCanvasPointer(): void {
     const canvas = this.#canvasEl!;
+    if (this.#pointerBoundCanvas === canvas) return;
+    this.#pointerBoundCanvas = canvas;
     canvas.addEventListener('pointerdown', this.onCanvasPointerDown);
     canvas.addEventListener('pointermove', this.onCanvasPointerMove);
     canvas.addEventListener('pointerup', this.#onCanvasPointerUp);
@@ -509,7 +643,7 @@ export class GraphCanvasSurface {
     if (e.button !== 0) return; // primary button only, matching native `click`'s own semantics
     this.canvasPointerDownAt = { x: e.clientX, y: e.clientY };
     this.#canvasPointerDownId = e.pointerId;
-    if (this.host.layout === 'layered') return; // drag disabled in layered mode, same as svg mode
+    if (this.host.layout !== 'force') return; // drag disabled in layered and preset modes, same as svg mode
     const hit = this.hitTest(e.clientX, e.clientY);
     if (hit?.kind === 'node') {
       // A node drag is a user camera gesture too: like a pan, it ends any camera tween, which
@@ -520,7 +654,11 @@ export class GraphCanvasSurface {
       capturePointer(this.#canvasEl!, e.pointerId);
       hit.node.fx = hit.node.x;
       hit.node.fy = hit.node.y;
-      this.scene.simulation?.alphaTarget(0.3).restart();
+      if (this.scene.simulation) {
+        this.scene.simulation.alphaTarget(0.3);
+        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
+        else this.scene.simulation.restart();
+      }
     }
   };
 

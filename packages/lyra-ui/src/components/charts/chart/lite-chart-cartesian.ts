@@ -7,6 +7,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { categoryLabelGrowth, hasCategoryLabelText, sparseCategoryLabelExtent } from './lite-chart-axis-layout.js';
 import { MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { renderBars, renderLines } from './lite-chart-marks.js';
+import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 import { PAD_RIGHT } from './lite-chart-observer.js';
 import { type LiteChartPlot, BAR_CORNER_RADIUS, APPROX_LABEL_CHARACTER_WIDTH } from './lite-chart-plot.js';
 
@@ -14,7 +15,13 @@ const PAD_TOP = 8;
 /** Rows reserved above the plot for labelled x-axis annotations before labels share a row. */
 const MAX_ANNOTATION_LABEL_ROWS = 3;
 
-export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, h: number, awaitingFitMeasurement: boolean) {
+export function renderCartesianPlot(
+  plot: LiteChartPlot,
+  measuredWidth: number,
+  h: number,
+  awaitingFitMeasurement: boolean,
+  suppressMarks = false,
+) {
   const { model, host, controls } = plot;
   const zoom = model.zoomWindow();
   const totalCount = model.recordCount();
@@ -207,11 +214,31 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     },
   }) : nothing;
   const marks =
-    awaitingFitMeasurement
+    awaitingFitMeasurement || suppressMarks
       ? []
       : model.type === 'bar'
       ? renderBars(plot, plotX, plotY, plotH, plotW, slot, lo, hi, barOrigins, recordSample, selectedIndices)
       : renderLines(plot, plotX, plotY, plotW, plotH, lo, hi, recordSample, selectedIndices, categoryLabelX, categoryPitch);
+  const canvasGeometry: LiteChartCanvasGeometry | undefined =
+    suppressMarks && !awaitingFitMeasurement
+      ? {
+          kind: model.type === 'bar' ? 'bar' : 'line',
+          width: w,
+          height: h,
+          plotX,
+          plotY,
+          plotW,
+          plotH,
+          startIndex: offset,
+          endIndex: offset + n - 1,
+          lo,
+          hi,
+          slot,
+          reversed,
+          bandCentered: bandCentered || barEdgeAligned,
+          selectedIndices,
+        }
+      : undefined;
 
   if (typeof host.syncGroup === 'string' && host.syncGroup.trim()) {
     for (const index of plot.syncCategoryPositions.keys()) {
@@ -299,7 +326,7 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     return svg`<rect part="zoom-selection" aria-hidden="true" x=${left} y=${plotY}
       width=${Math.max(0, right - left)} height=${plotH}></rect>`;
   })() : nothing;
-  return { width: w, content: svg`
+  return { width: w, canvasGeometry, content: svg`
         ${bandLayers}
         ${missingLayers}
         ${grid}

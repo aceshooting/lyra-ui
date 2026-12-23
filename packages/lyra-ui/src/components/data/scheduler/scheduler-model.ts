@@ -309,6 +309,10 @@ export function computeSchedulerLayout(
   return { segments, bars, hidden: visible.length - kept.length, total: visible.length };
 }
 
+const SCHEDULER_TIME_FORMAT_CACHE_LIMIT = 2048;
+const schedulerTimeFormatCache = new Map<string, string>();
+let lastFormatRangeFn: unknown = Intl.DateTimeFormat.prototype.formatRange;
+
 /** Spoken and visible time text of an item, e.g. "Tuesday, March 3, 9:00 – 9:30 AM". */
 export function formatSchedulerItemTime(
   item: SchedulerItem,
@@ -317,23 +321,38 @@ export function formatSchedulerItemTime(
   intlZone: string | undefined,
   slotMinutes: number,
 ): string {
+  const formatRangeFn = Intl.DateTimeFormat.prototype.formatRange;
+  if (formatRangeFn !== lastFormatRangeFn) {
+    schedulerTimeFormatCache.clear();
+    lastFormatRangeFn = formatRangeFn;
+  }
+  const effectiveEnd = item.allDay ? item.end : Math.max(item.end, item.start + slotMinutes * MINUTE_MS);
+  const key = `${item.start}:${effectiveEnd}:${item.allDay ? 1 : 0}:${withDate ? 1 : 0}:${locale}:${intlZone ?? ''}`;
+  const cached = schedulerTimeFormatCache.get(key);
+  if (cached !== undefined) return cached;
+
+  let formatted: string;
   if (item.allDay) {
     const format = dateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
     const first = dayToUtcDate(item.start);
     const last = dayToUtcDate(item.end - 1);
-    return (item.end - item.start > 1 ? format.formatRange(first, last) : format.format(first)).replace(/\p{Zs}/gu, ' ');
+    formatted = (item.end - item.start > 1 ? format.formatRange(first, last) : format.format(first)).replace(/\p{Zs}/gu, ' ');
+  } else {
+    const start = new Date(item.start);
+    const end = new Date(effectiveEnd);
+    const options: Intl.DateTimeFormatOptions = withDate
+      ? { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+      : { hour: 'numeric', minute: '2-digit' };
+    const format = dateTimeFormat(locale, intlZone ? { ...options, timeZone: intlZone } : options);
+    try {
+      formatted = format.formatRange(start, end).replace(/\p{Zs}/gu, ' ');
+    } catch {
+      formatted = format.format(start);
+    }
   }
-  const start = new Date(item.start);
-  const end = new Date(Math.max(item.end, item.start + slotMinutes * MINUTE_MS));
-  const options: Intl.DateTimeFormatOptions = withDate
-    ? { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-    : { hour: 'numeric', minute: '2-digit' };
-  const format = dateTimeFormat(locale, intlZone ? { ...options, timeZone: intlZone } : options);
-  try {
-    return format.formatRange(start, end).replace(/\p{Zs}/gu, ' ');
-  } catch {
-    return format.format(start);
-  }
+  if (schedulerTimeFormatCache.size >= SCHEDULER_TIME_FORMAT_CACHE_LIMIT) schedulerTimeFormatCache.clear();
+  schedulerTimeFormatCache.set(key, formatted);
+  return formatted;
 }
 
 export function formatSchedulerRangeTitle(days: readonly number[], locale: string): string {

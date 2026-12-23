@@ -1,4 +1,5 @@
 import { literalSetConverter } from '../../internal/converters.js';
+import { isShadowRoot } from '../../internal/dom-guards.js';
 import { revealInOwnScroller } from '../../internal/reveal-row.js';
 import { bdi } from '../../internal/bidi.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
@@ -91,7 +92,10 @@ export class TableViewerScrollController {
   private readonly frames: OwnerAnimationFrameWaiter;
   private generation = 0;
 
-  constructor(private readonly host: HTMLElement) {
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly resolveScroller?: (target: HTMLElement) => HTMLElement | null,
+  ) {
     this.frames = new OwnerAnimationFrameWaiter(host);
   }
 
@@ -111,7 +115,8 @@ export class TableViewerScrollController {
   }
 
   reveal(target: HTMLElement | undefined): void {
-    if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host));
+    if (!target) return;
+    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host), this.resolveScroller?.(target));
   }
 }
 
@@ -252,7 +257,12 @@ export class TableViewerController<M extends { row: number; col: number }> {
   constructor(private readonly host: TableViewerHost, private readonly hooks: TableViewerHooks<M>) {
     this.search = new ViewerSearchState<M[]>(() => [], (detail) => hooks.emitSearch(detail), () => hooks.repaint());
     this.announcements = new ViewerAnnouncementController(host);
-    this.scroll = new TableViewerScrollController(host);
+    this.scroll = new TableViewerScrollController(host, (target) => {
+      if (hooks.pageScroll?.()) return null;
+      const root = target.getRootNode();
+      if (root === host.shadowRoot) return target.closest<HTMLElement>('[part="sheet"], [part="body"]');
+      return isShadowRoot(root) ? root.querySelector<HTMLElement>('[part="base"]') : null;
+    });
     // A same-task DOM move keeps the loaded table; a genuine disconnect cancels pending work.
     this.detached = new DeferredTeardown(() => { hooks.teardown(); this.scroll.cancel(); });
   }

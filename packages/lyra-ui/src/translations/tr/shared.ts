@@ -143,6 +143,7 @@ const strings: LyraLocaleStrings = {
   handoffToAgent: '{agent} aracısına aktarıldı',
   handoffFromToAgent: '{from} aracısından {to} aracısına aktarıldı',
   thinking: 'Düşünüyor…',
+  edit: 'Düzenle',
   fieldRequired: 'Bu alan zorunludur.',
   unsupportedFieldType: 'Desteklenmeyen alan türü: "{type}".',
   valueInvalid: 'Değer geçerli değil.',

@@ -209,7 +209,7 @@ export class DataGridCells<Row> {
     if (this.cursor.row >= 0) {
       const selector = `[role="gridcell"][data-row-position="${this.cursor.row}"]`;
       if (!this.host.renderRoot.querySelector(selector)) {
-        const top = this.viewport.displayItemOffset(
+        const top = this.viewport.visualOffsetForItem(
           this.cursor.row,
           this.model.displayItems
         );

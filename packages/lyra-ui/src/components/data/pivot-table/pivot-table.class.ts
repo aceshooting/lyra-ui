@@ -46,6 +46,7 @@ import {
   pivotMatrix,
   PIVOT_MAX_CONFIG_ENTRIES,
   PIVOT_MAX_RECORDS,
+  sortPivotModel,
   type LyraPivotAggregation,
   type LyraPivotAxis,
   type LyraPivotField,
@@ -440,7 +441,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   @state() private dropTarget: DropTarget | null = null;
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private modelMemo?: { inputs: readonly unknown[]; model: PivotModel };
+  private aggregatedMemo?: { inputs: readonly unknown[]; model: PivotModel };
+  private sortedMemo?: { base: PivotModel; sort: unknown; locale: string; model: PivotModel };
   private gridMemo?: { inputs: readonly unknown[]; grid: PivotGrid };
   private collapsedMemo?: { source: unknown; set: ReadonlySet<string> };
   private layoutMemo?: {
@@ -452,16 +454,28 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private copyGeneration = 0;
   private configGeneration = 0;
 
-  /** The aggregated model, rebuilt only when an input changes by reference. */
-  private get model(): PivotModel {
-    const inputs = [this.data, this.fields, this.rows, this.columns, this.measures, this.sort, this.effectiveLocale];
-    const memo = this.modelMemo;
+  /** The aggregated model (sort-independent), rebuilt only when data, layout, measures or locale change. */
+  private get aggregatedModel(): PivotModel {
+    const inputs = [this.data, this.fields, this.rows, this.columns, this.measures, this.effectiveLocale];
+    const memo = this.aggregatedMemo;
     if (memo && inputs.every((value, index) => value === memo.inputs[index])) return memo.model;
     const model = buildPivotModel({
       data: this.data, fields: this.fields, rows: this.rows, columns: this.columns,
-      measures: this.measures, sort: this.sort, locale: this.effectiveLocale,
+      measures: this.measures, sort: null, locale: this.effectiveLocale,
     });
-    this.modelMemo = { inputs, model };
+    this.aggregatedMemo = { inputs, model };
+    return model;
+  }
+
+  /** The sorted display model; sort flips reorder only aggregated row groups without re-scanning raw records. */
+  private get model(): PivotModel {
+    const base = this.aggregatedModel;
+    const sort = this.sort;
+    const locale = this.effectiveLocale;
+    const memo = this.sortedMemo;
+    if (memo && memo.base === base && memo.sort === sort && memo.locale === locale) return memo.model;
+    const model = sortPivotModel(base, sort, locale);
+    this.sortedMemo = { base, sort, locale, model };
     return model;
   }
 
@@ -509,7 +523,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const previous = this.modelMemo?.model;
+    const previous = this.sortedMemo?.model;
     super.willUpdate(changed);
     // A drag never outlives the builder or the chip it carries, so a hidden builder cannot drop.
     const press = this.press;

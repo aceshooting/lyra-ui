@@ -9,6 +9,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import {
   TextViewerTarget,
   type LyraSearchChangeDetail,
@@ -867,8 +868,14 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     super.willUpdate(changed);
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    const base = super.getUpdateComplete();
+    return this.loadState.kind === 'loading' ? awaitLazyChildren(this, base) : base;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loadState.kind === 'loading') ensureLazyChildren(this, 'geojson-viewer');
     if (this.loadState.kind === 'loaded') {
       const peerAvailable = this.loadState.peerAvailable;
       this.announcements.transition(

@@ -27,12 +27,18 @@ export function sameInlineStyleValue(left: InlineStyleValue, right: InlineStyleV
 }
 
 function writeProperty(element: HTMLElement, property: string, next: InlineStyleValue): void {
+  const current = readInlineStyleValue(element, property);
+  if (sameInlineStyleValue(current, next)) return;
+  if (!next.value) {
+    element.style.removeProperty(property);
+    return;
+  }
   // WebKit retains an existing `!important` custom-property declaration when setProperty()
   // replaces it with an empty priority. Removing first makes value and priority replacement exact
   // across engines; the observer is disconnected around lease-owned writes, so this cannot be
   // mistaken for a competing external declaration.
-  element.style.removeProperty(property);
-  if (next.value) element.style.setProperty(property, next.value, next.priority);
+  if (current.priority && !next.priority) element.style.removeProperty(property);
+  element.style.setProperty(property, next.value, next.priority);
 }
 
 /**
@@ -64,9 +70,10 @@ export function leaseInlineStyleProperty(
     owned = readInlineStyleValue(element, property);
     observe();
   };
-  const captureExternal = (): void => {
+  const captureExternal = (): InlineStyleValue => {
     const current = readInlineStyleValue(element, property);
     if (!sameInlineStyleValue(current, owned)) external = current;
+    return current;
   };
 
   if (MutationObserverConstructor) {
@@ -85,17 +92,22 @@ export function leaseInlineStyleProperty(
   return {
     set(nextValue, nextPriority = '') {
       if (released) return;
-      captureExternal();
-      owned = { value: nextValue, priority: nextPriority };
+      const current = captureExternal();
+      const next = { value: nextValue, priority: nextPriority };
+      if (sameInlineStyleValue(current, next)) {
+        owned = current;
+        return;
+      }
+      owned = next;
       applyOwned();
     },
     release() {
       if (released) return;
-      captureExternal();
+      const current = captureExternal();
       released = true;
       observer?.disconnect();
       observer = undefined;
-      writeProperty(element, property, external);
+      if (!sameInlineStyleValue(current, external)) writeProperty(element, property, external);
     },
   };
 }

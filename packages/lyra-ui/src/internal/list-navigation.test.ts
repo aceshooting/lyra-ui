@@ -1,6 +1,8 @@
 import { expect } from '@open-wc/testing';
 import {
   isCatalogOptionAvailable,
+  isCatalogOptionAvailableWithinOwner,
+  isCatalogOwnerInertOrHidden,
   isHandledOrComposingKey,
   isRepeatedActivationKey,
   isRovingTargetAvailable,
@@ -212,11 +214,35 @@ describe('catalog option availability', () => {
       hiddenOuter.append(root);
       try {
         expect(isCatalogOptionAvailable(available, root)).to.equal(false);
+        expect(isCatalogOwnerInertOrHidden(root)).to.equal(true);
+        expect(isCatalogOptionAvailableWithinOwner(available, root)).to.equal(true);
       } finally {
         hiddenOuter.remove();
       }
     } finally {
       root.remove();
+    }
+  });
+
+  it('skips :disabled selector matching on non-form-associated custom elements', () => {
+    const owner = document.createElement('div');
+    const customOption = document.createElement('x-non-form-option');
+    let matchesCalls = 0;
+    const originalMatches = customOption.matches.bind(customOption);
+    customOption.matches = ((selector: string): boolean => {
+      matchesCalls += 1;
+      return originalMatches(selector);
+    }) as typeof customOption.matches;
+    owner.append(customOption);
+    document.body.append(owner);
+    try {
+      expect(isCatalogOptionAvailableWithinOwner(customOption, owner)).to.equal(true);
+      expect(matchesCalls).to.equal(0);
+      customOption.setAttribute('disabled', '');
+      expect(isCatalogOptionAvailableWithinOwner(customOption, owner)).to.equal(false);
+      expect(matchesCalls).to.equal(0);
+    } finally {
+      owner.remove();
     }
   });
 });
