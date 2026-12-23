@@ -1,6 +1,9 @@
 import { expect } from '@open-wc/testing';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
-import { binnedBuckets, distributionBuckets, invalidateHistogramBuckets, snapshotHistogramDistribution } from './histogram-buckets.js';
+import {
+  binnedBuckets, distributionBuckets, histogramBinRange, histogramBinUpperInclusive, histogramSampleBucketIndex,
+  invalidateHistogramBuckets, resolveDistributionBins, snapshotHistogramDistribution,
+} from './histogram-buckets.js';
 
 const LEFT_TO_RIGHT_ISOLATE = String.fromCharCode(0x2066);
 const POP_DIRECTIONAL_ISOLATE = String.fromCharCode(0x2069);
@@ -98,5 +101,43 @@ describe('histogram distribution buckets for a host', () => {
     expect(binnedBuckets(source)).to.deep.equal([]);
     source.distribution = distribution();
     expect(binnedBuckets(source).map(bucket => bucket.count)).to.deep.equal([2, 3]);
+  });
+});
+
+describe('histogram bin boundaries and tail bins', () => {
+  it('rejects a revoked array and a NaN edge', () => {
+    const revoked = Proxy.revocable([0, 1], {});
+    revoked.revoke();
+    expect(binnedBuckets({ ...host(null), values: revoked.proxy }).every(bucket => bucket.count === 0)).to.equal(true);
+    expect(() => snapshotHistogramDistribution({ ...distribution(), edges: [0, Number.NaN, 2] })).to.throw(TypeError, 'Invalid edge');
+  });
+
+  it('adds a tail bin only on a side with a finite outer edge', () => {
+    const open = (edges: number[]) => resolveDistributionBins({ ...distribution(), edges }, true);
+    expect(open([-Infinity, 0, 1]).edges).to.deep.equal([-Infinity, 0, 1, Infinity]);
+    expect(open([0, 1, Infinity]).edges).to.deep.equal([-Infinity, 0, 1, Infinity]);
+    expect(open([-Infinity, 0, 1]).counts).to.deep.equal([2, 3, 2]);
+    expect(open([0, 1, Infinity]).counts).to.deep.equal([1, 2, 3]);
+    expect(open([0, 1, Infinity]).upperInclusive).to.deep.equal([false, false, false]);
+    expect(open([-Infinity, 0, 1]).upperInclusive).to.deep.equal([false, true, false]);
+    // With no finite span to size the precision from, each open bin formats its own finite bound.
+    const unbounded = distributionBuckets({ ...distribution(), edges: [-Infinity, 0.25, Infinity] }, 'en');
+    expect(unbounded.map(bucket => bucket.label.slice(1, -1))).to.deep.equal(['< 0.25', '≥ 0.25']);
+  });
+
+  it('reports ranges, closure and sample placement for distributions and explicit edges', () => {
+    const prepared = host(distribution());
+    expect(histogramBinRange(prepared, 1)).to.deep.equal([1, 2]);
+    expect(histogramBinRange(prepared, 2)).to.equal(undefined);
+    expect(histogramBinUpperInclusive(prepared, 1)).to.equal(true);
+    expect(histogramBinUpperInclusive(prepared, -1)).to.equal(false);
+    expect(histogramSampleBucketIndex(prepared, 1)).to.equal(-1);
+
+    const explicit = { ...host(null), values: [0, 1, 2], binEdges: [0, 1, 2], withTailBins: false };
+    expect([-1, 0, 1, 2, 3, Number.NaN].map(value => histogramSampleBucketIndex(explicit, value)))
+      .to.deep.equal([-1, 0, 1, 1, -1, -1]);
+    const tailed = { ...explicit, withTailBins: true };
+    expect([-1, 0, 3].map(value => histogramSampleBucketIndex(tailed, value))).to.deep.equal([0, 1, 3]);
+    expect([0, 3, 9].map(index => histogramBinUpperInclusive(tailed, index))).to.deep.equal([false, false, false]);
   });
 });

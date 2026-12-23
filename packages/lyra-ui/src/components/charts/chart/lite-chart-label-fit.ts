@@ -32,6 +32,15 @@ interface CanvasFontInfo {
   readonly ellipsisWidth: number;
 }
 
+/** The widest an SVG label can be when canvas measures it as `estimated`. */
+function widthCeiling(estimated: number): number {
+  return estimated * 1.15 + 2;
+}
+
+function hasOwnTextLength(label: SVGTextElement): boolean {
+  return Object.prototype.hasOwnProperty.call(label, 'getComputedTextLength');
+}
+
 const labelMeasureContexts = new WeakMap<Document, CanvasRenderingContext2D>();
 
 function labelMeasureContext(ownerDocument: Document | undefined): CanvasRenderingContext2D | undefined {
@@ -238,6 +247,19 @@ export class LiteChartLabelFit {
     return info.context.measureText(text).width;
   }
 
+  #canvasFontFor(tick: SVGTextElement): CanvasFontInfo | null {
+    const view = this.host.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined;
+    if (this.#canvasFont === undefined && view) this.#canvasFont = resolveCanvasFontInfo(tick, this.host.ownerDocument, view);
+    return this.#canvasFont ?? null;
+  }
+
+  /** Whether the inner neighbor of a boundary label gets the same extent for every width the label can
+   *  have. Only then is a canvas estimate enough, which leaves the layout of the plot alone. */
+  #boundaryWidthMatters(tick: SVGTextElement, gap: number, neighborHalfGap: number): boolean {
+    const font = hasOwnTextLength(tick) ? null : this.#canvasFontFor(tick);
+    return !font || !(gap - widthCeiling(this.#measureCanvas(font, tick.getAttribute('data-full-label')!)) >= neighborHalfGap);
+  }
+
   /** Fit using the rendered font after hydration, preserving Lit's text part anchors. */
   fitAxisTitles(): void {
     if (!this.host.xLabel && !this.host.yLabel) return;
@@ -251,7 +273,7 @@ export class LiteChartLabelFit {
       const source = title.getAttribute('aria-label')!;
       const extent = finiteRange(Number(title.getAttribute('data-title-extent')), 0, 0, MAX_SCROLL_CONTENT_WIDTH);
       const previous = this.#axisTitleFits.get(title);
-      const patched = Object.prototype.hasOwnProperty.call(title, 'getComputedTextLength');
+      const patched = hasOwnTextLength(title);
       if (
         !patched &&
         previous?.source === source && previous.extent === extent &&
@@ -317,12 +339,8 @@ export class LiteChartLabelFit {
     needExactWidth = false,
   ): number[] {
     if (items.length === 0) return [];
-    const useCache = !items.some(({ tick }) => Object.prototype.hasOwnProperty.call(tick, 'getComputedTextLength'));
-    const view = this.host.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined;
-    if (useCache && this.#canvasFont === undefined && !bandLabels && view) {
-      this.#canvasFont = resolveCanvasFontInfo(items[0]!.tick, this.host.ownerDocument, view);
-    }
-    const canvasFont = useCache && !bandLabels ? this.#canvasFont ?? null : null;
+    const useCache = !items.some(({ tick }) => hasOwnTextLength(tick));
+    const canvasFont = useCache && !bandLabels ? this.#canvasFontFor(items[0]!.tick) : null;
 
     const widths = new Array<number>(items.length).fill(0);
     interface PendingItem {
@@ -346,7 +364,7 @@ export class LiteChartLabelFit {
       const bounded = finiteRange(extent, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
       if (!bandLabels) setAttrIfChanged(tick, 'data-label-extent', String(bounded));
 
-      const cacheKey = useCache ? `${bandLabels ? 1 : 0}\u0000${source}\u0000${bounded.toFixed(2)}` : '';
+      const cacheKey = useCache ? `${bandLabels ? 2 : needExactWidth ? 1 : 0}\u0000${source}\u0000${bounded.toFixed(2)}` : '';
       if (useCache) {
         // Fast path 1: zero or below-ellipsis room can never paint a glyph.
         if (
@@ -379,7 +397,7 @@ export class LiteChartLabelFit {
         // Fast path 4: Canvas 2D proves an interior label fits with comfortable margin.
         if (!needExactWidth && canvasFont !== null) {
           const estimated = this.#measureCanvas(canvasFont, source);
-          if (Number.isFinite(estimated) && estimated * 1.15 + 2 <= bounded) {
+          if (widthCeiling(estimated) <= bounded) {
             this.#applyFittedTick(tick, text, source, source, false, bandLabels);
             widths[index] = estimated;
             this.#cacheFit(cacheKey, { display: source, width: estimated, tooNarrow: false });
@@ -513,9 +531,14 @@ export class LiteChartLabelFit {
       }
     }
     if (boundaries.length) {
-      const boundaryWidths = this.#fitBatch(boundaries, false, true);
-      boundaries.forEach((boundary, index) => {
-        const width = boundaryWidths[index]!;
+      const half = (a: number, b: number) => Math.abs(positionOf(ticks[a]!) - positionOf(ticks[b]!)) / 2;
+      // Two labels have no neighbor, and the middle one of three lies between both boundaries.
+      const exact = boundaries.filter(({ tick, extent, side }) => count === 3 || (count > 3 &&
+        this.#boundaryWidthMatters(tick, extent + MARGIN, side === 'first' ? half(1, 2) : half(count - 2, count - 3))));
+      const estimated = boundaries.filter(boundary => !exact.includes(boundary));
+      const widths = [...this.#fitBatch(exact, false, true), ...this.#fitBatch(estimated)];
+      [...exact, ...estimated].forEach((boundary, index) => {
+        const width = widths[index]!;
         const x = positionOf(boundary.tick);
         const edge = anchorOf(boundary.tick) === (rtl ? 'end' : 'start') ? x + width : x - width;
         if (boundary.side === 'first') firstRightEdge = edge;

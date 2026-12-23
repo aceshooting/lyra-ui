@@ -136,6 +136,8 @@ let canvasFastLoad: Promise<(typeof import('./lite-chart-canvas-fast.js'))['Lite
 let zoomCtor: typeof LiteChartZoom | undefined;
 let preparedModule: LiteChartPreparedModule | undefined;
 let preparedModuleLoad: Promise<LiteChartPreparedModule> | undefined;
+/** `requestUpdate()` arguments for a streamed point. Without the new value Lit reads `datasets`, which copies every point. */
+const STREAM_UPDATE = ['datasets', undefined, undefined, true, true] as const;
 const EMPTY_MARKS: readonly InteractiveMark[] = Object.freeze([]);
 
 const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined> = {
@@ -920,7 +922,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.table.rows = undefined;
       this.table.listMemo = undefined;
       this.table.sampledListMemo = undefined;
-      super.requestUpdate('datasets', undefined);
+      super.requestUpdate(...STREAM_UPDATE);
     };
     const handle = view.setTimeout(settle, 250);
     this.#cancelStreamSettle = () => view.clearTimeout(handle);
@@ -943,7 +945,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     } else {
       this.#syncCanvasPaint();
     }
-    if (next.domainChanged) super.requestUpdate('datasets', undefined);
+    if (next.domainChanged) super.requestUpdate(...STREAM_UPDATE);
   }
 
   /** Appends one streamed category and retains a rolling window of the newest `maxPoints` categories. */
@@ -967,7 +969,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       }
       if (usedStream) {
         this.table.deferRows();
-        this.requestUpdate('datasets', undefined);
+        this.requestUpdate(...STREAM_UPDATE);
       }
     } finally {
       this.table.streaming = false;
@@ -1452,6 +1454,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       if (args[0] !== 'axes' && args[0] !== 'type') this.#directionCache = undefined;
       this.labelsFit?.invalidateStyle();
     }
+    if (args[0] === undefined || liteLabelKeys.has(args[0])) this.plot?.pointTitles.clear();
     if (args[0] === 'missingCategories') this.model.preparedCache = undefined;
     if (args[0] !== undefined && liteLabelKeys.has(args[0])) this.model.marksMemo = this.model.listedMarksMemo = undefined;
     this.model.forcedColorsMemo = undefined;

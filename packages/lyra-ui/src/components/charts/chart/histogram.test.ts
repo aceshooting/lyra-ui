@@ -323,7 +323,8 @@ it('renders threshold and range annotations and honors axis and grid visibility 
       { value: 4, label: 'Target' }, { axis: 'x', from: 0, to: 1, label: 'Lower bins' },
     ]}></lr-histogram>`);
   const root = el.shadowRoot!.querySelector('lr-lite-chart')!.shadowRoot!;
-  await waitUntil(() => !!root.querySelector('[part="bar"]'));
+  // The annotation drawing code loads on demand, after the first bars.
+  await waitUntil(() => !!root.querySelector('[part="annotation"]'));
   expect(root.querySelector('[part="annotation"][aria-label="Target"] line') !== null).to.equal(true);
   expect(root.querySelector('[part="annotation"][aria-label="Lower bins"] rect') !== null).to.equal(true);
   expect(root.querySelectorAll('[part="grid-line"]').length).to.equal(0);

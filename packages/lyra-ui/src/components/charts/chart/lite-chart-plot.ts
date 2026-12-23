@@ -14,7 +14,7 @@ import { callerFormatterText, formatChartValue } from '../../../internal/chart-n
 import { finiteCount } from '../../../internal/numbers.js';
 import { renderForcedColorPattern } from './chart-forced-colors.js';
 import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
-import { visibleCategoryLabelIndexes, widestEstimatedCategoryLabel, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
+import { visibleCategoryLabelIndexes, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import {
@@ -110,6 +110,8 @@ const CATEGORY_LABEL_SELECTION_BOUNDS: CategoryLabelSelectionBounds = Object.fre
   maxContentWidth: MAX_SCROLL_CONTENT_WIDTH,
   maxRenderedRecords: MAX_RENDERED_CHART_RECORDS,
 });
+
+const NO_LABELS: readonly string[] = [];
 
 function formatTick(v: number, locale: string): string {
   // Remove step rounding noise without imposing fixed precision.
@@ -249,6 +251,9 @@ export class LiteChartPlot {
   bandRanges: ReturnType<typeof resolveCategoryBands> = [];
   syncPlot = { y: 0, height: 0 };
   syncCategoryPositions = new Map<number, number>();
+
+  /** Built-in accessible names of points, cleared when the locale or the strings change. */
+  readonly pointTitles = new Map<string, string>();
 
   markTitle(text: string) {
     return this.host.withoutTooltip || this.controls.sync.enabled ? nothing : svgTitle(text);
@@ -522,7 +527,12 @@ export class LiteChartPlot {
 
   /** The widest rendered category label under the deterministic per-character estimate. */
   private widestEstimatedCategoryLabel(renderedIndexes: readonly number[]): number {
-    return widestEstimatedCategoryLabel(this.model.labels, renderedIndexes, APPROX_LABEL_CHARACTER_WIDTH);
+    let characters = 0;
+    for (const index of renderedIndexes) {
+      const label = this.model.rawLabel(index);
+      if (typeof label === 'string') characters = Math.max(characters, label.length);
+    }
+    return characters * APPROX_LABEL_CHARACTER_WIDTH;
   }
 
   /**
@@ -541,15 +551,15 @@ export class LiteChartPlot {
     if (maxLabels == null) return undefined;
     let estimatedWidth: number | undefined;
     let positions: number[] | undefined;
-    if (maxLabels === 'auto' && tickX && n > 1) {
+    if (maxLabels === 'auto' && n > 1) {
       estimatedWidth = this.widestEstimatedCategoryLabel(renderedIndexes);
-      if (estimatedWidth > 0) positions = renderedIndexes.map(tickX);
+      if (tickX && estimatedWidth > 0) positions = renderedIndexes.map(tickX);
     }
     return visibleCategoryLabelIndexes(
       n,
       plotW,
       renderedIndexes,
-      this.model.labels,
+      NO_LABELS, // `estimatedWidth` already covers them.
       maxLabels,
       positions,
       CATEGORY_LABEL_SELECTION_BOUNDS,

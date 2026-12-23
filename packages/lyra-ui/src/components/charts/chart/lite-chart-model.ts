@@ -14,7 +14,7 @@ import { callerFormatterText, formatChartValue } from '../../../internal/chart-n
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { forcedColorEncoding, forcedColorsActive, type ForcedColorEncodingName } from './chart-forced-colors.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { MAX_LITE_CHART_RECORDS, sampleChartTableIndexes, normalizeChartRecordLimit } from './chart-table-sampling.js';
+import { MAX_LITE_CHART_RECORDS, sampleChartTableIndexes, scanSeriesExtrema, normalizeChartRecordLimit, type SeriesExtrema } from './chart-table-sampling.js';
 import { isNumericTypedArray } from './chart-series-bounds.js';
 import {
   logDomainFraction,
@@ -161,11 +161,25 @@ export class LiteChartModel {
     return this.datasets[datasetIndex]?.data[index];
   }
 
+  /** Extreme rows of one series in `[start, end)`, read in place: a streamed window is never copied. */
+  seriesExtrema(datasetIndex: number, start: number, end: number, shift = 0): SeriesExtrema {
+    const stream = this.activeStream();
+    if (stream) return stream.extremaAt(datasetIndex, start, end, shift);
+    const series = this.datasets[datasetIndex]!;
+    return this.type === 'scatter' && Array.isArray(series.points)
+      ? scanSeriesExtrema(Array.from({ length: end - start }, (_, row) => series.points![start + row]?.y), 0, end - start, start + shift)
+      : scanSeriesExtrema(series.data, start, end, shift);
+  }
+
+  /** One label entry as supplied, read without copying a streamed window. */
+  rawLabel(index: number): unknown {
+    const stream = this.activeStream();
+    return stream ? stream.labelAt(index) : this.labels[index];
+  }
+
   /** Safely coerces one raw label entry to text at read time while preserving raw snapshot entries. */
   labelText(index: number): string {
-    const stream = this.activeStream();
-    if (stream) return stream.labelAt(index);
-    const raw: unknown = this.labels[index];
+    const raw = this.rawLabel(index);
     return typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
   }
   datumLabel(datasetIndex: number, index: number): string {
@@ -379,7 +393,7 @@ export class LiteChartModel {
   /** Normalized authored stroke-dasharray pattern for a line series, or `undefined` when solid. */
   seriesDashPattern(index: number): string | undefined {
     const id = this.prepared?.kind === 'series' && this.host.timeAxis ? this.prepared.series[index]?.id : undefined;
-    const dash = (id === undefined ? undefined : this.host.timeComparison?.series?.[id]?.dash) ?? this.datasets[index]?.dash;
+    const dash = (id === undefined ? undefined : this.host.timeComparison?.series?.[id]?.dash) ?? this.seriesMeta(index)?.dash;
     if (dash === true) return '6 4';
     return Array.isArray(dash) && dash.length > 0 && dash.length <= 16 &&
       dash.every(value => Number.isFinite(value) && value >= 0) && dash.some(value => value > 0)
@@ -410,7 +424,7 @@ export class LiteChartModel {
       datasetIndex,
       index,
       label,
-      seriesLabel: this.datasets[datasetIndex]?.label,
+      seriesLabel: this.seriesMeta(datasetIndex)?.label,
       axis: 'y',
     }) ?? callerFormatterText(this.host.pointText, label, value, datasetIndex);
   }
@@ -471,14 +485,8 @@ export class LiteChartModel {
       ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: visibility.indexes }
       : sampleChartTableIndexes(rowCount, seriesCount, {
           maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width,
-          valueAt: stream
-            ? (row, series) => stream.valueAt(visibility.indexes[series]!, row + windowStart)
-            : (row, series) => {
-                const target = visibility.visible[series];
-                if (!target) return undefined;
-                if (this.type === 'scatter' && Array.isArray(target.points)) return target.points[row + windowStart]?.y;
-                return target.data[row + windowStart];
-              },
+          extremaAt: (start, end, series) =>
+            this.seriesExtrema(visibility.indexes[series]!, start + windowStart, end + windowStart, -windowStart),
         });
     const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
     const rowIndexes = polar && seriesCount === 1 && !stream && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
@@ -598,14 +606,14 @@ export class LiteChartModel {
           continue;
         }
         for (const datasetIndex of sample.seriesIndexes) {
-          const value = this.datasets[datasetIndex]?.data[index];
+          const value = this.seriesValueAt(datasetIndex, index);
           if (value == null || !Number.isFinite(value) || (this.host.skipZero && value === 0)) continue;
           marks.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value });
         }
       }
     } else {
       for (const datasetIndex of sample.seriesIndexes.length ? sample.seriesIndexes : [-1]) {
-        const series = this.datasets[datasetIndex];
+        const series = this.seriesMeta(datasetIndex);
         // A band bound keeps its values in the data list but takes no keyboard stop.
         const target = this.boundOnly(datasetIndex) ? bound : marks;
         sample.rowIndexes.forEach((index) => {
@@ -613,7 +621,7 @@ export class LiteChartModel {
             marks.push({ datasetIndex: -1, index, label: this.labelText(index), value: null });
             return;
           }
-          const value = series?.data[index];
+          const value = this.seriesValueAt(datasetIndex, index);
           if (value == null || !Number.isFinite(value)) return;
           target.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value });
         });
@@ -920,7 +928,7 @@ export class LiteChartModel {
 
   gapLabel(datasetIndex: number, index: number): string {
     return this.view.localize('liteChartBarLabel', undefined, {
-      series: normalizeLabel(this.datasets[datasetIndex]?.label) ?? this.view.localize('chartSeriesLabel'),
+      series: normalizeLabel(this.seriesMeta(datasetIndex)?.label) ?? this.view.localize('chartSeriesLabel'),
       label: this.datumLabel(datasetIndex, index),
       value: this.view.localize('noData'),
     });

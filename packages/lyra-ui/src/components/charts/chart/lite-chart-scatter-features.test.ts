@@ -2,7 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-lite-chart.js';
-import type { LyraLiteChart } from './lite-chart.class.js';
+import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 
 describe('lr-lite-chart streaming layout stability', () => {
   it('reuses SVG title nodes in place and avoids per-frame getComputedTextLength storms during appendData', async () => {
@@ -373,5 +373,62 @@ describe('lr-lite-chart type="scatter" and logarithmic axes', () => {
     const numPts = [...chart.shadowRoot!.querySelectorAll<SVGCircleElement>('[part="point"]')];
     expect(numPts.length).to.equal(2);
     expect(Number(numPts[1]!.getAttribute('cx'))).to.be.greaterThan(Number(numPts[0]!.getAttribute('cx')));
+  });
+});
+
+describe('lr-lite-chart scatter domains with annotations and extreme values', () => {
+  async function scatter(points: { x: number; y: number }[]): Promise<LyraLiteChart> {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" style="inline-size:480px;height:260px"></lr-lite-chart>`);
+    chart.datasets = [{ points } as unknown as LyraLiteChartSeries];
+    await chart.updateComplete;
+    return chart;
+  }
+  const marks = (chart: LyraLiteChart) => chart.shadowRoot!.querySelectorAll('[part="point"], circle[part~="point"], [part="bar"]');
+  const axisText = (chart: LyraLiteChart, axis: 'x' | 'y') =>
+    [...chart.shadowRoot!.querySelectorAll(`[part="axis-label"][data-axis="${axis}"]`)].map((node) => node.textContent!.trim());
+
+  it('widens linear and logarithmic domains to annotations and ignores non-positive log bounds', async () => {
+    const chart = await scatter([{ x: 2, y: 3 }, { x: 4, y: 5 }]);
+    chart.annotations = [
+      { axis: 'x', from: 1, to: 90, label: 'Window' },
+      { axis: 'y', value: 70, label: 'Limit' },
+      { axis: 'x', from: 8 },
+    ];
+    await chart.updateComplete;
+    await waitUntil(() => chart.shadowRoot!.textContent!.includes('Limit'), 'annotation labels render');
+    expect(Number(axisText(chart, 'y').at(-1))).to.be.at.least(70);
+    expect(Number(axisText(chart, 'x').at(-1))).to.be.at.least(90);
+
+    chart.xScale = 'logarithmic';
+    chart.yScale = 'logarithmic';
+    chart.annotations = [{ axis: 'x', from: -5, to: 500 }, { axis: 'y', from: -5, to: 900 }, { axis: 'y', from: 0.5, to: 1 }];
+    await chart.updateComplete;
+    expect(axisText(chart, 'x').at(-1)).to.equal('1,000');
+    expect(axisText(chart, 'y')[0]).to.equal('0.1');
+  });
+
+  it('keeps a finite logarithmic domain at both ends of the number range', async () => {
+    for (const value of [Number.MIN_VALUE, 1e308]) {
+      const chart = await scatter([{ x: value, y: value }]);
+      chart.scale = 'logarithmic';
+      chart.xScale = 'logarithmic';
+      await chart.updateComplete;
+      const coordinates = [...chart.shadowRoot!.querySelectorAll('svg [x], svg [cx]')]
+        .map((node) => node.getAttribute('x') ?? node.getAttribute('cx')!);
+      expect(coordinates.filter((entry) => !Number.isFinite(Number(entry)))).to.deep.equal([]);
+    }
+  });
+
+  it('places axis titles on the right in RTL and names points of an unlabeled series', async () => {
+    const chart = await scatter([{ x: 1, y: 1 }, { x: 2, y: 2 }]);
+    chart.yLabel = 'Value';
+    chart.grid = 'none';
+    chart.dir = 'rtl';
+    await chart.updateComplete;
+    const title = () => chart.shadowRoot!.querySelector('[part="axis-title"]');
+    await waitUntil(() => title()?.getAttribute('transform')?.startsWith('rotate(90') === true, 'mirrored title');
+    expect(chart.shadowRoot!.querySelectorAll('[part="grid-line"]').length).to.equal(0);
+    expect(marks(chart).length).to.be.greaterThan(0);
+    expect(chart.shadowRoot!.querySelector('svg title')!.textContent).to.contain('Series');
   });
 });

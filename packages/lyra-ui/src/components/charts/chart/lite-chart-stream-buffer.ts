@@ -10,7 +10,7 @@ import {
   isNumericTypedArray,
   type LyraNumericTypedArray,
 } from './chart-series-bounds.js';
-import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit } from './chart-table-sampling.js';
+import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit, scanSeriesExtrema, type SeriesExtrema } from './chart-table-sampling.js';
 import type { LiteChartHost, LyraLiteChartScale, LyraLiteChartSeries, LyraLiteChartType } from './lite-chart-host.js';
 import { niceDomain } from './lite-chart-scale.js';
 
@@ -19,6 +19,7 @@ type StorageKind = 'f64' | 'f32' | 'array';
 const BLOCK_SHIFT = 8;
 const BLOCK_SIZE = 1 << BLOCK_SHIFT;
 const EMPTY_DATA = Object.freeze([]);
+const MAX_KNOWN_EXTREMA = 4_096;
 
 interface SeriesBlockIndex {
   readonly blockMin: Float64Array;
@@ -53,6 +54,13 @@ export function canUseLiteChartStreamBuffer(
   if (requested > 0) return Math.min(requested, bound);
   // Keep small unbounded charts lightweight; switch to the ring buffer once streams grow large.
   return domainLength >= BLOCK_SIZE ? bound : 0;
+}
+
+/** Joins the extrema of two adjacent ranges. */
+function mergeExtrema(head: SeriesExtrema, tail: SeriesExtrema): SeriesExtrema {
+  const lower = tail.min < head.min ? tail : head;
+  const upper = tail.max >= head.max && tail.max >= tail.min ? tail : head;
+  return { min: lower.min, max: upper.max, minIndex: lower.minIndex, maxIndex: upper.maxIndex, gap: head.gap ?? tail.gap };
 }
 
 function createSeriesBlockIndex(capacity: number): SeriesBlockIndex {
@@ -104,6 +112,9 @@ export class LiteChartStreamBuffer {
   readonly #columns: LyraNumericTypedArray[];
   readonly #blocks: SeriesBlockIndex[];
   #head = 0;
+  /** Points evicted so far: a logical index plus this is the point's position in the whole stream. */
+  #dropped = 0;
+  readonly #extrema = new Map<string, SeriesExtrema & { readonly to: number }>();
   #count = 0;
   #generation = 1;
   #labelsCache?: { generation: number; value: readonly string[] };
@@ -214,6 +225,35 @@ export class LiteChartStreamBuffer {
     return Number.isFinite(raw) ? raw : null;
   }
 
+  /** Extreme rows of one series in the logical range `[start, end)`, read from the ring in place. A
+   *  window that slid since the last call reads only the new points, unless an extreme left it. */
+  extremaAt(seriesIndex: number, start: number, end: number, shift = 0): SeriesExtrema {
+    const key = `${seriesIndex}:${start}:${end}`;
+    const from = this.#dropped + start;
+    const to = this.#dropped + end;
+    const known = this.#extrema.get(key);
+    const reusable = known && known.to >= from &&
+      Math.min(known.minIndex, known.maxIndex, known.gap ?? Number.POSITIVE_INFINITY) >= from;
+    const found = !reusable ? this.#scan(seriesIndex, from, to)
+      : known.to === to ? known : mergeExtrema(known, this.#scan(seriesIndex, known.to, to));
+    if (found !== known) {
+      if (this.#extrema.size >= MAX_KNOWN_EXTREMA) this.#extrema.clear();
+      this.#extrema.set(key, { ...found, to });
+    }
+    const offset = shift - this.#dropped;
+    return { min: found.min, max: found.max, minIndex: found.minIndex + offset, maxIndex: found.maxIndex + offset,
+      gap: found.gap === undefined ? undefined : found.gap + offset };
+  }
+
+  /** Scans points by their position in the whole stream, dropped points included. */
+  #scan(seriesIndex: number, from: number, to: number): SeriesExtrema {
+    const column = this.#columns[seriesIndex]!;
+    const physical = from % this.capacity;
+    const wrapped = physical + (to - from) - this.capacity;
+    const head = scanSeriesExtrema(column, physical, Math.min(this.capacity, physical + (to - from)), from - physical);
+    return wrapped > 0 ? mergeExtrema(head, scanSeriesExtrema(column, 0, wrapped, to - wrapped)) : head;
+  }
+
   /** Returns the combined finite `[lo, hi]` bounds across `seriesIndexes` in O(seriesIndexes.length). */
   domainMinMax(seriesIndexes: readonly number[]): { lo: number; hi: number; hasFinite: boolean } {
     let lo = Number.POSITIVE_INFINITY;
@@ -273,6 +313,7 @@ export class LiteChartStreamBuffer {
     } else {
       writeIndex = this.#head;
       this.#head = (this.#head + 1) % this.capacity;
+      this.#dropped += 1;
     }
     this.#labels[writeIndex] = safeLabel;
     const blockIndex = writeIndex >>> BLOCK_SHIFT;

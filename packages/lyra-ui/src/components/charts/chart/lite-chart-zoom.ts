@@ -63,7 +63,7 @@ export class LiteChartZoom {
   overviewDrag?: { pointerId: number; control: OverviewControl; clientX: number; start: number; end: number; rect: DOMRect };
 
   private label(index: number): string {
-    const label = this.model.labels[index];
+    const label = this.model.rawLabel(index);
     return typeof label === 'string' && label.trim() ? label : formatChartValue(index + 1, this.model.view.locale());
   }
 
@@ -393,7 +393,8 @@ export class LiteChartZoom {
   };
 
   private overviewPathsMemo?: {
-    datasets: readonly unknown[];
+    source: object;
+    generation: number;
     seriesIndexes: readonly number[];
     count: number;
     paths: readonly string[];
@@ -426,13 +427,16 @@ export class LiteChartZoom {
     const startLeft = `clamp(0%, min(${percent(shown.start)}, ${middle} - var(--lr-icon-button-size) * 0.75), 100% - var(--lr-icon-button-size) * 1.5)`;
     const endLeft = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(shown.end + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
     const sample = model.recordSample();
-    const displayDatasets = model.datasets;
-    const seriesIndexes = sample.seriesIndexes;
+    const { seriesIndexes } = sample;
+    const stream = model.activeStream();
+    const source = stream ?? model.datasets;
+    const generation = stream?.generation ?? 0;
     let paths: readonly string[];
     const memo = this.overviewPathsMemo;
     if (
       memo &&
-      memo.datasets === displayDatasets &&
+      memo.source === source &&
+      memo.generation === generation &&
       memo.count === count &&
       memo.seriesIndexes.length === seriesIndexes.length &&
       memo.seriesIndexes.every((index, i) => index === seriesIndexes[i])
@@ -440,37 +444,29 @@ export class LiteChartZoom {
       paths = memo.paths;
     } else {
       const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
-      const series = seriesIndexes.map(index => displayDatasets[index]!.data);
+      const series = seriesIndexes.map(index => Array.from({ length: Math.ceil(count / bucket) }, (_, position) =>
+        model.seriesExtrema(index, position * bucket, Math.min(count, (position + 1) * bucket))));
       let lo = Number.POSITIVE_INFINITY;
       let hi = Number.NEGATIVE_INFINITY;
-      for (const data of series) {
-        for (const value of data) {
-          if (typeof value === 'number' && Number.isFinite(value)) { lo = Math.min(lo, value); hi = Math.max(hi, value); }
-        }
+      for (const buckets of series) {
+        for (const { min, max } of buckets) { lo = Math.min(lo, min); hi = Math.max(hi, max); }
       }
       // A 10% inset keeps the extremes' strokes inside the strip.
       const y = (value: number) => hi > lo ? Number((90 - domainFraction(value, lo, hi) * 80).toFixed(2)) : 50;
-      paths = Number.isFinite(lo) ? series.map(data => {
+      paths = series.map(buckets => {
         let d = '';
         let pen = false;
-        for (let first = 0; first < count; first += bucket) {
-          let min: number | undefined;
-          let max: number | undefined;
-          for (let i = first; i < Math.min(count, first + bucket); i++) {
-            const value = data[i];
-            if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-            min = min === undefined ? value : Math.min(min, value);
-            max = max === undefined ? value : Math.max(max, value);
-          }
-          if (min === undefined || max === undefined) { pen = false; continue; }
+        buckets.forEach(({ min, max }, position) => {
+          if (min > max) { pen = false; return; }
+          const first = position * bucket;
           const x = first + Math.min(bucket, count - first) / 2;
           d += `${pen ? 'L' : 'M'}${x} ${y(min)}`;
           if (max !== min) d += `L${x} ${y(max)}`;
           pen = true;
-        }
+        });
         return d;
-      }).filter(Boolean) : [];
-      this.overviewPathsMemo = { datasets: displayDatasets, seriesIndexes, count, paths };
+      }).filter(Boolean);
+      this.overviewPathsMemo = { source, generation, seriesIndexes, count, paths };
     }
     return html`<div
       part="overview"

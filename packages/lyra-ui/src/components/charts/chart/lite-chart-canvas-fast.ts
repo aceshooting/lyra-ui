@@ -372,10 +372,29 @@ function decimateLinearToSink(
           flushCol();
           beginCol(x, raw);
         } else {
-          if (raw < minRaw) minRaw = raw;
-          if (raw > maxRaw) maxRaw = raw;
-          outRaw = raw;
-          colPoints += 1;
+          // The rest of this pixel column, in locals: this loop sees every point of a dense series.
+          const boundary = nextColBoundary;
+          let min = minRaw;
+          let max = maxRaw;
+          let last = raw;
+          let points = colPoints + 1;
+          if (raw < min) min = raw;
+          if (raw > max) max = raw;
+          for (let next = phys + 1; next < physEnd; next += 1) {
+            const nextX = x + dx;
+            const value = typed[next]!;
+            if ((dir > 0 ? nextX >= boundary : nextX <= boundary) || !Number.isFinite(value)) break;
+            if (value < min) min = value;
+            if (value > max) max = value;
+            last = value;
+            points += 1;
+            phys = next;
+            x = nextX;
+          }
+          minRaw = min;
+          maxRaw = max;
+          outRaw = last;
+          colPoints = points;
         }
       }
     } else {

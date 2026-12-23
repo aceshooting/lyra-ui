@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { admitChartArray, canonicalSeriesData, canonicalSeriesPoints, copyChartArrayEntries, projectChartDataConfiguration, projectChartPlugins, projectHistogramCounts } from './chart-input-projection.js';
+import { admitChartArray, canonicalSeriesData, canonicalSeriesPoints, canonicalSeriesLower, appendChartSeries, projectChartSeries, copyChartArrayEntries, projectChartDataConfiguration, projectChartPlugins, projectHistogramCounts } from './chart-input-projection.js';
 import type { LyraChartSeries } from './chart.class.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
 import { ChartTokenCache } from './chart-token-cache.js';
@@ -60,4 +60,19 @@ it('rejects uninspectable series and data lengths without reading their entries'
   const unreadable = new Proxy([1], { getOwnPropertyDescriptor() { throw new TypeError('Unavailable descriptor'); } });
   expect(boundChartSeriesValues(unreadable) === undefined).to.equal(true);
   expect(boundChartSeriesValues([{ data: unreadable }]) === undefined).to.equal(true);
+});
+
+it('admits only finite non-negative bar corner radii and keeps cyclic styles aligned across a window', () => {
+  const series = (borderRadius: unknown) => projectChartSeries({ label: 'A', data: [1], borderRadius })!.borderRadius;
+  expect(series(3)).to.equal(3);
+  expect(series(-1)).to.equal(undefined);
+  expect(series({ topLeft: 2, topRight: -1 })).to.deep.equal({ topLeft: 2 });
+  expect(series({ topLeft: -1 })).to.equal(undefined);
+  expect(series(Object.defineProperty({}, 'topLeft', { get: () => 1 }))).to.equal(undefined);
+  expect(canonicalSeriesLower(null as unknown as LyraChartSeries)).to.equal(undefined);
+  expect(projectHistogramCounts(7 as unknown as string, [1])).to.equal(undefined);
+  expect(projectHistogramCounts('bad', 'no' as unknown as number[])).to.equal(undefined);
+  const styled = projectChartSeries({ label: 'B', data: [1, 2], color: ['red', 'blue'] })!;
+  expect(appendChartSeries(styled, [1, 2, 3, 4], 2).color).to.deep.equal(['red', 'blue']);
+  expect(appendChartSeries(styled, [1, 2, 3], 2).color).to.deep.equal(['blue', 'red']);
 });

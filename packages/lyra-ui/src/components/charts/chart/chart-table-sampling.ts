@@ -45,7 +45,7 @@ function sampleCounts(rowCount: number, seriesCount: number, budget: number): Ch
  * Selects chart row and series indexes within the shared record and optional width budgets.
  *
  * Every series is kept unless there are too many to leave two rows each; rows are thinned to first,
- * last and evenly spaced entries, or bucket extrema when a numeric accessor is supplied. It never evaluates `rowCount * seriesCount` for source dimensions.
+ * last and evenly spaced entries, or bucket extrema when an accessor is supplied. It never evaluates `rowCount * seriesCount` for source dimensions.
  */
 export function sampleChartTableIndexes(
   rowCount: number,
@@ -68,8 +68,11 @@ export function sampleChartTableIndexes(
     ? Math.max(endpointSampleMinimum(rows), Math.floor(options.width)) : selected.rows;
   const rowBudget = Math.min(selected.rows, width);
   const seriesIndexes = evenlySpacedIndexes(series, selected.series);
-  const rowIndexes = options.valueAt && rows > rowBudget
-    ? extremaIndexes(rows, rowBudget, seriesIndexes, options.valueAt)
+  const { valueAt } = options;
+  const extremaAt = options.extremaAt ?? (valueAt && ((start: number, end: number, dataset: number) =>
+    scanSeriesExtrema(Array.from({ length: end - start }, (_, row) => valueAt(start + row, dataset)), 0, end - start, start)));
+  const rowIndexes = extremaAt && rows > rowBudget
+    ? extremaIndexes(rows, rowBudget, seriesIndexes, extremaAt)
     : evenlySpacedIndexes(rows, rowBudget);
   return { rowIndexes, seriesIndexes };
 }
@@ -81,6 +84,8 @@ export interface ChartSampleOptions {
   readonly ceiling?: number;
   readonly width?: number;
   readonly valueAt?: (rowIndex: number, seriesIndex: number) => number | null | undefined;
+  /** Replaces `valueAt` where a renderer can scan the rows `[start, end)` of a series in place. */
+  readonly extremaAt?: (start: number, end: number, seriesIndex: number) => SeriesExtrema;
 }
 
 /** Endpoint pairs require at least two records; invalid values restore the 1,000-record default.
@@ -107,65 +112,66 @@ export function subsampleRowIndexes(rowIndexes: readonly number[], cap: number =
   return out;
 }
 
-function extremaIndexes(rows: number, budget: number, series: readonly number[], valueAt: NonNullable<ChartSampleOptions['valueAt']>): number[] {
-  if (budget - 2 < 2 * series.length) return evenlySpacedIndexes(rows, budget);
+/** The first minimum, the last maximum and the first gap of one row range. Without a finite value
+ *  `min` is greater than `max` and both indexes are the start of the range. */
+export interface SeriesExtrema {
+  readonly min: number;
+  readonly max: number;
+  readonly minIndex: number;
+  readonly maxIndex: number;
+  readonly gap: number | undefined;
+}
+
+/** Reads `values[start, end)` in place. `shift` is added to the returned indexes. */
+export function scanSeriesExtrema(values: ArrayLike<unknown>, start: number, end: number, shift = 0): SeriesExtrema {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  let minIndex = start;
+  let maxIndex = start;
+  let gap: number | undefined;
+  for (let row = start; row < end; row += 1) {
+    const value = values[row];
+    if (typeof value !== 'number' || !Number.isFinite(value)) { gap ??= row + shift; continue; }
+    if (value < min) { min = value; minIndex = row; }
+    if (value >= max) { max = value; maxIndex = row; }
+  }
+  return { min, max, minIndex: minIndex + shift, maxIndex: maxIndex + shift, gap };
+}
+
+/** Adds each bucket's extrema. A gap stops the pass unless the budget has a slot for it. */
+function addBucketExtrema(
+  indexes: Set<number>, rows: number, buckets: number, series: readonly number[],
+  extremaAt: NonNullable<ChartSampleOptions['extremaAt']>, withGaps: boolean,
+): boolean {
+  for (let bucket = 0; bucket < buckets; bucket += 1) {
+    const start = 1 + Math.floor((bucket * (rows - 2)) / buckets);
+    const end = 1 + Math.floor(((bucket + 1) * (rows - 2)) / buckets);
+    for (const dataset of series) {
+      const { minIndex, maxIndex, gap } = extremaAt(start, end, dataset);
+      if (gap !== undefined) {
+        if (!withGaps) return false;
+        indexes.add(gap);
+      }
+      indexes.add(minIndex);
+      indexes.add(maxIndex);
+    }
+  }
+  return true;
+}
+
+function extremaIndexes(rows: number, budget: number, series: readonly number[], extremaAt: NonNullable<ChartSampleOptions['extremaAt']>): number[] {
   const denseBuckets = Math.floor((budget - 2) / (2 * series.length));
   if (denseBuckets < 1) return evenlySpacedIndexes(rows, budget);
 
   // Optimistic single pass assuming no gaps; aborts at the first gap and falls back to 3-slot buckets.
   const indexes = new Set<number>([0, rows - 1]);
-  let foundGap = false;
-  for (let bucket = 0; bucket < denseBuckets && !foundGap; bucket += 1) {
-    const start = 1 + Math.floor((bucket * (rows - 2)) / denseBuckets);
-    const end = 1 + Math.floor(((bucket + 1) * (rows - 2)) / denseBuckets);
-    for (let s = 0; s < series.length; s += 1) {
-      const dataset = series[s]!;
-      let min = Number.POSITIVE_INFINITY;
-      let max = Number.NEGATIVE_INFINITY;
-      let minIndex = start;
-      let maxIndex = start;
-      for (let row = start; row < end; row += 1) {
-        const value = valueAt(row, dataset);
-        if (typeof value !== 'number' || !Number.isFinite(value)) {
-          foundGap = true;
-          break;
-        }
-        if (value < min) { min = value; minIndex = row; }
-        if (value >= max) { max = value; maxIndex = row; }
-      }
-      if (foundGap) break;
-      indexes.add(minIndex);
-      indexes.add(maxIndex);
-    }
-  }
-
-  if (foundGap) {
+  if (!addBucketExtrema(indexes, rows, denseBuckets, series, extremaAt, false)) {
     const gappedBuckets = Math.floor((budget - 2) / (3 * series.length));
     if (gappedBuckets < 1) return evenlySpacedIndexes(rows, budget);
     indexes.clear();
     indexes.add(0);
     indexes.add(rows - 1);
-    for (let bucket = 0; bucket < gappedBuckets; bucket += 1) {
-      const start = 1 + Math.floor((bucket * (rows - 2)) / gappedBuckets);
-      const end = 1 + Math.floor(((bucket + 1) * (rows - 2)) / gappedBuckets);
-      for (let s = 0; s < series.length; s += 1) {
-        const dataset = series[s]!;
-        let gap: number | undefined;
-        let min = Number.POSITIVE_INFINITY;
-        let max = Number.NEGATIVE_INFINITY;
-        let minIndex = start;
-        let maxIndex = start;
-        for (let row = start; row < end; row += 1) {
-          const value = valueAt(row, dataset);
-          if (typeof value !== 'number' || !Number.isFinite(value)) { gap ??= row; continue; }
-          if (value < min) { min = value; minIndex = row; }
-          if (value >= max) { max = value; maxIndex = row; }
-        }
-        if (gap !== undefined) indexes.add(gap);
-        indexes.add(minIndex);
-        indexes.add(maxIndex);
-      }
-    }
+    addBucketExtrema(indexes, rows, gappedBuckets, series, extremaAt, true);
   }
 
   // Shared extrema can occupy the same row in several series. Fill spare positions uniformly

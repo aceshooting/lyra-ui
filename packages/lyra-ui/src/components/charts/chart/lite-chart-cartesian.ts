@@ -54,7 +54,7 @@ export function renderCartesianPlot(
     host.layout !== 'scroll' && model.prepared?.kind !== 'series';
   const bandCentered = (model.type === 'bar' && !barEdgeAligned) || (model.prepared?.kind !== 'series' &&
     (host.categoryAlignment === 'band' || (host.categoryAlignment !== 'edge' && syncedCategories)));
-  const bands = plot.bandRanges = model.prepared?.kind === 'series' ? [] : resolveCategoryBands(
+  const bands = plot.bandRanges = model.prepared?.kind === 'series' || !host.categoryBands?.length ? [] : resolveCategoryBands(
     host.categoryBands, model.prepared?.categoryIds ?? model.labels, totalCount,
     zoom || ((bandCentered || barEdgeAligned) && (host.layout === 'scroll' || (model.type === 'bar' && host.barX))) ? recordSample.rowIndexes : undefined,
   );

@@ -1,3 +1,4 @@
+import { MAX_LITE_CHART_RECORDS } from './chart-table-sampling.js';
 import type { LyraLiteChartSeries } from './lite-chart-host.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { svg, nothing, type TemplateResult } from 'lit';
@@ -17,12 +18,21 @@ function pointTitle(
   value: number, dataset: number, index: number, format: Intl.NumberFormat,
 ) {
   const { model } = plot;
-  const text = model.resolvePointText(label, value, dataset, index) ??
-    model.view.localize('liteChartBarLabel', undefined, {
-      series: normalizeLabel(series.label) ?? model.view.localize('chartSeriesLabel'),
-      label,
-      value: formatChartValue(value, model.view.locale(), format),
-    });
+  let text = model.resolvePointText(label, value, dataset, index);
+  if (text === undefined) {
+    // A streamed update keeps most points, so their built-in text is written once.
+    const key = JSON.stringify([series.label, label, value]);
+    text = plot.pointTitles.get(key);
+    if (text === undefined) {
+      text = model.view.localize('liteChartBarLabel', undefined, {
+        series: normalizeLabel(series.label) ?? model.view.localize('chartSeriesLabel'),
+        label,
+        value: formatChartValue(value, model.view.locale(), format),
+      });
+      if (plot.pointTitles.size >= 2 * MAX_LITE_CHART_RECORDS) plot.pointTitles.clear();
+      plot.pointTitles.set(key, text);
+    }
+  }
   return plot.withBandContext(text, index);
 }
 

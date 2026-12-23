@@ -222,7 +222,6 @@ function validExplicitBinEdges(edges: unknown): edges is readonly number[] {
 function explicitHistogramBucketIndex(
   value: number, edges: readonly number[], closure: LyraHistogramBinClosure = 'left',
 ): number {
-  if (!Number.isFinite(value) || value < edges[0]! || value > edges[edges.length - 1]!) return -1;
   let low = 0;
   let high = edges.length - 1;
   if (closure === 'right') {
@@ -398,8 +397,7 @@ export function histogramSampleBucketIndex(el: HistogramBucketSource, value: num
   }
   if (value < cache.edges[0]!) return cache.hasUnderflowTail ? 0 : -1;
   if (value > cache.edges[cache.edges.length - 1]!) return cache.hasOverflowTail ? buckets.length - 1 : -1;
-  const interior = explicitHistogramBucketIndex(value, cache.edges, cache.closure);
-  return interior < 0 ? -1 : interior + (cache.hasUnderflowTail ? 1 : 0);
+  return explicitHistogramBucketIndex(value, cache.edges, cache.closure) + (cache.hasUnderflowTail ? 1 : 0);
 }
 
 export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
