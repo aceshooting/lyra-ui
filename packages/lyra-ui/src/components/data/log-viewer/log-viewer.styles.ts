@@ -436,6 +436,17 @@ export const styles = css`
     --_lr-lv-row-active-bg: ${activeFill('var(--lr-log-viewer-row-selected-bg, var(--lr-color-brand-quiet))')};
   }
 
+  [part~='row-level-warn'] [part='timestamp'],
+  [part~='row-level-warn'] [part='source'],
+  [part~='row-level-error'] [part='timestamp'],
+  [part~='row-level-error'] [part='source'],
+  [part~='row-level-fatal'] [part='timestamp'],
+  [part~='row-level-fatal'] [part='source'],
+  [part~='row-selected'] [part='timestamp'],
+  [part~='row-selected'] [part='source'] {
+    color: var(--lr-color-text);
+  }
+
   [part~='row']:hover {
     background: var(--_lr-lv-row-hover-bg);
   }

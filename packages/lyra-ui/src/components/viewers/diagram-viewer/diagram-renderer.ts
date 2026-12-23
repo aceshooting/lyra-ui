@@ -369,36 +369,120 @@ interface EdgeMatch {
   readonly label: string;
 }
 
-const EDGE_PATTERN = /(?:-->|-.->|==>|---)(?:\|([^|\n]+)\|)?|--\s+([^-\n>][^-\n]*?)\s+-->|-\.\s+([^.\n]+?)\s+\.->|==\s+([^=\n]+?)\s+==>/g;
+const ARROW_SPACE_RE = /\s/;
+
+function readPipeEdgeLabel(statement: string, start: number): { end: number; label: string } {
+  if (statement[start] !== '|') return { end: start, label: '' };
+  let cursor = start + 1;
+  while (cursor < statement.length && statement[cursor] !== '|' && statement[cursor] !== '\n') {
+    cursor += 1;
+  }
+  if (cursor > start + 1 && statement[cursor] === '|') {
+    return { end: cursor + 1, label: statement.slice(start + 1, cursor) };
+  }
+  return { end: start, label: '' };
+}
+
+function matchInlineLabeledEdge(
+  statement: string,
+  index: number,
+  opener: string,
+  closer: string,
+  forbidden: string,
+  forbidLeadingGt: boolean,
+): { end: number; label: string } | null {
+  if (!statement.startsWith(opener, index)) return null;
+  let cursor = index + opener.length;
+  let sawLeadingSpace = false;
+  while (cursor < statement.length && ARROW_SPACE_RE.test(statement[cursor]!)) {
+    sawLeadingSpace = true;
+    cursor += 1;
+  }
+  if (!sawLeadingSpace || cursor >= statement.length) return null;
+  const labelStart = cursor;
+  const firstChar = statement[labelStart]!;
+  if (firstChar === '\n' || firstChar === forbidden || (forbidLeadingGt && firstChar === '>')) {
+    return null;
+  }
+  cursor += 1;
+  while (cursor < statement.length) {
+    if (statement.startsWith(closer, cursor) && ARROW_SPACE_RE.test(statement[cursor - 1]!)) {
+      let labelEnd = cursor;
+      while (labelEnd > labelStart && ARROW_SPACE_RE.test(statement[labelEnd - 1]!)) {
+        labelEnd -= 1;
+      }
+      if (labelEnd > labelStart) {
+        return { end: cursor + closer.length, label: statement.slice(labelStart, labelEnd) };
+      }
+    }
+    const ch = statement[cursor]!;
+    if (ch === '\n' || ch === forbidden) break;
+    cursor += 1;
+  }
+  return null;
+}
+
+const SIMPLE_EDGE_TOKENS: readonly (readonly [string, FlowEdgeKind])[] = [
+  ['-->', 'solid'],
+  ['-.->', 'dashed'],
+  ['==>', 'thick'],
+  ['---', 'line'],
+];
+
+const INLINE_EDGE_FORMS: readonly (readonly [string, string, string, boolean, FlowEdgeKind])[] = [
+  ['--', '-->', '-', true, 'solid'],
+  ['-.', '.->', '.', false, 'dashed'],
+  ['==', '==>', '=', false, 'thick'],
+];
 
 function findTopLevelEdges(statement: string): EdgeMatch[] {
   const matches: EdgeMatch[] = [];
-  const depthAt = (index: number): number => {
-    let depth = 0;
-    let quote = '';
-    for (let i = 0; i < index; i += 1) {
-      const ch = statement[i]!;
-      if (quote) {
-        if (ch === quote) quote = '';
-        continue;
-      }
-      if (ch === '"' || ch === '\'') quote = ch;
-      else if (ch === '[' || ch === '(' || ch === '{') depth += 1;
-      else if ((ch === ']' || ch === ')' || ch === '}') && depth > 0) depth -= 1;
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < statement.length; ) {
+    const ch = statement[i]!;
+    if (quote) {
+      if (ch === quote) quote = '';
+      i += 1;
+      continue;
     }
-    return depth;
-  };
-  EDGE_PATTERN.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = EDGE_PATTERN.exec(statement)) !== null) {
-    if (depthAt(match.index) !== 0) continue;
-    const raw = match[0];
-    let kind: FlowEdgeKind = 'solid';
-    if (raw.startsWith('---')) kind = 'line';
-    else if (raw.startsWith('-.')) kind = 'dashed';
-    else if (raw.startsWith('==')) kind = 'thick';
-    const label = truncateLabel(match[1] ?? match[2] ?? match[3] ?? match[4] ?? '');
-    matches.push({ index: match.index, end: match.index + raw.length, kind, label });
+    if (ch === '"' || ch === '\'') {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '[' || ch === '(' || ch === '{') {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if ((ch === ']' || ch === ')' || ch === '}') && depth > 0) {
+      depth -= 1;
+      i += 1;
+      continue;
+    }
+    if (depth === 0) {
+      let matched = false;
+      for (const [token, kind] of SIMPLE_EDGE_TOKENS) {
+        if (!statement.startsWith(token, i)) continue;
+        const pipe = readPipeEdgeLabel(statement, i + token.length);
+        matches.push({ index: i, end: pipe.end, kind, label: truncateLabel(pipe.label) });
+        i = pipe.end;
+        matched = true;
+        break;
+      }
+      if (matched) continue;
+      for (const [opener, closer, forbidden, forbidLeadingGt, kind] of INLINE_EDGE_FORMS) {
+        const inlineMatch = matchInlineLabeledEdge(statement, i, opener, closer, forbidden, forbidLeadingGt);
+        if (!inlineMatch) continue;
+        matches.push({ index: i, end: inlineMatch.end, kind, label: truncateLabel(inlineMatch.label) });
+        i = inlineMatch.end;
+        matched = true;
+        break;
+      }
+      if (matched) continue;
+    }
+    i += 1;
   }
   return matches;
 }
