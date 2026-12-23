@@ -197,7 +197,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-lite-chart"></a>`lr-lite-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-lite-chart.js';` | none | `lr-live-region` | none | 128.5 KiB |
 | <a id="lr-live-region"></a>`lr-live-region` | utility | `import '@aceshooting/lyra-ui/components/lr-live-region.js';` | none | none | none | 31.5 KiB |
 | <a id="lr-locale-picker"></a>`lr-locale-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-locale-picker.js';` | none | `lr-flag` | `lr-skeleton` | 93.4 KiB |
-| <a id="lr-log-viewer"></a>`lr-log-viewer` | data | `import '@aceshooting/lyra-ui/components/lr-log-viewer.js';` | none | none | none | 56 KiB |
+| <a id="lr-log-viewer"></a>`lr-log-viewer` | data | `import '@aceshooting/lyra-ui/components/lr-log-viewer.js';` | none | none | none | 56.6 KiB |
 | <a id="lr-map"></a>`lr-map` | media | `import '@aceshooting/lyra-ui/components/lr-map.js';` | `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` | `lr-context-menu`, `lr-menu-item`, `lr-skeleton` | `lr-dropdown`, `lr-menu` | 299.7 KiB |
 | <a id="lr-map-anchor"></a>`lr-map-anchor` | media | `import '@aceshooting/lyra-ui/components/lr-map-anchor.js';` | none | none | none | 33.2 KiB |
 | <a id="lr-markdown"></a>`lr-markdown` | conversation | `import '@aceshooting/lyra-ui/components/lr-markdown.js';` | `dompurify`, `katex`, `marked`, `shiki` | none | none | 87.9 KiB |
