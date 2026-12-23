@@ -541,6 +541,20 @@ export const Paginated: Story = {
     ></lr-table>`,
 };
 
+/** `recycle-rows` hands the DOM of rows leaving the page to rows entering it. Use it for large tables
+ *  whose custom cell templates bind all of their state. */
+export const RecycledRows: Story = {
+  render: () =>
+    html`<lr-table
+      recycle-rows
+      filterable
+      page-size="25"
+      .columns=${columns}
+      .rows=${Array.from({ length: 1000 }, (_, index) => ({ id: `r${index}`, name: `Row ${index + 1}`, score: (index * 37) % 100 }))}
+      .rowKey=${(r: DemoRow) => r.id}
+    ></lr-table>`,
+};
+
 /** `unknown-total` forwards `<lr-pagination>`'s own indeterminate mode for a server API that never
  *  returns a total item count, only whether one more page exists (`has-next`). The nested pager
  *  renders previous/next plus a page-number field, no numbered page list, no item-range summary. */

@@ -266,9 +266,9 @@ in the public stress suite.
    relationship bridge and cross-document stylesheet adoption, each loaded only by the components
    and documents that need it. Accessible names and relationships must stay available in the first
    render, so none of them may become a deferred correction.
-4. **Row reuse in every `lr-table`.** Rows entering the page or window take over the DOM of rows
-   leaving it, as `lr-document-library` already does. A trial on 25,000 rows cut the interaction
-   workload from about 750 to 496 ms and DOM nodes from about 107,000 to 8,000.
+4. **Row reuse in every `lr-table`.** Make `recycle-rows` the default. Rows entering the page or window
+   then take over the DOM of rows leaving it, as `lr-document-library` already does. A trial on 25,000
+   rows cut the interaction workload from about 750 to 496 ms and DOM nodes from about 107,000 to 8,000.
    Breaking because a row element then outlives its record: a custom cell template that does not bind
    all of its state would show the previous row's, and code holding a row element would see it change.
    Focused rows and rows in another selected state keep their own DOM.

@@ -299,9 +299,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private readonly view = new TableView<T>(
     this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
   );
-  /** @internal For a composing component whose cell templates bind all of their state: rows entering
-   *  the page then reuse the DOM of rows leaving it instead of creating every cell again. */
-  recycleRows = false;
   readonly #rowSlots = new TableRowSlots();
   readonly #navigation = new TableNavigation<T>(
     this as unknown as TableNavigation<T> extends never ? never : this & { readonly moreFocusTarget?: TableMoreFocusTarget<T, string | number> },
@@ -687,6 +684,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this._selectedKeys = trimKeySetToLimit(next, this.multipleSelectionLimit);
     this.requestUpdate('selectedRowKeys', previous);
   }
+
+  /** Lets rows entering the page reuse the DOM of rows leaving it, which makes sorting, filtering and
+   *  paging large tables faster. Custom cell templates must then bind all of their state. */
+  @property({ type: Boolean, attribute: 'recycle-rows', reflect: true }) recycleRows = false;
 
   /** Shows the built-in row filter field. */
   @property({ type: Boolean, reflect: true }) filterable = false;
