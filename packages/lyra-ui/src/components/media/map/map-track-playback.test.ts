@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraMap } from '../../lr-map.js';
-import { createTrackPlayback } from './map-track-playback.js';
+import { createTrackPlayback, trackOverlay } from './map-track-playback.js';
 
 const track = [
   { time: 1000, longitude: 2, latitude: 40 },
@@ -244,4 +244,85 @@ it('refuses to play in a document without a window and schedules nothing in the 
     expect(positions.at(-1)).to.equal(track.at(-1)!.time);
     expect(frames).to.equal(0);
   } finally { playback.dispose(); window.requestAnimationFrame = request; }
+});
+
+/** A window whose clock and frames the test drives; cancellation is deliberately ineffective. */
+function manualView() {
+  const frames: FrameRequestCallback[] = [];
+  let now = 0;
+  const view = {
+    performance: { now: () => now },
+    requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
+    cancelAnimationFrame: () => { throw new Error('retired view'); },
+  } as unknown as Window;
+  return { view, frames, advance: (ms: number) => { now += ms; }, frame: () => frames.shift()?.(now) };
+}
+
+it('replays from the start when playback is restarted from its own final progress', () => {
+  const clock = manualView();
+  const seen: number[] = [];
+  const playback = createTrackPlayback(track, 1, (detail, _moved, _tick, ended) => {
+    seen.push(detail.time);
+    if (ended) expect(playback.play()).to.equal(true);
+  }, clock.view);
+  playback.start();
+  playback.play();
+  clock.advance(1000);
+  clock.frame();
+  clock.frame();
+  expect(playback.playing).to.equal(true);
+  expect(seen.slice(-2)).to.deep.equal([1000, 1000]);
+  playback.dispose();
+});
+
+it('ignores redundant commands, stale frames and commands after disposal', () => {
+  const clock = manualView();
+  const seen: number[] = [];
+  const playback = createTrackPlayback(track, 1, detail => { seen.push(detail.time); }, clock.view);
+  playback.seek(1100);
+  expect(seen, 'nothing is reported before start').to.deep.equal([]);
+  playback.start();
+  playback.start();
+  playback.pause();
+  playback.setRate(1);
+  playback.setRate(0);
+  playback.setRate(Number.POSITIVE_INFINITY);
+  expect(seen).to.deep.equal([1100]);
+  playback.play();
+  clock.frame();
+  expect(seen.length, 'a frame without movement reports nothing').to.equal(2);
+  playback.pause();
+  clock.frame();
+  expect(clock.frames.length, 'a cancelled frame does not reschedule').to.equal(0);
+  playback.play();
+  playback.dispose();
+  const count = seen.length;
+  clock.frame();
+  playback.start();
+  playback.seek(1200);
+  playback.pause();
+  playback.setRate(2);
+  expect(playback.play()).to.equal(false);
+  expect(seen.length).to.equal(count);
+});
+
+it('lets an immediate command supersede one deferred from a progress report', () => {
+  const clock = manualView();
+  let again = false;
+  const playback = createTrackPlayback(track, 1, () => { if (again) { again = false; playback.seek(1200); } }, clock.view);
+  playback.start();
+  again = true;
+  playback.seek(1100);
+  playback.seek(1300);
+  clock.frame();
+  expect(playback.playing).to.equal(false);
+  expect(clock.frames.length).to.equal(0);
+  playback.dispose();
+});
+
+it('draws the trail up to a position between observations', () => {
+  const overlay = trackOverlay(track, 1, [4, 41.5]);
+  const [trail, head] = overlay.sources[0]!.source.data.features.map(feature => feature.geometry.coordinates);
+  expect(trail).to.deep.equal([[2, 40], [3, 41], [4, 41.5]]);
+  expect(head).to.deep.equal([4, 41.5]);
 });

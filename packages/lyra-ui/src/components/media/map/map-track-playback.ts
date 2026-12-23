@@ -224,18 +224,16 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
     play() {
       if (last === first || view === null || !hostWindow || disposed) return false;
       if (playing) return true;
-      if (instant === last) {
-        runOrDefer(() => {
+      // One operation: called from a progress report it is deferred, and a second deferred
+      // operation would replace the rewind.
+      runOrDefer(() => {
+        if (instant === last) {
           instant = first;
           anchorInstant = first;
-          playing = false;
           cancelFrame();
           deliver(instant, false, false);
-        });
-        if (disposed) return false;
-      }
-      runOrDefer(() => {
-        if (disposed || playing) return;
+          if (disposed) return;
+        }
         const { time, mono } = sampleNow();
         instant = time;
         playing = instant < last;
@@ -244,12 +242,12 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
         if (playing) scheduleFrame();
         deliver(instant, false, false);
       });
-      return true;
+      return !disposed;
     },
     pause() {
       if (disposed) return;
       runOrDefer(() => {
-        if (disposed || !playing) return;
+        if (!playing) return;
         instant = sampleNow().time;
         playing = false;
         cancelFrame();
@@ -260,7 +258,6 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
       if (disposed) return;
       const target = clamp(time);
       runOrDefer(() => {
-        if (disposed) return;
         const nextPlaying = playing && target < last;
         const changed = target !== instant || nextPlaying !== playing;
         instant = target;
@@ -275,7 +272,7 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
     setRate(nextRate: number) {
       if (disposed || !(nextRate > 0) || !Number.isFinite(nextRate)) return;
       runOrDefer(() => {
-        if (disposed || nextRate === currentRate) return;
+        if (nextRate === currentRate) return;
         const { time, mono } = sampleNow();
         instant = time;
         anchorInstant = instant;

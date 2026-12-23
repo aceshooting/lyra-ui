@@ -1,6 +1,7 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-graph.js';
 import type { LyraGraph } from '../../lr-graph.js';
+import { requireWebgl2 } from '../../../../test/webgl2.js';
 import {
   clearLabelWidthCache,
   drawGraphScene,
@@ -411,7 +412,9 @@ describe('lr-graph disconnect leak plug, preset layout, and LabelGrid culling', 
     expect(internalsOf(el).scene.simNodeById.size).to.equal(0);
   });
 
-  it('buckets dense (>64) WebGL3D node labels by screen cell and prioritizes selected/focused nodes', async () => {
+  it('buckets dense (>64) WebGL3D node labels by screen cell and prioritizes selected/focused nodes', async function () {
+    requireWebgl2.call(this);
+    this.timeout(30_000); // Longer than the engine wait below.
     const el = await fixture<LyraGraph>(
       html`<lr-graph view="3d" engine="webgl" node-labels="always" width="2200" height="2200"></lr-graph>`,
     );

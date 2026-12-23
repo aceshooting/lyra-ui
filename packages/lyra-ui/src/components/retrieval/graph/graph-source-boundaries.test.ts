@@ -305,7 +305,8 @@ it('rejects a pending 3D canvas activation when a provider takes ownership of th
     canvas.dispatchEvent(new PointerEvent('pointerdown', event));
     return () => { canvas.dispatchEvent(new PointerEvent('pointerup', event)); };
   };
-  press('local')();
+  // Picking loads on demand, so an early press finds nothing.
+  await waitUntil(() => { press('local')(); return events.length > 0; }, 'the 3D canvas answers a press');
   expect(events).to.deep.equal(['local', 'local']);
   events.length = 0;
 

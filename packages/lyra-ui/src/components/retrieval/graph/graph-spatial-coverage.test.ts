@@ -480,3 +480,41 @@ describe('graph-spatial-controller builtin 3D and list interactions', () => {
     expect(rows()[0]!.getAttribute('data-node-id')).to.equal('item-200');
   });
 });
+
+it('buckets companion labels for a dense graph, preferring selected, focused and hovered nodes, and labels edges', async () => {
+  const subject = setupMockWebgl({
+    onPositionOf: (row) => row === 3 ? null : row === 4 ? { x: 0, y: 0, z: 100_000 } : row === 5 ? { x: 100_000, y: 0, z: 0 }
+      : { x: (row % 10) * 8 - 40, y: Math.floor(row / 10) * 8 - 40, z: 0 },
+  });
+  const graph = subject.graph;
+  graph.style.cssText = 'display:block;inline-size:360px;block-size:260px;--lr-color-surface:white';
+  graph.nodeLabels = 'always';
+  graph.withEdgeLabels = true;
+  graph.edgeLabelMinZoom = 0.001;
+  graph.nodes = Array.from({ length: 100 }, (_, i) => ({ id: `n${i}`, ...(i % 2 ? { label: `Node ${i}` } : {}),
+    radius: 4 + (i % 7), position: { x: (i % 10) * 8 - 40, y: Math.floor(i / 10) * 8 - 40, z: 0 } }));
+  graph.edges = [
+    { id: 'curve', source: 'n0', target: 'n11', curvature: 0.4, label: 'Curved' },
+    { id: 'line', source: 'n0', target: 'n12', label: 'Straight' },
+    { id: 'self', source: 'n1', target: 'n1', label: 'Self' },
+    { id: 'dangling', source: 'n2', target: 'ghost', label: 'Dangling' },
+    { id: 'orphan', source: 'n3', target: 'n4', label: 'Orphan' },
+  ];
+  graph.selectedNodeIds = ['n50', 'n99'];
+  graph.focusNodeId = 'n51';
+  graph.dimmedNodeIds = ['n0', 'n1'];
+  graph.dimmedEdgeIds = ['line'];
+  const drawn: string[] = [];
+  const prototype = CanvasRenderingContext2D.prototype;
+  const fill = prototype.fillText;
+  prototype.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number) {
+    drawn.push(text);
+    fill.call(this, text, x, y);
+  };
+  try {
+    await mountMockWebgl(subject);
+    await waitUntil(() => drawn.includes('Straight'), 'labels are drawn');
+  } finally { prototype.fillText = fill; }
+  expect(['Node 99', 'Curved', 'Self', 'Dangling'].filter((text) => !drawn.includes(text))).to.deep.equal([]);
+  expect(drawn.includes('n4')).to.equal(false);
+});

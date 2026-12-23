@@ -1,4 +1,5 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
 import { asTestGraph, graphWork, NODE_COUNT_TIMEOUT } from '../../../../test/graph-test-support.js';
 import { loadD3 } from './graph-loader.js';
 import type { LyraGraph } from './graph.class.js';
@@ -153,3 +154,100 @@ for (const ratio of [1, 2]) {
     });
   });
 }
+
+/** A preset grid of mixed shapes, large enough to hit-test by geometry rather than by colour. */
+it('picks nodes, links and background of a very large canvas graph, and keeps painting through pan, zoom and state changes', async () => {
+  const offscreen = window.OffscreenCanvas;
+  Object.defineProperty(window, 'OffscreenCanvas', { configurable: true, writable: true, value: undefined });
+  try {
+    const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" layout="preset" width="800" height="600"
+      selection-mode="single" style="width:800px;height:600px"></lr-graph>`);
+    el.nodeTypes = shapes.map((shape) => ({ id: shape, label: shape, shape }));
+    el.nodes = Array.from({ length: 1200 }, (_, i) => ({
+      id: `n${i}`, label: `Node ${i}`, type: shapes[i % 3]!, expandable: i < 3,
+      x: (i % 40) * 120, y: Math.floor(i / 40) * 120,
+    }));
+    el.edges = [
+      { id: 'first', source: 'n0', target: 'n1', label: 'First link' },
+      { id: 'loop', source: 'n2', target: 'n2' },
+    ];
+    await el.updateComplete;
+    await waitUntil(() => el.getNodeScreenPosition('n41') !== undefined, 'painted', { timeout: NODE_COUNT_TIMEOUT });
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const tooltip = () => el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    const clientOf = (id: string, dx = 0, dy = 0) => {
+      const point = el.getNodeScreenPosition(id)!, bounds = el.getBoundingClientRect();
+      return { clientX: bounds.left + point.x + dx, clientY: bounds.top + point.y + dy };
+    };
+    expect(await el.focusNode('n41', { zoom: 8 })).to.equal(true);
+    const hover = async (at: { clientX: number; clientY: number }) => {
+      canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, ...at, bubbles: true }));
+      await twoFrames();
+      return tooltip().hidden ? '' : tooltip().textContent!.trim();
+    };
+    for (const id of ['n41', 'n42', 'n43']) {
+      await el.focusNode(id);
+      expect(await hover(clientOf(id)), id).to.contain(`Node ${id.slice(1)}`);
+    }
+    await el.focusNode('n0');
+    const from = clientOf('n0'), to = clientOf('n1');
+    expect(await hover({ clientX: (from.clientX + to.clientX) / 2, clientY: from.clientY })).to.contain('First link');
+    await el.focusNode('n2');
+    expect(await hover(clientOf('n2'))).to.contain('Node 2');
+    expect(await hover(clientOf('n2', 150, 200))).to.equal('');
+
+    el.selectedNodeIds = ['n1'];
+    el.dimmedNodeIds = ['n2'];
+    el.focusNodeId = 'n2';
+    await el.updateComplete;
+    el.selectedNodeIds = [];
+    el.focusNodeId = 'n3';
+    await el.updateComplete;
+    el.focusNodeId = null;
+    await el.updateComplete;
+
+    const centre = clientOf('n2');
+    canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, button: 0, ...centre }));
+    window.dispatchEvent(new MouseEvent('mousemove', { view: window, clientX: centre.clientX + 40, clientY: centre.clientY + 20 }));
+    await twoFrames();
+    window.dispatchEvent(new MouseEvent('mouseup', { view: window, clientX: centre.clientX + 40, clientY: centre.clientY + 20 }));
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true, ...centre }));
+    await twoFrames();
+    await aTimeout(400); // wait-reason: the camera settle repaint runs on a fixed delay
+    expect(el.getNodeScreenPosition('n2') !== undefined).to.equal(true);
+  } finally {
+    Object.defineProperty(window, 'OffscreenCanvas', { configurable: true, writable: true, value: offscreen });
+  }
+});
+
+it('moves every painted mark while a large force layout is dragged', async () => {
+  const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" node-labels="always" with-edge-labels
+    width="800" height="600" style="width:800px;height:600px"></lr-graph>`);
+  el.nodes = Array.from({ length: 1500 }, (_, i) => ({ id: `n${i}`, label: `Node ${i}`, expandable: i < 4 }));
+  el.edges = [{ source: 'n0', target: 'n1', label: 'edge' }];
+  el.communities = [{ id: 'c', label: 'C', memberIds: ['n0', 'n1', 'n2'] }];
+  el.focusNodeId = 'n0';
+  await el.updateComplete;
+  await waitUntil(() => el.getNodeScreenPosition('n0') !== undefined, 'painted', { timeout: NODE_COUNT_TIMEOUT });
+  await twoFrames();
+  const canvas = el.shadowRoot!.querySelector('canvas')!;
+  const before = el.getNodeScreenPosition('n0')!, bounds = el.getBoundingClientRect();
+  const at = { clientX: bounds.left + before.x, clientY: bounds.top + before.y };
+  const pointer = (type: string, dx: number) => canvas.dispatchEvent(new PointerEvent(type,
+    { pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, clientX: at.clientX + dx, clientY: at.clientY }));
+  const capture = canvas.setPointerCapture, release = canvas.releasePointerCapture;
+  canvas.setPointerCapture = () => {};
+  canvas.releasePointerCapture = () => {};
+  try {
+    pointer('pointerdown', 0);
+    pointer('pointermove', 80);
+    await twoFrames();
+    await aTimeout(300); // wait-reason: the large force loop advances in scheduled slices
+    pointer('pointerup', 80);
+  } finally {
+    canvas.setPointerCapture = capture;
+    canvas.releasePointerCapture = release;
+  }
+  const after = el.getNodeScreenPosition('n0');
+  expect(after !== undefined && (after.x !== before.x || after.y !== before.y)).to.equal(true);
+});

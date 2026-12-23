@@ -931,6 +931,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (pending.length) {
       await Promise.all(pending);
       if (this.isUpdatePending) return this.getUpdateComplete();
+      // The render those loads caused can already be done, with a pager that is still registering.
+      return awaitLazyChildren(this, super.getUpdateComplete());
     }
     return complete;
   }
