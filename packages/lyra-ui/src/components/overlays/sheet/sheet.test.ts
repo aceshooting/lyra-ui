@@ -669,7 +669,7 @@ describe('<lr-sheet>', () => {
     const closeBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
     const restingBg = getComputedStyle(closeBtn).backgroundColor;
     await hoverUntilMatched(closeBtn, 'close button should hover');
-    expect(getComputedStyle(closeBtn).backgroundColor).to.not.equal(restingBg);
+    await waitUntil(() => getComputedStyle(closeBtn).backgroundColor !== restingBg, 'the hovered close button repaints');
     await resetMouse();
 
     // Reduced motion runs zero Web Animations on show/hide

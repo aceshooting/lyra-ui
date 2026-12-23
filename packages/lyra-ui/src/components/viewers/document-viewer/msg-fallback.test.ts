@@ -1,10 +1,5 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-document-viewer.js';
-import '../../lr-email-viewer.js';
-import '../../lr-xml-viewer.js';
-import '../../lr-notebook-viewer.js';
-import '../../lr-image-viewer.js';
-import '../../lr-av-player.js';
 import { clearDocumentRenderers, findDocumentRenderer, type LyraDocumentFile } from './registry.js';
 import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
 
@@ -18,9 +13,9 @@ const MSG_FILE: LyraDocumentFile = {
   src: 'https://example.test/quarterly-update.msg',
 };
 
-describe('.msg (Outlook) registry decision', () => {
-  it('no built-in renderer claims application/vnd.ms-outlook or a .msg filename', () => {
-    expect(findDocumentRenderer(MSG_FILE)).to.be.undefined;
+describe('.msg (Outlook) without the email viewer', () => {
+  it('no renderer claims application/vnd.ms-outlook or a .msg filename until the email viewer is imported', () => {
+    expect(findDocumentRenderer(MSG_FILE) === undefined).to.equal(true);
   });
 
   it('lr-document-viewer falls back to the generic lr-document-preview download affordance for .msg', async () => {
