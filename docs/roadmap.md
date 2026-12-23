@@ -33,7 +33,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 | Target | Kind | Open scope |
 |---|---|---|
 | **Following minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
-| **[39.0.0](roadmap/v39-major.md)** | major | Breaking [base-layer and token-sheet decoupling](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring) with a `lyra-v38` migration profile, [legacy binary Office and vector/diagram](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths) optional-peer viewer paths, [interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation), and [scheduled deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile). |
+| **[39.0.0](roadmap/v39-major.md)** | major | Breaking [base-layer and token-sheet decoupling](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring) with a `lyra-v38` migration profile, [legacy binary Office and vector/diagram](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths) optional-peer viewer paths, [interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation), [scheduled deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile), and [windowed large-data defaults](roadmap/v39-major.md#5-large-data-rendering-defaults). |
 
 ### Open library work (prioritized)
 
@@ -91,6 +91,10 @@ release exit gates live in **[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)
    (additive `38.x` deprecations removing in `40.0.0`; non-coexisting `39.0.0` changes under
    `--origin=lyra-v38`), full codemod fixture rehearsals, atomic dead-code removal, and persisted
    preference safety.
+
+5. **[Large-data rendering defaults](roadmap/v39-major.md#5-large-data-rendering-defaults):**
+   windowed rows by default for data-driven trees, progressive Markdown while streaming, and a
+   leaner first load, each offered as an opt-in minor first.
 
 ### Independent companion programs
 

@@ -238,3 +238,35 @@ Before cutting `39.0.0`, every removal and breaking change must pass all of the 
    `pnpm release:budgets`, full CI, `test-all-browsers.yml`, `full-engine.yml`, and
    `quality-tools.yml` (including tachometer A/B benchmarks against `38.x`) on the exact release
    commit before dispatching `release.yml`.
+
+---
+
+## 5. Large-data rendering defaults
+
+Minor releases already reduce the work done for each update. The remaining cost of the components below
+is the number of elements they mount, and limiting that by default changes what an application can
+query, style or print. Baseline: Chromium peak DOM nodes, including nodes awaiting garbage collection,
+in the public stress suite.
+
+| Component and workload | Peak DOM nodes | Existing bounded route |
+|---|---|---|
+| `lr-tree`, 5,000 rows fully expanded | about 434,000 | `treeSource` mounts at most 401 rows: about 14,000 nodes for 15,000 rows |
+| `lr-file-tree`, 5,000 rows fully expanded | about 301,000 | its provider route: about 19,000 nodes for 15,000 rows |
+
+1. **Windowed rows for data-driven trees.** Above a row threshold, `lr-tree.data` and
+   `lr-file-tree.nodes` mount only the rows near the viewport, on the same path `treeSource` uses.
+   Breaking because every row is an `lr-tree-item` element today, and applications query, style and
+   observe those elements. Author-written tree items keep their current behaviour.
+2. **Progressive Markdown while streaming.** Make `streaming-render="progressive"` the default of
+   `lr-markdown`. The current `plain` default lays out the complete pending text again for every chunk.
+   Breaking because parts, headings and code blocks then appear during streaming, not at its end.
+3. **Lean first load.** The five-component kit (button, input, dialog, checkbox, badge) loads about
+   109 KiB of gzipped JavaScript, and about 42% of that code does not run in ordinary use. Section 1
+   removes the token fallback from it. The next candidates are the accessible-text engine, the ARIA
+   relationship bridge and cross-document stylesheet adoption, each loaded only by the components
+   and documents that need it. Accessible names and relationships must stay available in the first
+   render, so none of them may become a deferred correction.
+
+Each default ships first as an opt-in in a `38.x` minor where both behaviours can coexist. It becomes
+the default only with a `lyra-v38` review entry, unchanged keyboard, selection, find and screen-reader
+behaviour, and before/after measurements on the workloads above.
