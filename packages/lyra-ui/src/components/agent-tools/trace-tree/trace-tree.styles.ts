@@ -91,6 +91,10 @@ export const styles = css`
   [part='base'] > * {
     grid-column: 1 / -1;
   }
+  /* Replaced rows would otherwise move the native scroll anchor, and the view, to the end. */
+  [part='base']:has(> .virtual-spacer) {
+    overflow-anchor: none;
+  }
   .virtual-spacer {
     grid-column: 1 / -1;
     pointer-events: none;

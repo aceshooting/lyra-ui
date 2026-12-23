@@ -41,6 +41,8 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text);
   }
+  /* Replaced rows would otherwise move the native scroll anchor, and the view, to the end. */
+  [part="base"]:has(> .virtual-spacer) { overflow-anchor: none; }
   .virtual-spacer {
     flex: 0 0 auto;
     pointer-events: none;

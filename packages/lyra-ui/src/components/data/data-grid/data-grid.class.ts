@@ -1245,7 +1245,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       ].filter((load): load is Promise<void> => load !== undefined);
       if (pending.length === 0) break;
       await Promise.all(pending);
-      result = await super.getUpdateComplete();
+      // The parts just loaded can contain children that register on demand.
+      result = await awaitLazyChildren(this, super.getUpdateComplete());
     }
     return result;
   }
