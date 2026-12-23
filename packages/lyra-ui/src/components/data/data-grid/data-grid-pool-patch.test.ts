@@ -775,3 +775,55 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
     expect(body.querySelector('[part~="row"][data-visible-index="14"] [data-column-id="c17"]')?.textContent).to.equal('R14C17');
   });
 });
+
+describe('data-grid recycled pool over sparse and changing cells', () => {
+  const settle = async (grid: LyraDataGrid<PoolRow>): Promise<void> => {
+    await grid.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  };
+
+  it('patches titles, selection and pinned focus rows as the pooled window moves and columns shrink', async () => {
+    const data = makePoolRows(400);
+    data[2] = 'stray' as unknown as PoolRow;
+    const columns: DataGridColumn<PoolRow>[] = [
+      { id: 'name', field: 'name', label: 'Name', width: 160, cellTitle: (row) => (row.score % 20 ? `Score ${row.score}` : '') },
+      { id: 'team', field: 'team', label: 'Team', width: 120 },
+      { id: 'score', field: 'score', label: 'Score', width: 100 },
+    ];
+    const grid = await fixture<LyraDataGrid<PoolRow>>(html`<lr-data-grid label="Pool" row-key="id" selectable="multiple"
+      style="--max-height: 240px; --row-height: 40px; inline-size: 600px" .columns=${columns} .data=${data}
+      .canSelectRow=${(row: PoolRow) => row.id % 2 === 1}></lr-data-grid>`);
+    await settle(grid);
+    const body = grid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    grid.selectedKeys = [1, 5];
+    await settle(grid);
+    expect(grid.updateCells([{ rowKey: 1, columnId: 'name', value: 'Renamed' }, { rowKey: 2, columnId: 'name', value: 'Other' },
+      { rowKey: 399, columnId: 'name', value: 'Offscreen' }])).to.equal(3);
+    await focusByKeyboard(body.querySelector<HTMLElement>('[role="gridcell"][data-row-position="0"]')!);
+    for (const top of [2000, 6000, 40, 9000]) {
+      body.scrollTop = top;
+      body.dispatchEvent(new Event('scroll'));
+      await settle(grid);
+    }
+    grid.data = [...grid.data];
+    await settle(grid);
+    grid.columns = columns.slice(0, 2);
+    await settle(grid);
+    body.scrollTop = 0;
+    body.dispatchEvent(new Event('scroll'));
+    await settle(grid);
+    expect(body.textContent).to.contain('Renamed');
+    expect(body.querySelectorAll('[role="row"][aria-selected="true"], [part~="row"][aria-selected="true"]').length).to.be.greaterThan(0);
+  });
+});
+
+it('reports patched rows through selectedRows, copies and facets after an in-place updateCells()', async () => {
+  const grid = await fixture<LyraDataGrid<PoolRow>>(html`<lr-data-grid label="Pool" row-key="id" selectable
+    .columns=${poolColumns} .data=${makePoolRows(3)} .selectedKeys=${[1]}></lr-data-grid>`);
+  await grid.updateComplete;
+  expect(grid.selectedRows.map((row) => row.name)).to.deep.equal(['Row 1']);
+  expect(grid.updateCells([{ rowKey: 1, columnId: 'name', value: 'Patched' }])).to.equal(1);
+  expect(grid.selectedRows.map((row) => row.name)).to.deep.equal(['Patched']);
+  expect(grid.updateCells([{ rowKey: 2, columnId: 'team', value: 'Delta' }])).to.equal(1);
+  expect([...grid.getColumnFacets('team').uniqueValues.keys()]).to.include('Delta');
+});

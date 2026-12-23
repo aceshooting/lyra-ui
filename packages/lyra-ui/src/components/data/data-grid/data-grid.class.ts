@@ -818,6 +818,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Selected rows, derived from `selectedRowKeys`. Assigning current source rows updates those keys;
    *  at most the first 100,000 own positions of the assigned array are read. */
   get selectedRows(): readonly Row[] {
+    this.#materializeRowPatches();
     return this.#selectedRowsFor(this.model.allSourceRows, this.selectedKeys);
   }
   set selectedRows(next: readonly Row[]) {
@@ -1362,6 +1363,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   /** Computes facets after every other column filter but before this column's own filter. */
   getColumnFacets(columnId: string): DataGridFacets {
+    this.#materializeRowPatches();
     return computeColumnFacets(this, this.model, columnId, this.effectiveLocale);
   }
 
