@@ -947,6 +947,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
           .columns=${this.columnBuilder.build(visible, selected)}
           .rows=${visible}
           .rowKey=${documentKey}
+          .recycleRows=${true}
           .selectedRowKeys=${selected}
           selection-mode="multiple"
           .sortKey=${this.sortKey}

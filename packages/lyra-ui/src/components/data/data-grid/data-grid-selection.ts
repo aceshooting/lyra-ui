@@ -49,10 +49,12 @@ export class DataGridSelection<Row> {
 
   pageSelectAllState(): { readonly total: number; readonly selected: number } {
     if (!this.host.childRows && !this.host.selectableRows && this.model.selectionEnabled) {
-      const rows = this.model.pageRows;
-      const total = Math.min(rows.length, this.services.rowLimit);
+      const total = this.model.isFlatDisplay
+        ? this.model.displayCount
+        : Math.min(this.model.pageRows.length, this.services.rowLimit);
       const selectedKeys = this.host.selectedKeys;
       if (selectedKeys.length === 0 || total === 0) return { total, selected: 0 };
+      const rows = this.model.pageRows;
       return this.model.memoize('selectAllFlat', [rows, this.model.epoch, selectedKeys, total], () => {
         const byKey = this.model.flatPageKeyMap();
         if (byKey && byKey.size === total && selectedKeys.length < total) {
@@ -216,12 +218,12 @@ export class DataGridSelection<Row> {
 
   #commitSelection(next: DataGridKey[]): boolean {
     const { selectedKeys, data, rowKey, selectionMode, selectableRows } = this.host;
-    const { displayItems } = this.model;
+    const { displayVersion } = this.model;
     if (sameKeySet(selectedKeys, next)) return true;
     const detail = Object.freeze({ selectedRowKeys: freezeSnapshot(next) });
     if (this.services.emit('lr-row-select-request', detail, { cancelable: true }).defaultPrevented || !this.host.isConnected ||
       this.host.selectedKeys !== selectedKeys || this.host.data !== data || this.host.rowKey !== rowKey ||
-      this.host.selectionMode !== selectionMode || this.model.displayItems !== displayItems || this.host.selectableRows !== selectableRows) {
+      this.host.selectionMode !== selectionMode || this.model.displayVersion !== displayVersion || this.host.selectableRows !== selectableRows) {
       this.services.requestRender();
       return false;
     }

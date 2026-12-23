@@ -591,9 +591,8 @@ export class DataGridBody<Row> {
       ></div>`;
     }
     this.#usingFastPool = false;
-    const allItems = this.model.displayItems;
-    const detailOffsets = this.viewport.detailRowOffsets(allItems);
     if (!window.virtualized) {
+      const allItems = this.model.displayItems;
       this.#poolSize = 0;
       let ariaRowIndex = 2;
       return html`${allItems.map((item, rowPosition) => {
@@ -611,6 +610,9 @@ export class DataGridBody<Row> {
       })}`;
     }
 
+    // Only the mounted window materializes display rows; detail panels are the one feature whose
+    // offsets depend on every row.
+    const detailOffsets = this.host.rowDetail ? this.viewport.detailRowOffsets(this.model.displayItems) : undefined;
     const visibleCount = window.end - window.start;
     // Pin whichever circular pool slot holds active DOM focus so keyboard focus never jumps on
     // recycle; an active cell editor that scrolled outside the window is still allowed to unmount
@@ -629,7 +631,7 @@ export class DataGridBody<Row> {
       if (slotHost && rowEl) {
         const slotIndex = Number(slotHost.dataset['virtualSlot']);
         const rowPos = Number(rowEl.dataset['visibleIndex']);
-        const item = allItems[rowPos];
+        const item = this.model.displayItemAt(rowPos);
         const allowPin = !activeIsEditor || (rowPos >= window.start && rowPos < window.end);
         if (
           allowPin &&
@@ -670,9 +672,9 @@ export class DataGridBody<Row> {
 
     const slots: Array<PoolSlotEntry | null> = new Array<PoolSlotEntry | null>(poolSize).fill(null);
     const makeEntry = (rowPosition: number): PoolSlotEntry => {
-      const item = allItems[rowPosition]!;
-      const ariaRowIndex = 2 + rowPosition + (detailOffsets[rowPosition] ?? 0);
-      const visualY = this.viewport.displayItemOffset(rowPosition, allItems) - window.renderOffset;
+      const item = this.model.displayItemAt(rowPosition)!;
+      const ariaRowIndex = 2 + rowPosition + (detailOffsets?.[rowPosition] ?? 0);
+      const visualY = this.viewport.displayOffset(rowPosition) - window.renderOffset;
       return { item, rowPosition, ariaRowIndex, visualY };
     };
     if (pinnedSlot >= 0 && pinnedRowPos >= 0) {

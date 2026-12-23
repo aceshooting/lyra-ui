@@ -53,6 +53,35 @@ export function sameGroupKey(left: unknown, right: unknown): boolean {
   return left === right || (Number.isNaN(left) && Number.isNaN(right));
 }
 
+/** Hands the DOM of rows that leave the page to rows that enter it. Rows that stay keep their own
+ *  DOM; a row holding focus is never handed over, and neither is one whose selected state differs
+ *  from the entering row's, whose controls would animate between the two. */
+export class TableRowSlots {
+  #slots = new Map<string | number, number>();
+  #selected: ReadonlySet<string | number> = new Set();
+  #next = 0;
+
+  assign(
+    entries: readonly TableRowEntry<unknown>[], selected: ReadonlySet<string | number>, focusedToken: string | undefined
+  ): ReadonlyMap<string | number, number> {
+    const staying = new Set(entries.map((entry) => entry.key));
+    const free: Record<'true' | 'false', number[]> = { true: [], false: [] };
+    for (const [key, slot] of this.#slots) {
+      if (!staying.has(key) && encodeKey(key) !== focusedToken) free[`${this.#selected.has(key)}`].push(slot);
+    }
+    // Slots are taken from the end, so reversing keeps a fully replaced page in its DOM order.
+    free.true.reverse();
+    free.false.reverse();
+    const slots = new Map<string | number, number>();
+    for (const { key } of entries) {
+      slots.set(key, this.#slots.get(key) ?? free[`${selected.has(key)}`].pop() ?? this.#next++);
+    }
+    this.#slots = slots;
+    this.#selected = selected;
+    return slots;
+  }
+}
+
 /** One keyed row model for rendering, actions, navigation, and aggregates. */
 export class TableView<T> {
   constructor(

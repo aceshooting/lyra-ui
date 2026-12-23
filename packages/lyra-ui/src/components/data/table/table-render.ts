@@ -65,6 +65,8 @@ export interface TableRenderState<T> {
   readonly focusedRow: string | null;
   readonly editingCell: { rowKey: string; columnKey: string } | null;
   readonly renderedEntries: readonly TableRowEntry<T>[];
+  /** DOM identity per row key when leaving rows hand over their DOM; the row key itself otherwise. */
+  readonly rowSlots: ReadonlyMap<string | number, number> | undefined;
   readonly blockRefreshingRowEvent: EventListenerObject;
   readonly onTableClick: (e: MouseEvent) => void;
   readonly onTableKeyDown: (e: KeyboardEvent) => void;
@@ -190,7 +192,7 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
 
   return repeat(
     state.renderedEntries,
-    (entry) => entry.key,
+    (entry) => state.rowSlots?.get(entry.key) ?? entry.key,
     (entry, entryIndex) => {
       const { row, key, token } = entry;
       let cachedRowName: string | undefined;

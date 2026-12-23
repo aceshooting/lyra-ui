@@ -120,7 +120,10 @@ export interface DataGridEditingAccess<Row> {
   /** Returns the root row (or `null` if absent) in flat grids, or `undefined` when tree rows need root filtering. */
   readonly flatRootRow?: (key: DataGridKey) => Row | null | undefined;
   readonly transferRowIdentity: (previous: Row, next: Row) => void;
-  readonly displayItems: () => readonly DisplayItem<Row>[];
+  readonly displayItemAt: (position: number) => DisplayItem<Row> | undefined;
+  readonly displayCount: () => number;
+  /** Changes identity whenever the displayed rows or their order change. */
+  readonly displayVersion: () => object;
   readonly displayRowPosition: (key: DataGridKey) => number;
   readonly visibleColumns: () => ReadonlyArray<{ readonly column: DataGridColumn<Row>; readonly id: string }>;
   readonly column: (id: string) => DataGridColumn<Row> | undefined;
@@ -609,7 +612,7 @@ export class DataGridEditingController<Row> {
     if (this.editing) this.stopEditing();
     if (!this.host.isConnected || !this.host.editable || this.editing !== null) return false;
     const position = this.access.displayRowPosition(rowKey);
-    const item = this.access.displayItems()[position];
+    const item = this.access.displayItemAt(position);
     const columnPosition = this.columnPosition(columnId);
     const column = this.access.visibleColumns()[columnPosition]?.column;
     if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) return false;
@@ -655,7 +658,7 @@ export class DataGridEditingController<Row> {
     // Text cannot carry every value (a number under the text editor, a date's time of day), so
     // untouched text never replaces the cell, nor a value refreshed while the editor was open.
     if (cancel || editing.draft === editing.opened) return true;
-    const item = this.access.displayItems()[this.access.displayRowPosition(editing.rowKey)];
+    const item = this.access.displayItemAt(this.access.displayRowPosition(editing.rowKey));
     const column = this.access.column(editing.columnId);
     if (!item || item.kind !== 'row' || !column) return true;
     const { rejected } = this.commitCellTexts([{ item, id: editing.columnId, column, text: editing.draft }], 'editor');
@@ -809,7 +812,7 @@ export class DataGridEditingController<Row> {
   reconcile(): void {
     const editing = this.editing;
     if (!editing) return;
-    const item = this.access.displayItems()[this.access.displayRowPosition(editing.rowKey)];
+    const item = this.access.displayItemAt(this.access.displayRowPosition(editing.rowKey));
     const column = this.access.visibleColumns().find((entry) => entry.id === editing.columnId)?.column;
     if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) {
       if (this.editorFocused()) this.editorHadFocus = true;
@@ -878,9 +881,8 @@ export class DataGridEditingController<Row> {
   private get resolvedRangeRectangle(): Rectangle | undefined {
     const range = this.host.cellSelection ? this.host.cellRange : null;
     if (!range) return undefined;
-    const items = this.access.displayItems();
     const columns = this.access.visibleColumns();
-    const inputs = [range, items, columns];
+    const inputs = [range, this.access.displayVersion(), columns];
     if (
       this.rangeRectangleCache &&
       this.rangeRectangleCache.inputs.every((input, index) => input === inputs[index])
@@ -909,7 +911,7 @@ export class DataGridEditingController<Row> {
   }
 
   private activeCellAddress(): DataGridCellAddress | undefined {
-    const item = this.access.displayItems()[this.access.focusedRow()];
+    const item = this.access.displayItemAt(this.access.focusedRow());
     const id = this.access.visibleColumns()[this.access.focusedColumn()]?.id;
     return item?.kind === 'row' && id !== undefined ? Object.freeze({ rowKey: item.key, columnId: id }) : undefined;
   }
@@ -918,10 +920,9 @@ export class DataGridEditingController<Row> {
   private get cellRectangle(): Rectangle | undefined {
     const resolved = this.resolvedRangeRectangle;
     if (resolved) return resolved;
-    const items = this.access.displayItems();
     const row = this.access.focusedRow();
     const column = this.access.focusedColumn();
-    if (row >= 0 && items[row]?.kind === 'row' && column >= 0 && column < this.access.visibleColumns().length) {
+    if (row >= 0 && this.access.displayItemAt(row)?.kind === 'row' && column >= 0 && column < this.access.visibleColumns().length) {
       return { top: row, bottom: row, start: column, end: column };
     }
     return undefined;
@@ -940,11 +941,10 @@ export class DataGridEditingController<Row> {
   private rectangleCells(): Array<Array<CellTarget<Row>>> {
     const rectangle = this.cellRectangle;
     if (!rectangle) return [];
-    const items = this.access.displayItems();
     const columns = this.access.visibleColumns().slice(rectangle.start, rectangle.end + 1);
     const result: Array<Array<CellTarget<Row>>> = [];
     for (let position = rectangle.top; position <= rectangle.bottom; position += 1) {
-      const item = items[position];
+      const item = this.access.displayItemAt(position);
       if (item?.kind !== 'row') continue;
       result.push(columns.map(({ id, column }) => ({ item, id, column })));
     }
@@ -965,11 +965,10 @@ export class DataGridEditingController<Row> {
 
   /** The data-cell address at display positions, clamped to the grid. */
   private addressAt(rowPosition: number, columnPosition: number): { row: number; column: number; address: DataGridCellAddress } | undefined {
-    const items = this.access.displayItems();
     const columns = this.access.visibleColumns();
-    const row = Math.max(0, Math.min(items.length - 1, rowPosition));
+    const row = Math.max(0, Math.min(this.access.displayCount() - 1, rowPosition));
     const column = Math.max(0, Math.min(columns.length - 1, columnPosition));
-    const item = items[row];
+    const item = this.access.displayItemAt(row);
     const id = columns[column]?.id;
     if (item?.kind !== 'row' || id === undefined) return undefined;
     return { row, column, address: Object.freeze({ rowKey: item.key, columnId: id }) };
@@ -977,9 +976,9 @@ export class DataGridEditingController<Row> {
 
   /** Next display position holding a data row in `step` direction, skipping group rows. */
   private nextDataRowPosition(from: number, step: -1 | 1): number {
-    const items = this.access.displayItems();
-    for (let position = from + step; position >= 0 && position < items.length; position += step) {
-      if (items[position]?.kind === 'row') return position;
+    const count = this.access.displayCount();
+    for (let position = from + step; position >= 0 && position < count; position += step) {
+      if (this.access.displayItemAt(position)?.kind === 'row') return position;
     }
     return from;
   }
@@ -994,15 +993,13 @@ export class DataGridEditingController<Row> {
   }
 
   private selectAllCells(): void {
-    const items = this.access.displayItems();
-    const first = items.findIndex((item) => item.kind === 'row');
-    let last = items.length - 1;
-    while (last >= 0 && items[last]!.kind !== 'row') last -= 1;
+    const first = this.access.displayItemAt(this.nextDataRowPosition(-1, 1));
+    const last = this.access.displayItemAt(this.nextDataRowPosition(this.access.displayCount(), -1));
     const columns = this.access.visibleColumns();
-    if (first < 0 || columns.length === 0) return;
+    if (!first || !last || columns.length === 0) return;
     this.access.setUserCellRange({
-      anchor: { rowKey: items[first]!.key as DataGridKey, columnId: columns[0]!.id },
-      focus: { rowKey: items[last]!.key as DataGridKey, columnId: columns[columns.length - 1]!.id },
+      anchor: { rowKey: first.key, columnId: columns[0]!.id },
+      focus: { rowKey: last.key, columnId: columns[columns.length - 1]!.id },
     });
   }
 
@@ -1148,7 +1145,7 @@ export class DataGridEditingController<Row> {
 
   private positionOf(cell: HTMLElement): { row: number; column: number; item: DisplayItem<Row> | undefined } {
     const row = Number(cell.dataset['rowPosition']);
-    return { row, column: Number(cell.dataset['columnPosition']), item: this.access.displayItems()[row] };
+    return { row, column: Number(cell.dataset['columnPosition']), item: this.access.displayItemAt(row) };
   }
 
   private onBodyEvent(event: Event): void {
@@ -1383,12 +1380,12 @@ export class DataGridEditingController<Row> {
       const text = this.unescapePasted(matrix[0]![0]!);
       for (const cells of this.rectangleCells()) for (const cell of cells) targets.push({ ...cell, text });
     } else {
-      const items = this.access.displayItems();
+      const count = this.access.displayCount();
       const columns = this.access.visibleColumns();
       let position = rectangle.top;
       for (const values of matrix) {
-        while (position < items.length && items[position]!.kind !== 'row') position += 1;
-        const item = items[position];
+        while (position < count && this.access.displayItemAt(position)?.kind !== 'row') position += 1;
+        const item = this.access.displayItemAt(position);
         if (item?.kind !== 'row') break;
         values.forEach((text, offset) => {
           const entry = columns[rectangle.start + offset];

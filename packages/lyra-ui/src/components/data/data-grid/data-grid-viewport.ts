@@ -655,15 +655,6 @@ export class DataGridViewport<Row> {
     return this.#measuredOffsets.offsetOf(index);
   }
 
-  displayItemOffset(index: number, items: readonly DisplayItem<Row>[]): number {
-    if (this.measuredItemHeights.size === 0) {
-      const clamped = finiteInteger(index, 0, 0, items.length);
-      return Math.min(clamped * this.#uniformEstimate(), Number.MAX_SAFE_INTEGER);
-    }
-    this.#syncDisplayOffsets(items);
-    return this.#measuredOffsets.offsetOf(index);
-  }
-
   private displayItemHeight(index: number, itemsOrCount: number | readonly DisplayItem<Row>[]): number {
     const count = typeof itemsOrCount === 'number' ? itemsOrCount : itemsOrCount.length;
     if (index < 0 || index >= count) return 0;

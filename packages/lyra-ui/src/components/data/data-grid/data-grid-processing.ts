@@ -888,6 +888,15 @@ export function sortRowIndices<Row>(
   if (active.length === 1) {
     const fast = trySortRowIndicesSingle(rows, indices, active[0]!.column, active[0]!.desc, locale);
     if (fast) return fast;
+  } else if (count >= 256 && active.every(({ column }) => !column.comparator && !column.value && column.sortFn !== 'datetime')) {
+    // Each single-column sort is stable, so sorting by the last key first leaves the first key in charge.
+    let order = indices;
+    for (let position = active.length - 1; position >= 0; position -= 1) {
+      const next = trySortRowIndicesSingle(rows, order, active[position]!.column, active[position]!.desc, locale);
+      if (!next) { order = undefined; break; }
+      order = next;
+    }
+    if (order) return order;
   }
   // Decorate once: every sort value is read (and its text/time form derived) once per row.
   const decorated = new Array<{

@@ -311,12 +311,10 @@ export class DataGridProjection<Row> {
 
   memoize<Value>(key: string, inputs: readonly unknown[], compute: () => Value): Value {
     const cached = this.pipelineMemo.get(key);
-    if (
-      cached &&
-      cached.inputs.length === inputs.length &&
-      cached.inputs.every((input, index) => Object.is(input, inputs[index]))
-    ) {
-      return cached.value as Value;
+    if (cached && cached.inputs.length === inputs.length) {
+      let index = 0;
+      while (index < inputs.length && Object.is(cached.inputs[index], inputs[index])) index += 1;
+      if (index === inputs.length) return cached.value as Value;
     }
     const value = compute();
     this.pipelineMemo.set(key, { inputs, value });
@@ -356,15 +354,16 @@ export class DataGridProjection<Row> {
     if (!this.host.childRows) {
       const count = Math.min(roots.length, limit);
       const result: Row[] = [];
-      const visited = readKey ? new Set<unknown>() : undefined;
+      // A repeated row repeats its field key. Only a callback may answer differently the second time.
+      const visited = typeof this.host.rowKey === 'function' ? new Set<unknown>() : undefined;
       const byKey = readKey ? new Map<DataGridKey, Row>() : undefined;
       const byOccurrence = readKey ? undefined : new Map<number, Row>();
       for (let index = 0; index < count; index += 1) {
         const row = roots[index]!;
         if ((typeof row !== 'object' || row === null) && typeof row !== 'function') continue;
         if (byKey && readKey) {
-          if (visited!.has(row)) continue;
-          visited!.add(row);
+          if (visited?.has(row)) continue;
+          visited?.add(row);
           const rowKey = readKey(row);
           if (rowKey === undefined || byKey.has(rowKey)) continue;
           byKey.set(rowKey, row);
@@ -915,7 +914,10 @@ export class DataGridProjection<Row> {
   displayItemAt(index: number): DisplayItem<Row> | undefined {
     if (!this.isFlatDisplay) return this.displayItems[index];
     const slice = this.#flatPageSlice();
-    if (index < 0 || index >= slice.count) return undefined;
+    return index >= 0 && index < slice.count ? this.#flatItemAt(slice, index) : undefined;
+  }
+
+  #flatItemAt(slice: FlatPageSlice<Row>, index: number): DisplayItem<Row> {
     if (this.#flatDisplayCacheVer !== slice) {
       this.#flatDisplayCache.clear();
       this.#flatDisplayCacheVer = slice;
@@ -949,7 +951,7 @@ export class DataGridProjection<Row> {
       const slice = this.#flatPageSlice();
       return this.memoize('display', [slice, this.epoch, this.host.rowKey], () => {
         const flat = new Array<DisplayItem<Row>>(slice.count);
-        for (let index = 0; index < slice.count; index += 1) flat[index] = this.displayItemAt(index)!;
+        for (let index = 0; index < slice.count; index += 1) flat[index] = this.#flatItemAt(slice, index);
         return flat;
       });
     }

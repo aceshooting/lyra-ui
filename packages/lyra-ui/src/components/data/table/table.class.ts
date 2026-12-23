@@ -37,7 +37,7 @@ import {
   type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes,
   type TableGroupFooter, type TableColumn, type TableMoreFocusTarget, type LyraTableEventMap
 } from './table-support.js';
-import { TableView } from './table-view.js';
+import { TableRowSlots, TableView } from './table-view.js';
 import { TableGeometry } from './table-geometry.js';
 import { TableNavigation } from './table-navigation.js';
 import { TableEditing } from './table-editing.js';
@@ -299,6 +299,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private readonly view = new TableView<T>(
     this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
   );
+  /** @internal For a composing component whose cell templates bind all of their state: rows entering
+   *  the page then reuse the DOM of rows leaving it instead of creating every cell again. */
+  recycleRows = false;
+  readonly #rowSlots = new TableRowSlots();
   readonly #navigation = new TableNavigation<T>(
     this as unknown as TableNavigation<T> extends never ? never : this & { readonly moreFocusTarget?: TableMoreFocusTarget<T, string | number> },
     this.view,
@@ -1479,6 +1483,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             focusedRow,
             editingCell: this.editingCell,
             renderedEntries,
+            rowSlots: this.recycleRows
+              ? this.#rowSlots.assign(renderedEntries, this._selectedKeys,
+                  this.shadowRoot?.activeElement?.closest<HTMLElement>('tr[data-row-key]')?.dataset['rowKey'])
+              : undefined,
             blockRefreshingRowEvent: this.blockRefreshingRowEvent,
             onTableClick: this.#navigation.onClick,
             onTableKeyDown: this.#navigation.onKeyDown,
