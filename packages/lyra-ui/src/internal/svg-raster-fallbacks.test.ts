@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { paintSvgToCanvas } from './svg-raster.js';
+import { paintSvgToCanvas, svgRasterBox } from './svg-raster.js';
 
 type Rgba = [number, number, number, number];
 interface Painted { at(x: number, y: number): Rgba; alpha(x: number, y: number, width: number, height: number): number }
@@ -123,4 +123,20 @@ describe('svg-raster fallbacks', () => {
     catch (error) { name = (error as Error).name; }
     expect(name).to.equal('InvalidStateError');
   });
+});
+
+it('paints stylesheet-only geometry, defaults and unreadable opacity without failing', async () => {
+  const host = await fixture<HTMLElement>(html`<div><svg style="display:block;width:100px;height:100px">
+    <rect width="50%" height="20" style="width:50%;fill:#f00;fill-opacity:var(--none)"></rect>
+    <rect y="30" width="20" height="20" style="rx:auto;ry:auto;stroke:#000;stroke-linejoin:arcs;stroke-linecap:round"></rect>
+    <circle cx="50" cy="50" style="fill:#0f0"></circle>
+    <text fill="#00f">a<!-- note -->b</text><text x="" y="" fill="#00f">c</text></svg></div>`);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 100;
+  const context = canvas.getContext('2d')!;
+  const svg = host.querySelector('svg')!;
+  paintSvgToCanvas(svg, context, 100, 100);
+  expect(context.getImageData(10, 10, 1, 1).data[0]).to.equal(255);
+  svg.remove();
+  expect(svgRasterBox(svg)).to.equal(undefined);
 });

@@ -106,15 +106,14 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
       if (timer !== undefined) clearTimeout(timer);
     };
 
+    // Only `scan` and the deadline reach these; a settled wait runs neither again.
     const settle = (element: T): void => {
-      if (settled) return;
       settled = true;
       cleanup();
       resolve(element);
     };
 
     const fail = (error: unknown): void => {
-      if (settled) return;
       settled = true;
       cleanup();
       reject(error);

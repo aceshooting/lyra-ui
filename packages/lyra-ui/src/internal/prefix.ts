@@ -29,8 +29,7 @@ const fallbackSharedDiagnostics: SharedRegistrationDiagnostics = {
   registries: new WeakMap(),
 };
 
-function readSharedDiagnostics(scope: unknown): SharedRegistrationDiagnostics | undefined {
-  if (!scope || (typeof scope !== 'object' && typeof scope !== 'function')) return undefined;
+function readSharedDiagnostics(scope: object): SharedRegistrationDiagnostics | undefined {
   let existing: unknown;
   try {
     existing = (scope as Record<PropertyKey, unknown>)[DIAGNOSTICS_KEY];

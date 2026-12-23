@@ -598,3 +598,30 @@ describe('breakpointBasisConverter and RelativeBreakpointUnitObserver', () => {
     expect(host.children.length).to.equal(0);
   });
 });
+
+describe('RelativeBreakpointUnitObserver lifecycle', () => {
+  it('listens for viewport resizes only while a viewport unit is configured on a connected host', async () => {
+    const host = await makeHost();
+    let changes = 0;
+    const observer = new RelativeBreakpointUnitObserver(host, () => { changes += 1; });
+    const resize = (): number => { changes = 0; window.dispatchEvent(new Event('resize')); return changes; };
+    observer.configure('50vw');
+    observer.configure('40vh');
+    expect(resize()).to.equal(1);
+    observer.configure('2em', '3rem');
+    observer.configure('2em', '3rem');
+    expect(resize()).to.equal(0);
+    observer.configure('50vw', '1rem', '1em');
+    observer.hostConnected();
+    observer.hostDisconnected();
+    expect(resize()).to.equal(0);
+    observer.hostConnected();
+    const parent = host.parentNode!;
+    host.remove();
+    expect(resize()).to.equal(0);
+    observer.configure('50vw', '1rem');
+    parent.append(host);
+    expect(resize()).to.equal(0);
+    observer.hostDisconnected();
+  });
+});

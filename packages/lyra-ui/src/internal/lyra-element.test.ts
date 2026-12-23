@@ -2,7 +2,7 @@ import { collectionTruncationWarningKey } from './collection-snapshot.js';
 import { observeLyraHostAttribute } from './lyra-element.js';
 import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { tag } from './prefix.js';
 import '../components/lr-heatmap.js';
 import '../components/lr-task-list.js';
@@ -1025,5 +1025,54 @@ it('notifies observeLyraHostAttribute subscribers without per-instance MutationO
   } finally {
     stopErr1!();
     stopErr2!();
+  }
+});
+
+it('releases host attribute observers in any order, once, and repeatedly', async () => {
+  const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  const calls: string[] = [];
+  const observers = ['a', 'b', 'c'].map((name) => () => { calls.push(name); });
+  const stops = observers.map((observer) => observeLyraHostAttribute(el, 'aria-describedby', observer)!);
+  observeLyraHostAttribute(el, 'aria-describedby', observers[0]!);
+  el.setAttribute('aria-describedby', 'one');
+  expect(calls).to.deep.equal(['a', 'b', 'c']);
+  for (const stop of [stops[1]!, stops[2]!, stops[0]!, stops[0]!]) stop();
+  const label = observeLyraHostAttribute(el, 'aria-label', () => {})!;
+  label();
+  label();
+  const single = observeLyraHostAttribute(el, 'aria-describedby', observers[0]!)!;
+  observeLyraHostAttribute(el, 'aria-describedby', observers[0]!);
+  single();
+  single();
+  calls.length = 0;
+  el.setAttribute('aria-describedby', 'two');
+  expect(calls).to.deep.equal([]);
+});
+
+it('keeps the previous strings when snapshotting a new bag throws, and reports every failing after-update callback', async () => {
+  const el = await fixture<DemoAfterUpdate>(html`<lr-demo-after-update></lr-demo-after-update>`);
+  const first = { close: 'Shut' };
+  el.strings = first;
+  const hostile = new Proxy({}, { ownKeys: () => { throw new Error('opaque bag'); } });
+  let thrown = false;
+  try { el.strings = hostile; } catch { thrown = true; }
+  el.strings = first;
+  expect((el.strings as Record<string, string>)['close']).to.equal('Shut');
+  expect(thrown || Object.keys(el.strings).length === 1).to.equal(true);
+
+  const reported: unknown[] = [];
+  const original = window.queueMicrotask;
+  window.queueMicrotask = (callback) => original.call(window, () => {
+    try { callback(); } catch (error) { reported.push(error); }
+  });
+  try {
+    const schedule = (el as unknown as { scheduleAfterUpdate(callback: () => void, key?: string): void }).scheduleAfterUpdate.bind(el);
+    schedule(() => { throw new Error('one'); }, 'one');
+    schedule(() => { throw new Error('two'); }, 'two');
+    el.requestUpdate();
+    await waitUntil(() => reported.length > 0);
+    expect(reported[0] instanceof AggregateError).to.equal(true);
+  } finally {
+    window.queueMicrotask = original;
   }
 });

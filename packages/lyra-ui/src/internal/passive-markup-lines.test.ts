@@ -27,3 +27,8 @@ describe('passive SVG marker and reference budgets', () => {
     expect(fragment.querySelectorAll('rect').length).to.equal(1);
   });
 });
+
+it('charges nothing for references and passed paint whose target is absent', () => {
+  const markup = '<svg><defs><g id="g"><line x2="4"/></g></defs><use href="#absent"/><use href="#g" fill="url(#gone)" marker="url(#gone)"/><rect fill="url(#absent)"/></svg>';
+  expect(clean(markup)).to.not.throw();
+});

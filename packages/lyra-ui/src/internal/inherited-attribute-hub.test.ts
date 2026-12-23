@@ -354,3 +354,37 @@ describe('inherited attribute delivery', () => {
     }
   });
 });
+
+it('delivers mixed record batches and reports every failing subscriber', () => {
+  let pending: MutationRecord[] = [];
+  class ManualObserver {
+    observe(): void {}
+    disconnect(): void {}
+    takeRecords(): MutationRecord[] {
+      return pending.splice(0);
+    }
+  }
+  const Observer = ManualObserver as unknown as typeof MutationObserver;
+  const root = document.createElement('div');
+  const record = (type: string, attributeName: string | null = null) => ({ type, attributeName }) as MutationRecord;
+  const seen: number[] = [];
+  const first = subscribeInheritedAttributes(root, Observer, { attributes: ['lang'], changed: () => { throw new Error('first'); } })!;
+  const second = subscribeInheritedAttributes(root, Observer, { attributes: ['lang'], changed: () => { throw new Error('second'); } })!;
+  const text = subscribeInheritedAttributes(root, Observer, { attributes: [], characterData: true, changed: (records) => { seen.push(records.length); } })!;
+  const flush = (...records: MutationRecord[]): unknown => {
+    pending = records;
+    try {
+      text.flush();
+      return undefined;
+    } catch (error) {
+      return error;
+    }
+  };
+  expect(flush(record('attributes', 'lang')) instanceof AggregateError).to.equal(true);
+  expect(flush(record('attributes'), record('mystery'), record('characterData')) === undefined).to.equal(true);
+  expect(flush(record('attributes', 'dir'), record('childList')) === undefined).to.equal(true);
+  expect(seen).to.deep.equal([2]);
+  first();
+  second();
+  text();
+});

@@ -714,3 +714,39 @@ it('unlinks disposed entries immediately on out-of-order cleanup and removes emp
   cleanupEl();
   expect(state.elementAnimations.has(el)).to.equal(false);
 });
+
+it('rejects array and record proxies that answer reflection inconsistently', () => {
+  const element = document.createElement('div');
+  const lengthLies = new Proxy([] as Keyframe[], {
+    getOwnPropertyDescriptor: (target, key) => key === 'length'
+      ? { value: 'many', writable: true, enumerable: false, configurable: false }
+      : Reflect.getOwnPropertyDescriptor(target, key),
+  });
+  let reads = 0;
+  const vanishing = new Proxy({ keyframes: [], options: {} }, {
+    getOwnPropertyDescriptor: (target, key) => {
+      if (key !== 'options') return Reflect.getOwnPropertyDescriptor(target, key);
+      reads += 1;
+      return reads % 2 ? Reflect.getOwnPropertyDescriptor(target, key) : { value: {}, writable: true, enumerable: false, configurable: true };
+    },
+  });
+  for (const hostile of [{ keyframes: lengthLies }, vanishing]) {
+    const cleanup = setAnimation(element, 'test.proxy', hostile as unknown as LyraElementAnimation);
+    expect(() => getAnimation(element, 'test.proxy')).not.to.throw();
+    cleanup();
+  }
+});
+
+it('infers direction through shadow hosts and detached trees', () => {
+  const host = document.createElement('div');
+  host.dir = 'rtl';
+  const inner = document.createElement('span');
+  host.attachShadow({ mode: 'open' }).append(inner);
+  const detached = document.createElement('span');
+  const automatic = document.createElement('div');
+  automatic.dir = 'auto';
+  const child = automatic.appendChild(document.createElement('span'));
+  const fallback: LyraElementAnimation = { keyframes: [{ opacity: 0 }], rtlKeyframes: [{ opacity: 1 }] };
+  const opacity = (element: Element) => getAnimation(element, 'test.direction', { fallback }).keyframes?.[0]?.['opacity'];
+  expect([opacity(inner), opacity(detached), opacity(child)]).to.deep.equal([1, 0, 0]);
+});

@@ -778,3 +778,14 @@ describe('lyraSsrElementRenderers', () => {
     expect((element['closest'] as () => unknown)()).to.equal(null);
   });
 });
+
+it('answers the event protocol from its placeholder without a DOM shim', () => {
+  const placeholder = new LyraSsrFallbackRenderer('lr-radio').element as unknown as {
+    __host?: { __shadowRoot?: unknown };
+    dispatchEvent(event: Event): boolean;
+    getRootNode(): unknown;
+  };
+  placeholder.__host = { __shadowRoot: 'root' };
+  expect(placeholder.dispatchEvent(new Event('ping'))).to.equal(true);
+  expect(placeholder.getRootNode() === 'root').to.equal(true);
+});

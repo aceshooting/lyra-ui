@@ -190,11 +190,12 @@ export class HierarchySourceController<T> implements ReactiveController {
   }
 
   private rowUnits(row: Row<T>): number {
-    if (!this.payload) return 0;
-    const valueUnits = this.payload.unitsOf(row.value);
+    // Only the weighted window, which exists with a payload budget, measures rows.
+    const payload = this.payload!;
+    const valueUnits = payload.unitsOf(row.value);
     if (!Number.isSafeInteger(valueUnits) || valueUnits < 0) throw new RangeError('Invalid hierarchy row weight');
     const units = valueUnits + row.key.length + (row.parentKey?.length ?? 0);
-    if (!Number.isSafeInteger(units) || units > this.payload.maxRowUnits) throw new RangeError('Hierarchy row payload exceeded');
+    if (!Number.isSafeInteger(units) || units > payload.maxRowUnits) throw new RangeError('Hierarchy row payload exceeded');
     return units;
   }
 

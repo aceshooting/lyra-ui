@@ -65,7 +65,7 @@ export function isCurrentlyAssociatedLabel(label: HTMLLabelElement, host: HTMLEl
   const root = host.getRootNode();
   if (label.getRootNode() !== root) return false;
   if (!label.hasAttribute('for')) {
-    const control = 'control' in label ? label.control : undefined;
+    const control = label.control;
     return control === undefined || control === null ? label.contains(host) : control === host;
   }
   const id = label.htmlFor;
@@ -73,8 +73,7 @@ export function isCurrentlyAssociatedLabel(label: HTMLLabelElement, host: HTMLEl
   if ('getElementById' in root && typeof root.getElementById === 'function') {
     return root.getElementById(id) === host;
   }
-  if (!('querySelectorAll' in root) || typeof root.querySelectorAll !== 'function') return false;
-  return [...root.querySelectorAll('[id]')].find((candidate) => candidate.id === id) === host;
+  return [...(root as ParentNode).querySelectorAll('[id]')].find((candidate) => candidate.id === id) === host;
 }
 
 /** The `<label>` that is or contains `node`. */
@@ -312,10 +311,8 @@ function rootMayHaveLabels(root: Node): boolean {
   const entry = leanAssociationRoots.get(root);
   if (!entry || !entry.observer || entry.pending) return true;
   if (entry.hasAnyLabel === undefined) {
-    entry.hasAnyLabel =
-      'querySelector' in root && typeof (root as Document | ShadowRoot).querySelector === 'function'
-        ? (root as Document | ShadowRoot).querySelector('label') !== null
-        : true;
+    // Every root a host can have (document, shadow root, fragment, element) is queryable.
+    entry.hasAnyLabel = (root as ParentNode).querySelector('label') !== null;
   }
   if (entry.hasAnyLabel) return true;
   const records = entry.observer.takeRecords();

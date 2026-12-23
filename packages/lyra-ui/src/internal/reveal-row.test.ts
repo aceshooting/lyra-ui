@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import {
   detectBoundedViewport,
   hasExternalHostBlockSize,
@@ -287,4 +287,23 @@ describe('detectBoundedViewport and hasExternalHostBlockSize', () => {
     expect(ancestorResult.bounded).to.equal(true);
     expect(ancestorResult.scroller === ancestorWrap).to.equal(true);
   });
+});
+
+it('treats a collapsed or zero-scaled scrollport as unscaled', async () => {
+  const scroller = async (style: string) => {
+    const box = await fixture<HTMLElement>(html`<div style="overflow: auto; ${style}"><div style="inline-size: 400px; block-size: 400px; position: relative"><span style="position: absolute; inset: 300px auto auto 300px">t</span></div></div>`);
+    return { box, target: box.querySelector('span')! };
+  };
+  const narrow = await scroller('inline-size: 0; block-size: 50px');
+  revealInKnownScrollers(narrow.target, narrow.box);
+  expect(narrow.box.scrollTop).to.be.greaterThan(0);
+  narrow.box.scrollTo(0, 0);
+  revealInOwnScroller(narrow.target, 'nearest', 'auto', narrow.box);
+  await waitUntil(() => narrow.box.scrollTop > 0);
+
+  // Every client rect collapses with the box, so there is nothing to scroll toward.
+  const hidden = await scroller('inline-size: 50px; block-size: 50px; transform: scale(0)');
+  revealInKnownScrollers(hidden.target, hidden.box);
+  revealInOwnScroller(hidden.target, 'nearest', 'auto', hidden.box);
+  expect(hidden.box.scrollTop).to.equal(0);
 });

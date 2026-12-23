@@ -687,3 +687,9 @@ describe('native media capability predicates', () => {
     expect(canRequestPictureInPicture(undefined)).to.be.false;
   });
 });
+
+it('rejects with the global DOMException for a host without a window', async () => {
+  const host = document.implementation.createHTMLDocument('ownerless').createElement('div');
+  const error = await rejectNotSupported(host, 'nope').catch((reason: unknown) => reason);
+  expect(error instanceof DOMException && error.name).to.equal('NotSupportedError');
+});

@@ -57,3 +57,18 @@ describe('calendar-event-time boundaries and Date snapshots', () => {
     expect(wallOf(Number.MAX_VALUE, () => Number.MAX_VALUE)).to.equal(Number.MAX_VALUE);
   });
 });
+
+it('falls back to local time when a named zone stops formatting an instant', () => {
+  const read = zoneOffsetReader('Europe/Paris');
+  const instant = Date.UTC(1891, 0, 2, 3);
+  const local = zoneOffsetReader('')(instant);
+  const original = Intl.DateTimeFormat.prototype.formatToParts;
+  for (const broken of [() => [], () => { throw new RangeError('unavailable'); }]) {
+    Intl.DateTimeFormat.prototype.formatToParts = broken as typeof original;
+    try {
+      expect(read(instant)).to.equal(local);
+    } finally {
+      Intl.DateTimeFormat.prototype.formatToParts = original;
+    }
+  }
+});

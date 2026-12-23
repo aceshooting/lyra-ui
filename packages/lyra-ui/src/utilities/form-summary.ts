@@ -30,7 +30,6 @@ export const DEFAULT_FORM_SUMMARY_MAX_CONTROLS = 10_000;
 const MAX_ARIA_LABELLEDBY_IDS = 16;
 const MAX_LABEL_WALK_NODES = 1_024;
 const MAX_LABEL_WALK_DEPTH = 64;
-const DOCUMENT_POSITION_PRECEDING = 2;
 const DOCUMENT_POSITION_FOLLOWING = 4;
 const NON_CONTENT_LABEL_TAGS = new Set(['script', 'style', 'template', 'noscript']);
 
@@ -124,30 +123,6 @@ function readFormElements(form: unknown): HTMLFormControlsCollection | null {
   }
 }
 
-function safeOwnerDocument(node: Node): Document | null {
-  try {
-    return ownerDocumentOf(node);
-  } catch {
-    return null;
-  }
-}
-
-function safeIsConnected(node: Node): boolean {
-  try {
-    return isConnectedOf(node);
-  } catch {
-    return false;
-  }
-}
-
-function safeMatches(element: Element, selector: string): boolean {
-  try {
-    return matchesOf(element, selector);
-  } catch {
-    return false;
-  }
-}
-
 function normalizeWhitespace(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
@@ -164,11 +139,7 @@ function readStringProperty(target: object, key: string): string {
 function readControlName(control: HTMLElement): string {
   const prop = readStringProperty(control, 'name');
   if (prop !== '') return prop;
-  try {
-    return attributeOf(control, 'name') ?? '';
-  } catch {
-    return '';
-  }
+  return attributeOf(control, 'name') ?? '';
 }
 
 function readControlFormOwner(control: HTMLElement): HTMLFormElement | null {
@@ -187,7 +158,7 @@ function isControlBarred(control: HTMLElement): boolean {
   } catch {
     return true;
   }
-  return safeMatches(control, ':disabled');
+  return matchesOf(control, ':disabled');
 }
 
 function isControlCurrentlyInvalid(control: HTMLElement): boolean {
@@ -215,48 +186,30 @@ function extractNodeText(root: Node, exclude?: Node): string {
     if (node === exclude || depth > MAX_LABEL_WALK_DEPTH || --remaining < 0) return '';
     let type: number;
     try {
+      // An overridden id lookup can hand back something that is not a node.
       type = nodeTypeOf(node);
     } catch {
       return '';
     }
-    if (type === 3) {
-      try {
-        return textContentOf(node) ?? '';
-      } catch {
-        return '';
-      }
-    }
+    if (type === 3) return textContentOf(node) ?? '';
     if (type === 1) {
       const element = node as Element;
-      try {
-        if (NON_CONTENT_LABEL_TAGS.has(localNameOf(element))) return '';
-        if (element !== root) {
-          if (hasAttributeOf(element, 'hidden') || attributeOf(element, 'aria-hidden') === 'true') {
-            return '';
-          }
-          const ariaLabel = attributeOf(element, 'aria-label');
-          if (ariaLabel && ariaLabel.trim() !== '') return ariaLabel;
+      if (NON_CONTENT_LABEL_TAGS.has(localNameOf(element))) return '';
+      if (element !== root) {
+        if (hasAttributeOf(element, 'hidden') || attributeOf(element, 'aria-hidden') === 'true') {
+          return '';
         }
-      } catch {
-        return '';
+        const ariaLabel = attributeOf(element, 'aria-label');
+        if (ariaLabel && ariaLabel.trim() !== '') return ariaLabel;
       }
     } else if (type !== 11) {
       return '';
     }
     let text = '';
-    let child: ChildNode | null;
-    try {
-      child = firstChildOf(node);
-    } catch {
-      return '';
-    }
+    let child = firstChildOf(node);
     while (child && remaining > 0) {
       text += visit(child, depth + 1);
-      try {
-        child = nextSiblingOf(child);
-      } catch {
-        break;
-      }
+      child = nextSiblingOf(child);
     }
     return text;
   };
@@ -264,21 +217,11 @@ function extractNodeText(root: Node, exclude?: Node): string {
 }
 
 function resolveAriaLabelledByText(control: HTMLElement): string {
-  let raw: string | null;
-  try {
-    raw = attributeOf(control, 'aria-labelledby');
-  } catch {
-    return '';
-  }
+  const raw = attributeOf(control, 'aria-labelledby');
   if (!raw) return '';
   const ids = raw.trim().split(/\s+/).filter(Boolean).slice(0, MAX_ARIA_LABELLEDBY_IDS);
   if (ids.length === 0) return '';
-  let root: Node;
-  try {
-    root = getRootNodeOf(control);
-  } catch {
-    return '';
-  }
+  const root = getRootNodeOf(control);
   const parts: string[] = [];
   for (const id of ids) {
     let referenced: Element | null = null;
@@ -299,23 +242,14 @@ function resolveAriaLabelledByText(control: HTMLElement): string {
 
 function resolveSlottedLabelText(control: HTMLElement): string {
   const parts: string[] = [];
-  let child: ChildNode | null;
-  try {
-    child = firstChildOf(control);
-  } catch {
-    return '';
-  }
+  let child = firstChildOf(control);
   let inspected = 0;
   while (child && inspected++ < MAX_LABEL_WALK_NODES) {
-    try {
-      if (nodeTypeOf(child) === 1 && attributeOf(child as Element, 'slot') === 'label') {
-        const text = extractNodeText(child);
-        if (text !== '') parts.push(text);
-      }
-      child = nextSiblingOf(child);
-    } catch {
-      break;
+    if (nodeTypeOf(child) === 1 && attributeOf(child as Element, 'slot') === 'label') {
+      const text = extractNodeText(child);
+      if (text !== '') parts.push(text);
     }
+    child = nextSiblingOf(child);
   }
   return parts.join(' ');
 }
@@ -337,12 +271,8 @@ function resolveAssociatedLabelsText(control: HTMLElement): string {
     // Fall through to structural lookup.
   }
   if (labels.length === 0) {
-    try {
-      const ancestor = closestOf(control, 'label');
-      if (ancestor && isHtmlElement(ancestor)) labels.push(ancestor);
-    } catch {
-      // Ignore structural lookup failures.
-    }
+    const ancestor = closestOf(control, 'label');
+    if (ancestor && isHtmlElement(ancestor)) labels.push(ancestor);
   }
   return labels
     .map((label) => extractNodeText(label, control))
@@ -358,27 +288,18 @@ function resolveCheckedControlDefaultSlotLabel(control: HTMLElement): string {
     return '';
   }
   const parts: string[] = [];
-  let child: ChildNode | null;
-  try {
-    child = firstChildOf(control);
-  } catch {
-    return '';
-  }
+  let child = firstChildOf(control);
   let inspected = 0;
   while (child && inspected++ < MAX_LABEL_WALK_NODES) {
-    try {
-      const type = nodeTypeOf(child);
-      if (type === 3) {
-        const text = normalizeWhitespace(textContentOf(child) ?? '');
-        if (text !== '') parts.push(text);
-      } else if (type === 1 && !hasAttributeOf(child as Element, 'slot')) {
-        const text = extractNodeText(child);
-        if (text !== '') parts.push(text);
-      }
-      child = nextSiblingOf(child);
-    } catch {
-      break;
+    const type = nodeTypeOf(child);
+    if (type === 3) {
+      const text = normalizeWhitespace(textContentOf(child) ?? '');
+      if (text !== '') parts.push(text);
+    } else if (type === 1 && !hasAttributeOf(child as Element, 'slot')) {
+      const text = extractNodeText(child);
+      if (text !== '') parts.push(text);
     }
+    child = nextSiblingOf(child);
   }
   return parts.join(' ');
 }
@@ -387,12 +308,8 @@ function resolveControlLabel(control: HTMLElement): string {
   const labelledBy = resolveAriaLabelledByText(control);
   if (labelledBy !== '') return labelledBy;
 
-  try {
-    const ariaLabel = attributeOf(control, 'aria-label');
-    if (ariaLabel && ariaLabel.trim() !== '') return normalizeWhitespace(ariaLabel);
-  } catch {
-    // Continue to next source.
-  }
+  const ariaLabel = attributeOf(control, 'aria-label');
+  if (ariaLabel && ariaLabel.trim() !== '') return normalizeWhitespace(ariaLabel);
 
   const labelProp = normalizeWhitespace(readStringProperty(control, 'label'));
   if (labelProp !== '') return labelProp;
@@ -406,14 +323,8 @@ function resolveControlLabel(control: HTMLElement): string {
   const checkedDefaultSlot = resolveCheckedControlDefaultSlotLabel(control);
   if (checkedDefaultSlot !== '') return checkedDefaultSlot;
 
-  try {
-    const placeholder = attributeOf(control, 'placeholder');
-    if (placeholder && placeholder.trim() !== '') return normalizeWhitespace(placeholder);
-  } catch {
-    // Ignore attribute read error.
-  }
-
-  return '';
+  const placeholder = attributeOf(control, 'placeholder');
+  return placeholder ? normalizeWhitespace(placeholder) : '';
 }
 
 function buildEntry(control: HTMLElement): FormErrorSummaryEntry {
@@ -425,25 +336,14 @@ function buildEntry(control: HTMLElement): FormErrorSummaryEntry {
   });
 }
 
+/** Sorts two distinct controls; the platform orders even disconnected ones consistently. */
 function compareDomOrder(a: HTMLElement, b: HTMLElement): number {
-  if (a === b) return 0;
-  try {
-    const position = compareDocumentPositionOf(a, b);
-    if ((position & DOCUMENT_POSITION_FOLLOWING) !== 0) return -1;
-    if ((position & DOCUMENT_POSITION_PRECEDING) !== 0) return 1;
-  } catch {
-    // Disconnected or cross-document fallback preserves current ordering.
-  }
-  return 0;
+  return (compareDocumentPositionOf(a, b) & DOCUMENT_POSITION_FOLLOWING) !== 0 ? -1 : 1;
 }
 
 function isOwnedByForm(control: HTMLElement, form: HTMLFormElement): boolean {
   if (readControlFormOwner(control) === form) return true;
-  try {
-    return nodeContainsOf(form, control);
-  } catch {
-    return false;
-  }
+  return nodeContainsOf(form, control);
 }
 
 function entriesEqual(
@@ -483,25 +383,11 @@ export function collectFormErrors(
   const elements = readFormElements(form);
   if (!elements) return Object.freeze([]);
   const maxControls = clampMaxControls(options.maxControls);
-  let total: number;
-  try {
-    total = collectionLengthGetter(elements);
-  } catch {
-    return Object.freeze([]);
-  }
-  const limit = Math.min(total, maxControls);
-  const seen = new Set<HTMLElement>();
+  const limit = Math.min(collectionLengthGetter(elements), maxControls);
   const collected: FormErrorSummaryEntry[] = [];
   for (let i = 0; i < limit; i++) {
-    let candidate: unknown;
-    try {
-      candidate = elements[i];
-    } catch {
-      continue;
-    }
-    if (!isHtmlElement(candidate) || seen.has(candidate)) continue;
-    seen.add(candidate);
-    if (!isControlCurrentlyInvalid(candidate)) continue;
+    const candidate: unknown = elements[i];
+    if (!isHtmlElement(candidate) || !isControlCurrentlyInvalid(candidate)) continue;
     collected.push(buildEntry(candidate));
   }
   collected.sort((a, b) => compareDomOrder(a.element, b.element));
@@ -510,7 +396,7 @@ export function collectFormErrors(
 
 function prefersReducedMotionFor(element: HTMLElement): boolean {
   try {
-    const view = safeOwnerDocument(element)?.defaultView;
+    const view = ownerDocumentOf(element)?.defaultView;
     return view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   } catch {
     return false;
@@ -532,8 +418,8 @@ export function focusFormError(
     : typeof target === 'object' && 'element' in target && isHtmlElement(target.element)
       ? target.element
       : null;
-  if (!element || !safeIsConnected(element)) return false;
-  if (safeMatches(element, ':disabled') || hasAttributeOf(element, 'inert')) return false;
+  if (!element || !isConnectedOf(element)) return false;
+  if (matchesOf(element, ':disabled') || hasAttributeOf(element, 'inert')) return false;
 
   if (options.scroll !== false && typeof element.scrollIntoView === 'function') {
     const behavior = options.behavior ?? (prefersReducedMotionFor(element) ? 'auto' : 'smooth');
@@ -566,7 +452,7 @@ export function focusFormError(
     tryFocus(element);
   }
 
-  const doc = safeOwnerDocument(element);
+  const doc = ownerDocumentOf(element);
   const active = deepActiveElementIn(doc);
   if (active && composedContains(element, active)) {
     return true;
@@ -631,7 +517,7 @@ export class FormErrorSummaryController {
   /** Attaches event listeners to the form. Idempotent when already connected to the same document. */
   connect(): void {
     if (readFormElements(this.form) === null) return;
-    const ownerDoc = safeOwnerDocument(this.form);
+    const ownerDoc = ownerDocumentOf(this.form);
     if (this._connected && this.connectedDocument === ownerDoc) return;
     if (this._connected) this.disconnect();
     this.connectedDocument = ownerDoc;
@@ -651,17 +537,13 @@ export class FormErrorSummaryController {
     if (!this._connected) return;
     this._connected = false;
     this.connectedDocument = null;
-    try {
-      removeListenerOf(this.form, 'invalid', this.handleInvalid, true);
-      removeListenerOf(this.form, 'lr-invalid', this.handleInvalid, true);
-      removeListenerOf(this.form, 'input', this.handleLiveEdit, { capture: true });
-      removeListenerOf(this.form, 'lr-input', this.handleLiveEdit, { capture: true });
-      removeListenerOf(this.form, 'change', this.handleLiveEdit, { capture: true });
-      removeListenerOf(this.form, 'lr-change', this.handleLiveEdit, { capture: true });
-      removeListenerOf(this.form, 'reset', this.handleReset, false);
-    } catch {
-      // Ignore listener teardown failures on hostile targets.
-    }
+    removeListenerOf(this.form, 'invalid', this.handleInvalid, true);
+    removeListenerOf(this.form, 'lr-invalid', this.handleInvalid, true);
+    removeListenerOf(this.form, 'input', this.handleLiveEdit, { capture: true });
+    removeListenerOf(this.form, 'lr-input', this.handleLiveEdit, { capture: true });
+    removeListenerOf(this.form, 'change', this.handleLiveEdit, { capture: true });
+    removeListenerOf(this.form, 'lr-change', this.handleLiveEdit, { capture: true });
+    removeListenerOf(this.form, 'reset', this.handleReset, false);
   }
 
   /** Performs a side-effect-free validity scan of the form and updates the tracked snapshot. */
@@ -693,8 +575,8 @@ export class FormErrorSummaryController {
   }
 
   private hasActiveOwnerDocument(): boolean {
-    if (!this._connected) return false;
-    return safeOwnerDocument(this.form) === this.connectedDocument;
+    // A disconnected controller has no document, so this is also false after disconnect().
+    return ownerDocumentOf(this.form) === this.connectedDocument;
   }
 
   private readonly handleInvalid = (event: Event): void => {
@@ -725,7 +607,7 @@ export class FormErrorSummaryController {
 
   private pruneTracked(): void {
     for (const element of [...this.tracked.keys()]) {
-      if (!safeIsConnected(element) || !isOwnedByForm(element, this.form) || !isControlCurrentlyInvalid(element)) {
+      if (!isConnectedOf(element) || !isOwnedByForm(element, this.form) || !isControlCurrentlyInvalid(element)) {
         this.tracked.delete(element);
       } else {
         this.tracked.set(element, buildEntry(element));

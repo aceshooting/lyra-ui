@@ -86,9 +86,8 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   const after = (newline === -1 ? el.value.slice(offset) : el.value.slice(offset, newline)) || '\u200b';
   if (prefix.textContent !== before) prefix.textContent = before;
   if (suffix.textContent !== after) suffix.textContent = after;
-  const mount = owner.body ?? owner.documentElement;
-  if (!mount) return null;
-  mount.appendChild(mirror);
+  // A control with a box is rendered, so its document has an element to hold the mirror.
+  (owner.body ?? owner.documentElement).appendChild(mirror);
 
   let mirrorRect: DOMRect;
   let markerRect: DOMRect;

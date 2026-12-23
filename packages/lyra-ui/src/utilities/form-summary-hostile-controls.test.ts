@@ -53,6 +53,19 @@ describe('collectFormErrors with controls that throw', () => {
     }
   });
 
+  it('ignores an id lookup that answers with something other than a node', () => {
+    const container = document.createElement('div');
+    const root = container.attachShadow({ mode: 'open' });
+    root.innerHTML = '<form><input required aria-labelledby="x" placeholder="Fallback"></form>';
+    Object.defineProperty(root, 'getElementById', { value: () => ({}) });
+    document.body.append(container);
+    try {
+      expect(collectFormErrors(root.querySelector('form')!)[0]!.label).to.equal('Fallback');
+    } finally {
+      container.remove();
+    }
+  });
+
   it('returns nothing for a value that is not a form', () => {
     for (const value of [null, {}, document.createElement('div')]) expect(collectFormErrors(value as unknown as HTMLFormElement).length).to.equal(0);
   });

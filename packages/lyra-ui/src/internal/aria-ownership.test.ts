@@ -704,3 +704,33 @@ it('ignores stale attribute observer callbacks and tolerates observer method fai
     window.MutationObserver = OriginalObserver;
   }
 });
+
+it('acquires each relationship that a later update introduces', async () => {
+  const root = await fixture<HTMLElement>(html`<div><button></button><span id="own-a">A</span><span id="own-b">B</span></div>`);
+  const button = root.querySelector('button')!;
+  const [a, b] = [...root.querySelectorAll('span')];
+  const lease = acquireAriaOwnership(button, {});
+  lease.update(button, { attributes: { 'aria-busy': 'true' } });
+  lease.update(button, { attributes: { 'aria-busy': 'false' }, controls: [a!], labels: [b!], descriptions: [a!] });
+  expect(button.getAttribute('aria-busy')).to.equal('false');
+  expect(button.getAttribute('aria-describedby') ?? '').to.include('own-a');
+  lease.release();
+  lease.release();
+  lease.update(button, { attributes: { 'aria-busy': 'true' } });
+  expect(button.hasAttribute('aria-busy')).to.equal(false);
+  expect(button.hasAttribute('aria-describedby')).to.equal(false);
+});
+
+it('keeps applying attributes when a hostile observer refuses to disconnect', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const view = frame.contentWindow as Window & typeof globalThis;
+  view.MutationObserver = class extends view.MutationObserver {
+    override disconnect(): void { throw new Error('revoked'); }
+  };
+  const target = view.document.body.appendChild(view.document.createElement('div'));
+  const lease = acquireAriaOwnership(target, { attributes: { 'aria-label': 'First' } });
+  lease.update(target, { attributes: { 'aria-label': 'Second' }, controls: [target] });
+  lease.update(target, { attributes: { 'aria-label': 'Third' }, controls: [target] });
+  expect(target.getAttribute('aria-label')).to.equal('Third');
+  lease.release();
+});

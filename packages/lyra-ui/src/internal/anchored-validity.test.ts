@@ -179,3 +179,20 @@ it('falls back to a non-empty message instead of passing blank text to ElementIn
   expect(() => controller.setCustomValidity('')).to.not.throw();
   expect(calls.every((entry) => entry.message.trim().length > 0)).to.equal(true);
 });
+
+it('never hands the platform a blank message for an invalid state', () => {
+  const messages: string[] = [];
+  const internals = { setValidity: (_flags: unknown, message: string) => { messages.push(message); } };
+  const report = (host: object): void => {
+    const controller = new AnchoredValidityController(Object.assign(host, controllerHost()) as never, internals as unknown as ElementInternals, () => undefined);
+    controller.setValidity({ valueMissing: true }, () => ' ');
+    controller.setCustomValidity('Server says no');
+    controller.setCustomValidity(undefined as never);
+  };
+  report({ localize: () => 'Translated' });
+  report({ localize: () => ' ' });
+  report(document.createElement('div'));
+  report({});
+  expect(messages.filter((_, index) => index % 3 === 0)).to.deep.equal(['Translated', 'The value is invalid.', 'The value is invalid.', 'The value is invalid.']);
+  expect(messages[1]).to.equal('Server says no');
+});

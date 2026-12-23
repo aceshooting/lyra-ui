@@ -4,6 +4,9 @@ import {
   observeExternalLabelAssociations,
   resolveExternalLabels,
   resolveExternalLabelText,
+  publishHostExternalLabels,
+  subscribeHostExternalLabels,
+  unregisterHostExternalLabelPublisher,
 } from './form-control-label-core.js';
 
 describe('form-control-label-core zero-label root fast path', () => {
@@ -58,4 +61,22 @@ describe('form-control-label-core zero-label root fast path', () => {
   it('short-circuits resolveExternalLabelText for an empty label list', () => {
     expect(resolveExternalLabelText([])).to.equal('');
   });
+});
+
+it('ignores a finished subscription and a publication for a host nobody observes', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  try {
+    const subscription = observeExternalLabelAssociations(host, () => {});
+    subscription.disconnect();
+    subscription.update([document.createElement('label')]);
+    subscription.disconnect();
+    unregisterHostExternalLabelPublisher(host);
+    publishHostExternalLabels(host, [], 'ignored');
+    let published = 0;
+    subscribeHostExternalLabels(host, () => { published += 1; }).unsubscribe();
+    expect(published).to.equal(0);
+  } finally {
+    host.remove();
+  }
 });

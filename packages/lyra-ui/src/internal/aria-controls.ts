@@ -834,10 +834,6 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
     });
   }
   const hasHostHook = Boolean(state.stopHostAttributeObservation);
-  if (!usesHostHook && hasHostHook) {
-    state.stopHostAttributeObservation!();
-    state.stopHostAttributeObservation = undefined;
-  }
   if (
     (hasHostHook ? !state.observer : Boolean(state.observer)) &&
     state.observerDocument === ownerDocument &&

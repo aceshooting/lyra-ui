@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusAfterPointer } from '../../test/wtr-focus.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
@@ -835,3 +835,28 @@ it('preserves focus already inside a newly-modal panel and supports a preferred 
 });
 
 customElements.define('h3c-late-autofocus-probe', LateAutofocusProbe);
+
+it('orders stacked bases, tolerates a malformed one and refuses autofocus without a panel', async () => {
+  const high = createOverlay(document, 'high');
+  const low = createOverlay(document, 'low');
+  high.host.style.setProperty('--lr-overlay-stack-base', '2000');
+  low.host.style.setProperty('--lr-overlay-stack-base', 'abc');
+  let panel: HTMLElement | null = low.panel;
+  const lower = activateOverlay({ host: high.host, panel: () => high.panel, onEscape: () => undefined });
+  const upper = activateOverlay({ host: low.host, panel: () => panel, onEscape: () => undefined });
+  try {
+    await waitUntil(() => Number(low.host.style.getPropertyValue('--lr-overlay-stack-index')) > 2000);
+    panel!.focus();
+    await sendKeys({ press: 'Tab' });
+    expect(deepActiveElement(document) === low.first).to.equal(true);
+    panel = null;
+    expect(upper.focusAutofocus()).to.equal(false);
+    upper.deactivate({ restoreFocus: false });
+    expect(upper.focusAutofocus()).to.equal(false);
+  } finally {
+    upper.deactivate({ restoreFocus: false });
+    lower.deactivate({ restoreFocus: false });
+    high.host.remove();
+    low.host.remove();
+  }
+});

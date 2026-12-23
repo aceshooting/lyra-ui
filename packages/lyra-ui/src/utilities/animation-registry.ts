@@ -70,12 +70,6 @@ function assertAnimationName(animationName: string): void {
   }
 }
 
-function currentEntry(entry: RegistryEntry | undefined): RegistryEntry | undefined {
-  let current = entry;
-  while (current && !current.active) current = current.previous;
-  return current;
-}
-
 function register(
   registry: Map<string, RegistryEntry>,
   animationName: string,
@@ -83,7 +77,7 @@ function register(
   onEmpty?: () => void,
 ): LyraAnimationCleanup {
   assertAnimationName(animationName);
-  const previous = currentEntry(registry.get(animationName));
+  const previous = registry.get(animationName);
   const entry: RegistryEntry = {
     animation: snapshotAnimation(animation),
     previous,
@@ -103,7 +97,7 @@ function register(
     if (next) {
       next.previous = prev;
     } else if (registry.get(animationName) === entry) {
-      const replacement = currentEntry(prev);
+      const replacement = prev;
       if (replacement) {
         replacement.next = undefined;
         registry.set(animationName, replacement);
@@ -346,8 +340,8 @@ export function getAnimation(
   if (!isElement(element)) throw new TypeError('getAnimation() requires an Element.');
   assertAnimationName(animationName);
 
-  const elementEntry = currentEntry(elementAnimations.get(element)?.get(animationName));
-  const defaultEntry = currentEntry(defaultAnimations.get(animationName));
+  const elementEntry = elementAnimations.get(element)?.get(animationName);
+  const defaultEntry = defaultAnimations.get(animationName);
   const entry = elementEntry ?? defaultEntry;
   const configured = entry?.animation;
   if (entry && configured === null) return disabledAnimation();

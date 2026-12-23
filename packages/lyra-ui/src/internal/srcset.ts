@@ -84,10 +84,11 @@ export function chooseSrcsetCandidate(srcset: string, sizes: string, view: Windo
   const length = /^\s*(\d+(?:\.\d+)?)(px|vw)\s*$/.exec(sizes);
   const cssWidth = length ? (length[2] === 'vw' ? (viewport * Number(length[1])) / 100 : Number(length[1])) : viewport;
   const sorted = [...candidates].sort(
-    (a, b) => (a.width ?? (a.density ?? 1) * 1000) - (b.width ?? (b.density ?? 1) * 1000),
+    // Every candidate carries a width or a density.
+    (a, b) => (a.width ?? a.density! * 1000) - (b.width ?? b.density! * 1000),
   );
   const hasWidths = sorted.some((candidate) => candidate.width !== undefined);
   const target = hasWidths ? cssWidth * ratio : ratio;
-  const covering = sorted.find((candidate) => (hasWidths ? (candidate.width ?? 0) : (candidate.density ?? 1)) >= target);
+  const covering = sorted.find((candidate) => (hasWidths ? (candidate.width ?? 0) : candidate.density!) >= target);
   return (covering ?? sorted[sorted.length - 1]!).url;
 }

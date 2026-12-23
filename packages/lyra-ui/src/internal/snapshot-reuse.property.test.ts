@@ -49,3 +49,15 @@ describe('snapshot reuse properties', () => {
     expect(reuseSnapshot(undefined, 1)).to.equal(1);
   });
 });
+
+it('treats a record that refuses reflection as changed', () => {
+  for (const handler of [{ ownKeys: () => { throw new Error('keys'); } }, { getOwnPropertyDescriptor: () => { throw new Error('descriptor'); } }]) {
+    expect(sameSnapshot({ a: 1 }, new Proxy({ a: 1 }, handler))).to.equal(false);
+  }
+});
+
+it('treats records whose reflection throws as changed', () => {
+  const opaque = () => new Proxy({ a: 1 }, { ownKeys: () => { throw new Error('keys'); } });
+  const guarded = () => new Proxy({ a: 1 }, { getOwnPropertyDescriptor: () => { throw new Error('descriptor'); } });
+  for (const make of [opaque, guarded]) expect(sameSnapshot(make(), make())).to.equal(false);
+});

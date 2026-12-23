@@ -1,6 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { nativePopoverSupported } from './native-popover.js';
 import {
+  needsTopLayerEscape,
+  hasTopLayerAncestor,
   TOP_LAYER_ATTRIBUTE, ancestorZoom, applyReferenceHidden, compensateAncestorZoom,
   promoteToTopLayer, releaseTopLayer,
 } from './top-layer-escape.js';
@@ -118,4 +120,13 @@ describe('top-layer style ownership boundaries', () => {
       expect(popup.style.getPropertyPriority('visibility')).to.equal('important');
     } finally { releaseTopLayer(popup); }
   });
+});
+
+it('ends ancestor walks for an element of a document without a document element', () => {
+  const orphan = document.implementation
+    .createDocument('http://www.w3.org/1999/xhtml', null)
+    .createElementNS('http://www.w3.org/1999/xhtml', 'div') as HTMLElement;
+  expect(needsTopLayerEscape(orphan)).to.equal(false);
+  expect(ancestorZoom(orphan)).to.equal(1);
+  expect(hasTopLayerAncestor(orphan)).to.equal(false);
 });

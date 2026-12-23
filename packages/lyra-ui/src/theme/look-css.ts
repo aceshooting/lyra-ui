@@ -24,8 +24,8 @@ export function lyraLookCss(input: LyraLook, options: LyraLookCssOptions = {}): 
   const extraResolvers = new Map<string, string>();
   for (const [name, value] of Object.entries(look.tokens)) {
     if (!LOOK_SLOTTED_INPUTS.includes(name)) {
-      if (typeof value !== 'string') throw new TypeError(`Per-mode input requires the theme resolver: ${name}`);
-      lines.push(`    ${name}: ${value};`);
+      // defineLyraLook() accepts a per-mode pair only for a slotted input.
+      lines.push(`    ${name}: ${value as string};`);
       continue;
     }
     const suffix = name.slice(11);

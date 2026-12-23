@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { defineLyraLook } from './theme.js';
+import { LOOK_SINGLE_MODE_INPUTS, LOOK_SLOTTED_INPUTS } from '../internal/portable-look-inputs.js';
 import { lyraLookCss } from './look-css.js';
 
 describe('portable look mode aliases', () => {
@@ -115,4 +116,15 @@ describe('look serialization', () => {
       '--_lr-od-color-warning-fill-normal: ;',
     ]);
   });
+});
+
+it('compiles single-mode and specialist per-mode inputs', () => {
+  const single = LOOK_SINGLE_MODE_INPUTS[0]!;
+  const css = lyraLookCss({ id: 'sample-single', tokens: {
+    [single]: { light: '1px' },
+    [LOOK_SLOTTED_INPUTS.find((name) => /^--lr-theme-(?:terminal|graph)-/.test(name))!]: { light: '#111111', dark: '#eeeeee' },
+  } } as never);
+  expect(css).to.include('--_lr-ll-');
+  const darkOnly = lyraLookCss({ id: 'sample-dark-only', tokens: { [single]: { dark: '1px' } } } as never);
+  expect(darkOnly).not.to.include(`--_lr-ll-${single.slice(11)}`);
 });

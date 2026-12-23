@@ -406,3 +406,12 @@ it('preserves external focus when trace-tree activeSpanId and json-viewer search
   expect(json.shadowRoot!.querySelector('[data-source-key="k8"]')?.getAttribute('tabindex')).to.equal('0');
   expect(deepActiveElementIn(document)?.id).to.equal('search-box');
 });
+
+it('refuses an invalid reveal key and jumps to the last row on End', async () => {
+  const el = await fixture<LyraTree>(html`<lr-tree label="Edges" .treeSource=${provider()}></lr-tree>`);
+  await ready(el);
+  expect(await el.revealSourceKey('')).to.equal(false);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="n0"]')!);
+  await sendKeys({ press: 'End' });
+  await waitUntil(() => deepActiveElementIn(document)?.getAttribute('data-source-key') === 'n9');
+});

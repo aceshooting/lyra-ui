@@ -409,7 +409,8 @@ describe('ViewerLinks cross-realm and stable-binding contracts', () => {
 
       // 3. Cross-realm adoption into an iframe with about:blank base rebinds observer on sync.
       const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);
-      await waitUntil(() => iframe.contentDocument?.body !== null, 'iframe ready');
+      // The initial about:blank document has a body too; wait for the srcdoc one.
+      await waitUntil(() => iframe.contentDocument?.querySelector('base') != null, 'iframe ready');
       const iframeDoc = iframe.contentDocument!;
       iframeDoc.body.append(iframeDoc.adoptNode(host));
       const relAnchor = iframeDoc.createElement('a');
@@ -449,5 +450,27 @@ describe('ViewerLinks cross-realm and stable-binding contracts', () => {
     } finally {
       host.remove();
     }
+  });
+});
+
+describe('ViewerLinks retired bindings', () => {
+  it('replaces a binding whose surface kind changed and ignores the retired one and an unpatchable peer', async () => {
+    const host = await fixture<HTMLElement>(html`<div><div><a href="https://example.com">x</a></div></div>`);
+    const links = host as unknown as TestHost;
+    links.links = 'event';
+    const source = {};
+    const gate = new ViewerLinks(links, () => source, () => false);
+    const element = host.firstElementChild!;
+    const retired = gate.attachSurface(element, 'output', 'Shape');
+    const current = gate.attachSurface(element, 'markdown', 'Shape');
+    expect(current === retired).to.equal(false);
+    expect(gate.attachSurface(element, 'markdown', 'Shape') === current).to.equal(true);
+    retired.dispose();
+    retired.refresh();
+    retired.sync(source, 'off', 'Shape', undefined);
+    gate.guardPresentation(Object.defineProperty({}, 'handleNavigate', { get: () => { throw new Error('opaque'); } }), () => {});
+    current.dispose();
+    current.dispose();
+    host.remove();
   });
 });

@@ -14,6 +14,7 @@ import {
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
+import { flattenedAssignedNodesOf } from './safe-dom-read.js';
 export { composedParentElement } from './active-element.js';
 export { isAriaTrue } from './aria-values.js';
 
@@ -170,7 +171,6 @@ function observeAccessibleTextNode(
     observer.observe(node, { characterData: true });
     return;
   }
-  if (node.nodeType !== 1 && node.nodeType !== 11) return;
   observer.observe(node, {
     attributes: true,
     attributeFilter: [...new Set([...CONTENT_NODE_ATTRIBUTES, ...extraAttributes])],
@@ -198,10 +198,8 @@ function visibilityKey(element: Element, state = accessibilityElementState(eleme
 function ancestorPresentationKey(element: Element): string {
   const style = (element as HTMLElement).style;
   if (!style?.length) return element.getAttribute('class') ?? '';
-  const customProperties = style
-    ? Array.from(style).filter((name) => name.startsWith('--')).sort()
-      .map((name) => `${name}:${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`)
-    : [];
+  const customProperties = Array.from(style).filter((name) => name.startsWith('--')).sort()
+    .map((name) => `${name}:${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`);
   return [element.getAttribute('class') ?? '', ...customProperties].join('|');
 }
 
@@ -342,7 +340,8 @@ export function bindAccessibleTextObserver(
   }
   if (hasElementChild) {
     for (const slot of host.querySelectorAll<HTMLSlotElement>('slot')) {
-      for (const assigned of slot.assignedNodes({ flatten: true })) {
+      // An SVG `<slot>` in the light tree has no assignment.
+      for (const assigned of flattenedAssignedNodesOf(slot) ?? []) {
         observeAccessibleTextNode(observer, assigned, extraAttributes);
         // A forwarding slot can assign content from outside the host's own subtree. Its composed
         // ancestors can change that content's visibility without mutating the assigned node.
@@ -470,7 +469,7 @@ function collectStructuralObservationTargets(
     if (visited.has(node)) continue;
     visited.add(node);
     workUnits += 1;
-    if (node.nodeType !== 1) continue;
+    // Only elements are ever queued.
     const element = node as Element;
     if (NON_CONTENT_ELEMENTS.has(element.localName)) continue;
     upgrades?.observeElement(element);

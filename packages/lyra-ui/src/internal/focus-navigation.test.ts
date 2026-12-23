@@ -1619,3 +1619,18 @@ describe('isComposedSubtreeAvailable and isComposedSubtreeExcluded', () => {
     expect(root.ownerDocument.activeElement?.id).to.equal('target');
   });
 });
+
+it('walks display-contents chains within its depth and node budgets', async () => {
+  const stage = await fixture<HTMLDivElement>(html`<div>
+    <div style="display: contents"><button style="display: contents">Deep</button></div>
+    <div><div style="display: contents" id="unslotted">Light</div></div>
+    <map name="nowhere"><area href="#x" alt="orphan" /></map>
+  </div>`);
+  const button = stage.querySelector('button')!;
+  const results = [{}, { maxDepth: 1 }, { maxNodes: 2 }].map((options) => isComposedSubtreeAvailable(button, options));
+  expect(results).to.deep.equal([true, false, false]);
+  const unslotted = stage.querySelector('#unslotted')!;
+  unslotted.parentElement!.attachShadow({ mode: 'open' });
+  expect(isComposedSubtreeAvailable(unslotted)).to.equal(false);
+  expect(isComposedFocusAvailable(stage.querySelector('area')!)).to.equal(false);
+});

@@ -465,3 +465,13 @@ describe('fast-path option capture and cache hits', () => {
     expect(deletes).to.equal(0);
   });
 });
+
+it('refuses to cache a large options bag that exposes a formatter option through a getter', () => {
+  const noise = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`x${index}`, 1]));
+  const options = Object.defineProperty({ ...noise }, 'style', { enumerable: true, get: () => 'percent' }) as Intl.NumberFormatOptions;
+  const first = getNumberFormat('en', options);
+  expect(first.format(0.5)).to.equal('50%');
+  expect(getNumberFormat('en', options) === first).to.equal(false);
+  const plain = { ...noise, style: 'percent' } as Intl.NumberFormatOptions;
+  expect(getNumberFormat('en', plain) === getNumberFormat('en', plain)).to.equal(true);
+});

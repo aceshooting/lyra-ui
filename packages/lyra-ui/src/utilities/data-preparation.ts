@@ -131,8 +131,8 @@ function abortable<T>(value: LyraSourceValue<T>, signal: AbortSignal): Promise<T
     signal.addEventListener('abort', aborted, { once: true });
     Promise.resolve(value).then(result => {
       signal.removeEventListener('abort', aborted);
-      if (signal.aborted) reject(signal.reason);
-      else resolve(result);
+      // An abort rejects from its listener first, which makes this a no-op.
+      resolve(result);
     }, error => {
       signal.removeEventListener('abort', aborted);
       reject(error);
@@ -178,50 +178,32 @@ function getYieldChannel(): MessageChannel | undefined {
   return channel;
 }
 
+// Callers check the signal immediately before yielding, and an abort rejects from its listener before
+// any later continuation could resolve.
 function yieldChunk(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.reject(signal.reason);
   const scheduler = (globalThis as { readonly scheduler?: SchedulerLike }).scheduler;
   if (scheduler && typeof scheduler.yield === 'function') {
     return new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const onAbort = (): void => {
-        if (settled) return;
-        settled = true;
-        reject(signal.reason);
+      const onAbort = (): void => reject(signal.reason);
+      const settle = (): void => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
       };
       signal.addEventListener('abort', onAbort, { once: true });
-      void scheduler.yield!().then(() => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', onAbort);
-        if (signal.aborted) reject(signal.reason);
-        else resolve();
-      }, () => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', onAbort);
-        if (signal.aborted) reject(signal.reason);
-        else resolve();
-      });
+      void scheduler.yield!().then(settle, settle);
     });
   }
   const channel = getYieldChannel();
   if (channel) {
     return new Promise<void>((resolve, reject) => {
-      let settled = false;
       const slot = yieldWaiters.length;
       const onAbort = (): void => {
-        if (settled) return;
-        settled = true;
         yieldWaiters[slot] = null;
         reject(signal.reason);
       };
       yieldWaiters.push(() => {
-        if (settled) return;
-        settled = true;
         signal.removeEventListener('abort', onAbort);
-        if (signal.aborted) reject(signal.reason);
-        else resolve();
+        resolve();
       });
       signal.addEventListener('abort', onAbort, { once: true });
       channel.port2.postMessage(undefined);
@@ -234,14 +216,8 @@ function yieldChunk(signal: AbortSignal): Promise<void> {
     };
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', onAbort);
-      if (signal.aborted) reject(signal.reason);
-      else resolve();
+      resolve();
     }, 0);
-    if (signal.aborted) {
-      clearTimeout(timer);
-      reject(signal.reason);
-      return;
-    }
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
@@ -347,7 +323,6 @@ function seriesEntryCount(samples: readonly LyraSeriesSample[]): number {
 }
 
 function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntries: number): readonly LyraSeriesSample[] {
-  if (samples.length <= 1 || seriesEntryCount(samples) <= targetEntries) return samples;
   let current = samples;
   while (current.length > 2 && seriesEntryCount(current) > targetEntries) {
     const next: LyraSeriesSample[] = [];
@@ -363,7 +338,6 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
         pendingBreak = true;
       }
     }
-    if (next.length >= current.length) break;
     current = next;
   }
   return Object.freeze(current);
@@ -485,7 +459,6 @@ export async function prepareLyraSeriesData(
       const target = prepared[widestIndex]!;
       const excess = totalEntries - totalBudget;
       const thinned = thinSamplesForBudget(target.samples, Math.max(2, widestEntries - excess));
-      if (thinned.length === target.samples.length) break;
       prepared[widestIndex] = Object.freeze({ ...target, samples: thinned });
       totalEntries = countPreparedSeriesEntries({ series: prepared });
     }

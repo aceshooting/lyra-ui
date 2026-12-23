@@ -567,3 +567,16 @@ it('falls back to a non-empty validation message when .strings overrides fieldRe
     (ctl as unknown as Element).remove();
   }
 });
+
+it('drops the attribute for a null default and keeps a required message under a blank override', async () => {
+  const ctl = (await fixture(html`
+    <lr-demo-minimal-adapter-ctl value="seed" required></lr-demo-minimal-adapter-ctl>
+  `)) as unknown as MinimalAdapterCtl;
+  const host = ctl as unknown as HTMLElement & { strings: Record<string, string>; validationMessage: string };
+  ctl.defaultValue = null;
+  expect(host.hasAttribute('value')).to.equal(false);
+  host.strings = { fieldRequired: ' ' };
+  ctl.value = null;
+  await ctl.updateComplete;
+  expect(host.validationMessage.trim()).not.to.equal('');
+});

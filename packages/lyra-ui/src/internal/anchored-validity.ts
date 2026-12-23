@@ -2,9 +2,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { LYRA_DEFAULT_valueInvalid } from './default-strings/shared.generated.js';
 import { resolveLyraString } from './localization-runtime.js';
 
-const DEFAULT_INVALID_MESSAGE = typeof LYRA_DEFAULT_valueInvalid === 'string'
-  ? LYRA_DEFAULT_valueInvalid
-  : LYRA_DEFAULT_valueInvalid.other;
+// The shared default is a plain string, not a plural table.
+const DEFAULT_INVALID_MESSAGE = LYRA_DEFAULT_valueInvalid as string;
 const DEFAULT_INVALID_STRINGS = Object.freeze({ valueInvalid: LYRA_DEFAULT_valueInvalid });
 
 /**
@@ -12,25 +11,22 @@ const DEFAULT_INVALID_STRINGS = Object.freeze({ valueInvalid: LYRA_DEFAULT_value
  * failing flag, so a blank `.strings` override or empty catalog entry can never trigger a
  * synchronous `TypeError`.
  */
-function resolveValidationMessage(host: unknown, specific?: string): string {
-  if (specific?.trim()) return specific;
-  if (host && (typeof host === 'object' || typeof host === 'function')) {
-    const localize = (host as { localize?: (key: string) => string }).localize;
-    if (typeof localize === 'function') {
-      const hostFallback = localize.call(host, 'valueInvalid');
-      if (typeof hostFallback === 'string' && hostFallback.trim()) return hostFallback;
-    }
-    if ((host as Partial<Node>).nodeType === 1) {
-      const registered = resolveLyraString(
-        host as Element,
-        'valueInvalid',
-        undefined,
-        undefined,
-        undefined,
-        DEFAULT_INVALID_STRINGS,
-      );
-      if (registered.trim()) return registered;
-    }
+function resolveValidationMessage(host: ReactiveControllerHost): string {
+  const localize = (host as { localize?: (key: string) => string }).localize;
+  if (typeof localize === 'function') {
+    const hostFallback = localize.call(host, 'valueInvalid');
+    if (typeof hostFallback === 'string' && hostFallback.trim()) return hostFallback;
+  }
+  if ((host as Partial<Node>).nodeType === 1) {
+    const registered = resolveLyraString(
+      host as unknown as Element,
+      'valueInvalid',
+      undefined,
+      undefined,
+      undefined,
+      DEFAULT_INVALID_STRINGS,
+    );
+    if (registered.trim()) return registered;
   }
   return DEFAULT_INVALID_MESSAGE;
 }

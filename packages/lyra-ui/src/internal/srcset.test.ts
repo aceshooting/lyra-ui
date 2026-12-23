@@ -33,3 +33,9 @@ describe('chooseSrcsetCandidate', () => {
     expect(chooseSrcsetCandidate('bad.jpg 400w 2x, fallback.jpg 1x', '', view1x)).to.equal('fallback.jpg');
   });
 });
+
+it('tolerates repeated spacing, a missing view and mixed descriptor kinds', () => {
+  expect(chooseSrcsetCandidate('a.png 1x   , b.png   2x', '', null)).to.equal('a.png');
+  expect(chooseSrcsetCandidate('small.png 100w, plain.png, large.png 2000w', '50vw', null)).to.equal('large.png');
+  expect(chooseSrcsetCandidate('b.png 3x, a.png', '', {} as Window)).to.equal('a.png');
+});

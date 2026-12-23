@@ -99,3 +99,14 @@ describe('textarea-auto-size', () => {
     }
   });
 });
+
+it('keeps the internal scroll position of a height-capped textarea', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><textarea style="max-block-size: 40px; min-block-size: 0" rows="2"></textarea></div>`);
+  const textarea = wrapper.querySelector('textarea')!;
+  textarea.value = 'line\n'.repeat(30);
+  textarea.style.blockSize = '40px';
+  textarea.scrollTop = 120;
+  const before = textarea.scrollTop;
+  fitTextareaToContent(textarea);
+  expect(textarea.scrollTop).to.equal(before);
+});

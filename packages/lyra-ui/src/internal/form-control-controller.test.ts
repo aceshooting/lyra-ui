@@ -245,3 +245,27 @@ it('installs disabled attribute guards on the prototype instead of per-instance 
     expect(first[method] === second[method], `shared prototype ${method}`).to.equal(true);
   }
 });
+
+it('guards only instances that own a controller and accepts coercible attribute names', () => {
+  class Shared extends HTMLElement {
+    addController(): void {}
+    removeController(): void {}
+    requestUpdate(): void {}
+  }
+  customElements.define('lr-controller-shared-prototype', Shared);
+  const guarded = new Shared();
+  const plain = new Shared();
+  const bare = Object.assign(document.createElement('lr-controller-never-defined'), { addController() {}, removeController() {}, requestUpdate() {} });
+  new FormControlController(guarded as never);
+  new FormControlController(bare as never);
+  plain.setAttribute('disabled', '');
+  plain.removeAttribute('disabled');
+  expect(plain.toggleAttribute('disabled')).to.equal(true);
+  expect(plain.toggleAttribute('disabled', false)).to.equal(false);
+  const name = { toString: () => 'DISABLED' } as unknown as string;
+  expect(guarded.toggleAttribute(name)).to.equal(true);
+  expect(guarded.hasAttribute('disabled')).to.equal(true);
+  expect(Object.hasOwn(bare, 'setAttribute')).to.equal(true);
+  bare.setAttribute('disabled', '');
+  expect(bare.hasAttribute('disabled')).to.equal(true);
+});

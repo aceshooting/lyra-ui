@@ -587,3 +587,19 @@ it('preserves raw quote ranges across a normalized long-text chunk boundary', ()
     expect(range?.endOffset).to.equal(root.textContent.length);
   } finally { root.remove(); }
 });
+
+it('does not retain a trailing comment of the settled prefix', () => {
+  const root = document.createElement('div');
+  root.innerHTML = '<p>alpha</p><!--marker--><!--tail--><p>preview</p>';
+  document.body.append(root);
+  const builder = new quoteHelpers.IncrementalTextQuoteScope(root);
+  try {
+    const preview = root.lastElementChild!;
+    expect(builder.update(preview).text).to.equal(scopeFromElement(root).text);
+    preview.textContent = 'changed';
+    expect(builder.update(preview).text).to.equal(scopeFromElement(root).text);
+  } finally {
+    builder.disconnect();
+    root.remove();
+  }
+});

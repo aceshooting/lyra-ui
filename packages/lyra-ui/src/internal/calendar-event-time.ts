@@ -16,7 +16,7 @@ export type ZoneOffset = (instant: number) => number;
 const localOffset: ZoneOffset = instant => {
   if (!isValidInstant(instant)) return 0;
   const minutes = new Date(instant).getTimezoneOffset();
-  return Number.isFinite(minutes) ? -minutes * MINUTE_MS + 0 : 0;
+  return -minutes * MINUTE_MS + 0;
 };
 
 /**

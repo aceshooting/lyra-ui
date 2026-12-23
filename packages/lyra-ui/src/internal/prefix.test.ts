@@ -253,3 +253,24 @@ it('recognizes a Lyra element registered inside another realm (iframe) using tha
     frame.remove();
   }
 });
+
+it('ignores a realm whose diagnostics slot throws, and a runtime without a registry', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'customElements')!;
+  try {
+    Object.defineProperty(frame.contentWindow!, Symbol.for('@aceshooting/lyra-ui.registration-diagnostics.v1'), {
+      get: () => { throw new Error('hostile'); },
+    });
+    expect(isRegisteredLyraElement(frame.contentDocument!.createElement('x-widget'))).to.equal(false);
+
+    const element = document.createElement('x-widget');
+    const name = uniqueName('no-registry');
+    Object.defineProperty(window, 'customElements', { configurable: true, get: () => undefined });
+    defineElementForPackageVersion(name, class extends HTMLElement {}, '8.0.0');
+    expect(isRegisteredLyraElement(element)).to.equal(false);
+  } finally {
+    Object.defineProperty(window, 'customElements', descriptor);
+    frame.remove();
+  }
+});

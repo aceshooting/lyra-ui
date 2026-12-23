@@ -59,8 +59,7 @@ export function hasExternalHostBlockSize(host: HTMLElement): boolean {
   if (inlineSize) return false;
   const clientHeight = host.clientHeight;
   if (clientHeight <= 0) return false;
-  const style = host.ownerDocument.defaultView?.getComputedStyle(host);
-  if (!style) return false;
+  const style = host.ownerDocument.defaultView!.getComputedStyle(host);
   const padY = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
   return clientHeight - padY > 1;
 }
@@ -134,8 +133,7 @@ function ownedScrollers(target: Element): OwnedScrollers {
     const overflowsY = !vertical && element.scrollHeight > element.clientHeight;
     if (overflowsX || overflowsY) {
       // The element's own window: a row inside an iframe or another realm resolves its styles there.
-      const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-      if (!style) break;
+      const style = element.ownerDocument.defaultView!.getComputedStyle(element);
       if (overflowsX && scrolls(style.overflowX)) horizontal = element;
       if (overflowsY && scrolls(style.overflowY)) vertical = element;
     }
@@ -202,8 +200,8 @@ export function revealInOwnScroller(
   const rect = target.getBoundingClientRect();
   if (horizontal && horizontal === vertical) {
     const box = horizontal.getBoundingClientRect();
-    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
-    const scaleY = horizontal.isConnected ? positiveScale(box.height, horizontal.offsetHeight) : 1;
+    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
+    const scaleY = positiveScale(box.height, horizontal.offsetHeight);
     const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
       horizontal.clientWidth, horizontal.scrollLeft, align);
     const top = axisOffset((rect.top - box.top) / scaleY - horizontal.clientTop, rect.height / scaleY,
@@ -213,14 +211,14 @@ export function revealInOwnScroller(
   }
   if (horizontal) {
     const box = horizontal.getBoundingClientRect();
-    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
+    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
     const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
       horizontal.clientWidth, horizontal.scrollLeft, align);
     if (left !== horizontal.scrollLeft) horizontal.scrollTo({ left, behavior });
   }
   if (vertical) {
     const box = vertical.getBoundingClientRect();
-    const scaleY = vertical.isConnected ? positiveScale(box.height, vertical.offsetHeight) : 1;
+    const scaleY = positiveScale(box.height, vertical.offsetHeight);
     const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
       vertical.clientHeight, vertical.scrollTop, align);
     if (top !== vertical.scrollTop) vertical.scrollTo({ top, behavior });
@@ -243,14 +241,14 @@ export function revealInKnownScrollers(
   const rect = target.getBoundingClientRect();
   if (horizontal) {
     const box = horizontal.getBoundingClientRect();
-    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
+    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
     const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
       horizontal.clientWidth, horizontal.scrollLeft, align);
     if (left !== horizontal.scrollLeft) horizontal.scrollLeft = left;
   }
   if (vertical) {
     const box = vertical.getBoundingClientRect();
-    const scaleY = vertical.isConnected ? positiveScale(box.height, vertical.offsetHeight) : 1;
+    const scaleY = positiveScale(box.height, vertical.offsetHeight);
     const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
       vertical.clientHeight, vertical.scrollTop, align);
     if (top !== vertical.scrollTop) vertical.scrollTop = top;

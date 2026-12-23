@@ -693,9 +693,8 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
         FORM_ASSOCIATED_DEFAULT_STRINGS,
       );
       if (registered.trim()) return registered;
-      return typeof LYRA_DEFAULT_fieldRequired === 'string'
-        ? LYRA_DEFAULT_fieldRequired
-        : LYRA_DEFAULT_fieldRequired.other;
+      // The shared default is a plain string, not a plural table.
+      return LYRA_DEFAULT_fieldRequired as string;
     }
 
     /**

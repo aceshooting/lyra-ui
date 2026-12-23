@@ -28,3 +28,8 @@ describe('number-input-locale astral-digit numbering systems', () => {
     expect(parseLocaleNumber(badGroup, 'ff-Adlm')).to.equal(null);
   });
 });
+
+it('reads the two group sizes of Indian grouping', () => {
+  const symbols = localeNumberSymbols('en-IN');
+  expect([symbols.primaryGroup, symbols.secondaryGroup]).to.deep.equal([3, 2]);
+});

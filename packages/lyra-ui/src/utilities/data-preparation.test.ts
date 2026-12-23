@@ -527,3 +527,62 @@ describe('staged data preparation', () => {
     }
   });
 });
+
+describe('preparation yielding and late aborts', () => {
+  // Each read outlasts the scan's time slice, so the scan yields between batches.
+  const slow = (onRead: (start: number) => void = () => {}) => indexed(3, (i) => {
+    onRead(i);
+    const until = performance.now() + 12;
+    while (performance.now() < until) { /* busy */ }
+    return { x: i, y: i };
+  }).input;
+  const afterTicks = (ticks: number, run: () => void): void => {
+    if (ticks) queueMicrotask(() => afterTicks(ticks - 1, run));
+    else run();
+  };
+
+  async function withGlobals(values: Record<string, unknown>, run: () => Promise<void>): Promise<void> {
+    const saved = Object.keys(values).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    try {
+      for (const [key, value] of Object.entries(values)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+      await run();
+    } finally {
+      for (const [key, descriptor] of saved) {
+        // Not every engine has every global; remove the ones this call introduced.
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  }
+
+  async function yields(): Promise<void> {
+    const done = await prepareLyraSeriesData(series(slow()), { batchSize: 1 });
+    expect(done.series[0]!.samples.length).to.equal(3);
+    const controller = new AbortController();
+    await rejects(prepareLyraSeriesData(series(slow(() => afterTicks(12, () => controller.abort(new Error('stopped'))))), { batchSize: 1, signal: controller.signal }), /stopped/);
+  }
+
+  it('yields through the scheduler, a message channel or a timer, and aborts while waiting', async () => {
+    let fail = false;
+    await withGlobals({ scheduler: { yield: () => { fail = !fail; return fail ? Promise.reject(new Error('no')) : new Promise<void>((done) => setTimeout(done, 5)); } } }, yields);
+    await withGlobals({ scheduler: undefined }, yields);
+    await withGlobals({ scheduler: undefined, MessageChannel: undefined }, yields);
+  });
+
+  it('rejects a reader that aborts before returning a pending or malformed range', async () => {
+    const controller = new AbortController();
+    const input: LyraIndexedInput<LyraSeriesObservation> = {
+      revision: 'r', count: 1,
+      read: () => { controller.abort(new Error('during read')); return new Promise(() => {}); },
+    };
+    await rejects(prepareLyraSeriesData(series(input), { signal: controller.signal }), /during read/);
+    await rejects(prepareLyraSeriesData(series({ revision: 'r', count: 1, read: async () => [] })), /range response/);
+  });
+
+  it('carries a gap onto the next retained sample when thinning to a total budget', async () => {
+    const source = indexed(12, (i) => ({ x: i, y: i % 4 === 1 ? Number.NaN : i }));
+    const result = await prepareLyraSeriesData(series(source.input), { maxTotalEntries: 6 });
+    expect(countPreparedSeriesEntries(result)).to.be.at.most(6);
+    expect(result.series[0]!.samples.filter((sample) => sample.breakBefore).length).to.be.greaterThan(0);
+  });
+});

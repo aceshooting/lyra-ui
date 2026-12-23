@@ -263,4 +263,45 @@ describe('text-quote opt-in bounded fuzzy matching', () => {
       root.remove();
     }
   });
+
+  const fuzzy = (text: string, anchor: Parameters<typeof resolveTextQuote>[1], budget?: number): string | null => {
+    const root = makeRoot('');
+    root.textContent = text;
+    try {
+      const scope = scopeFromElement(root);
+      const index = createTextQuoteIndex(scope, 'en');
+      const match = index.resolve(anchor, budget === undefined ? undefined : index.createWorkBudget(budget), { fuzzy: true, maxDistance: anchor.maxDistance });
+      return match ? scope.text.slice(match.start, match.end) : null;
+    } finally {
+      root.remove();
+    }
+  };
+
+  it('widens a match to whole surrogate pairs and keeps outer spaces that trimming would cost', () => {
+    expect(fuzzy('say \u{1F600}hellp world now', { quote: '\uDE00hello world', maxDistance: 2 })).to.equal('\u{1F600}hellp world');
+    expect(fuzzy('say hellp world\u{1F600} now', { quote: 'hello world\uD83D', maxDistance: 2 })).to.equal('hellp world\u{1F600}');
+    expect(fuzzy(' bc', { quote: 'a bc', maxDistance: 1 })).to.equal(' bc');
+    expect(fuzzy(' xcd', { quote: 'a bcd', maxDistance: 2 })).to.equal(' xcd');
+    expect(TEXT_QUOTE_FUZZY_LIMITS.defaultMaxDistanceRatio).to.equal(0.2);
+    expect(resolveTextQuote(scopeFromElement(Object.assign(document.createElement('div'), { textContent: 'hellp world' })), { quote: 'hello world', fuzzy: true })).not.to.equal(null);
+    expect(fuzzy('', { quote: 'anything' })).to.equal(null);
+  });
+
+  it('fails closed when a work budget or the cell ceiling runs out part way', () => {
+    const short = 'the quick brown fox';
+    const anchor = { quote: 'quick brawn', prefix: 'the ', maxDistance: 2 };
+    expect(fuzzy(short, anchor)).to.equal('quick brown');
+    expect(fuzzy(short, anchor, short.length * 3)).to.equal(null);
+    expect(fuzzy(short, anchor, short.length * 4 + 1)).to.equal(null);
+
+    const large = `${'filler text. '.repeat(6_000)}alpha marker here. ${'filler text. '.repeat(100)}alpha markex here.`;
+    const seeded = { quote: 'alpha markor here', maxDistance: 2 };
+    expect(fuzzy(large, seeded)).to.equal('alpha marker here');
+    for (let spare = 0; spare < 4; spare++) expect(fuzzy(large, seeded, large.length * 3 + spare * large.length / 2)).to.be.oneOf([null, 'alpha marker here']);
+    const anchored = { quote: 'alpha markor here', prefix: 'text. ', maxDistance: 2 };
+    expect(fuzzy(large, anchored, large.length * 3 + 10)).to.equal(null);
+
+    const piece = Array.from({ length: 256 }, (_, i) => String.fromCharCode(97 + ((i * 7 + Math.floor(i / 26) * 3) % 26))).join('');
+    expect(fuzzy(`${piece.slice(1)} ${'.'.repeat(1_200)} `.repeat(60), { quote: `Z${piece.slice(1, 255)}Z`, maxDistance: 16 })).to.equal(null);
+  });
 });

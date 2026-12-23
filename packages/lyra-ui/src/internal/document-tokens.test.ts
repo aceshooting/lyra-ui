@@ -1057,10 +1057,11 @@ describe('document token layer: preference arms on every host', () => {
     const override = document.createElement('style');
     override.textContent = ':root { --lr-transition-fast: 400ms ease; --lr-duration-fast: 400ms; }';
     document.head.append(override);
-    const probe = (await fixture(html`<lr-layer-probe></lr-layer-probe>`)) as LayerProbe;
     try {
       await setReducedMotion('reduce');
       await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduced motion never matched');
+      // Mounted after the switch: WebKit sometimes leaves an already mounted shadow tree unrestyled.
+      const probe = (await fixture(html`<lr-layer-probe></lr-layer-probe>`)) as LayerProbe;
       expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
       expect(read(probe, '--lr-transition-fast').replace(/\s+/g, ' ')).to.equal('0.001ms linear');
       expect(read(probe, '--lr-transition-interactive')).to.contain('0.001ms');

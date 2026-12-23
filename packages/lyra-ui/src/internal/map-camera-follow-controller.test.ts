@@ -236,3 +236,19 @@ describe('map camera follow ground runner', () => {
     expect(Object.isFrozen(runner.snapshot)).to.equal(true);
   });
 });
+
+describe('map camera follow start fencing', () => {
+  it('disposes a runner whose owner is stale before or during startup, and fails one without frames', () => {
+    for (const arrange of [
+      (h: ReturnType<typeof harness>) => { h.state.current = false; },
+      (h: ReturnType<typeof harness>) => { h.dependencies.reducedMotion = () => { h.state.current = false; return false; }; },
+    ]) {
+      const h = harness();
+      const plan = prepareMapCameraFollow({ objectId: 'target', mode: 'ground' }, h.dependencies);
+      arrange(h);
+      startMapCameraFollow(plan, h.owner).dispose();
+      expect(h.state.subscriptions).to.equal(0);
+      expect(h.writes.length).to.equal(0);
+    }
+  });
+});

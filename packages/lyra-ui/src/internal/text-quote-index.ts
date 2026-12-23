@@ -77,7 +77,6 @@ function isLowSurrogate(code: number): boolean {
 
 function resolveMaxFuzzyDistance(quoteLength: number, raw: unknown): number {
   const hardMax = Math.min(TEXT_QUOTE_FUZZY_LIMITS.maxEditDistance, quoteLength - 1);
-  if (hardMax <= 0) return 0;
   if (raw === undefined || raw === null) {
     return Math.min(
       hardMax,
@@ -94,8 +93,6 @@ function boundedEditDistance(pattern: string, candidate: string, maxDist: number
   const m = pattern.length;
   const n = candidate.length;
   if (Math.abs(m - n) > maxDist) return maxDist + 1;
-  if (m === 0) return n;
-  if (n === 0) return m;
   let prev = new Int32Array(m + 1);
   let curr = new Int32Array(m + 1);
   for (let i = 0; i <= m; i++) prev[i] = i;
@@ -484,7 +481,6 @@ export class TextQuoteIndex {
       this.occurrenceCache.set(key, cached);
       return cached;
     }
-    if (searchableNeedle.length === 0) return emptyMatches(!this.scope.truncated, true);
     if (searchableNeedle.length > haystack.length) {
       const result = emptyMatches(!this.scope.truncated, true);
       this.cache(key, result);
@@ -613,8 +609,8 @@ export class TextQuoteIndex {
     rawMaxDistance: unknown,
     budget: TextQuoteWorkBudget,
   ): TextQuoteMatch | null {
-    const foldedScope = this.foldedFor(budget);
-    if (!foldedScope) return null;
+    // The completed case-insensitive scan that leads here already folded the scope.
+    const foldedScope = this.foldedFor(budget)!;
     const haystack = foldedScope.text;
     if (haystack.length === 0) return null;
 
@@ -646,7 +642,6 @@ export class TextQuoteIndex {
     };
 
     const scanWindow = (windowStart: number, windowEnd: number): void => {
-      if (state.budgetExhausted || windowEnd <= windowStart) return;
       const n = windowEnd - windowStart;
       const cells = m * n;
       if (cells > state.remainingWorkCells || !this.consumeWork(budget, n)) {
@@ -836,7 +831,6 @@ export class TextQuoteIndex {
         const pieceOffset = Math.floor((p * m) / pieceCount);
         const pieceEnd = p === pieceCount - 1 ? m : Math.floor(((p + 1) * m) / pieceCount);
         const piece = pattern.slice(pieceOffset, pieceEnd);
-        if (piece.length < 3) continue;
         let from = 0;
         let hits = 0;
         while (hits < perPieceCap && windows.length < cap && from < haystack.length) {

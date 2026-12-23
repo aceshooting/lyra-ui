@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { hasIconOnlyDefaultContent, IconOnlyLabelObserver } from './icon-only-content.js';
 import { tag } from './prefix.js';
 
@@ -160,4 +160,44 @@ describe('IconOnlyLabelObserver shared pool and plain-text fast path', () => {
       window.ResizeObserver = Original;
     }
   });
+});
+
+it('ignores stale resize deliveries, missing labels and replaced empty slots', async () => {
+  const stage = await fixture<HTMLDivElement>(html`<div><div></div><div><span></span><span></span></div></div>`);
+  const [host, labels] = [...stage.children] as HTMLElement[];
+  const [first, second] = [...labels!.children];
+  const Original = window.ResizeObserver;
+  let deliver: ((target: Element) => void) | undefined;
+  window.ResizeObserver = class extends Original {
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      deliver = (target) => callback([{ target } as ResizeObserverEntry], this);
+    }
+    override observe(): void {}
+  };
+  let label: Element | null = null;
+  const changes: boolean[] = [];
+  const observer = new IconOnlyLabelObserver(host!, () => label, () => false, next => changes.push(next));
+  try {
+    expect(hasIconOnlyDefaultContent({} as Element)).to.equal(false);
+    observer.arm();
+    label = first!;
+    observer.arm();
+    label = second!;
+    observer.arm();
+    second!.dispatchEvent(new Event('slotchange'));
+    expect(deliver === undefined, 'an empty host registers no resize observation').to.equal(true);
+    host!.append(document.createElement('i'));
+    second!.dispatchEvent(new Event('slotchange'));
+    deliver!(first!);
+    deliver!(second!);
+    host!.remove();
+    await nextFrame();
+    deliver!(second!);
+    await nextFrame();
+    expect(changes).to.deep.equal([]);
+  } finally {
+    observer.disarm();
+    window.ResizeObserver = Original;
+  }
 });

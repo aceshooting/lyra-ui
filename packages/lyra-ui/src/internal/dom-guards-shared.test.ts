@@ -45,3 +45,26 @@ describe('shared DOM and object guards', () => {
     expect(isObjectLike('s')).to.equal(false);
   });
 });
+
+it('brands elements and shadow roots without the Node, Element or ShadowRoot globals', () => {
+  const ownerless = document.implementation.createHTMLDocument('ownerless');
+  const element = ownerless.createElement('div');
+  const root = element.attachShadow({ mode: 'open' });
+  const without = (names: readonly string[], run: () => void): void => {
+    const saved = names.map((name) => [name, Object.getOwnPropertyDescriptor(window, name)!] as const);
+    try {
+      for (const name of names) Object.defineProperty(window, name, { configurable: true, writable: true, value: undefined });
+      run();
+    } finally {
+      for (const [name, descriptor] of saved) Object.defineProperty(window, name, descriptor);
+    }
+  };
+  const seen: boolean[] = [];
+  without(['Node', 'ShadowRoot'], () => {
+    seen.push(isElementNode(element), isElementNode(document.body), isShadowRoot(root), nodeContainsSlot(element));
+  });
+  without(['Element'], () => {
+    seen.push(isElementNode(element), nodeContainsSlot(element));
+  });
+  expect(seen).to.deep.equal([true, true, false, false, false, false]);
+});

@@ -272,7 +272,7 @@ function divideExact(
   const remainder = scaledNumerator % denominator;
   const rounded = remainder * 2n >= denominator ? quotient + 1n : quotient;
   const digits = rounded.toString().padStart(decimals + 1, '0');
-  const integerPart = digits.slice(0, digits.length - decimals) || '0';
+  const integerPart = digits.slice(0, digits.length - decimals);
   const fractionPart = decimals > 0 ? digits.slice(digits.length - decimals) : '';
   // A negative source that rounds to zero still formats as "-0" -- matching what
   // `Intl.NumberFormat` itself does for a negative `number`/`bigint` input (`format(-0.04)` with
