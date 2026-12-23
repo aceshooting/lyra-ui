@@ -12,6 +12,7 @@ import type { LyraDocumentViewer } from "../../lr-document-viewer.js";
 import type { DialogCloseReason } from "../../overlays/dialog/dialog.class.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { IMAGE_DATA_URI } from '../../../../test/document-preview-fixtures.js';
 
 afterEach(() => {
   clearDocumentRenderers();
@@ -1040,7 +1041,7 @@ describe("anchor/highlights/alt widening", () => {
         open
         name="chart.png"
         mime-type="image/png"
-        src="data:image/png;base64,iVBORw0KGgo="
+        src=${IMAGE_DATA_URI}
         alt="Quarterly chart"
         .highlights=${[highlight]}
       ></lr-document-viewer>
@@ -1068,7 +1069,7 @@ describe("anchor/highlights/alt widening", () => {
         open
         name="chart.png"
         mime-type="image/png"
-        src="data:image/png;base64,iVBORw0KGgo="
+        src=${IMAGE_DATA_URI}
         .highlights=${[highlight]}
       ></lr-document-viewer>
     `)) as LyraDocumentViewer;
@@ -1083,7 +1084,7 @@ describe("anchor/highlights/alt widening", () => {
       const registry = new Map([['image/png', { load: async () => { throw error; } }]]);
       const highlights = [{ id: 'match', anchor: { kind: 'region', rect: { x: 0, y: 0, width: 30, height: 40 } } }];
       const el = await fixture<LyraDocumentViewer>(html`
-        <lr-document-viewer mime-type="image/png" src="data:image/png;base64,iVBORw0KGgo="
+        <lr-document-viewer mime-type="image/png" src=${IMAGE_DATA_URI}
           .registry=${registry} .anchor=${target} .highlights=${highlights}></lr-document-viewer>
       `);
       const results: boolean[] = [];
@@ -1715,10 +1716,9 @@ it('repeats fallback highlight jumps through scrollToAnchor and reports missing 
   };
   const el = await fixture<LyraDocumentViewer>(html`
     <lr-document-viewer open name="chart.png" mime-type="image/png"
-      src="data:image/png;base64,iVBORw0KGgo=" .highlights=${[highlight]}></lr-document-viewer>
+      src=${IMAGE_DATA_URI} .highlights=${[highlight]}></lr-document-viewer>
   `);
-  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('lr-document-preview')?.shadowRoot?.querySelector('[part~="region-highlight"]')),
-    'the on-demand preview shows the highlight', { timeout: 5_000 });
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('lr-document-preview')?.shadowRoot?.querySelector('[part~="region-highlight"]')), 'the on-demand preview shows the highlight');
   const results: boolean[] = [];
   el.addEventListener('lr-anchor-result', event => { results.push(event.detail.found); });
   expect(await el.scrollToAnchor('region-target')).to.equal(true);
@@ -1730,7 +1730,7 @@ it('repeats fallback highlight jumps through scrollToAnchor and reports missing 
 it('drops a declarative fallback jump after a new anchor owns the same preview', async () => {
   const el = await fixture<LyraDocumentViewer>(html`
     <lr-document-viewer open name="chart.png" mime-type="image/png"
-      src="data:image/png;base64,iVBORw0KGgo="></lr-document-viewer>
+      src=${IMAGE_DATA_URI}></lr-document-viewer>
   `);
   const preview = el.shadowRoot!.querySelector('lr-document-preview')!;
   const calls: unknown[] = [];
@@ -1757,7 +1757,7 @@ it('drops a declarative fallback jump after a new anchor owns the same preview',
 it('drops an imperative fallback result that resolves after close', async () => {
   const el = await fixture<LyraDocumentViewer>(html`
     <lr-document-viewer open name="chart.png" mime-type="image/png"
-      src="data:image/png;base64,iVBORw0KGgo="></lr-document-viewer>
+      src=${IMAGE_DATA_URI}></lr-document-viewer>
   `);
   const preview = el.shadowRoot!.querySelector('lr-document-preview')!;
   let started!: () => void;
