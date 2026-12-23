@@ -486,7 +486,7 @@ test('combobox retains its reviewed initial-route ceiling', () => {
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 48_599, 48_640],
   ['dist/components/lr-select.js', 105_031, 105_088],
-  ['dist/components/lr-input.js', 64_511, 64_512],
+  ['dist/components/lr-input.js', 64_519, 64_576],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);

@@ -23,8 +23,6 @@ export interface D3SimulationLinkDatum<Node extends D3SimulationNodeDatum> {
 
 export interface D3ForceManyBody<Node extends D3SimulationNodeDatum> {
   strength(value: number | ((node: Node) => number)): this;
-  theta?(value: number): this;
-  distanceMax?(value: number): this;
 }
 
 export interface D3ForceLink<
@@ -54,10 +52,8 @@ export interface D3Simulation<
       | D3ForceCollide<Node>
       | D3ForceCenter,
   ): this;
-  on(type: 'tick', listener: (() => void) | null): this;
+  on(type: 'tick', listener: () => void): this;
   alphaTarget(value: number): this;
-  alphaDecay?(value: number): this;
-  velocityDecay?(value: number): this;
   restart(): this;
   stop(): this;
   alpha(): number;
@@ -77,7 +73,6 @@ export interface D3ZoomTransform {
 
 export interface D3Selection<ElementType extends Element, Datum> {
   call(behavior: unknown): this;
-  on?(type: string, listener: null): this;
   node?(): ElementType | null;
   datum?(): Datum;
 }

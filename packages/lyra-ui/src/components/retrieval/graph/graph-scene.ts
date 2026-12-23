@@ -535,7 +535,7 @@ export class GraphScene {
   releaseDetachedState(): void {
     this.forceTickFrame.cancel();
     if (this.simulation) {
-      this.simulation.on('tick', null);
+      (this.simulation as { on(type: 'tick', listener: (() => void) | null): unknown }).on('tick', null);
       this.simulation.stop();
       this.simulation = undefined;
     }
@@ -658,8 +658,12 @@ export class GraphScene {
       .strength(this.safeChargeStrength);
     if (isLargeForce) {
       const veryLarge = nodes.length >= 5000;
-      this.chargeForce.theta?.(veryLarge ? 1.4 : 0.9);
-      this.chargeForce.distanceMax?.(
+      const chargeTuning = this.chargeForce as {
+        theta?(value: number): unknown;
+        distanceMax?(value: number): unknown;
+      };
+      chargeTuning.theta?.(veryLarge ? 1.4 : 0.9);
+      chargeTuning.distanceMax?.(
         veryLarge ? Math.max(linkDistance * 2.5, 220) : Math.max(linkDistance * 4, 360)
       );
     }
@@ -677,8 +681,12 @@ export class GraphScene {
           .radius((n: SimNode) => this.nodeRadius(n) + 10)
       );
     } else {
-      simulation.alphaDecay?.(nodes.length >= 5000 ? 0.14 : 0.08);
-      simulation.velocityDecay?.(0.45);
+      const simTuning = simulation as {
+        alphaDecay?(value: number): unknown;
+        velocityDecay?(value: number): unknown;
+      };
+      simTuning.alphaDecay?.(nodes.length >= 5000 ? 0.14 : 0.08);
+      simTuning.velocityDecay?.(0.45);
     }
     if (!isLargeForce) simulation.on('tick', this.options.onTick);
     this.simulation = simulation;

@@ -74,7 +74,7 @@
     "@aceshooting/lyra-ide": {
       "maximum": {
         "packedBytes": 2140160,
-        "unpackedBytes": 11437120,
+        "unpackedBytes": 11437312,
         "fileCount": 10
       },
       "$comment": "The editor data archive for 352 components measured 2,073,452 packed and 11,437,074 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary."

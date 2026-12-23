@@ -1205,15 +1205,19 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
 
   override render(): TemplateResult {
-    const hasLabel = this.label.length > 0 || this.slotPresence.has('label');
+    const labelText = typeof this.label === 'string' ? this.label : '';
+    const placeholderText = typeof this.placeholder === 'string' ? this.placeholder : '';
+    const hintText = typeof this.hint === 'string' ? this.hint : '';
+    const errorText = typeof this.errorText === 'string' ? this.errorText : '';
+    const hasLabel = labelText.length > 0 || this.slotPresence.has('label');
     const hasStart = this.slotPresence.has('start');
     const hasEnd = this.slotPresence.has('end');
     const hasCustomErrorSlot = this.slotPresence.has('error-text') || this.slotPresence.has('error');
     const supporting = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.idPrefix,
-      hint: this.hint,
-      errorText: this.errorText,
+      hint: hintText,
+      errorText,
       helpTextSlot: false,
     });
     const hasError = supporting.hasError || hasCustomErrorSlot;
@@ -1231,11 +1235,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         ? explicitAriaLabel
         : hasLabel
         ? undefined
-        : this.placeholder || this.localize('select');
+        : placeholderText || this.localize('select');
     const triggerAriaLabelledBy =
       explicitAriaLabel === null && hasLabel ? labelId : undefined;
     const treeAriaLabel =
-      explicitAriaLabel || this.label || this.componentText('treeSelectTreeLabel');
+      explicitAriaLabel || labelText || this.componentText('treeSelectTreeLabel');
 
     const hasSelection = this._values.length > 0;
     const entries = this.selectedTagEntries();
@@ -1247,7 +1251,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         : '';
     const displayText = hasSelection
       ? this.labelForValue(this._values[0]!)
-      : this.placeholder || this.localize('select');
+      : placeholderText || this.localize('select');
 
     const maxTags = finiteCount(this.maxTagCount, 3);
     const visibleTags = maxTags > 0 ? entries.slice(0, maxTags) : entries;
@@ -1285,7 +1289,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         part="label form-control-label"
         for=${this.triggerId}
         ?hidden=${!hasLabel}
-      >${this.label}<slot name="label"></slot></label>
+      >${labelText}<slot name="label"></slot></label>
       <div class="control" ?data-clearable=${showClear}>
         ${renderTreeSelectTrigger({
           triggerId: this.triggerId,

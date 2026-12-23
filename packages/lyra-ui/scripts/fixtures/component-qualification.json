@@ -38477,7 +38477,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1044,
+              "line": 1048,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

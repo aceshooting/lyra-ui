@@ -125,7 +125,7 @@ describe('lazy glass scroll measurements', () => {
     }
   });
 
-  it('defers hostUpdated() measurements to a coalesced animation frame instead of forcing synchronous layout in microtasks', async () => {
+  it('coalesces repeated hostUpdated() measurements into a single microtask flush', async () => {
     const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
     await nextFrame();
     const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
@@ -142,30 +142,11 @@ describe('lazy glass scroll measurements', () => {
       host.material.hostUpdated();
       host.material.hostUpdated();
       host.material.hostUpdated();
+      expect(layoutReads, 'synchronous hostUpdated() does not read layout inline').to.equal(0);
       await Promise.resolve();
-      expect(layoutReads, 'microtask flush must not force synchronous layout reads').to.equal(0);
-      await nextFrame();
-      expect(layoutReads, 'coalesced animation frame measures once').to.equal(1);
+      expect(layoutReads, 'coalesced microtask measures once').to.equal(1);
     } finally {
       delete (surface as { clientWidth?: unknown }).clientWidth;
-    }
-  });
-
-  it('falls back to a coalesced microtask when requestAnimationFrame is unavailable', async () => {
-    const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
-    await nextFrame();
-    const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
-    const layer = surface.querySelector<HTMLElement>('.glass-scroll-layer')!;
-    const originalRaf = window.requestAnimationFrame;
-    try {
-      (window as unknown as { requestAnimationFrame?: typeof window.requestAnimationFrame }).requestAnimationFrame = undefined;
-      surface.style.width = '180px';
-      host.material.hostUpdated();
-      host.material.hostUpdated();
-      await Promise.resolve();
-      expect(layer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('180px');
-    } finally {
-      window.requestAnimationFrame = originalRaf;
     }
   });
 });

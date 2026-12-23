@@ -5,6 +5,11 @@ import { LyraAgentWorkspace } from './agent-workspace.class.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import { defineElement } from '../../../internal/prefix.js';
 import '../../lr-chat-viewport.js';
+export type {} from '../../lr-chat-message.js';
+export type {} from '../../lr-markdown.js';
+export type {} from '../../lr-message-parts.js';
+export type {} from '../../lr-chat-composer.js';
+export type {} from '../../lr-empty.js';
 
 defineLazyChildren('agent-workspace-shell', {
   'chat-message': () => import('../../lr-chat-message.js'),

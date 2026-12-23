@@ -11192,7 +11192,9 @@ The per-`size` `min-block-size` floors are `--lr-button-size-2xs`, `--lr-button-
 These are minimum-height floors; content and nested actions can make a composed control taller.
 Each token is read only by its own tier
 (`--lr-button-size-s` also serves `size="small"`, and so on for the other two aliases), and all are
-ignored by `appearance="link"`.
+ignored by `appearance="link"`. Under `@media (hover: none), (pointer: coarse)`, every tier floors
+at `2.75rem` (44px) via `--lr-form-control-height` (`appearance="link"` excepted); setting the
+tier's `--lr-button-size-*` token overrides that floor directly.
 Retheming `--lr-theme-form-control-height-*` moves every control on the ladder together.
 Circle and automatically detected icon-only buttons add the shared `--lr-icon-button-size` floor
 on both axes, so the compact `2xs`/`xs` tiers cannot collapse those standalone targets below it.
@@ -31005,7 +31007,8 @@ resolves.
   area when the per-axis properties below are unset; raise it for a touch target, a smaller value
   never goes below the 24px floor. Default: `var(--lr-size-24px)`.
 - `--lr-segmented-segment-min-block-size` — Minimum block size of each segment's hit area, falling
-  back to `--lr-segmented-segment-min-size` and floored at 24px. Default:
+  back to `--lr-segmented-segment-min-size` and floored at 24px (and at `2.75rem` / 44px by default
+  under `@media (hover: none), (pointer: coarse)`, while still honoring explicit overrides). Default:
   `var(--lr-segmented-segment-min-size, var(--lr-size-24px))`.
 - `--lr-segmented-segment-min-inline-size` — Minimum inline size of each segment's hit area, falling
   back to `--lr-segmented-segment-min-size` and floored at 24px. Default:
@@ -33829,7 +33832,10 @@ while open; changes made while closed remain quiet, and the notice appears on th
   autocorrection, capitalization and autocomplete off.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
-  `commands` when ranked results arrive. An empty array shows the empty state.
+  `commands` when ranked results arrive. When `commands` is replaced after a query change
+  (synchronously or asynchronously), the first enabled row becomes active so Enter selects the top
+  match unless the user explicitly moved the highlight first, in which case `commandId`
+  preservation still holds. An empty array shows the empty state.
 - `commands: readonly LyraCommand[] = []` (attribute: false) — `{ commandId, label, description?, group?,
 href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The sequence is copied,
   bounded, and frozen while each command object's identity is retained for `onSelect`; create and
@@ -76871,8 +76877,6 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3ForceManyBody<Node extends D3SimulationNodeDatum> {
     strength(value: number | ((node: Node) => number)): this;
-    theta?(value: number): this;
-    distanceMax?(value: number): this;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Modules {
@@ -76890,17 +76894,14 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Selection<ElementType extends Element, Datum> {
     call(behavior: unknown): this;
-    on?(type: string, listener: null): this;
     node?(): ElementType | null;
     datum?(): Datum;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Simulation<Node extends D3SimulationNodeDatum, Link extends D3SimulationLinkDatum<Node>> {
     force(name: string, force: D3ForceLink<Node, Link> | D3ForceManyBody<Node> | D3ForceCollide<Node> | D3ForceCenter): this;
-    on(type: 'tick', listener: (() => void) | null): this;
+    on(type: 'tick', listener: () => void): this;
     alphaTarget(value: number): this;
-    alphaDecay?(value: number): this;
-    velocityDecay?(value: number): this;
     restart(): this;
     stop(): this;
     alpha(): number;

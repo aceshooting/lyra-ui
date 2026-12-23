@@ -4,6 +4,7 @@ import '../../lr-button.js';
 import type { LyraButton } from './button.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { sendKeys } from '@web/test-runner-commands';
 
 describe("lr-button", () => {
@@ -893,5 +894,54 @@ describe("lr-button", () => {
     )) as LyraButton;
     expect(el.size).to.equal("2xs");
     expect(el.getAttribute("size")).to.equal("2xs");
+  });
+
+  it('floors button tiers at 44px on coarse pointers except appearance="link", while keeping per-tier overrides live', async () => {
+    const tiers = ['2xs', 'xs', 's', 'small', 'm', 'medium', 'l', 'large', 'xl'] as const;
+    for (const size of tiers) {
+      const el = await fixture<LyraButton>(html`<lr-button size=${size}>Go</lr-button>`);
+      const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+      const restore = forceCoarsePointer(el);
+      try {
+        const expected = size === 'xl' ? 56 : 44;
+        expect(getComputedStyle(base).minBlockSize, `coarse size=${size}`).to.equal(`${expected}px`);
+        expect(base.getBoundingClientRect().height, `coarse height size=${size}`).to.be.at.least(expected);
+      } finally {
+        restore();
+      }
+    }
+
+    // Unset default (m) and plain appearance also take the 44px touch floor; link appearance stays unfloored.
+    const defaultBtn = await fixture<LyraButton>(html`<lr-button>Go</lr-button>`);
+    const plainBtn = await fixture<LyraButton>(html`<lr-button appearance="plain" size="s">Go</lr-button>`);
+    const linkBtn = await fixture<LyraButton>(html`<lr-button appearance="link" size="s">Retry</lr-button>`);
+    const restoreAppearances = forceCoarsePointer(defaultBtn);
+    try {
+      expect(getComputedStyle(defaultBtn.shadowRoot!.querySelector('[part~="base"]')!).minBlockSize).to.equal('44px');
+      expect(getComputedStyle(plainBtn.shadowRoot!.querySelector('[part~="base"]')!).minBlockSize).to.equal('44px');
+      expect(getComputedStyle(linkBtn.shadowRoot!.querySelector('[part~="base"]')!).minBlockSize).to.equal('0px');
+    } finally {
+      restoreAppearances();
+    }
+
+    // Consumer per-tier --lr-button-size-* properties override the coarse-pointer floor cleanly.
+    for (const [size, prop] of [
+      ['xs', '--lr-button-size-xs'],
+      ['s', '--lr-button-size-s'],
+      ['m', '--lr-button-size-m'],
+      ['l', '--lr-button-size-l'],
+    ] as const) {
+      const el = await fixture<LyraButton>(html`<lr-button size=${size}>Go</lr-button>`);
+      const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+      const restore = forceCoarsePointer(el);
+      try {
+        el.style.setProperty(prop, '34px');
+        expect(getComputedStyle(base).minBlockSize, `${size} smaller override`).to.equal('34px');
+        el.style.setProperty(prop, '52px');
+        expect(getComputedStyle(base).minBlockSize, `${size} larger override`).to.equal('52px');
+      } finally {
+        restore();
+      }
+    }
   });
 });

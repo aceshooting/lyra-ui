@@ -244,7 +244,8 @@ resolves.
   area when the per-axis properties below are unset; raise it for a touch target, a smaller value
   never goes below the 24px floor. Default: `var(--lr-size-24px)`.
 - `--lr-segmented-segment-min-block-size` — Minimum block size of each segment's hit area, falling
-  back to `--lr-segmented-segment-min-size` and floored at 24px. Default:
+  back to `--lr-segmented-segment-min-size` and floored at 24px (and at `2.75rem` / 44px by default
+  under `@media (hover: none), (pointer: coarse)`, while still honoring explicit overrides). Default:
   `var(--lr-segmented-segment-min-size, var(--lr-size-24px))`.
 - `--lr-segmented-segment-min-inline-size` — Minimum inline size of each segment's hit area, falling
   back to `--lr-segmented-segment-min-size` and floored at 24px. Default:

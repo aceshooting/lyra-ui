@@ -8,6 +8,9 @@
 export type { AgentStatusPresentation } from './agent-tools/agent-status-presentation.js';
 export type { ToolTimelineActivateDetail, ToolTimelineApprovalDetail, ToolTimelineEntry, ToolTimelineRenderErrorDetail } from './agent-tools/tool-timeline/tool-timeline.class.js';
 export * from './agent-tools/evaluation-run/evaluation-run.class.js';
+export type {} from './lr-empty.js';
+export type {} from './lr-details.js';
+export type {} from './lr-badge.js';
 import './lr-live-region.js';
 import './lr-progress-bar.js';
 import { LyraEvalRun } from './agent-tools/evaluation-run/evaluation-run.class.js';

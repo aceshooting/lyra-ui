@@ -460,7 +460,10 @@ export class GraphViewport {
   /** Detaches d3-zoom listeners cleanly on disconnect so the element and simulation are GC-able. */
   detachZoom(): void {
     if (this.zoomedEl && this.d3) {
-      this.d3.select(this.zoomedEl).on?.('.zoom', null);
+      const selection = this.d3.select(this.zoomedEl) as unknown as {
+        on?(type: string, listener: null): unknown;
+      };
+      selection.on?.('.zoom', null);
     }
     this.zoomedEl = undefined;
     this.zoomBehavior = undefined;

@@ -7,6 +7,8 @@ import "../../lr-select.js";
 import type { LyraSelect } from "../../lr-select.js";
 import { hoverUntilMatched, resetMouse } from "../../../../test/wtr-mouse.js";
 import { focusByKeyboard } from "../../../../test/wtr-focus.js";
+import { enterForcedColors, setColorScheme, setForcedColors } from '../../../../test/wtr-media.js';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { items, segmentButtons } from '../../../../test/segmented-fixtures.js';
 
 describe("lr-segmented", () => {
@@ -1009,5 +1011,105 @@ it('maintains forced-colors focus contrast, unselected hover outline, and disabl
   } finally {
     await resetMouse();
     await setForcedColors('none');
+  }
+});
+
+it('opts the checked segment and its label out of forced-colors backplate adjustment in dark forced colors', async () => {
+  const el = await fixture<LyraSegmented>(html`
+    <lr-segmented
+      data-lr-theme-scope
+      style="--lr-transition-fast: 0ms"
+      .items=${[
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ]}
+      value="a"
+    ></lr-segmented>
+  `);
+  await el.updateComplete;
+  const [checked, unselected] = segmentButtons(el);
+  const checkedLabel = checked!.querySelector<HTMLElement>('[part="segment-label"]')!;
+  const unselectedLabel = unselected!.querySelector<HTMLElement>('[part="segment-label"]')!;
+  if (!(await enterForcedColors())) return;
+  try {
+    await setColorScheme('dark');
+    const probe = document.createElement('span');
+    probe.style.setProperty('forced-color-adjust', 'none');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'HighlightText';
+    el.parentElement!.append(probe);
+    const expected = getComputedStyle(probe);
+    expect(getComputedStyle(checked!).backgroundColor).to.equal(expected.backgroundColor);
+    expect(getComputedStyle(checkedLabel).color).to.equal(expected.color);
+    if (CSS.supports('forced-color-adjust', 'none')) {
+      expect(getComputedStyle(checked!).forcedColorAdjust).to.equal('none');
+      expect(getComputedStyle(checkedLabel).forcedColorAdjust).to.equal('none');
+      expect(getComputedStyle(unselected!).forcedColorAdjust).to.equal('auto');
+      expect(getComputedStyle(unselectedLabel).forcedColorAdjust).to.equal('auto');
+    }
+    probe.remove();
+  } finally {
+    await setColorScheme('no-preference');
+    await setForcedColors('none');
+  }
+});
+
+it('vertically centers a 1em inline SVG item icon with its segment label', async () => {
+  const svgIcon = litHtml`<svg width="1em" height="1em" viewBox="0 0 16 16"><rect width="16" height="16"></rect></svg>`;
+  for (const [placement, dir] of [
+    ['start', 'ltr'],
+    ['end', 'ltr'],
+    ['start', 'rtl'],
+  ] as const) {
+    const el = await fixture<LyraSegmented>(html`
+      <lr-segmented
+        size="s"
+        icon-placement=${placement}
+        dir=${dir}
+        .items=${[
+          { value: 'a', label: 'Alpha', icon: svgIcon },
+          { value: 'b', label: 'Beta', icon: svgIcon },
+        ]}
+        value="a"
+      ></lr-segmented>
+    `);
+    await el.updateComplete;
+    const segment = segmentButtons(el)[0]!;
+    const svg = segment.querySelector<SVGSVGElement>('[part="segment-icon"] svg')!;
+    const label = segment.querySelector<HTMLElement>('[part="segment-label"]')!;
+    const svgRect = svg.getBoundingClientRect();
+    const labelRect = label.getBoundingClientRect();
+    const svgMid = svgRect.top + svgRect.height / 2;
+    const labelMid = labelRect.top + labelRect.height / 2;
+    expect(Math.abs(svgMid - labelMid), `${placement}/${dir} svg vs label vertical midpoint`).to.be.at.most(1);
+    expect(getComputedStyle(segment).alignItems).to.equal('center');
+  }
+});
+
+it('floors segment min-block-size at 44px on coarse pointers while keeping segment size overrides authoritative', async () => {
+  const el = await fixture<LyraSegmented>(html`
+    <lr-segmented size="s" .items=${items()} value="day"></lr-segmented>
+  `);
+  await el.updateComplete;
+  const first = segmentButtons(el)[0]!;
+  const restore = forceCoarsePointer(el);
+  try {
+    expect(getComputedStyle(first).minBlockSize).to.equal('44px');
+    expect(first.getBoundingClientRect().height).to.be.at.least(44);
+
+    el.style.setProperty('--lr-segmented-segment-min-block-size', '36px');
+    expect(getComputedStyle(first).minBlockSize).to.equal('36px');
+
+    el.style.setProperty('--lr-segmented-segment-min-block-size', '52px');
+    expect(getComputedStyle(first).minBlockSize).to.equal('52px');
+
+    el.style.removeProperty('--lr-segmented-segment-min-block-size');
+    el.style.setProperty('--lr-segmented-segment-min-size', '38px');
+    expect(getComputedStyle(first).minBlockSize).to.equal('38px');
+
+    el.style.setProperty('--lr-segmented-segment-min-size', '12px');
+    expect(getComputedStyle(first).minBlockSize).to.equal('24px');
+  } finally {
+    restore();
   }
 });

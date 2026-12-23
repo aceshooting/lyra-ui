@@ -1,5 +1,4 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { OwnedFrame } from './owned-timer.js';
 
 /** Keeps a decorative sticky layer aligned with its public scrollport without measuring on scroll. */
 export class GlassScrollLayer implements ReactiveController {
@@ -8,7 +7,6 @@ export class GlassScrollLayer implements ReactiveController {
   #layer?: HTMLElement;
   #scrollAttached = false;
   #measureQueued = false;
-  readonly #measureFrame: OwnedFrame;
 
   readonly #handleScroll = (): void => {
     if (!this.#surface || !this.#layer) return;
@@ -32,7 +30,6 @@ export class GlassScrollLayer implements ReactiveController {
     this.#host = host;
     this.#selector = selector;
     this.#isVisible = isVisible;
-    this.#measureFrame = new OwnedFrame(host);
     host.addController(this);
   }
 
@@ -65,7 +62,6 @@ export class GlassScrollLayer implements ReactiveController {
   }
 
   #detachActiveTracking(): void {
-    this.#measureFrame.cancel();
     this.#observer?.disconnect();
     this.#observer = undefined;
     if (this.#scrollAttached && this.#surface) {
@@ -75,26 +71,17 @@ export class GlassScrollLayer implements ReactiveController {
   }
 
   #scheduleMeasure(): void {
-    if (this.#measureFrame.pending || !this.#surface || this.#surface.hidden || !this.#isVisible()) return;
-    const view = this.#surface.ownerDocument.defaultView;
-    // Defer layout/style reads out of Lit's update microtask into one coalesced animation frame so
-    // rapid update bursts (such as combobox filter typing) never force synchronous layout mid-turn.
-    if (!view || typeof view.requestAnimationFrame !== 'function') {
-      if (this.#measureQueued) return;
-      this.#measureQueued = true;
-      queueMicrotask(() => {
-        this.#measureQueued = false;
-        if (this.#host.isConnected) this.#measure();
-      });
-      return;
-    }
-    this.#measureFrame.schedule(() => {
+    if (this.#measureQueued || !this.#surface || this.#surface.hidden || !this.#isVisible()) return;
+    this.#measureQueued = true;
+    // Lit calls controllers before updated(); defer the first layout read until reflected state
+    // and component-owned layout work have settled, avoiding an unintended initial transition.
+    queueMicrotask(() => {
+      this.#measureQueued = false;
       if (this.#host.isConnected) this.#measure();
     });
   }
 
   #measure(): void {
-    this.#measureFrame.cancel();
     const surface = this.#surface;
     const view = surface?.ownerDocument.defaultView;
     if (!surface || !view || surface.hidden || !this.#isVisible()) return;

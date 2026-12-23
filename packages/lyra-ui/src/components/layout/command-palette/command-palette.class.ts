@@ -512,6 +512,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     () => this.renderRoot.querySelector<HTMLElement>('[part="backdrop"]'),
   );
   private activeCommandId?: string;
+  private pendingManualQueryResults = false;
   private readonly listResizeObserver = new OwnedResizeObserver(this, (entries) => {
     this.scheduleRowPitchMeasurement();
     const entry = entries.find(candidate => candidate.target === this.observedList);
@@ -582,8 +583,11 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private activeLookup?: { rows: CanonicalCommand[]; indexes: Map<string, number> };
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('query')) this.resetResultPosition();
+    const queryChanged = changed.has('query');
+    const commandsChanged = changed.has('commands');
+    if (queryChanged) this.resetResultPosition();
     if (changed.has('open')) {
+      this.pendingManualQueryResults = false;
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
       } else {
@@ -596,6 +600,16 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       }
     }
     if (!this.open) return;
+    if (!this.manualFilter) {
+      this.pendingManualQueryResults = false;
+    } else if (commandsChanged) {
+      if (this.pendingManualQueryResults) {
+        this.pendingManualQueryResults = false;
+        if (!queryChanged) this.resetResultPosition();
+      }
+    } else if (queryChanged) {
+      this.pendingManualQueryResults = true;
+    }
     const rows = this.filtered;
     if (this.activeLookup?.rows !== rows) {
       const indexes = new Map<string, number>();
@@ -627,11 +641,18 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     // it lands in that modal's context). A region created and filled in one task is often missed.
     if (this.open) this.announcements.current('polite');
     this.syncInputLimitAnnouncement();
-    // Lit skips an unchanged binding, so a query an lr-query-change listener reverted to the last
-    // rendered value would leave the typed text on screen. Rewrite only a real difference (a
-    // binding write also re-resolves dir="auto"; this repairs just what the binding skipped).
+    // Lit skips an unchanged binding (and live() skips when field.value already equals this.query,
+    // which prevents Firefox from re-resolving dir="auto" when dir transitions from absent to auto
+    // after user input). Rewrite on a value mismatch or empty-to-non-empty transition.
     const field = this.open ? this.renderRoot.querySelector<HTMLInputElement>('[part="input"]') : null;
-    if (field && field.value !== this.query) field.value = this.query;
+    if (field && (field.value !== this.query || (changed.has('query') && !changed.get('query') && this.query !== ''))) {
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      field.value = this.query;
+      if (field.matches(':focus') && start !== null && end !== null) {
+        field.setSelectionRange(start, end);
+      }
+    }
     if (changed.has('open') && (this.open || this.hasShown)) {
       this.hasShown = this.open;
       this.emit(this.open ? 'lr-after-show' : 'lr-after-hide');
@@ -986,7 +1007,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         current: this.activeIndex, count: rows.length, orientation: 'vertical',
         wrap: false, clamp: true, isAvailable: index => !rows[index]!.disabled,
       });
-      if (index !== null) this.setActiveIndex(rows, index);
+      if (index !== null) {
+        this.pendingManualQueryResults = false;
+        this.setActiveIndex(rows, index);
+      }
     } else if (event.key === 'Enter') {
       const active = rows[this.activeIndex];
       if (active && !isRepeatedActivationKey(event)) {
@@ -1006,7 +1030,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         const fallback = this.seekEnabled(rows, from - step, step === 1 ? -1 : 1);
         if (fallback !== -1 && (fallback - this.activeIndex) * step > 0) next = fallback;
       }
-      if (next !== -1) this.setActiveIndex(rows, next);
+      if (next !== -1) {
+        this.pendingManualQueryResults = false;
+        this.setActiveIndex(rows, next);
+      }
     }
   };
 

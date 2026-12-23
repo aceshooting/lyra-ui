@@ -21,6 +21,12 @@ export const styles = css`
     --_lr-segmented-segment-padding: var(--lr-form-control-padding-block)
       var(--lr-form-control-padding-inline);
     --_lr-segmented-font-size: var(--lr-form-control-font-size);
+    --_lr-segmented-segment-min-block-default: var(--lr-size-24px);
+  }
+  @media (hover: none), (pointer: coarse) {
+    :host {
+      --_lr-segmented-segment-min-block-default: var(--_lr-touch-target-min);
+    }
   }
   ${formControlChrome}
   [part="form-control"] {
@@ -70,13 +76,19 @@ export const styles = css`
   }
   /* The overrides raise the 24px target floor independently per axis; a smaller value cannot lower it. */
   [part="segment"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-inline-size: max(
       var(--lr-size-24px),
       var(--lr-segmented-segment-min-inline-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
     );
     min-block-size: max(
       var(--lr-size-24px),
-      var(--lr-segmented-segment-min-block-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
+      var(
+        --lr-segmented-segment-min-block-size,
+        var(--lr-segmented-segment-min-size, var(--_lr-segmented-segment-min-block-default))
+      )
     );
     border: var(--lr-segmented-segment-border, none);
     border-radius: var(
@@ -101,6 +113,7 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     margin-inline-end: var(--lr-segmented-icon-gap, var(--lr-space-xs));
     inline-size: var(--lr-segmented-icon-size, auto);
     block-size: var(--lr-segmented-icon-size, var(--lr-size-1em));
@@ -112,13 +125,11 @@ export const styles = css`
        bounded box instead of overflowing onto the label. */
     white-space: normal;
   }
+  [part="segment-label"] {
+    min-inline-size: 0;
+  }
   :host([icon-placement='end']) [part="segment-icon"] {
     margin-inline: var(--lr-segmented-icon-gap, var(--lr-space-xs)) 0;
-  }
-  :host([icon-only]) [part="segment"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
   :host([icon-only]) [part="segment-label"] {
     ${visuallyHidden}

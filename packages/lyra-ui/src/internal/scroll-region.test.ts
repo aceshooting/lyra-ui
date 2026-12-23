@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import {
   ScrollRegionController,
@@ -237,18 +237,17 @@ describe('scroll region ownership and scrollport', () => {
     }
   });
 
-  it('coalesces ScrollRegionController hostUpdated() refreshes into one frame and updates metadata without layout reads', async () => {
+  it('updates ScrollRegionController metadata in place on hostUpdated() without recreating observers', async () => {
     const body = await fixture<HTMLElement>(html`
       <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
-    let layoutReads = 0;
-    const origScrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!.get!;
-    Object.defineProperty(body, 'scrollHeight', {
-      configurable: true,
-      get: () => {
-        layoutReads += 1;
-        return origScrollHeight.call(body);
-      },
-    });
+    const originalResizeObserver = window.ResizeObserver;
+    let createdObservers = 0;
+    window.ResizeObserver = class extends originalResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        createdObservers += 1;
+      }
+    };
     const controllers: ReactiveController[] = [];
     const host = Object.assign(body, {
       hasUpdated: true,
@@ -262,48 +261,34 @@ describe('scroll region ownership and scrollport', () => {
     let includeRole = true;
     const controller = new ScrollRegionController(host, () => [{ el: body, name: regionName, role: includeRole }]);
     try {
-      // Multiple hostUpdated() calls in one frame perform zero synchronous layout reads.
       for (const c of controllers) c.hostUpdated?.();
-      for (const c of controllers) c.hostUpdated?.();
-      expect(layoutReads, 'hostUpdated() defers layout reads to rAF').to.equal(0);
-
-      await nextFrame();
-      expect(layoutReads).to.equal(1);
+      expect(createdObservers).to.equal(1);
       expect(body.getAttribute('tabindex')).to.equal('0');
       expect(body.getAttribute('role')).to.equal('region');
       expect(body.getAttribute('aria-label')).to.equal('Initial');
 
-      // Metadata-only updates apply synchronously without forcing layout or scheduling a frame.
-      const beforeMeta = layoutReads;
+      // Metadata-only updates update attributes in place without recreating the ResizeObserver.
       regionName = 'Renamed';
       includeRole = false;
       for (const c of controllers) c.hostUpdated?.();
-      expect(layoutReads, 'metadata update performs no sync layout read').to.equal(beforeMeta);
+      expect(createdObservers).to.equal(1);
       expect(body.getAttribute('aria-label')).to.equal('Renamed');
       expect(body.hasAttribute('role')).to.equal(false);
 
-      // A structural change queues a frame that elements() flushes synchronously.
-      const extra = document.createElement('div');
-      extra.style.blockSize = '40px';
-      body.append(extra);
-      for (const c of controllers) c.hostUpdated?.();
-      expect(layoutReads, 'structural change defers layout read until frame or elements()').to.equal(beforeMeta);
-      expect(controller.elements().length).to.equal(1);
-      expect(layoutReads).to.equal(beforeMeta + 1);
-
-      // Clearing name and toggling role back on applies via metadata updater without layout reads.
+      // Clearing name and toggling role back on updates attributes in place.
       regionName = '';
       includeRole = true;
       for (const c of controllers) c.hostUpdated?.();
       expect(body.hasAttribute('aria-label')).to.equal(false);
       expect(body.getAttribute('role')).to.equal('region');
+      expect(controller.elements().length).to.equal(1);
     } finally {
       for (const c of controllers) c.hostDisconnected?.();
-      delete (body as { scrollHeight?: unknown }).scrollHeight;
+      window.ResizeObserver = originalResizeObserver;
     }
   });
 
-  it('tracks shadow host attributes, child swaps, target removal, detached hosts, and non-rAF fallback', async () => {
+  it('tracks shadow host attributes, child swaps, target removal, and detached hosts', async () => {
     const hostEl = await fixture<HTMLElement>(html`<div></div>`);
     const shadow = hostEl.attachShadow({ mode: 'open' });
     const body = document.createElement('div');
@@ -325,15 +310,11 @@ describe('scroll region ownership and scrollport', () => {
     let includeBody = true;
     let label: string | undefined = 'Shadow body';
     const controller = new ScrollRegionController(host, () => (includeBody ? [{ el: body, name: label }] : []));
-    const originalRaf = window.requestAnimationFrame;
     try {
-      // hostConnected() after hasUpdated schedules a sync; toggling host attributes invalidates cache.
       for (const c of controllers) c.hostConnected?.();
-      await nextFrame();
       expect(body.getAttribute('aria-label')).to.equal('Shadow body');
 
       hostEl.setAttribute('data-variant', 'compact');
-      // Same-count child swap (1 -> 1) forces observeContent to re-observe the new child.
       const childB = document.createElement('div');
       childB.style.blockSize = '220px';
       body.replaceChildren(childB);
@@ -341,30 +322,11 @@ describe('scroll region ownership and scrollport', () => {
       controller.sync();
       expect(body.getAttribute('aria-label')).to.equal('Updated via sync');
 
-      // Dropping target in sync() cleans up its region.
       includeBody = false;
       controller.sync();
       expect(body.hasAttribute('tabindex')).to.equal(false);
 
-      // Re-add and verify hostUpdated() drops a removed target in syncMetadataWithoutLayout()
-      // without scheduling an unnecessary animation frame when no targets remain.
       includeBody = true;
-      controller.sync();
-      expect(body.getAttribute('tabindex')).to.equal('0');
-      let rafCalls = 0;
-      window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-        rafCalls += 1;
-        return originalRaf.call(window, cb);
-      }) as typeof window.requestAnimationFrame;
-      includeBody = false;
-      for (const c of controllers) c.hostUpdated?.();
-      for (const c of controllers) c.hostConnected?.();
-      expect(body.hasAttribute('tabindex')).to.equal(false);
-      expect(rafCalls, 'empty target lists must not schedule idle animation frames').to.equal(0);
-
-      // Non-rAF fallback runs sync immediately.
-      includeBody = true;
-      (window as unknown as { requestAnimationFrame?: typeof window.requestAnimationFrame }).requestAnimationFrame = undefined;
       for (const c of controllers) c.hostUpdated?.();
       expect(body.getAttribute('tabindex')).to.equal('0');
 
@@ -375,7 +337,6 @@ describe('scroll region ownership and scrollport', () => {
       controller.sync();
       expect(controller.elements().length).to.equal(0);
     } finally {
-      window.requestAnimationFrame = originalRaf;
       for (const c of controllers) c.hostDisconnected?.();
     }
   });

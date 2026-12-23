@@ -6,6 +6,10 @@ import { defineElement } from '../../../internal/prefix.js';
 import { LyraAgentWorkspace as Workspace } from './agent-workspace.class.js';
 import './agent-workspace-panels.js';
 import '../../lr-chat-viewport.js';
+export type {} from '../../lr-chat-message.js';
+export type {} from '../../lr-chat-composer.js';
+export type {} from '../../lr-empty.js';
+export type {} from '../../lr-markdown-core.js';
 
 /** Registers the workspace with Markdown Core for text messages and ordered text parts. */
 export class LyraAgentWorkspace extends Workspace {

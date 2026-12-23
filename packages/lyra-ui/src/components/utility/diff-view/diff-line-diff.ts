@@ -244,7 +244,7 @@ export function computeLineDiffBounded(
  * Line-level diff using Myers' `O((N+M)D)` linear-space algorithm with common prefix/suffix
  * trimming. Produces minimal interleaved `equal`/`remove`/`add` operations.
  */
-export function computeLineDiff(oldLines: readonly string[], newLines: readonly string[]): LyraDiffOp[] {
+export function computeLineDiff(oldLines: string[], newLines: string[]): LyraDiffOp[] {
   return computeLineDiffBounded(oldLines, newLines, Number.POSITIVE_INFINITY) ?? [];
 }
 

@@ -59,7 +59,10 @@ while open; changes made while closed remain quiet, and the notice appears on th
   autocorrection, capitalization and autocomplete off.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
-  `commands` when ranked results arrive. An empty array shows the empty state.
+  `commands` when ranked results arrive. When `commands` is replaced after a query change
+  (synchronously or asynchronously), the first enabled row becomes active so Enter selects the top
+  match unless the user explicitly moved the highlight first, in which case `commandId`
+  preservation still holds. An empty array shows the empty state.
 - `commands: readonly LyraCommand[] = []` (attribute: false) — `{ commandId, label, description?, group?,
 href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The sequence is copied,
   bounded, and frozen while each command object's identity is retained for `onSelect`; create and

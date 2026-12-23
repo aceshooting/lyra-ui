@@ -1172,7 +1172,14 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    if (buttonExtras) return super.getUpdateComplete();
+    if (
+      buttonExtras ||
+      (!extrasRequestedHosts.has(this) &&
+        !this.needsExternalDescription() &&
+        !hasDefaultSlotElementChild(this))
+    ) {
+      return super.getUpdateComplete();
+    }
     return super.getUpdateComplete().then(async (result) => {
       if (extrasRequestedHosts.has(this) && !buttonExtras && buttonExtrasLoad) {
         await buttonExtrasLoad;

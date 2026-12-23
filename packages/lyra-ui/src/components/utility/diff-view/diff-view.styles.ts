@@ -132,11 +132,13 @@ export const styles = css`
     color: var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color));
   }
   [part="inline-add"] {
-    background: color-mix(in srgb, var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color)) 22%, transparent);
+    background: color-mix(in srgb, var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color)) 18%, transparent);
+    color: var(--lr-color-text);
     border-radius: var(--lr-size-0-125rem);
   }
   [part="inline-remove"] {
-    background: color-mix(in srgb, var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color)) 22%, transparent);
+    background: color-mix(in srgb, var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color)) 18%, transparent);
+    color: var(--lr-color-text);
     border-radius: var(--lr-size-0-125rem);
   }
   [part="line"][data-type="fold"] {

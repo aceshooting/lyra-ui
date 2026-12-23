@@ -1,6 +1,16 @@
 export type { LyraDateRangePreset } from './forms/date-picker/date-picker.class.js';
 export type { LyraInputType } from './forms/input/input-shared.js';
 export * from './layout/filter-bar/filter-bar.class.js';
+export type {} from './lr-chip.js';
+export type {} from './lr-chip-group.js';
+export type {} from './lr-select.js';
+export type {} from './lr-combobox.js';
+export type {} from './lr-option.js';
+export type {} from './lr-date-input.js';
+export type {} from './lr-input.js';
+export type {} from './lr-dropdown.js';
+export type {} from './lr-dropdown-item.js';
+export type {} from './lr-spinner.js';
 import { LyraFilterBar } from './layout/filter-bar/filter-bar.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';

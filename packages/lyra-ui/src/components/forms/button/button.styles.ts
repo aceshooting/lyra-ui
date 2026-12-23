@@ -10,8 +10,10 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
-       --lr-button-size-* override points stay live while defaulting to internal/sizes.styles.ts. */
-    --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height-m));
+       --lr-button-size-* override points stay live while defaulting to --lr-form-control-height
+       (which internal/sizes.styles.ts resolves per tier and floors at --_lr-touch-target-min on
+       coarse pointers). */
+    --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
     --_lr-button-radius: var(--lr-radius-button);
     /* internal/variants.styles.ts re-points the nine colour slots below at the active variant's
        row, so no :host([variant='...']) block is needed. --_lr-button-glass-accent remains a
@@ -386,30 +388,21 @@ export const styles = css`
      cannot take the s tier's padding with the m tier's floor. m/medium needs no rule: :host carries
      that default. */
   :host([size="2xs"]) {
-    --_lr-button-min-height: var(
-      --lr-button-size-2xs,
-      var(--lr-form-control-height-2xs)
-    );
+    --_lr-button-min-height: var(--lr-button-size-2xs, var(--lr-form-control-height));
   }
   :host([size="xs"]) {
-    --_lr-button-min-height: var(
-      --lr-button-size-xs,
-      var(--lr-form-control-height-xs)
-    );
+    --_lr-button-min-height: var(--lr-button-size-xs, var(--lr-form-control-height));
   }
   :host([size="s"]),
   :host([size="small"]) {
-    --_lr-button-min-height: var(--lr-button-size-s, var(--lr-form-control-height-s));
+    --_lr-button-min-height: var(--lr-button-size-s, var(--lr-form-control-height));
   }
   :host([size="l"]),
   :host([size="large"]) {
-    --_lr-button-min-height: var(--lr-button-size-l, var(--lr-form-control-height-l));
+    --_lr-button-min-height: var(--lr-button-size-l, var(--lr-form-control-height));
   }
   :host([size="xl"]) {
-    --_lr-button-min-height: var(
-      --lr-button-size-xl,
-      var(--lr-form-control-height-xl)
-    );
+    --_lr-button-min-height: var(--lr-button-size-xl, var(--lr-form-control-height));
   }
   /* A true inline-link appearance: zero chrome (no padding, border, radius or min-height floor),
      underlined, coloured from the accent token "plain" uses, inheriting the ambient font. It must
@@ -490,6 +483,7 @@ export const styles = css`
   @media (forced-colors: active) {
     :host([appearance="link"]) [part~="base"]:not(:disabled, [aria-disabled="true"]):hover,
     :host([appearance="link"]) [part~="base"]:not(:disabled, [aria-disabled="true"]):active {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }

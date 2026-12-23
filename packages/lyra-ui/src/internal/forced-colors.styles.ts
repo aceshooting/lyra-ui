@@ -5,9 +5,10 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
  * replaces author fills with the system palette, so a selected, current or active state that is
  * told apart from its siblings only by a tinted fill, and a data fill that is the only carrier of
  * a value, collapse into the page background. These fragments give each such state a system-colour
- * fill, border or outline. System colour keywords survive forced-colors adjustment, so they need
- * no opt-out; the data fill is the one case that keeps its authored colour and therefore opts out
- * of adjustment, adding a border so its extent still reads.
+ * fill, border or outline. Highlight-filled selected states also set `forced-color-adjust: none`
+ * alongside explicit system-colour keywords (`Highlight`/`HighlightText`), preventing Chromium's
+ * forced-colors text backplate (`Canvas`) from painting over `HighlightText` labels in dark
+ * contrast themes; data fills likewise opt out to preserve their authored colour and add a border.
  *
  * Interpolate at the top level of a component's stylesheet, AFTER the rules that paint the state:
  * the selectors carry ordinary specificity, so a later declaration wins over the tinted fill a
@@ -123,6 +124,7 @@ export const forcedColorsSelected = css`
     [data-selected],
     [data-current],
     [data-active] {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
@@ -195,6 +197,7 @@ export function forcedColorsPart(
   return css`
     @media (forced-colors: active) {
       ${unsafeCSS(selector)} {
+        forced-color-adjust: none;
         background-color: Highlight;
         color: HighlightText;
       }

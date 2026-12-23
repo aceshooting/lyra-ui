@@ -321,7 +321,9 @@ The per-`size` `min-block-size` floors are `--lr-button-size-2xs`, `--lr-button-
 These are minimum-height floors; content and nested actions can make a composed control taller.
 Each token is read only by its own tier
 (`--lr-button-size-s` also serves `size="small"`, and so on for the other two aliases), and all are
-ignored by `appearance="link"`.
+ignored by `appearance="link"`. Under `@media (hover: none), (pointer: coarse)`, every tier floors
+at `2.75rem` (44px) via `--lr-form-control-height` (`appearance="link"` excepted); setting the
+tier's `--lr-button-size-*` token overrides that floor directly.
 Retheming `--lr-theme-form-control-height-*` moves every control on the ladder together.
 Circle and automatically detected icon-only buttons add the shared `--lr-icon-button-size` floor
 on both axes, so the compact `2xs`/`xs` tiers cannot collapse those standalone targets below it.

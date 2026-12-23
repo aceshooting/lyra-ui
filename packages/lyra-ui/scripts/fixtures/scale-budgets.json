@@ -339,21 +339,21 @@
         "mountedRows": 13
       },
       "n=10000 geometry scroll": {
-        "rowHeightReads": 1
+        "rowHeightReads": 0
       },
       "n=10000 grouped navigation": {
         "aggregates": 0
       },
       "n=10000 repeated row selection": {
-        "selectableReads": 17
+        "selectableReads": 1
       },
       "n=10000 selection after search": {
         "footers": 0,
-        "searchReads": 16,
-        "sortReads": 16
+        "searchReads": 0,
+        "sortReads": 0
       },
       "n=10000 text column filter": {
-        "rowFolds": 2
+        "rowFolds": 0
       },
       "n=10000 tree scroll": {
         "childrenReads": 0
@@ -874,7 +874,7 @@
     },
     "lr-knowledge-graph-explorer": {
       "dimming@1000": {
-        "scans": 3
+        "scans": 1
       },
       "n=1000000 source node and edge reveal": {
         "mountedRows": 111,

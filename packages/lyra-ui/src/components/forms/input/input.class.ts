@@ -311,7 +311,9 @@ export class LyraInput extends LyraInputShared {
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    if (stagedKeypadModule) return super.getUpdateComplete();
+    if (stagedKeypadModule || (!this.stagedRuntimeLoad && !this.isStagedTextKeypad)) {
+      return super.getUpdateComplete();
+    }
     return super.getUpdateComplete().then(async (result) => {
       if (this.stagedRuntimeLoad) {
         await this.stagedRuntimeLoad;

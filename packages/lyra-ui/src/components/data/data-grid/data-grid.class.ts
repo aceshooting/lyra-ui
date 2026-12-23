@@ -1108,7 +1108,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     super.requestUpdate(...args);
   }
 
-  #isSelectionOnlyChange(changed: PropertyValues<this>): boolean {
+  #isSelectionOnlyChange(changed: PropertyValues): boolean {
     if (changed.size === 0) return false;
     for (const key of changed.keys()) {
       if (key !== 'selectedRowKeys' && key !== 'selectedKeys') return false;
@@ -1116,7 +1116,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     return true;
   }
 
-  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+  protected override shouldUpdate(changed: PropertyValues): boolean {
     if (
       this.hasUpdated &&
       !this.contentRefreshPending &&

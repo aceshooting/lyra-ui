@@ -115,8 +115,6 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3ForceManyBody<Node extends D3SimulationNodeDatum> {
     strength(value: number | ((node: Node) => number)): this;
-    theta?(value: number): this;
-    distanceMax?(value: number): this;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Modules {
@@ -134,17 +132,14 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Selection<ElementType extends Element, Datum> {
     call(behavior: unknown): this;
-    on?(type: string, listener: null): this;
     node?(): ElementType | null;
     datum?(): Datum;
   }`
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3Simulation<Node extends D3SimulationNodeDatum, Link extends D3SimulationLinkDatum<Node>> {
     force(name: string, force: D3ForceLink<Node, Link> | D3ForceManyBody<Node> | D3ForceCollide<Node> | D3ForceCenter): this;
-    on(type: 'tick', listener: (() => void) | null): this;
+    on(type: 'tick', listener: () => void): this;
     alphaTarget(value: number): this;
-    alphaDecay?(value: number): this;
-    velocityDecay?(value: number): this;
     restart(): this;
     stop(): this;
     alpha(): number;

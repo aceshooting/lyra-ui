@@ -257,7 +257,10 @@ export class GraphSvgSurface {
     if (this.#hasNodeDragBindings && this.viewport.d3) {
       this.#hasNodeDragBindings = false;
       for (const target of [...this.nodeEls, ...this.#nodeHitEls]) {
-        this.viewport.d3.select(target).on?.('.drag', null);
+        const selection = this.viewport.d3.select(target) as unknown as {
+          on?(type: string, listener: null): unknown;
+        };
+        selection.on?.('.drag', null);
       }
     }
     this.gEl = undefined;

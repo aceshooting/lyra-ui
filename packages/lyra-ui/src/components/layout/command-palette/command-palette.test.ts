@@ -941,3 +941,217 @@ it('paints a forced-colors hover outline on inactive commands and clear button',
     await setForcedColors('none');
   }
 });
+
+describe('manual-filter async result activation', () => {
+  const activeOptionId = (el: LyraCommandPalette): string =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part="command"][aria-selected="true"] [part="label"]')?.textContent?.trim() ?? '';
+
+  it('activates the new first enabled row when async manual-filter results arrive after a query change', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open manual-filter></lr-command-palette>`);
+    el.commands = [
+      { commandId: 'notes', label: 'Alpha notes' },
+      { commandId: 'beta', label: 'Beta' },
+    ];
+    el.query = 'al';
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha notes');
+
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    let pending!: Promise<void>;
+    el.addEventListener('lr-query-change', ({ detail }) => {
+      pending = Promise.resolve().then(() => {
+        if (detail.query === 'alp') {
+          el.commands = [
+            { commandId: 'alpha', label: 'Alpha' },
+            { commandId: 'notes', label: 'Alpha notes' },
+          ];
+        } else if (detail.query === '') {
+          el.commands = [
+            { commandId: 'recent', label: 'Recent' },
+            { commandId: 'alpha', label: 'Alpha' },
+          ];
+        }
+      });
+    });
+
+    input.value = 'alp';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    await pending;
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    // Clearing the query and delivering async default rows also activates the new top match.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+    await el.updateComplete;
+    await pending;
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Recent');
+
+    // Macrotask replacement after another query change selects the new top match on Enter.
+    const top = { commandId: 'top', label: 'Top match' };
+    const timer = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        el.commands = [top, { commandId: 'recent', label: 'Recent' }];
+        resolve();
+      }, 10);
+    });
+    input.value = 'top';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    await timer;
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Top match');
+
+    let pickedId = '';
+    el.addEventListener('lr-select', (event) => { pickedId = event.detail.command.commandId; });
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    expect(pickedId).to.equal('top');
+  });
+
+  it('keeps commandId preservation when the user moved the highlight before async results arrive', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open manual-filter></lr-command-palette>`);
+    el.commands = [
+      { commandId: 'notes', label: 'Alpha notes' },
+      { commandId: 'beta', label: 'Beta' },
+      { commandId: 'gamma', label: 'Gamma' },
+    ];
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+
+    input.value = 'alp';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    // User explicitly navigates to 'beta' before the async response arrives.
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Beta');
+
+    el.commands = [
+      { commandId: 'alpha', label: 'Alpha' },
+      { commandId: 'notes', label: 'Alpha notes' },
+      { commandId: 'beta', label: 'Beta' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Beta');
+
+    // PageDown also cancels pending query reset.
+    input.value = 'gamma';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, composed: true, cancelable: true }));
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Beta');
+
+    el.commands = [
+      { commandId: 'gamma', label: 'Gamma' },
+      { commandId: 'beta', label: 'Beta' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Beta');
+
+    let pickedId = '';
+    el.addEventListener('lr-select', (event) => { pickedId = event.detail.command.commandId; });
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    expect(pickedId).to.equal('beta');
+  });
+
+  it('skips disabled leading rows and clears active state on empty async manual-filter results', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open manual-filter></lr-command-palette>`);
+    el.commands = [{ commandId: 'notes', label: 'Alpha notes' }];
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+
+    input.value = 'alp';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    el.commands = [
+      { commandId: 'disabled-first', label: 'Unavailable', disabled: true },
+      { commandId: 'alpha', label: 'Alpha' },
+      { commandId: 'notes', label: 'Alpha notes' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    input.value = 'zzz';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    el.commands = [];
+    await el.updateComplete;
+    expect(input.hasAttribute('aria-activedescendant')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
+  });
+
+  it('keeps synchronous lr-query-change updates working and clears pending state on sync replace, close, or mode switch', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open manual-filter></lr-command-palette>`);
+    el.commands = [{ commandId: 'notes', label: 'Alpha notes' }];
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+
+    const onQuery = ({ detail }: CustomEvent<Readonly<{ query: string }>>) => {
+      if (detail.query === 'sync') {
+        el.commands = [
+          { commandId: 'alpha', label: 'Alpha' },
+          { commandId: 'notes', label: 'Alpha notes' },
+        ];
+      }
+    };
+    el.addEventListener('lr-query-change', onQuery);
+
+    input.value = 'sync';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    // A later unrelated refresh after a synchronous replacement keeps commandId preservation.
+    el.commands = [
+      { commandId: 'promoted', label: 'Promoted' },
+      { commandId: 'alpha', label: 'Alpha' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    // A sync update that follows an unanswered async query also clears pending state.
+    input.value = 'unanswered';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    input.value = 'sync';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    // Closing and reopening drops any pending async query state.
+    input.value = 'closing';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    el.close();
+    await el.updateComplete;
+    el.openPalette();
+    await el.updateComplete;
+    el.commands = [
+      { commandId: 'new-top', label: 'New top' },
+      { commandId: 'alpha', label: 'Alpha' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+
+    // Switching manualFilter off clears pending state.
+    input.value = 'alpha';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    el.manualFilter = false;
+    await el.updateComplete;
+    el.manualFilter = true;
+    await el.updateComplete;
+    el.commands = [
+      { commandId: 'other', label: 'Other' },
+      { commandId: 'alpha', label: 'Alpha' },
+    ];
+    await el.updateComplete;
+    expect(activeOptionId(el)).to.equal('Alpha');
+    el.close();
+  });
+});

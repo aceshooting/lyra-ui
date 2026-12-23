@@ -525,7 +525,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.activeLevelsSet = new Set(normalizeLogLevels(this.levels));
     }
     if (searchChanged) {
-      this.matcher = compileLogMatcher(this.search, this.regex);
+      this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
     }
     if (capChanged || levelsChanged || searchChanged) {
       this.rebuildFilterState();
@@ -767,10 +767,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     }
   };
 
+  private get effectiveSearch(): string {
+    return typeof this.search === 'string' ? this.search : '';
+  }
+
   private emitFilterChange(): void {
     const detail: LyraLogFilterChangeDetail = {
       levels: normalizeLogLevels(this.levels),
-      search: this.search,
+      search: this.effectiveSearch,
       regex: this.regex,
       regexError: this.matcher.regexError,
       matchCount: this.matcher.active ? this.filteredRecords.length : 0,
@@ -782,14 +786,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly onSearchInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     this.search = input.value;
-    this.matcher = compileLogMatcher(this.search, this.regex);
+    this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
     this.rebuildFilterState();
     this.emitFilterChange();
   };
 
   private readonly onSearchKeyDown = (event: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(event)) return;
-    if (event.key === 'Escape' && this.search.length > 0) {
+    if (event.key === 'Escape' && this.effectiveSearch.length > 0) {
       event.preventDefault();
       event.stopPropagation();
       this.clearSearch();
@@ -813,7 +817,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onRegexToggle = (): void => {
     this.regex = !this.regex;
-    this.matcher = compileLogMatcher(this.search, this.regex);
+    this.matcher = compileLogMatcher(this.effectiveSearch, this.regex);
     this.rebuildFilterState();
     this.emitFilterChange();
   };
@@ -922,7 +926,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         this.announcements.announcePolite(this.text('logViewerDetailCollapsed'));
         return;
       }
-      if (this.search.length > 0) {
+      if (this.effectiveSearch.length > 0) {
         event.preventDefault();
         this.clearSearch();
       }
@@ -1072,7 +1076,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     void this.revision;
     const filtered = this.filteredRecords;
     const totalFiltered = filtered.length;
-    const regionLabel = resolveAccessibleName(this, this.label, this.text('logViewerLabel'));
+    const regionLabel = resolveAccessibleName(
+      this,
+      typeof this.label === 'string' ? this.label : undefined,
+      this.text('logViewerLabel'),
+    );
     const showLimit = this.totalDroppedCount > 0;
     const limitText = showLimit
       ? this.text('logViewerLimit', {
@@ -1081,7 +1089,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         })
       : '';
     const emptyText =
-      this.emptyLabel !== undefined && this.emptyLabel.trim().length > 0
+      typeof this.emptyLabel === 'string' && this.emptyLabel.trim().length > 0
         ? this.emptyLabel
         : this.retainedCount > 0
           ? this.text('logViewerNoMatches')
@@ -1143,13 +1151,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       windowRows.push(renderRowAt(index));
     }
 
+    const searchText = this.effectiveSearch;
     const matchCount = this.matcher.active ? totalFiltered : 0;
-    const matchSummary = this.search.length > 0 ? this.formatMatchSummary(matchCount) : '';
+    const matchSummary = searchText.length > 0 ? this.formatMatchSummary(matchCount) : '';
 
     return html`
       <div part="base" role="region" aria-label=${regionLabel ?? ''} @keydown=${this.onBaseKeyDown}>
         ${renderLogToolbar({
-          search: this.search,
+          search: searchText,
           regex: this.regex,
           regexError: this.matcher.regexError,
           wrap: this.wrap,

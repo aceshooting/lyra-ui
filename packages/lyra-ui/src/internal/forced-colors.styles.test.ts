@@ -2,7 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { roundedCenterOf } from '../../test/geometry.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../test/wtr-mouse.js';
-import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
+import { enterForcedColors, setColorScheme, setForcedColors } from '../../test/wtr-media.js';
 import {
   forcedColorsDataFill,
   forcedColorsDivider,
@@ -266,6 +266,46 @@ it('paints paired hover solid and active double outlines with forcedColorsIntera
     expect(getComputedStyle(btn).outlineWidth).to.equal('2px');
   } finally {
     await resetMouse();
+    await setForcedColors('none');
+  }
+});
+
+it('opts Highlight-painted selected states and their text labels out of forced-color backplate adjustment', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">
+    <style>
+      .probe { forced-color-adjust: none; background-color: Highlight; color: HighlightText; }
+      ${forcedColorsSelected.cssText}
+      ${forcedColorsPart('.custom').cssText}
+    </style>
+    <span class="probe"></span>
+    <div id="plain"><span class="label">Plain</span></div>
+    <div id="selected" aria-selected="true"><span class="label">Selected</span></div>
+    <div id="custom" class="custom"><span class="label">Custom</span></div>
+  </div>`);
+  if (CSS.supports('forced-color-adjust', 'none')) {
+    expect(paint(root, '#selected').forcedColorAdjust).to.equal('auto');
+    expect(paint(root, '#custom').forcedColorAdjust).to.equal('auto');
+  }
+  if (!(await enterForcedColors())) return;
+  try {
+    await setColorScheme('dark');
+    const probe = paint(root, '.probe');
+    for (const id of ['#selected', '#custom']) {
+      const state = paint(root, id);
+      const label = paint(root, `${id} .label`);
+      expect(state.backgroundColor, `${id} fill`).to.equal(probe.backgroundColor);
+      expect(label.color, `${id} label color`).to.equal(probe.color);
+      if (CSS.supports('forced-color-adjust', 'none')) {
+        expect(state.forcedColorAdjust, `${id} adjust`).to.equal('none');
+        expect(label.forcedColorAdjust, `${id} label adjust`).to.equal('none');
+      }
+    }
+    if (CSS.supports('forced-color-adjust', 'none')) {
+      expect(paint(root, '#plain').forcedColorAdjust).to.equal('auto');
+      expect(paint(root, '#plain .label').forcedColorAdjust).to.equal('auto');
+    }
+  } finally {
+    await setColorScheme('no-preference');
     await setForcedColors('none');
   }
 });

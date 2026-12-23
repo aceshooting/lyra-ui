@@ -600,7 +600,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   #labels: string[] = [];
-  /** Category labels for the x axis (or slice/spoke names), aligned by index with each series' `data`. */
+  /** Category labels for the x axis (or slice/spoke names), aligned by index with each series' `data`.
+   * @default []
+   */
   @property({ attribute: false })
   get labels(): string[] {
     return this.#streamBuffer ? (this.#streamBuffer.materializeLabels() as string[]) : this.#labels;

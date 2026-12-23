@@ -354,8 +354,10 @@ export class LyraGauge extends LyraElement {
       [...changed.keys()].every((key) => key === 'valueFit' || key === 'labelFit');
     if (onlyFitChanged && this.shape !== 'linear') return;
     // On first connect, let the freshly armed ResizeObserver deliver the post-layout measurement
-    // in the browser's own layout pass instead of forcing a synchronous reflow before paint.
-    if (!this.#hasObservedSize && this.#captionObserver.active) return;
+    // when no label or value caption needs immediate hydration fitting.
+    if (!this.#hasObservedSize && this.#captionObserver.active && !normalizeLabel(this.label) && !this.#displayText) {
+      return;
+    }
     queueMicrotask(() => this.#fitCaptions());
   }
 

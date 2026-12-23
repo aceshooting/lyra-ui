@@ -2,7 +2,6 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
 import { flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement, isShadowRoot } from './dom-guards.js';
-import { OwnedFrame } from './owned-timer.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
 
@@ -216,13 +215,11 @@ export interface ScrollRegionTarget {
  */
 export class ScrollRegionController implements ReactiveController {
   private readonly regions = new Map<HTMLElement, { name: string | undefined; role: boolean; handle: ScrollRegionHandle }>();
-  private readonly syncFrame: OwnedFrame;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean },
     private readonly resolve: () => readonly (ScrollRegionTarget | null | undefined)[],
   ) {
-    this.syncFrame = new OwnedFrame(host);
     host.addController(this);
   }
 
@@ -231,64 +228,15 @@ export class ScrollRegionController implements ReactiveController {
   }
 
   hostUpdated(): void {
-    if (!this.host.isConnected) {
-      this.release();
-      return;
-    }
-    // Apply name/role updates and drop removed regions without layout reads; only schedule an
-    // animation frame when at least one live target needs geometry measurement.
-    if (this.syncMetadataWithoutLayout()) this.scheduleSync();
-    else this.syncFrame.cancel();
+    this.sync();
   }
 
   hostDisconnected(): void {
     this.release();
   }
 
-  private scheduleSync(): void {
-    if (this.syncFrame.pending) return;
-    const view = this.host.ownerDocument.defaultView;
-    if (!view || typeof view.requestAnimationFrame !== 'function') {
-      this.sync();
-      return;
-    }
-    this.syncFrame.schedule(() => this.sync());
-  }
-
-  private syncMetadataWithoutLayout(): boolean {
-    const targets = this.resolve();
-    if (this.regions.size === 0) {
-      for (const target of targets) {
-        if (target) return true;
-      }
-      return false;
-    }
-    const live = new Set<HTMLElement>();
-    for (const target of targets) {
-      if (!target) continue;
-      const { el, name } = target;
-      const role = target.role !== false;
-      live.add(el);
-      const existing = this.regions.get(el);
-      if (!existing) continue;
-      const controls = regionControls.get(existing.handle);
-      if (existing.name !== name || existing.role !== role) {
-        existing.name = name;
-        existing.role = role;
-        controls?.updateMetadata(name, role);
-      }
-    }
-    for (const [el, region] of this.regions) {
-      if (live.has(el)) continue;
-      region.handle();
-      this.regions.delete(el);
-    }
-    return live.size > 0;
-  }
-
   /** Re-resolves and re-measures now; for a body whose content changed outside a host update. */
   sync(): void {
-    this.syncFrame.cancel();
     if (!this.host.isConnected) {
       this.release();
       return;
@@ -320,12 +268,10 @@ export class ScrollRegionController implements ReactiveController {
 
   /** The bodies currently tracked (as of the last sync), in resolve order. */
   elements(): HTMLElement[] {
-    if (this.syncFrame.pending) this.sync();
     return [...this.regions.keys()];
   }
 
   private release(): void {
-    this.syncFrame.cancel();
     for (const region of this.regions.values()) region.handle();
     this.regions.clear();
   }

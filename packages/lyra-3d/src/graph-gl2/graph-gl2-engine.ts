@@ -367,13 +367,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     }
   };
 
-  const populateTextures = (): void => {
-    if (!graph) {
-      nodeTex.resize(0);
-      edgeTex.resize(0);
-      return;
-    }
-    const { nodeCount, edgeCount, positions, sizes, categories, directed, source, target, spatialAppearance } = graph;
+  const populateTextures = (current: StoredGraph): void => {
+    const { nodeCount, edgeCount, positions, sizes, categories, directed, source, target, spatialAppearance } = current;
     const palette = style.palette;
     const defaultSize = style.pointSize;
     const defaultLineWidth = style.lineWidth;
@@ -841,7 +836,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       }
       syncCanvasBackingSize();
       host.rendering?.({ software });
-      if (graph) populateTextures();
+      if (graph) populateTextures(graph);
       requestRedraw(true);
     },
 
@@ -944,7 +939,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         degrees,
         hasCurvature,
       };
-      populateTextures();
+      populateTextures(graph);
       requestRedraw(true);
     },
 
@@ -962,7 +957,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         const checked = inspectTypedArray(appearance.directed, ['Uint8Array']);
         if (checked && checked.length === graph.edgeCount) graph.directed = copyTypedArray(checked);
       }
-      populateTextures();
+      populateTextures(graph);
       requestRedraw(true);
     },
 
@@ -1005,7 +1000,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       if (disposed) return;
       style = resolveLyra3dStyle(rawStyle);
       syncCanvasBackingSize();
-      if (graph) populateTextures();
+      if (graph) populateTextures(graph);
       requestRedraw(false);
     },
 
