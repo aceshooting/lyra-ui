@@ -19,6 +19,7 @@ import {
   shellFunctionRange,
   writeFakeNode,
 } from './release-integrity-fixtures.mjs';
+import { pruneReleaseAgeExcludes } from './prune-release-age-excludes.mjs';
 
 function assertCanonicalRegenOrder(source) {
   const expectedCommands = [
@@ -330,6 +331,22 @@ test('upgrade protects managed peer floors before synchronizing package-manager 
   );
 });
 
+test('release-age exclusions keep only the versions the lockfile resolves', () => {
+  const lockfile = "---\npackages:\n\n  pnpm@1.0.0:\n    resolution: {}\n\n---\npackages:\n\n  '@scope/a@2.0.0':\n    resolution: {}\n\n  b@1.1.0:\n    resolution: {}\n\nsnapshots:\n\n  b@1.0.0:\n    dev: true\n";
+  const workspace = (entries) => `packages:\n  - 'packages/*'\n${entries.length ? `minimumReleaseAgeExclude:\n${entries.join('\n')}\n` : ''}allowBuilds:\n  esbuild: true\n`;
+  const pruned = pruneReleaseAgeExcludes(workspace([
+    '  # Reviewed exclusion.',
+    "  - '@scope/a@1.0.0 || 2.0.0'",
+    '  - b@1.0.0 || 1.1.0',
+    '  - gone@3.0.0',
+    "  - '@trusted/*'",
+  ]), lockfile);
+  assert.equal(pruned, workspace(['  # Reviewed exclusion.', "  - '@scope/a@2.0.0'", '  - b@1.1.0', "  - '@trusted/*'"]));
+  assert.equal(pruneReleaseAgeExcludes(pruned, lockfile), pruned);
+  assert.equal(pruneReleaseAgeExcludes(workspace(['  - gone@3.0.0']), lockfile), workspace([]));
+  assert.throws(() => pruneReleaseAgeExcludes(pruned, ''), /no packages section/u);
+});
+
 test('upgrade dependency-only mode refreshes and deduplicates transitive dependencies before synchronizing peers and fails closed', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'lyra-upgrade-mode-'));
   try {
@@ -371,6 +388,8 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
     const dedupeIndex = dependencyOnly.commands.indexOf('pnpm dedupe\n');
     assert.equal(exactShellCommandCount(dependencyOnly.commands, 'pnpm dedupe'), 1);
     assert.ok(dedupeIndex > refreshIndex, 'dedupe must follow the transitive update');
+    const pruneIndex = dependencyOnly.commands.indexOf('node scripts/prune-release-age-excludes.mjs');
+    assert.ok(pruneIndex > dedupeIndex, 'prune release-age exclusions against the final lockfile');
     const docxToolchainIndex = dependencyOnly.commands.indexOf('lock.toolchain.vite = docsRequire("vite/package.json").version;');
     assert.ok(docxToolchainIndex > dedupeIndex, 'resolve the engine Vite pin from the final installed graph');
     const docxIndex = dependencyOnly.commands.indexOf('node scripts/sync-docx-engine-peer.mjs');

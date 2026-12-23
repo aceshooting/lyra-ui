@@ -183,6 +183,10 @@ echo "==> Deduplicating refreshed workspace dependencies"
 pnpm dedupe
 
 echo
+echo "==> Pruning release-age exclusions of versions no longer installed"
+node scripts/prune-release-age-excludes.mjs
+
+echo
 echo "==> Synchronizing the DOCX engine toolchain pins"
 # Vite must come from the installed graph after the transitive refresh and deduplication.
 node -e '
