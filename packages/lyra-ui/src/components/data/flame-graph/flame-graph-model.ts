@@ -139,7 +139,7 @@ export interface FlameBuildLimits {
 }
 
 export const FLAME_ROW_HEIGHT = 22;
-export const FLAME_ROW_GAP = 2;
+const FLAME_ROW_GAP = 2;
 export const FLAME_ROW_PITCH = FLAME_ROW_HEIGHT + FLAME_ROW_GAP;
 export const FLAME_MIN_VISIBLE_PX = 0.75;
 

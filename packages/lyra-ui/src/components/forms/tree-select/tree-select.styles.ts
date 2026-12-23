@@ -340,7 +340,6 @@ export const styles = css`
     pointer-events: auto;
   }
   [part~='tag-overflow'] {
-    color: var(--lr-color-text-quiet);
     white-space: nowrap;
   }
   [part='tag-label'] {

@@ -675,6 +675,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const annotations = this.markupDraft ? [...this._annotations, this.markupDraft] : this._annotations;
     if (!annotations.length) return this.previewMarkupCache = undefined;
     // Probing token colours forces style work; ThemeWatcher, reconnect and adoption invalidate the cache.
+    // Also verify forced-colors parity when a repaint runs before MediaQueryList dispatches change.
+    const forced = !!this.ownerDocument.defaultView?.matchMedia?.('(forced-colors: active)').matches;
+    if (this.previewPaint && Boolean(this.previewPaint.outline) !== forced) this.previewPaint = undefined;
     const paint = this.previewPaint ?? (this.previewPaint = this.markupPaint(true));
     const cached = this.previewMarkupCache;
     if (cached && sameEditorAnnotations(cached.annotations, annotations) && cached.paint.stroke === paint.stroke &&

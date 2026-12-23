@@ -88,7 +88,7 @@ export interface KeyValueValidation {
 }
 
 export const EMPTY_ROWS: readonly KeyValueRow[] = Object.freeze([]);
-export const EMPTY_PUBLIC_ENTRIES: readonly LyraKeyValueEntry[] = Object.freeze([]);
+const EMPTY_PUBLIC_ENTRIES: readonly LyraKeyValueEntry[] = Object.freeze([]);
 
 const compiledPatternCache = new Map<string, RegExp | null>();
 

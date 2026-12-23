@@ -568,6 +568,8 @@ export class MapEngineConnection {
     if (hashCamera) {
       camera.pendingFit = undefined;
       camera.pendingCommand = undefined;
+      camera.deferredEpoch += 1;
+      camera.deferredWork = [];
       // Retain the constrained initial camera immediately, then publish after the current update.
       // A newer authored camera wins; construction does not synthesize a view-change event.
       const connection = this.session.connection;

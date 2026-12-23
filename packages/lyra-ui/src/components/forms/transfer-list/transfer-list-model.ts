@@ -37,7 +37,7 @@ export interface LyraTransferEventDetail {
 export type TransferPaneId = 'available' | 'selected';
 
 /** Pane item count above which fixed-height windowed virtualization activates. */
-export const VIRTUALIZATION_THRESHOLD = 100;
+const VIRTUALIZATION_THRESHOLD = 100;
 /** Fixed row height (px) used when windowed virtualization is active. */
 export const VIRTUAL_ROW_HEIGHT = 40;
 /** Fallback list viewport height (px) used before layout measurement or in SSR. */
@@ -52,7 +52,7 @@ const TRANSFER_LIST_MAX_INSPECTED = 20_000;
 /** Maximum selected values retained from a single `value` assignment. */
 const TRANSFER_LIST_MAX_VALUES = 10_000;
 
-export const EMPTY_TRANSFER_ITEMS: readonly LyraTransferItem[] = Object.freeze([]);
+const EMPTY_TRANSFER_ITEMS: readonly LyraTransferItem[] = Object.freeze([]);
 export const EMPTY_TRANSFER_VALUES: readonly string[] = Object.freeze([]);
 
 /** Normalized internal item with frozen public snapshot. */

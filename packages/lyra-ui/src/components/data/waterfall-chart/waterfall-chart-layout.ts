@@ -6,7 +6,7 @@ import type {
 } from './waterfall-chart-model.js';
 
 /** Computed tick and gridline geometry along the value axis. */
-export interface WaterfallTickLayout {
+interface WaterfallTickLayout {
   readonly value: number;
   readonly lineX1: number;
   readonly lineY1: number;
@@ -36,7 +36,7 @@ export interface WaterfallBarLayout {
 }
 
 /** Computed dashed bridge connector linking consecutive waterfall steps. */
-export interface WaterfallConnectorLayout {
+interface WaterfallConnectorLayout {
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
