@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { nextFrame } from '../../../../test/frames.js';
+import { prepareLyraSeriesData, type LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-line-chart.js';
 import '../../lr-chart.js';
 import '../../lr-histogram.js';
@@ -289,5 +290,90 @@ describe('lr-chart coalesced ring-buffer streaming', () => {
     hist.legendPosition = 'auto';
     await hist.updateComplete;
     expect(hist.legendPosition).to.equal('auto');
+  });
+
+  it('updates prepared line series in place while refreshing onClick, bounding hidden sr-only rows, and delegating table clicks', async () => {
+    const makePrepared = (offset: number, rev: string, label = 'Signal'): Promise<LyraPreparedSeriesData> =>
+      prepareLyraSeriesData(
+        [
+          {
+            id: 's',
+            label,
+            input: {
+              revision: rev,
+              count: 4_000,
+              read(start, size) {
+                return Array.from({ length: size }, (_, i) => {
+                  const x = start + i;
+                  return { x: x + offset, y: ((x + offset) % 25) + offset };
+                });
+              },
+            },
+          },
+        ],
+        { maxPointsPerSeries: 200 },
+      );
+
+    const p1 = await makePrepared(0, 'r1');
+    const el = await fixture<LyraChart & { preparedData: LyraPreparedSeriesData | null }>(html`
+      <lr-chart type="line" without-animation .preparedData=${p1}></lr-chart>
+    `);
+    await waitUntil(() => el.chart !== undefined, 'prepared chart did not initialize', { timeout: 5000 });
+    await el.updateComplete;
+
+    // Hidden sr-only table is bounded to 64 rows on dense prepared series, and expands when withDataTable=true.
+    expect(el.shadowRoot!.querySelectorAll('table.sr-only tbody tr').length).to.be.at.most(64);
+
+    // Updating preparedData with a matching series shape reuses datasets in place without calling buildConfig().
+    const peer = el.chart!;
+    const data0Ref = peer.data.datasets[0]!.data;
+    const oldOnClick = peer.options['onClick'];
+    const seam = el as unknown as { buildConfig(): unknown };
+    const origBuildConfig = seam.buildConfig;
+    let buildConfigCalls = 0;
+    seam.buildConfig = function () {
+      buildConfigCalls += 1;
+      return origBuildConfig.call(this);
+    };
+    try {
+      const p2 = await makePrepared(100, 'r2');
+      el.preparedData = p2;
+      await el.updateComplete;
+      expect(el.chart).to.equal(peer);
+      expect(buildConfigCalls).to.equal(0);
+      expect(peer.data.datasets[0]!.data).to.equal(data0Ref);
+      expect(peer.options['onClick']).to.not.equal(oldOnClick);
+      const scales = peer.options['scales'] as { x: { min: number; max: number }; y: { min: number; max: number } };
+      expect(scales.x.min).to.equal(100);
+      expect(scales.x.max).to.equal(4_099);
+
+      // Delegated tbody click activates the exact rendered datum.
+      el.withDataTable = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('table tbody tr').length).to.be.greaterThan(64);
+      const selected: number[] = [];
+      el.addEventListener('lr-source-point-select', (e) => {
+        selected.push((e as CustomEvent<{ sourceIndex: number }>).detail.sourceIndex);
+      });
+      const firstBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('tbody [part="data-table-button"]')!;
+      firstBtn.click();
+      expect(selected).to.deep.equal([0]);
+
+      // Changing series label exits the in-place fast path and rebuilds config cleanly.
+      const p3 = await makePrepared(200, 'r3', 'Renamed');
+      el.preparedData = p3;
+      await el.updateComplete;
+      expect(buildConfigCalls).to.be.greaterThan(0);
+    } finally {
+      seam.buildConfig = origBuildConfig;
+    }
+
+    // Adding a center slot triggers overlay update via slotchange.
+    const center = document.createElement('span');
+    center.slot = 'center';
+    center.textContent = 'Center';
+    el.append(center);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="center"]')).to.not.equal(null);
   });
 });

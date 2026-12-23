@@ -1,7 +1,6 @@
 import type { CSSResult, css, html, nothing } from 'lit';
 import type { live } from 'lit/directives/live.js';
 import type { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
-import type { requestThenCommit } from '../../../internal/request-commit.js';
 import type { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import type { formatCsvNumber, localeDecimalMark } from '../../../internal/csv.js';
 import type { callerFormatted } from '../../../internal/caller-format.js';
@@ -26,7 +25,6 @@ export interface DataGridEditingKit {
   readonly activeTint: typeof activeTint;
   readonly focusRingOffsetInsetOffset: CSSResult;
   readonly formControlTouchFontFloor: typeof formControlTouchFontFloor;
-  readonly requestThenCommit: typeof requestThenCommit;
   readonly captureFocusContinuity: typeof captureFocusContinuity;
   readonly mayRestoreHostFocus: typeof mayRestoreHostFocus;
   readonly shadowFocusTarget: typeof shadowFocusTarget;

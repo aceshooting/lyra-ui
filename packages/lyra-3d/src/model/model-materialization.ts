@@ -141,7 +141,7 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
       }
       for (let index = 0; index < descriptor.nodes.length; index++) for (const child of descriptor.nodes[index]!.children) { yield 'records'; nodes[index]!.add(nodes[child]!); }
       const pending: Object3D[] = []; for (const index of descriptor.roots) { yield 'records'; pending.push(nodes[index]!); }
-      while (pending.length) { yield 'records'; const node = pending.pop()!; node.matrixWorld.copy(node.parent ? node.parent.matrixWorld.clone().multiply(node.matrix) : node.matrix); for (const child of node.children) { yield 'records'; pending.push(child); } }
+      while (pending.length) { yield 'records'; const node = pending.pop()!; if (node.parent) node.matrixWorld.multiplyMatrices(node.parent.matrixWorld, node.matrix); else node.matrixWorld.copy(node.matrix); for (const child of node.children) { yield 'records'; pending.push(child); } }
       const bounds = new Box3(); let vertices = 0; let indices = 0; const selected = nodes[descriptor.selectedRoot]!; const selectedNodes = [selected];
       while (selectedNodes.length) {
         yield 'records'; const node = selectedNodes.pop()!; for (const child of node.children) { yield 'records'; selectedNodes.push(child); }

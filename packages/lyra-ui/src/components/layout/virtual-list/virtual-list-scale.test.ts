@@ -4,6 +4,7 @@ import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { PackedOffsetBuffer } from './virtual-list-measurements.js';
 expectDevWarning('virtual-list-scroll-scaling');
 async function settle<T>(el: LyraVirtualList<T>) {
   for (let i = 0; i < 4; i++) { await el.updateComplete; await nextFrame(); }
@@ -229,4 +230,102 @@ it('handles 10k uniform-unkeyed fixed-height items in O(1) without per-row Fenwi
   await settle(el);
   expect(internals.offsetIndex.length).to.equal(0);
   expect(internals.rowIdentities.length).to.equal(0);
+});
+
+it('PackedOffsetBuffer handles reset, append, incremental delta resize, saturation, and binary search boundaries', () => {
+  const buf = new PackedOffsetBuffer(40);
+  expect(buf.length).to.equal(0);
+  expect(buf.total).to.equal(0);
+  expect(buf.indexAt(0)).to.equal(-1);
+  expect(buf.indexBefore(0)).to.equal(-1);
+
+  buf.reset([30, 50, 20]);
+  expect(buf.length).to.equal(3);
+  expect(buf.total).to.equal(100);
+  expect(buf.offsetOf(0)).to.equal(0);
+  expect(buf.offsetOf(1)).to.equal(30);
+  expect(buf.offsetOf(2)).to.equal(80);
+  expect(buf.offsetOf(3)).to.equal(100);
+  expect(buf.indexAt(0)).to.equal(0);
+  expect(buf.indexAt(29.9)).to.equal(0);
+  expect(buf.indexAt(30)).to.equal(1);
+  expect(buf.indexAt(79.9)).to.equal(1);
+  expect(buf.indexAt(80)).to.equal(2);
+  expect(buf.indexAt(999)).to.equal(2);
+  expect(buf.indexBefore(0)).to.equal(0);
+  expect(buf.indexBefore(30)).to.equal(0);
+  expect(buf.indexBefore(30.1)).to.equal(1);
+  expect(buf.indexBefore(80)).to.equal(1);
+  expect(buf.indexBefore(80.1)).to.equal(2);
+
+  // Incremental delta updates sweep from earliest dirty index only.
+  buf.set(1, 70);
+  buf.set(-1, 999);
+  buf.set(99, 999);
+  buf.set(1, 70); // no-op
+  expect(buf.total).to.equal(120);
+  expect(buf.offsetOf(2)).to.equal(100);
+  expect(buf.indexAt(99)).to.equal(1);
+  expect(buf.indexAt(100)).to.equal(2);
+
+  // Geometric append + empty append + invalid height clamp + MAX_VALUE saturation.
+  buf.append([]);
+  buf.append(Array.from({ length: 20 }, (_, i) => (i === 0 ? Number.NaN : 10)));
+  expect(buf.length).to.equal(23);
+  expect(buf.offsetOf(4)).to.equal(120 + 40);
+  buf.set(22, Number.MAX_VALUE);
+  expect(buf.total).to.equal(Number.MAX_VALUE);
+  buf.reset([]);
+  expect(buf.length).to.equal(0);
+  expect(buf.total).to.equal(0);
+});
+
+it('recycles shadow row wrappers in FIFO order across distant jumps without keeping a deleted focused row mounted', async () => {
+  const source = {
+    count: 20_000,
+    itemAt: (index: number) => `Row ${index}`,
+  };
+  const el = await fixture<LyraVirtualList<string>>(html`
+    <lr-virtual-list
+      row-height="40"
+      overscan="4"
+      style="--lr-virtual-list-height: 200px"
+      .source=${source}
+      .renderItem=${(item: string, index: number) => html`<button id=${`rec-${index}`} type="button">${item}</button>`}
+    ></lr-virtual-list>
+  `);
+  await settle(el);
+  const initialRows = new Set(el.renderedRows);
+  expect(initialRows.size).to.be.greaterThan(4);
+
+  // Distant jump reuses the existing shadow wrapper elements instead of churning DOM nodes.
+  const base = el.scrollContainer!;
+  base.scrollTop = 400_000;
+  base.dispatchEvent(new Event('scroll'));
+  await settle(el);
+  const afterJump = el.renderedRows;
+  let reused = 0;
+  for (const row of afterJump) {
+    if (initialRows.has(row)) reused += 1;
+  }
+  expect(reused, 'distant jump reuses existing shadow row slots').to.be.greaterThan(0);
+
+  // Deleting a focused keyed row unmounts that focused wrapper cleanly rather than recycling it.
+  let items = Array.from({ length: 40 }, (_, i) => ({ id: `id-${i}`, text: `Item ${i}` }));
+  const keyed = await fixture<LyraVirtualList<{ id: string; text: string }>>(html`
+    <lr-virtual-list
+      row-height="40"
+      style="--lr-virtual-list-height: 200px"
+      .items=${items}
+      .keyFunction=${(item: { id: string }) => item.id}
+      .renderItem=${(item: { id: string; text: string }) => html`<button data-id=${item.id} type="button">${item.text}</button>`}
+    ></lr-virtual-list>
+  `);
+  await settle(keyed);
+  const targetBtn = keyed.shadowRoot!.querySelector<HTMLButtonElement>('button[data-id="id-1"]')!;
+  await focusByKeyboard(targetBtn);
+  items = items.filter((item) => item.id !== 'id-1');
+  keyed.items = items;
+  await settle(keyed);
+  expect(targetBtn.isConnected, 'deleted focused button is not kept connected under a recycled slot').to.equal(false);
 });

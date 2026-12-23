@@ -157,12 +157,37 @@ test('malformed, oversized, changing or disposed documents are refused', () => {
 
 test('painted paragraph identity follows current body order across duplicate text and edits', () => {
   const first = paragraph('Repeated'), second = paragraph('Repeated'), nested = paragraph('Repeated');
-  const h = fixture([first, el('tbl', [el('tr', [el('tc', [nested])])]), second]);
+  const table = el('tbl', [el('tr', [el('tc', [nested])])]);
+  const h = fixture([first, table, second]);
+  const initial = h.helper.paragraphIndexes()!;
+  assert.deepEqual([...initial], [[first.id, 0], [second.id, 2]]);
+  // Text-only edits bump the package revision without moving paragraphs, reusing the map identity.
+  h.f.revision++;
+  assert.equal(h.helper.paragraphIndexes(), initial);
+  // Appending after an unchanged prefix copies the prefix and adds the new paragraph.
+  const trailing = paragraph('Trailing');
+  (h.body.children as OoxmlNode[]).push(trailing);
+  h.f.revision++;
+  const appended = h.helper.paragraphIndexes()!;
+  assert.notEqual(appended, initial);
+  assert.deepEqual([...appended], [[first.id, 0], [second.id, 2], [trailing.id, 3]]);
+  // Removing a trailing paragraph shrinks the map without keeping the removed entry.
+  (h.body.children as OoxmlNode[]).pop();
+  h.f.revision++;
   assert.deepEqual([...h.helper.paragraphIndexes()!], [[first.id, 0], [second.id, 2]]);
+  // Replacing a paragraph with a non-paragraph block drops its id instead of keeping it in the prefix.
+  (h.body.children as OoxmlNode[])[0] = el('tbl', [el('tr', [el('tc', [paragraph('Cell')])])]);
+  h.f.revision++;
+  assert.deepEqual([...h.helper.paragraphIndexes()!], [[second.id, 2]]);
+  // Inserting at the front shifts every following paragraph index.
   const inserted = paragraph('Repeated');
-  (h.body.children as OoxmlNode[]).unshift(inserted);
+  (h.body.children as OoxmlNode[]).splice(0, 1, inserted, first);
   h.f.revision++;
   assert.deepEqual([...h.helper.paragraphIndexes()!], [[inserted.id, 0], [first.id, 1], [second.id, 3]]);
+  // Duplicate canonical identity after a matching prefix is still refused.
+  (h.body.children as OoxmlNode[]).push(first);
+  h.f.revision++;
+  assert.equal(h.helper.paragraphIndexes(), null, 'ambiguous canonical identity after prefix');
   assert.equal(fixture([first, first]).helper.paragraphIndexes(), null, 'ambiguous canonical identity');
   h.f.onPackage = () => { h.f.revision++; };
   assert.equal(h.helper.paragraphIndexes(), null);

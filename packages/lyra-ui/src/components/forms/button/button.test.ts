@@ -944,4 +944,44 @@ describe("lr-button", () => {
       }
     }
   });
+
+  it('updates adornment wrappers and icon-only state via delegated slotchange and omits default empty value reflection', async () => {
+    const el = await fixture<LyraButton>(html`<lr-button>Save</lr-button>`);
+    expect(el.hasAttribute('value'), 'default empty value is not reflected').to.equal(false);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    const startWrap = el.shadowRoot!.querySelector<HTMLElement>('[part~="start"]')!;
+    const endWrap = el.shadowRoot!.querySelector<HTMLElement>('[part~="end"]')!;
+    expect(startWrap.hidden).to.equal(true);
+    expect(endWrap.hidden).to.equal(true);
+    expect(base.hasAttribute('data-icon-button')).to.equal(false);
+
+    const prefix = document.createElement('span');
+    prefix.slot = 'start';
+    prefix.textContent = '+';
+    el.append(prefix);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(startWrap.hidden).to.equal(false);
+
+    prefix.remove();
+    const suffix = document.createElement('span');
+    suffix.slot = 'end';
+    suffix.textContent = '>';
+    el.append(suffix);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(startWrap.hidden).to.equal(true);
+    expect(endWrap.hidden).to.equal(false);
+
+    // Replace text label with an icon-only default slot child and verify icon-button detection updates.
+    suffix.remove();
+    el.setAttribute('aria-label', 'Save');
+    el.textContent = '';
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    el.append(icon);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(base.hasAttribute('data-icon-button')).to.equal(true);
+    expect(endWrap.hidden).to.equal(true);
+  });
 });

@@ -396,3 +396,58 @@ test('readReplacementFile reports refusal and recovers focus when replaceImage r
   assert.deepEqual(reported, ['stale-revision']);
   assert.equal(recovered, 1);
 });
+
+test('EditorOverlays skips scroll frames without overlays and reuses measured chart chrome at unchanged widths', async () => {
+  const chart: DocxChartModel = {
+    type: 'bar', stacked: false, title: 'Q1', labels: ['A'], series: [{ label: 'S1', data: [1] }],
+  };
+  const { session: liveSession, engine } = await opened();
+  let charts: { drawingId: string; model: DocxChartModel }[] = [];
+  engine.charts = () => charts;
+  let scheduled = 0;
+  let titleMeasures = 0;
+  let drawingTop = 10;
+  const rect = { left: 0, top: 0, width: 400, height: 300 };
+  const documentPart = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0 };
+  const viewport = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 };
+  const surface = { tag: 'surface' };
+  const drawing = { getAttribute: () => 'd1', getBoundingClientRect: () => ({ left: 10, top: drawingTop, width: 100, height: 80 }) };
+  const chartHost = {
+    getAttribute: () => 'd1',
+    querySelector: (selector: string) => selector === '.chart-title'
+      ? { getBoundingClientRect: () => { titleMeasures++; return { height: 22 }; } } : null,
+  };
+  const { i } = editor({
+    session: liveSession,
+    currentSnapshot: liveSession.snapshot(),
+    mount: {
+      querySelector: (selector: string) => selector === '[data-lr-docx-surface]' ? surface
+        : selector === '[data-lr-docx-viewport]' ? viewport : null,
+      querySelectorAll: (selector: string) => selector === '[data-drawing-node-id]' ? [drawing] : [],
+    },
+    renderRoot: {
+      querySelector: (selector: string) => selector === '[part="document"]' ? documentPart : null,
+      querySelectorAll: (selector: string) => selector === '[part="chart"][data-drawing-id]' ? [chartHost] : [],
+    },
+  });
+  Object.defineProperty(i, 'ownerDocument', {
+    value: { defaultView: { requestAnimationFrame: () => ++scheduled, cancelAnimationFrame: () => {} } },
+    configurable: true,
+  });
+  (globalThis as Record<string, unknown>)['customElements'] ??= { get: () => class {} };
+
+  const overlays = i.overlays as unknown as { onScroll(): void; syncCharts(): void };
+  overlays.onScroll();
+  assert.equal(scheduled, 0, 'scrolling a plain document schedules no overlay animation frame');
+
+  charts = [{ drawingId: 'd1', model: chart }];
+  overlays.onScroll();
+  assert.equal(scheduled, 1, 'scrolling a document with charts schedules an overlay frame');
+
+  overlays.syncCharts();
+  assert.equal(titleMeasures, 1, 'initial chart sync measures title chrome once');
+  drawingTop = 45;
+  overlays.syncCharts();
+  assert.equal(titleMeasures, 1, 'scroll reposition at unchanged width reuses cached chrome without re-measuring');
+  liveSession.destroy();
+});

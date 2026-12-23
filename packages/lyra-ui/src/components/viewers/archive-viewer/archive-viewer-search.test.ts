@@ -1,5 +1,6 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { assembleZip, zipEntry } from './fixtures/zip-builder.js';
 import '../../lr-archive-viewer.js';
 import type { LyraArchiveViewer } from '../../lr-archive-viewer.js';
 import { highlightSheetCount, deferred, buildZip, stubFetch, listingWithEntries, settleVirtualList } from '../../../../test/archive-viewer-fixtures.js';
@@ -38,6 +39,7 @@ ignoreResizeObserverLoopErrors('mounts the archive listing in a virtual list');
 
 
 expectLocaleFallback('ar-EG', ['archiveViewerFile', 'documentPreviewEmpty', 'documentPreviewTypeDocument', 'loadingDocument']);
+expectLocaleFallback('tr', ['archiveViewerFile', 'archiveViewerFolder', 'documentPreviewEmpty', 'documentPreviewTypeDocument', 'loadingDocument']);
 
 describe('lr-archive-viewer', () => {
   it('searches virtualized archive entry names and navigates the matching entry', async () => {
@@ -293,6 +295,69 @@ describe('<lr-archive-viewer> search input and live labels', () => {
       el.strings = { archiveViewerFile: 'Fichier', archiveViewerFolder: 'Dossier' };
       await el.updateComplete;
       await waitUntil(() => kinds().includes('Fichier') && kinds().includes('Dossier'), 'the rows take the new labels');
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps fast ASCII search, locale folding, O(1) fragment jumps, stable renderItem, and detached cleanup at scale', async () => {
+    const zipEntries = [];
+    for (let index = 0; index < 1_200; index++) {
+      zipEntries.push(await zipEntry(`packages/mod-${index}/file-${index}.txt`, 'x'));
+    }
+    zipEntries.push(await zipEntry('src/INDEX-REPORT.md', 'x'));
+    zipEntries.push(await zipEntry('docs/café/résumé.txt', 'x'));
+    const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
+    const restore = stubFetch(assembleZip(zipEntries));
+    try {
+      el.src = 'https://example.test/large.zip';
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list') !== null);
+      const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+        items: readonly { name: string }[];
+        renderItem: unknown;
+        rowHeight: number | 'auto';
+        updateComplete: Promise<boolean>;
+      };
+      await waitUntil(() => list.items?.length === 1_202);
+      list.rowHeight = 36;
+      await list.updateComplete;
+
+      // Fast ASCII search (lowercase + mixed-case + non-ASCII + non-ASCII query against ASCII).
+      const renderItemBeforeSearch = list.renderItem;
+      expect(await el.search('index-report')).to.equal(1);
+      expect(await el.search('file-999')).to.equal(1);
+      expect(await el.search('café')).to.equal(1);
+      expect(await el.search('über-missing')).to.equal(0);
+      expect(await el.search('mod-10')).to.equal(111);
+      expect(await el.searchNext()).to.equal(true);
+      expect(await el.searchPrevious()).to.equal(true);
+      // Search navigation must not rotate renderItem and force all virtual rows to re-render.
+      expect(list.renderItem).to.equal(renderItemBeforeSearch);
+
+      // Turkish locale keeps locale-specific folding for ASCII 'I' -> 'ı'.
+      el.lang = 'tr';
+      await el.updateComplete;
+      expect(await el.search('ı')).to.equal(1);
+      el.lang = 'en';
+      await el.updateComplete;
+
+      // Repeated deep fragment jumps reuse the lazy O(1) index; text-quote resolves ASCII and non-ASCII.
+      expect(await el.scrollToAnchor({ kind: 'fragment', id: 'packages/mod-1100/file-1100.txt' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'fragment', id: 'src/INDEX-REPORT.md' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'index-report.md' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'résumé.txt' })).to.equal(true);
+
+      // Genuine disconnect releases the 1,202-entry listing and cached indices.
+      el.remove();
+      await aTimeout(0);
+      const internals = el as unknown as {
+        fetchState: { kind: string };
+        fragmentIndex: Map<string, number> | null;
+        styledVirtualListRoot: ShadowRoot | null;
+      };
+      expect(internals.fetchState.kind).to.equal('idle');
+      expect(internals.fragmentIndex === null).to.equal(true);
+      expect(internals.styledVirtualListRoot === null).to.equal(true);
     } finally {
       restore();
     }

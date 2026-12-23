@@ -208,3 +208,14 @@ test('the first heading may start at any level; only later jumps are reported', 
   const skipped = fixture([paragraph('Section', 2), paragraph('Deep', 4)]).helper.inspectDocument(); assert(skipped.ok);
   assert.deepEqual(skipped.value.diagnostics.filter(item => item.rule === 'heading-level-skipped').map(item => item.data), [{ previousLevel: 2, level: 4 }]);
 });
+
+test('a hidden stylesheet rule refuses body-headings inspection', () => {
+  const hidden = el('style', [el('rPr', [el('vanish')])], { styleId: 'Hidden', type: 'paragraph' });
+  const inspected = fixture([paragraph('Section', 1)], [hidden]).helper.inspectDocument();
+  assert(inspected.ok);
+  assert.equal(inspected.value.capabilities.find(item => item.code === 'body-headings')?.refused, true);
+  assert.deepEqual(
+    inspected.value.diagnostics.filter(item => item.rule === 'unsupported-content').map(item => item.data),
+    [{ family: 'body-headings' }],
+  );
+});

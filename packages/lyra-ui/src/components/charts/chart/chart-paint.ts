@@ -71,6 +71,11 @@ export class ChartPaint {
 
   seriesPalette(): string[] { return this.controls.palette(); }
 
+  hasExplicitScaleBounds(): boolean {
+    const bounds = this.controls.scaleBounds();
+    return bounds.min !== undefined || bounds.max !== undefined;
+  }
+
   get ownerWindow(): BrowserWindow | undefined {
     return hostWindow(this.host);
   }

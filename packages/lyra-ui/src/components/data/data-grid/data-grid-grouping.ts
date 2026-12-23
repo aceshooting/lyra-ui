@@ -1,27 +1,35 @@
-import { html, nothing, type TemplateResult } from 'lit';
-import { live } from 'lit/directives/live.js';
-import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { callerFormatted } from '../../../internal/caller-format.js';
-import { chevronIcon } from '../../../internal/icons.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
-import { styleMap } from '../../../internal/style-map.js';
+import type { html as htmlFn, nothing as nothingVal, TemplateResult } from 'lit';
+import type { live as liveFn } from 'lit/directives/live.js';
+import type { liveBooleanProperty as liveBooleanPropertyFn } from '../../../internal/native-boolean-property.js';
+import type { styleMap as styleMapFn } from '../../../internal/style-map.js';
+import type { callerFormatted as callerFormattedFn } from '../../../internal/caller-format.js';
 import type { DataGridCells } from './data-grid-cells.js';
-import { columnValue, finiteValue } from './data-grid-processing.js';
 import type { DataGridProjection, GridFocus, GridHost, GridServices } from './data-grid-projection.js';
-import type { DataGridSelection } from './data-grid-selection.js';
-import {
-  arrayHasKey,
-  checkableControl,
-  displayItemKey,
-  safeText,
-  type DataDisplayGroup,
-} from './data-grid-support.js';
-import type { DataGridAggregation } from './data-grid-types.js';
+import type { DataGridSelectionAccess } from './data-grid-io.js';
+import type { DataDisplayGroup, DisplayItem } from './data-grid-support.js';
+import type { DataGridAggregation, DataGridColumn, DataGridKey } from './data-grid-types.js';
 
 export interface GroupRowPoolPosition {
   readonly slotIndex: number;
   readonly visualY: number;
+}
+
+/** Static helpers shared from `DataGridBody` so this lazy chunk has zero static runtime imports. */
+export interface GroupRowUtils {
+  readonly html: typeof htmlFn;
+  readonly nothing: typeof nothingVal;
+  readonly live: typeof liveFn;
+  readonly liveBooleanProperty: typeof liveBooleanPropertyFn;
+  readonly stopChildEvent: (event: Event) => void;
+  readonly callerFormatted: typeof callerFormattedFn;
+  readonly chevronIcon: () => TemplateResult;
+  readonly getNumberFormat: (locale: string, options?: Intl.NumberFormatOptions) => Intl.NumberFormat;
+  readonly styleMap: typeof styleMapFn;
+  readonly columnValue: <R>(column: DataGridColumn<R>, row: R) => unknown;
+  readonly arrayHasKey: (keys: readonly DataGridKey[], key: DataGridKey) => boolean;
+  readonly checkableControl: (value: EventTarget | null | undefined) => HTMLInputElement | null;
+  readonly displayItemKey: <R>(item: DisplayItem<R>) => string;
+  readonly safeText: (value: unknown) => string;
 }
 
 export interface GroupRowRenderContext<Row> {
@@ -29,8 +37,18 @@ export interface GroupRowRenderContext<Row> {
   readonly services: GridServices<Row>;
   readonly cursor: GridFocus<Row>;
   readonly model: DataGridProjection<Row>;
-  readonly selection: DataGridSelection<Row>;
+  readonly selection: DataGridSelectionAccess<Row>;
   readonly cells: DataGridCells<Row>;
+  readonly utils: GroupRowUtils;
+}
+
+function finiteAggregateValue(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : undefined;
+  }
+  return undefined;
 }
 
 /** Computes a column group aggregation over a bucket's rows and extracted column values. */
@@ -44,7 +62,7 @@ export function aggregateValues<Row>(
   const defined = values.filter((value) => value !== null && value !== undefined);
   if (aggregation === 'unique') return [...new Set(defined)];
   if (aggregation === 'uniqueCount') return new Set(defined).size;
-  const numeric = defined.map(finiteValue).filter((value): value is number => value !== undefined);
+  const numeric = defined.map(finiteAggregateValue).filter((value): value is number => value !== undefined);
   if (numeric.length === 0) return aggregation === 'extent' ? [] : undefined;
   if (aggregation === 'sum' || aggregation === 'mean') {
     let scale = 0;
@@ -90,7 +108,23 @@ export function renderGroupRow<Row>(
   ariaRowIndex: number,
   pooled?: GroupRowPoolPosition,
 ): TemplateResult {
-  const { host, services, cursor, model, selection, cells } = context;
+  const { host, services, cursor, model, selection, cells, utils } = context;
+  const {
+    html,
+    nothing,
+    live,
+    liveBooleanProperty,
+    stopChildEvent,
+    callerFormatted,
+    chevronIcon,
+    getNumberFormat,
+    styleMap,
+    columnValue,
+    arrayHasKey,
+    checkableControl,
+    displayItemKey,
+    safeText,
+  } = utils;
   const expanded = arrayHasKey(host.expandedKeys, item.key);
   const eligible = model.memoize(
     `eligible:${item.key}`,

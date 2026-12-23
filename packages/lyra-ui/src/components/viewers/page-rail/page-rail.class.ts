@@ -481,6 +481,8 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
         if (this.thumbnailRowRefs.get(pageNumber) !== callback) return;
         this.thumbnailRowRefs.delete(pageNumber);
         this.thumbnailRefs.delete(pageNumber);
+        this.thumbnailTargets.delete(pageNumber);
+        this.disposeThumbnailHandle(pageNumber);
         this.thumbnailStates.delete(pageNumber);
       };
       this.thumbnailRowRefs.set(pageNumber, callback);
@@ -782,7 +784,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
             ? thumbState === 'unavailable'
               ? html`<lr-file-icon decorative .strings=${this.strings}></lr-file-icon>`
               : html`${keyed(
-                  this.thumbnailGeneration,
+                  `${this.thumbnailGeneration}:${number}`,
                   this.boundViewer.renderPageThumbnailToContainer
                     ? html`<div part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></div>`
                     : html`<canvas part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></canvas>`,

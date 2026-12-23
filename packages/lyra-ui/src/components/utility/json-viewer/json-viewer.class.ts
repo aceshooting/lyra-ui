@@ -1,13 +1,24 @@
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { revealInOwnScroller } from '../../../internal/reveal-row.js';
-import { tag } from '../../../internal/prefix.js';
-import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import {
-  exceedsJsonRowThreshold,
-  flattenJsonRows,
+  detectBoundedViewport,
+  hasExternalHostBlockSize,
+  revealInOwnScroller,
+} from '../../../internal/reveal-row.js';
+import { tag } from '../../../internal/prefix.js';
+import type {
+  LyraVirtualList,
+  LyraVirtualListIndexedSource,
+} from '../../layout/virtual-list/virtual-list.class.js';
+import {
+  computeJsonSearch,
+  EMPTY_JSON_SEARCH,
+  flattenJsonRowsIfLarge,
   type JsonFlatRow,
+  type JsonPathSegment,
+  type JsonSearchState,
+  type JsonSnapshotValue,
+  type JsonValueType,
 } from './json-legacy-rows.js';
-import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -57,26 +68,6 @@ import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEF
 import { LYRA_DEFAULT_circularReference, LYRA_DEFAULT_copyJson, LYRA_DEFAULT_jsonArray, LYRA_DEFAULT_jsonCopyLabel, LYRA_DEFAULT_jsonItemCount, LYRA_DEFAULT_jsonKeyCount, LYRA_DEFAULT_jsonObject, LYRA_DEFAULT_jsonToggleLabel, LYRA_DEFAULT_jsonValue, LYRA_DEFAULT_jsonViewerLabel, LYRA_DEFAULT_jsonViewerLimit } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-type JsonPathSegment = string | number;
-
-type JsonValueType = 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null' | 'undefined';
-
-interface SearchState {
-  keyMatches: Set<string>;
-  valueMatches: Set<string>;
-  /** Stringified paths of every *ancestor* of a match -- not the match itself. */
-  forceExpand: Set<string>;
-  /**
-   * Every path key reachable in the tree as of the last walk -- populated
-   * regardless of whether `query` is set, so `expandedOverrides` can be
-   * pruned down to it whenever `data` changes.
-   */
-  paths: Set<string>;
-  /** Every match, in the same document-walk order as `keyMatches`/`valueMatches` were populated in (key before value at the same path). Backs the `searchNext()`/`searchPrevious()` cursor. */
-  orderedMatches: { pathKey: string; kind: 'key' | 'value' }[];
-  truncated: boolean;
-}
-
 interface RenderBudget {
   remaining: number;
   truncated: boolean;
@@ -114,28 +105,12 @@ interface JsonSnapshotBudget {
   truncated: boolean;
 }
 
-type JsonSnapshotValue = null | undefined | string | number | boolean | bigint |
-  readonly JsonSnapshotValue[] | JsonSnapshotObject;
-
-interface JsonSnapshotObject {
-  readonly [key: string]: JsonSnapshotValue;
-}
-
-type JsonSnapshotContainer = JsonSnapshotObject | JsonSnapshotValue[];
+type JsonSnapshotContainer = { readonly [key: string]: JsonSnapshotValue } | JsonSnapshotValue[];
 
 interface JsonSnapshot {
   readonly value: JsonSnapshotValue;
   readonly truncated: boolean;
 }
-
-const EMPTY_SEARCH: SearchState = {
-  keyMatches: new Set(),
-  valueMatches: new Set(),
-  forceExpand: new Set(),
-  paths: new Set(),
-  orderedMatches: [],
-  truncated: false,
-};
 
 function isArrayContainer(value: unknown): value is readonly unknown[] {
   try {
@@ -339,6 +314,13 @@ function entriesOf(
     if (entries.length < limit) entries.push([key, record[key]!]);
   }
   return { entries, truncated: total > entries.length, total, exact: true };
+}
+
+/** O(1) non-empty check for an owned container snapshot without allocating `Object.keys()`. */
+function hasContainerEntries(value: JsonSnapshotValue): boolean {
+  if (isSnapshotArray(value)) return value.length > 0;
+  for (const _key in value as Record<string, JsonSnapshotValue>) return true;
+  return false;
 }
 
 /** The entry count of an owned container snapshot. */
@@ -596,6 +578,19 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private legacyVirtualList: LyraVirtualList | null = null;
   private legacyVirtualListLoad?: Promise<void>;
   private virtualRowIndexByPath?: ReadonlyMap<string, number>;
+  private virtualScroller: Element | undefined;
+  private hostHadExternalBlockSize = false;
+  private virtualProjectionCache?: {
+    dataSnapshot: JsonSnapshotValue;
+    dataSnapshotTruncated: boolean;
+    expandedOverrides: Map<string, boolean>;
+    expandDepth: number | undefined;
+    expansionSearchKey: Set<string> | null;
+    maxNodes: number;
+    source: LyraVirtualListIndexedSource<JsonFlatRow> | null;
+    truncated: boolean;
+    rowIndexByPath: ReadonlyMap<string, number> | undefined;
+  };
 
   private ensureLegacyVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
@@ -608,22 +603,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.legacyVirtualListLoad = load;
   }
 
-  private hasBoundedHeight(): boolean {
-    if (sanitizeCssLength(this.maxHeight)) return true;
-    const base = this.baseElement;
-    if (!base) return false;
-    const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
-    return Boolean(maxBlock && maxBlock !== 'none');
-  }
-
   private resolveLegacyVirtualScroller(): Element | Window | undefined {
-    const base = this.baseElement;
-    if (base) {
-      if (sanitizeCssLength(this.maxHeight)) return base;
-      const maxBlock = this.ownerDocument.defaultView?.getComputedStyle(base).maxBlockSize;
-      if (maxBlock && maxBlock !== 'none') return base;
-    }
-    return this.ownerDocument.defaultView ?? undefined;
+    return this.virtualScroller ?? this.baseElement ?? this.ownerDocument.defaultView ?? undefined;
   }
 
   private readonly stopInternalListEvent = (event: Event): void => {
@@ -821,7 +802,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   @state() private activeSearchIndex = -1;
 
   /** Memoized result of the last `computeSearch()` walk -- see `willUpdate()`. */
-  private searchState: SearchState = EMPTY_SEARCH;
+  private searchState: JsonSearchState = EMPTY_JSON_SEARCH;
   private searchLocale = '';
   /** Descriptor-safe, frozen data graph admitted on the most recent `data` write. */
   private dataSnapshot: JsonSnapshotValue = undefined;
@@ -1092,110 +1073,19 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     return assertClipboardSize(fallback);
   }
 
-  /**
-   * Builds the key/value-match sets, the ancestor-paths-of-a-match set that
-   * `query` drives, and the full set of path keys reachable in the tree
-   * (`paths`, used to prune `expandedOverrides` -- see `willUpdate()`).
-   * Guards against a self-referencing `data` the same way `renderNode()`
-   * does: a container value already on the current recursion path is
-   * treated as a leaf instead of being walked again.
-   */
-  private computeSearch(): SearchState {
-    const locale = this.effectiveLocale;
-    const query = prepareNeedle(this.query ?? '', locale);
-    if (!query && this.expandedOverrides.size === 0) {
-      return this.dataSnapshotTruncated ? { ...EMPTY_SEARCH, truncated: true } : EMPTY_SEARCH;
-    }
-    const keyMatches = new Set<string>();
-    const valueMatches = new Set<string>();
-    const forceExpand = new Set<string>();
-    const paths = new Set<string>();
-    const orderedMatches: { pathKey: string; kind: 'key' | 'value' }[] = [];
-    const ancestors = new WeakSet<object>();
-    let truncated = this.dataSnapshotTruncated;
-
-    const markAncestors = (path: JsonPathSegment[]): void => {
-      for (let i = path.length - 1; i >= 0; i--) {
-        const ancestor = JSON.stringify(path.slice(0, i));
-        if (forceExpand.has(ancestor)) break;
-        forceExpand.add(ancestor);
-      }
-    };
-
-    type WalkFrame =
-      | {
-          kind: 'visit';
-          value: JsonSnapshotValue;
-          path: JsonPathSegment[];
-          keyLabel?: string;
-        }
-      | { kind: 'leave'; value: object };
-    const stack: WalkFrame[] = [{ kind: 'visit', value: this.dataSnapshot, path: [] }];
-    let visited = 0;
-
-    while (stack.length > 0) {
-      const frame = stack.pop()!;
-      if (frame.kind === 'leave') {
-        ancestors.delete(frame.value);
-        continue;
-      }
-      if (visited >= this.effectiveMaxNodes) {
-        truncated = true;
-        break;
-      }
-      visited += 1;
-      const { value, path, keyLabel } = frame;
-      const pathKey = JSON.stringify(path);
-      paths.add(pathKey);
-      const type = valueType(value);
-      if (query) {
-        let hit = false;
-        if (keyLabel !== undefined && foldSearchText(keyLabel, locale).includes(query)) {
-          keyMatches.add(pathKey);
-          orderedMatches.push({ pathKey, kind: 'key' });
-          hit = true;
-        }
-        if (
-          type !== 'object' &&
-          type !== 'array' &&
-          foldSearchText(formatPrimitive(value, type), locale).includes(query)
-        ) {
-          valueMatches.add(pathKey);
-          orderedMatches.push({ pathKey, kind: 'value' });
-          hit = true;
-        }
-        if (hit) markAncestors(path);
-      }
-      if ((type === 'object' || type === 'array') && !ancestors.has(value as object)) {
-        const available = Math.max(0, this.effectiveMaxNodes - visited);
-        const { entries, truncated: entriesTruncated } = entriesOf(value, available);
-        if (entriesTruncated) truncated = true;
-        if (path.length >= MAX_JSON_DEPTH) {
-          if (entries.length > 0) truncated = true;
-          continue;
-        }
-        ancestors.add(value as object);
-        stack.push({ kind: 'leave', value: value as object });
-        for (let index = entries.length - 1; index >= 0; index -= 1) {
-          const [key, child] = entries[index]!;
-          stack.push({
-            kind: 'visit',
-            value: child,
-            path: [...path, key],
-            keyLabel: String(key),
-          });
-        }
-      }
-    }
-
-    return {
-      keyMatches,
-      valueMatches,
-      forceExpand,
-      paths,
-      orderedMatches,
-      truncated,
-    };
+  private computeSearch(): JsonSearchState {
+    return computeJsonSearch({
+      root: this.dataSnapshot,
+      query: this.query ?? '',
+      locale: this.effectiveLocale,
+      maxNodes: this.effectiveMaxNodes,
+      maxDepth: MAX_JSON_DEPTH,
+      dataSnapshotTruncated: this.dataSnapshotTruncated,
+      tracksPaths: this.expandedOverrides.size > 0,
+      valueType,
+      formatPrimitive,
+      entriesOf,
+    });
   }
 
   private renderCopyButton(
@@ -1227,7 +1117,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     path: JsonPathSegment[],
     keyLabel: string | undefined,
     depth: number,
-    search: SearchState,
+    search: JsonSearchState,
     ancestors: WeakSet<object>,
     budget: RenderBudget,
   ): TemplateResult {
@@ -1281,7 +1171,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       kind: 'head',
       key: pathKey,
       pathKey,
-      path,
+      labelPath: keyLabel === undefined ? undefined : path.map(String).join('.'),
       keyLabel,
       value,
       type,
@@ -1331,8 +1221,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (this.treeSource !== undefined) {
       if (!this.sourceMode) {
         this.sourceMode = true; this.dataSnapshot = undefined; this.dataSnapshotTruncated = false;
-        this.searchState = EMPTY_SEARCH; this.treeMemo = undefined; this.matchElements.clear();
-        this.activeMatchElement = undefined; this.expandedOverrides.clear();
+        this.searchState = EMPTY_JSON_SEARCH; this.treeMemo = undefined; this.virtualProjectionCache = undefined;
+        this.matchElements.clear(); this.activeMatchElement = undefined; this.expandedOverrides.clear();
       }
       this.sourceSearch?.schedule();
       return;
@@ -1363,8 +1253,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const isPrimitiveSnapshot = this.dataSnapshot === null || typeof this.dataSnapshot !== 'object';
     if (!hasQuery && isPrimitiveSnapshot && this.expandedOverrides.size === 0) {
       this.searchState = this.dataSnapshotTruncated
-        ? { ...EMPTY_SEARCH, truncated: true }
-        : EMPTY_SEARCH;
+        ? { ...EMPTY_JSON_SEARCH, truncated: true }
+        : EMPTY_JSON_SEARCH;
       if (this.hasUpdated && (wasSource || changed.has('data') || changed.has('query') || changed.has('maxNodes'))) {
         this.activeSearchIndex = -1;
         this.scheduleAfterUpdate(() => this.emitSearchChange(), 'lr-search-change');
@@ -1562,7 +1452,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     }
     const {
       pathKey,
-      path,
+      labelPath,
       keyLabel,
       value,
       type,
@@ -1576,7 +1466,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     } = row;
     const activeMatch = this.searchState.orderedMatches[this.activeSearchIndex];
     const toggleLabel =
-      (keyLabel === undefined ? undefined : path.map(String).join('.')) ??
+      labelPath ??
       (type === 'array'
         ? this.localize('jsonArray')
         : type === 'object'
@@ -1666,59 +1556,125 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     `;
   };
 
-  private static readonly virtualJsonRowKey = (row: JsonFlatRow): string => row.key;
-
   override render(): TemplateResult {
     if (this.treeSource !== undefined) return this.renderSource();
-    const capped = this.hasBoundedHeight();
+    const maxHeight = sanitizeCssLength(this.maxHeight);
+    if (!this.hasUpdated && !maxHeight) {
+      this.hostHadExternalBlockSize = hasExternalHostBlockSize(this);
+    }
+    const isContainerSnapshot = this.dataSnapshot !== null && typeof this.dataSnapshot === 'object';
+    const viewport = isContainerSnapshot
+      ? detectBoundedViewport(
+          this,
+          this.baseElement,
+          Boolean(maxHeight),
+          '--lr-json-viewer-max-height',
+          this.hostHadExternalBlockSize,
+        )
+      : { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
+    this.virtualScroller = viewport.scroller;
+    if (this.legacyVirtualList) {
+      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+    const capped = viewport.bounded;
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
       this.renderMessageLocale,
       lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes, capped];
     let memo = this.treeMemo;
     if (!memo || deps.some((value, index) => value !== memo!.deps[index])) {
-      this.matchElements.clear();
-      const flattenDeps = {
-        maxNodes: this.effectiveMaxNodes,
-        maxDepth: MAX_JSON_DEPTH,
-        dataSnapshotTruncated: this.dataSnapshotTruncated,
-        isExpanded: (pathKey: string, depth: number) => this.isExpanded(pathKey, depth, this.searchState.forceExpand),
-        valueType,
-        containerSize,
-        entriesOf,
-      };
-      if (capped && exceedsJsonRowThreshold(this.dataSnapshot, flattenDeps)) {
-        this.ensureLegacyVirtualList();
-        const { rows, truncated, rowIndexByPath } = flattenJsonRows(this.dataSnapshot, flattenDeps);
-        this.virtualRowIndexByPath = rowIndexByPath;
-        const tree = html`<lr-virtual-list
-          class="legacy-virtual-list"
-          row-projection="light"
-          row-height="auto"
-          .items=${rows}
-          .keyFunction=${LyraJsonViewer.virtualJsonRowKey}
-          .renderItem=${this.renderVirtualJsonRow}
-          .overscan=${6}
-          aria-label=${hostAriaLabel(this) ?? this.localize('jsonViewerLabel')}
-          @lr-visible-range-change=${this.onVirtualRangeChange}
-          @lr-virtual-scroll=${this.stopInternalListEvent}
-          @lr-load-more=${this.stopInternalListEvent}
-          ${ref(this.bindLegacyVirtualList)}
-        ></lr-virtual-list>`;
-        memo = { deps, tree, limited: truncated || this.searchState.truncated || this.dataSnapshotTruncated, virtualized: true };
-      } else {
+      const previousSource = this.virtualProjectionCache?.source ?? null;
+      let virtualized = false;
+      let tree: TemplateResult;
+      let limited = false;
+      if (capped && isContainerSnapshot) {
+        const expansionSearchKey = this.safeExpandDepth === undefined
+          ? null
+          : (this.searchState.forceExpand.size > 0 ? this.searchState.forceExpand : null);
+        const maxNodes = this.effectiveMaxNodes;
+        let cached = this.virtualProjectionCache;
+        if (
+          !cached
+          || cached.dataSnapshot !== this.dataSnapshot
+          || cached.dataSnapshotTruncated !== this.dataSnapshotTruncated
+          || cached.expandedOverrides !== this.expandedOverrides
+          || cached.expandDepth !== this.expandDepth
+          || cached.expansionSearchKey !== expansionSearchKey
+          || cached.maxNodes !== maxNodes
+        ) {
+          const flattenDeps = {
+            maxNodes,
+            maxDepth: MAX_JSON_DEPTH,
+            dataSnapshotTruncated: this.dataSnapshotTruncated,
+            isExpanded: (pathKey: string, depth: number) => this.isExpanded(pathKey, depth, this.searchState.forceExpand),
+            valueType,
+            hasEntries: hasContainerEntries,
+            containerSize,
+            entriesOf,
+          };
+          const projected = flattenJsonRowsIfLarge(this.dataSnapshot, flattenDeps);
+          const source: LyraVirtualListIndexedSource<JsonFlatRow> | null = projected
+            ? {
+                count: projected.rows.length,
+                itemAt: (index) => projected.rows[index]!,
+                keyAt: (index) => projected.rows[index]!.key,
+              }
+            : null;
+          cached = {
+            dataSnapshot: this.dataSnapshot,
+            dataSnapshotTruncated: this.dataSnapshotTruncated,
+            expandedOverrides: this.expandedOverrides,
+            expandDepth: this.expandDepth,
+            expansionSearchKey,
+            maxNodes,
+            source,
+            truncated: projected?.truncated ?? false,
+            rowIndexByPath: projected?.rowIndexByPath,
+          };
+          this.virtualProjectionCache = cached;
+        }
+        if (cached.source !== null) {
+          virtualized = true;
+          this.ensureLegacyVirtualList();
+          this.virtualRowIndexByPath = cached.rowIndexByPath;
+          if (previousSource !== cached.source) this.matchElements.clear();
+          const renderItem = (row: JsonFlatRow): TemplateResult => this.renderVirtualJsonRow(row);
+          tree = html`<lr-virtual-list
+            class="legacy-virtual-list"
+            row-projection="light"
+            row-height="auto"
+            .source=${cached.source}
+            .renderItem=${renderItem}
+            .overscan=${6}
+            aria-label=${hostAriaLabel(this) ?? this.localize('jsonViewerLabel')}
+            @lr-visible-range-change=${this.onVirtualRangeChange}
+            @lr-virtual-scroll=${this.stopInternalListEvent}
+            @lr-load-more=${this.stopInternalListEvent}
+            ${ref(this.bindLegacyVirtualList)}
+          ></lr-virtual-list>`;
+          limited = cached.truncated || this.searchState.truncated || this.dataSnapshotTruncated;
+        }
+      }
+      if (!virtualized) {
+        this.matchElements.clear();
         this.virtualRowIndexByPath = undefined;
         const budget: RenderBudget = { remaining: this.effectiveMaxNodes, truncated: false };
-        const tree = this.renderNode(this.dataSnapshot, [], undefined, 0, this.searchState, new WeakSet(), budget);
-        memo = { deps, tree, limited: budget.truncated || this.searchState.truncated || this.dataSnapshotTruncated, virtualized: false };
+        tree = this.renderNode(this.dataSnapshot, [], undefined, 0, this.searchState, new WeakSet(), budget);
+        limited = budget.truncated || this.searchState.truncated || this.dataSnapshotTruncated;
       }
+      memo = { deps, tree: tree!, limited, virtualized };
       this.treeMemo = memo;
     }
     const { tree, limited, virtualized } = memo;
-    const maxHeight = sanitizeCssLength(this.maxHeight);
+    const baseClass = virtualized && viewport.hostHeightBounded
+      ? 'host-height-bounded'
+      : virtualized && viewport.hostMaxBounded
+        ? 'host-max-bounded'
+        : nothing;
     return html`
       <div
         part="base"
+        class=${baseClass}
         ${ref(this.bindBaseElement)}
         style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}
       >

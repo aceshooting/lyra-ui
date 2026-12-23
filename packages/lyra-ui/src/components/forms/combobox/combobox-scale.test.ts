@@ -80,3 +80,33 @@ it('does not repeat visible-row layout reads for highlight-only updates', async 
     recordScaleMeasurement('lr-combobox', 'n=1100 highlight layout', { measurements });
   } finally { seam.syncVisibleOptionsCap = original; }
 });
+
+it('reuses rendered rows across highlight-only navigation in a large catalog', async () => {
+  const { el } = await mount();
+  await el.show();
+  await settle(el);
+  const seam = el as unknown as {
+    activeIndex: number;
+    catalog: { renderedRows(activeIndex: number): { rows: readonly unknown[] } };
+  };
+  const before = seam.catalog.renderedRows(0).rows;
+  seam.activeIndex = 1;
+  await el.updateComplete;
+  const after = seam.catalog.renderedRows(1).rows;
+  expect(after === before, 'moving highlight inside prefix reuses exact rendered rows').equal(true);
+
+  // Moving highlight back into the prefix after retaining an out-of-prefix active row restores the prefix slice.
+  el.maxRender = 10;
+  el.value = ['250'];
+  await settle(el);
+  const withSelected = seam.catalog.renderedRows(0).rows as Array<{ value: string }>;
+  const tailIndex = withSelected.findIndex((row) => row.value === '250');
+  expect(tailIndex).to.be.greaterThan(-1);
+  seam.activeIndex = tailIndex;
+  el.value = [];
+  await settle(el);
+  const retainedActive = seam.catalog.renderedRows(tailIndex).rows as Array<{ value: string }>;
+  expect(retainedActive.some((row) => row.value === '250')).equal(true);
+  const backInPrefix = seam.catalog.renderedRows(0).rows as Array<{ value: string }>;
+  expect(backInPrefix.length).equal(10);
+});

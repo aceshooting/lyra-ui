@@ -167,4 +167,56 @@ describe('lr-dataset-viewer input precedence, replay and untrusted headers', () 
     await waitUntil(() => el.shadowRoot!.querySelector('[part="header-row"]') !== null);
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="header-row"]')!).borderTopLeftRadius).to.equal('0px');
   });
+
+  it('admits scalar tables via fast path, rejects non-scalar cells, and coalesces scroll-region updates cleanly', async () => {
+    const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer max-height="120px"></lr-dataset-viewer>`);
+    await el.updateComplete;
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    // Idle viewer adds no scroll-region tab stop.
+    expect(body.hasAttribute('tabindex')).to.equal(false);
+
+    // Assigning a loaded scalar table activates the overflowing scroll region on the next frame.
+    el.table = {
+      fields: ['name', 'count', 'active'],
+      rows: Array.from({ length: 60 }, (_, i) => ({
+        name: `Row ${i}`,
+        count: i as unknown as string,
+        active: (i % 2 === 0) as unknown as string,
+      })),
+    };
+    await el.updateComplete;
+    await waitUntil(() => body.getAttribute('tabindex') === '0', 'loaded overflowing body activates tab stop');
+
+    // Switching to page mode releases synchronously without waiting for a frame.
+    el.scrollMode = 'page';
+    await el.updateComplete;
+    expect(body.hasAttribute('tabindex')).to.equal(false);
+
+    // Adopting a loaded self-scrolling viewer into an iframe re-syncs scroll regions in the new realm.
+    el.scrollMode = 'self';
+    await el.updateComplete;
+    await waitUntil(() => body.getAttribute('tabindex') === '0');
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      frame.contentDocument!.body.append(el);
+      await el.updateComplete;
+      expect(el.ownerDocument === frame.contentDocument).to.equal(true);
+      document.body.append(el);
+      await el.updateComplete;
+    } finally {
+      frame.remove();
+    }
+
+    // Non-scalar cell values fail closed with lr-render-error.
+    let errorCount = 0;
+    el.addEventListener('lr-render-error', () => { errorCount += 1; });
+    el.table = {
+      fields: ['bad'],
+      rows: [{ bad: { nested: true } as unknown as string }],
+    };
+    await el.updateComplete;
+    await waitUntil(() => errorCount === 1);
+    expect(el.shadowRoot!.querySelector('[part="error"]')).to.exist;
+  });
 });

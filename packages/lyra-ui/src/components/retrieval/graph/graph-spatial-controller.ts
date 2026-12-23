@@ -569,19 +569,96 @@ export class GraphSpatialController {
       ctx.textAlign = 'left';
       const dimmedNodes = selectedIds(this.host.dimmedNodeIds);
       const count = this.world.length;
-      for (let row = 0; row < count; row++) {
-        const point = this.engine.project?.(row), position = this.engine.positionOf?.(row); if (!point || !position) continue;
-        const label = ownGraphText(this.world[row]!.node, 'label') ?? this.world[row]!.node.id;
-        const id = this.world[row]!.node.id;
-        const projected = projectSpatialPoint(position, this.currentCamera, size); const radius = this.world[row]?.radius ?? 15;
-        if (!projected || point.x < -512 || point.x > size.width || point.y < 0 || point.y > size.height) continue;
-        ctx.globalAlpha = dimmedNodes.has(id) ? paint.dimmedOpacity : 1;
+      if (count <= 64) {
+        for (let row = 0; row < count; row++) {
+          const point = this.engine.project?.(row), position = this.engine.positionOf?.(row); if (!point || !position) continue;
+          const label = ownGraphText(this.world[row]!.node, 'label') ?? this.world[row]!.node.id;
+          const id = this.world[row]!.node.id;
+          const projected = projectSpatialPoint(position, this.currentCamera, size); const radius = this.world[row]?.radius ?? 15;
+          if (!projected || point.x < -512 || point.x > size.width || point.y < 0 || point.y > size.height) continue;
+          ctx.globalAlpha = dimmedNodes.has(id) ? paint.dimmedOpacity : 1;
+          if (paint.labelHalo) {
+            ctx.strokeStyle = paint.labelHalo;
+            ctx.lineWidth = 2;
+            ctx.strokeText(label, point.x + radius * projected.scale + 4, point.y);
+          }
+          ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
+        }
+      } else {
+        // Dense graphs bucket labels into 128px screen cells and cap total text draws per frame
+        // so pan/zoom/hover never paint thousands of overlapping labels.
+        const selectedNodes = selectedIds(this.host.selectedNodeIds);
+        const focusId = this.host.focusNodeId;
+        const hoverId = this.hover?.kind === 'node' ? this.hover.id : undefined;
+        const cam = this.currentCamera;
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const tx = cam.target.x, ty = cam.target.y, tz = cam.target.z, dist = cam.distance;
+        const near = Math.max(0.01, dist * 0.0001);
+        const focalPx = size.height / (2 * Math.tan(Math.PI / 8));
+        const halfW = size.width * 0.5, halfH = size.height * 0.5;
+        const useWorldCoords = this.adapter.usingDefaultGl2;
+        const cellPx = 128;
+        const buckets = new Map<number, { x: number; y: number; text: string; priority: number; dimmed: boolean }[]>();
+        for (let row = 0; row < count; row++) {
+          const entry = this.world[row]!;
+          const pos = useWorldCoords ? entry.position : this.engine.positionOf?.(row);
+          if (!pos) continue;
+          const dx = pos.x - tx, dy = pos.y - ty, dz = pos.z - tz;
+          const rx = cy * dx - sy * dz, rz = sy * dx + cy * dz;
+          const eyeZ = dist - (sp * dy + cp * rz);
+          if (!(eyeZ >= near)) continue;
+          const scale = focalPx / eyeZ;
+          const px = halfW + rx * scale;
+          const py = halfH + (cp * dy - sp * rz) * scale;
+          if (px < -128 || px > size.width + 64 || py < -32 || py > size.height + 32) continue;
+          const id = entry.node.id;
+          const label = ownGraphText(entry.node, 'label') ?? id;
+          const isSelected = selectedNodes.has(id);
+          const isFocused = focusId === id;
+          const isHovered = hoverId === id;
+          const priority = (isSelected ? 1_000_000 : 0) + (isFocused ? 900_000 : 0) + (isHovered ? 500_000 : 0) + entry.radius;
+          const cx = Math.floor(px / cellPx);
+          const cyCell = Math.floor(py / cellPx);
+          const bucketKey = (cx + 0x40000) * 0x80000 + (cyCell + 0x40000);
+          let bucket = buckets.get(bucketKey);
+          if (!bucket) { bucket = []; buckets.set(bucketKey, bucket); }
+          const candidate = {
+            x: px + entry.radius * scale + 4,
+            y: py,
+            text: label,
+            priority,
+            dimmed: !isSelected && !isFocused && !isHovered && dimmedNodes.has(id),
+          };
+          if (bucket.length < 2) {
+            bucket.push(candidate);
+            if (bucket.length === 2 && bucket[1]!.priority > bucket[0]!.priority) {
+              const tmp = bucket[0]!; bucket[0] = bucket[1]!; bucket[1] = tmp;
+            }
+          } else if (priority > bucket[1]!.priority) {
+            bucket[1] = candidate;
+            if (bucket[1]!.priority > bucket[0]!.priority) {
+              const tmp = bucket[0]!; bucket[0] = bucket[1]!; bucket[1] = tmp;
+            }
+          }
+        }
+        const winners: { x: number; y: number; text: string; priority: number; dimmed: boolean }[] = [];
+        for (const bucket of buckets.values()) {
+          for (let i = 0; i < bucket.length; i++) winners.push(bucket[i]!);
+        }
+        if (winners.length > 256) {
+          winners.sort((a, b) => b.priority - a.priority);
+          winners.length = 256;
+        }
         if (paint.labelHalo) {
           ctx.strokeStyle = paint.labelHalo;
           ctx.lineWidth = 2;
-          ctx.strokeText(label, point.x + radius * projected.scale + 4, point.y);
         }
-        ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
+        for (let i = 0; i < winners.length; i++) {
+          const item = winners[i]!;
+          ctx.globalAlpha = item.dimmed ? paint.dimmedOpacity : 1;
+          if (paint.labelHalo) ctx.strokeText(item.text, item.x, item.y);
+          ctx.fillText(item.text, item.x, item.y);
+        }
       }
     }
     if (!this.#columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
@@ -777,6 +854,9 @@ export class GraphSpatialController {
     this.canvas = undefined;
     this.context = undefined;
     this.hover = undefined;
+    this.paint = undefined;
+    this.edgeRows.clear();
+    this.#rgbaCache.clear();
     this.visible = true;
     this.#visibilityReported = true;
     this.#contextFailed = false;
@@ -994,7 +1074,7 @@ export class GraphSpatialController {
   }
 
   readonly #enginePointerDown = { capture: true, handleEvent: () => { this.#engineSurface?.focus(); } };
-  readonly #enginePointerMove = { capture: true, handleEvent: () => { this.schedule(); } };
+  readonly #enginePointerMove = { capture: true, handleEvent: () => { if (!this.adapter.usingDefaultGl2) this.schedule(); } };
   readonly #pointerDown = (event: PointerEvent): void => {
     if (this.selection.renderer === 'webgl') return;
     if (event.button !== 0 || this.gesture) return;

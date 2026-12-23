@@ -58,6 +58,7 @@ import { motionScrollBehavior } from '../../../internal/motion.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { alignPptxSpeakerNotes, readPptxSpeakerNotes } from './pptx-notes.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -77,6 +78,7 @@ type PptxNotesStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 const FULLSCREEN_UNAVAILABLE = 'Fullscreen is unavailable for this presentation.';
 const MAX_PPTX_SEARCH_MATCHES = 10_000;
 const MAX_PPTX_THUMBNAIL_WIDTH = 2_048;
+const MAX_CONCURRENT_PPTX_THUMBNAILS = 4;
 const MIN_PPTX_ZOOM = 0.25;
 const MAX_PPTX_ZOOM = 4;
 
@@ -580,12 +582,19 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedPresentation());
+  private readonly scrollSyncFrame = new OwnedFrame(this);
   // The outer region carries the viewer name; the scroll body gets its own name.
   private readonly scrollRegions = trackScrollRegions(this, () => [
     this.containerEl ? { el: this.containerEl, name: this.localize('scrollerLabel') } : null,
     // The notes region is already named by its visible label; it only needs a stop while it scrolls.
     this.notesEl ? { el: this.notesEl, role: false } : null,
   ]);
+
+  private scheduleScrollRegionsSync(): void {
+    this.scrollSyncFrame.schedule(() => {
+      if (this.isConnected) this.scrollRegions.sync();
+    });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -599,6 +608,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   override disconnectedCallback(): void {
+    this.scrollSyncFrame.cancel();
     this.announcements.disconnect();
     this.removeEventListener('fullscreenchange', this.onFullscreenChange);
     // Removal ends fullscreen; the platform then notifies the document, not this element.
@@ -610,6 +620,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   private releaseDetachedPresentation(): void {
     this.teardown();
+    this.observePresenterDocument(false);
+    this.presenterReturnFocus = undefined;
+    this.loadSrc = '';
     // Reset rather than leaving stale "mounted" state behind: without this,
     // a reconnect that isn't followed by a fresh mount (src unset, or the
     // reconnect races ahead of connectedCallback's remount) would keep
@@ -696,8 +709,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       if (this.isCurrentViewer(viewer)) this.reportPeerDiagnostic('pptx-slide-render-error', cause, { page: this.currentSlideIndex + 1 });
       return;
     }
-    // The re-rendered slides can change overflow without any host update; re-measure the scroller.
-    if (this.isCurrentViewer(viewer)) this.scrollRegions.sync();
+    // The re-rendered slides can change overflow without any host update; coalesce the layout read.
+    if (this.isCurrentViewer(viewer)) this.scheduleScrollRegionsSync();
   }
 
   /** Navigates to a zero-based slide index. A current renderer rejection is contained, enters the
@@ -914,7 +927,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   /** Renders a one-based slide preview into `container`. The caller owns the returned handle.
    *  Resolves `false` for an invalid page or while a newly assigned `src` has not mounted. Only the
    *  latest call for a container commits or restores it; an earlier call settling later resolves
-   *  `false` and disposes only its own preview. */
+   *  `false` and disposes only its own preview. Concurrent renders are bounded so 100-slide rails
+   *  materialize lazily and cancel superseded offscreen requests before touching the renderer. */
   async renderPageThumbnailToContainer(
     page: number,
     container: HTMLElement,
@@ -935,49 +949,83 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     const request = ++this.thumbnailRequestGeneration;
     this.thumbnailRequests.set(container, request);
     const superseded = (): boolean => this.thumbnailRequests.get(container) !== request;
+    const isStale = (): boolean =>
+      superseded() || generation !== this.generation || viewer !== this.viewer || !this.isConnected || !container.isConnected;
+    while (this.activeThumbnailRenders >= MAX_CONCURRENT_PPTX_THUMBNAILS) {
+      await new Promise<void>((resolve) => {
+        this.thumbnailQueue.push(resolve);
+      });
+      if (isStale()) {
+        this.wakeNextThumbnail();
+        return false;
+      }
+    }
+    this.activeThumbnailRenders++;
     const previousChildren = [...container.childNodes];
+    const previousChildSet = previousChildren.length > 0 ? new Set<ChildNode>(previousChildren) : null;
     const restorePreviousChildren = (): void => {
       if (!superseded()) container.replaceChildren(...previousChildren);
     };
     let handle: ReturnType<PptxViewerAdapter['renderThumbnailToContainer']>;
     try {
-      handle = viewer.renderThumbnailToContainer(page - 1, container, { width });
-    } catch {
-      restorePreviousChildren();
-      return false;
-    }
-    if (!handle) {
-      restorePreviousChildren();
-      return false;
-    }
-    const release = (): false => {
-      try { handle!.dispose(); } catch { /* The retired preview must not block restoring the target. */ }
-      restorePreviousChildren();
-      return false;
-    };
-    try {
-      const disableLinks = (): void => {
-        for (const child of container.children) {
-          if (!previousChildren.includes(child) && child.matches('[data-pptx-thumbnail]')) disableThumbnailLinks(child as HTMLElement);
-        }
+      try {
+        handle = viewer.renderThumbnailToContainer(page - 1, container, { width });
+      } catch {
+        restorePreviousChildren();
+        return false;
+      }
+      if (!handle) {
+        restorePreviousChildren();
+        return false;
+      }
+      const release = (): false => {
+        try { handle!.dispose(); } catch { /* The retired preview must not block restoring the target. */ }
+        restorePreviousChildren();
+        return false;
       };
-      disableLinks();
-      await handle.ready;
-      disableLinks();
-    } catch {
-      return release();
+      try {
+        const disableLinks = (): void => {
+          for (const child of container.children) {
+            if (!previousChildSet?.has(child) && child.matches('[data-pptx-thumbnail]')) disableThumbnailLinks(child as HTMLElement);
+          }
+        };
+        disableLinks();
+        await handle.ready;
+        disableLinks();
+      } catch {
+        return release();
+      }
+      if (isStale()) {
+        return release();
+      }
+      for (const child of previousChildren) {
+        if (child.parentNode === container) child.remove();
+      }
+      return handle;
+    } finally {
+      this.activeThumbnailRenders--;
+      this.wakeNextThumbnail();
     }
-    if (superseded() || generation !== this.generation || viewer !== this.viewer || !this.isConnected || !container.isConnected) {
-      return release();
-    }
-    for (const child of previousChildren) {
-      if (child.parentNode === container) child.remove();
-    }
-    return handle;
   }
 
   private thumbnailRequestGeneration = 0;
   private readonly thumbnailRequests = new WeakMap<HTMLElement, number>();
+  private activeThumbnailRenders = 0;
+  private readonly thumbnailQueue: Array<() => void> = [];
+
+  private wakeNextThumbnail(): void {
+    if (this.activeThumbnailRenders < MAX_CONCURRENT_PPTX_THUMBNAILS) {
+      const next = this.thumbnailQueue.shift();
+      if (next) next();
+    }
+  }
+
+  private flushThumbnailQueue(): void {
+    while (this.thumbnailQueue.length > 0) {
+      const resolve = this.thumbnailQueue.shift();
+      if (resolve) resolve();
+    }
+  }
 
   private isValidSlideIndex(index: number): boolean {
     return Number.isSafeInteger(index) && index >= 0 && index < this.slideCount;
@@ -1014,8 +1062,10 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   private teardown(): void {
     const shouldEmitSearchReset = this.hasPptxSearchState();
+    this.scrollSyncFrame.cancel();
     this.source.cancel();
     this.generation++;
+    this.flushThumbnailQueue();
     const unsubscribe = this.viewerUnsubscribe;
     const viewer = this.viewer;
     this.viewerUnsubscribe = undefined;
@@ -1028,6 +1078,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
     this.documentLinks.resetPresentation();
     try { viewer?.destroy(); } catch { /* Replacement and disconnect must finish. */ }
+    this.containerEl?.replaceChildren();
     if (shouldEmitSearchReset) this.emitPptxSearchChange();
   }
 
@@ -1239,8 +1290,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         this.page = viewer.currentSlideIndex + 1;
       }
       this.opening = false;
-      // Renderer-mounted slides can overflow without any host update; re-measure the scroller.
-      this.scrollRegions.sync();
+      // Renderer-mounted slides can overflow without any host update; coalesce the layout read.
+      this.scheduleScrollRegionsSync();
       this.publishPageViewerSnapshot('ready', viewer.slideCount);
       if (!this.isLoadStale(token)) this.emit('lr-load', { slideCount: viewer.slideCount });
       // A view change made while the renderer was opening applies now.

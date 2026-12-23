@@ -181,82 +181,89 @@ type LocaleWithWeekInfo = Intl.Locale & {
   getWeekInfo?: () => { firstDay: number; weekend?: readonly number[] };
 };
 
-const firstDayOfWeekMemo = new Map<string, number | null>();
-let cachedLocaleCtor: unknown;
-let cachedWeekInfo: unknown;
-let cachedGetWeekInfo: unknown;
+interface LocaleWeekInfoEntry {
+  readonly firstDay: number | null;
+  readonly weekend: readonly number[];
+}
 
-function syncFirstDayCache(): void {
+const DEFAULT_WEEKEND: readonly number[] = Object.freeze([6, 0]);
+const EMPTY_WEEK_INFO: LocaleWeekInfoEntry = Object.freeze({ firstDay: null, weekend: DEFAULT_WEEKEND });
+const WEEK_INFO_CACHE_LIMIT = 256;
+const NATIVE_FIRST_DAY: Readonly<Record<string, number>> = {
+  en: 0, 'en-us': 0, ja: 0, 'ja-jp': 0, ko: 0, 'ko-kr': 0,
+  'en-gb': 1, fr: 1, 'fr-fr': 1, de: 1, 'de-de': 1, es: 1, 'es-es': 1, it: 1, 'it-it': 1, nl: 1, 'nl-nl': 1,
+};
+
+const hookOf = (proto: object | undefined, name: 'weekInfo' | 'getWeekInfo'): unknown => {
+  const desc = proto ? Object.getOwnPropertyDescriptor(proto, name) : undefined;
+  return desc?.get ?? desc?.value;
+};
+
+const INITIAL_LOCALE_CTOR: unknown = Intl.Locale;
+const INITIAL_WEEK_INFO: unknown = hookOf(Intl.Locale?.prototype as object | undefined, 'weekInfo');
+const INITIAL_GET_WEEK_INFO: unknown = hookOf(Intl.Locale?.prototype as object | undefined, 'getWeekInfo');
+
+const weekInfoMemo = new Map<string, LocaleWeekInfoEntry>();
+let cachedLocaleCtor: unknown = INITIAL_LOCALE_CTOR;
+let cachedWeekInfo: unknown = INITIAL_WEEK_INFO;
+let cachedGetWeekInfo: unknown = INITIAL_GET_WEEK_INFO;
+
+function resolveLocaleWeekInfo(locale: string): LocaleWeekInfoEntry {
   const ctor = Intl.Locale;
   const proto = ctor?.prototype as object | undefined;
-  const weekInfoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'weekInfo') : undefined;
-  const weekInfo = weekInfoDesc?.get ?? weekInfoDesc?.value;
-  const getWeekInfoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'getWeekInfo') : undefined;
-  const getWeekInfo = getWeekInfoDesc?.get ?? getWeekInfoDesc?.value;
+  const weekInfo = hookOf(proto, 'weekInfo');
+  const getWeekInfo = hookOf(proto, 'getWeekInfo');
   if (ctor !== cachedLocaleCtor || weekInfo !== cachedWeekInfo || getWeekInfo !== cachedGetWeekInfo) {
     cachedLocaleCtor = ctor;
     cachedWeekInfo = weekInfo;
     cachedGetWeekInfo = getWeekInfo;
-    firstDayOfWeekMemo.clear();
-    weekendMemo.clear();
+    weekInfoMemo.clear();
   }
+  if (!weekInfo && !getWeekInfo) return EMPTY_WEEK_INFO;
+  if (
+    ctor === INITIAL_LOCALE_CTOR &&
+    weekInfo === INITIAL_WEEK_INFO &&
+    getWeekInfo === INITIAL_GET_WEEK_INFO &&
+    Object.hasOwn(NATIVE_FIRST_DAY, locale)
+  ) {
+    return { firstDay: NATIVE_FIRST_DAY[locale]!, weekend: DEFAULT_WEEKEND };
+  }
+  const cached = weekInfoMemo.get(locale);
+  if (cached !== undefined) return cached;
+  let entry = EMPTY_WEEK_INFO;
+  try {
+    const l = new Intl.Locale(locale) as LocaleWithWeekInfo;
+    const info = l.weekInfo ?? l.getWeekInfo?.();
+    const firstDay = info?.firstDay ? info.firstDay % 7 : null; // ISO 1-7 (Mon-Sun) -> 0-6 (Sun-Sat)
+    const rawWeekend = info?.weekend;
+    let weekend = DEFAULT_WEEKEND;
+    if (Array.isArray(rawWeekend)) {
+      const days = rawWeekend
+        .filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7)
+        .map((day) => day % 7);
+      if (days.length && days.length < 7) weekend = Object.freeze(days);
+    }
+    entry = Object.freeze({ firstDay, weekend });
+  } catch { /* fall through to default */ }
+  if (locale.length <= 512) {
+    if (weekInfoMemo.size >= WEEK_INFO_CACHE_LIMIT) weekInfoMemo.clear();
+    weekInfoMemo.set(locale, entry);
+  }
+  return entry;
 }
 
 /** Locale-derived first day of week (0=Sunday … 6=Saturday), or null if unsupported. */
 function localeFirstDayOfWeek(locale: string): number | null {
-  syncFirstDayCache();
   const key = locale.trim().toLowerCase();
-  if (!key) return null;
-  const cached = firstDayOfWeekMemo.get(key);
-  if (cached !== undefined) return cached;
-  const day = readLocaleFirstDayOfWeek(key);
-  if (key.length <= 512) {
-    if (firstDayOfWeekMemo.size > 64) firstDayOfWeekMemo.clear();
-    firstDayOfWeekMemo.set(key, day);
-  }
-  return day;
+  return key ? resolveLocaleWeekInfo(key).firstDay : null;
 }
-
-function readLocaleFirstDayOfWeek(locale: string): number | null {
-  try {
-    const l = new Intl.Locale(locale) as LocaleWithWeekInfo;
-    const firstDay = l.weekInfo?.firstDay ?? l.getWeekInfo?.().firstDay;
-    if (!firstDay) return null;
-    return firstDay % 7; // ISO 1-7 (Mon-Sun) -> 0-6 (Sun-Sat)
-  } catch {
-    return null;
-  }
-}
-
-const weekendMemo = new Map<string, readonly number[]>();
 
 /**
  * Weekend days (0=Sunday … 6=Saturday) of `locale` from `Intl.Locale`'s week info, or Saturday
  * and Sunday when the runtime has no week info for it.
  */
 export function localeWeekend(locale?: string): readonly number[] {
-  syncFirstDayCache();
-  const key = (locale ?? '').trim().toLowerCase() || 'en';
-  const cached = weekendMemo.get(key);
-  if (cached) return cached;
-  const days = readLocaleWeekend(key);
-  if (key.length <= 512) {
-    if (weekendMemo.size > 64) weekendMemo.clear();
-    weekendMemo.set(key, days);
-  }
-  return days;
-}
-
-function readLocaleWeekend(locale: string): readonly number[] {
-  try {
-    const l = new Intl.Locale(locale) as LocaleWithWeekInfo;
-    const weekend = (l.weekInfo ?? l.getWeekInfo?.())?.weekend;
-    if (Array.isArray(weekend)) {
-      const days = weekend.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7).map(day => day % 7);
-      if (days.length && days.length < 7) return Object.freeze(days);
-    }
-  } catch { /* fall through to the common default */ }
-  return Object.freeze([6, 0]);
+  return resolveLocaleWeekInfo((locale ?? '').trim().toLowerCase() || 'en').weekend;
 }
 
 /**

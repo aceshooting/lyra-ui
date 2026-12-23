@@ -455,7 +455,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     for (const type of innerEvents) this.renderRoot.addEventListener(type, this.keyboard.stopInnerEvent);
     this.mount.addEventListener('pointerdown', this.images.onDocumentPress, true);
     this.addEventListener('keydown', this.keyboard.onHostKeyDown, { capture: true });
-    this.addEventListener('scroll', this.overlays.scheduleImageFrame, { capture: true, passive: true });
+    this.addEventListener('scroll', this.overlays.onScroll, { capture: true, passive: true });
   }
 
   override disconnectedCallback(): void {
@@ -465,7 +465,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.tools.cancelFocusReturns();
     this.mount?.removeEventListener('pointerdown', this.images.onDocumentPress, true);
     this.removeEventListener('keydown', this.keyboard.onHostKeyDown, { capture: true });
-    this.removeEventListener('scroll', this.overlays.scheduleImageFrame, { capture: true });
+    this.removeEventListener('scroll', this.overlays.onScroll, { capture: true });
     this.overlays.disconnect();
     this.disposeSession();
     this.mount?.remove();
@@ -521,17 +521,24 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.tables.refreshLabels();
     const keys = changed as Map<PropertyKey, unknown>;
-    const overlayOnly = [...keys.keys()].every(key => key === 'imageClip' || key === 'chartLayer');
-    if (!overlayOnly || (keys.has('chartLayer') && this.overlays.chartLayer?.charts.some(chart => !chart.measured))) this.overlays.scheduleImageFrame();
-    const current = this.renderRoot.querySelector<HTMLElement>(`[data-tool-key="${this.tools.toolbarKey}"]`);
-    if (!current || !this.keyboard.enabledToolbarButtons([current]).length) {
-      const first = this.keyboard.enabledToolbarButtons()[0];
-      if (first) this.tools.toolbarKey = first.getAttribute('data-tool-key') ?? 'bold';
+    let overlayOnly = true;
+    for (const key of keys.keys()) {
+      if (key !== 'imageClip' && key !== 'chartLayer') { overlayOnly = false; break; }
     }
-    this.mount?.setAttribute('aria-label', this.editorLabel());
-    if (this.hint) this.hint.textContent = this.localize('docxEditorShortcut');
+    if (!overlayOnly || (keys.has('chartLayer') && this.overlays.chartLayer?.charts.some(chart => !chart.measured))) this.overlays.scheduleImageFrame();
+    if (!overlayOnly) {
+      this.tables.refreshLabels();
+      const current = this.renderRoot.querySelector<HTMLElement>(`[data-tool-key="${this.tools.toolbarKey}"]`);
+      if (!current || !this.keyboard.enabledToolbarButtons([current]).length) {
+        const first = this.keyboard.enabledToolbarButtons()[0];
+        if (first) this.tools.toolbarKey = first.getAttribute('data-tool-key') ?? 'bold';
+      }
+      const label = this.editorLabel();
+      if (this.mount && this.mount.getAttribute('aria-label') !== label) this.mount.setAttribute('aria-label', label);
+      const shortcut = this.localize('docxEditorShortcut');
+      if (this.hint && this.hint.textContent !== shortcut) this.hint.textContent = shortcut;
+    }
     if (!this.announcementsArmed && this.wasDisconnected)
       this.politeSink?.announce(this.localize('docxEditorDisconnected'));
     this.announcementsArmed = true;

@@ -13,7 +13,8 @@ import {
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
 } from '../../../internal/list-navigation.js';
-import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
+import { authoredDefaultOptions, capOptionRows, MAX_RENDERED_OPTION_ROWS } from '../../../internal/option-selection.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import {
   OccurrenceQueue,
   OptionAdornmentCache,
@@ -289,6 +290,7 @@ export class ComboboxOptionCatalog {
       if (values.has(value) && !rows.has(value)) {
         ownerUnavailable ??= isCatalogOwnerInertOrHidden(this.host);
         rows.set(value, this.#rowForOption(option, false, ownerUnavailable));
+        if (rows.size === values.size) break;
       }
     }
     return rows;
@@ -459,17 +461,24 @@ export class ComboboxOptionCatalog {
     }
     if (!this.#captured) {
       this.#captured = true;
-      const allLive = this.bindings.options().filter((option) => option.selected);
-      const defaults = authoredDefaultOptions(this.bindings.options(), this.host.multiple);
+      const options = this.bindings.options();
+      const allLive: LyraOption[] = [];
+      const defaults: LyraOption[] = [];
+      const initialLive: LyraOption[] = [];
+      let optionDirty = false;
+      let lastDirtySelected: LyraOption | undefined;
+      for (let index = 0; index < options.length; index += 1) {
+        const option = options[index]!;
+        if (option.defaultSelected && (this.host.multiple || defaults.length === 0)) defaults.push(option);
+        const selected = option.selected;
+        if (selected) allLive.push(option);
+        if (wasOptionInitiallySelected(option)) initialLive.push(option);
+        if (isOptionSelectedDirty(option)) {
+          optionDirty = true;
+          if (selected) lastDirtySelected = option;
+        }
+      }
       const live = this.host.multiple ? allLive : allLive.slice(0, 1);
-      const initialLive = this.bindings.options()
-        .filter((option) => wasOptionInitiallySelected(option));
-      const optionDirty = this.bindings.options().some((option) =>
-        isOptionSelectedDirty(option)
-      );
-      const dirtySelected = this.bindings.options().filter(
-        (option) => isOptionSelectedDirty(option) && option.selected
-      );
       this.defaults = (defaults.length > 0
         ? defaults
         : initialLive.length > 0 ? initialLive : live).map((option) => option.value);
@@ -477,8 +486,8 @@ export class ComboboxOptionCatalog {
       const initial = optionDirty
         ? this.host.multiple
           ? allLive
-          : dirtySelected.length > 0
-          ? dirtySelected.slice(-1)
+          : lastDirtySelected
+          ? [lastDirtySelected]
           : live
         : fromDefaults
         ? defaults
@@ -490,13 +499,15 @@ export class ComboboxOptionCatalog {
       if (optionDirty) this.#dirty = true;
     } else {
       // Apply newly slotted selections before reflectSelected() can strip their attributes.
-      const newDefaults = this.bindings.options().filter(
-        (option) => !previous.has(option) && option.defaultSelected
-      );
-      const newLive = this.bindings.options().filter(
-        (option) =>
-          !previous.has(option) && option.selected && !option.defaultSelected
-      );
+      const options = this.bindings.options();
+      const newDefaults: LyraOption[] = [];
+      const newLive: LyraOption[] = [];
+      for (let index = 0; index < options.length; index += 1) {
+        const option = options[index]!;
+        if (previous.has(option)) continue;
+        if (option.defaultSelected) newDefaults.push(option);
+        else if (option.selected) newLive.push(option);
+      }
       this.#refreshOptionDefaults();
       const eligible = this.restored ? [] : [
         ...(!this.#dirty ? newDefaults : []),
@@ -547,12 +558,16 @@ export class ComboboxOptionCatalog {
   });
 
   #optionRefreshPending = false;
+  #reflectedCatalog?: readonly LyraOption[];
+  #reflectedSelected = new Set<LyraOption>();
+  #optionsTouchedByWrite = new Set<LyraOption>();
 
   onOptionChange = (e: Event): void => {
     e.stopPropagation();
-    const option = e.composedPath().find(isLyraOptionElement);
+    const option = isLyraOptionElement(e.target) ? e.target : e.composedPath().find(isLyraOptionElement);
     if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.members.has(option)) {
       this.#dirty = true; this.restored = false;
+      this.#optionsTouchedByWrite.add(option);
       markVetoGuardWrite(this.guard);
       this.#selectedWrites.record(option, { selected: option.selected, value: option.value });
       return;
@@ -571,6 +586,7 @@ export class ComboboxOptionCatalog {
   };
 
   reflectSelected(): void {
+    const options = this.bindings.options();
     const value = this.selected[0];
     const first = this.preferences[0];
     if (!this.host.multiple && isLyraOptionElement(first) && first.value === value && this.optionIndex.members.has(first)) {
@@ -579,9 +595,30 @@ export class ComboboxOptionCatalog {
     if (!this.singleOption || !this.optionIndex.members.has(this.singleOption) || this.singleOption.value !== value) {
       this.singleOption = value === undefined ? undefined : this.optionIndex.values.get(value);
     }
+    if (this.#reflectedCatalog === options && !this.host.multiple) {
+      const next = this.singleOption;
+      for (const option of this.#reflectedSelected) {
+        if (option !== next) option[SET_OPTION_SELECTED_FROM_OWNER](false);
+      }
+      for (const option of this.#optionsTouchedByWrite) {
+        option[SET_OPTION_SELECTED_FROM_OWNER](option === next);
+      }
+      this.#optionsTouchedByWrite.clear();
+      this.#reflectedSelected.clear();
+      if (next) {
+        next[SET_OPTION_SELECTED_FROM_OWNER](true);
+        this.#reflectedSelected.add(next);
+      }
+      return;
+    }
     const selected = this.host.multiple ? new Set(this.selected) : undefined;
-    for (const option of this.bindings.options()) {
-      option[SET_OPTION_SELECTED_FROM_OWNER](selected ? selected.has(option.value) : option === this.singleOption);
+    this.#reflectedCatalog = options;
+    this.#reflectedSelected.clear();
+    this.#optionsTouchedByWrite.clear();
+    for (const option of options) {
+      const isSelected = selected ? selected.has(option.value) : option === this.singleOption;
+      if (isSelected) this.#reflectedSelected.add(option);
+      option[SET_OPTION_SELECTED_FROM_OWNER](isSelected);
     }
   }
 
@@ -596,9 +633,15 @@ export class ComboboxOptionCatalog {
 
   get optionIndex() {
     return this.#memo.get('index', [this.bindings.options()], () => {
+      const options = this.bindings.options();
       const values = new Map<string, LyraOption>();
-      for (const option of this.bindings.options()) if (!values.has(option.value)) values.set(option.value, option);
-      return { values, members: new Set(this.bindings.options()) };
+      const positions = new Map<LyraOption, number>();
+      for (let index = 0; index < options.length; index += 1) {
+        const option = options[index]!;
+        positions.set(option, index);
+        if (!values.has(option.value)) values.set(option.value, option);
+      }
+      return { values, positions, members: new Set(options) };
     });
   }
   get #asyncIndex() {
@@ -774,16 +817,33 @@ export class ComboboxOptionCatalog {
   }
 
   /** Cap source identities before projecting local option data and cloning adornments. */
-  #capRows<T extends ComboboxOccurrence>(all: readonly T[], activeValue?: string): { rows: readonly T[]; overflow: number } {
+  #capRows<T extends ComboboxOccurrence>(
+    all: readonly T[],
+    activeValue?: string,
+  ): { rows: readonly T[]; overflow: number; activeOutsidePrefix: boolean } {
     const occurrences = this.host.multiple ? this.occurrences : undefined;
     return this.#memo.get('capRows', [all, this.host.maxRender, this.selected, occurrences, activeValue], () => {
-      const selected = new Set(this.committed);
-      const selectedOccurrences = new Set(occurrences);
-      const retained = occurrences
-        ? all.filter(row => selectedOccurrences.has(row))
-        : all.filter(row => selected.has(row.value));
-      const active = activeValue === undefined ? undefined : all.find(row => row.value === activeValue);
-      return capOptionRows(all, this.host.maxRender, active ? [active, ...retained] : retained);
+      const limit = finiteCount(this.host.maxRender, 200, MAX_RENDERED_OPTION_ROWS);
+      if (all.length <= limit) return { rows: all, overflow: 0, activeOutsidePrefix: false };
+      const committed = this.committed;
+      if (committed.length === 0 && activeValue === undefined) {
+        return { rows: all.slice(0, limit), overflow: all.length - limit, activeOutsidePrefix: false };
+      }
+      const selected = new Set(committed);
+      const selectedOccurrences = occurrences ? new Set(occurrences) : undefined;
+      const retained = committed.length === 0
+        ? []
+        : selectedOccurrences
+        ? all.filter((row) => selectedOccurrences.has(row))
+        : all.filter((row) => selected.has(row.value));
+      const activeIndex = activeValue === undefined ? -1 : all.findIndex((row) => row.value === activeValue);
+      const active = activeIndex >= 0 ? all[activeIndex] : undefined;
+      const activeOutsidePrefix = activeIndex >= limit && (active === undefined || !retained.includes(active));
+      if (!activeOutsidePrefix && retained.length === 0) {
+        return { rows: all.slice(0, limit), overflow: all.length - limit, activeOutsidePrefix: false };
+      }
+      const capped = capOptionRows(all, this.host.maxRender, active ? [active, ...retained] : retained);
+      return { rows: capped.rows, overflow: capped.overflow, activeOutsidePrefix };
     });
   }
 
@@ -793,28 +853,34 @@ export class ComboboxOptionCatalog {
 
   /** Filtered suggestions capped to `maxRender`, keeping the current selection visible. */
   #lastRenderedRows: readonly ComboboxSourceRow[] = [];
+  #lastHadOutOfPrefixActive = false;
   renderedRows(activeIndex: number): { rows: readonly ComboboxSourceRow[]; overflow: number } {
     const active = this.navigableRows(this.#lastRenderedRows)[activeIndex]?.value;
+    const activeKey = this.#lastHadOutOfPrefixActive ? active : undefined;
     const result = this.#memo.get('renderedRows', [this.epoch, this.bindings.options(), this.bindings.rows(), this.host.source, this.host.inputValue,
       this.selected, this.host.multiple, this.preferences, this.host.maxRender, this.host.sourceTotal, this.host.withUnknownOption,
       this.host.allowCreate, this.host.filter, this.host.server, this.host.getUnknownLabel, this.host.resolveSelectedLabel, this.selectedOptionsEpoch, this.host.loading, this.bindings.settled(),
-      this.effectiveLocale, this.host.strings, active], () => this.#computeRenderedRows(active));
+      this.effectiveLocale, this.host.strings, activeKey], () => this.#computeRenderedRows(active));
     this.#lastRenderedRows = result.rows;
+    this.#lastHadOutOfPrefixActive = result.activeOutsidePrefix;
     return result;
   }
 
-  #computeRenderedRows(active?: string): { rows: readonly ComboboxSourceRow[]; overflow: number } {
+  #computeRenderedRows(active?: string): { rows: readonly ComboboxSourceRow[]; overflow: number; activeOutsidePrefix: boolean } {
     let rows: ComboboxSourceRow[];
     let overflow: number;
+    let activeOutsidePrefix = false;
     if (this.host.source) {
       const capped = this.#capRows(this.bindings.rows(), active);
       rows = [...capped.rows]; overflow = capped.overflow;
+      activeOutsidePrefix = capped.activeOutsidePrefix;
       overflow += Math.max(0, this.host.sourceTotal - this.bindings.rows().length);
     } else {
       const capped = this.#capRows(this.filtered, active);
       const ownerUnavailable = capped.rows.length > 0 && isCatalogOwnerInertOrHidden(this.host);
       rows = capped.rows.map((option) => this.#rowForOption(option, true, ownerUnavailable));
       overflow = capped.overflow;
+      activeOutsidePrefix = capped.activeOutsidePrefix;
     }
     const create = this.#createRow;
     // Synthetic committed values and the create action do not consume the suggestion cap.
@@ -824,7 +890,7 @@ export class ComboboxOptionCatalog {
     const retained = rows.filter(row => selected.has(row.value));
     const activeRow = rows.find(row => row.value === active);
     const bounded = capOptionRows(rows, MAX_RENDER_ROWS, activeRow ? [activeRow, ...retained] : retained);
-    return { rows: bounded.rows, overflow: overflow + bounded.overflow };
+    return { rows: bounded.rows, overflow: overflow + bounded.overflow, activeOutsidePrefix };
   }
 
   private get filtered(): LyraOption[] {

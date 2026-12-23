@@ -16,6 +16,16 @@ export const SET_TIMELINE_CLUSTER_PRESENTATION: unique symbol = Symbol.for(
   '@aceshooting/lyra-ui/timeline/cluster-presentation/v1'
 ) as never;
 
+/** @internal */
+export const SET_TIMELINE_CLUSTER_HIDDEN: unique symbol = Symbol.for(
+  '@aceshooting/lyra-ui/timeline/cluster-hidden/v1'
+) as never;
+
+/** @internal */
+export const SET_TIMELINE_DEFER_TIMESTAMP: unique symbol = Symbol.for(
+  '@aceshooting/lyra-ui/timeline/defer-timestamp/v1'
+) as never;
+
 /** @internal Dates compare by time, so a re-created equal `Date` is no change. A brand check
  * rather than `instanceof` treats a `Date` from another realm the same way, and a hostile value
  * (such as a revoked proxy) compares by identity instead of throwing. */
@@ -37,6 +47,8 @@ export interface TimelineClusterItemContract {
   [SET_TIMELINE_CLUSTER_PRESENTATION](
     presentation: TimelineClusterPresentation | undefined
   ): void;
+  [SET_TIMELINE_CLUSTER_HIDDEN]?(hidden: boolean): void;
+  [SET_TIMELINE_DEFER_TIMESTAMP]?(defer: boolean): void;
   [OBSERVE_TIMELINE_ITEM_TIMESTAMP](
     observer: TimelineTimestampObserver,
     observe: boolean

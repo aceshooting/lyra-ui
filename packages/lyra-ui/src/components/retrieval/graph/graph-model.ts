@@ -3,6 +3,16 @@ import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 
+/** World px radius of the "+" expand badge, shared across SVG and canvas renderers. */
+export const EXPAND_BADGE_R = 5;
+/** Places the expand badge at the node's edge, diagonally upper-right. */
+export const EXPAND_BADGE_OFFSET = Math.SQRT1_2;
+
+/** Half the side of a square area-matched to a circle of radius `r` (side^2 = pi * r^2). */
+export function shapeHalfSide(r: number): number {
+  return (r * Math.sqrt(Math.PI)) / 2;
+}
+
 /** An own string data property of a graph record (`label`, `description`, ...), else undefined.
  *  Accessors are never invoked and a non-string value is never coerced, so hostile or malformed
  *  text fails closed to the caller's fallback in every view. */

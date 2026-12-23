@@ -128,12 +128,18 @@ export function createGraphLayoutProgress(input: GraphLayoutInput) {
             const dz = positions[b * 3 + 2]! - positions[a * 3 + 2]!;
             const distance = Math.hypot(dx, dy, dz);
             const magnitude = options.linkStrength * (distance - options.linkDistance) / Math.max(1, degrees[a]!, degrees[b]!);
-            const direction = distance === 0 ? graphCoincidentDirection(b, a) : [dx / distance, dy / distance, dz / distance];
-            for (let axis = 0; axis < 3; axis += 1) {
-              const value = magnitude * direction[axis]!;
-              force[a * 3 + axis] = force[a * 3 + axis]! + value;
-              force[b * 3 + axis] = force[b * 3 + axis]! - value;
+            let ux: number, uy: number, uz: number;
+            if (distance === 0) {
+              const dir = graphCoincidentDirection(b, a);
+              ux = dir[0]; uy = dir[1]; uz = dir[2];
+            } else {
+              ux = dx / distance; uy = dy / distance; uz = dz / distance;
             }
+            const fx = magnitude * ux, fy = magnitude * uy, fz = magnitude * uz;
+            const a3 = a * 3, b3 = b * 3;
+            force[a3] = force[a3]! + fx; force[b3] = force[b3]! - fx;
+            force[a3 + 1] = force[a3 + 1]! + fy; force[b3 + 1] = force[b3 + 1]! - fy;
+            force[a3 + 2] = force[a3 + 2]! + fz; force[b3 + 2] = force[b3 + 2]! - fz;
           }
           if (--budget.remaining === 0) yield;
         }

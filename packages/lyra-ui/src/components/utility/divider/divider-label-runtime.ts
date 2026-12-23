@@ -26,11 +26,15 @@ export function createDividerLabelRuntime(
       controller.adopted();
     },
     slottedLabel(): string | undefined {
-      const nodes = Array.from(host.childNodes).filter(
-        (node) =>
+      const nodes: Node[] = [];
+      for (let node = host.firstChild; node; node = node.nextSibling) {
+        if (
           node.nodeType === 3 ||
-          (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === ''),
-      );
+          (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '')
+        ) {
+          nodes.push(node);
+        }
+      }
       const text = composedAccessibilityText(nodes, {
         skipRootAncestorValidation: true,
         requireRendered: false,

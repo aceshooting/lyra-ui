@@ -75,6 +75,7 @@ export function registerFormControlLabelSupport(
 }
 
 import {
+  directionStyleSignature,
   observeInheritedContext,
   observedInheritedChannels,
   beginInheritedContextUpdate,
@@ -323,6 +324,10 @@ const HOST_OBSERVED_ATTRIBUTES: readonly string[] = [
   ]),
 ];
 const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
+const HOST_INTEREST_ATTRIBUTES: ReadonlySet<string> = new Set([
+  ...HOST_OBSERVED_ATTRIBUTES,
+  ...ELEMENT_REFERENCE_HOST_ATTRIBUTES,
+]);
 const EMPTY_ARRAY: readonly never[] = Object.freeze([]);
 const EMPTY_OBJECT: Readonly<Record<string, never>> = Object.freeze({});
 /** Lazily extracted class names that make an element a theme scope, read from the generated selector. */
@@ -347,14 +352,20 @@ function reportSeedError(error: unknown): void {
   else setTimeout(() => { throw error; }, 0);
 }
 
+const cssRulesText = (sheet: CSSStyleSheet): string =>
+  Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+const ownerSheetCtor = (owner: Document | null | undefined) =>
+  (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
+
 /** A `locale` override is set when it carries more than whitespace. */
 function hasLocaleOverride(locale: unknown): boolean {
   return typeof locale === 'string' && locale.trim() !== '';
 }
 
-/** A removed `locale` attribute restores the empty default rather than Lit's `null` readback. */
+/** A removed `locale` attribute restores the empty default; an empty value stays unreflected. */
 const localeAttributeConverter = {
   fromAttribute: (value: string | null): string => value ?? '',
+  toAttribute: (value: string): string | null => value || null,
 };
 
 /**
@@ -480,16 +491,17 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   /** Optional locale override. Otherwise the nearest `locale`/`lang` ancestor is used. */
-  @property({ reflect: true, converter: localeAttributeConverter }) locale = '';
+  @property({ reflect: true, useDefault: true, converter: localeAttributeConverter }) locale = '';
 
   private stringsValue?: LyraLocaleStrings;
   /** The source last assigned to `strings`, tracked weakly for objects so caller bags can be collected. */
-  private stringsSource: WeakRef<object> | { readonly primitive: unknown } = { primitive: undefined };
+  private stringsSource?: WeakRef<object> | { readonly primitive: unknown };
   private stringsWriteGeneration = 0;
   private stringsSnapshotting = false;
 
   private matchesStringsSource(value: unknown): boolean {
     const source = this.stringsSource;
+    if (!source) return value === undefined;
     return 'primitive' in source
       ? Object.is(value, source.primitive)
       : value !== undefined && Object.is(value, source.deref());
@@ -630,8 +642,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // first); unpatched, Lit renders a second template copy in front of a server-rendered shadow
     // root. Only the patch defines an own `observedAttributes` on LitElement. Those server nodes
     // stay readable for server-state seeding until the first update removes them.
-    if (!Object.hasOwn(LitElement, 'observedAttributes')) {
-      this.staleServerNodes = this.shadowRoot?.childNodes.length;
+    if (this.shadowRoot && !Object.hasOwn(LitElement, 'observedAttributes')) {
+      this.staleServerNodes = this.shadowRoot.childNodes.length;
     }
     try {
       return super.createRenderRoot();
@@ -649,10 +661,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         // policy-allow(inline-style): fallback only for viewless/inert documents or when
         // owner-realm constructed stylesheet adoption fails.
         const element = owner.createElement('style');
-        element.textContent =
-          'cssRules' in style
-            ? Array.from(style.cssRules, (rule) => rule.cssText).join('\n')
-            : style.cssText;
+        element.textContent = 'cssRules' in style ? cssRulesText(style) : style.cssText;
         renderRoot.appendChild(element);
       }
       this.componentStylesAreInline = true;
@@ -672,20 +681,19 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     owner: Document,
     retained: readonly CSSStyleSheet[] = [],
   ): boolean {
-    const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
+    const Sheet = ownerSheetCtor(owner);
     if (!Sheet || !('adoptedStyleSheets' in root)) return false;
     const componentSheets = this.resolveComponentSheets();
     if (!componentSheets) return false;
     try {
       let cache = adoptedComponentSheets.get(owner);
       if (!cache) adoptedComponentSheets.set(owner, (cache = new WeakMap()));
-      const sameRealmSheet = (value: unknown): boolean => value instanceof Sheet;
       const cloneForOwner = (original: CSSStyleSheet): CSSStyleSheet => {
-        if (sameRealmSheet(original)) return original;
+        if ((original as unknown) instanceof Sheet) return original;
         let sheet = cache.get(original);
         if (!sheet) {
           sheet = new Sheet({ disabled: original.disabled, media: original.media.mediaText });
-          sheet.replaceSync(Array.from(original.cssRules, (rule) => rule.cssText).join('\n'));
+          sheet.replaceSync(cssRulesText(original));
           cache.set(original, sheet);
         }
         return sheet;
@@ -712,7 +720,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const owner = this.ownerDocument;
     // Inline fallbacks move with their root. Inert/SSR documents have no rendering realm;
     // a later adoption into a live document restores constructed sheets there.
-    const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
+    const Sheet = ownerSheetCtor(owner);
     if (!root || this.componentStylesAreInline || !Sheet || !('adoptedStyleSheets' in root)) return;
     const componentSheets = this.resolveComponentSheets();
     if (!componentSheets) return;
@@ -728,7 +736,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   override connectedCallback(): void {
-    claimDocumentRuntime(this.ownerDocument);
+    if (DEV_DIAGNOSTICS) claimDocumentRuntime(this.ownerDocument);
     // Read before `super`, which creates the render root: on the very first connect a shadow root
     // can only already exist because the parser built it from server-rendered declarative markup,
     // which is exactly when the first browser render has to reproduce that markup rather than
@@ -1071,22 +1079,30 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     oldValue: string | null,
     value: string | null
   ): void {
-    const directionHostAttribute =
-      oldValue !== value && DIRECTION_HOST_ATTRIBUTES.has(name);
-    if (directionHostAttribute && this.inheritedContextObservationNeeded) {
-      queueInheritedDirectionChange(this, name === 'slot');
+    const changed = oldValue !== value;
+    const interested = HOST_INTEREST_ATTRIBUTES.has(name);
+    let directionHostAttribute = false;
+    if (interested) {
+      directionHostAttribute =
+        changed &&
+        DIRECTION_HOST_ATTRIBUTES.has(name) &&
+        (name !== 'style' || directionStyleSignature(oldValue) !== directionStyleSignature(value));
+      if (directionHostAttribute && this.inheritedContextObservationNeeded) {
+        queueInheritedDirectionChange(this, name === 'slot');
+      }
+      if (
+        changed &&
+        this.isConnected &&
+        (name === 'class' ? namesScopeClass(value) : SCOPE_HOST_ATTRIBUTE_SET.has(name))
+      )
+        ensureLyraTokens(this);
     }
-    if (
-      oldValue !== value &&
-      this.isConnected &&
-      (name === 'class' ? namesScopeClass(value) : SCOPE_HOST_ATTRIBUTE_SET.has(name))
-    )
-      ensureLyraTokens(this);
-    const finishAliasWarning = oldValue !== value ? deprecatedAliasAttributeHook?.(this, name) : undefined;
+    const finishAliasWarning = changed ? deprecatedAliasAttributeHook?.(this, name) : undefined;
     super.attributeChangedCallback(name, oldValue, value);
     finishAliasWarning?.();
+    if (!interested) return;
     if (
-      oldValue !== value
+      changed
         ? REACTIVE_HOST_ATTRIBUTES.has(name)
         : value === '' && ELEMENT_REFERENCE_HOST_ATTRIBUTES.has(name)
     ) {

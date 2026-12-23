@@ -64,6 +64,18 @@ export function markdownProgressiveEligible(parser: MarkdownParserCapabilities, 
   } catch { return false; }
 }
 
+const NEEDS_SLOW_NORMALIZATION = /[\r\t\u2028\u2029]/;
+
+function hasNonWhitespaceRange(text: string, start: number, end: number): boolean {
+  for (let index = start; index < end; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code > 0x20 && code !== 0xa0 && code !== 0xfeff) {
+      if (code < 0x1680 || !/\s/.test(text[index]!)) return true;
+    }
+  }
+  return false;
+}
+
 /** Incremental line normalization with a withheld CR and raw/normalized line-boundary mapping. */
 class NormalizedSource {
   raw = '';
@@ -78,8 +90,45 @@ class NormalizedSource {
   constructor(private readonly tabSize: number) {}
   append(raw: string, eof = false): void {
     this.raw = raw;
+    const rawStart = this.processed;
+    if (rawStart >= raw.length) return;
+    const chunk = raw.slice(rawStart);
+    if (!NEEDS_SLOW_NORMALIZATION.test(chunk)) {
+      const baseOffset = this.text.length;
+      this.text += chunk;
+      let segStart = 0;
+      let nl = chunk.indexOf('\n');
+      while (nl !== -1) {
+        const lineEnd = baseOffset + nl + 1;
+        this.completeEnd = lineEnd;
+        if (this.lineHasText || hasNonWhitespaceRange(chunk, segStart, nl)) this.displayEnd = lineEnd;
+        this.lineHasText = false;
+        this.column = 0;
+        this.leading = true;
+        this.starts.push([lineEnd, rawStart + nl + 1]);
+        segStart = nl + 1;
+        nl = chunk.indexOf('\n', segStart);
+      }
+      if (segStart < chunk.length) {
+        if (this.leading) {
+          let allSpaces = true;
+          for (let index = segStart; index < chunk.length; index += 1) {
+            if (chunk.charCodeAt(index) !== 32) {
+              allSpaces = false;
+              break;
+            }
+          }
+          if (allSpaces) this.column += chunk.length - segStart;
+          else this.leading = false;
+        }
+        if (!this.lineHasText && hasNonWhitespaceRange(chunk, segStart, chunk.length)) this.lineHasText = true;
+        if (this.lineHasText) this.displayEnd = baseOffset + chunk.length;
+      }
+      this.processed = raw.length;
+      return;
+    }
     let appended = '';
-    for (let i = this.processed; i < raw.length; i++) {
+    for (let i = rawStart; i < raw.length; i++) {
       const character = raw[i]!;
       if (character === '\r' && i === raw.length - 1 && !eof) break;
       if (character === '\r' || character === '\n') {
@@ -287,8 +336,8 @@ export class MarkdownProgressiveSession {
       (this.suspendedSource !== undefined || this.committedEnd === this.normalized.text.length)
     );
   }
-  get hasDefinitions(): boolean { return Object.keys(this.definitions).length > 0; }
   get hadMathFallback(): boolean { return this.blocks.some((block) => block.hadMathFallback); }
+  get hasDefinitions(): boolean { return Object.keys(this.definitions).length > 0; }
   get records(): MarkdownCodeBlockRecord[] { this.project(); return this.projectedRecords; }
   get headings(): MarkdownHeadingItem[] { this.project(); return this.projectedHeadings; }
   get pending(): boolean { return !this.frozen && (!this.waitForInput && this.planIndex < this.plan.length || this.recomputeFrom !== undefined || this.highlightQueue.size > 0); }
@@ -592,12 +641,15 @@ export class MarkdownProgressiveSession {
           // Only held candidates need a memo. Committed groups retain their HTML and heading
           // ledger, so keeping a full slug snapshot for every group would grow quadratically.
           this.memo.clear();
-          const definitionLexer = this.lexer();
-          definitionLexer.blockTokens(source, definitionLexer.tokens);
-          this.stats.lexedUnits += source.length;
-          block.definitions = cloneDefinitions(definitionLexer.tokens.links);
-          for (const [label, value] of Object.entries(definitionLexer.tokens.links)) {
-            if (!Object.hasOwn(this.committedDefinitions, label)) this.committedDefinitions[label] = value;
+          // Every CommonMark reference link definition contains `]:`; skip the extra lex pass when absent.
+          if (source.includes(']:')) {
+            const definitionLexer = this.lexer();
+            definitionLexer.blockTokens(source, definitionLexer.tokens);
+            this.stats.lexedUnits += source.length;
+            block.definitions = cloneDefinitions(definitionLexer.tokens.links);
+            for (const [label, value] of Object.entries(definitionLexer.tokens.links)) {
+              if (!Object.hasOwn(this.committedDefinitions, label)) this.committedDefinitions[label] = value;
+            }
           }
           this.committedEnd = last.end;
           committed += source.length;

@@ -1,4 +1,4 @@
-import type { ReactiveControllerHost } from 'lit';
+import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml, literal, unsafeStatic } from 'lit/static-html.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -43,6 +43,41 @@ const drawerTag = unsafeStatic(tag('drawer'));
 const SCROLL_STEP_RATIO = 0.8;
 
 const RELATIVE_BREAKPOINT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(rem|em|vw|vh)$/i;
+
+const NOOP_CONTROLLER_METHOD = (): void => {};
+
+const tabGroupOverflowFrames = new WeakMap<Window, Set<() => void>>();
+function scheduleTabGroupOverflowFrame(host: HTMLElement, task: () => void): (() => void) | undefined {
+  const view = host.ownerDocument.defaultView;
+  if (!view) return undefined;
+  let tasks = tabGroupOverflowFrames.get(view);
+  if (!tasks) {
+    tasks = new Set();
+    tabGroupOverflowFrames.set(view, tasks);
+    view.requestAnimationFrame(() => {
+      const pending = tabGroupOverflowFrames.get(view);
+      tabGroupOverflowFrames.delete(view);
+      if (!pending) return;
+      for (const run of pending) run();
+    });
+  }
+  tasks.add(task);
+  return () => {
+    tabGroupOverflowFrames.get(view)?.delete(task);
+  };
+}
+
+const TAB_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
+  'tabs',
+  'overflow',
+  'placement',
+  'mobileBreakpoint',
+  'noPanels',
+  'withoutScrollControls',
+  'noScrollControls',
+  'fixedScrollControls',
+  'active',
+]);
 
 export interface TabGroupOverflowHost extends HTMLElement, ReactiveControllerHost {
   readonly renderRoot: HTMLElement | DocumentFragment;
@@ -105,18 +140,43 @@ export class TabGroupOverflowController {
   /** Shares its single `ResizeObserver` instance with the tab-scroll-edge bookkeeping below via
    *  `onResize`/`observeExtra` -- a separate second observer on the very same `[part~="tablist"]`
    *  element would double the observer count anything stubbing `ResizeObserver` globally sees, and
-   *  need its own independent owner-realm rebind on adoption instead of reusing this one's. */
+   *  need its own independent owner-realm rebind on adoption instead of reusing this one's. Driven
+   *  via a manual proxy host so empty groups and irrelevant updates never force synchronous layouts. */
   private readonly scrollOverflow: ScrollOverflowController;
+  private scrollOverflowActive = false;
+  private cancelScheduledSync?: () => void;
+  private menuRemeasurePending = false;
 
   constructor(host: TabGroupOverflowHost, deps: TabGroupOverflowDeps) {
     this.host = host;
     this.deps = deps;
+    const overflowHost: ReactiveControllerHost = {
+      addController: NOOP_CONTROLLER_METHOD,
+      removeController: NOOP_CONTROLLER_METHOD,
+      requestUpdate: NOOP_CONTROLLER_METHOD,
+      updateComplete: Promise.resolve(true),
+    };
     this.scrollOverflow = observeScrollOverflow(
-      host,
+      overflowHost,
       () => this.host.renderRoot.querySelector('[part~="tablist"]'),
       () => this.measureTabScrollEdges(true),
-      (measure) => this.queueOverflowMeasurement(measure),
+      (measure) => {
+        if (this.hasVisibleTabs()) this.queueOverflowMeasurement(measure);
+      },
     );
+  }
+
+  private hasVisibleTabs(): boolean {
+    return this.deps.tabs().some((tab) => !tab.hidden);
+  }
+
+  private detachScrollOverflow(): void {
+    this.cancelScheduledSync?.();
+    this.cancelScheduledSync = undefined;
+    if (this.scrollOverflowActive) {
+      this.scrollOverflow.hostDisconnected();
+      this.scrollOverflowActive = false;
+    }
   }
 
   get collapsedTabs(): ReadonlySet<string> {
@@ -177,7 +237,14 @@ export class TabGroupOverflowController {
     return this.host.renderRoot.querySelector('[part="overflow-menu"]');
   }
 
+  onConnected(): void {
+    this.scrollOverflow.syncObserver();
+    this.scrollOverflowActive = true;
+    if (this.hasVisibleTabs()) this.scheduleOverflowSync();
+  }
+
   onDisconnected(): void {
+    this.detachScrollOverflow();
     this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
     this._drawerExpanded = false;
@@ -187,12 +254,31 @@ export class TabGroupOverflowController {
   }
 
   onAdopted(): void {
+    this.detachScrollOverflow();
     this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
     this.clearRelativeBreakpointObservation();
+    if (this.host.isConnected) {
+      this.scrollOverflow.syncObserver();
+      this.scrollOverflowActive = true;
+      if (this.hasVisibleTabs()) this.scheduleOverflowSync();
+    }
   }
 
-  onUpdated(): void {
+  private readonly flushScheduledSync = (): void => {
+    this.cancelScheduledSync = undefined;
+    if (!this.host.isConnected || !this.hasVisibleTabs()) return;
+    this.syncOverflowNow();
+  };
+
+  private scheduleOverflowSync(): void {
+    this.cancelScheduledSync?.();
+    this.cancelScheduledSync = scheduleTabGroupOverflowFrame(this.host, this.flushScheduledSync);
+  }
+
+  private syncOverflowNow(): void {
+    this.scrollOverflow.hostUpdated();
+    this.scrollOverflowActive = true;
     // Observe visible and measurement-only buttons with the tablist's existing observer.
     // Their border boxes also catch padding changes when the label and tablist stay the same size.
     this.scrollOverflow.observeExtra(
@@ -203,6 +289,10 @@ export class TabGroupOverflowController {
       this.scrollOverflow.observeExtra([this.host]);
     }
     this.syncRelativeBreakpointObservation();
+    this.measureTabScrollEdges(true);
+  }
+
+  onUpdated(changed: PropertyValues): void {
     // A load abandoned by leaving drawer mode no longer gates updateComplete.
     this._drawerRegistration = this._drawerMode
       ? loadLazyChildren('tab-group', this.host.renderRoot)
@@ -217,10 +307,39 @@ export class TabGroupOverflowController {
         this.deps.tabButton(this.deps.rovingTab()),
       ]);
     }
-    // The scroll controls this render laid out, before the measurement below can change them.
-    const renderedControls = [this._scrollStartAvailable, this._scrollEndAvailable] as const;
-    this.measureTabScrollEdges();
-    this.flushPendingReveal(renderedControls);
+    this.scrollOverflow.syncObserver();
+    this.scrollOverflowActive = true;
+    if (!this.hasVisibleTabs()) {
+      this.cancelScheduledSync?.();
+      this.cancelScheduledSync = undefined;
+      this.clearRelativeBreakpointObservation();
+      if (this._drawerMode) {
+        this._drawerMode = false;
+        this._drawerExpanded = false;
+        this.host.requestUpdate();
+      }
+      if (this._collapsedTabs.size) this.setCollapsedTabs(new Set());
+      if (this._scrollStartAvailable || this._scrollEndAvailable) {
+        this.setTabScrollEdges(false, false, this.host.renderRoot.querySelector<HTMLElement>('[part~="tablist"]'));
+      }
+      if (this._menuOpen) this.closeOverflow(false);
+      return;
+    }
+    const geometryRelevant =
+      !this.scrollOverflowActive ||
+      [...changed.keys()].some((key) => TAB_OVERFLOW_GEOMETRY_PROPS.has(key));
+    if (this.pendingReveal || this.menuRemeasurePending) {
+      const remesuringMenu = this.menuRemeasurePending;
+      this.menuRemeasurePending = false;
+      this.cancelScheduledSync?.();
+      this.cancelScheduledSync = undefined;
+      // The scroll controls this render laid out, before the measurement below can change them.
+      const renderedControls = [this._scrollStartAvailable, this._scrollEndAvailable] as const;
+      this.syncOverflowNow();
+      if (!remesuringMenu || this.pendingReveal) this.flushPendingReveal(renderedControls);
+    } else if (geometryRelevant) {
+      this.scheduleOverflowSync();
+    }
     if (this._menuOpen && (!this.menuMode || !this._collapsedTabs.size)) {
       this.closeOverflow(false);
     }
@@ -642,6 +761,8 @@ export class TabGroupOverflowController {
     const focusedName = focused?.getAttribute('data-slot');
     const inMenu = !!focused && this.menuPanel()?.contains(focused);
     this._collapsedTabs = next;
+    // Showing More for the first time gives it a non-zero width, so re-partition after render.
+    if (before.size === 0 && next.size > 0) this.menuRemeasurePending = true;
     this.host.requestUpdate();
     if ((inMenu && focusedName && !next.has(focusedName)) || !next.size) this.closeOverflow(false);
     if (!next.size) this._moreFocused = false;

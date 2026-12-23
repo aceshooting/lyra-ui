@@ -36,6 +36,7 @@ export class ChartTokenCache {
   #colorVariables = new Set<string>();
   readonly #drawColorVariables = new Set<string>();
   readonly #drawCacheKeys = new Set<string>();
+  generation = 0;
 
   constructor(private readonly scope: HTMLElement) {}
 
@@ -123,6 +124,7 @@ export class ChartTokenCache {
 
   clear(): void {
     this.values.clear();
+    this.generation += 1;
   }
 
   /** Skips ThemeWatcher redraws when the canvas inputs did not change. */

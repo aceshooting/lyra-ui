@@ -1,10 +1,10 @@
 /**
  * Hybrid transparent 2D Canvas overlay for crisp Unicode/RTL labels and WCAG focus rings on top
- * of the raw WebGL2 graph surface, driven by a bounded-cache screen-space `Gl2LabelGrid`.
+ * of the raw WebGL2 graph surface, driven by a zero-allocation flat top-2 screen-space grid.
  */
 
 import type { Lyra3dState, Lyra3dStyle } from '../core/contract.js';
-import { projectOrbitPoint, type Lyra3dOrbitCamera, type Lyra3dViewportSize } from '../core/orbit.js';
+import { LYRA_3D_FIELD_OF_VIEW, orbitNearPlane, projectOrbitPoint, type Lyra3dOrbitCamera, type Lyra3dViewportSize } from '../core/orbit.js';
 
 const TEXT_WIDTH_LRU_MAX = 4096;
 const DEFAULT_CELL_PX = 128;
@@ -120,7 +120,14 @@ export class Gl2LabelOverlay {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private readonly widths = new Gl2TextWidthCache();
-  private readonly grid = new Gl2LabelGrid();
+  private hasContent = false;
+  private slotCapacity = 0;
+  private cellIdx = new Int32Array(0);
+  private cellPrio = new Float64Array(0);
+  private cellX = new Float32Array(0);
+  private cellY = new Float32Array(0);
+  private cellDimmed = new Uint8Array(0);
+  private winnerSlots = new Int32Array(0);
 
   private ensureCanvas(container: HTMLElement): CanvasRenderingContext2D | null {
     if (!this.canvas) {
@@ -140,6 +147,30 @@ export class Gl2LabelOverlay {
     return this.ctx;
   }
 
+  private prepareCells(totalCells: number): number {
+    const slots = totalCells * DEFAULT_CELL_CAP;
+    if (slots > this.slotCapacity) {
+      this.slotCapacity = slots;
+      this.cellIdx = new Int32Array(slots);
+      this.cellPrio = new Float64Array(slots);
+      this.cellX = new Float32Array(slots);
+      this.cellY = new Float32Array(slots);
+      this.cellDimmed = new Uint8Array(slots);
+      this.winnerSlots = new Int32Array(slots);
+    }
+    this.cellIdx.fill(-1, 0, slots);
+    this.cellPrio.fill(-Infinity, 0, slots);
+    return slots;
+  }
+
+  /** Clears painted overlay content at most once while idle or during active camera motion. */
+  clear(): void {
+    if (!this.hasContent || !this.canvas || !this.ctx) return;
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.hasContent = false;
+  }
+
   draw(container: HTMLElement, input: Gl2LabelDrawInput): void {
     const zoom = input.fittedDistance / Math.max(input.camera.distance, 1e-4);
     const showLabels =
@@ -148,10 +179,7 @@ export class Gl2LabelOverlay {
       (input.nodeLabels === 'always' || zoom >= 0.5);
     const hasFocus = input.state.focus >= 0 && input.state.focus < input.nodeCount;
     if (!showLabels && !hasFocus) {
-      if (this.canvas && this.ctx) {
-        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      }
+      this.clear();
       return;
     }
 
@@ -166,7 +194,7 @@ export class Gl2LabelOverlay {
     if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;
-    } else {
+    } else if (this.hasContent) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, pixelW, pixelH);
     }
@@ -177,56 +205,123 @@ export class Gl2LabelOverlay {
     ctx.font = font;
     ctx.textBaseline = 'middle';
     ctx.direction = input.style.direction === 'rtl' ? 'rtl' : 'ltr';
+    let drew = false;
 
     if (showLabels && input.labels) {
-      this.grid.clear();
       const margin = Math.max(24, fontSize * 2);
+      const cols = Math.max(1, Math.ceil((cssW + margin * 2) / DEFAULT_CELL_PX));
+      const rows = Math.max(1, Math.ceil((cssH + margin * 2) / DEFAULT_CELL_PX));
+      const totalSlots = this.prepareCells(cols * rows);
+      const cellIdx = this.cellIdx;
+      const cellPrio = this.cellPrio;
+      const cellX = this.cellX;
+      const cellY = this.cellY;
+      const cellDimmed = this.cellDimmed;
+
+      const { camera, positions, sizes, degrees, labels, state, style } = input;
+      const cy = Math.cos(camera.yaw);
+      const sy = Math.sin(camera.yaw);
+      const cp = Math.cos(camera.pitch);
+      const sp = Math.sin(camera.pitch);
+      const tx = camera.target.x;
+      const ty = camera.target.y;
+      const tz = camera.target.z;
+      const dist = camera.distance;
+      const near = orbitNearPlane(camera);
+      const focalPx = cssH / (2 * Math.tan(LYRA_3D_FIELD_OF_VIEW * 0.5));
+      const halfW = cssW * 0.5;
+      const halfH = cssH * 0.5;
+      const worldSized = input.sizeUnits === 'world';
+      const defaultDiameter = style.pointSize;
+      const hasSelected = state.selected.size > 0;
+      const hasDimmed = state.dimmed.size > 0;
+      const focusIdx = state.focus;
+      const hoverIdx = state.hover;
+      const invCell = 1 / DEFAULT_CELL_PX;
+
       for (let i = 0; i < input.nodeCount; i++) {
-        const text = input.labels[i];
+        const text = labels[i];
         if (!text) continue;
-        const projected = projectOrbitPoint(
-          { x: input.positions[i * 3]!, y: input.positions[i * 3 + 1]!, z: input.positions[i * 3 + 2]! },
-          input.camera,
-          input.viewport,
-        );
-        if (!projected) continue;
-        if (projected.x < -margin || projected.x > cssW + margin || projected.y < -margin || projected.y > cssH + margin) {
+        const p3 = i * 3;
+        const dx = positions[p3]! - tx;
+        const dy = positions[p3 + 1]! - ty;
+        const dz = positions[p3 + 2]! - tz;
+        const rx = cy * dx - sy * dz;
+        const rz = sy * dx + cy * dz;
+        const eyeZ = dist - (sp * dy + cp * rz);
+        if (!(eyeZ >= near)) continue;
+        const scale = focalPx / eyeZ;
+        const px = halfW + rx * scale;
+        const py = halfH + (cp * dy - sp * rz) * scale;
+        if (px < -margin || px > cssW + margin || py < -margin || py > cssH + margin) {
           continue;
         }
-        const diameter = input.sizes?.[i] ?? input.style.pointSize;
-        const radiusPx = input.sizeUnits === 'world' ? (diameter * 0.5) * projected.scale : diameter * 0.5;
-        const selected = input.state.selected.has(i);
-        const focused = input.state.focus === i;
-        const hovered = input.state.hover === i;
+        const diameter = sizes?.[i] ?? defaultDiameter;
+        const radiusPx = worldSized ? (diameter * 0.5) * scale : diameter * 0.5;
+        const selected = hasSelected && state.selected.has(i);
+        const focused = focusIdx === i;
+        const hovered = hoverIdx === i;
         const priority =
           (selected ? 1_000_000 : 0) +
           (focused ? 900_000 : 0) +
           (hovered ? 500_000 : 0) +
-          (input.degrees[i] ?? 0) * 100 +
+          (degrees[i] ?? 0) * 100 +
           radiusPx;
-        this.grid.insert({
-          index: i,
-          x: projected.x + radiusPx + 4,
-          y: projected.y,
-          radiusPx,
-          text,
-          priority,
-          dimmed: !selected && !hovered && !focused && input.state.dimmed.has(i),
-        });
+        const lx = px + radiusPx + 4;
+        const gx = Math.max(0, Math.min(cols - 1, Math.floor((lx + margin) * invCell)));
+        const gy = Math.max(0, Math.min(rows - 1, Math.floor((py + margin) * invCell)));
+        const s0 = (gy * cols + gx) * DEFAULT_CELL_CAP;
+        const s1 = s0 + 1;
+        if (priority <= cellPrio[s1]!) continue;
+        const dimmed = hasDimmed && !selected && !hovered && !focused && state.dimmed.has(i) ? 1 : 0;
+        if (priority > cellPrio[s0]!) {
+          cellIdx[s1] = cellIdx[s0]!;
+          cellPrio[s1] = cellPrio[s0]!;
+          cellX[s1] = cellX[s0]!;
+          cellY[s1] = cellY[s0]!;
+          cellDimmed[s1] = cellDimmed[s0]!;
+          cellIdx[s0] = i;
+          cellPrio[s0] = priority;
+          cellX[s0] = lx;
+          cellY[s0] = py;
+          cellDimmed[s0] = dimmed;
+        } else {
+          cellIdx[s1] = i;
+          cellPrio[s1] = priority;
+          cellX[s1] = lx;
+          cellY[s1] = py;
+          cellDimmed[s1] = dimmed;
+        }
       }
 
-      const winners = this.grid.collect(DEFAULT_CELL_CAP, Math.max(1, input.labelLimit));
+      const winnerSlots = this.winnerSlots;
+      let winnerCount = 0;
+      for (let s = 0; s < totalSlots; s++) {
+        if (cellIdx[s]! >= 0) winnerSlots[winnerCount++] = s;
+      }
+      const limit = Math.max(1, input.labelLimit);
+      if (winnerCount > limit) {
+        winnerSlots.subarray(0, winnerCount).sort((a, b) => cellPrio[b]! - cellPrio[a]!);
+        winnerCount = limit;
+      }
+
       ctx.textAlign = 'left';
       ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
-      for (const item of winners) {
-        const width = this.widths.measure(ctx, font, item.text);
-        if (item.x > cssW || item.x + width < 0) continue;
-        ctx.globalAlpha = item.dimmed && !input.style.forcedColors ? input.dimmedOpacity : 1;
-        ctx.strokeStyle = input.style.background === 'rgba(0, 0, 0, 0)' ? 'rgba(255, 255, 255, 0.85)' : input.style.background;
-        ctx.strokeText(item.text, item.x, item.y);
-        ctx.fillStyle = input.style.foreground;
-        ctx.fillText(item.text, item.x, item.y);
+      const strokeBg = input.style.background === 'rgba(0, 0, 0, 0)' ? 'rgba(255, 255, 255, 0.85)' : input.style.background;
+      ctx.strokeStyle = strokeBg;
+      ctx.fillStyle = input.style.foreground;
+      for (let w = 0; w < winnerCount; w++) {
+        const slot = winnerSlots[w]!;
+        const x = cellX[slot]!;
+        const y = cellY[slot]!;
+        const text = labels[cellIdx[slot]!]!;
+        const width = this.widths.measure(ctx, font, text);
+        if (x > cssW || x + width < 0) continue;
+        ctx.globalAlpha = cellDimmed[slot] !== 0 && !input.style.forcedColors ? input.dimmedOpacity : 1;
+        ctx.strokeText(text, x, y);
+        ctx.fillText(text, x, y);
+        drew = true;
       }
       ctx.globalAlpha = 1;
     }
@@ -246,13 +341,22 @@ export class Gl2LabelOverlay {
         ctx.beginPath();
         ctx.arc(projected.x, projected.y, Math.max(6, radiusPx + 4), 0, Math.PI * 2);
         ctx.stroke();
+        drew = true;
       }
     }
+    this.hasContent = drew;
   }
 
   dispose(): void {
     this.widths.clear();
-    this.grid.clear();
+    this.hasContent = false;
+    this.slotCapacity = 0;
+    this.cellIdx = new Int32Array(0);
+    this.cellPrio = new Float64Array(0);
+    this.cellX = new Float32Array(0);
+    this.cellY = new Float32Array(0);
+    this.cellDimmed = new Uint8Array(0);
+    this.winnerSlots = new Int32Array(0);
     this.canvas?.remove();
     this.canvas = null;
     this.ctx = null;

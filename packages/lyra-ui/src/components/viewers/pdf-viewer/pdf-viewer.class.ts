@@ -462,6 +462,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   #revealGeneration = 0;
   #lastObservedVisibleStart = 1;
   #observedViewport?: HTMLElement;
+  #virtualListCache?: LyraVirtualList;
+  #scrollContainerCache?: HTMLElement;
   readonly #viewportObserver = new OwnedResizeObserver(this, () => this.#onViewportResize());
   readonly #revealFrame = new OwnedFrame(this);
   private loadLibrary: (workerSrc?: string | null, context?: PdfWorkerUrlContext) => Promise<PdfJsApi | null> = loadPdfJs;
@@ -565,6 +567,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     onRenderError: (error) => this.emit('lr-render-error', { error }),
     pageFailedText: this.#pageFailedText.bind(this),
     announcePageFailure: (number) => this.#announcements.announcePolite(this.#pageFailedText(number)),
+    isScrollDrivenPage: () => this.scrollDrivenPage,
   });
 
   // Internal controller seams preserved for focused white-box tests.
@@ -664,6 +667,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       }
     }
     if (changed.has('page') && this.loadState.kind === 'ready') {
+      this.renderer.scheduleVisibilitySync();
       if (!this.scrollDrivenPage) {
         if (!this.#hasVisibleViewport()) {
           this.#viewportWasHidden = true;
@@ -766,12 +770,16 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#resetViewportVisibility();
     this.#retirePendingDocument();
     this.finder.resetSearchState();
+    this.finder.clearResources();
     this.#pendingSearchResetEvent = false;
     this.#retireDocumentWork();
     this.#resetDocumentOverlays();
     this.renderer.releasePages();
     this.pageText.clear();
     this.#destroyLoadedDoc();
+    this.#loadSrc = '';
+    this.#virtualListCache = undefined;
+    this.#scrollContainerCache = undefined;
     this.loadState = { kind: 'idle' };
     this.#pageViewerState.reset();
   }
@@ -851,6 +859,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#retirePendingDocument();
     this.#retireDocumentWork();
     this.#resetDocumentOverlays();
+    this.pageText.clear();
     this.#pageViewerState.advance();
     this.#destroyLoadedDoc();
     if (!src) {
@@ -1143,11 +1152,25 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   };
 
   #rerenderMountedPages(): void {
-    for (const [pageNumber, canvas] of this.pageCanvases) void this.renderer.renderPage(pageNumber, canvas);
+    this.renderer.renderMountedPages();
+  }
+
+  #virtualList(): LyraVirtualList | null {
+    if (this.#virtualListCache?.isConnected) return this.#virtualListCache;
+    const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list')) ?? null;
+    this.#virtualListCache = list ?? undefined;
+    return list;
+  }
+
+  #scrollContainer(): HTMLElement | null {
+    if (this.#scrollContainerCache?.isConnected) return this.#scrollContainerCache;
+    const scroller = virtualListScrollContainer(this);
+    this.#scrollContainerCache = scroller ?? undefined;
+    return scroller;
   }
 
   #refreshPageRows(): void {
-    this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate('renderItem');
+    this.#virtualList()?.requestUpdate('renderItem');
   }
 
   #pageFailedText(pageNumber: number): string {
@@ -1174,9 +1197,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   };
 
   #hasVisibleViewport(): boolean {
-    const scroller = virtualListScrollContainer(this);
+    const scroller = this.#scrollContainer();
     if (scroller) return scroller.clientHeight > 0 && scroller.clientWidth > 0;
-    const list = this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list'));
+    const list = this.#virtualList();
     if (!list) return false;
     if (list.clientHeight > 0 && list.clientWidth > 0) return true;
     const hostRect = this.getBoundingClientRect();
@@ -1186,6 +1209,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   #resetViewportVisibility(): void {
     this.#viewportObserver.clear();
     this.#observedViewport = undefined;
+    this.#virtualListCache = undefined;
+    this.#scrollContainerCache = undefined;
     this.#revealFrame.cancel();
     this.#revealGeneration += 1;
     this.#viewportWasHidden = false;
@@ -1195,14 +1220,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   #syncViewportObserver(): void {
     const list = this.isConnected && this.loadState.kind === 'ready'
-      ? this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list')) ?? undefined
+      ? this.#virtualList() ?? undefined
       : undefined;
     if (list !== this.#observedViewport) {
       this.#viewportObserver.clear();
       this.#observedViewport = list;
       if (list) {
         this.#viewportObserver.observe(list);
-        const scroller = virtualListScrollContainer(this);
+        const scroller = this.#scrollContainer();
         if (scroller) this.#viewportObserver.observe(scroller);
       }
     }
@@ -1240,14 +1265,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const ready = this.#currentDocument();
     if (!ready) return;
     const scrollToTarget = (): boolean => {
-      const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+      const list = this.#virtualList();
       if (!list || !this.#hasVisibleViewport()) return false;
       list.scrollToIndex(target - 1, { align: 'start', behavior: 'instant' });
       return true;
     };
     scrollToTarget();
     await this.updateComplete;
-    const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    const list = this.#virtualList();
     if (list) await list.updateComplete;
     if (
       generation !== this.#revealGeneration
@@ -1263,7 +1288,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#revealFrame.schedule(() => {
       if (generation !== this.#revealGeneration || !this.isConnected) return;
       if (target > 1) {
-        const scroller = virtualListScrollContainer(this);
+        const scroller = this.#scrollContainer();
         if (scroller && scroller.scrollTop === 0) scrollToTarget();
       }
       this.#revealFrame.schedule(() => {
@@ -1279,7 +1304,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     });
   }
 
-  #onVisibleRangeChanged = (event: CustomEvent<{ start: number }>): void => {
+  #onVisibleRangeChanged = (event: CustomEvent<{ start: number; end?: number }>): void => {
     event.stopPropagation();
     if (this.loadState.kind !== 'ready') return;
     if (!this.#hasVisibleViewport()) {
@@ -1292,6 +1317,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       return;
     }
     const next = this.#clampPage(event.detail.start + 1);
+    const end = this.#clampPage((event.detail.end ?? event.detail.start) + 1);
+    this.renderer.setVisibleRange(next, end);
     if (this.#pendingRevealPage !== null) {
       this.#lastObservedVisibleStart = next;
       return;

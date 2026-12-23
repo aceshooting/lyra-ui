@@ -48,6 +48,12 @@ export const styles = css`
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface);
   }
+  [part="base"].host-height-bounded {
+    max-block-size: var(--lr-json-viewer-max-height, 100%);
+  }
+  [part="base"].host-max-bounded {
+    max-block-size: var(--lr-json-viewer-max-height, inherit);
+  }
   [part="toolbar"] {
     position: sticky;
     inset-block-start: 0;

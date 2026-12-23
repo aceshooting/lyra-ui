@@ -23,6 +23,7 @@ import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
@@ -44,6 +45,25 @@ import type { TreeDataExpansion } from './tree-data-expansion.js';
 /** Internal slot nested `<lr-tree-item>` children are moved into, so the default slot can stay the
  *  label the way `wa-tree-item`/`sl-tree-item` markup expects. Assigned by this component. */
 const CHILDREN_SLOT = 'children';
+
+/** Cached single-key depth style maps for depths 0..TREE_MAX_RENDER_DEPTH so every rendered row
+ *  avoids allocating a fresh `{ '--lr-tree-depth': ... }` object per update. */
+const DEPTH_STYLE_MAPS: ReadonlyArray<Readonly<Record<string, string>>> = Array.from(
+  { length: TREE_MAX_RENDER_DEPTH + 1 },
+  (_, depth) => Object.freeze({ '--lr-tree-depth': `${depth}` }),
+);
+
+function depthStyleMap(depth: number): Readonly<Record<string, string>> {
+  return DEPTH_STYLE_MAPS[depth] ?? { '--lr-tree-depth': `${depth}` };
+}
+
+function syncElementAttr(element: Element, name: string, value: string | null): void {
+  if (value === null) {
+    if (element.hasAttribute(name)) element.removeAttribute(name);
+  } else if (element.getAttribute(name) !== value) {
+    element.setAttribute(name, value);
+  }
+}
 
 /** Same-name forwarding keeps every public part reachable through each recursively rendered
  * data-model child. Keep this list aligned with the class JSDoc's complete CSS-part vocabulary. */
@@ -286,8 +306,12 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (old === value) return;
     this._item = value;
     // Data rows render their label and children from item; only declarative rows consume slots.
-    if (value) this._labelTextObserver?.setEnabled(false);
-    else this.ensureLabelTextObserver().setEnabled(true);
+    if (value) {
+      this._labelTextObserver?.setEnabled(false);
+      this.lightChildrenObserver.clear();
+    } else {
+      this.syncDeclarativeLabelObservation();
+    }
     if (value?.selected !== undefined || old?.id !== value?.id) {
       this.selected = Boolean(value?.selected);
     }
@@ -378,6 +402,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private readonly lifecycleTimer = new OwnedTimeout(this);
   private lifecycleAnimation?: { node: HTMLElement; listener: (event: AnimationEvent) => void };
   @state() private _collapsing = false;
+  @state() private iconRevealed = false;
 
   private generatedId?: string;
 
@@ -414,10 +439,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    * host name. Component-owned attributes may be refreshed or removed; author-owned ones are
    * presence-authoritative until the author removes them. */
   private syncItemAriaLabel(): void {
+    const item = this.item;
+    if (
+      this.managedItemAriaLabel === null &&
+      item &&
+      !item.accessibleLabel &&
+      item.label.trim().length > 0
+    ) {
+      return;
+    }
     const current = this.getAttribute('aria-label');
     if (this.managedItemAriaLabel === null && current !== null) return;
 
-    const item = this.item;
     let next = item?.accessibleLabel || null;
     if (
       item &&
@@ -462,10 +495,10 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   childItems(): LyraTreeItem[] {
     const itemTag = tag('tree-item');
     if (this.item) {
+      if ((!this.expanded && !this._collapsing) || !this.item.children?.length) return [];
       const base = this.shadowRoot?.firstElementChild;
       let container = base && base.childElementCount > 1 ? base.children[1]?.firstElementChild ?? null : null;
       if (!container || container.getAttribute('part') !== 'children') {
-        if (!this.expanded && !this._collapsing && base?.childElementCount === 1) return [];
         container = this.shadowRoot?.querySelector('[part="children"]') ?? null;
       }
       if (!container) return [];
@@ -565,17 +598,66 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** Lazily instantiated only for declarative (non-data) items so data-driven rows allocate no
    *  MutationObserver or upgrade tracking. */
   private _labelTextObserver?: AccessibleTextController;
+  /** Lightweight direct-childList observer used while a declarative item relies solely on its
+   *  `label` attribute and nested `<lr-tree-item>` children, avoiding expensive computed-style
+   *  visibility walks over thousands of attribute-only declarative items. */
+  private readonly lightChildrenObserver = new OwnedMutationObserver(this, () => {
+    this.assignChildSlots();
+    if (this.hasDeclarativeContentChild()) this.syncDeclarativeLabelObservation();
+    this.requestUpdate();
+    if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
+  });
+
   /** @internal */
   protected get labelTextObserver(): AccessibleTextController | undefined {
     return this._labelTextObserver;
   }
 
+  /** Whether this declarative item has any direct non-`<lr-tree-item>` element child or text
+   *  node (including whitespace text whose `.data` can mutate later) that requires full
+   *  accessible-text observation. */
+  private hasDeclarativeContentChild(): boolean {
+    const itemTag = tag('tree-item');
+    for (let node = this.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 3) return true;
+      if (node.nodeType === 1 && (node as Element).localName !== itemTag) return true;
+    }
+    return false;
+  }
+
   private ensureLabelTextObserver(): AccessibleTextController {
-    return (this._labelTextObserver ??= new AccessibleTextController(this, [], () => {
+    return (this._labelTextObserver ??= new AccessibleTextController(
+      this,
+      [],
+      () => {
+        this.assignChildSlots();
+        this.requestUpdate();
+        if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
+      },
+      ['slot'],
+      false,
+      false,
+      () => this.hasDeclarativeContentChild(),
+    ));
+  }
+
+  private syncDeclarativeLabelObservation(): void {
+    if (this.item || !this.isConnected) {
+      this._labelTextObserver?.setEnabled(false);
+      this.lightChildrenObserver.clear();
+      return;
+    }
+    const observer = this.ensureLabelTextObserver();
+    if (this.hasDeclarativeContentChild()) {
       this.assignChildSlots();
-      this.requestUpdate();
-      if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
-    }, ['slot']));
+      this.lightChildrenObserver.clear();
+      observer.setEnabled(true);
+    } else {
+      observer.setEnabled(false);
+      if (!this.lightChildrenObserver.active) {
+        this.lightChildrenObserver.observe(this, { childList: true });
+      }
+    }
   }
 
   private handleLabelSlotChange = (event: Event): void => {
@@ -584,7 +666,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
     if (target.getRootNode() !== this.renderRoot && !this.labelForwardingSlots().includes(target as HTMLSlotElement))
       return;
-    this.ensureLabelTextObserver().bind();
+    this.syncDeclarativeLabelObservation();
+    if (this.hasDeclarativeContentChild()) this.ensureLabelTextObserver().bind();
     this.requestUpdate();
   };
 
@@ -619,6 +702,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   override disconnectedCallback(): void {
     this.removeEventListener('slotchange', this.handleLabelSlotChange);
     this.removeEventListener('focusin', this.onOwnedFocus);
+    this.lightChildrenObserver.clear();
     this.lifecycleGeneration++;
     this.lazyGeneration++;
     this.cancelLifecycleTimer();
@@ -629,6 +713,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (this._loading && !this.expansionOwner) this.setExpanded(false);
     this._loading = false;
     this._collapsing = false;
+    this.iconRevealed = false;
     super.disconnectedCallback();
   }
 
@@ -640,6 +725,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.lightChildrenObserver.clear();
     this._labelTextObserver?.adopted();
     this.cancelLifecycleTimer();
   }
@@ -669,6 +755,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       // Runs before render so a nested child is never briefly painted inside [part="label"].
       // Doing this during connection can recursively flush descendant connection reactions.
       this.assignChildSlots();
+      this.syncDeclarativeLabelObservation();
       if (this.hasUpdated) this.sampleLightDomState();
       else this.seedFirstRenderState(() => this.sampleLightDomState());
     } else {
@@ -694,40 +781,41 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.expansionOwner?.read(this.item) === 'awaiting-children') {
       this.expand();
     }
-    const syncAttr = (name: string, value: string | null): void => {
-      if (value === null) {
-        if (this.hasAttribute(name)) this.removeAttribute(name);
-      } else if (this.getAttribute(name) !== value) {
-        this.setAttribute(name, value);
-      }
-    };
     const context = this.ownerContext;
-    syncAttr('role', 'treeitem');
-    syncAttr('aria-level', String(context.depth + 1));
-    syncAttr('aria-setsize', String(context.setSize));
-    syncAttr('aria-posinset', String(context.posInSet));
-    syncAttr('aria-expanded', this.hasChildren ? String(this.expanded) : null);
+    if (this.item?.icon != null && !this.iconRevealed) {
+      if (!context.largeTree) {
+        this.iconRevealed = true;
+      } else if (context.eagerIconBudget && context.eagerIconBudget.remaining > 0) {
+        context.eagerIconBudget.remaining -= 1;
+        this.iconRevealed = true;
+      }
+    }
+    syncElementAttr(this, 'role', 'treeitem');
+    syncElementAttr(this, 'aria-level', String(context.depth + 1));
+    syncElementAttr(this, 'aria-setsize', String(context.setSize));
+    syncElementAttr(this, 'aria-posinset', String(context.posInSet));
+    syncElementAttr(this, 'aria-expanded', this.hasChildren ? String(this.expanded) : null);
     // Guarded writes inside syncItemAriaLabel() distinguish the component's reflected data label
     // from an author's host override and avoid a self-triggering MutationObserver loop.
     this.syncItemAriaLabel();
     // One semantic owner per row. Multiple selection exposes checked/mixed state on this treeitem;
     // its checkbox-shaped visual is decorative. Single selection uses aria-selected instead.
     if (this.multipleSelection) {
-      syncAttr('aria-checked', context.indeterminate ? 'mixed' : String(this.selected));
-      syncAttr('aria-selected', null);
+      syncElementAttr(this, 'aria-checked', context.indeterminate ? 'mixed' : String(this.selected));
+      syncElementAttr(this, 'aria-selected', null);
     } else {
-      syncAttr('aria-checked', null);
+      syncElementAttr(this, 'aria-checked', null);
       // A bare data-model item keeps the prior tri-state contract: omitted item.selected means the
       // standalone element does not express selection. An owning tree always manages selection, so
       // every treeitem then renders an explicit true/false value as stateful ARIA requires.
       const selectedIsExpressed = context.ownsSelection || !this.item || this.item.selected !== undefined;
-      syncAttr('aria-selected', selectedIsExpressed ? String(this.selected) : null);
+      syncElementAttr(this, 'aria-selected', selectedIsExpressed ? String(this.selected) : null);
     }
-    syncAttr('aria-disabled', String(this.isDisabled));
-    syncAttr('aria-busy', this._loading ? 'true' : null);
+    syncElementAttr(this, 'aria-disabled', String(this.isDisabled));
+    syncElementAttr(this, 'aria-busy', this._loading ? 'true' : null);
     const nextTabIndex = !this.isDisabled && this.nodeId === (context.activeNodeId ? context.activeNodeId() : context.activeId) ? 0 : -1;
     // Compare the reflected attribute rather than .tabIndex (which reads -1 even when absent and unfocusable).
-    syncAttr('tabindex', String(nextTabIndex));
+    syncElementAttr(this, 'tabindex', String(nextTabIndex));
     const disabled = this.isDisabled;
     const expanded = this.expanded;
     const indeterminate = context.indeterminate;
@@ -878,14 +966,12 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         bulkMotion.batch.pending.push({ read: () => null, apply: finish });
         return;
       }
-      const shadowNestedDataItem = Boolean(
-        this.item &&
-        !this.hasAttribute('style') &&
-        !this.hasAttribute('data-lr-motion') &&
-        this.getRootNode() !== this.ownerDocument,
-      );
+      const unstyled = !this.hasAttribute('style') && !this.hasAttribute('data-lr-motion');
+      const unstyledDataItem = Boolean(this.item && unstyled);
+      const unstyledDeclarative = Boolean(!this.item && unstyled && !this.hasAttribute('class'));
       bulkMotion.batch.pending.push({
-        cacheKey: shadowNestedDataItem ? (expanded ? '1' : '0') : undefined,
+        usePrecomputed: unstyledDataItem,
+        bulkInstantEligible: unstyledDataItem || unstyledDeclarative,
         read: () => {
           if (!isCurrent()) return null;
           const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
@@ -898,6 +984,10 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         },
         apply: (style) => {
           if (!isCurrent()) return;
+          if (!style || style.duration === 0 || style.animationName === 'none') {
+            finish();
+            return;
+          }
           const animationNode = this.renderRoot.querySelector<HTMLElement>('[part="children"]');
           applyMotion(animationNode, style);
         },
@@ -978,8 +1068,13 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   protected override async getUpdateComplete(): Promise<boolean> {
     const result = await super.getUpdateComplete();
     const context = this.ownerContext;
-    if (context.ownsSelection && context.depth < TREE_MAX_RENDER_DEPTH) {
-      await cascadeUpdateComplete(this.childItems());
+    if (
+      context.ownsSelection &&
+      context.depth < TREE_MAX_RENDER_DEPTH &&
+      (!this.item || ((this.expanded || this._collapsing) && Boolean(this.item.children?.length)))
+    ) {
+      const children = this.childItems();
+      if (children.length > 0) await cascadeUpdateComplete(children);
     }
     return result;
   }
@@ -1080,6 +1175,25 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return html`<span part="spinner" aria-hidden="true"><span part="spinner__base spinner__spinner"></span></span>`;
   }
 
+  private onItemContentVisibilityChange = (event: Event): void => {
+    if (!(event as Event & { skipped?: boolean }).skipped && !this.iconRevealed) {
+      this.iconRevealed = true;
+    }
+  };
+
+  private onToggleClick = (e: Event): void => {
+    e.stopPropagation();
+    // A toggle activated without a preceding mousedown (a scripted or assistive click)
+    // still acts on this row, so focus it as the mousedown path does.
+    if (!this.isDisabled) this.focus();
+    this.expanded ? this.collapse() : this.expand();
+  };
+
+  private onCheckboxClick = (event: Event): void => {
+    event.stopPropagation();
+    this.select();
+  };
+
   private renderCheckbox(): TemplateResult | typeof nothing {
     if (!this.multipleSelection) return nothing;
     const controlParts = [
@@ -1093,10 +1207,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       <span
         part="checkbox"
         aria-hidden="true"
-        @click=${(event: Event) => {
-          event.stopPropagation();
-          this.select();
-        }}
+        @click=${this.onCheckboxClick}
       >
         <span part="checkbox__base checkbox__checkbox">
           <span part=${controlParts}>
@@ -1112,8 +1223,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    *  plumbing and click-to-select behavior either way. `icon`/`description`/`badges` only ever
    *  come from the data model; the declarative one passes `nothing` for all three. */
   private renderRow(content: { icon: unknown; label: unknown; description: unknown; badges: unknown }): TemplateResult {
+    const hasChildren = this.hasChildren;
     return html`
-      <div part="row" style=${styleMap({ '--lr-tree-depth': `${this.ownerContext.depth}` })} @click=${this.onRowClick}>
+      <div part="row" style=${styleMap(depthStyleMap(this.ownerContext.depth))} @click=${this.onRowClick}>
         <span part="indentation" aria-hidden="true"></span>
         ${this.ownerContext.pointerReorderable && !this.isDisabled
           ? html`<span part="reorder-handle" aria-hidden="true">⠿</span>` : nothing}
@@ -1126,22 +1238,16 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
             tabindex="-1"
             aria-hidden="true"
             ?disabled=${this.isDisabled || this._loading}
-            ?hidden=${!this.hasChildren}
+            ?hidden=${!hasChildren}
             ?data-chevron=${this.showsBuiltInChevron()}
-            @pointerdown=${this.onTogglePointerDown}
-            @pointerup=${this.onTogglePointerEnd}
-            @pointercancel=${this.onTogglePointerEnd}
-            @lostpointercapture=${this.onTogglePointerEnd}
-            @mousedown=${this.onToggleMouseDown}
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              // A toggle activated without a preceding mousedown (a scripted or assistive click)
-              // still acts on this row, so focus it as the mousedown path does.
-              if (!this.isDisabled) this.focus();
-              this.expanded ? this.collapse() : this.expand();
-            }}
+            @pointerdown=${hasChildren ? this.onTogglePointerDown : nothing}
+            @pointerup=${hasChildren ? this.onTogglePointerEnd : nothing}
+            @pointercancel=${hasChildren ? this.onTogglePointerEnd : nothing}
+            @lostpointercapture=${hasChildren ? this.onTogglePointerEnd : nothing}
+            @mousedown=${hasChildren ? this.onToggleMouseDown : nothing}
+            @click=${hasChildren ? this.onToggleClick : nothing}
           >
-            ${this._loading ? this.renderSpinner() : this.hasChildren ? this.renderDisclosureIcon() : nothing}
+            ${this._loading ? this.renderSpinner() : hasChildren ? this.renderDisclosureIcon() : nothing}
           </button>
         </span>
         ${this.renderCheckbox()} ${content.icon}
@@ -1193,39 +1299,52 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         item.children!.length
       : 0;
     const childExpansionVisible = Boolean(context.expansionVisible && this.expanded && !this.isDisabled);
+    const deferIcon = item.icon != null && !this.iconRevealed;
     return html`<div part="base tree-item">
-      <div part=${this.itemPartNames()}>
+      <div
+        part=${this.itemPartNames()}
+        @contentvisibilityautostatechange=${deferIcon ? this.onItemContentVisibilityChange : nothing}
+      >
         ${this.renderRow({
-          icon: item.icon != null ? html`<span part="icon" aria-hidden="true">${item.icon}</span>` : nothing,
+          icon: item.icon != null ? html`<span part="icon" aria-hidden="true">${deferIcon ? nothing : item.icon}</span>` : nothing,
           label: item.label,
           description: item.description ? html`<span part="description">${item.description}</span>` : nothing,
-          badges: html`${(item.badges ?? []).map(
-            (b) => html`<span
-                part="badge"
-                data-tone=${b.tone ?? nothing}
-                role=${normalizeLabel(b.label) ? 'img' : nothing}
-                aria-label=${normalizeLabel(b.label) ?? nothing}
-              >${b.text}</span
-            >`
-          )}`,
+          badges: item.badges?.length
+            ? item.badges.map(
+                (b) => html`<span
+                    part="badge"
+                    data-tone=${b.tone ?? nothing}
+                    role=${normalizeLabel(b.label) ? 'img' : nothing}
+                    aria-label=${normalizeLabel(b.label) ?? nothing}
+                  >${b.text}</span
+                >`
+              )
+            : nothing,
         })}
       </div>
       ${renderChildren
         ? html`<div part="group" role="group">
             <div part="children" ?data-collapsing=${this._collapsing}>
-              ${repeat(
-                this.keyedChildren(item.children!),
-                (entry) => entry.key,
-                ({ child }, index) => html`<lr-tree-item
-                  ${applyTreeItemOwnerContext(
-                    childAncestry
-                      ? childTreeItemOwnerContext(context, childAncestry, declaredCount, index, childExpansionVisible)
-                      : null,
+              ${childAncestry
+                ? repeat(
+                    item.children!,
+                    (child) => child.id,
+                    (child, index) => html`<lr-tree-item
+                      ${applyTreeItemOwnerContext(
+                        childTreeItemOwnerContext(context, childAncestry, declaredCount, index, childExpansionVisible),
+                      )}
+                      exportparts=${TREE_ITEM_EXPORT_PARTS}
+                      .item=${child}
+                    ></lr-tree-item>`,
+                  )
+                : repeat(
+                    this.keyedChildren(item.children!),
+                    (entry) => entry.key,
+                    ({ child }) => html`<lr-tree-item
+                      exportparts=${TREE_ITEM_EXPORT_PARTS}
+                      .item=${child}
+                    ></lr-tree-item>`,
                   )}
-                  exportparts=${TREE_ITEM_EXPORT_PARTS}
-                  .item=${child}
-                ></lr-tree-item>`
-              )}
             </div>
           </div>`
         : nothing}

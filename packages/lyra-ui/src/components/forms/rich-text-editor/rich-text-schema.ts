@@ -336,3 +336,194 @@ export function createRichTextValueSerializer(kit: ProseMirrorKit, schema: Schem
   };
   return new kit.model.DOMSerializer(nodes, marks);
 }
+
+const ESCAPE_TEXT = /[&\u00a0<>]/g;
+const ESCAPE_ATTR = /[&\u00a0\x22]/g;
+
+function escapeHtmlText(text: string): string {
+  if (!ESCAPE_TEXT.test(text)) return text;
+  ESCAPE_TEXT.lastIndex = 0;
+  return text.replace(ESCAPE_TEXT, (ch) =>
+    ch === '&' ? '&amp;' : ch === '\u00a0' ? '&nbsp;' : ch === '<' ? '&lt;' : '&gt;');
+}
+
+function escapeHtmlAttr(value: string): string {
+  if (!ESCAPE_ATTR.test(value)) return value;
+  ESCAPE_ATTR.lastIndex = 0;
+  return value.replace(ESCAPE_ATTR, (ch) =>
+    ch === '&' ? '&amp;' : ch === '\u00a0' ? '&nbsp;' : '&quot;');
+}
+
+interface ResolvedLinkPolicy {
+  readonly target: string;
+  readonly rel: string;
+}
+
+function openMarkTag(mark: Mark, linkPolicy: ResolvedLinkPolicy): string {
+  switch (mark.type.name) {
+    case 'strong': return '<strong>';
+    case 'em': return '<em>';
+    case 'underline': return '<u>';
+    case 'strike': return '<s>';
+    case 'code': return '<code>';
+    case 'link': {
+      let tag = `<a href="${escapeHtmlAttr(String(mark.attrs['href'] ?? ''))}"`;
+      if (linkPolicy.target) tag += ` target="${escapeHtmlAttr(linkPolicy.target)}"`;
+      if (linkPolicy.rel) tag += ` rel="${escapeHtmlAttr(linkPolicy.rel)}"`;
+      return `${tag}>`;
+    }
+    default: return '';
+  }
+}
+
+function closeMarkTag(mark: Mark): string {
+  switch (mark.type.name) {
+    case 'strong': return '</strong>';
+    case 'em': return '</em>';
+    case 'underline': return '</u>';
+    case 'strike': return '</s>';
+    case 'code': return '</code>';
+    case 'link': return '</a>';
+    default: return '';
+  }
+}
+
+function serializeInlineContent(parent: PMNode, linkPolicy: ResolvedLinkPolicy): string {
+  const count = parent.childCount;
+  if (count === 0) return '';
+  // Fast path: single plain text node with no marks (the common case for paragraphs).
+  if (count === 1) {
+    const only = parent.firstChild!;
+    if (only.isText && only.marks.length === 0) return escapeHtmlText(only.text ?? '');
+  }
+  const active: Mark[] = [];
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const child = parent.child(i);
+    const marks = child.marks;
+    let keep = 0;
+    while (keep < active.length && keep < marks.length && marks[keep]!.eq(active[keep]!)) keep++;
+    while (active.length > keep) out += closeMarkTag(active.pop()!);
+    while (active.length < marks.length) {
+      const next = marks[active.length]!;
+      out += openMarkTag(next, linkPolicy);
+      active.push(next);
+    }
+    if (child.isText) {
+      out += escapeHtmlText(child.text ?? '');
+    } else if (child.type.name === 'hard_break') {
+      out += '<br>';
+    } else if (child.type.name === 'image') {
+      const src = escapeHtmlAttr(String(child.attrs['src'] ?? ''));
+      const alt = escapeHtmlAttr(String(child.attrs['alt'] ?? ''));
+      out += `<img src="${src}" alt="${alt}">`;
+    }
+  }
+  while (active.length > 0) out += closeMarkTag(active.pop()!);
+  return out;
+}
+
+function serializeCellSpanAttrs(node: PMNode): string {
+  const colspan = parseTableSpan(node.attrs['colspan']);
+  const rowspan = parseTableSpan(node.attrs['rowspan']);
+  let attrs = '';
+  if (colspan > 1) attrs += ` colspan="${colspan}"`;
+  if (rowspan > 1) attrs += ` rowspan="${rowspan}"`;
+  return attrs;
+}
+
+function serializeBlockNode(node: PMNode, linkPolicy: ResolvedLinkPolicy): string {
+  switch (node.type.name) {
+    case 'paragraph':
+      return `<p>${serializeInlineContent(node, linkPolicy)}</p>`;
+    case 'heading': {
+      const level = safeHeadingLevel(node.attrs['level']);
+      return `<h${level}>${serializeInlineContent(node, linkPolicy)}</h${level}>`;
+    }
+    case 'blockquote':
+      return `<blockquote>${serializeBlockChildren(node, linkPolicy)}</blockquote>`;
+    case 'horizontal_rule':
+      return '<hr>';
+    case 'code_block':
+      return `<pre><code>${serializeInlineContent(node, linkPolicy)}</code></pre>`;
+    case 'bullet_list':
+      return `<ul>${serializeBlockChildren(node, linkPolicy)}</ul>`;
+    case 'ordered_list': {
+      const start = isValidListStart(node.attrs['start']) ? node.attrs['start'] : 1;
+      const open = start === 1 ? '<ol>' : `<ol start="${start}">`;
+      return `${open}${serializeBlockChildren(node, linkPolicy)}</ol>`;
+    }
+    case 'list_item':
+      return `<li>${serializeBlockChildren(node, linkPolicy)}</li>`;
+    case 'task_list':
+      return `<ul data-type="task-list">${serializeBlockChildren(node, linkPolicy)}</ul>`;
+    case 'task_item':
+      return `<li data-checked="${node.attrs['checked'] ? 'true' : 'false'}">${serializeBlockChildren(node, linkPolicy)}</li>`;
+    case 'table':
+      return `<table><tbody>${serializeBlockChildren(node, linkPolicy)}</tbody></table>`;
+    case 'table_row':
+      return `<tr>${serializeBlockChildren(node, linkPolicy)}</tr>`;
+    case 'table_header':
+      return `<th${serializeCellSpanAttrs(node)}>${serializeBlockChildren(node, linkPolicy)}</th>`;
+    case 'table_cell':
+      return `<td${serializeCellSpanAttrs(node)}>${serializeBlockChildren(node, linkPolicy)}</td>`;
+    default:
+      return serializeInlineContent(node, linkPolicy);
+  }
+}
+
+function serializeBlockChildren(parent: PMNode, linkPolicy: ResolvedLinkPolicy): string {
+  const count = parent.childCount;
+  if (count === 0) return '';
+  if (count === 1) return serializeBlockNode(parent.firstChild!, linkPolicy);
+  const parts = new Array<string>(count);
+  for (let i = 0; i < count; i++) parts[i] = serializeBlockNode(parent.child(i), linkPolicy);
+  return parts.join('');
+}
+
+/**
+ * Direct HTML string serializer matching {@link createRichTextValueSerializer} + `innerHTML`
+ * byte-for-byte without allocating DOM nodes. When `blockCache` is provided, unchanged top-level
+ * block nodes reuse their serialized HTML via ProseMirror's structural sharing.
+ */
+export function serializeRichTextDoc(
+  doc: PMNode,
+  settings: Pick<RichTextSchemaSettings, 'linkTarget' | 'linkRel'>,
+  blockCache?: WeakMap<PMNode, string>,
+): string {
+  const count = doc.childCount;
+  if (count === 1 && doc.firstChild!.type.name === 'paragraph' && doc.firstChild!.content.size === 0) {
+    return '';
+  }
+  const target = settings.linkTarget() === '_blank' ? '_blank' : '';
+  const rel = resolveGuardedRel(settings.linkRel(), target) ?? '';
+  const linkPolicy: ResolvedLinkPolicy = { target, rel };
+  if (count === 1) {
+    const child = doc.firstChild!;
+    if (blockCache) {
+      const hit = blockCache.get(child);
+      if (hit !== undefined) return hit;
+      const rendered = serializeBlockNode(child, linkPolicy);
+      blockCache.set(child, rendered);
+      return rendered;
+    }
+    return serializeBlockNode(child, linkPolicy);
+  }
+  const parts = new Array<string>(count);
+  if (blockCache) {
+    for (let i = 0; i < count; i++) {
+      const child = doc.child(i);
+      let rendered = blockCache.get(child);
+      if (rendered === undefined) {
+        rendered = serializeBlockNode(child, linkPolicy);
+        blockCache.set(child, rendered);
+      }
+      parts[i] = rendered;
+    }
+  } else {
+    for (let i = 0; i < count; i++) {
+      parts[i] = serializeBlockNode(doc.child(i), linkPolicy);
+    }
+  }
+  return parts.join('');
+}

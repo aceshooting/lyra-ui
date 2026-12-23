@@ -252,14 +252,14 @@ export function isInTable(state: EditorState, nodes: Record<string, NodeType>): 
   return findAncestor(state.selection.$from, [nodes['table']!]) !== null;
 }
 
-/** Creates a ProseMirror `NodeView` for `task_item` with an interactive checkbox toggle that keeps
- *  no focusable interactive controls inside `role="textbox"` (avoiding nested-interactive issues). */
+/** Creates a ProseMirror `NodeView` for `task_item` with a non-focusable checkbox marker.
+ *  Checkbox clicks are delegated at the editor root so large checklists attach zero per-item listeners. */
 export function createTaskItemNodeView(
   node: PMNode,
   view: EditorView,
-  getPos: () => number | undefined,
-  editable: () => boolean,
-  apiMetaKey: string,
+  _getPos: () => number | undefined,
+  _editable: () => boolean,
+  _apiMetaKey: string,
 ): NodeView {
   const doc = view.dom.ownerDocument;
   const dom = doc.createElement('li');
@@ -277,19 +277,6 @@ export function createTaskItemNodeView(
   dom.append(marker, contentDOM);
 
   let current = node;
-  const onPointerDown = (event: MouseEvent): void => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!editable()) return;
-    const pos = getPos();
-    if (typeof pos !== 'number') return;
-    const tr = view.state.tr
-      .setNodeMarkup(pos, undefined, { ...current.attrs, checked: !current.attrs['checked'] })
-      .setMeta(apiMetaKey, true);
-    view.dispatch(tr);
-  };
-  marker.addEventListener('mousedown', onPointerDown);
 
   return {
     dom,
@@ -300,10 +287,50 @@ export function createTaskItemNodeView(
       dom.setAttribute('data-checked', updated.attrs['checked'] ? 'true' : 'false');
       return true;
     },
-    destroy(): void {
-      marker.removeEventListener('mousedown', onPointerDown);
-    },
   };
+}
+
+/** Delegated `mousedown` handler for `.lr-task-checkbox` markers inside the editor surface. */
+export function handleTaskCheckboxMouseDown(
+  view: EditorView,
+  event: MouseEvent,
+  nodes: Record<string, NodeType>,
+  editable: () => boolean,
+  apiMetaKey: string,
+): boolean {
+  if (event.button !== 0) return false;
+  const target = event.target;
+  if (!target || typeof target !== 'object' || (target as Node).nodeType !== 1) return false;
+  const element = target as Element;
+  const marker = element.classList.contains('lr-task-checkbox')
+    ? element
+    : element.closest('.lr-task-checkbox');
+  if (!marker || !view.dom.contains(marker)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!editable()) return true;
+  const li = marker.parentElement;
+  if (!li) return true;
+  let domPos: number;
+  try {
+    domPos = view.posAtDOM(li, 0);
+  } catch {
+    return true;
+  }
+  const $pos = view.state.doc.resolve(domPos);
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const node = $pos.node(depth);
+    if (node.type === nodes['task_item']) {
+      const pos = $pos.before(depth);
+      view.dispatch(
+        view.state.tr
+          .setNodeMarkup(pos, undefined, { ...node.attrs, checked: !node.attrs['checked'] })
+          .setMeta(apiMetaKey, true),
+      );
+      return true;
+    }
+  }
+  return true;
 }
 
 /** Toggles the `checked` state of the task item enclosing the selection (`Mod+Enter`). */

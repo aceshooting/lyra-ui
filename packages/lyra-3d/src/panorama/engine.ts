@@ -1,5 +1,6 @@
 import { BackSide, ClampToEdgeWrapping, Color, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
+import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
 import { createPickColors, createPickMaterial } from '../core/picking.js';
 import type { Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle } from '../core/style.js';
@@ -72,6 +73,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   let hotspotPoints = new Float64Array();
   const scratchColor = new Color();
   let matricesDirty = true, colorsDirty = true;
+  let dirtyColorRows: Set<number> | null = null;
   let lastYaw = Number.NaN, lastPitch = Number.NaN, lastFov = Number.NaN, lastWidth = -1, lastHeight = -1;
   const stopVideo = () => { generation++; watcher?.dispose(); watcher = undefined; };
   const fail = () => { if (failed || disposed) return; failed = true; stopVideo(); if (sphere) sphere.visible = false; if (hotspots) hotspots.visible = false; if (picks) picks.visible = false; host?.lost('error', 'Panorama media is no longer available'); };
@@ -96,37 +98,46 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       viewport.width !== lastWidth ||
       viewport.height !== lastHeight;
     const updateMatrices = matricesDirty || viewChanged;
-    const updateColors = colorsDirty;
-    if (!updateMatrices && !updateColors) return;
+    const fullColors = colorsDirty;
+    const sparseColors = !fullColors && dirtyColorRows !== null && dirtyColorRows.size > 0;
+    if (!updateMatrices && !fullColors && !sparseColors) return;
     const currentStyle = viewport.style;
     const count = data.angles.length / 2;
-    // The camera terms of projectPanoramaPoint, evaluated once per frame for every hotspot.
-    const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
-    const tanHalf = Math.tan(camera.fieldOfView * Math.PI / 360), visibleView = viewport.width > 0 && viewport.height > 0;
-    const xyz = hotspotPoints;
-    for (let i = 0; i < count; i++) {
+    const paintHotspot = (i: number) => {
+      const rgba = i === state.focus ? currentStyle.focus : state.selected.has(i) || i === state.hover ? currentStyle.accent : !currentStyle.forcedColors && state.dimmed.has(i) ? currentStyle.muted : currentStyle.forcedColors ? currentStyle.foreground : currentStyle.palette[(data!.categories?.[i] ?? 0) % currentStyle.palette.length]!;
+      scratchColor.setRGB(rgba.r, rgba.g, rgba.b, SRGBColorSpace); hotspots!.setColorAt(i, scratchColor);
+    };
+    if (updateMatrices || fullColors) {
+      // The camera terms of projectPanoramaPoint, evaluated once per frame for every hotspot.
+      const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
+      const tanHalf = Math.tan(camera.fieldOfView * Math.PI / 360), visibleView = viewport.width > 0 && viewport.height > 0;
+      const xyz = hotspotPoints;
+      for (let i = 0; i < count; i++) {
+        if (updateMatrices) {
+          const x = xyz[i * 3]!, y = xyz[i * 3 + 1]!, z = xyz[i * 3 + 2]!;
+          const depth = x * sy * cp - y * sp - z * cy * cp;
+          const size = data.sizes?.[i] ?? Math.min(256, currentStyle.pointSize);
+          const radius = depth <= 0.01 || !visibleView ? 0 : size / (2 * (viewport.height / (2 * tanHalf * depth)));
+          scratchMatrix.makeScale(radius, radius, radius); scratchMatrix.setPosition(x, y, z);
+          hotspots.setMatrixAt(i, scratchMatrix); picks.setMatrixAt(i, scratchMatrix);
+        }
+        if (fullColors) paintHotspot(i);
+      }
       if (updateMatrices) {
-        const x = xyz[i * 3]!, y = xyz[i * 3 + 1]!, z = xyz[i * 3 + 2]!;
-        const depth = x * sy * cp - y * sp - z * cy * cp;
-        const size = data.sizes?.[i] ?? Math.min(256, currentStyle.pointSize);
-        const radius = depth <= 0.01 || !visibleView ? 0 : size / (2 * (viewport.height / (2 * tanHalf * depth)));
-        scratchMatrix.makeScale(radius, radius, radius); scratchMatrix.setPosition(x, y, z);
-        hotspots.setMatrixAt(i, scratchMatrix); picks.setMatrixAt(i, scratchMatrix);
+        hotspots.instanceMatrix.needsUpdate = true; picks.instanceMatrix.needsUpdate = true;
+        matricesDirty = false;
+        lastYaw = camera.yaw; lastPitch = camera.pitch;
+        lastWidth = viewport.width; lastHeight = viewport.height;
       }
-      if (updateColors) {
-        const rgba = i === state.focus ? currentStyle.focus : state.selected.has(i) || i === state.hover ? currentStyle.accent : !currentStyle.forcedColors && state.dimmed.has(i) ? currentStyle.muted : currentStyle.forcedColors ? currentStyle.foreground : currentStyle.palette[(data.categories?.[i] ?? 0) % currentStyle.palette.length]!;
-        scratchColor.setRGB(rgba.r, rgba.g, rgba.b, SRGBColorSpace); hotspots.setColorAt(i, scratchColor);
+      if (fullColors) {
+        if (hotspots.instanceColor) markAttributeFull(hotspots.instanceColor);
+        colorsDirty = false; dirtyColorRows = null;
       }
     }
-    if (updateMatrices) {
-      hotspots.instanceMatrix.needsUpdate = true; picks.instanceMatrix.needsUpdate = true;
-      matricesDirty = false;
-      lastYaw = camera.yaw; lastPitch = camera.pitch;
-      lastWidth = viewport.width; lastHeight = viewport.height;
-    }
-    if (updateColors) {
-      if (hotspots.instanceColor) hotspots.instanceColor.needsUpdate = true;
-      colorsDirty = false;
+    if (sparseColors) {
+      for (const row of dirtyColorRows!) paintHotspot(row);
+      if (hotspots.instanceColor) markAttributeRows(hotspots.instanceColor, dirtyColorRows!);
+      dirtyColorRows = null;
     }
   };
   const startVideo = () => {
@@ -145,6 +156,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     stopVideo(); sphere?.removeFromParent(); sphere?.geometry.dispose(); sphere?.material.dispose(); sphere = undefined;
     texture?.dispose(); texture = undefined;
     hotspots?.removeFromParent(); picks?.removeFromParent(); hotspots?.geometry.dispose(); hotspots?.material.dispose(); picks?.material.dispose(); hotspots?.dispose(); picks?.dispose(); hotspots = undefined; picks = undefined;
+    hotspotPoints = new Float64Array(); dirtyColorRows = null;
   };
   const build = () => {
     clear(); if (!viewport || !data || disposed) return;
@@ -170,9 +182,9 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     }
     hotspots = new InstancedMesh(geometry, new MeshBasicMaterial(), count); picks = new InstancedMesh(geometry, createPickMaterial(), count);
     hotspots.frustumCulled = false; picks.frustumCulled = false;
-    const colors = createPickColors(count), color = new Color();
-    for (let i = 0; i < count; i++) picks.setColorAt(i, color.setRGB(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!));
-    viewport.world.add(hotspots); viewport.pickWorld.add(picks); matricesDirty = true; colorsDirty = true; frame(); startVideo(); viewport.invalidate();
+    const colors = createPickColors(count);
+    for (let i = 0; i < count; i++) picks.setColorAt(i, scratchColor.setRGB(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!));
+    viewport.world.add(hotspots); viewport.pickWorld.add(picks); matricesDirty = true; colorsDirty = true; dirtyColorRows = null; frame(); startVideo(); viewport.invalidate();
   };
   const constrain = (orbit: Lyra3dOrbitCamera) => {
     camera = normalizePanoramaCamera({ yaw: -orbit.yaw, pitch: orbit.pitch, fieldOfView: 360 / Math.PI * Math.atan(Math.tan(camera.fieldOfView * Math.PI / 360) * orbit.distance) });
@@ -238,7 +250,15 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       if (disposed) return;
       const update = snapshotVisualState(next, state, (data?.angles.length ?? 0) / 2);
       if (!update.changed) return;
-      state = update.state; colorsDirty = true; viewport?.invalidate();
+      state = update.state;
+      if (!colorsDirty) {
+        if (update.rows === null) { colorsDirty = true; dirtyColorRows = null; }
+        else {
+          dirtyColorRows ??= new Set();
+          for (const row of update.rows) dirtyColorRows.add(row);
+        }
+      }
+      viewport?.invalidate();
     },
     setCamera(next) { if (!disposed) writeCamera(next); },
     fit() { return disposed ? camera : writeCamera(normalizePanoramaCamera({})); },

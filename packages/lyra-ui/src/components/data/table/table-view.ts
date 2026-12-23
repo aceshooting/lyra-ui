@@ -13,6 +13,20 @@ import {
 const NUMERIC_COLLATOR_OPTIONS: Intl.CollatorOptions = Object.freeze({ numeric: true });
 const immutableRowSearchCache = new WeakMap<object, { readonly locale: string; readonly text: string }>();
 
+/** Computes `data-row-key` lazily so unrendered rows in large tables skip string allocation. */
+class LazyTableRowEntry<T> implements TableRowEntry<T> {
+  #token?: string;
+  search?: { locale: string; text: string };
+  constructor(
+    public row: T,
+    public index: number,
+    public key: string | number,
+  ) {}
+  get token(): string {
+    return (this.#token ??= encodeKey(this.key));
+  }
+}
+
 /** Rendered columns shared by the table's interaction and layout controllers. */
 export interface TableSurface<T> extends LitElement {
   readonly columns: readonly TableColumn<T>[];
@@ -79,17 +93,23 @@ export class TableView<T> {
     ) {
       return this.#canonicalRows;
     }
+    const rows = this.host.rows;
     const entries: TableRowEntry<T>[] = [];
-    const seen = new Set<string>();
-    this.host.rows.forEach((row, index) => {
-      const key = this.#keyOf(row, index);
-      if (key === undefined) return;
-      const encoded = encodeKey(key);
-      if (seen.has(encoded)) return;
-      seen.add(encoded);
-      entries.push({ row, index, key, token: encoded });
-    });
-    this.#rowInputs = { rows: this.host.rows, rowKey: this.host.rowKey };
+    if (this.host.rowKey === undefined) {
+      for (let index = 0; index < rows.length; index += 1) {
+        entries.push(new LazyTableRowEntry(rows[index]!, index, index));
+      }
+    } else {
+      const seen = new Set<string | number>();
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index]!;
+        const key = this.#keyOf(row, index);
+        if (key === undefined || seen.has(key)) continue;
+        seen.add(key);
+        entries.push(new LazyTableRowEntry(row, index, key));
+      }
+    }
+    this.#rowInputs = { rows, rowKey: this.host.rowKey };
     this.#canonicalRows = entries;
     return entries;
   }
@@ -102,26 +122,40 @@ export class TableView<T> {
     const stringify = createFilterStringifier();
     const normalized = prepareNeedle(text, locale);
     const matchMutable = createRowFilterMatcher(normalized, locale, stringify);
-    return entries.filter((entry) => {
+    const out: TableRowEntry<T>[] = [];
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!;
       const row = entry.row;
       let haystack = entry.search?.locale === locale ? entry.search.text : undefined;
-      if (haystack === undefined && typeof row === 'object' && row !== null) {
+      if (haystack !== undefined) {
+        if (haystack.includes(normalized)) out.push(entry);
+        continue;
+      }
+      if (typeof row === 'object' && row !== null) {
+        let frozen = false;
+        try { frozen = Object.isFrozen(row); } catch { frozen = false; }
+        if (!frozen) {
+          if (matchMutable(row)) out.push(entry);
+          continue;
+        }
         const cached = immutableRowSearchCache.get(row);
         if (cached?.locale === locale) {
-          haystack = cached.text;
           entry.search = cached;
+          if (cached.text.includes(normalized)) out.push(entry);
+          continue;
         }
       }
-      if (haystack !== undefined) return haystack.includes(normalized);
       if (isImmutableSearchRow(row)) {
         haystack = foldSearchText(stringify(row), locale);
         const record = { locale, text: haystack };
         entry.search = record;
         if (typeof row === 'object' && row !== null) immutableRowSearchCache.set(row, record);
-        return haystack.includes(normalized);
+        if (haystack.includes(normalized)) out.push(entry);
+        continue;
       }
-      return matchMutable(row);
-    });
+      if (matchMutable(row)) out.push(entry);
+    }
+    return out;
   });
 
   matchingEntries(): TableRowEntry<T>[] {
@@ -166,6 +200,12 @@ export class TableView<T> {
         lastKind = 'bigint';
         return { entry, value: raw as unknown, epoch: undefined as number | undefined };
       }
+      if (typeof raw === 'string') {
+        hasCollated = true;
+        if (lastKind !== undefined && lastKind !== 'string') hasMixed = true;
+        lastKind = 'string';
+        return { entry, value: raw as unknown, epoch: undefined as number | undefined };
+      }
       const epoch = readDateEpochMs(raw);
       if (epoch !== undefined) {
         if (Number.isNaN(epoch)) return { entry, value: null as unknown, epoch: undefined as number | undefined };
@@ -180,30 +220,48 @@ export class TableView<T> {
     });
     // Resolve the Intl.Collator once per sort outside Array.prototype.sort to avoid per-comparison cache churn.
     const collator = hasCollated || hasMixed ? getCollator(locale, NUMERIC_COLLATOR_OPTIONS) : undefined;
-    const compare = (
-      a: { value: unknown; epoch: number | undefined },
-      b: { value: unknown; epoch: number | undefined }
-    ): number => {
-      const left = a.value;
-      const right = b.value;
-      if (left === null && right === null) return 0;
-      if (left === null) return 1;
-      if (right === null) return -1;
-      if (typeof left === 'number' && typeof right === 'number') {
-        return left === right ? 0 : (left < right ? -1 : 1) * dir;
-      }
-      if (typeof left === 'bigint' && typeof right === 'bigint') {
-        return left === right ? 0 : (left < right ? -1 : 1) * dir;
-      }
-      if (a.epoch !== undefined && b.epoch !== undefined) {
-        return a.epoch === b.epoch ? 0 : (a.epoch < b.epoch ? -1 : 1) * dir;
-      }
-      const cmp = collator!.compare(
-        typeof left === 'string' ? left : String(left),
-        typeof right === 'string' ? right : String(right)
-      );
-      return cmp === 0 ? 0 : cmp * dir;
-    };
+    type Decorated = { value: unknown; epoch: number | undefined };
+    const compare =
+      !hasMixed && lastKind === 'number'
+        ? (a: Decorated, b: Decorated): number => {
+            const left = a.value as number | null;
+            const right = b.value as number | null;
+            if (left === right) return 0;
+            if (left === null) return 1;
+            if (right === null) return -1;
+            return (left < right ? -1 : 1) * dir;
+          }
+        : !hasMixed && lastKind === 'string'
+          ? (a: Decorated, b: Decorated): number => {
+              const left = a.value as string | null;
+              const right = b.value as string | null;
+              if (left === right) return 0;
+              if (left === null) return 1;
+              if (right === null) return -1;
+              const cmp = collator!.compare(left, right);
+              return cmp === 0 ? 0 : cmp * dir;
+            }
+          : (a: Decorated, b: Decorated): number => {
+              const left = a.value;
+              const right = b.value;
+              if (left === null && right === null) return 0;
+              if (left === null) return 1;
+              if (right === null) return -1;
+              if (typeof left === 'number' && typeof right === 'number') {
+                return left === right ? 0 : (left < right ? -1 : 1) * dir;
+              }
+              if (typeof left === 'bigint' && typeof right === 'bigint') {
+                return left === right ? 0 : (left < right ? -1 : 1) * dir;
+              }
+              if (a.epoch !== undefined && b.epoch !== undefined) {
+                return a.epoch === b.epoch ? 0 : (a.epoch < b.epoch ? -1 : 1) * dir;
+              }
+              const cmp = collator!.compare(
+                typeof left === 'string' ? left : String(left),
+                typeof right === 'string' ? right : String(right)
+              );
+              return cmp === 0 ? 0 : cmp * dir;
+            };
     if (groupBy === undefined) {
       decorated.sort(compare);
       return decorated.map((decoration) => decoration.entry);

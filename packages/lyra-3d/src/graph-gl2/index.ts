@@ -28,10 +28,13 @@ export { Gl2LabelGrid, Gl2LabelOverlay, Gl2TextWidthCache, type Gl2LabelCandidat
 export { Gl2Picker, decodeGl2PickPixel } from './gl2-picking.js';
 export {
   EDGE_FRAGMENT_SHADER,
+  EDGE_LINE_FRAGMENT_SHADER,
+  EDGE_LINE_VERTEX_SHADER,
   EDGE_VERTEX_SHADER,
   NODE_FRAGMENT_SHADER,
   NODE_VERTEX_SHADER,
   compileGl2Program,
+  specializeGl2Shader,
   type CompiledGl2Program,
 } from './gl2-shaders.js';
 

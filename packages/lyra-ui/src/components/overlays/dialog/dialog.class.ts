@@ -38,6 +38,7 @@ import {
   type AccessibleTextReferences,
   isAccessibilitySubtreeExcluded,
 } from '../../../internal/accessibility-visibility.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { registerDeclarativeOverlay } from '../../../internal/declarative-overlay-action.js';
 import {
@@ -402,7 +403,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   /** Semantic level of the generated visible title. Use `none` for visual-only text. A direct
    *  light-DOM heading retains its own native/ARIA level; invalid untyped values use level 3. */
-  @property({ attribute: 'heading-level', reflect: true, converter: DIALOG_HEADING_LEVEL })
+  @property({ attribute: 'heading-level', reflect: true, useDefault: true, converter: DIALOG_HEADING_LEVEL })
   get headingLevel(): LyraHeadingLevel {
     return this._headingLevel;
   }
@@ -510,6 +511,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   @state() private hasLabelSlot = false;
   @state() private hasHeaderActionsSlot = false;
   @state() private headingText?: string;
+  private hasDirectHeading = false;
 
   private overlay?: OverlayHandle;
   /** Whatever held focus outside this dialog when it opened -- the deferred focus return's target. */
@@ -532,10 +534,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  exit animation actually finishes (`settleTransition()`'s `'lr-after-hide'` branch), or right
    *  away on disconnect/reopen, since nothing is left to visually protect in either case. */
   private pendingScrollLockRelease?: () => void;
-  private readonly hostDescription = new HostDescriptionController(
-    this, () => this.renderRoot.querySelector<HTMLElement>('[role="dialog"]'),
-  );
+  private hostDescription?: HostDescriptionController;
   private headingReferences?: AccessibleTextReferences;
+  private q<T extends Element>(s: string): T | null {
+    return this.renderRoot?.querySelector<T>(s) ?? null;
+  }
   private readonly headingObserver = new OwnedMutationObserver(this, () => this.headingChanged());
   private headingObserverOpen?: boolean;
   private readonly bodyOverflowObserver = new OwnedResizeObserver(this, () => this.syncBodyTabIndex());
@@ -629,7 +632,6 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       if (this.open) {
         cancelDeferredFocusReturn(this);
         this.focusReturnOpener = captureFocusReturnOpener(this);
-        if (this.isConnected && this.modalSurface) this.activateOverlay();
       } else {
         const doc = this.ownerDocument;
         const active = deepActiveElement(doc);
@@ -639,11 +641,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         const preserveExternalFocus =
           typeof explicit === 'function' && active && active !== doc.body && active !== doc.documentElement &&
           active !== this.focusReturnOpener && !focusInside;
-        this.modalPresentation.beginClose();
+        const keepPresentation = this.hasAttribute('data-closing');
+        if (keepPresentation) {
+          this.modalPresentation.beginClose();
+        } else {
+          // Remove `open` before tearing down top-layer/inert/focus so focus restoration does not
+          // force a layout that Lit immediately invalidates by removing `open` milliseconds later.
+          this.removeAttribute('open');
+          this.leaveTopLayer();
+        }
         // A nonmodal surface has no synchronous return, so focus left inside it is returned here.
         const returnsFocus = !preserveExternalFocus && (this.overlay !== undefined || focusInside);
         this.pendingScrollLockRelease = this.deactivateOverlay({
-          deferScrollLockRelease: true,
+          deferScrollLockRelease: keepPresentation,
           ...(preserveExternalFocus ? { restoreFocus: false } : {}),
         });
         // Keep the synchronous timing for an available target and retry after the close has settled.
@@ -672,6 +682,17 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     release?.();
   }
 
+  private syncHostDescription(): void {
+    if (this.hostDescription) return;
+    const els = (this as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }).ariaDescribedByElements;
+    if (!this.hasAttribute('aria-describedby') && !els?.length) return;
+    this.hostDescription = new HostDescriptionController(
+      this,
+      () => this.renderRoot.querySelector<HTMLElement>('[role="dialog"]'),
+    );
+    if (this.isConnected) this.hostDescription.refresh();
+  }
+
   // Runs after render so the manager can resolve the panel and its composed
   // focus targets, including controls projected through either slot.
   protected override updated(changed: PropertyValues): void {
@@ -680,19 +701,28 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
     }
     if (changed.has('open')) this.armHeadingObserver();
+    this.syncHostDescription();
     const opening = changed.has('open') && this.open && this.isConnected;
-    // The body is measured once the panel is shown: a native modal carrier renders nothing until
-    // it enters the top layer, and initial focus reads the body's resulting tab stop.
-    if (opening && this.modalSurface) this.enterTopLayer();
-    this.syncBodyTabIndex();
+    const native = opening && this.modalSurface && this.nativeModal.requested;
+    if (!native) this.syncBodyTabIndex();
+    if (opening && this.modalSurface) {
+      const fresh = !this.overlay?.isActive();
+      if (fresh) this.activateOverlay();
+      else if (this.externalModalDepth === 0) this.overlay?.resume();
+      this.modalPresentation.show();
+      if (native) {
+        if (fresh && this.externalModalDepth === 0) this.overlay?.resume();
+        this.syncBodyTabIndex();
+      }
+    }
     this.armBodyOverflowObserver();
     if (opening) {
       if (this.modalSurface) this.focusInitial();
-      // Referenced heading names require rendered content; the opening willUpdate still sees
-      // the closed panel. Project again after this update without bypassing exclusion checks.
-      queueMicrotask(() => {
-        if (this.open && this.isConnected) this.detectLightDomChrome();
-      });
+      if (this.hasDirectHeading) {
+        queueMicrotask(() => {
+          if (this.open && this.isConnected) this.detectLightDomChrome();
+        });
+      }
     }
   }
 
@@ -711,6 +741,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.bindDeclarativeActions();
     this.syncFullscreenQuery();
     this.armHeadingObserver();
+    if (this.hasUpdated) this.syncHostDescription();
     this.syncBodyTabIndex();
     this.armBodyOverflowObserver();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element
@@ -821,7 +852,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.hostDescription.adopted();
+    this.hostDescription?.adopted();
     this.releaseDeclarativeActions?.();
     this.releaseDeclarativeActions = undefined;
     this.syncFullscreenQuery();
@@ -830,6 +861,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (this.isConnected) {
       this.bindDeclarativeActions();
       this.armHeadingObserver();
+      if (this.hasUpdated) this.syncHostDescription();
       this.armBodyOverflowObserver();
       this.syncBodyTabIndex();
     }
@@ -852,12 +884,13 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.headingObserverOpen = this.open;
     observer.observe(this, { childList: true });
     if (this.open) {
+      let heading: HTMLElement | undefined;
       for (const child of this.children) {
         observer.observe(child, { attributes: true, attributeFilter: ['slot'] });
+        if (!heading && child.getAttribute('slot') === null && child.matches(HEADING_SELECTOR)) {
+          heading = child as HTMLElement;
+        }
       }
-      const heading = Array.from(this.children).find(
-        child => child.getAttribute('slot') === null && child.matches(HEADING_SELECTOR),
-      );
       if (!heading) return;
       observer.observe(heading, {
         attributes: true,
@@ -868,9 +901,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       });
       if (heading.hasAttribute('aria-labelledby')) {
         this.headingReferences = { releases: [], changed: () => this.headingChanged() };
-        observeAccessibleTextReferences(observer, heading,
+        observeAccessibleTextReferences(
+          observer,
+          heading,
           composedAccessibilityTextResult(heading, { ancestorBoundary: this, requireRendered: false }),
-          this.headingReferences);
+          this.headingReferences,
+        );
       }
     }
   }
@@ -882,21 +918,22 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.headingObserverOpen = undefined;
   }
 
-  /** Keep the scroll surface in native sequential focus order only while it has scrollable content.
-   *  The overlay trap also measures live overflow so it can account for browsers' scroll-region
-   *  differences; this reflected DOM state additionally satisfies the platform's accessible
-   *  scroll-region contract and keeps short bodies out of the Tab order. */
+  /** Keep the scroll surface in native sequential focus order only while it has scrollable content. */
   private syncBodyTabIndex(): void {
-    const body = this.renderRoot?.querySelector<HTMLElement>('[part="body"]');
+    const body = this.q<HTMLElement>('[part="body"]');
     if (!body) return;
-    // Only an axis the body can actually scroll counts: a hidden body overflow token hands
-    // scrolling to slotted content, and a stop there could never scroll anything.
-    const style = this.open ? this.ownerDocument?.defaultView?.getComputedStyle(body) : undefined;
-    const scrolls = (value: string | undefined): boolean => value === 'auto' || value === 'scroll';
-    const overflowing =
-      this.open &&
-      ((scrolls(style?.overflowY) && body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0) ||
-        (scrolls(style?.overflowX) && body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0));
+    if (!this.open) {
+      if (body.tabIndex !== -1) body.tabIndex = -1;
+      return;
+    }
+    const vOverflow = body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0;
+    const hOverflow = body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0;
+    let overflowing = false;
+    if (vOverflow || hOverflow) {
+      const style = this.ownerDocument?.defaultView?.getComputedStyle(body);
+      const scrolls = (v: string | undefined): boolean => v === 'auto' || v === 'scroll';
+      overflowing = (vOverflow && scrolls(style?.overflowY)) || (hOverflow && scrolls(style?.overflowX));
+    }
     const next = overflowing ? 0 : -1;
     if (body.tabIndex !== next) body.tabIndex = next;
   }
@@ -906,7 +943,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.resetBodyOverflowObserver();
       return;
     }
-    const body = this.renderRoot?.querySelector<HTMLElement>('[part="body"]');
+    const body = this.q<HTMLElement>('[part="body"]');
     if (!body || this.bodyOverflowObservedBody === body) return;
     this.resetBodyOverflowObserver();
     const observer = this.bodyOverflowObserver;
@@ -921,8 +958,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   private defaultSlotElements(): Element[] {
-    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('[part="body"] slot:not([name])');
-    return slot?.assignedElements({ flatten: true }) ?? [];
+    return this.q<HTMLSlotElement>('[part="body"] slot:not([name])')?.assignedElements({ flatten: true }) ?? [];
   }
 
   /** Whether an external-removal hide request can preserve open state for a later reconnect. */
@@ -959,39 +995,47 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   // copied shadow-owner name never becomes stale. The named-slot children are read here
   // rather than from a slotchange handler because the slots they target only exist once the
   // header row is rendered, and the header row's existence depends on this very answer.
+  private slotHasContent(el: Element): boolean {
+    return !isSlotElement(el) || hasRealContent(el.assignedNodes({ flatten: true }));
+  }
+
   private detectLightDomChrome(): void {
-    const children = Array.from(this.children);
-    const heading = children.find(
-      (el) => el.getAttribute('slot') === null && el.matches(HEADING_SELECTOR),
-    ) as HTMLElement | undefined;
+    let heading: HTMLElement | undefined;
+    let hasLabelSlot = false;
+    let hasHeaderActionsSlot = false;
+    for (const el of this.children) {
+      const slot = el.getAttribute('slot');
+      if (slot === null) {
+        if (!heading && el.matches(HEADING_SELECTOR)) heading = el as HTMLElement;
+      } else if (slot === 'label') {
+        if (!hasLabelSlot && this.slotHasContent(el)) hasLabelSlot = true;
+      } else if (slot === 'header-actions') {
+        if (!hasHeaderActionsSlot && this.slotHasContent(el)) hasHeaderActionsSlot = true;
+      }
+    }
+    this.hasDirectHeading = heading !== undefined;
     const headingLabel = heading?.getAttribute('aria-label') ?? '';
     if (!heading || isAccessibilitySubtreeExcluded(heading)) {
       this.headingText = undefined;
     } else if (headingLabel.trim()) {
-      // An empty or whitespace-only aria-label names nothing; the heading's other sources apply.
       this.headingText = headingLabel;
     } else if (heading.hasAttribute('aria-labelledby')) {
-      // A reference on the light-DOM heading itself can still be resolved by the composed text
-      // helper. For ordinary text, read the heading's children instead: the heading is assigned
-      // through this component's unnamed slot, and asking the helper to validate the slotted root
-      // can otherwise stop at that shadow boundary before it reaches the text node.
       this.headingText = composedAccessibilityText(heading, { ancestorBoundary: this }).trim() || undefined;
     } else {
       this.headingText = composedAccessibilityText(Array.from(heading.childNodes), {
         ancestorBoundary: heading,
       }).trim() || undefined;
     }
-    this.hasLabelSlot = this.hasNamedSlotContent('label');
-    this.hasHeaderActionsSlot = this.hasNamedSlotContent('header-actions');
+    this.hasLabelSlot = hasLabelSlot;
+    this.hasHeaderActionsSlot = hasHeaderActionsSlot;
   }
 
-  /** Whether a direct child fills the named slot. A forwarding `<slot>` counts only for what it
-   *  actually renders -- its assigned content, or its own fallback while nothing is assigned -- so
-   *  a wrapper forwarding an empty slot renders no empty title, actions or footer row. */
+  /** Whether a direct child fills the named slot. */
   private hasNamedSlotContent(name: string): boolean {
-    return Array.from(this.children).some((el) =>
-      el.getAttribute('slot') === name && (!isSlotElement(el) || hasRealContent(el.assignedNodes({ flatten: true }))),
-    );
+    for (const el of this.children) {
+      if (el.getAttribute('slot') === name && this.slotHasContent(el)) return true;
+    }
+    return false;
   }
 
   /** Content forwarded through a wrapper's `<slot>` child changes without touching this element's
@@ -1072,21 +1116,17 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const finish = this.beginPreflight(false);
     if (
       this.emit('lr-hide', { source }, { cancelable: true }).defaultPrevented ||
+      this.openRequest.superseded(false) ||
+      this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
       this.openRequest.superseded(false)
     ) {
       this.openRequest.finish();
       this.syncOpenAttribute();
       return finish();
     }
-    const close = this.emit('lr-close-request', { reason }, { cancelable: true });
-    if (close.defaultPrevented || this.openRequest.superseded(false)) {
-      this.openRequest.finish();
-      this.syncOpenAttribute();
-      return finish();
-    }
     this.openRequest.finish();
     this.cancelTransitionAnimations();
-    if (this.isConnected) this.setAttribute('data-closing', '');
+    if (this.isConnected && !prefersReducedMotion(this)) this.setAttribute('data-closing', '');
     this.applyOpenState(false);
     const settled = this.settleTransition('lr-after-hide');
     this.hideSettled = settled;
@@ -1130,11 +1170,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   protected panelAnimationSpec(showing: boolean): RegisteredAnimationSpec {
-    const offset = 'translateY(calc(-1 * var(--lr-size-0-5rem)))';
+    const frames = [
+      { opacity: 0, transform: 'translateY(calc(-1 * var(--lr-size-0-5rem)))' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ];
     return {
-      keyframes: showing
-        ? [{ opacity: 0, transform: offset }, { opacity: 1, transform: 'translateY(0)' }]
-        : [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: offset }],
+      keyframes: showing ? frames : frames.reverse(),
       durationProperties: [
         showing ? '--show-duration' : '--hide-duration',
         '--lr-dialog-panel-duration',
@@ -1145,8 +1186,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   protected overlayAnimationSpec(showing: boolean): RegisteredAnimationSpec {
+    const frames = [{ opacity: 0 }, { opacity: 1 }];
     return {
-      keyframes: showing ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
+      keyframes: showing ? frames : frames.reverse(),
       durationProperties: [
         showing ? '--show-duration' : '--hide-duration',
         '--lr-dialog-backdrop-duration',
@@ -1168,34 +1210,16 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const token = ++this.transitionToken;
     await this.updateComplete;
     if (this.transitionToken !== token) return;
-    // Nothing animates while detached, so the wait below is skipped there rather than swallowing
-    // the event -- a dialog opened before it was ever mounted still completes its lifecycle. A
-    // dialog *removed* mid-transition is different: disconnectedCallback bumps the token, and the
-    // unmount path emits its own complete close sequence.
-    if (this.isConnected) {
-      const root = this.renderRoot as ShadowRoot;
-      const panel = root.querySelector<HTMLElement>('[part~="panel"]');
-      const backdrop = root.querySelector<HTMLElement>('[part~="backdrop"]');
+    if (this.isConnected && !prefersReducedMotion(this)) {
+      const panel = this.q<HTMLElement>('[part~="panel"]');
+      const backdrop = this.q<HTMLElement>('[part~="backdrop"]');
       const showing = event === 'lr-after-show';
+      const direction = this.effectiveDirection;
+      const run = (el: HTMLElement | null, name: string, spec: RegisteredAnimationSpec) =>
+        el ? animateRegistered(this, el, name, direction, spec) : undefined;
       const animations = [
-        panel
-          ? animateRegistered(
-              this,
-              panel,
-              this.panelAnimationName(showing),
-              this.effectiveDirection,
-              this.panelAnimationSpec(showing),
-            )
-          : undefined,
-        this.modalSurface && backdrop
-          ? animateRegistered(
-              this,
-              backdrop,
-              this.overlayAnimationName(showing),
-              this.effectiveDirection,
-              this.overlayAnimationSpec(showing),
-            )
-          : undefined,
+        run(panel, this.panelAnimationName(showing), this.panelAnimationSpec(showing)),
+        this.modalSurface ? run(backdrop, this.overlayAnimationName(showing), this.overlayAnimationSpec(showing)) : undefined,
       ].filter((animation): animation is Animation => animation !== undefined);
       this.transitionAnimations = animations;
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
@@ -1203,7 +1227,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.cancelTransitionAnimations();
     }
     if (event === 'lr-after-hide') {
-      this.removeAttribute('data-closing');
+      if (this.hasAttribute('data-closing')) this.removeAttribute('data-closing');
       this.leaveTopLayer();
       this.flushPendingScrollLockRelease();
     }
@@ -1284,24 +1308,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   protected activateOverlay(): void {
     if (!this.isConnected || this.overlay?.isActive()) return;
+    const explicitRestore = this.explicitReturnFocusTarget() ? this.restoreFocusTarget() : undefined;
+    const restoreFocusTo = explicitRestore ?? (this.focusReturnOpener ?? undefined);
     this.overlay = activateOverlay({
-      ...(this.explicitReturnFocusTarget() ? { restoreFocusTo: this.restoreFocusTarget() } : {}),
+      ...(restoreFocusTo ? { restoreFocusTo } : {}),
       host: this,
-      panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part~="panel"]') ?? null,
-      // Escape and backdrop dismissals arrive as later input events, after the panel rendered;
-      // only the rendered backdrop's own click handler dismisses through the backdrop.
-      onEscape: () => this.requestClose('keyboard', 'escape', this.renderRoot.querySelector('[part~="panel"]')!),
-      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.renderRoot.querySelector('[part~="backdrop"]')!),
-      // Preserve Lyra's body-first initial-focus contract now that the mapped close affordance is
-      // present by default. Explicit autofocus still wins inside the manager; with no body target,
-      // the panel itself is the safe fallback instead of an unexpectedly destructive close action.
+      panel: () => this.q<HTMLElement>('[part~="panel"]'),
+      onEscape: () => this.requestClose('keyboard', 'escape', this.q<HTMLElement>('[part~="panel"]')!),
+      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.q<HTMLElement>('[part~="backdrop"]')!),
       preferredInitialFocus: () => {
-        const panel = this.renderRoot.querySelector<HTMLElement>('[part~="panel"]');
-        const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-        const stops = body ? collectFocusableElements(body) : [];
-        // The body itself is in that list only while it is an overflowing scroll region, and it
-        // sorts ahead of its own descendants. A real control inside it still wins the body-first
-        // contract; the scroller is the fallback that keeps pure prose reachable.
+        const panel = this.q<HTMLElement>('[part~="panel"]');
+        const body = this.q<HTMLElement>('[part="body"]');
+        if (!body || (body.tabIndex < 0 && this.defaultSlotElements().length === 0)) return panel;
+        const stops = collectFocusableElements(body);
         return stops.find((stop) => stop !== body) ?? stops[0] ?? panel;
       },
       beforeInitialFocus: () => {
@@ -1350,49 +1369,25 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
           aria-label=${!this.nativeModal.requested && hasExplicitName ? explicitName : nothing}
           aria-labelledby=${!this.nativeModal.requested && useHeadingForName ? this.headingId : nothing}
           tabindex="-1"
-        >
-          <span class="glass-scroll-layer" aria-hidden="true"></span>
-          ${showHeader
-            ? html`
-                <div part="header">
-                  ${renderHeading
+        ><span class="glass-scroll-layer" aria-hidden="true"></span>${showHeader
+            ? html`<div part="header">${renderHeading
                     ? html`<div
                         id=${this.headingId}
                         part="heading title label"
                         role=${headingLevel ? 'heading' : nothing}
                         aria-level=${headingLevel ?? nothing}
-                        ><slot name="label" @slotchange=${this.onLabelSlotChange}
-                          >${this.label || this.heading}</slot
-                        ></div
-                      >`
-                    : nothing}
-                  ${this.hasHeaderActionsSlot
+                        ><slot name="label" @slotchange=${this.onLabelSlotChange}>${this.label || this.heading}</slot></div>`
+                    : nothing}${this.hasHeaderActionsSlot
                     ? html`<span part="header-actions"><slot name="header-actions"></slot></span>`
-                    : nothing}
-                  ${!this.withoutCloseButton
-                    ? html`
-                        <lr-icon-button
+                    : nothing}${!this.withoutCloseButton
+                    ? html`<lr-icon-button
                           part="close-button close-button__base"
                           exportparts="button:close-button-control, button:close-button__button"
                           aria-label=${this.localize('close')}
                           @click=${this.onCloseButtonClick}
-                          >${closeIcon()}</lr-icon-button
-                        >
-                      `
-                    : nothing}
-                </div>
-              `
-            : nothing}
-          <!-- The owner sets tabindex to 0 only while this scrolling surface actually overflows;
-               short bodies stay out of the sequential order. -->
-          <div part="body" tabindex="-1"
-            ><slot @slotchange=${this.onDefaultSlotChange}></slot></div
-          >
-          <div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}
-            ><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div
-          >
-          ${this.nativeModal.renderHelperSlot()}
-        </div>`, {
+                          >${closeIcon()}</lr-icon-button>`
+                    : nothing}</div>`
+            : nothing}<div part="body" tabindex="-1"><slot @slotchange=${this.onDefaultSlotChange}></slot></div><div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div>${this.nativeModal.renderHelperSlot()}</div>`, {
       part: 'base',
       label: hasExplicitName ? explicitName : undefined,
       labelledBy: useHeadingForName ? this.headingId : undefined,

@@ -7,6 +7,8 @@ import { staticModuleSpecifiers } from '../../lyra-ui/scripts/module-specifiers.
 import { Lyra3dUnsupportedError } from '../dist/core/contract.js';
 import { DEFAULT_LYRA_3D_STYLE } from '../dist/core/style.js';
 import {
+  EDGE_LINE_FRAGMENT_SHADER,
+  EDGE_LINE_VERTEX_SHADER,
   EdgeDataTexture,
   GL2_ITEMS_PER_ROW,
   GL2_STATE_SELECTED,
@@ -24,6 +26,7 @@ import {
   decodeGl2PickPixel,
   packEdgeFlags,
   packRgb24,
+  specializeGl2Shader,
 } from '../dist/graph-gl2/index.js';
 import { projectOrbitPoint } from '../dist/core/orbit.js';
 import { createFakeGl, installFakeBrowser, pointerEvent, wheelEvent } from './fake-browser.mjs';
@@ -204,6 +207,8 @@ test('Gl2TextWidthCache, Gl2LabelGrid, and Gl2LabelOverlay cover LRU eviction, t
   grid.insert({ index: 2, x: 200, y: 200, radiusPx: 8, text: 'Medium', priority: 500, dimmed: false });
   const winners = grid.collect(2, 2);
   assert.deepEqual(winners.map((w) => w.text), ['Selected', 'Medium']);
+  grid.clear();
+  assert.deepEqual(grid.collect(2, 2), []);
 
   // Exercise Gl2LabelOverlay with RTL, forcedColors, offscreen nodes, focus ring, resize, and empty clear.
   const browser = installFakeBrowser({ context2d: true });
@@ -560,4 +565,213 @@ test('graph-gl2 mount fails cleanly when WebGL2 is unavailable or shader init th
     return c;
   };
   await assert.rejects(() => createEngine().mount(secondFail.container, {}), /allocate WebGL2 program/);
+});
+
+test('NodeDataTexture and EdgeDataTexture coalesce disjoint dirty row runs and skip unchanged writes', (t) => {
+  const browser = installFakeBrowser();
+  t.after(() => browser.restore());
+  const gl = globalThis.document.createElement('canvas').getContext('webgl2');
+
+  const nodes = new NodeDataTexture();
+  nodes.resize(GL2_ITEMS_PER_ROW * 18 + 4);
+  nodes.sync(gl, 0);
+
+  // Writing identical values does not mark any rows dirty.
+  nodes.setNode(0, 0, 0, 0, 0, 0, 0, 0, false, 0);
+  nodes.setPosition(0, 0, 0, 0);
+  nodes.setPositions(new Float32Array([0, 0, 0]));
+  assert.equal(nodes.dirtyRowSpan(), null);
+
+  // Two disjoint rows (row 0 and row 3) upload as 2 targeted 1-row texSubImage2D calls, skipping rows 1-2.
+  nodes.setPosition(1, 10, 20, 30);
+  nodes.setPosition(GL2_ITEMS_PER_ROW * 3 + 2, 40, 50, 60);
+  const beforeDisjoint = gl.state.callsOf('texSubImage2D').length;
+  nodes.sync(gl, 0);
+  const disjointCalls = gl.state.callsOf('texSubImage2D').slice(beforeDisjoint);
+  assert.equal(disjointCalls.length, 2);
+  assert.equal(disjointCalls[0][4], 0);
+  assert.equal(disjointCalls[0][6], 1);
+  assert.equal(disjointCalls[1][4], 3);
+  assert.equal(disjointCalls[1][6], 1);
+
+  // More than 8 disjoint runs fall back to 1 outer-span texSubImage2D upload.
+  for (let r = 0; r < 18; r += 2) {
+    nodes.setPosition(r * GL2_ITEMS_PER_ROW, r + 1, 0, 0);
+  }
+  const beforeMany = gl.state.callsOf('texSubImage2D').length;
+  nodes.sync(gl, 0);
+  const manyCalls = gl.state.callsOf('texSubImage2D').slice(beforeMany);
+  assert.equal(manyCalls.length, 1);
+  assert.equal(manyCalls[0][4], 0);
+  assert.equal(manyCalls[0][6], 17);
+
+  // Unchanged EdgeDataTexture write stays clean.
+  const edges = new EdgeDataTexture();
+  edges.resize(4);
+  edges.setEdge(0, 0, 1, 2, 0, packRgb24(1, 0, 0), 1, 0, 0);
+  edges.sync(gl, 1);
+  edges.setEdge(0, 0, 1, 2, 0, packRgb24(1, 0, 0), 1, 0, 0);
+  assert.equal(edges.dirtyRowSpan(), null);
+
+  nodes.dispose(gl);
+  edges.dispose(gl);
+});
+
+test('specializeGl2Shader, EDGE_LINE shaders, and Gl2LabelOverlay top-2 cell grid handle crowding and clear idempotency', (t) => {
+  assert.equal(specializeGl2Shader(NODE_VERTEX_SHADER, []), NODE_VERTEX_SHADER);
+  const specialized = specializeGl2Shader(NODE_VERTEX_SHADER, ['PICKING_MODE', 'POINT_MODE']);
+  assert.ok(specialized.includes('#define PICKING_MODE 1'));
+  assert.ok(specialized.includes('#define POINT_MODE 1'));
+
+  const browser = installFakeBrowser({ context2d: true });
+  t.after(() => browser.restore());
+  const gl = globalThis.document.createElement('canvas').getContext('webgl2');
+  const lineProg = compileGl2Program(gl, EDGE_LINE_VERTEX_SHADER, EDGE_LINE_FRAGMENT_SHADER);
+  lineProg.dispose(gl);
+
+  const overlay = new Gl2LabelOverlay();
+  // 4 overlapping nodes in the same cell + 2 in other cells with labelLimit=2 tests slot0/slot1/reject and cap sort.
+  const positions = new Float32Array([
+    0, 0, 0,
+    1, 1, 0,
+    2, 2, 0,
+    3, 3, 0,
+    -120, -80, 0,
+    120, 80, 0,
+  ]);
+  overlay.draw(browser.container, {
+    nodeCount: 6,
+    positions,
+    sizes: new Float32Array([10, 10, 10, 10, 10, 10]),
+    sizeUnits: 'css',
+    labels: ['Low', 'High', 'Mid', 'Lowest', 'Left', 'Right'],
+    nodeLabels: 'always',
+    degrees: new Uint32Array([1, 10, 5, 0, 8, 9]),
+    camera: { yaw: 0, pitch: 0, distance: 200, target: { x: 0, y: 0, z: 0 } },
+    fittedDistance: 200,
+    viewport: { width: 400, height: 300 },
+    style: DEFAULT_LYRA_3D_STYLE,
+    state: { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 },
+    dimmedOpacity: 0.35,
+    labelLimit: 2,
+  });
+  const labelCanvas = browser.container.children[0];
+  const clearBefore = labelCanvas.drawing.calls.filter((c) => c[0] === 'clearRect').length;
+  // First clear() clears once; second clear() is a no-op because overlay is already clean.
+  overlay.clear();
+  overlay.clear();
+  const clearAfter = labelCanvas.drawing.calls.filter((c) => c[0] === 'clearRect').length;
+  assert.equal(clearAfter, clearBefore + 1);
+  overlay.dispose();
+});
+
+test('graph-gl2 skips edges in pick pass above 1024 edges, uses batched line/point/forced shaders, and throttles labels during pan/zoom', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 1, 255], context2d: true });
+  t.after(() => browser.restore());
+  const engine = createEngine();
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(640, 480);
+
+  // Medium graph (>64 nodes/edges, <=1024 edges): batched straight ribbons + batched edge picking + batched point picking.
+  const medNodes = 80;
+  const medEdges = 100;
+  const medPos = new Float32Array(medNodes * 3);
+  const medSrc = new Uint32Array(medEdges);
+  const medTgt = new Uint32Array(medEdges);
+  const medCurv = new Float32Array(medEdges);
+  const medColors = new Float32Array(medEdges * 4);
+  for (let i = 0; i < medNodes; i++) { medPos[i * 3] = (i - 40) * 4; }
+  for (let i = 0; i < medEdges; i++) {
+    medSrc[i] = i % medNodes;
+    medTgt[i] = (i + 1) % medNodes;
+    medColors[i * 4 + 3] = 0.5;
+  }
+  engine.setData({
+    nodeCount: medNodes,
+    positions: medPos,
+    source: medSrc,
+    target: medTgt,
+    labels: Array.from({ length: medNodes }, (_, i) => `N${i}`),
+    nodeLabels: 'always',
+    spatialAppearance: { edgeColors: medColors, edgeWidths: new Float32Array(medEdges).fill(3) },
+  }, 1);
+  engine.fit(24);
+  browser.flushFrames();
+  // Pick on <=1024 edges draws both edges and nodes (2 instanced draw calls).
+  const beforeMedPick = browser.gl.callsOf('drawElementsInstanced').length;
+  assert.equal(engine.pick(320, 240), 0);
+  const medPickCalls = browser.gl.callsOf('drawElementsInstanced').slice(beforeMedPick);
+  assert.equal(medPickCalls.length, 2);
+
+  // Curved batched edges + forced colors variant.
+  medCurv[0] = 0.25;
+  engine.setAppearance({ spatialAppearance: { edgeCurvatures: medCurv, edgeColors: medColors } });
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, forcedColors: true });
+  browser.flushFrames();
+  // Changing style with palette/pointSize/lineWidth/muted updates textures; changing only background/accent does not.
+  const beforeStyleNoop = browser.gl.callsOf('texSubImage2D').length;
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, forcedColors: false, background: '#222222' });
+  browser.flushFrames();
+  assert.equal(browser.gl.callsOf('texSubImage2D').length, beforeStyleNoop);
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, pointSize: 14, palette: ['#ff0000', '#00ff00'] });
+  browser.flushFrames();
+
+  // Dense graph (>1024 edges, straight unstyled opaque edges with all-zero directed mask):
+  // uses gl.LINES fast path and SKIPS edges in pick pass!
+  const denseNodes = 128;
+  const denseEdges = 1100;
+  const densePos = new Float32Array(denseNodes * 3);
+  const denseSrc = new Uint32Array(denseEdges);
+  const denseTgt = new Uint32Array(denseEdges);
+  for (let i = 0; i < denseNodes; i++) { densePos[i * 3] = (i - 64) * 3; densePos[i * 3 + 1] = (i % 16) * 5; }
+  for (let i = 0; i < denseEdges; i++) { denseSrc[i] = i % denseNodes; denseTgt[i] = (i * 7 + 1) % denseNodes; }
+  engine.setData({
+    nodeCount: denseNodes,
+    positions: densePos,
+    source: denseSrc,
+    target: denseTgt,
+    directed: new Uint8Array(denseEdges),
+    labels: Array.from({ length: denseNodes }, (_, i) => `D${i}`),
+    nodeLabels: 'always',
+  }, 2);
+  engine.fit(24);
+  browser.flushFrames();
+
+  // Pick pass on >1024 edges skips edges completely -> ONLY 1 drawElementsInstanced call (nodes only)!
+  const beforeDensePick = browser.gl.callsOf('drawElementsInstanced').length;
+  assert.equal(engine.pick(320, 240), 0);
+  const densePickCalls = browser.gl.callsOf('drawElementsInstanced').slice(beforeDensePick);
+  assert.equal(densePickCalls.length, 1);
+
+  // Forced-colors fast gl.LINES + gl.POINTS path.
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, forcedColors: true });
+  browser.flushFrames();
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, forcedColors: false });
+  browser.flushFrames();
+
+  // Label-only setAppearance does NOT trigger texture re-upload.
+  const beforeLabelOnly = browser.gl.callsOf('texSubImage2D').length;
+  engine.setAppearance({ nodeLabels: 'none' });
+  browser.flushFrames();
+  assert.equal(browser.gl.callsOf('texSubImage2D').length, beforeLabelOnly);
+  engine.setAppearance({ nodeLabels: 'always' });
+  browser.flushFrames();
+
+  // Rapid consecutive setCamera calls defer labels during motion, then settle timer redraws labels.
+  const labelCanvas = browser.container.children.find((c) => c.drawing);
+  const cam = engine.fit(24);
+  browser.flushFrames();
+  const strokesBeforePan = labelCanvas.drawing.calls.filter((c) => c[0] === 'strokeText').length;
+  engine.setCamera({ ...cam, yaw: 0.1 });
+  engine.setCamera({ ...cam, yaw: 0.2 });
+  engine.setCamera({ ...cam, yaw: 0.3 });
+  browser.flushFrames();
+  const strokesDuringPan = labelCanvas.drawing.calls.filter((c) => c[0] === 'strokeText').length;
+  assert.equal(strokesDuringPan, strokesBeforePan, 'rapid camera pan skips label strokeText draws');
+  await new Promise((resolve) => setTimeout(resolve, 160));
+  browser.flushFrames();
+  const strokesAfterSettle = labelCanvas.drawing.calls.filter((c) => c[0] === 'strokeText').length;
+  assert.ok(strokesAfterSettle > strokesDuringPan, 'trailing settle redraws crisp labels');
+
+  engine.dispose();
 });

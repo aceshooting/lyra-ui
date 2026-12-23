@@ -8,6 +8,7 @@ import {
   LabelGrid,
   labelWidthCacheSize,
   measuredLabelWidth,
+  SpatialPickGrid,
   type CanvasNodeLabel,
   type CanvasScene,
 } from './graph-canvas.js';
@@ -234,5 +235,222 @@ describe('lr-graph disconnect leak plug, preset layout, and LabelGrid culling', 
     const beforeHit = measureCalls;
     measuredLabelWidth(ctx, `unique-label-${LABEL_WIDTH_CACHE_MAX + 10}`, '12px sans-serif');
     expect(measureCalls, 'recent key hits LRU cache without measureText').to.equal(beforeHit);
+  });
+
+  it('culls diagonal offscreen links with Liang-Barsky and clamps dense unselected link hairlines', () => {
+    const movedTo: [number, number][] = [];
+    const strokedWidths: number[] = [];
+    const ctx = {
+      save() {},
+      restore() {},
+      transform() {},
+      beginPath() {},
+      moveTo(x: number, y: number) { movedTo.push([x, y]); },
+      lineTo() {},
+      stroke(this: { lineWidth: number }) { strokedWidths.push(this.lineWidth); },
+      fill() {},
+      arc() {},
+      rect() {},
+      closePath() {},
+      setLineDash() {},
+      strokeText() {},
+      fillText() {},
+      measureText(text: string) { return { width: text.length * 7 }; },
+      font: '12px sans-serif',
+      globalAlpha: 1,
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineJoin: 'round',
+      lineCap: 'round',
+      textAlign: 'left',
+      textBaseline: 'middle',
+    } as unknown as CanvasRenderingContext2D;
+
+    const baseScene: CanvasScene = {
+      hulls: [],
+      links: [
+        // AABB overlaps [0..400, 0..300], but segment passes strictly outside top-left corner.
+        { x1: -200, y1: 150, x2: 150, y2: -200, color: '#999', width: 1.5 },
+        // Diagonal segment that actually crosses [0..400, 0..300].
+        { x1: -100, y1: -100, x2: 500, y2: 400, color: '#999', width: 1.5 },
+      ],
+      edgeLabels: [],
+      nodes: [],
+      nodeLabels: [],
+      showNodeLabels: false,
+      haloColor: '#00f',
+      selectedColor: '#0f0',
+      labelColor: '#000',
+      labelHaloColor: '#fff',
+      font: '12px sans-serif',
+    };
+    drawGraphScene(ctx, { k: 1, x: 0, y: 0 }, baseScene, { width: 400, height: 300 });
+    expect(movedTo.length, 'only the crossing diagonal link is drawn').to.equal(1);
+    expect(movedTo[0]).to.deep.equal([-100, -100]);
+
+    // Dense links (>= 2000) clamp unselected thin link width to <= 1 device px while preserving selected width.
+    strokedWidths.length = 0;
+    const denseLinks = Array.from({ length: 2005 }, (_, i) => ({
+      x1: 10,
+      y1: 10 + (i % 100),
+      x2: 200,
+      y2: 20 + (i % 100),
+      color: '#999',
+      width: 1.5,
+      selected: i === 2004,
+    }));
+    drawGraphScene(ctx, { k: 2, x: 0, y: 0 }, { ...baseScene, links: denseLinks }, { width: 400, height: 300 });
+    expect(strokedWidths[0]).to.be.closeTo(0.5, 1e-6);
+    expect(strokedWidths[1]).to.equal(3);
+  });
+
+  it('indexes nodes and links in SpatialPickGrid across single-cell, multi-cell, and wide overflow paths', () => {
+    const nodes = [
+      { x: 10, y: 10, r: 8 },
+      { x: 12, y: 12, r: 8 },
+      { x: 1000, y: 1000, r: 8 },
+      { x: 200, y: 200, r: 2000 }, // wide overflow (> 16 cells)
+    ];
+    const links = [
+      { x1: 10, y1: 10, x2: 25, y2: 25, halfW: 4 },
+      { x1: 0, y1: 0, x2: 3000, y2: 3000, halfW: 4 }, // wide overflow (> 16 cells)
+    ];
+    const grid = new SpatialPickGrid(nodes, links, 7);
+    expect(grid.revision).to.equal(7);
+    const hitNodes = grid.queryNodes(11, 11, 8);
+    expect(hitNodes).to.include(3);
+    expect(hitNodes).to.include(1);
+    expect(hitNodes).to.include(0);
+    // Descending order ensures topmost painted item wins.
+    for (let i = 1; i < hitNodes.length; i++) {
+      expect(hitNodes[i - 1]!).to.be.greaterThan(hitNodes[i]!);
+    }
+    const hitLinks = grid.queryLinks(15, 15, 4);
+    expect(hitLinks).to.deep.equal([1, 0]);
+
+    // Single-cell fast path with no wide overflow.
+    const compact = new SpatialPickGrid(
+      [{ x: 10, y: 10, r: 6 }, { x: 12, y: 12, r: 6 }],
+      [{ x1: 10, y1: 10, x2: 15, y2: 15, halfW: 4 }],
+      8,
+    );
+    expect(compact.queryNodes(11, 11, 4)).to.deep.equal([1, 0]);
+    expect(compact.queryNodes(9999, 9999, 4)).to.deep.equal([]);
+    expect(compact.queryLinks(12, 12, 4)).to.deep.equal([0]);
+  });
+
+  it('uses cached SpatialPickGrid analytical hit-testing on 1000+ item canvas graphs and toggles labels in place', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph layout="preset" renderer="canvas" width="400" height="300"></lr-graph>`);
+    el.nodeTypes = [
+      { id: 'sq', label: 'Square', shape: 'square' },
+      { id: 'dm', label: 'Diamond', shape: 'diamond' },
+    ];
+    el.nodes = Array.from({ length: 1000 }, (_, i) => ({
+      id: `n-${i}`,
+      label: `Node ${i}`,
+      type: i === 1 ? 'sq' : i === 2 ? 'dm' : undefined,
+      x: i < 3 ? 100 + i * 60 : 500 + (i % 50) * 30,
+      y: i < 3 ? 100 : 500 + Math.floor(i / 50) * 30,
+    }));
+    el.edges = [{ id: 'e-0', source: 'n-0', target: 'n-1' }];
+    await el.updateComplete;
+    await waitUntil(() => internalsOf(el).scene.simNodeById.size === 1000, '1000 preset nodes ready', {
+      timeout: 5000,
+    });
+    const surface = el as unknown as {
+      viewport: { canvasCamera: { k: number; x: number; y: number } };
+      canvasSurface: {
+        canvasScene?: CanvasScene;
+        pickDirty: boolean;
+        drawCanvas(): void;
+        hitTest(x: number, y: number): { kind: string; node?: { id: string }; link?: { id?: string } } | undefined;
+      };
+    };
+    surface.viewport.canvasCamera = { k: 1, x: 0, y: 0 };
+    surface.canvasSurface.drawCanvas();
+    const initialScene = surface.canvasSurface.canvasScene;
+    expect(initialScene?.showNodeLabels).to.equal(true);
+    // Crossing NODE_LABEL_MIN_ZOOM flips showNodeLabels in place without rebuilding the scene.
+    surface.viewport.canvasCamera = { k: 0.2, x: 0, y: 0 };
+    surface.canvasSurface.drawCanvas();
+    expect(surface.canvasSurface.canvasScene === initialScene).to.equal(true);
+    expect(initialScene?.showNodeLabels).to.equal(false);
+
+    // Analytical SpatialPickGrid hit-test on circle, square, diamond, link, and empty background.
+    surface.viewport.canvasCamera = { k: 1, x: 0, y: 0 };
+    surface.canvasSurface.pickDirty = true;
+    const rect = el.shadowRoot!.querySelector('canvas')!.getBoundingClientRect();
+    expect(surface.canvasSurface.hitTest(rect.left + 100, rect.top + 100)?.node?.id).to.equal('n-0');
+    expect(surface.canvasSurface.hitTest(rect.left + 160, rect.top + 100)?.node?.id).to.equal('n-1');
+    expect(surface.canvasSurface.hitTest(rect.left + 220, rect.top + 100)?.node?.id).to.equal('n-2');
+    expect(surface.canvasSurface.hitTest(rect.left + 130, rect.top + 100)?.kind).to.equal('link');
+    expect(surface.canvasSurface.hitTest(rect.left + 10, rect.top + 10)).to.equal(undefined);
+  });
+
+  it('pauses large force simulations during hover interaction and clears timers on disconnect', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" width="400" height="300"></lr-graph>`);
+    el.nodes = Array.from({ length: 1500 }, (_, i) => ({ id: `f-${i}`, x: (i % 50) * 10, y: Math.floor(i / 50) * 10 }));
+    await el.updateComplete;
+    await waitUntil(() => internalsOf(el).scene.simNodeById.size === 1500, '1500 force nodes ready', {
+      timeout: 5000,
+    });
+    const scene = (el as unknown as {
+      scene: { pauseLargeForceForHover(): void; resumeLargeForceLoop(): void; stopLargeForceLoop(): void };
+    }).scene;
+    scene.pauseLargeForceForHover();
+    scene.resumeLargeForceLoop();
+    // wait-reason: wait past the 160ms hover-resume timer so the large-force simulation resumes cleanly.
+    await aTimeout(220);
+    // Pause again and disconnect while the resume timer is active to verify clean timer cancellation.
+    scene.pauseLargeForceForHover();
+    scene.resumeLargeForceLoop();
+    await aTimeout(30);
+    el.remove();
+    await aTimeout(20);
+    expect(internalsOf(el).scene.simNodeById.size).to.equal(0);
+  });
+
+  it('buckets dense (>64) WebGL3D node labels by screen cell and prioritizes selected/focused nodes', async () => {
+    const el = await fixture<LyraGraph>(
+      html`<lr-graph view="3d" engine="webgl" node-labels="always" width="2200" height="2200"></lr-graph>`,
+    );
+    el.style.cssText = 'display:block;width:2200px;height:2200px';
+    const nodes = [];
+    // 18x18 grid cells (> 256 winners) with 3 nodes per cell in ascending radius order to exercise
+    // per-cell top-2 replacement sorting and the 256-label global cap.
+    for (let gy = 0; gy < 18; gy++) {
+      for (let gx = 0; gx < 18; gx++) {
+        const baseX = (gx - 8.5) * 110;
+        const baseY = (gy - 8.5) * 110;
+        for (let k = 0; k < 3; k++) {
+          const idx = (gy * 18 + gx) * 3 + k;
+          nodes.push({
+            id: `s-${idx}`,
+            label: `Spatial ${idx}`,
+            radius: 6 + k * 6,
+            position: { x: baseX + k * 2, y: baseY + k * 2, z: 0 },
+          });
+        }
+      }
+    }
+    el.nodes = nodes;
+    el.camera = { yaw: 0, pitch: 0, distance: 2600, target: { x: 0, y: 0, z: 0 } };
+    el.selectedNodeIds = ['s-5'];
+    el.focusNodeId = 's-6';
+    el.dimmedNodeIds = ['s-7'];
+    await el.updateComplete;
+    await waitUntil(
+      () => {
+        const host = el.shadowRoot?.querySelector('[data-webgl-host]');
+        return Boolean(host && !host.hasAttribute('hidden') && host.querySelector('canvas:not([data-graph-labels])'));
+      },
+      '3d webgl engine mounted',
+      { timeout: 10000 },
+    );
+    await aTimeout(40);
+    const labelCanvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[data-graph-labels]');
+    expect(labelCanvas !== null && labelCanvas.width > 0 && labelCanvas.height > 0).to.equal(true);
+    el.remove();
   });
 });

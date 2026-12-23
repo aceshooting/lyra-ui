@@ -290,3 +290,31 @@ it('previews and commits the same fractional score from the leading edge of an R
     expect(new FormData(form).get('score')).to.equal('2.5');
   } finally { await resetMouse(); }
 });
+
+it('clips fractional fills accurately without per-star container-type recalcs and skips host semantic writes on non-semantic toggles', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating max="5" precision="0.5" value="2.5" label="Score"></lr-rating>`);
+  const stars = ratingStars(el);
+  expect(getComputedStyle(stars[0]!).containerType).to.equal('normal');
+
+  const thirdStar = stars[2]!;
+  const thirdFill = thirdStar.querySelector<HTMLElement>('[part="star-fill"]')!;
+  const outlineSvg = thirdStar.querySelector('svg')!;
+  const fillSvg = thirdFill.querySelector('svg')!;
+  expect(fillSvg.getBoundingClientRect().width).to.be.closeTo(outlineSvg.getBoundingClientRect().width, 0.2);
+  expect(thirdFill.getBoundingClientRect().width).to.be.closeTo(outlineSvg.getBoundingClientRect().width / 2, 0.2);
+
+  let hostReads = 0;
+  const originalGetAttribute = el.getAttribute;
+  el.getAttribute = (name: string): string | null => {
+    hostReads += 1;
+    return originalGetAttribute.call(el, name);
+  };
+  try {
+    el.clearable = true;
+    el.withLabel = true;
+    await el.updateComplete;
+    expect(hostReads, 'non-host-semantic prop toggles skip syncHostSemantics').to.equal(0);
+  } finally {
+    Reflect.deleteProperty(el, 'getAttribute');
+  }
+});

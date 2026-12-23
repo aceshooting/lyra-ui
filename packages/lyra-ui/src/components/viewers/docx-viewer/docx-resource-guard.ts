@@ -22,6 +22,28 @@ export interface DocxResourceGuardOptions {
   strictAdmission?: boolean;
 }
 
+const XML_NAME_START_RE = /^[\p{L}_:]$/u;
+const XML_NAME_CHAR_RE = /^[\p{L}\p{N}\p{M}_.:-]$/u;
+const XML_SPACE_RE = /^\s$/u;
+
+function isAsciiXmlNameStart(code: number): boolean {
+  return (code >= 65 && code <= 90)
+    || (code >= 97 && code <= 122)
+    || code === 95
+    || code === 58;
+}
+
+function isAsciiXmlNameChar(code: number): boolean {
+  return isAsciiXmlNameStart(code)
+    || (code >= 48 && code <= 57)
+    || code === 45
+    || code === 46;
+}
+
+function isAsciiXmlSpace(code: number): boolean {
+  return code === 32 || code === 9 || code === 10 || code === 13 || code === 12 || code === 11;
+}
+
 export function createDocxXmlDepthInspector(maxDepth: number): { write(chunk: Uint8Array): void; close(): void } {
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let depth = 0;
@@ -37,66 +59,149 @@ export function createDocxXmlDepthInspector(maxDepth: number): { write(chunk: Ui
   const names: string[] = [];
   const invalid = (): never => { throw new LyraResourceLimitError('The DOCX archive contains invalid XML.'); };
   const consume = (text: string): void => {
-    for (const char of text) {
+    const length = text.length;
+    let index = 0;
+    while (index < length) {
       if (state === 'text') {
-        if (char === '<') state = 'open';
-        continue;
-      }
-      if (state === 'open') {
-        if (char === '!') { state = 'bang'; bang = ''; }
-        else if (char === '?') { state = 'pi'; tail = ''; }
-        else if (char === '/') { state = 'close'; closeName = ''; closeNameEnded = false; }
-        else if (/^[\p{L}_:]$/u.test(char)) {
-          if (++depth > maxDepth) throw new LyraResourceLimitError('The DOCX archive contains overly deep XML.');
-          state = 'tag';
-          quote = '';
-          lastNonSpace = char;
-          tagName = char;
-          readingTagName = true;
-        } else invalid();
-        continue;
-      }
-      if (state === 'bang') {
-        bang += char;
-        if ('--'.startsWith(bang) && bang === '--') { state = 'comment'; tail = ''; }
-        else if ('[CDATA['.startsWith(bang) && bang === '[CDATA[') { state = 'cdata'; tail = ''; }
-        else if (!'--'.startsWith(bang) && !'[CDATA['.startsWith(bang)) invalid();
+        const lt = text.indexOf('<', index);
+        if (lt < 0) return;
+        state = 'open';
+        index = lt + 1;
         continue;
       }
       if (state === 'comment' || state === 'cdata' || state === 'pi') {
-        tail = (tail + char).slice(-3);
-        if ((state === 'comment' && tail === '-->') || (state === 'cdata' && tail === ']]>') || (state === 'pi' && tail.endsWith('?>'))) {
+        const marker = state === 'comment' ? '-->' : state === 'cdata' ? ']]>' : '?>';
+        const keep = marker.length - 1;
+        if (tail) {
+          const probe = tail + text.slice(index, index + keep);
+          const hit = probe.indexOf(marker);
+          if (hit >= 0) {
+            index += hit + marker.length - tail.length;
+            state = 'text';
+            tail = '';
+            continue;
+          }
+        }
+        const found = text.indexOf(marker, index);
+        if (found >= 0) {
           state = 'text';
           tail = '';
+          index = found + marker.length;
+          continue;
         }
+        tail = (tail + text.slice(Math.max(index, length - keep))).slice(-keep);
+        return;
+      }
+      const code = text.charCodeAt(index);
+      if (state === 'open') {
+        if (code === 33) { state = 'bang'; bang = ''; index++; continue; }
+        if (code === 63) { state = 'pi'; tail = ''; index++; continue; }
+        if (code === 47) { state = 'close'; closeName = ''; closeNameEnded = false; index++; continue; }
+        if (isAsciiXmlNameStart(code)) {
+          if (++depth > maxDepth) throw new LyraResourceLimitError('The DOCX archive contains overly deep XML.');
+          const start = index++;
+          while (index < length && isAsciiXmlNameChar(text.charCodeAt(index))) index++;
+          state = 'tag';
+          quote = '';
+          tagName = text.slice(start, index);
+          lastNonSpace = text[index - 1]!;
+          readingTagName = true;
+          continue;
+        }
+        if (code > 0x7f) {
+          const char = String.fromCodePoint(text.codePointAt(index)!);
+          if (XML_NAME_START_RE.test(char)) {
+            if (++depth > maxDepth) throw new LyraResourceLimitError('The DOCX archive contains overly deep XML.');
+            state = 'tag';
+            quote = '';
+            lastNonSpace = char;
+            tagName = char;
+            readingTagName = true;
+            index += char.length;
+            continue;
+          }
+        }
+        invalid();
+      }
+      if (state === 'bang') {
+        bang += text[index++]!;
+        if (bang === '--') { state = 'comment'; tail = ''; }
+        else if (bang === '[CDATA[') { state = 'cdata'; tail = ''; }
+        else if (!'--'.startsWith(bang) && !'[CDATA['.startsWith(bang)) invalid();
         continue;
       }
       if (state === 'close') {
-        if (char === '>') {
+        if (code === 62) {
           if (!closeName || names.pop() !== closeName) invalid();
           depth--;
           state = 'text';
-        } else if (!closeNameEnded && /^[\p{L}\p{N}\p{M}_.:-]$/u.test(char)) closeName += char;
-        else if (/\s/u.test(char) && closeName) closeNameEnded = true;
-        else invalid();
-        continue;
+          index++;
+          continue;
+        }
+        if (!closeNameEnded && isAsciiXmlNameChar(code)) {
+          const start = index++;
+          while (index < length && isAsciiXmlNameChar(text.charCodeAt(index))) index++;
+          closeName += text.slice(start, index);
+          continue;
+        }
+        if (isAsciiXmlSpace(code)) {
+          if (!closeName) invalid();
+          closeNameEnded = true;
+          index++;
+          continue;
+        }
+        if (code > 0x7f) {
+          const char = String.fromCodePoint(text.codePointAt(index)!);
+          if (!closeNameEnded && XML_NAME_CHAR_RE.test(char)) { closeName += char; index += char.length; continue; }
+          if (XML_SPACE_RE.test(char) && closeName) { closeNameEnded = true; index += char.length; continue; }
+        }
+        invalid();
       }
       if (readingTagName) {
-        if (/^[\p{L}\p{N}\p{M}_.:-]$/u.test(char)) {
-          tagName += char;
-          lastNonSpace = char;
+        if (isAsciiXmlNameChar(code)) {
+          const start = index++;
+          while (index < length && isAsciiXmlNameChar(text.charCodeAt(index))) index++;
+          tagName += text.slice(start, index);
+          lastNonSpace = text[index - 1]!;
           continue;
+        }
+        if (code > 0x7f) {
+          const char = String.fromCodePoint(text.codePointAt(index)!);
+          if (XML_NAME_CHAR_RE.test(char)) {
+            tagName += char;
+            lastNonSpace = char;
+            index += char.length;
+            continue;
+          }
         }
         names.push(tagName);
         readingTagName = false;
       }
-      if (quote) { if (char === quote) quote = ''; continue; }
-      if (char === '"' || char === "'") quote = char;
-      else if (char === '>') {
+      if (quote) {
+        const endQuote = text.indexOf(quote, index);
+        if (endQuote < 0) return;
+        quote = '';
+        index = endQuote + 1;
+        continue;
+      }
+      if (code === 34 || code === 39) {
+        quote = code === 34 ? '"' : "'";
+        index++;
+      } else if (code === 62) {
         if (lastNonSpace === '/') { names.pop(); depth--; }
         state = 'text';
-      } else if (char === '<') invalid();
-      else if (!/\s/u.test(char)) lastNonSpace = char;
+        index++;
+      } else if (code === 60) {
+        invalid();
+      } else if (isAsciiXmlSpace(code)) {
+        index++;
+      } else if (code <= 0x7f) {
+        lastNonSpace = text[index++]!;
+      } else {
+        const char = String.fromCodePoint(text.codePointAt(index)!);
+        if (!XML_SPACE_RE.test(char)) lastNonSpace = char;
+        index += char.length;
+      }
     }
   };
   return {

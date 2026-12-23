@@ -484,6 +484,13 @@ export interface MarkdownParserCapabilities extends LyraMarkedParser {
 interface MarkdownGroupSeed {
   links: Record<string, MarkdownDefinition>;
   state: MarkdownLexicalState;
+  slugger?: Slugger;
+  pendingKeys?: PendingHighlight[];
+  headingTreeOut?: MarkdownHeadingItem[];
+  codeBlocksOut?: MarkdownCodeBlockRecord[];
+  codeBlockIndexOffset?: number;
+  rawContent?: string;
+  cachedKatex?: KatexApi | null;
 }
 interface MarkdownGroupResult {
   html: string;
@@ -522,32 +529,40 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
     failedHighlightKeys,
     headingAnchorsOption,
     mathOption,
-    cachedKatex,
-    pendingKeys,
-    headingTreeOut,
   } = options;
   // A raw NaN (e.g. an invalid `heading-offset` attribute) would otherwise flow straight into
   // `token.depth + headingOffset` below, producing a NaN heading depth and an invalid `<hNaN>`
   // tag -- finiteInteger() normalizes it back to the documented `0` (additive-only) default.
   const headingOffset = finiteInteger(options.headingOffset, 0);
-  const slugger = options.slugger ?? new Slugger();
+  let currentSlugger = options.slugger ?? new Slugger();
   const activeHighlightKeys = options.activeHighlightKeys ?? new Set<string>();
-  const pendingHighlightKeys = new Set(options.pendingKeys.map(({ key }) => key));
+  let currentPendingKeys = options.pendingKeys;
+  let currentPendingHighlightKeys = new Set(options.pendingKeys.map(({ key }) => key));
+  let currentHeadingTreeOut = options.headingTreeOut;
+  let currentCodeBlocksOut = options.codeBlocksOut;
+  let currentCodeBlockIndexOffset = options.codeBlockIndexOffset ?? 0;
+  let currentRawContent = options.rawContent;
+  let currentCachedKatex = options.cachedKatex;
   const taskItemCheckboxLabels: Array<string | null> = [];
+  const baseHasRawHtml = (options.markedConfigurations ?? []).some(configuration => Boolean(configuration?.['renderer'] || configuration?.['hooks'] || configuration?.['extensions']));
   let hadMathFallback = false;
-  let hasRawHtml = (options.markedConfigurations ?? []).some(configuration => Boolean(configuration?.['renderer'] || configuration?.['hooks'] || configuration?.['extensions']));
+  let hasRawHtml = baseHasRawHtml;
   let codeInvocations = 0;
   let codeHasSourceTabs = false;
-  const sourceHasTabs = options.codeBlockHeaderOption === true && options.rawContent !== undefined && /^[\t ]*\t/m.test(options.rawContent);
-  const probeCodeTabs = sourceHasTabs ? rawCodeTabProbe(options.rawContent!, options.content, options.tabSize ?? 4) : undefined;
-  const headerEnabled = options.codeBlockHeaderOption === true && Boolean(options.codeFrameNonce && options.codeBlocksOut);
+  const tabSize = options.tabSize ?? 4;
+  const createTabProbe = (raw: string | undefined, normalized: string): ((envelope: string | undefined) => boolean) | undefined =>
+    options.codeBlockHeaderOption === true && raw !== undefined && /^[\t ]*\t/m.test(raw)
+      ? rawCodeTabProbe(raw, normalized, tabSize)
+      : undefined;
+  let probeCodeTabs = createTabProbe(options.rawContent, options.content);
+  let headerEnabled = options.codeBlockHeaderOption === true && Boolean(options.codeFrameNonce && currentCodeBlocksOut);
   const wrapCode = (inner: string, token: { text: string; escaped: boolean; raw?: string }, lang: string): string => {
     const ordinal = codeInvocations++;
     const source = token.text.replace(/\n$/, '');
     const hasSourceTabs = probeCodeTabs?.(token.raw) ?? false;
-    const records = options.codeBlocksOut;
-    if (!headerEnabled || !records || !source || token.escaped || records.length + (options.codeBlockIndexOffset ?? 0) >= MARKDOWN_CODE_HEADER_MAX) return inner;
-    const index = records.length + (options.codeBlockIndexOffset ?? 0);
+    const records = currentCodeBlocksOut;
+    if (!headerEnabled || !records || !source || token.escaped || records.length + currentCodeBlockIndexOffset >= MARKDOWN_CODE_HEADER_MAX) return inner;
+    const index = records.length + currentCodeBlockIndexOffset;
     if (/^ +/m.test(source) && hasSourceTabs) codeHasSourceTabs = true;
     records.push({ language: sanitizeCodeLanguageLabel(lang), source, ordinal });
     return `<div part='code-block-frame' data-lr-code-frame='${options.codeFrameNonce}:${index}'>${inner.replace(/\n$/, '')}</div>\n`;
@@ -557,12 +572,12 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
     instance.use({
       extensions: [
         mathExtension((token) => {
-          if (!cachedKatex) {
+          if (!currentCachedKatex) {
             hadMathFallback = true;
             return escapeHtml(token.display ? `$$${token.tex}$$` : `$${token.tex}$`);
           }
           try {
-            const mathml = cachedKatex.renderToString(token.tex, {
+            const mathml = currentCachedKatex.renderToString(token.tex, {
               output: 'mathml',
               throwOnError: false,
               trust: false,
@@ -593,8 +608,8 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
         // Rendered through the plain textRenderer so markup never leaks into the slug -- an
         // inline <code>/<em> inside a heading collapses to plain text for slugging purposes.
         const label = this.parser.parseInline(token.tokens, this.parser.textRenderer) as string;
-        const slug = slugger.slug(label);
-        headingTreeOut.push({ id: slug, label, level: depth });
+        const slug = currentSlugger.slug(label);
+        currentHeadingTreeOut.push({ id: slug, label, level: depth });
         const idAttr = headingAnchorsOption && slug ? ` id='${escapeHtml(slug)}'` : '';
         return `<h${depth} part='heading'${idAttr}>${this.parser.parseInline(token.tokens)}</h${depth}>\n`;
       },
@@ -644,9 +659,9 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
             activeHighlightKeys.add(key);
             const cached = getCached(key);
             if (cached !== undefined) return wrapCode(cached, token, lang);
-            if (!failedHighlightKeys.has(key) && !pendingHighlightKeys.has(key)) {
-              pendingHighlightKeys.add(key);
-              pendingKeys.push({ key, lang, code: body });
+            if (!failedHighlightKeys.has(key) && !currentPendingHighlightKeys.has(key)) {
+              currentPendingHighlightKeys.add(key);
+              currentPendingKeys.push({ key, lang, code: body });
             }
           }
         }
@@ -756,6 +771,27 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
   return {
     instance: capable,
     render(source, seed) {
+      hadMathFallback = false;
+      hasRawHtml = baseHasRawHtml;
+      codeInvocations = 0;
+      codeHasSourceTabs = false;
+      taskItemCheckboxLabels.length = 0;
+      if (seed) {
+        if (seed.slugger !== undefined) currentSlugger = seed.slugger;
+        if (seed.pendingKeys !== undefined) {
+          currentPendingKeys = seed.pendingKeys;
+          currentPendingHighlightKeys = new Set(seed.pendingKeys.map(({ key }) => key));
+        }
+        if (seed.headingTreeOut !== undefined) currentHeadingTreeOut = seed.headingTreeOut;
+        if (seed.codeBlocksOut !== undefined) currentCodeBlocksOut = seed.codeBlocksOut;
+        if (seed.codeBlockIndexOffset !== undefined) currentCodeBlockIndexOffset = seed.codeBlockIndexOffset;
+        if (seed.rawContent !== undefined) {
+          currentRawContent = seed.rawContent;
+          probeCodeTabs = createTabProbe(currentRawContent, source);
+        }
+        if ('cachedKatex' in seed) currentCachedKatex = seed.cachedKatex ?? null;
+        headerEnabled = options.codeBlockHeaderOption === true && Boolean(options.codeFrameNonce && currentCodeBlocksOut);
+      }
       let html: string;
       let state: MarkdownLexicalState = { inLink: false, inRawBlock: false };
       if (seed) {
@@ -769,8 +805,8 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
         html = capable.parser(tokens, defaults);
       } else html = instance.parse(source, { gfm, async: false });
       if (typeof html !== 'string') throw new TypeError('The Markdown parser returned non-string markup.');
-      if (headerEnabled && options.rawContent !== undefined && options.tabSize !== undefined && codeHasSourceTabs) {
-        restoreMarkdownCodeTabs(instance, options, codeInvocations);
+      if (headerEnabled && currentRawContent !== undefined && options.tabSize !== undefined && codeHasSourceTabs) {
+        restoreMarkdownCodeTabs(instance, { ...options, rawContent: currentRawContent, codeBlocksOut: currentCodeBlocksOut }, codeInvocations);
       }
       return { html, hadMathFallback, hasRawHtml, state };
     },
@@ -941,12 +977,12 @@ const SHIKI_STYLE_TO_DATA: Readonly<Record<string, string>> = {
   '--shiki-dark': 'data-lr-shiki-dark',
   '--shiki-dark-bg': 'data-lr-shiki-dark-bg',
 };
-const SHIKI_DATA_TO_STYLE: Readonly<Record<string, string>> = {
+const SHIKI_DATA_TO_STYLE: Readonly<Record<string, string>> = Object.assign(Object.create(null) as Record<string, string>, {
   'data-lr-shiki-light': 'color',
   'data-lr-shiki-light-bg': 'background-color',
   'data-lr-shiki-dark': '--shiki-dark',
   'data-lr-shiki-dark-bg': '--shiki-dark-bg',
-};
+});
 
 /**
  * Converts Shiki's generated inline palette into inert data before it shares a sanitizer pass
@@ -971,7 +1007,6 @@ function encodeMarkdownHighlightStyles(markup: string): string {
   );
 }
 
-const SHIKI_DATA_ATTRIBUTES = Object.entries(SHIKI_DATA_TO_STYLE);
 const SHIKI_HIGHLIGHT_SELECTOR = 'pre[part="code-block"], pre[part="code-block"] span';
 
 /** Rehydrates only the inert, strict-color Shiki palette inside rendered code blocks via DOM APIs
@@ -982,10 +1017,14 @@ function restoreMarkdownHighlightStylesInRoot(root: DocumentFragment): boolean {
   let changed = false;
   for (const element of root.querySelectorAll(SHIKI_HIGHLIGHT_SELECTOR)) {
     if (!isHtmlElement(element)) continue;
-    for (const [attribute, property] of SHIKI_DATA_ATTRIBUTES) {
-      const color = element.getAttribute(attribute);
-      if (color === null || !SHIKI_COLOR.test(color)) continue;
-      element.removeAttribute(attribute);
+    const attributes = element.attributes;
+    for (let index = attributes.length - 1; index >= 0; index -= 1) {
+      const attribute = attributes[index]!;
+      const property = SHIKI_DATA_TO_STYLE[attribute.name];
+      if (!property) continue;
+      const color = attribute.value;
+      if (!SHIKI_COLOR.test(color)) continue;
+      element.removeAttribute(attribute.name);
       element.style.setProperty(property, color);
       changed = true;
     }

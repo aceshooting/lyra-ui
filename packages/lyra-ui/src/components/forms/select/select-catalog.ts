@@ -1,6 +1,5 @@
 import { positionIndex } from '../../../internal/keyed-index.js';
 import {
-  authoredDefaultOptions,
   isOptionElement as isLyraOptionElement,
   isOptionSelectedDirty,
   wasOptionInitiallySelected,
@@ -206,12 +205,23 @@ export function computeInitialCatalogDecision(params: {
   readonly restoredStateActive: boolean;
 }): InitialCatalogDecision {
   const { options, multiple, explicitDefault, currentDefaultSelected, valueDirty, restoredStateActive } = params;
-  const defaults = authoredDefaultOptions(options, multiple);
-  const allLive = options.filter((option) => option.selected);
+  const defaults: LyraOption[] = [];
+  const allLive: LyraOption[] = [];
+  const initialLive: LyraOption[] = [];
+  let optionDirty = false;
+  let lastDirtySelected: LyraOption | undefined;
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index]!;
+    if (option.defaultSelected && (multiple || defaults.length === 0)) defaults.push(option);
+    const selected = option.selected;
+    if (selected) allLive.push(option);
+    if (wasOptionInitiallySelected(option)) initialLive.push(option);
+    if (isOptionSelectedDirty(option)) {
+      optionDirty = true;
+      if (selected) lastDirtySelected = option;
+    }
+  }
   const live = multiple ? allLive : allLive.slice(0, 1);
-  const initialLive = options.filter((option) => wasOptionInitiallySelected(option));
-  const optionDirty = options.some((option) => isOptionSelectedDirty(option));
-  const dirtySelected = options.filter((option) => isOptionSelectedDirty(option) && option.selected);
 
   let defaultSelected: string[];
   let defaultSelectedOptions: LyraOption[];
@@ -229,8 +239,8 @@ export function computeInitialCatalogDecision(params: {
   const initial = optionDirty
     ? multiple
       ? allLive
-      : dirtySelected.slice(-1)[0]
-      ? dirtySelected.slice(-1)
+      : lastDirtySelected
+      ? [lastDirtySelected]
       : live
     : explicitDefault
     ? defaultSelectedOptions
@@ -277,10 +287,14 @@ export function computeAddedCatalogSelection(params: {
   readonly restoredStateActive: boolean;
 }): { readonly values: string[]; readonly occurrences: LyraOption[]; readonly markValueDirty: boolean } | null {
   const { options, previous, currentSelectedOptions, multiple, valueDirty, restoredStateActive } = params;
-  const newDefaults = options.filter((option) => !previous.has(option) && option.defaultSelected);
-  const newLive = options.filter(
-    (option) => !previous.has(option) && option.selected && !option.defaultSelected,
-  );
+  const newDefaults: LyraOption[] = [];
+  const newLive: LyraOption[] = [];
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index]!;
+    if (previous.has(option)) continue;
+    if (option.defaultSelected) newDefaults.push(option);
+    else if (option.selected) newLive.push(option);
+  }
   const eligible = [
     ...(!restoredStateActive && !valueDirty ? newDefaults : []),
     ...(!restoredStateActive ? newLive : []),

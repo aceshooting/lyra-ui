@@ -113,33 +113,6 @@ function rowsOf(value: unknown): readonly LyraDataViewRow[] {
   return isRuntimeArray(value) ? (value as readonly LyraDataViewRow[]) : [];
 }
 
-function isNumericColumn(column: LyraDataViewColumn, rows: readonly LyraDataViewRow[]): boolean {
-  if (column.type) return column.type === 'number';
-  let present = false;
-  for (const row of rows) {
-    const value = dataViewValue(row, column.id);
-    if (!isPresentCell(value)) continue;
-    if (!isFiniteCell(value)) return false;
-    present = true;
-  }
-  return present;
-}
-
-/** Which charts one value column suits. */
-function chartFit(column: LyraDataViewColumn, rows: readonly LyraDataViewRow[]): { bar: boolean; pie: boolean } {
-  let finite = false;
-  let negative = false;
-  let total = 0;
-  for (const row of rows) {
-    const value = dataViewValue(row, column.id);
-    if (!isFiniteCell(value)) continue;
-    finite = true;
-    if (value < 0) negative = true;
-    else total += value;
-  }
-  return { bar: finite, pie: total > 0 && Number.isFinite(total) && !negative && column.additive !== false };
-}
-
 /** Base column analysis independent of which `valueColumn` is currently selected. */
 export interface DataViewBaseModel {
   readonly rows: readonly LyraDataViewRow[];
@@ -152,7 +125,17 @@ export interface DataViewBaseModel {
   readonly applicableViews: readonly LyraDataViewKind[];
 }
 
-/** Resolves column roles and chart applicability independent of `valueColumn`. */
+interface ColumnScanState {
+  readonly column: LyraDataViewColumn;
+  readonly needNumericCheck: boolean;
+  hasPresent: boolean;
+  disqualified: boolean;
+  finite: boolean;
+  negative: boolean;
+  total: number;
+}
+
+/** Resolves column roles and chart applicability independent of `valueColumn` in one row pass. */
 export function resolveDataViewBaseModel(
   rowsInput: unknown,
   columnsInput: unknown,
@@ -160,14 +143,66 @@ export function resolveDataViewBaseModel(
 ): DataViewBaseModel {
   const rows = rowsOf(rowsInput);
   const columns = normalizeDataViewColumns(columnsInput);
-  const allNumericColumns = columns.filter((column) => isNumericColumn(column, rows));
-  const numeric = new Set(allNumericColumns);
+  const states = new Map<LyraDataViewColumn, ColumnScanState>();
+  const active: ColumnScanState[] = [];
+  for (let i = 0; i < columns.length; i += 1) {
+    const column = columns[i]!;
+    if (column.type === 'text') continue;
+    const state: ColumnScanState = {
+      column,
+      needNumericCheck: column.type !== 'number',
+      hasPresent: false,
+      disqualified: false,
+      finite: false,
+      negative: false,
+      total: 0,
+    };
+    states.set(column, state);
+    active.push(state);
+  }
+  let activeCount = active.length;
+  for (let r = 0; r < rows.length && activeCount > 0; r += 1) {
+    const row = rows[r]!;
+    if (row === null || typeof row !== 'object') continue;
+    for (let c = activeCount - 1; c >= 0; c -= 1) {
+      const state = active[c]!;
+      const value = readOwnDataValue(row, state.column.id);
+      if (isFiniteCell(value)) {
+        state.hasPresent = true;
+        state.finite = true;
+        if (value < 0) state.negative = true;
+        else state.total += value;
+      } else if (state.needNumericCheck && isPresentCell(value)) {
+        state.disqualified = true;
+        activeCount -= 1;
+        active[c] = active[activeCount]!;
+      }
+    }
+  }
+  const allNumericColumns: LyraDataViewColumn[] = [];
+  const numeric = new Set<LyraDataViewColumn>();
+  for (let i = 0; i < columns.length; i += 1) {
+    const column = columns[i]!;
+    const state = states.get(column);
+    if (!state) continue;
+    if (!state.needNumericCheck || (!state.disqualified && state.hasPresent)) {
+      allNumericColumns.push(column);
+      numeric.add(column);
+    }
+  }
   const labelColumn = columns.find((column) => column.id === labelColumnId) ??
     columns.find((column) => !numeric.has(column));
   const numericColumns = labelColumn ? allNumericColumns.filter((column) => column !== labelColumn) : [];
-  const fits = new Map(numericColumns.map((column) => [column, chartFit(column, rows)]));
-  const barColumns = numericColumns.filter((column) => fits.get(column)!.bar);
-  const pieColumns = numericColumns.filter((column) => fits.get(column)!.pie);
+  const barColumns: LyraDataViewColumn[] = [];
+  const pieColumns: LyraDataViewColumn[] = [];
+  for (let i = 0; i < numericColumns.length; i += 1) {
+    const column = numericColumns[i]!;
+    const state = states.get(column)!;
+    if (state.finite) barColumns.push(column);
+    if (state.total > 0 && Number.isFinite(state.total) && !state.negative && column.additive !== false) {
+      pieColumns.push(column);
+    }
+  }
   const applicableViews: LyraDataViewKind[] = ['table'];
   if (barColumns.length > 0) applicableViews.push('bar');
   if (pieColumns.length > 0) applicableViews.push('pie');
@@ -221,32 +256,25 @@ export interface DataViewPieSlices extends DataViewSeries {
   readonly grouped: number;
 }
 
-function seriesOf(
-  rows: readonly LyraDataViewRow[],
-  labelColumn: LyraDataViewColumn | undefined,
-  valueColumn: LyraDataViewColumn | undefined,
-  label: (value: unknown) => string,
-): DataViewSeries {
-  const labels: string[] = [];
-  const values: number[] = [];
-  if (labelColumn && valueColumn) {
-    for (const row of rows) {
-      const value = dataViewValue(row, valueColumn.id);
-      if (!isFiniteCell(value)) continue;
-      labels.push(label(dataViewValue(row, labelColumn.id)));
-      values.push(value);
-    }
-  }
-  return { labels, values };
-}
-
 /** Bar categories of `model.barColumn`: every row with a finite value, in source order. */
 export function dataViewBarSeries(
   rows: readonly LyraDataViewRow[],
   model: DataViewModel,
   label: (value: unknown) => string,
 ): DataViewSeries {
-  return seriesOf(rows, model.labelColumn, model.barColumn, label);
+  const labels: string[] = [];
+  const values: number[] = [];
+  if (model.labelColumn && model.barColumn) {
+    const labelId = model.labelColumn.id;
+    const valueId = model.barColumn.id;
+    for (const row of rows) {
+      const value = dataViewValue(row, valueId);
+      if (!isFiniteCell(value)) continue;
+      labels.push(label(dataViewValue(row, labelId)));
+      values.push(value);
+    }
+  }
+  return { labels, values };
 }
 
 /**
@@ -261,25 +289,41 @@ export function dataViewPieSlices(
   othersLabel: string,
   label: (value: unknown) => string,
 ): DataViewPieSlices {
-  const series = seriesOf(rows, model.labelColumn, model.pieColumn, label);
-  const entries = series.values
-    .map((value, index) => ({ value, index }))
-    .filter((entry) => entry.value >= 0);
+  if (!model.labelColumn || !model.pieColumn) return { labels: [], values: [], grouped: 0 };
+  const labelId = model.labelColumn.id;
+  const pieId = model.pieColumn.id;
   const cap = Math.max(2, Math.floor(maxSlices));
-  if (entries.length <= cap) {
+  const keep = cap - 1;
+  const initial: { row: LyraDataViewRow; value: number }[] = [];
+  const top: { row: LyraDataViewRow; value: number }[] = [];
+  let validCount = 0;
+  let others = 0;
+
+  for (const row of rows) {
+    const value = dataViewValue(row, pieId);
+    if (!isFiniteCell(value) || value < 0) continue;
+    validCount += 1;
+    if (validCount <= cap) initial.push({ row, value });
+    if (top.length < keep || value > top[keep - 1]!.value) {
+      if (top.length === keep) others += top.pop()!.value;
+      let pos = top.length;
+      while (pos > 0 && value > top[pos - 1]!.value) pos -= 1;
+      top.splice(pos, 0, { row, value });
+    } else {
+      others += value;
+    }
+  }
+
+  if (validCount <= cap) {
     return {
-      labels: entries.map((entry) => series.labels[entry.index]!),
-      values: entries.map((entry) => entry.value),
+      labels: initial.map((entry) => label(dataViewValue(entry.row, labelId))),
+      values: initial.map((entry) => entry.value),
       grouped: 0,
     };
   }
-  const ranked = [...entries].sort((a, b) => b.value - a.value || a.index - b.index);
-  const kept = ranked.slice(0, cap - 1);
-  let others = 0;
-  for (const entry of ranked.slice(cap - 1)) others += entry.value;
   return {
-    labels: [...kept.map((entry) => series.labels[entry.index]!), othersLabel],
-    values: [...kept.map((entry) => entry.value), others],
-    grouped: entries.length - kept.length,
+    labels: [...top.map((entry) => label(dataViewValue(entry.row, labelId))), othersLabel],
+    values: [...top.map((entry) => entry.value), others],
+    grouped: validCount - keep,
   };
 }

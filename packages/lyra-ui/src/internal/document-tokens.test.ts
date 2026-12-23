@@ -1246,6 +1246,36 @@ describe('document token layer: root re-derivation key (Chromium)', () => {
     });
   }
 
+  it('ignores non-theming inline style mutations on the root beside a static provider until a custom property is written', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const frameDocument = frame.contentDocument!;
+      const style = frameDocument.createElement('style');
+      style.textContent = DOCUMENT_TOKEN_CSS;
+      frameDocument.head.append(style);
+      const probe = document.createElement(tag('layer-probe')) as LayerProbe;
+      frameDocument.body.append(frameDocument.adoptNode(probe));
+      await probe.updateComplete;
+      const key = () => frame.contentWindow!.getComputedStyle(frameDocument.documentElement).getPropertyValue(KEY).trim();
+      expect(frameDocument.adoptedStyleSheets.length).to.equal(0);
+
+      // Scroll-lock style writes do not introduce any CSS custom property and must not adopt the key sheet.
+      frameDocument.documentElement.style.overflow = 'hidden';
+      frameDocument.documentElement.style.paddingInlineEnd = '15px';
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(frameDocument.adoptedStyleSheets.length, 'non-token style writes keep zero adopted sheets').to.equal(0);
+      expect(key()).to.equal('');
+
+      // Writing a theme custom property still activates the key sheet on demand.
+      frameDocument.documentElement.style.setProperty('--lr-theme-space-m', '1px');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(key() !== '', 'custom property write adopts the key').to.equal(chromium);
+    } finally {
+      frame.remove();
+    }
+  });
+
   it('restores the key after an application replaces adoptedStyleSheets wholesale', async () => {
     if (!chromium) return;
     await fixture(html`<lr-layer-probe></lr-layer-probe>`);

@@ -128,6 +128,10 @@ export class LiteChartPlot {
 
   comparisonBounds?: { left: number; width: number; min: number; max: number };
   comparisonOutputId = nextId('lite-chart-time-readout');
+  lineHitPoints: readonly LineHitPoint[] = [];
+  renderedPrepared: unknown = undefined;
+  renderedType: string = 'bar';
+  renderedPolarSeries: unknown = undefined;
 
   renderCalendarTicks(plotX: number, plotW: number, y: number) {
     const unit = this.host.timeAxis;
@@ -205,7 +209,7 @@ export class LiteChartPlot {
     );
     const currentTarget = event.currentTarget;
     const svgElement =
-      isSvgElement(currentTarget) ? currentTarget.ownerSVGElement : null;
+      this.controls.svg() ?? (isSvgElement(currentTarget) ? currentTarget.ownerSVGElement : null);
     const screenMatrix = svgElement?.getScreenCTM();
 
     // Programmatic clicks lack coordinates and activate the addressed mark.
@@ -249,9 +253,7 @@ export class LiteChartPlot {
   renderGap(datasetIndex: number, index: number, x: number, y: number, width: number, height: number) {
     const text = this.withBandContext(this.model.gapLabel(datasetIndex, index), index);
     return svg`<rect part="gap-mark" x=${x} y=${y} width=${width} height=${height}
-      role="img" aria-label=${text} data-dataset-index=${datasetIndex} data-index=${index}
-      @pointermove=${() => this.controls.sync.publish(this.model.datumLabel(datasetIndex, index), index)}
-      >${this.markTitle(text)}</rect>`;
+      role="img" aria-label=${text} data-dataset-index=${datasetIndex} data-index=${index}>${this.markTitle(text)}</rect>`;
   }
 
   renderCategoryGap(index: number, left: number, right: number, y: number, height: number) {
@@ -259,11 +261,118 @@ export class LiteChartPlot {
     const markIndex = this.model.categoryInteraction ? this.model.categoryMarkIndexes().get(index)! : this.model.markIndexMap().get(`-1:${index}`)!;
     return svg`<rect part="category-gap" x=${left} y=${y} width=${Math.max(0, right - left)} height=${height}
       role="img" aria-label=${text} data-mark-index=${markIndex} data-index=${index}
-      tabindex=${markIndex === this.normalizedMarkIndex() ? '0' : '-1'}
-      @pointermove=${() => this.controls.sync.publish(this.model.labelText(index), index)}
-      @focus=${() => this.controls.focus(markIndex)}
-      @keydown=${(event: KeyboardEvent) => this.controls.keyDown(event, -1, index, markIndex)}
-      >${this.markTitle(text)}</rect>`;
+      tabindex=${markIndex === this.normalizedMarkIndex() ? '0' : '-1'}>${this.markTitle(text)}</rect>`;
+  }
+
+  /** Delegated click handler on the host `<svg>` for all bar, line, scatter, slice, and category marks. */
+  handleSvgMarkClick(event: MouseEvent): void {
+    const raw = event.target;
+    if (!raw || typeof (raw as Node).nodeType !== 'number' || (raw as Node).nodeType !== 1) return;
+    const el = raw as Element;
+    const hitTarget = el.closest('[data-mark-hit-target]');
+    const markEl = hitTarget
+      ? (hitTarget.getAttribute('data-mark-hit-target') === 'category'
+          ? hitTarget.closest('[part="category-target"]')
+          : (hitTarget.parentNode as Element | null)?.querySelector?.('[data-mark-index]') ?? null)
+      : el.closest('[data-mark-index]');
+    if (!markEl) return;
+    const part = markEl.getAttribute('part');
+    if (part === 'category-target') {
+      if (this.renderedPrepared !== this.model.prepared || markEl.getRootNode() !== this.host.renderRoot) return;
+      const markIndex = Number(markEl.getAttribute('data-mark-index'));
+      const mark = this.model.navigationMarks()[markIndex];
+      if (mark) this.controls.activateCategory(mark);
+      return;
+    }
+    const di = Number(markEl.getAttribute('data-dataset-index'));
+    const index = Number(markEl.getAttribute('data-index'));
+    if (!Number.isInteger(di) || !Number.isInteger(index)) return;
+    if (part === 'bar') {
+      if (this.renderedPrepared === this.model.prepared) this.controls.activate(di, index);
+    } else if (part === 'point') {
+      if (this.renderedPrepared === this.model.prepared) {
+        this.emitNearestLinePoint(event, this.lineHitPoints, di, index);
+      }
+    } else if (part === 'slice') {
+      if (
+        this.renderedType === this.model.type &&
+        this.renderedPolarSeries === this.model.datasets[0] &&
+        this.renderedPrepared === this.model.prepared
+      ) {
+        this.controls.activate(0, index);
+      }
+    }
+  }
+
+  /** Delegated focusin handler on the host `<svg>` for SVG mark focus announcements. */
+  handleSvgMarkFocusIn(event: FocusEvent): void {
+    const raw = event.target;
+    if (!raw || typeof (raw as Node).nodeType !== 'number' || (raw as Node).nodeType !== 1) return;
+    const attr = (raw as Element).getAttribute('data-mark-index');
+    if (attr === null) return;
+    const markIndex = Number(attr);
+    if (Number.isInteger(markIndex)) this.controls.focus(markIndex);
+  }
+
+  /** Delegated keydown handler on the host `<svg>` for SVG mark keyboard navigation and activation. */
+  handleSvgMarkKeyDown(event: KeyboardEvent): void {
+    const raw = event.target;
+    if (!raw || typeof (raw as Node).nodeType !== 'number' || (raw as Node).nodeType !== 1) return;
+    const markEl = (raw as Element).closest('[data-mark-index]');
+    if (!markEl) return;
+    const markIndex = Number(markEl.getAttribute('data-mark-index'));
+    const index = Number(markEl.getAttribute('data-index'));
+    if (!Number.isInteger(markIndex) || !Number.isInteger(index)) return;
+    const part = markEl.getAttribute('part');
+    if (part === 'category-target') {
+      if (this.renderedPrepared !== this.model.prepared || markEl.getRootNode() !== this.host.renderRoot) return;
+      const mark = this.model.navigationMarks()[markIndex];
+      if (mark) this.controls.keyDown(event, mark.datasetIndex, index, markIndex, mark);
+      return;
+    }
+    if (part === 'category-gap') {
+      this.controls.keyDown(event, -1, index, markIndex);
+      return;
+    }
+    const diAttr = markEl.getAttribute('data-dataset-index');
+    const di = diAttr === null ? -1 : Number(diAttr);
+    if (part === 'slice') {
+      this.controls.keyDown(event, 0, index, markIndex);
+    } else if (this.renderedPrepared === this.model.prepared) {
+      this.controls.keyDown(event, di, index, markIndex);
+    }
+  }
+
+  /** Delegated pointermove handler on the host `<svg>` for synchronized category crosshairs. */
+  handleSvgMarkPointerMove(event: PointerEvent): void {
+    if (!this.controls.sync.enabled) return;
+    const raw = event.target;
+    if (!raw || typeof (raw as Node).nodeType !== 'number' || (raw as Node).nodeType !== 1) return;
+    const target = (raw as Element).closest(
+      '[part="gap-mark"], [part="category-gap"], [part="slice"], [part="category-target"], .mark-hit-group',
+    );
+    if (!target) return;
+    const part = target.getAttribute('part');
+    if (part === 'gap-mark') {
+      const di = Number(target.getAttribute('data-dataset-index'));
+      const idx = Number(target.getAttribute('data-index'));
+      if (Number.isInteger(di) && Number.isInteger(idx)) {
+        this.controls.sync.publish(this.model.datumLabel(di, idx), idx);
+      }
+      return;
+    }
+    if (part === 'category-gap') {
+      const idx = Number(target.getAttribute('data-index'));
+      if (Number.isInteger(idx)) this.controls.sync.publish(this.model.labelText(idx), idx);
+      return;
+    }
+    const markEl = target.hasAttribute('data-mark-index')
+      ? target
+      : target.querySelector('[data-mark-index]');
+    if (!markEl) return;
+    const markIndex = Number(markEl.getAttribute('data-mark-index'));
+    const mark = this.model.navigationMarks()[markIndex];
+    if (mark) this.publishSyncMark(mark);
   }
 
   hoverBand(event: PointerEvent, start: number, end: number): void {
@@ -333,11 +442,13 @@ export class LiteChartPlot {
     renderedIndexes: readonly number[],
     tickX?: (index: number) => number,
     offset = 0,
+    autoFallback = false,
   ): Set<number> | undefined {
-    if (this.host.maxLabels == null) return undefined;
+    const maxLabels = this.host.maxLabels ?? (autoFallback ? 'auto' : undefined);
+    if (maxLabels == null) return undefined;
     let estimatedWidth: number | undefined;
     let positions: number[] | undefined;
-    if (this.host.maxLabels === 'auto' && tickX && n > 1) {
+    if (maxLabels === 'auto' && tickX && n > 1) {
       estimatedWidth = this.widestEstimatedCategoryLabel(renderedIndexes);
       if (estimatedWidth > 0) positions = renderedIndexes.map(tickX);
     }
@@ -346,7 +457,7 @@ export class LiteChartPlot {
       plotW,
       renderedIndexes,
       this.model.labels,
-      this.host.maxLabels,
+      maxLabels,
       positions,
       CATEGORY_LABEL_SELECTION_BOUNDS,
       estimatedWidth,
@@ -379,9 +490,9 @@ export class LiteChartPlot {
     }
     const series = model.datasets[0]!;
     const bounds = model.sliceBoundaries(series);
-    const prepared = model.prepared;
-    const type = model.type;
-    const current = () => model.type === type && series === model.datasets[0] && prepared === model.prepared;
+    this.renderedPrepared = model.prepared;
+    this.renderedType = model.type;
+    this.renderedPolarSeries = series;
     const active = this.normalizedMarkIndex(marks);
     const selected = new Set(this.host.selectedIndices);
     const halfCaption = (inner || outer / 2) / Math.SQRT2;
@@ -394,19 +505,8 @@ export class LiteChartPlot {
         series: normalizeLabel(series.label) ?? model.view.localize('chartSeriesLabel'),
         label, value: formatChartValue(value!, model.view.locale()),
       });
-      return svg`<path part="slice" d=${sector.d}
-        fill=${model.forcedColors() ? `url(#${this.forcedColorPatternId}-${index})` : color}
-        style=${styleMap({ color })} role="button" aria-label=${text} aria-pressed=${String(selected.has(index))}
-        ?data-selected=${selected.has(index)} tabindex=${ordinal === active ? '0' : '-1'}
-        data-dataset-index="0" data-index=${index} data-mark-index=${ordinal}
-        @click=${() => { if (current()) this.controls.activate(0, index); }}
-        @pointermove=${() => this.publishSyncMark(mark)} @focus=${() => this.controls.focus(ordinal)}
-        @keydown=${(event: KeyboardEvent) => { if (current()) this.controls.keyDown(event, 0, index, ordinal); }}
-      >${this.markTitle(text)}</path>`;
-    })}
-    <foreignObject x=${cx - halfCaption} y=${cy - halfCaption} width=${halfCaption * 2} height=${halfCaption * 2}>
-      <div part="center"><slot name="center"></slot></div>
-    </foreignObject>`;
+      return svg`<path part="slice" d=${sector.d} fill=${model.forcedColors() ? `url(#${this.forcedColorPatternId}-${index})` : color} style=${styleMap({ color })} role="button" aria-label=${text} aria-pressed=${String(selected.has(index))} ?data-selected=${selected.has(index)} tabindex=${ordinal === active ? '0' : '-1'} data-dataset-index="0" data-index=${index} data-mark-index=${ordinal}>${this.markTitle(text)}</path>`;
+    })}<foreignObject x=${cx - halfCaption} y=${cy - halfCaption} width=${halfCaption * 2} height=${halfCaption * 2}><div part="center"><slot name="center"></slot></div></foreignObject>`;
   }
 
 }

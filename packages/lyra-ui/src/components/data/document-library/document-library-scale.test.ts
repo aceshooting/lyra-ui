@@ -133,3 +133,76 @@ it('avoids re-sorting during search or tag-filter changes and keeps table column
   expect(comparisons).to.equal(0);
   expect(table.columns === initialColumns).to.equal(true);
 });
+
+it('preserves stable tie ordering across fast freshness, dense-rank string, and direction-flip sorts', async () => {
+  const docs: LibraryDocument[] = Array.from({ length: 40 }, (_, i) => ({
+    id: `d-${i}`,
+    name: `Doc ${i % 10}`,
+    owner: i % 3 === 0 ? 'Cara' : i % 3 === 1 ? 'Alice' : 'Bob',
+    freshness: i % 4 === 0 ? 'stale' : i % 4 === 1 ? 'fresh' : i % 4 === 2 ? 'aging' : undefined,
+    updatedAt: `2025-05-${String((i % 5) + 1).padStart(2, '0')}`,
+  }));
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
+  const table = el.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  const ids = () => (table.rows as LibraryDocument[]).map((d) => d.id);
+
+  // Freshness asc then desc preserves source order within each freshness tier.
+  el.sortKey = 'freshness';
+  el.sortDir = 'asc';
+  await el.updateComplete;
+  const freshAsc = ids();
+  expect(freshAsc.slice(0, 3)).to.deep.equal(['d-1', 'd-5', 'd-9']);
+  el.sortDir = 'desc';
+  await el.updateComplete;
+  const freshDesc = ids();
+  expect(freshDesc.slice(0, 3)).to.deep.equal(['d-3', 'd-7', 'd-11']);
+  expect(freshDesc.slice(-3)).to.deep.equal(['d-29', 'd-33', 'd-37']);
+
+  // Low-cardinality owner dense-rank sort preserves source order on ties in both directions.
+  el.sortKey = 'owner';
+  el.sortDir = 'asc';
+  await el.updateComplete;
+  const ownerAsc = ids();
+  expect(ownerAsc.slice(0, 3)).to.deep.equal(['d-1', 'd-4', 'd-7']);
+  el.sortDir = 'desc';
+  await el.updateComplete;
+  const ownerDesc = ids();
+  expect(ownerDesc.slice(0, 3)).to.deep.equal(['d-0', 'd-3', 'd-6']);
+
+  // Name sort with direction flip preserves source order within equal names.
+  el.sortKey = 'name';
+  el.sortDir = 'asc';
+  await el.updateComplete;
+  expect(ids().slice(0, 4)).to.deep.equal(['d-0', 'd-10', 'd-20', 'd-30']);
+  el.sortDir = 'desc';
+  await el.updateComplete;
+  expect(ids().slice(0, 4)).to.deep.equal(['d-9', 'd-19', 'd-29', 'd-39']);
+
+  // Spied compareDocuments still routes every sort key through the comparator seam.
+  const seam = el as unknown as { compareDocuments(a: LibraryDocument, b: LibraryDocument): number };
+  const original = seam.compareDocuments;
+  let spyCalls = 0;
+  seam.compareDocuments = function (a, b) { spyCalls += 1; return original.call(this, a, b); };
+  try {
+    for (const key of ['updatedAt', 'freshness', 'version', 'owner', 'name'] as const) {
+      el.sortKey = key;
+      await el.updateComplete;
+    }
+  } finally {
+    seam.compareDocuments = original;
+  }
+  expect(spyCalls).to.be.greaterThan(0);
+
+  // Multi-tag filtering on high-tag-count documents and NUL-containing queries stay exact.
+  el.documents = [
+    { id: 'many-tags', name: 'Alpha', owner: 'Beta', tags: ['t0', 't1', 't2', 't3', 't4', 't5', 't6'] },
+    { id: 'few-tags', name: 'Gamma', owner: 'Delta', tags: ['t0', 't1'] },
+  ];
+  el.tagFilter = ['t1', 't6'];
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['many-tags']);
+  el.tagFilter = [];
+  el.searchTerm = 'alpha\u0000beta';
+  await el.updateComplete;
+  expect(ids()).to.deep.equal([]);
+});

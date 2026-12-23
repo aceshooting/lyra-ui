@@ -31,6 +31,18 @@ export const styles = css`
     margin-block-end: 0;
   }
 
+  /* Large converted documents skip layout and paint for offscreen top-level blocks while keeping
+     headings eagerly measurable for outline and fragment anchor resolution. */
+  [part="content"][data-large-document] > :where(p, ul, ol, blockquote, pre, section, div) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--lr-size-2rem);
+  }
+
+  [part="content"][data-large-document] > table {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--lr-size-12rem);
+  }
+
   [part="content"] h1,
   [part="content"] h2,
   [part="content"] h3,

@@ -1,8 +1,9 @@
 /**
  * Clean-room zero-dependency raw WebGL2 graph engine (`@aceshooting/lyra-3d/graph-gl2`).
  * Renders up to 200k nodes and 1M edges in 2 instanced draw calls backed by `RGBA32F` data
- * textures, with persistent half-res FBO + non-blocking async PBO/fenceSync hover picking and a
- * hybrid transparent 2D `LabelGrid` canvas overlay for crisp Unicode/RTL labels & WCAG focus rings.
+ * textures, with compile-time specialized shaders, flat cached uniform locations, persistent
+ * half-res FBO + non-blocking async PBO/fenceSync hover picking, and a hybrid transparent 2D
+ * canvas overlay for crisp Unicode/RTL labels & WCAG focus rings.
  */
 
 import {
@@ -43,20 +44,23 @@ import type { GraphSpatialAppearance } from '../graph/spatial-appearance.js';
 import {
   EdgeDataTexture,
   GL2_STATE_DIMMED,
-  GL2_STATE_FOCUS,
-  GL2_STATE_HOVER,
   GL2_STATE_SELECTED,
   NodeDataTexture,
   packEdgeFlags,
   packRgb24,
 } from './gl2-data-texture.js';
 import {
-  EDGE_FRAGMENT_SHADER,
-  EDGE_VERTEX_SHADER,
-  NODE_FRAGMENT_SHADER,
-  NODE_VERTEX_SHADER,
-  compileGl2Program,
-  type CompiledGl2Program,
+  compileGl2EdgeLineProgram,
+  compileGl2EdgePickProgram,
+  compileGl2EdgeProgram,
+  compileGl2NodePickProgram,
+  compileGl2NodeProgram,
+  type BoundGl2Program,
+  type Gl2EdgeLineUniforms,
+  type Gl2EdgePickUniforms,
+  type Gl2EdgeUniforms,
+  type Gl2NodePickUniforms,
+  type Gl2NodeUniforms,
 } from './gl2-shaders.js';
 import { Gl2Picker } from './gl2-picking.js';
 import { Gl2LabelOverlay } from './gl2-labels.js';
@@ -93,6 +97,14 @@ export interface GraphGl2Engine extends Lyra3dEngine<GraphGl2Data, Lyra3dOrbitCa
 const CLICK_SLOP_PX = 5;
 const ORBIT_RADIANS_PER_PIXEL = 0.008;
 const EDGE_CURVE_SEGMENTS = 8;
+const BATCH_THRESHOLD = 64;
+const EDGE_PICK_THRESHOLD = 1024;
+const NODE_BATCH_SIZE = 512;
+const EDGE_BATCH_SIZE = 256;
+const CURVED_BATCH_SIZE = 64;
+const LINE_BATCH_SIZE = 512;
+const CAMERA_MOTION_WINDOW_MS = 120;
+const CAMERA_LABEL_SETTLE_MS = 120;
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|lavapipe|software|microsoft basic render/iu;
 
 const FOCAL_LENGTH = 1 / Math.tan(LYRA_3D_FIELD_OF_VIEW * 0.5);
@@ -190,31 +202,79 @@ function stateFlagsFor(state: Lyra3dState, item: number): number {
   let flags = 0;
   if (state.selected.has(item)) flags |= GL2_STATE_SELECTED;
   if (state.dimmed.has(item)) flags |= GL2_STATE_DIMMED;
-  if (state.hover === item) flags |= GL2_STATE_HOVER;
-  if (state.focus === item) flags |= GL2_STATE_FOCUS;
   return flags;
+}
+
+function sameRgba(a: Lyra3dRgba, b: Lyra3dRgba): boolean {
+  return a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
+}
+
+function styleAffectsTextures(a: ResolvedLyra3dStyle, b: ResolvedLyra3dStyle): boolean {
+  if (a.pointSize !== b.pointSize || a.lineWidth !== b.lineWidth || !sameRgba(a.muted, b.muted)) return true;
+  if (a.palette.length !== b.palette.length) return true;
+  for (let i = 0; i < a.palette.length; i++) {
+    if (!sameRgba(a.palette[i]!, b.palette[i]!)) return true;
+  }
+  return false;
+}
+
+function detectStyledEdges(
+  edgeCount: number,
+  directed: Uint8Array | undefined,
+  appearance: GraphSpatialAppearance | undefined,
+  defaultLineWidth: number,
+): boolean {
+  if (edgeCount === 0) return false;
+  const widths = appearance?.edgeWidths;
+  const dangling = appearance?.dangling;
+  const dashes = appearance?.edgeDashes;
+  if (!directed && !widths && !dangling && !dashes) return defaultLineWidth > 2;
+  for (let i = 0; i < edgeCount; i++) {
+    const width = widths ? widths[i]! : defaultLineWidth;
+    if (directed?.[i] === 1 || dangling?.[i] === 1 || width > 2 || (dashes?.[i]?.length ?? 0) > 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function renderablePositions(positions: Float32Array): boolean {
   for (let i = 0; i < positions.length; i++) {
-    const value = positions[i]!;
-    if (!Number.isFinite(value) || Math.abs(value) > LYRA_3D_WORLD_LIMIT) return false;
+    if (!(Math.abs(positions[i]!) <= LYRA_3D_WORLD_LIMIT)) return false;
   }
   return true;
 }
 
 interface Gl2GpuState {
-  nodeProgram: CompiledGl2Program;
-  edgeProgram: CompiledGl2Program;
+  nodeProgram: BoundGl2Program<Gl2NodeUniforms>;
+  edgeLineProgram: BoundGl2Program<Gl2EdgeLineUniforms>;
+  nodeForcedProgram: BoundGl2Program<Gl2NodeUniforms> | null;
+  nodePickProgram: BoundGl2Program<Gl2NodePickUniforms> | null;
+  edgeRibbonProgram: BoundGl2Program<Gl2EdgeUniforms> | null;
+  edgeRibbonForcedProgram: BoundGl2Program<Gl2EdgeUniforms> | null;
+  edgeLineForcedProgram: BoundGl2Program<Gl2EdgeLineUniforms> | null;
+  edgePickProgram: BoundGl2Program<Gl2EdgePickUniforms> | null;
   nodeVao: WebGLVertexArrayObject | null;
   nodeVbo: WebGLBuffer | null;
   nodeIbo: WebGLBuffer | null;
+  nodeBatchVao: WebGLVertexArrayObject | null;
+  nodeBatchVbo: WebGLBuffer | null;
+  nodeBatchIbo: WebGLBuffer | null;
   straightVao: WebGLVertexArrayObject | null;
   straightVbo: WebGLBuffer | null;
   straightIbo: WebGLBuffer | null;
+  straightBatchVao: WebGLVertexArrayObject | null;
+  straightBatchVbo: WebGLBuffer | null;
+  straightBatchIbo: WebGLBuffer | null;
   curvedVao: WebGLVertexArrayObject | null;
   curvedVbo: WebGLBuffer | null;
   curvedIbo: WebGLBuffer | null;
+  curvedBatchVao: WebGLVertexArrayObject | null;
+  curvedBatchVbo: WebGLBuffer | null;
+  curvedBatchIbo: WebGLBuffer | null;
+  lineBatchVao: WebGLVertexArrayObject | null;
+  lineBatchVbo: WebGLBuffer | null;
+  lineBatchIbo: WebGLBuffer | null;
 }
 
 interface StoredGraph {
@@ -232,6 +292,8 @@ interface StoredGraph {
   spatialAppearance?: GraphSpatialAppearance;
   degrees: Uint32Array;
   hasCurvature: boolean;
+  hasStyledEdges: boolean;
+  hasTranslucentEdges: boolean;
 }
 
 export function createGraphGl2Engine(): GraphGl2Engine {
@@ -266,6 +328,9 @@ export function createGraphGl2Engine(): GraphGl2Engine {
   let pendingCameraNotify = false;
   let lastHoverReported: number | null = null;
   let pendingHoverCoords: { x: number; y: number } | null = null;
+  let lastCameraMoveMs = -Infinity;
+  let cameraInteracting = false;
+  let labelSettleTimer: ReturnType<typeof setTimeout> | undefined;
 
   let drag: {
     id: number;
@@ -279,6 +344,12 @@ export function createGraphGl2Engine(): GraphGl2Engine {
 
   const ownerWin = (): Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'> =>
     container?.ownerDocument?.defaultView ?? globalThis;
+
+  const clearLabelSettle = (): void => {
+    if (labelSettleTimer === undefined) return;
+    clearTimeout(labelSettleTimer);
+    labelSettleTimer = undefined;
+  };
 
   const cancelFrame = (): void => {
     if (!rafId) return;
@@ -297,53 +368,112 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     });
   };
 
+  const deferLabelsDuringMotion = (): void => {
+    cameraInteracting = true;
+    needsLabelDraw = false;
+    labelOverlay.clear();
+    clearLabelSettle();
+    labelSettleTimer = setTimeout(() => {
+      labelSettleTimer = undefined;
+      if (disposed || !mounted || drag) return;
+      cameraInteracting = false;
+      needsLabelDraw = true;
+      scheduleFrame();
+    }, CAMERA_LABEL_SETTLE_MS);
+  };
+
   const createMeshVao = (
     context: WebGL2RenderingContext,
     vertices: Float32Array,
     indices: Uint16Array,
+    batchSize = 1,
   ): { vao: WebGLVertexArrayObject | null; vbo: WebGLBuffer | null; ibo: WebGLBuffer | null } => {
+    const vertsPerItem = vertices.length / 2;
+    const batchedVerts = new Float32Array(vertsPerItem * 3 * batchSize);
+    const batchedIndices = new Uint16Array(indices.length * batchSize);
+    for (let b = 0; b < batchSize; b++) {
+      const vOffset = b * vertsPerItem * 3;
+      for (let v = 0; v < vertsPerItem; v++) {
+        batchedVerts[vOffset + v * 3] = vertices[v * 2]!;
+        batchedVerts[vOffset + v * 3 + 1] = vertices[v * 2 + 1]!;
+        batchedVerts[vOffset + v * 3 + 2] = b;
+      }
+      const iOffset = b * indices.length;
+      const baseVertex = b * vertsPerItem;
+      for (let k = 0; k < indices.length; k++) {
+        batchedIndices[iOffset + k] = baseVertex + indices[k]!;
+      }
+    }
     const vao = context.createVertexArray();
     const vbo = context.createBuffer();
     const ibo = context.createBuffer();
     context.bindVertexArray(vao);
     context.bindBuffer(context.ARRAY_BUFFER, vbo);
-    context.bufferData(context.ARRAY_BUFFER, vertices, context.STATIC_DRAW);
+    context.bufferData(context.ARRAY_BUFFER, batchedVerts, context.STATIC_DRAW);
     context.enableVertexAttribArray(0);
-    context.vertexAttribPointer(0, 2, context.FLOAT, false, 0, 0);
+    context.vertexAttribPointer(0, 2, context.FLOAT, false, 12, 0);
+    context.enableVertexAttribArray(1);
+    context.vertexAttribPointer(1, 1, context.FLOAT, false, 12, 8);
     context.bindBuffer(context.ELEMENT_ARRAY_BUFFER, ibo);
-    context.bufferData(context.ELEMENT_ARRAY_BUFFER, indices, context.STATIC_DRAW);
+    context.bufferData(context.ELEMENT_ARRAY_BUFFER, batchedIndices, context.STATIC_DRAW);
     context.bindVertexArray(null);
     return { vao, vbo, ibo };
   };
 
   const initGpu = (context: WebGL2RenderingContext): Gl2GpuState => {
-    const nodeProgram = compileGl2Program(context, NODE_VERTEX_SHADER, NODE_FRAGMENT_SHADER);
-    let edgeProgram: CompiledGl2Program;
+    // Compile the 2 hot-path visual programs eagerly (gl.POINTS nodes + gl.LINES edges) so
+    // first-frame rendering on 10k-200k graphs compiles zero extra shaders!
+    const nodeProgram = compileGl2NodeProgram(context, FOCAL_LENGTH, false);
+    let edgeLineProgram: BoundGl2Program<Gl2EdgeLineUniforms>;
     try {
-      edgeProgram = compileGl2Program(context, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER);
+      edgeLineProgram = compileGl2EdgeLineProgram(context, false);
     } catch (error) {
       nodeProgram.dispose(context);
       throw error;
     }
-    const quadVerts = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-    const quadIndices = new Uint16Array([0, 1, 2, 2, 1, 3]);
-    const nodeMesh = createMeshVao(context, quadVerts, quadIndices);
+    const pointVerts = new Float32Array([0, 0]);
+    const pointIndices = new Uint16Array([0]);
+    const nodeMesh = createMeshVao(context, pointVerts, pointIndices, 1);
+    const nodeBatchMesh = createMeshVao(context, pointVerts, pointIndices, NODE_BATCH_SIZE);
     const straight = buildRibbonMesh(1);
-    const straightMesh = createMeshVao(context, straight.vertices, straight.indices);
+    const straightMesh = createMeshVao(context, straight.vertices, straight.indices, 1);
+    const straightBatchMesh = createMeshVao(context, straight.vertices, straight.indices, EDGE_BATCH_SIZE);
     const curved = buildRibbonMesh(EDGE_CURVE_SEGMENTS);
-    const curvedMesh = createMeshVao(context, curved.vertices, curved.indices);
+    const curvedMesh = createMeshVao(context, curved.vertices, curved.indices, 1);
+    const curvedBatchMesh = createMeshVao(context, curved.vertices, curved.indices, CURVED_BATCH_SIZE);
+    const lineVerts = new Float32Array([0, 0, 1, 0]);
+    const lineIndices = new Uint16Array([0, 1]);
+    const lineBatchMesh = createMeshVao(context, lineVerts, lineIndices, LINE_BATCH_SIZE);
     return {
       nodeProgram,
-      edgeProgram,
+      edgeLineProgram,
+      nodeForcedProgram: null,
+      nodePickProgram: null,
+      edgeRibbonProgram: null,
+      edgeRibbonForcedProgram: null,
+      edgeLineForcedProgram: null,
+      edgePickProgram: null,
       nodeVao: nodeMesh.vao,
       nodeVbo: nodeMesh.vbo,
       nodeIbo: nodeMesh.ibo,
+      nodeBatchVao: nodeBatchMesh.vao,
+      nodeBatchVbo: nodeBatchMesh.vbo,
+      nodeBatchIbo: nodeBatchMesh.ibo,
       straightVao: straightMesh.vao,
       straightVbo: straightMesh.vbo,
       straightIbo: straightMesh.ibo,
+      straightBatchVao: straightBatchMesh.vao,
+      straightBatchVbo: straightBatchMesh.vbo,
+      straightBatchIbo: straightBatchMesh.ibo,
       curvedVao: curvedMesh.vao,
       curvedVbo: curvedMesh.vbo,
       curvedIbo: curvedMesh.ibo,
+      curvedBatchVao: curvedBatchMesh.vao,
+      curvedBatchVbo: curvedBatchMesh.vbo,
+      curvedBatchIbo: curvedBatchMesh.ibo,
+      lineBatchVao: lineBatchMesh.vao,
+      lineBatchVbo: lineBatchMesh.vbo,
+      lineBatchIbo: lineBatchMesh.ibo,
     };
   };
 
@@ -352,47 +482,68 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     gpu = null;
     if (!current) return;
     current.nodeProgram.dispose(context);
-    current.edgeProgram.dispose(context);
+    current.edgeLineProgram.dispose(context);
+    current.nodeForcedProgram?.dispose(context);
+    current.nodePickProgram?.dispose(context);
+    current.edgeRibbonProgram?.dispose(context);
+    current.edgeRibbonForcedProgram?.dispose(context);
+    current.edgeLineForcedProgram?.dispose(context);
+    current.edgePickProgram?.dispose(context);
     if (context && !context.isContextLost()) {
-      for (const vao of [current.nodeVao, current.straightVao, current.curvedVao]) {
+      for (const vao of [
+        current.nodeVao, current.nodeBatchVao,
+        current.straightVao, current.straightBatchVao,
+        current.curvedVao, current.curvedBatchVao,
+        current.lineBatchVao,
+      ]) {
         if (vao) context.deleteVertexArray(vao);
       }
       for (const buf of [
         current.nodeVbo, current.nodeIbo,
+        current.nodeBatchVbo, current.nodeBatchIbo,
         current.straightVbo, current.straightIbo,
+        current.straightBatchVbo, current.straightBatchIbo,
         current.curvedVbo, current.curvedIbo,
+        current.curvedBatchVbo, current.curvedBatchIbo,
+        current.lineBatchVbo, current.lineBatchIbo,
       ]) {
         if (buf) context.deleteBuffer(buf);
       }
     }
   };
 
-  const populateTextures = (current: StoredGraph): void => {
+  const populateTextures = (current: StoredGraph, resized = true): void => {
     const { nodeCount, edgeCount, positions, sizes, categories, directed, source, target, spatialAppearance } = current;
     const palette = style.palette;
     const defaultSize = style.pointSize;
     const defaultLineWidth = style.lineWidth;
+    current.hasStyledEdges = detectStyledEdges(edgeCount, directed, spatialAppearance, defaultLineWidth);
 
-    nodeTex.resize(nodeCount);
+    const hasStateFlags = state.selected.size > 0 || state.dimmed.size > 0;
+    const paletteRgb = new Uint32Array(palette.length);
+    for (let i = 0; i < palette.length; i++) {
+      const swatch = palette[i]!;
+      paletteRgb[i] = packRgb24(swatch.r, swatch.g, swatch.b);
+    }
+
+    if (resized || nodeTex.count !== nodeCount) nodeTex.resize(nodeCount);
     const nodeColors = spatialAppearance?.nodeColors;
     const nodeShapes = spatialAppearance?.nodeShapes;
     const expandable = spatialAppearance?.expandable;
+    const paletteLen = palette.length;
     for (let i = 0; i < nodeCount; i++) {
       const diameter = sizes ? sizes[i]! : defaultSize;
       const radius = Number.isFinite(diameter) ? Math.max(0, diameter * 0.5) : defaultSize * 0.5;
-      let r: number;
-      let g: number;
-      let b: number;
+      let rgb24: number;
       let a: number;
       if (nodeColors) {
         const c = i * 4;
-        r = nodeColors[c]!;
-        g = nodeColors[c + 1]!;
-        b = nodeColors[c + 2]!;
+        rgb24 = packRgb24(nodeColors[c]!, nodeColors[c + 1]!, nodeColors[c + 2]!);
         a = nodeColors[c + 3]!;
       } else {
-        const swatch: Lyra3dRgba = palette[(categories?.[i] ?? 0) % palette.length]!;
-        r = swatch.r; g = swatch.g; b = swatch.b; a = swatch.a;
+        const idx = (categories?.[i] ?? 0) % paletteLen;
+        rgb24 = paletteRgb[idx]!;
+        a = palette[idx]!.a;
       }
       nodeTex.setNode(
         i,
@@ -400,21 +551,23 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         positions[i * 3 + 1]!,
         positions[i * 3 + 2]!,
         radius,
-        packRgb24(r, g, b),
+        rgb24,
         a,
         nodeShapes ? nodeShapes[i]! : 0,
         expandable ? expandable[i] === 1 : false,
-        stateFlagsFor(state, i),
+        hasStateFlags ? stateFlagsFor(state, i) : 0,
       );
     }
 
-    edgeTex.resize(edgeCount);
+    if (resized || edgeTex.count !== edgeCount) edgeTex.resize(edgeCount);
     const edgeColors = spatialAppearance?.edgeColors;
     const edgeWidths = spatialAppearance?.edgeWidths;
     const edgeCurvatures = spatialAppearance?.edgeCurvatures;
     const edgeDashes = spatialAppearance?.edgeDashes;
     const dangling = spatialAppearance?.dangling;
     const defaultEdgeColor = style.muted;
+    const defaultEdgeRgb = packRgb24(defaultEdgeColor.r, defaultEdgeColor.g, defaultEdgeColor.b);
+    let translucentEdges = false;
     for (let i = 0; i < edgeCount; i++) {
       const width = edgeWidths ? edgeWidths[i]! : defaultLineWidth;
       const isDirected = directed ? directed[i] === 1 : false;
@@ -422,31 +575,30 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       const dash = edgeDashes?.[i];
       const dashOn = dash && dash.length >= 1 ? dash[0]! : 0;
       const dashOff = dash && dash.length >= 2 ? dash[1]! : dashOn;
-      let r: number;
-      let g: number;
-      let b: number;
+      let rgb24: number;
       let a: number;
       if (edgeColors) {
         const c = i * 4;
-        r = edgeColors[c]!;
-        g = edgeColors[c + 1]!;
-        b = edgeColors[c + 2]!;
+        rgb24 = packRgb24(edgeColors[c]!, edgeColors[c + 1]!, edgeColors[c + 2]!);
         a = edgeColors[c + 3]!;
       } else {
-        r = defaultEdgeColor.r; g = defaultEdgeColor.g; b = defaultEdgeColor.b; a = defaultEdgeColor.a;
+        rgb24 = defaultEdgeRgb;
+        a = defaultEdgeColor.a;
       }
+      if (a < 1) translucentEdges = true;
       edgeTex.setEdge(
         i,
         source[i]!,
         target[i]!,
         width,
         packEdgeFlags(isDirected, isDangling, dashOn, dashOff),
-        packRgb24(r, g, b),
+        rgb24,
         a,
         edgeCurvatures ? edgeCurvatures[i]! : 0,
-        stateFlagsFor(state, nodeCount + i),
+        hasStateFlags ? stateFlagsFor(state, nodeCount + i) : 0,
       );
     }
+    current.hasTranslucentEdges = translucentEdges;
   };
 
   const syncCanvasBackingSize = (): boolean => {
@@ -463,68 +615,190 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     return false;
   };
 
-  const drawPass = (context: WebGL2RenderingContext, pickMode: boolean): void => {
+  const drawVisualPass = (context: WebGL2RenderingContext): void => {
     if (!gpu || !graph) return;
     const { nodeCount, edgeCount, spatialAppearance, hasCurvature } = graph;
     if (nodeCount === 0 && edgeCount === 0) return;
 
-    nodeTex.sync(context, 0);
+    if (nodeCount > 0) nodeTex.sync(context, 0);
     if (edgeCount > 0) edgeTex.sync(context, 1);
 
     buildOrbitViewProj(camera, cssWidth, cssHeight, viewProj);
     const sizeMode = spatialAppearance?.sizeUnits === 'world' ? 1 : 0;
     const dimmedOpacity = spatialAppearance?.dimmedOpacity ?? 0.35;
-    const forced = style.forcedColors ? 1 : 0;
+    const forced = style.forcedColors;
     const fg = style.foreground;
     const ac = style.accent;
     const fc = style.focus;
+    const viewW = Math.max(1, cssWidth);
+    const viewH = Math.max(1, cssHeight);
 
-    // Pass 1: Instanced edge ribbons (1 draw call for up to 1M edges).
+    // Pass 1: Batched instanced edges (1 draw call for up to 1M edges).
+    // The depth buffer was just cleared to 1.0 and edges do not write depth, so DEPTH_TEST is a no-op here.
     if (edgeCount > 0) {
-      const ep = gpu.edgeProgram;
-      context.useProgram(ep.program);
-      context.uniform1i(ep.uniform('uNodeTex'), 0);
-      context.uniform1i(ep.uniform('uEdgeTex'), 1);
-      context.uniformMatrix4fv(ep.uniform('uViewProj'), false, viewProj);
-      context.uniform2f(ep.uniform('uViewport'), Math.max(1, cssWidth), Math.max(1, cssHeight));
-      context.uniform1f(ep.uniform('uFocalLength'), FOCAL_LENGTH);
-      context.uniform1i(ep.uniform('uSizeMode'), sizeMode);
-      context.uniform1i(ep.uniform('uNodeCount'), nodeCount);
-      context.uniform1i(ep.uniform('uPickMode'), pickMode ? 1 : 0);
-      context.uniform1i(ep.uniform('uForcedColors'), forced);
-      context.uniform4f(ep.uniform('uForeground'), fg.r, fg.g, fg.b, fg.a);
-      context.uniform4f(ep.uniform('uAccent'), ac.r, ac.g, ac.b, ac.a);
-      context.uniform1f(ep.uniform('uDimmedOpacity'), dimmedOpacity);
+      const useLines = !hasCurvature && edgeCount > BATCH_THRESHOLD && !graph.hasStyledEdges;
+      const opaqueLines = useLines && !graph.hasTranslucentEdges && state.dimmed.size === 0;
+      context.disable(context.DEPTH_TEST);
+      context.depthMask(false);
+      if (opaqueLines) context.disable(context.BLEND);
 
-      context.bindVertexArray(hasCurvature ? gpu.curvedVao : gpu.straightVao);
+      if (useLines) {
+        const ep = forced
+          ? (gpu.edgeLineForcedProgram ??= compileGl2EdgeLineProgram(context, true))
+          : gpu.edgeLineProgram;
+        const u = ep.u;
+        context.useProgram(ep.program);
+        context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+        context.uniform1i(u.uNodeCount, nodeCount);
+        if (forced) context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
+        else context.uniform1f(u.uDimmedOpacity, dimmedOpacity);
+        context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
+        context.uniform1i(u.uBatchSize, LINE_BATCH_SIZE);
+        context.uniform1i(u.uItemCount, edgeCount);
+        context.uniform1i(u.uHoverIndex, state.hover);
+        context.bindVertexArray(gpu.lineBatchVao);
+        context.drawElementsInstanced(
+          context.LINES,
+          LINE_BATCH_SIZE * 2,
+          context.UNSIGNED_SHORT,
+          0,
+          Math.ceil(edgeCount / LINE_BATCH_SIZE),
+        );
+      } else {
+        const ep = forced
+          ? (gpu.edgeRibbonForcedProgram ??= compileGl2EdgeProgram(context, FOCAL_LENGTH, true))
+          : (gpu.edgeRibbonProgram ??= compileGl2EdgeProgram(context, FOCAL_LENGTH, false));
+        const u = ep.u;
+        const edgeBatch = edgeCount > BATCH_THRESHOLD
+          ? (hasCurvature ? CURVED_BATCH_SIZE : EDGE_BATCH_SIZE)
+          : 1;
+        const edgeVao = hasCurvature
+          ? (edgeBatch > 1 ? gpu.curvedBatchVao : gpu.curvedVao)
+          : (edgeBatch > 1 ? gpu.straightBatchVao : gpu.straightVao);
+        const edgeIndexCount = (hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6) * edgeBatch;
+        context.useProgram(ep.program);
+        context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+        context.uniform2f(u.uViewport, viewW, viewH);
+        context.uniform1i(u.uSizeMode, sizeMode);
+        context.uniform1i(u.uNodeCount, nodeCount);
+        if (forced) context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
+        else context.uniform1f(u.uDimmedOpacity, dimmedOpacity);
+        context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
+        context.uniform1i(u.uBatchSize, edgeBatch);
+        context.uniform1i(u.uItemCount, edgeCount);
+        context.uniform1i(u.uHoverIndex, state.hover);
+        context.bindVertexArray(edgeVao);
+        context.drawElementsInstanced(
+          context.TRIANGLES,
+          edgeIndexCount,
+          context.UNSIGNED_SHORT,
+          0,
+          Math.ceil(edgeCount / edgeBatch),
+        );
+      }
+
+      if (opaqueLines) context.enable(context.BLEND);
+      context.enable(context.DEPTH_TEST);
+      context.depthMask(true);
+    }
+
+    // Pass 2: Batched instanced SDF point-sprite nodes (1 draw call for up to 200k nodes).
+    if (nodeCount > 0) {
+      const batched = nodeCount > BATCH_THRESHOLD;
+      const nodeBatch = batched ? NODE_BATCH_SIZE : 1;
+      const np = forced
+        ? (gpu.nodeForcedProgram ??= compileGl2NodeProgram(context, FOCAL_LENGTH, true))
+        : gpu.nodeProgram;
+      const u = np.u;
+      context.useProgram(np.program);
+      context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+      context.uniform2f(u.uViewport, viewW, viewH);
+      context.uniform1f(u.uDpr, style.devicePixelRatio);
+      context.uniform1i(u.uSizeMode, sizeMode);
+      if (forced) context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
+      else context.uniform1f(u.uDimmedOpacity, dimmedOpacity);
+      context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
+      context.uniform4f(u.uFocus, fc.r, fc.g, fc.b, fc.a);
+      context.uniform1i(u.uBatchSize, nodeBatch);
+      context.uniform1i(u.uItemCount, nodeCount);
+      context.uniform1i(u.uHoverIndex, state.hover);
+      context.uniform1i(u.uFocusIndex, state.focus);
+
+      context.bindVertexArray(batched ? gpu.nodeBatchVao : gpu.nodeVao);
       context.drawElementsInstanced(
-        context.TRIANGLES,
-        hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6,
+        context.POINTS,
+        nodeBatch,
         context.UNSIGNED_SHORT,
         0,
-        edgeCount,
+        Math.ceil(nodeCount / nodeBatch),
+      );
+    }
+    context.bindVertexArray(null);
+  };
+
+  const drawPickPass = (context: WebGL2RenderingContext): void => {
+    if (!gpu || !graph) return;
+    const { nodeCount, edgeCount, spatialAppearance, hasCurvature } = graph;
+    if (nodeCount === 0 && edgeCount === 0) return;
+
+    const pickEdges = edgeCount > 0 && edgeCount <= EDGE_PICK_THRESHOLD;
+    if (nodeCount > 0) nodeTex.sync(context, 0);
+    if (pickEdges) edgeTex.sync(context, 1);
+
+    buildOrbitViewProj(camera, cssWidth, cssHeight, viewProj);
+    const sizeMode = spatialAppearance?.sizeUnits === 'world' ? 1 : 0;
+    const viewW = Math.max(1, cssWidth);
+    const viewH = Math.max(1, cssHeight);
+
+    // Dense graphs (> EDGE_PICK_THRESHOLD edges) skip Pass 1 completely in the pick FBO, cutting
+    // pick-pass rasterization by ~70%+; small interactive graphs retain full edge picking.
+    if (pickEdges) {
+      const ep = (gpu.edgePickProgram ??= compileGl2EdgePickProgram(context));
+      const u = ep.u;
+      const edgeBatch = edgeCount > BATCH_THRESHOLD
+        ? (hasCurvature ? CURVED_BATCH_SIZE : EDGE_BATCH_SIZE)
+        : 1;
+      const edgeVao = hasCurvature
+        ? (edgeBatch > 1 ? gpu.curvedBatchVao : gpu.curvedVao)
+        : (edgeBatch > 1 ? gpu.straightBatchVao : gpu.straightVao);
+      const edgeIndexCount = (hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6) * edgeBatch;
+      context.useProgram(ep.program);
+      context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+      context.uniform2f(u.uViewport, viewW, viewH);
+      context.uniform1i(u.uNodeCount, nodeCount);
+      context.uniform1i(u.uBatchSize, edgeBatch);
+      context.uniform1i(u.uItemCount, edgeCount);
+      context.bindVertexArray(edgeVao);
+      context.drawElementsInstanced(
+        context.TRIANGLES,
+        edgeIndexCount,
+        context.UNSIGNED_SHORT,
+        0,
+        Math.ceil(edgeCount / edgeBatch),
       );
     }
 
-    // Pass 2: Instanced SDF nodes (1 draw call for up to 200k nodes).
     if (nodeCount > 0) {
-      const np = gpu.nodeProgram;
+      const batched = nodeCount > BATCH_THRESHOLD;
+      const nodeBatch = batched ? NODE_BATCH_SIZE : 1;
+      const np = (gpu.nodePickProgram ??= compileGl2NodePickProgram(context, FOCAL_LENGTH));
+      const u = np.u;
       context.useProgram(np.program);
-      context.uniform1i(np.uniform('uNodeTex'), 0);
-      context.uniformMatrix4fv(np.uniform('uViewProj'), false, viewProj);
-      context.uniform2f(np.uniform('uViewport'), Math.max(1, cssWidth), Math.max(1, cssHeight));
-      context.uniform1f(np.uniform('uFocalLength'), FOCAL_LENGTH);
-      context.uniform1f(np.uniform('uDpr'), style.devicePixelRatio);
-      context.uniform1i(np.uniform('uSizeMode'), sizeMode);
-      context.uniform1i(np.uniform('uPickMode'), pickMode ? 1 : 0);
-      context.uniform1i(np.uniform('uForcedColors'), forced);
-      context.uniform4f(np.uniform('uForeground'), fg.r, fg.g, fg.b, fg.a);
-      context.uniform4f(np.uniform('uAccent'), ac.r, ac.g, ac.b, ac.a);
-      context.uniform4f(np.uniform('uFocus'), fc.r, fc.g, fc.b, fc.a);
-      context.uniform1f(np.uniform('uDimmedOpacity'), dimmedOpacity);
-
-      context.bindVertexArray(gpu.nodeVao);
-      context.drawElementsInstanced(context.TRIANGLES, 6, context.UNSIGNED_SHORT, 0, nodeCount);
+      context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+      context.uniform2f(u.uViewport, viewW, viewH);
+      context.uniform1f(u.uDpr, style.devicePixelRatio * 0.5);
+      context.uniform1i(u.uSizeMode, sizeMode);
+      context.uniform1f(u.uMinPickRadius, nodeCount > EDGE_PICK_THRESHOLD ? 4.0 : 12.0);
+      context.uniform1i(u.uBatchSize, nodeBatch);
+      context.uniform1i(u.uItemCount, nodeCount);
+      context.bindVertexArray(batched ? gpu.nodeBatchVao : gpu.nodeVao);
+      context.drawElementsInstanced(
+        context.POINTS,
+        nodeBatch,
+        context.UNSIGNED_SHORT,
+        0,
+        Math.ceil(nodeCount / nodeBatch),
+      );
     }
     context.bindVertexArray(null);
   };
@@ -542,16 +816,20 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     const bg = style.background;
     gl.clearColor(bg.r * bg.a, bg.g * bg.a, bg.b * bg.a, bg.a);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawPass(gl, false);
+    drawVisualPass(gl);
   };
 
   const renderPickPass = (): void => {
     if (!gl || contextLost || gl.isContextLost()) return;
-    drawPass(gl, true);
+    drawPickPass(gl);
   };
 
   const drawLabels = (): void => {
     if (!container || !graph) return;
+    if (graph.nodeLabels === 'none' && (state.focus < 0 || state.focus >= graph.nodeCount)) {
+      labelOverlay.clear();
+      return;
+    }
     labelOverlay.draw(container, {
       nodeCount: graph.nodeCount,
       positions: graph.positions,
@@ -611,10 +889,10 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     }
   };
 
-  const requestRedraw = (markPickDirty = false): void => {
+  const requestRedraw = (markPickDirty = false, drawLabelsFlag = !cameraInteracting): void => {
     if (markPickDirty) picker.markDirty();
     needsDraw = true;
-    needsLabelDraw = true;
+    if (drawLabelsFlag) needsLabelDraw = true;
     scheduleFrame();
   };
 
@@ -655,7 +933,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         ? panBy(camera, dx, dy, { width: cssWidth, height: cssHeight })
         : orbitBy(camera, dx * ORBIT_RADIANS_PER_PIXEL, -dy * ORBIT_RADIANS_PER_PIXEL);
       pendingCameraNotify = true;
-      requestRedraw(true);
+      deferLabelsDuringMotion();
+      requestRedraw(true, false);
       return;
     }
     if (!drag) {
@@ -671,7 +950,14 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     if (canvas?.hasPointerCapture(event.pointerId)) {
       try { canvas.releasePointerCapture(event.pointerId); } catch { /* Ignore release failures. */ }
     }
-    if (event.type === 'pointerup' && !ended.moved && gl && !contextLost) {
+    if (ended.moved) {
+      clearLabelSettle();
+      cameraInteracting = false;
+      needsLabelDraw = true;
+      scheduleFrame();
+      return;
+    }
+    if (event.type === 'pointerup' && gl && !contextLost) {
       const coords = canvasCoords(event.clientX, event.clientY);
       const hit = picker.pickSync(gl, coords.x, coords.y, cssWidth, cssHeight, style.devicePixelRatio, renderPickPass);
       host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });
@@ -695,7 +981,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     const factor = event.deltaY > 0 ? 1.15 : 1 / 1.15;
     camera = zoomBy(camera, factor);
     pendingCameraNotify = true;
-    requestRedraw(true);
+    deferLabelsDuringMotion();
+    requestRedraw(true, false);
   };
 
   const onContextLost = (event: Event): void => {
@@ -703,6 +990,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     contextLost = true;
     drag = null;
     pendingHoverCoords = null;
+    clearLabelSettle();
+    cameraInteracting = false;
     disposeGpu(null);
     nodeTex.resetContext();
     edgeTex.resetContext();
@@ -716,7 +1005,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       gpu = initGpu(gl);
       contextLost = false;
       picker.markDirty();
-      requestRedraw(true);
+      requestRedraw(true, true);
       host?.restored?.();
     } catch {
       contextLost = true;
@@ -741,6 +1030,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
     if (disposed) return;
     disposed = true;
     cancelFrame();
+    clearLabelSettle();
+    cameraInteracting = false;
     drag = null;
     pendingHoverCoords = null;
     const currentCanvas = canvas;
@@ -792,7 +1083,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
 
       const context = nextCanvas.getContext('webgl2', {
         alpha: true,
-        antialias: true,
+        antialias: false,
         depth: true,
         premultipliedAlpha: true,
         powerPreference: 'high-performance',
@@ -836,8 +1127,8 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       }
       syncCanvasBackingSize();
       host.rendering?.({ software });
-      if (graph) populateTextures(graph);
-      requestRedraw(true);
+      if (graph) populateTextures(graph, true);
+      requestRedraw(true, true);
     },
 
     setData(input, nextRevision) {
@@ -858,8 +1149,13 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       const source = copyTypedArray(checkedSource);
       const target = copyTypedArray(checkedTarget);
       const edgeCount = source.length;
+      const degrees = new Uint32Array(nodeCount);
       for (let i = 0; i < edgeCount; i++) {
-        if (source[i]! >= nodeCount || target[i]! >= nodeCount) throw new RangeError('Graph edge endpoint out of range');
+        const s = source[i]!;
+        const t = target[i]!;
+        if (s >= nodeCount || t >= nodeCount) throw new RangeError('Graph edge endpoint out of range');
+        degrees[s]!++;
+        if (t !== s) degrees[t]!++;
       }
 
       let positions: Float32Array;
@@ -908,12 +1204,6 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         directed = copyTypedArray(checked);
       }
 
-      const degrees = new Uint32Array(nodeCount);
-      for (let i = 0; i < edgeCount; i++) {
-        degrees[source[i]!] = (degrees[source[i]!] ?? 0) + 1;
-        if (target[i] !== source[i]) degrees[target[i]!] = (degrees[target[i]!] ?? 0) + 1;
-      }
-
       const curvatures = input.spatialAppearance?.edgeCurvatures;
       let hasCurvature = false;
       if (curvatures) {
@@ -933,32 +1223,43 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         sizes,
         categories,
         directed,
-        labels: input.labels ? [...input.labels] : undefined,
+        labels: input.labels ? input.labels.slice() : undefined,
         nodeLabels: input.nodeLabels ?? 'zoom',
         spatialAppearance: input.spatialAppearance,
         degrees,
         hasCurvature,
+        hasStyledEdges: false,
+        hasTranslucentEdges: false,
       };
-      populateTextures(graph);
-      requestRedraw(true);
+      clearLabelSettle();
+      cameraInteracting = false;
+      populateTextures(graph, true);
+      requestRedraw(true, true);
     },
 
     setAppearance(appearance) {
       if (disposed || !graph) return;
       if (appearance === null || typeof appearance !== 'object') throw new TypeError('Invalid graph appearance');
+      let textureDirty = false;
       if (appearance.spatialAppearance !== undefined) {
         graph.spatialAppearance = appearance.spatialAppearance;
         const curvatures = appearance.spatialAppearance.edgeCurvatures;
         graph.hasCurvature = Boolean(curvatures && curvatures.some((value) => value !== 0));
+        textureDirty = true;
       }
-      if (appearance.labels !== undefined) graph.labels = [...appearance.labels];
+      if (appearance.labels !== undefined) graph.labels = appearance.labels.slice();
       if (appearance.nodeLabels !== undefined) graph.nodeLabels = appearance.nodeLabels;
       if (appearance.directed !== undefined) {
         const checked = inspectTypedArray(appearance.directed, ['Uint8Array']);
-        if (checked && checked.length === graph.edgeCount) graph.directed = copyTypedArray(checked);
+        if (checked && checked.length === graph.edgeCount) {
+          graph.directed = copyTypedArray(checked);
+          textureDirty = true;
+        }
       }
-      populateTextures(graph);
-      requestRedraw(true);
+      if (textureDirty) populateTextures(graph, false);
+      clearLabelSettle();
+      cameraInteracting = false;
+      requestRedraw(textureDirty, true);
     },
 
     setPins(update) {
@@ -998,10 +1299,11 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       if (disposed) return;
       rawStyle = snapshotLyra3dStyle(next);
       if (disposed) return;
+      const previous = style;
       style = resolveLyra3dStyle(rawStyle);
       syncCanvasBackingSize();
-      if (graph) populateTextures(graph);
-      requestRedraw(false);
+      if (graph && styleAffectsTextures(previous, style)) populateTextures(graph, false);
+      requestRedraw(false, true);
     },
 
     setState(next) {
@@ -1023,13 +1325,21 @@ export function createGraphGl2Engine(): GraphGl2Engine {
           }
         }
       }
-      requestRedraw(false);
+      requestRedraw(false, !cameraInteracting);
     },
 
     setCamera(next) {
       if (disposed) return;
       camera = normalizeOrbitCamera(next, camera);
-      requestRedraw(true);
+      const now = performance.now();
+      const rapid = now - lastCameraMoveMs < CAMERA_MOTION_WINDOW_MS;
+      lastCameraMoveMs = now;
+      if (rapid) {
+        deferLabelsDuringMotion();
+        requestRedraw(true, false);
+      } else {
+        requestRedraw(true, true);
+      }
     },
 
     fit(padding) {
@@ -1056,7 +1366,9 @@ export function createGraphGl2Engine(): GraphGl2Engine {
         : null;
       camera = fitOrbitCamera(bounds, { width: cssWidth, height: cssHeight }, padding);
       fittedDistance = camera.distance;
-      requestRedraw(true);
+      clearLabelSettle();
+      cameraInteracting = false;
+      requestRedraw(true, true);
       return camera;
     },
 
@@ -1064,7 +1376,9 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       const point = positionOf(item);
       if (!point) return null;
       camera = focusOrbitCamera(camera, point, zoom);
-      requestRedraw(true);
+      clearLabelSettle();
+      cameraInteracting = false;
+      requestRedraw(true, true);
       return camera;
     },
 
@@ -1081,7 +1395,7 @@ export function createGraphGl2Engine(): GraphGl2Engine {
       if (Number.isFinite(width) && width >= 0) cssWidth = Math.max(1, width);
       if (Number.isFinite(height) && height >= 0) cssHeight = Math.max(1, height);
       syncCanvasBackingSize();
-      requestRedraw(true);
+      requestRedraw(true, true);
     },
 
     dispose,

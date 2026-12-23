@@ -60,3 +60,60 @@ it('reuses folded type-ahead labels across keys in a thousand-option batch', asy
     recordScaleMeasurement('lr-select', 'n=1000 repeated type-ahead', { reads });
   } finally { for (const option of options) Reflect.deleteProperty(option, 'label'); }
 });
+
+it('navigates and commits virtualized options without full-catalog availability scans', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Virtual" virtualize></lr-select>`);
+  const options = Array.from({ length: 1000 }, (_, index) => {
+    const option = document.createElement('lr-option');
+    option.value = String(index);
+    option.label = `Option ${index}`;
+    if (index === 1) option.disabled = true;
+    return option;
+  });
+  el.append(...options);
+  await Promise.all(options.map((option) => option.updateComplete));
+  await settle(el);
+  await el.show();
+  await settle(el);
+
+  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+  let disabledReads = 0;
+  const proto = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(options[500]!), 'disabled')!;
+  for (const option of options) {
+    Object.defineProperty(option, 'disabled', {
+      configurable: true,
+      get() {
+        disabledReads += 1;
+        return proto.get!.call(this);
+      },
+      set(next) {
+        proto.set!.call(this, next);
+      },
+    });
+  }
+  try {
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await el.updateComplete;
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await el.updateComplete;
+    expect(disabledReads, 'ArrowDown steps and virtualized renders check only touched/visible rows').to.be.lessThan(150);
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle(el);
+    expect(el.value).to.equal('999');
+  } finally {
+    for (const option of options) Reflect.deleteProperty(option, 'disabled');
+  }
+
+  // Empty virtualized select handles ArrowDown and Enter cleanly without throwing.
+  const empty = await fixture<LyraSelect>(html`<lr-select label="Empty virtual" virtualize></lr-select>`);
+  await empty.show();
+  await settle(empty);
+  const emptyTrigger = empty.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+  emptyTrigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  await empty.updateComplete;
+  emptyTrigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await settle(empty);
+  expect(empty.open).to.equal(false);
+});

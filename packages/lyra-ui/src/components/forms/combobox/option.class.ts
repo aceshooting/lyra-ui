@@ -1,5 +1,9 @@
 import { checkIcon } from '../../../internal/icons.js';
-import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
+import {
+  addAncestorSubscriber,
+  removeAncestorSubscriber,
+  subscribeInheritedAttributes,
+} from '../../../internal/inherited-attribute-hub.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -37,6 +41,106 @@ const PICKER_METADATA_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 ]);
 /** Source-label visibility walks are not budgeted. */
 const unboundedNodeWork = (): boolean => true;
+
+/** Mirrors `DEFAULT_ACCESSIBILITY_TEXT_MAX_CHARACTERS` so the single-Text-node fast path matches
+ *  `composedAccessibilityText()` on oversized text nodes too. */
+const SIMPLE_TEXT_LABEL_MAX = 4_096;
+const NOTIFY_OPTION_CHANGE = Symbol('lr-option-availability-change');
+
+interface OptionAvailabilityBucket {
+  readonly parent: Element;
+  readonly options: Set<LyraOption>;
+  readonly ancestorsByRoot: Map<Node, Set<Element>>;
+}
+
+interface OptionAvailabilityRootHub {
+  readonly bucketsByAncestor: WeakMap<Element, Set<OptionAvailabilityBucket>>;
+  refCount: number;
+  release?: () => void;
+}
+
+const availabilityRootHubs = new WeakMap<Node, OptionAvailabilityRootHub>();
+const availabilityParentBuckets = new WeakMap<Element, OptionAvailabilityBucket>();
+
+function notifyAvailabilityBuckets(hub: OptionAvailabilityRootHub, records: MutationRecord[]): void {
+  let notified: Set<LyraOption> | undefined;
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]!;
+    const target = record.target as Element;
+    const buckets = hub.bucketsByAncestor.get(target);
+    if (!buckets) continue;
+    const attribute = record.attributeName;
+    for (const bucket of [...buckets]) {
+      for (const option of [...bucket.options]) {
+        if (notified?.has(option)) continue;
+        // The label observer follows `inert` on these ancestors once the option forwards a slot.
+        const relevant = attribute === 'hidden'
+          ? target.contains(option)
+          : attribute === 'aria-hidden' || !defaultLabelForwardingSlots(option).length;
+        if (!relevant) continue;
+        (notified ??= new Set()).add(option);
+        option[NOTIFY_OPTION_CHANGE]();
+      }
+    }
+  }
+}
+
+/** Shares one composed-ancestor walk and one root subscription across sibling options under the
+ *  same composed parent, keeping 10k-option catalog mounts O(1) per option. */
+function registerOptionAvailability(option: LyraOption): OptionAvailabilityBucket | undefined {
+  const parent = composedParentElement(option);
+  if (!parent) return undefined;
+  let bucket = availabilityParentBuckets.get(parent);
+  if (bucket) {
+    bucket.options.add(option);
+    return bucket;
+  }
+  const ancestorsByRoot = new Map<Node, Set<Element>>();
+  for (let ancestor: Element | null = parent; ancestor; ancestor = composedParentElement(ancestor)) {
+    const root = ancestor.getRootNode();
+    let elements = ancestorsByRoot.get(root);
+    if (!elements) ancestorsByRoot.set(root, (elements = new Set()));
+    elements.add(ancestor);
+  }
+  bucket = { parent, options: new Set([option]), ancestorsByRoot };
+  availabilityParentBuckets.set(parent, bucket);
+  const Observer = option.ownerDocument.defaultView?.MutationObserver;
+  for (const [root, ancestors] of ancestorsByRoot) {
+    let hub = availabilityRootHubs.get(root);
+    if (!hub) {
+      hub = { bucketsByAncestor: new WeakMap(), refCount: 0 };
+      availabilityRootHubs.set(root, hub);
+    }
+    for (const ancestor of ancestors) addAncestorSubscriber(hub.bucketsByAncestor, ancestor, bucket);
+    hub.refCount += 1;
+    if (hub.refCount === 1) {
+      const activeHub = hub;
+      hub.release = subscribeInheritedAttributes(root, Observer, {
+        attributes: ['inert', 'hidden', 'aria-hidden'],
+        changed: (records) => notifyAvailabilityBuckets(activeHub, records),
+      });
+    }
+  }
+  return bucket;
+}
+
+function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabilityBucket | undefined): void {
+  if (!bucket) return;
+  bucket.options.delete(option);
+  if (bucket.options.size > 0) return;
+  if (availabilityParentBuckets.get(bucket.parent) === bucket) availabilityParentBuckets.delete(bucket.parent);
+  for (const [root, ancestors] of bucket.ancestorsByRoot) {
+    const hub = availabilityRootHubs.get(root);
+    if (!hub) continue;
+    for (const ancestor of ancestors) removeAncestorSubscriber(hub.bucketsByAncestor, ancestor, bucket);
+    hub.refCount -= 1;
+    if (hub.refCount <= 0) {
+      hub.release?.();
+      hub.release = undefined;
+      availabilityRootHubs.delete(root);
+    }
+  }
+}
 
 /**
  * `<lr-option>` — a selectable option for `<lr-combobox>` and `<lr-select>`.
@@ -100,7 +204,7 @@ const unboundedNodeWork = (): boolean => true;
 export class LyraOption extends LyraElement<LyraOptionEventMap> {
   static override styles = [LyraElement.styles, styles];
 
-  readonly #slotPresence = new SlotPresenceController(this);
+  readonly #slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private readonly optionInternals = attachInternalsSafely(this);
   #hasHover = false;
   #hasCurrent = false;
@@ -108,6 +212,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   #selectedValue = false;
   #defaultSelectedValue = false;
   #selectedDirty = false;
+  #roleSynced = false;
+  #syncedSelected?: boolean;
+  #syncedDisabled?: boolean;
+  #syncedCurrent?: boolean;
+  #syncedHover?: boolean;
 
   /** The selection key submitted with the form. Removing the attribute restores `''`. */
   @property({ reflect: true, converter: EMPTY_STRING_DEFAULT }) value = '';
@@ -236,6 +345,12 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   private computeDefaultLabel(): string {
+    const first = this.firstChild;
+    if (first === null) return '';
+    if (first === this.lastChild && first.nodeType === 3) {
+      const value = first.nodeValue ?? '';
+      if (value.length <= SIMPLE_TEXT_LABEL_MAX) return value.replace(/\s+/g, ' ').trim();
+    }
     const roots = Array.from(this.childNodes ?? []).filter((node) => isDefaultLabelNode(node));
     // Hidden picker slots still supply labels. Check visibility only across consumer-owned
     // forwarding slots.
@@ -337,28 +452,14 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.#handleLabelMutation();
   };
 
-  #availabilityReleases: Array<() => void> = [];
+  #availabilityBucket?: OptionAvailabilityBucket;
+  /** Emits `lr-option-change` when a shared ancestor availability attribute changes. @internal */
+  [NOTIFY_OPTION_CHANGE](): void {
+    this.emit('lr-option-change');
+  }
   #observeAncestorAvailability(): void {
-    for (const release of this.#availabilityReleases.splice(0)) release();
-    const roots = new Map<Node, Set<Element>>();
-    for (let ancestor = composedParentElement(this); ancestor; ancestor = composedParentElement(ancestor)) {
-      const root = ancestor.getRootNode();
-      let elements = roots.get(root); if (!elements) roots.set(root, elements = new Set());
-      elements.add(ancestor);
-    }
-    for (const [root, ancestors] of roots) {
-      const release = subscribeInheritedAttributes(root, this.ownerDocument.defaultView?.MutationObserver, {
-        attributes: ['inert', 'hidden', 'aria-hidden'],
-        changed: records => {
-          const changed = records.some(record => ancestors.has(record.target as Element) &&
-            // The label observer follows `inert` on these ancestors once the option forwards a slot.
-            (record.attributeName === 'hidden' ? record.target.contains(this)
-              : record.attributeName === 'aria-hidden' || !defaultLabelForwardingSlots(this).length));
-          if (changed) this.emit('lr-option-change');
-        },
-      });
-      if (release) this.#availabilityReleases.push(release);
-    }
+    unregisterOptionAvailability(this, this.#availabilityBucket);
+    this.#availabilityBucket = registerOptionAvailability(this);
   }
 
   override connectedCallback(): void {
@@ -375,7 +476,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   override disconnectedCallback(): void {
-    for (const release of this.#availabilityReleases.splice(0)) release();
+    unregisterOptionAvailability(this, this.#availabilityBucket);
+    this.#availabilityBucket = undefined;
     this.removeEventListener('pointerenter', this.#handlePointerEnter);
     this.removeEventListener('pointerleave', this.#handlePointerLeave);
     this.removeEventListener('focusin', this.#handleFocusIn);
@@ -395,6 +497,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.#observedDefaultLabel = undefined;
     this.labelTextObserver.adopted();
     if (this.isConnected) this.#observeAncestorAvailability();
+    else {
+      unregisterOptionAvailability(this, this.#availabilityBucket);
+      this.#availabilityBucket = undefined;
+    }
   }
 
   #handleLabelRecords(records: MutationRecord[]): void {
@@ -460,13 +566,32 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   #syncOptionState(): void {
     // ElementInternals supplies defaults while preserving authored role and ARIA overrides.
-    this.optionInternals.role = 'option';
-    this.optionInternals.ariaSelected = this.selected ? 'true' : 'false';
-    this.optionInternals.ariaDisabled = this.disabled ? 'true' : 'false';
-    setCustomState(this.optionInternals, 'current', this.#hasCurrent && !this.disabled);
-    setCustomState(this.optionInternals, 'selected', this.selected);
-    setCustomState(this.optionInternals, 'disabled', this.disabled);
-    setCustomState(this.optionInternals, 'hover', this.#hasHover && !this.disabled);
+    if (!this.#roleSynced) {
+      this.optionInternals.role = 'option';
+      this.#roleSynced = true;
+    }
+    const selected = this.selected;
+    if (this.#syncedSelected !== selected) {
+      this.#syncedSelected = selected;
+      this.optionInternals.ariaSelected = selected ? 'true' : 'false';
+      setCustomState(this.optionInternals, 'selected', selected);
+    }
+    const disabled = this.disabled;
+    if (this.#syncedDisabled !== disabled) {
+      this.#syncedDisabled = disabled;
+      this.optionInternals.ariaDisabled = disabled ? 'true' : 'false';
+      setCustomState(this.optionInternals, 'disabled', disabled);
+    }
+    const current = this.#hasCurrent && !disabled;
+    if (this.#syncedCurrent !== current) {
+      this.#syncedCurrent = current;
+      setCustomState(this.optionInternals, 'current', current);
+    }
+    const hover = this.#hasHover && !disabled;
+    if (this.#syncedHover !== hover) {
+      this.#syncedHover = hover;
+      setCustomState(this.optionInternals, 'hover', hover);
+    }
   }
 
   /** Returns an accessibility-visible label generated from flattened default-slot content. */

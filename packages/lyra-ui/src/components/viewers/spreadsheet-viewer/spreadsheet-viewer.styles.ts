@@ -30,6 +30,9 @@ export const styles = css`
     inset-block-start: 0;
     z-index: var(--lr-layer-content);
   }
+  lr-virtual-list::part(data-row) {
+    contain: layout style;
+  }
   ${tableCellHighlightStyles({
     tag: 'spreadsheet-viewer',
     color: css`var(--lr-spreadsheet-viewer-highlight-color, var(--_lr-spreadsheet-viewer-highlight-color, var(--lr-color-brand)))`,

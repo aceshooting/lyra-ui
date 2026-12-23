@@ -171,7 +171,34 @@ export class ChartModel {
   preparedActive = false;
   baseModel?: PreparedChartModel;
   prepared?: PreparedChartModel;
+  builtPrepared?: PreparedChartModel;
   preparedCache?: { model: PreparedChartModel; data: EffectiveChartData };
+
+  /** Returns a style/config fingerprint when a live Chart.js instance can update prepared series in place. */
+  preparedFastStyleKey(themeGeneration: number, hasExplicitScaleBounds: boolean): string | undefined {
+    if (
+      this.prepared?.kind !== 'series' ||
+      this.spatialActive ||
+      this.type() !== 'line' ||
+      this.view.config() !== undefined ||
+      this.host.scaleType !== 'linear' ||
+      this.host.dataLabels ||
+      this.host.stackTotals ||
+      this.host.annotations.length > 0 ||
+      this.host.plugins.length > 0 ||
+      this.host.zoomable ||
+      this.view.hidden() !== undefined ||
+      hasExplicitScaleBounds ||
+      this.host.formatter !== undefined ||
+      this.host.valueFormatter !== undefined ||
+      this.host.y2ValueFormatter !== undefined ||
+      this.host.tooltipTitleFormatter !== undefined ||
+      this.host.tooltipFooterFormatter !== undefined
+    ) {
+      return undefined;
+    }
+    return `${themeGeneration}|${this.view.locale()}|${this.view.direction()}|${this.host.size}|${this.host.axes}|${this.host.grid}|${this.host.indexAxis}|${this.host.area ? 1 : 0}|${this.view.stacked('x') ? 1 : 0}${this.view.stacked('y') ? 1 : 0}${this.view.stacked('y2') ? 1 : 0}|${this.host.withoutZeroBaseline ? 1 : 0}|${this.host.withoutAnimation ? 1 : 0}|${this.host.withoutTooltip ? 1 : 0}|${this.host.xLabel ?? ''}|${this.host.yLabel ?? ''}|${this.host.y2Label ?? ''}|${this.host.syncGroup}`;
+  }
   spatialEffective?: {
     binding: unknown;
     result: unknown;

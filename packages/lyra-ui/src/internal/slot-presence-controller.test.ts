@@ -539,3 +539,80 @@ it('skips re-scanning steady-state light DOM on subsequent host updates when no 
     delete (target as unknown as Record<string, unknown>)['nextSibling'];
   }
 });
+
+class NamedOnlySlotPresenceFixture extends LyraElement {
+  readonly slots = new SlotPresenceController(this, { namedOnly: true });
+
+  override render(): TemplateResult {
+    return html`
+      <slot></slot>
+      <slot name="start"></slot>
+      <slot name="label"></slot>
+    `;
+  }
+}
+const namedOnlyTag = tag('named-only-slot-presence-fixture');
+defineElement('named-only-slot-presence-fixture', NamedOnlySlotPresenceFixture);
+
+it('ignores default-slot churn while tracking named slots accurately when namedOnly is enabled', async () => {
+  const host = document.createElement(namedOnlyTag) as NamedOnlySlotPresenceFixture;
+  const items = Array.from({ length: 12 }, (_, index) => {
+    const item = document.createElement('span');
+    item.textContent = `Option ${index}`;
+    return item;
+  });
+  host.append(document.createTextNode('plain'), ...items);
+  document.body.append(host);
+  try {
+    await host.updateComplete;
+    expect(host.slots.has()).to.equal(false);
+    expect(host.slots.has('start')).to.equal(false);
+    expect(host.slots.has('label')).to.equal(false);
+
+    const defaultSlot = host.renderRoot.querySelector('slot:not([name])') as HTMLSlotElement;
+    const defaultChanged = oneEvent(defaultSlot, 'slotchange');
+    const extra = document.createElement('span');
+    extra.textContent = 'Added default';
+    host.append(extra);
+    await defaultChanged;
+    await Promise.resolve();
+    expect(host.slots.has()).to.equal(false);
+
+    const startSlot = host.renderRoot.querySelector('slot[name="start"]') as HTMLSlotElement;
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('slot', 'start');
+    const startAdded = oneEvent(startSlot, 'slotchange');
+    host.append(icon);
+    await startAdded;
+    await host.updateComplete;
+    expect(host.slots.has('start')).to.equal(true);
+    expect(host.slots.textless('start')).to.equal(true);
+
+    const labelSlot = host.renderRoot.querySelector('slot[name="label"]') as HTMLSlotElement;
+    const label = document.createElement('span');
+    label.slot = 'label';
+    label.textContent = 'Choice';
+    const labelAdded = oneEvent(labelSlot, 'slotchange');
+    host.append(label);
+    await labelAdded;
+    await host.updateComplete;
+    expect(host.slots.has('label')).to.equal(true);
+    expect(host.slots.textless('label')).to.equal(false);
+
+    const labelRemoved = oneEvent(labelSlot, 'slotchange');
+    label.remove();
+    await labelRemoved;
+    await host.updateComplete;
+    expect(host.slots.has('label')).to.equal(false);
+
+    const emptyForwarder = document.createElement('slot');
+    emptyForwarder.slot = 'label';
+    const forwarderAdded = oneEvent(labelSlot, 'slotchange');
+    host.append(emptyForwarder);
+    await forwarderAdded;
+    await host.updateComplete;
+    expect(host.slots.has('label')).to.equal(false);
+  } finally {
+    host.remove();
+  }
+});

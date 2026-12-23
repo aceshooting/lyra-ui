@@ -565,7 +565,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   }
 
   private fileIcon(node: FileTreeNode, name: string): TemplateResult {
-    return html`<lr-file-icon .strings=${this.strings} mime-type=${node.mimeType ?? ''} name=${name} decorative></lr-file-icon>`;
+    return html`<lr-file-icon .strings=${this.strings} .mimeType=${node.mimeType ?? ''} .name=${name} decorative></lr-file-icon>`;
   }
 
   /** Source-row display: the same name, diff summary and status labels `rowName()` announces, as
@@ -801,21 +801,24 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         if (!await settled(this.updateComplete)) return false;
         if (!await settled(treeEl.updateComplete)) return false;
       }
-      let container: LyraTree | LyraTreeItem = treeEl;
+      const itemTag = tag('tree-item');
+      const findMatchingItem = (parent: LyraTreeItem | null, id: string): LyraTreeItem | null => {
+        if (parent) return parent.childItems().find((candidate) => candidate.item?.id === id) ?? null;
+        for (let child = treeEl.firstElementChild; child; child = child.nextElementSibling) {
+          if (child.localName === itemTag && (child as LyraTreeItem).item?.id === id) {
+            return child as LyraTreeItem;
+          }
+        }
+        return null;
+      };
       let node: LyraTreeItem | null = null;
       for (const id of chain) {
-        const candidates = (
-          container !== treeEl
-            ? [...(container.shadowRoot?.querySelectorAll(tag('tree-item')) ?? [])]
-            : [...container.querySelectorAll(tag('tree-item'))]
-        ) as LyraTreeItem[];
-        node = candidates.find((n) => n.item?.id === id) ?? null;
+        node = findMatchingItem(node, id);
         if (!node) return false;
         if (id !== chain[chain.length - 1]) {
           if (!node.expanded) node.expand();
           if (!await settled(node.updateComplete)) return false;
         }
-        container = node;
       }
       // The owner must bind newly expanded rows before their focus can update its roving tab stop.
       if (!await settled(treeEl.updateComplete)) return false;

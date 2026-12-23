@@ -4,7 +4,7 @@ import type { LyraHistogramDistribution } from '../../../utilities/data-preparat
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
 import {
-  histogramBucketIndex, histogramBucketsInDomain, histogramDomain, histogramNumberFormat,
+  histogramBucketIndex, histogramBucketsInDomain, histogramNumberFormat,
   normalizeHistogramBinCount, type HistogramBucket, type LyraHistogramBinClosure,
 } from './histogram-bin.js';
 
@@ -456,8 +456,19 @@ export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
     });
     return resolved.buckets;
   }
-  const finite = values.filter(Number.isFinite);
-  const domain = histogramDomain(finite);
+  let lo = Infinity;
+  let hi = -Infinity;
+  let finiteCount = 0;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]!;
+    if (Number.isFinite(v)) {
+      finiteCount++;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  }
+  const finite = finiteCount === values.length ? values : values.filter(Number.isFinite);
+  const domain: readonly [number, number] = finiteCount > 0 ? [lo, hi] : [Infinity, -Infinity];
   const buckets = histogramBucketsInDomain(finite, bins, domain, locale, closure);
   bucketCache.set(el, {
     values, bins, edges, locale, closure, withTailBins,

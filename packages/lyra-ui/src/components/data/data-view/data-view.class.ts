@@ -477,8 +477,13 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const docActive = this.ownerDocument?.activeElement;
+    if (!docActive || docActive === this.ownerDocument?.body) {
+      this.priorViewFocus = undefined;
+      return;
+    }
     const branch = this.renderRoot?.querySelector('[part="view"]');
-    const active = deepActiveElementIn(this.ownerDocument);
+    const active = branch ? deepActiveElementIn(this.ownerDocument) : null;
     this.priorViewFocus = branch && active && composedContains(branch, active) ? active as HTMLElement : undefined;
   }
 
@@ -712,10 +717,19 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return this.textValue(value);
   }
 
-  private labelText = (value: unknown): string => {
-    const column = this.model.labelColumn;
-    return column ? this.cellText(column, value, false) : '';
-  };
+  private labelFormatter(column: LyraDataViewColumn | undefined): (value: unknown) => string {
+    if (!column) return () => '';
+    const format = column.format;
+    if (!format) {
+      return (value: unknown): string => {
+        if (!isPresentCell(value)) return '';
+        if (typeof value === 'string') return value;
+        if (typeof value === 'number' && !Number.isFinite(value)) return '';
+        return this.textValue(value);
+      };
+    }
+    return (value: unknown): string => this.cellText(column, value, false);
+  }
 
   private tableColumnsFor?: { base: DataViewBaseModel; locale: string; columns: readonly TableColumn<LyraDataViewRow>[] };
 
@@ -757,9 +771,10 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const key = `${view}\0${column.id}\0${slices}\0${others}\0${this.effectiveLocale}`;
     let cached = this.chartInputs.get(key);
     if (!cached) {
+      const formatLabel = this.labelFormatter(model.labelColumn);
       const series = view === 'pie'
-        ? dataViewPieSlices(model.rows, model, slices, others, this.labelText)
-        : dataViewBarSeries(model.rows, model, this.labelText);
+        ? dataViewPieSlices(model.rows, model, slices, others, formatLabel)
+        : dataViewBarSeries(model.rows, model, formatLabel);
       cached = {
         labels: series.labels,
         datasets: [{ label: column.label ?? column.id, data: series.values }],
@@ -874,7 +889,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   override render(): TemplateResult {
     const model = this.model;
     const available = this.availableViews;
-    const view = this.activeView;
+    const view: LyraDataViewKind = available.includes(this.view) ? this.view : 'table';
     const views = this.widgetViews(available);
     return html`<lr-widget
       part="base"

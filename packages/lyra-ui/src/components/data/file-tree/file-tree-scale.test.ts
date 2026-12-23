@@ -34,3 +34,40 @@ it('normalizes nonfinite maxNodes values and clamps the hard ceiling', async () 
   el.maxNodes = 1; await el.updateComplete;
   expect(seam.effectiveMaxNodes).to.equal(1);
 });
+
+it('completes bulk expandAll(), collapseAll(), and revealPath() on a large file tree without post-mutation children style reads', async () => {
+  const nodes = Array.from({ length: 40 }, (_, dirIndex) => ({
+    path: `dir-${dirIndex}`,
+    name: `dir-${dirIndex}`,
+    kind: 'directory' as const,
+    children: Array.from({ length: 2 }, (_, fileIndex) => ({
+      path: `dir-${dirIndex}/file-${fileIndex}.ts`,
+      name: `file-${fileIndex}.ts`,
+      kind: 'file' as const,
+    })),
+  }));
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree .nodes=${nodes}></lr-file-tree>`);
+  await el.updateComplete;
+  const innerTree = el.shadowRoot!.querySelector('lr-tree')!;
+  await innerTree.updateComplete;
+
+  const original = window.getComputedStyle;
+  let childrenReads = 0;
+  window.getComputedStyle = (target, pseudo) => {
+    if (target instanceof Element && target.getAttribute('part') === 'children') {
+      childrenReads += 1;
+    }
+    return original.call(window, target, pseudo);
+  };
+  try {
+    await el.expandAll();
+    expect(childrenReads).to.equal(0);
+    el.collapseAll();
+    await innerTree.updateComplete;
+    expect(childrenReads).to.equal(0);
+  } finally {
+    window.getComputedStyle = original;
+  }
+
+  expect(await el.revealPath('dir-39/file-1.ts')).to.equal(true);
+});

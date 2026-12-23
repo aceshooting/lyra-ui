@@ -987,4 +987,72 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
       restore();
     }
   });
+
+  it('applies content-visibility on large documents and steps in-window search and active highlights in O(1)', async () => {
+    const paragraphs = Array.from(
+      { length: 75 },
+      (_unused, index) => `<p>Section paragraph ${index} mentions needle once.</p>`,
+    ).join('');
+    const markup = `<h1>Overview</h1>${paragraphs}<h2>Data Table</h2><table><thead><tr><th>Col</th></tr></thead><tbody><tr><td>Cell needle</td></tr></tbody></table>`;
+    const { el, restore } = await loadWithMarkup(markup);
+    const originalCreateTreeWalker = document.createTreeWalker;
+    try {
+      const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+      expect(content.hasAttribute('data-large-document')).to.equal(true);
+      const firstParagraph = content.querySelector<HTMLElement>('p')!;
+      const table = content.querySelector<HTMLElement>('table')!;
+      const heading = content.querySelector<HTMLElement>('h2')!;
+      expect(getComputedStyle(firstParagraph).contentVisibility).to.equal('auto');
+      expect(getComputedStyle(table).contentVisibility).to.equal('auto');
+      expect(getComputedStyle(heading).contentVisibility).to.equal('visible');
+
+      // Fragment and text-quote anchors still work cleanly on large content-visibility documents.
+      expect(await el.scrollToAnchor({ kind: 'fragment', id: 'data-table' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'Cell needle' })).to.equal(true);
+
+      // Search stepping inside the 200-match window flips active mark parts with zero TreeWalkers.
+      expect(await el.search('needle')).to.equal(76);
+      let walkerCalls = 0;
+      document.createTreeWalker = ((...args: Parameters<typeof document.createTreeWalker>) => {
+        walkerCalls++;
+        return originalCreateTreeWalker.apply(document, args);
+      }) as typeof document.createTreeWalker;
+      expect(await el.searchNext()).to.equal(true);
+      expect(await el.searchNext()).to.equal(true);
+      expect(await el.searchPrevious()).to.equal(true);
+      expect(walkerCalls).to.equal(0);
+      expect(el.shadowRoot!.querySelectorAll('mark[part~="search-match-active"]').length).to.equal(1);
+
+      // Active highlight changes under Custom Highlights avoid re-walking the DOM.
+      document.createTreeWalker = originalCreateTreeWalker;
+      el.clearSearch();
+      el.activeHighlightId = 'none-yet';
+      await el.updateComplete;
+      el.highlights = [
+        { id: 'h1', anchor: { kind: 'text-quote', quote: 'Section paragraph 0' } },
+        { id: 'h2', anchor: { kind: 'text-quote', quote: 'Section paragraph 1' } },
+      ];
+      await el.updateComplete;
+      if (supportsCustomHighlights()) {
+        walkerCalls = 0;
+        document.createTreeWalker = ((...args: Parameters<typeof document.createTreeWalker>) => {
+          walkerCalls++;
+          return originalCreateTreeWalker.apply(document, args);
+        }) as typeof document.createTreeWalker;
+        el.activeHighlightId = 'h1';
+        await el.updateComplete;
+        expect(activeHighlightPainted(el)).to.equal(true);
+        el.activeHighlightId = 'h2';
+        await el.updateComplete;
+        expect(activeHighlightPainted(el)).to.equal(true);
+        el.activeHighlightId = null;
+        await el.updateComplete;
+        expect(activeHighlightPainted(el)).to.equal(false);
+        expect(walkerCalls).to.equal(0);
+      }
+    } finally {
+      document.createTreeWalker = originalCreateTreeWalker;
+      restore();
+    }
+  });
 });

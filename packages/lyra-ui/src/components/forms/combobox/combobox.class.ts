@@ -1080,7 +1080,7 @@ export class LyraCombobox<
   @state() private validityRevision = 0;
   private validatorAttributeObserver?: () => void;
   // Hide empty label chrome with its required marker. The option slot tracks identity separately.
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   @state() private sourceLoading = false;
   @state() private sourceFailed = false;
   @state() private sourceEverSettled = false;

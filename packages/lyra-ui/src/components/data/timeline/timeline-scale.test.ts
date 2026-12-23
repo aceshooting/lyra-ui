@@ -227,3 +227,126 @@ it('places a Date from another realm with its milliseconds and ignores a revoked
     frame.remove();
   }
 });
+
+it('defers off-screen relative-time nodes and skips vertical scroll-overflow layout on large flow timelines', async () => {
+  const baseTs = Date.UTC(2025, 0, 1);
+  const el = await fixture<LyraTimeline>(html`<lr-timeline>
+    ${Array.from({ length: 240 }, (_, index) => html`<lr-timeline-item .timestamp=${new Date(baseTs + index * 60_000)}>Event ${index}</lr-timeline-item>`)}
+  </lr-timeline>`);
+  await el.updateComplete;
+  await twoFrames();
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  const items = [...el.children] as LyraTimelineItem[];
+  expect(base.hasAttribute('data-large')).to.equal(true);
+  expect(base.hasAttribute('data-scroll-overflow')).to.equal(false);
+  expect(base.style.getPropertyValue('--_lr-timeline-trailing-extent')).to.equal('');
+  expect(items[0]!.shadowRoot!.querySelector('lr-relative-time') !== null).to.equal(true);
+  expect(items[200]!.shadowRoot!.querySelector('lr-relative-time') === null).to.equal(true);
+
+  // Revealing an off-screen item via contentvisibilityautostatechange mounts its timestamp immediately.
+  const reveal = new Event('contentvisibilityautostatechange');
+  Object.defineProperty(reveal, 'skipped', { value: false });
+  items[200]!.dispatchEvent(reveal);
+  await items[200]!.updateComplete;
+  expect(items[200]!.shadowRoot!.querySelector('lr-relative-time')).to.not.equal(null);
+
+  // Removing a deferred item while staying above the large threshold clears its deferred flag cleanly.
+  const removed = items[220]!;
+  removed.remove();
+  await el.updateComplete;
+  expect(removed.shadowRoot!.querySelector('lr-relative-time')).to.not.equal(null);
+
+  // Switching to horizontal restores eager timestamps and clears deferred state.
+  el.orientation = 'horizontal';
+  await el.updateComplete;
+  await items[210]!.updateComplete;
+  expect(items[210]!.shadowRoot!.querySelector('lr-relative-time')).to.not.equal(null);
+});
+
+it('deduplicates cluster marker geometry reads and bounds vertical overhang measurements on large timelines', async () => {
+  const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="cluster" style="--lr-timeline-time-extent: 800px">
+    ${Array.from({ length: 260 }, (_, index) => html`<lr-timeline-item .timestamp=${Math.floor(index / 6) * 1000}>Event ${index}</lr-timeline-item>`)}
+  </lr-timeline>`);
+  await el.updateComplete;
+  await twoFrames();
+  const items = [...el.children] as LyraTimelineItem[];
+  const hidden = items.filter((item) => item.hasAttribute('data-lr-timeline-cluster-hidden'));
+  expect(hidden.length).to.be.greaterThan(150);
+  // Hidden cluster members skip rendering inner shadow DOM until unhidden.
+  expect(hidden[0]!.shadowRoot!.querySelector('[part~="base"]') === null).to.equal(true);
+
+  // Deduplicated clusterCollisionThreshold() measures only one marker per digit-length bucket plus author-styled items.
+  const probe = el as unknown as {
+    managedClusterRepresentatives: Set<LyraTimelineItem>;
+    clusterCollisionThreshold(): number;
+    invalidateTimeGeometry(item?: Element): void;
+    scheduleTimeExtentMeasurement(): void;
+  };
+  const reps = [...probe.managedClusterRepresentatives];
+  expect(reps.length).to.be.greaterThan(10);
+  reps[0]!.style.setProperty('--lr-timeline-cluster-size', '44px');
+  let markerRectReads = 0;
+  const markers = reps.map((rep) => rep.shadowRoot?.querySelector<HTMLElement>('[part="cluster"]')).filter((m): m is HTMLElement => Boolean(m));
+  const originals = markers.map((marker) => marker.getBoundingClientRect);
+  markers.forEach((marker) => {
+    const orig = marker.getBoundingClientRect;
+    marker.getBoundingClientRect = function () { markerRectReads++; return orig.call(this); };
+  });
+  try {
+    const threshold = probe.clusterCollisionThreshold();
+    expect(threshold).to.be.greaterThan(0);
+    expect(markerRectReads, 'unstyled cluster representatives share per-length measurements').to.be.at.most(4);
+  } finally {
+    markers.forEach((marker, index) => { marker.getBoundingClientRect = originals[index]!; });
+  }
+
+  // Unclustering restores hidden items' shadow DOM and bounds vertical overhang measurements to trailing candidates.
+  el.collision = 'overlap';
+  await el.updateComplete;
+  await twoFrames();
+  await hidden[0]!.updateComplete;
+  expect(hidden[0]!.shadowRoot!.querySelector('[part~="base"]')).to.not.equal(null);
+
+  let itemRectReads = 0;
+  const itemOriginals = items.map((item) => item.getBoundingClientRect);
+  items.forEach((item) => {
+    const orig = item.getBoundingClientRect;
+    item.getBoundingClientRect = function () { itemRectReads++; return orig.call(this); };
+  });
+  try {
+    probe.invalidateTimeGeometry();
+    probe.scheduleTimeExtentMeasurement();
+    await twoFrames();
+    expect(itemRectReads, 'vertical time overhang samples trailing boundary items only').to.be.at.most(20);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    expect(Number.parseFloat(base.style.getPropertyValue('--_lr-timeline-trailing-extent'))).to.be.at.least(0);
+  } finally {
+    items.forEach((item, index) => { item.getBoundingClientRect = itemOriginals[index]!; });
+  }
+
+  // Horizontal stacked large timeline also samples bounded high-lane candidates and updates content height.
+  el.orientation = 'horizontal';
+  el.collision = 'stack';
+  await el.updateComplete;
+  await twoFrames();
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  expect(Number.parseFloat(base.style.getPropertyValue('--_lr-timeline-content-height'))).to.be.greaterThan(0);
+});
+
+it('clears stale scroll-overflow attributes when switching from horizontal to vertical on a large timeline', async () => {
+  const el = await fixture<LyraTimeline>(html`<lr-timeline orientation="horizontal" style="display: block; max-inline-size: 90px">
+    ${Array.from({ length: 40 }, (_, index) => html`<lr-timeline-item style="flex: 0 0 120px">Item ${index}</lr-timeline-item>`)}
+  </lr-timeline>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  await twoFrames();
+  expect(base.hasAttribute('data-scroll-overflow')).to.equal(true);
+  expect(base.getAttribute('tabindex')).to.equal('0');
+
+  el.orientation = 'vertical';
+  await el.updateComplete;
+  await twoFrames();
+  expect(base.hasAttribute('data-scroll-overflow')).to.equal(false);
+  expect(base.hasAttribute('data-scroll-start')).to.equal(false);
+  expect(base.hasAttribute('data-scroll-end')).to.equal(false);
+  expect(base.getAttribute('tabindex')).to.equal('-1');
+});

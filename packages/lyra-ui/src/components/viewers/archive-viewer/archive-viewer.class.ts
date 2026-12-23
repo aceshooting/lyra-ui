@@ -13,6 +13,7 @@ import { fileIcon, folderIcon } from '../../../internal/icons.js';
 import { buildQuoteAnchor, normalizeQuoteText, scopeFromElement, TEXT_QUOTE_LIMITS, type TextQuoteScope } from '../../../internal/text-quote.js';
 import { caseFold, createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import { formatFileSize } from '../../../internal/bytes.js';
+import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
@@ -39,6 +40,22 @@ export interface LyraArchiveViewerEventMap extends LyraTextViewerTargetEventMap 
 
 const MAX_ARCHIVE_ENTRIES = 10_000;
 type QuoteAnchor = Extract<LyraAnchor, { kind: 'text-quote' }>;
+
+/** Classifies a string for zero-ICU ASCII matching: 0 lowercase ASCII, 1 mixed ASCII, -1 non-ASCII. */
+function classifyAscii(value: string): -1 | 0 | 1 {
+  let hasUpper = false;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (code > 0x7f) return -1;
+    if (code >= 65 && code <= 90) hasUpper = true;
+  }
+  return hasUpper ? 1 : 0;
+}
+
+/** True when locale lower-casing agrees with plain ASCII `toLowerCase()` (false for tr/az). */
+function isAsciiFoldSafeLocale(locale: string): boolean {
+  return 'I'.toLocaleLowerCase(resolveIntlLocale(locale)) === 'i';
+}
 
 /** Reads a caller-supplied quote anchor's fields once, so an accessor cannot answer each entry
  *  differently; undefined when a field is unreadable, mistyped or over the query ceiling. */
@@ -203,6 +220,12 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private styledVirtualListRoot: ShadowRoot | null = null;
   private archiveNestedUpdatePending = false;
   private boundArchiveTextRoot: Element | null = null;
+  private fragmentIndex: Map<string, number> | null = null;
+  private rowRenderLocale = '';
+  private rowRenderStrings?: LyraLocaleStrings;
+  private cachedFileLabel?: string;
+  private cachedFolderLabel?: string;
+  private rowRenderItem: (item: unknown, index: number) => TemplateResult = (item, index) => this.renderEntry(item, index);
   // A ZIP central directory may legally repeat a filename across two distinct entries (the
   // component's own zip-resource-guard.ts performs no name-uniqueness check). The bare name alone
   // is therefore not a safe <lr-virtual-list> row identity: two rows sharing one `keyFunction`
@@ -230,6 +253,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       this.archiveSearchMatches = [];
       this.archiveSearchMatchCountExact = true;
       this.archiveSearchActiveIndex = -1;
+      this.fragmentIndex = null;
       this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     }
   }
@@ -266,7 +290,17 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private readonly detached = new DeferredTeardown(() => this.transport.cancel());
+  private readonly detached = new DeferredTeardown(() => this.releaseDetachedArchive());
+
+  private releaseDetachedArchive(): void {
+    this.transport.cancel();
+    this.fragmentIndex = null;
+    this.styledVirtualListRoot = null;
+    this.boundArchiveTextRoot = null;
+    this.archiveSearchMatches = [];
+    this.archiveSearchActiveIndex = -1;
+    this.fetchState = { kind: 'idle' };
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -316,7 +350,16 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     let resolvedName: string | undefined;
     let textAnchor = anchor;
     if (anchor.kind === 'fragment') {
-      index = this.fetchState.entries.findIndex((entry) => entry.name === anchor.id);
+      if (!this.fragmentIndex) {
+        const lookup = new Map<string, number>();
+        const entries = this.fetchState.entries;
+        for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+          const entryName = entries[entryIndex]!.name;
+          if (!lookup.has(entryName)) lookup.set(entryName, entryIndex);
+        }
+        this.fragmentIndex = lookup;
+      }
+      index = this.fragmentIndex.get(anchor.id) ?? -1;
       resolvedName = this.fetchState.entries[index]?.name;
     } else if (anchor.kind === 'text-quote') {
       const snapshot = snapshotQuoteAnchor(anchor);
@@ -326,6 +369,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       const quote = normalizeQuoteText(snapshot.quote);
       if (!quote) return false;
       const foldedQuote = caseFold(quote, locale);
+      const asciiSafeLocale = isAsciiFoldSafeLocale(locale);
       const probe = this.ownerDocument.createElement('span');
       const probeText = this.ownerDocument.createTextNode('');
       probe.append(probeText);
@@ -341,7 +385,11 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
         if (nameCost > workBudget.remainingCodeUnits) break;
         workBudget.remainingCodeUnits -= nameCost;
         const name = normalizeQuoteText(entry.name);
-        if (!name.includes(quote) && !caseFold(name, locale).includes(foldedQuote)) continue;
+        if (!name.includes(quote)) {
+          const ascii = asciiSafeLocale ? classifyAscii(name) : -1;
+          const foldedName = ascii === 0 ? name : ascii === 1 ? name.toLowerCase() : caseFold(name, locale);
+          if (!foldedName.includes(foldedQuote)) continue;
+        }
         if (anchorCost > workBudget.remainingCodeUnits) break;
         workBudget.remainingCodeUnits -= anchorCost;
         probeText.data = entry.name;
@@ -425,6 +473,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       dir,
       size: uncompressedBytes,
     }));
+    this.fragmentIndex = null;
     this.fetchState = { kind: 'loaded', entries };
     if (this.archiveSearchQuery) this.recomputeArchiveSearch();
   }
@@ -434,12 +483,14 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // The list shrinks to its content, so the last row sits on the frame's own bottom border; its
     // divider would double that edge.
     const last = this.fetchState.kind === 'loaded' && index === this.fetchState.entries.length - 1;
-    const kind = this.localize(entry.dir ? 'archiveViewerFolder' : 'archiveViewerFile');
+    const kind = entry.dir
+      ? (this.cachedFolderLabel ??= this.localize('archiveViewerFolder'))
+      : (this.cachedFileLabel ??= this.localize('archiveViewerFile'));
     // entry.name is an attacker-controlled ZIP central-directory filename -- never bind it as a
     // DOM id (the canonical DOM-clobbering primitive). applyAnchor() resolves a fragment anchor
     // by matching entry.name against the loaded DATA and then, for the exact scroll target,
     // against rendered text content -- never against a DOM id -- so no id was ever needed here.
-    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${styleMap(last ? LAST_ENTRY_STYLE : EMPTY_STYLE)}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.effectiveLocale)}</span>`}</div>`;
+    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${styleMap(last ? LAST_ENTRY_STYLE : EMPTY_STYLE)}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.rowRenderLocale)}</span>`}</div>`;
   };
 
   /** Windowing events only need a host update until the nested list's text root and highlight
@@ -487,13 +538,28 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   private recomputeArchiveSearch(): void {
     const entries = this.fetchState.kind === 'loaded' ? this.fetchState.entries : [];
-    const boundedQuery = boundedViewerSearchQuery(this.archiveSearchQuery, this.effectiveLocale);
+    const locale = this.effectiveLocale;
+    const boundedQuery = boundedViewerSearchQuery(this.archiveSearchQuery, locale);
     const query = boundedQuery.needle;
     const matches: number[] = [];
     const budget = new ViewerSearchWorkBudget();
     if (boundedQuery.accepted && query) {
-      for (const [index, entry] of entries.entries()) {
-        if (budget.includes(entry.name, query, this.effectiveLocale)) matches.push(index);
+      const asciiSafeLocale = isAsciiFoldSafeLocale(locale);
+      const queryIsAscii = classifyAscii(query) >= 0;
+      for (let index = 0; index < entries.length; index++) {
+        const name = entries[index]!.name;
+        if (asciiSafeLocale && name.length > 0 && budget.remainingWork >= name.length * 2) {
+          const ascii = classifyAscii(name);
+          if (ascii >= 0) {
+            budget.consume(name);
+            budget.consume(name);
+            if (queryIsAscii && (ascii === 0 ? name : name.toLowerCase()).includes(query)) {
+              matches.push(index);
+            }
+            continue;
+          }
+        }
+        if (budget.includes(name, query, locale)) matches.push(index);
         if (!budget.complete) break;
       }
     }
@@ -532,9 +598,22 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   private renderBody(): TemplateResult {
     switch (this.fetchState.kind) {
-      // Rows read strings and locale while the entries array is unchanged, so a fresh renderItem is
-      // the list's per-render invalidation.
-      case 'loaded': return this.fetchState.entries.length ? html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${(item: unknown, index: number) => this.renderEntry(item, index)} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey()} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>` : html`<p class="empty-note">${this.localize('archiveViewerEmpty')}</p>`;
+      // Rows read strings and locale while the entries array is unchanged; rotate renderItem only
+      // when those resolved inputs actually change so search stepping does not re-render rows.
+      case 'loaded': {
+        if (!this.fetchState.entries.length) {
+          return html`<p class="empty-note">${this.localize('archiveViewerEmpty')}</p>`;
+        }
+        const locale = this.effectiveLocale;
+        if (locale !== this.rowRenderLocale || this.strings !== this.rowRenderStrings) {
+          this.rowRenderLocale = locale;
+          this.rowRenderStrings = this.strings;
+          this.cachedFileLabel = undefined;
+          this.cachedFolderLabel = undefined;
+          this.rowRenderItem = (item: unknown, index: number) => this.renderEntry(item, index);
+        }
+        return html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${this.rowRenderItem} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey()} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>`;
+      }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.fetchState.message()}</div>`;
       case 'idle': default: return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`;

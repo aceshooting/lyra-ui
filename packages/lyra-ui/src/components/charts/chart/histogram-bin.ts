@@ -131,21 +131,35 @@ export function histogramBucketsInDomain(
     }
   ).formatRange?.bind(numberFormat);
 
-  const buckets: HistogramBucket[] = Array.from({ length: bins }, (_, i) => {
-    const bLo = finiteInterpolate(lo, labelHi, i / bins);
-    const bHi = finiteInterpolate(lo, labelHi, (i + 1) / bins);
-    return {
-      label: `${LEFT_TO_RIGHT_ISOLATE}${
-        formatRange
-          ? formatRange(bLo, bHi)
-          : `${numberFormat.format(bLo)}–${numberFormat.format(bHi)}`
-      }${POP_DIRECTIONAL_ISOLATE}`,
-      count: 0,
-    };
-  });
+  const edges = new Float64Array(bins + 1);
+  for (let i = 0; i <= bins; i++) edges[i] = finiteInterpolate(lo, labelHi, i / bins);
+  const buckets: HistogramBucket[] = Array.from({ length: bins }, (_, i) => ({
+    label: `${LEFT_TO_RIGHT_ISOLATE}${
+      formatRange
+        ? formatRange(edges[i]!, edges[i + 1]!)
+        : `${numberFormat.format(edges[i]!)}–${numberFormat.format(edges[i + 1]!)}`
+    }${POP_DIRECTIONAL_ISOLATE}`,
+    count: 0,
+  }));
 
-  for (const v of finite) {
-    buckets[histogramBucketIndex(v, lo, hi, bins, closure)]!.count++;
+  const span = hi - lo;
+  const invSpan = Number.isFinite(span) && span > 0 ? bins / span : 0;
+  const right = closure === 'right';
+  const last = bins - 1;
+  for (let i = 0; i < finite.length; i++) {
+    const v = finite[i]!;
+    let idx = invSpan > 0
+      ? Math.min(last, Math.max(0, right ? Math.ceil((v - lo) * invSpan) - 1 : Math.floor((v - lo) * invSpan)))
+      : -1;
+    if (
+      idx < 0 ||
+      !(right
+        ? (idx === 0 || edges[idx]! < v) && v <= edges[idx + 1]!
+        : edges[idx]! <= v && (idx === last || v < edges[idx + 1]!))
+    ) {
+      idx = histogramBucketIndex(v, lo, hi, bins, closure);
+    }
+    buckets[idx]!.count++;
   }
   return buckets;
 }

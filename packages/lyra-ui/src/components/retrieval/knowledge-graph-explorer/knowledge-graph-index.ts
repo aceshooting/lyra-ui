@@ -120,6 +120,20 @@ export class KnowledgeGraphIndex {
     this.degreeByNodeId = degrees;
   }
 
+  /** Releases all indexed maps and memoized projections on confirmed disconnect. */
+  clear(): void {
+    this.nodeById.clear();
+    this.linksByNodeId.clear();
+    this.degreeByNodeId.clear();
+    this.communityLabelById.clear();
+    this.#normalizedGraphModel = undefined;
+    this.#normalizedGraphSources = undefined;
+    this.#hiddenTypeSetMemo = undefined;
+    this.#searchHaystackMemo = undefined;
+    this.#matchesMemo = undefined;
+    this.#dimmingMemo = undefined;
+  }
+
   isVisibleGraphNode(node: LyraGraphNode, hiddenTypes: readonly string[]): boolean {
     return node.type == null || !this.hiddenTypeSet(hiddenTypes).has(node.type);
   }

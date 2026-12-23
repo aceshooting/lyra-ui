@@ -1,4 +1,6 @@
 import type { LyraGraphRecord, LyraGraphSourceQuery, LyraSourceRecord } from '../../../data-sources.js';
+import type { ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
+import type { GraphSource, LyraGraphPickKind } from './graph-host.js';
 import type { LyraGraphNode, LyraGraphEdge } from './graph-model.js';
 
 type Record = LyraSourceRecord<LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>>;
@@ -21,6 +23,27 @@ export interface GraphSourceCompositionProfile {
 export interface GraphSourceCompositionLookup {
   readonly records: readonly Record[];
   readonly current: () => boolean;
+}
+/** Host callbacks required by `GraphSourceNavigator` and `GraphSourceRuntime`. @internal */
+export interface GraphSourceOptions {
+  page(size: number): number;
+  pageSize(): number;
+  modelChanged(): void;
+  clearPositions(): void;
+  stopLayout(): void;
+  focusSceneNode(id: string, options: { zoom?: number } | undefined, current: () => boolean): Promise<boolean>;
+  isSelected(kind: LyraGraphPickKind, id: string): boolean;
+  emitSelectionIntent(kind: LyraGraphPickKind, id: string, toggle: boolean): void;
+}
+/** Shared bridge state owned by `GraphSourceNavigator` and read by `GraphSourceRuntime`. @internal */
+export interface GraphSourceBridgeState {
+  sourceEpoch: number;
+  sourceNavigation: number;
+  sourceInputs?: readonly unknown[];
+  sourceRestoreFocus: ComposedFocusRepairSnapshot | null;
+  compositionProfile(): Readonly<GraphSourceCompositionProfile> | undefined;
+  sourceAuthority(): () => boolean;
+  bumpNavigationForBind(source: GraphSource, epoch: number): void;
 }
 interface State {
   profile?: Readonly<GraphSourceCompositionProfile>;

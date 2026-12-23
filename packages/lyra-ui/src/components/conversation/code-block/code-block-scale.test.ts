@@ -9,6 +9,8 @@ import 'shiki/themes/github-light.mjs';
 import 'shiki/themes/github-dark.mjs';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
 import { loadShikiHighlighterCore, resolvedShikiLanguages } from './shiki-types.js';
+import { render } from 'lit';
+import { renderCodeBlockPlainCode } from './code-block-shared.js';
 import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 
@@ -292,7 +294,7 @@ it('groups large plain code blocks into 100-line content-visibility chunks while
   const source = lines.join('\n');
   const el = document.createElement('lr-code-block');
   el.maxHeight = '320px';
-  el.highlightLines = '10,540';
+  el.highlightLines = '1-210,540';
   el.code = source;
   document.body.append(el);
   try {
@@ -312,10 +314,42 @@ it('groups large plain code blocks into 100-line content-visibility chunks while
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('.line[data-line="10"]')?.hasAttribute('data-highlighted')).to.equal(false);
     expect(el.shadowRoot!.querySelector('.line[data-line="25"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    // Toggling wrap with unchanged highlights keeps line attributes intact without repatching.
+    el.wrap = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.line[data-line="25"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    el.activatableLines = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('button.line-gutter[data-line="1"]')?.getAttribute('tabindex')).to.equal('0');
+    // Direct chunked DOM emits no per-line Lit comment markers.
+    const walker = document.createTreeWalker(el.shadowRoot!.querySelector('[part="code"]')!, NodeFilter.SHOW_COMMENT);
+    expect(walker.nextNode() === null).to.equal(true);
     el.code = 'short\nblock';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('.line-chunk').length).to.equal(0);
   } finally {
     el.remove();
+  }
+
+  // Exercise both the direct-DOM chunk builder with highlighted/active lines and the document-less SSR fallback.
+  for (const ownerDocument of [undefined, null] as const) {
+    const host = document.createElement('div');
+    render(
+      renderCodeBlockPlainCode({
+        code: source,
+        lineNumbers: true,
+        activatableLines: true,
+        focusedLine: 1,
+        highlightedLines: new Set([10]),
+        activeLines: new Set([10]),
+        lineLabel: (line) => `Line ${line}`,
+        lineNumberText: (line) => String(line),
+        ownerDocument,
+      }),
+      host,
+    );
+    expect(host.querySelectorAll('.line-chunk').length).to.equal(6);
+    expect(host.querySelector('.line[data-line="10"]')?.hasAttribute('data-highlighted')).to.equal(true);
+    expect(host.querySelector('.line[data-line="10"]')?.hasAttribute('data-active')).to.equal(true);
   }
 });

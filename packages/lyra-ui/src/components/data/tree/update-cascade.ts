@@ -11,5 +11,7 @@
 export async function cascadeUpdateComplete(
   children: Iterable<{ updateComplete: Promise<unknown> }>,
 ): Promise<void> {
-  await Promise.all([...children].map((child) => child.updateComplete));
+  const list = Array.isArray(children) ? children : [...children];
+  if (list.length === 0) return;
+  await Promise.all(list.map((child) => child.updateComplete));
 }

@@ -76,7 +76,7 @@ async function expand(bytes: Uint8Array, entry: Entry, signal?: AbortSignal): Pr
     check(signal);
     size += chunk.length;
     if (size > entry.size || size > LIMITS.entry) reject('resource-limit');
-    for (const byte of chunk) crc = (crc >>> 8) ^ CRC32_TABLE[(crc ^ byte) & 255]!;
+    for (let i = 0; i < chunk.length; i++) crc = (crc >>> 8) ^ CRC32_TABLE[(crc ^ chunk[i]!) & 255]!;
     chunks.push(chunk);
   };
   if (entry.method === 0) receive(bytes.subarray(entry.start, entry.start + entry.packed));
@@ -116,39 +116,46 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   const svgStyleFragmentIds: string[] = [];
   const ids = new Set<string>();
   const relationships = isRelationshipsPart(name);
+  const contentTypesPart = name === '[Content_Types].xml';
+  const attrOf = (attributes: Record<string, { value: string }>, key: string): string => attributes[key]?.value ?? '';
   const parser = new SaxesParser({ xmlns: true });
   parser.on('error', () => reject());
   parser.on('doctype', () => reject());
   parser.on('opentag', node => {
     check(signal);
-    if (++depth > LIMITS.depth || ++info.nodes > LIMITS.nodes || Object.keys(node.attributes).length > 128) reject('resource-limit');
+    let attrCount = 0;
+    for (const key in node.attributes) {
+      void key;
+      if (++attrCount > 128) reject('resource-limit');
+    }
+    if (++depth > LIMITS.depth || ++info.nodes > LIMITS.nodes) reject('resource-limit');
     if (!root) {
       root = true;
-      if (name === '[Content_Types].xml' && (node.local !== 'Types' || node.uri !== TYPE_NS)) reject();
+      if (contentTypesPart && (node.local !== 'Types' || node.uri !== TYPE_NS)) reject();
       if (relationships && (node.local !== 'Relationships' || node.uri !== REL_NS)) reject();
       if (name === 'word/document.xml' && (node.local !== 'document' || node.uri !== WORD_NS)) reject();
       // A picture is an SVG document: an XHTML or foreign root would be parsed as active markup when opened on its own.
       if (svg && (node.local !== 'svg' || node.uri !== SVG_NS)) reject();
     }
-    const attr = (key: string): string => node.attributes[key]?.value ?? '';
-    if (name === '[Content_Types].xml' && depth === 2) {
+    if (contentTypesPart && depth === 2) {
       if (node.uri !== TYPE_NS) reject();
-      const type = bareType(attr('ContentType').toLowerCase());
+      const type = bareType(attrOf(node.attributes, 'ContentType').toLowerCase());
       if (!type) reject();
       if (node.local === 'Default') {
-        const ext = attr('Extension').toLowerCase();
+        const ext = attrOf(node.attributes, 'Extension').toLowerCase();
         if (!ext || info.defaults.has(ext)) reject();
         info.defaults.set(ext, type);
       } else if (node.local === 'Override') {
         // OPC part names compare case-insensitively, as the engine's own content-type lookup does.
-        const part = attr('PartName'), key = part.slice(1).toLowerCase();
+        const part = attrOf(node.attributes, 'PartName'), key = part.slice(1).toLowerCase();
         if (!part.startsWith('/') || !validDocxZipName(part.slice(1)) || info.overrides.has(key)) reject();
         info.overrides.set(key, type);
       } else reject();
     }
     if (relationships && depth > 1) {
       if (depth !== 2 || node.uri !== REL_NS || node.local !== 'Relationship') reject();
-      const id = attr('Id'), type = attr('Type'), target = attr('Target'), mode = attr('TargetMode');
+      const id = attrOf(node.attributes, 'Id'), type = attrOf(node.attributes, 'Type'),
+        target = attrOf(node.attributes, 'Target'), mode = attrOf(node.attributes, 'TargetMode');
       if (!id || ids.has(id) || !type || !target || (mode && mode !== 'External' && mode !== 'Internal')) reject();
       ids.add(id);
       const kind = type.slice(type.lastIndexOf('/') + 1);
@@ -170,16 +177,21 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     // XHTML inside a picture would be live HTML (refresh, srcset, forms) once the picture opens as a document.
     if (svg && node.uri === XHTML_NS) reject();
     // Inline legacy image references can bypass OPC relationships.
-    for (const attribute of Object.values(node.attributes)) {
-      if (['src', 'href'].includes(attribute.local) && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && attribute.value && !attribute.value.startsWith('#')) reject('external-resource');
-      // A picture opened on its own (for example in a new tab) is a document: event handlers would run.
-      if (svg && /^on/i.test(attribute.local)) reject();
-      if (svg && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_URL_ATTRIBUTES.has(attribute.local.toLowerCase())) reject('external-resource');
-      // Un-namespaced attributes are presentation attributes, parsed as CSS values, so escapes and
-      // comments get the style sheet treatment. Namespaced editor metadata (file paths) is not CSS.
-      if (svg && attribute.uri === '')
-        inspectSvgCss(attribute.value, attribute.local.toLowerCase() === 'style' ? SVG_CSS_EXTERNAL : SVG_ATTR_EXTERNAL);
-      else if (svg && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_ATTR_EXTERNAL.test(attribute.value)) reject('external-resource');
+    if (attrCount > 0) {
+      for (const key in node.attributes) {
+        const attribute = node.attributes[key]!;
+        if ((attribute.local === 'src' || attribute.local === 'href') && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && attribute.value && !attribute.value.startsWith('#')) reject('external-resource');
+        if (svg) {
+          // A picture opened on its own (for example in a new tab) is a document: event handlers would run.
+          if (/^on/i.test(attribute.local)) reject();
+          if (attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_URL_ATTRIBUTES.has(attribute.local.toLowerCase())) reject('external-resource');
+          // Un-namespaced attributes are presentation attributes, parsed as CSS values, so escapes and
+          // comments get the style sheet treatment. Namespaced editor metadata (file paths) is not CSS.
+          if (attribute.uri === '')
+            inspectSvgCss(attribute.value, attribute.local.toLowerCase() === 'style' ? SVG_CSS_EXTERNAL : SVG_ATTR_EXTERNAL);
+          else if (attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_ATTR_EXTERNAL.test(attribute.value)) reject('external-resource');
+        }
+      }
     }
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
     if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);

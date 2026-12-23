@@ -89,38 +89,85 @@ export function normalizeChartRecordLimit(value: unknown, ceiling: number = MAX_
   return Math.max(2, Math.min(ceiling, finiteCount(typeof value === 'number' ? value : Number.NaN, MAX_RENDERED_CHART_RECORDS)));
 }
 
+/** Maximum rows rendered inside a hidden (`sr-only`) accessible table/list on sampled dense charts. */
+export const SR_ONLY_SAMPLED_ROW_CAP = 64;
+
+/** Evenly subsamples an ordered row-index list down to `cap` while always preserving first and last entries. */
+export function subsampleRowIndexes(rowIndexes: readonly number[], cap: number = SR_ONLY_SAMPLED_ROW_CAP): readonly number[] {
+  const count = rowIndexes.length;
+  if (count <= cap || cap < 2) return rowIndexes;
+  const lastIndex = count - 1;
+  const lastPick = cap - 1;
+  const out = new Array<number>(cap);
+  for (let i = 0; i < cap; i += 1) {
+    out[i] = i === lastPick
+      ? rowIndexes[lastIndex]!
+      : rowIndexes[Math.min(lastIndex, Math.round((i / lastPick) * lastIndex))]!;
+  }
+  return out;
+}
+
 function extremaIndexes(rows: number, budget: number, series: readonly number[], valueAt: NonNullable<ChartSampleOptions['valueAt']>): number[] {
   if (budget - 2 < 2 * series.length) return evenlySpacedIndexes(rows, budget);
-  const hasGaps = series.some(dataset => {
-    for (let row = 1; row < rows - 1; row++) {
-      const value = valueAt(row, dataset);
-      if (typeof value !== 'number' || !Number.isFinite(value)) return true;
-    }
-    return false;
-  });
-  const bucketCount = Math.floor((budget - 2) / ((hasGaps ? 3 : 2) * series.length));
-  if (bucketCount < 1) return evenlySpacedIndexes(rows, budget);
-  const indexes = new Set([0, rows - 1]);
-  for (let bucket = 0; bucket < bucketCount; bucket++) {
-    const start = 1 + Math.floor(bucket * (rows - 2) / bucketCount);
-    const end = 1 + Math.floor((bucket + 1) * (rows - 2) / bucketCount);
-    for (const dataset of series) {
-      let gap: number | undefined;
-      let min = Infinity;
-      let max = -Infinity;
+  const denseBuckets = Math.floor((budget - 2) / (2 * series.length));
+  if (denseBuckets < 1) return evenlySpacedIndexes(rows, budget);
+
+  // Optimistic single pass assuming no gaps; aborts at the first gap and falls back to 3-slot buckets.
+  const indexes = new Set<number>([0, rows - 1]);
+  let foundGap = false;
+  for (let bucket = 0; bucket < denseBuckets && !foundGap; bucket += 1) {
+    const start = 1 + Math.floor((bucket * (rows - 2)) / denseBuckets);
+    const end = 1 + Math.floor(((bucket + 1) * (rows - 2)) / denseBuckets);
+    for (let s = 0; s < series.length; s += 1) {
+      const dataset = series[s]!;
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
       let minIndex = start;
       let maxIndex = start;
-      for (let row = start; row < end; row++) {
+      for (let row = start; row < end; row += 1) {
         const value = valueAt(row, dataset);
-        if (typeof value !== 'number' || !Number.isFinite(value)) { gap ??= row; continue; }
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          foundGap = true;
+          break;
+        }
         if (value < min) { min = value; minIndex = row; }
         if (value >= max) { max = value; maxIndex = row; }
       }
-      if (gap !== undefined) indexes.add(gap);
+      if (foundGap) break;
       indexes.add(minIndex);
       indexes.add(maxIndex);
     }
   }
+
+  if (foundGap) {
+    const gappedBuckets = Math.floor((budget - 2) / (3 * series.length));
+    if (gappedBuckets < 1) return evenlySpacedIndexes(rows, budget);
+    indexes.clear();
+    indexes.add(0);
+    indexes.add(rows - 1);
+    for (let bucket = 0; bucket < gappedBuckets; bucket += 1) {
+      const start = 1 + Math.floor((bucket * (rows - 2)) / gappedBuckets);
+      const end = 1 + Math.floor(((bucket + 1) * (rows - 2)) / gappedBuckets);
+      for (let s = 0; s < series.length; s += 1) {
+        const dataset = series[s]!;
+        let gap: number | undefined;
+        let min = Number.POSITIVE_INFINITY;
+        let max = Number.NEGATIVE_INFINITY;
+        let minIndex = start;
+        let maxIndex = start;
+        for (let row = start; row < end; row += 1) {
+          const value = valueAt(row, dataset);
+          if (typeof value !== 'number' || !Number.isFinite(value)) { gap ??= row; continue; }
+          if (value < min) { min = value; minIndex = row; }
+          if (value >= max) { max = value; maxIndex = row; }
+        }
+        if (gap !== undefined) indexes.add(gap);
+        indexes.add(minIndex);
+        indexes.add(maxIndex);
+      }
+    }
+  }
+
   // Shared extrema can occupy the same row in several series. Fill spare positions uniformly
   // without discarding any extremum or gap selected above.
   for (const index of evenlySpacedIndexes(rows, budget)) {

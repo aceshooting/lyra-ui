@@ -15,6 +15,7 @@ import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { forcedColorEncoding, forcedColorsActive, type ForcedColorEncodingName } from './chart-forced-colors.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { MAX_LITE_CHART_RECORDS, sampleChartTableIndexes, normalizeChartRecordLimit } from './chart-table-sampling.js';
+import { isNumericTypedArray } from './chart-series-bounds.js';
 import {
   logDomainFraction,
   decadeBelow,
@@ -23,6 +24,9 @@ import {
   niceDomain,
 } from './lite-chart-scale.js';
 import type { LiteChartHost, LyraLiteChartAxisScale, LyraLiteChartLastWindow, LyraLiteChartPoint, LyraLiteChartSeriesColors, LyraLiteChartSeries, LyraLiteChartType, LyraLiteChartScale } from './lite-chart-host.js';
+import type { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
+
+const EMPTY_MISSING_SET: ReadonlySet<number> = new Set<number>();
 
 export type ZoomSpan = { start: number; end: number };
 
@@ -70,6 +74,7 @@ export class LiteChartModel {
       direction(): 'ltr' | 'rtl';
       localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
       width(): number;
+      stream?(): LiteChartStreamBuffer | undefined;
     },
   ) {}
   dirty = true;
@@ -107,8 +112,28 @@ export class LiteChartModel {
   get labels(): readonly string[] {
     return this.preparedActive ? this.prepared?.labels ?? [] : this.host.labels;
   }
+  /** Active ring buffer when streaming without prepared data; avoids materializing snapshots. */
+  activeStream(): LiteChartStreamBuffer | undefined {
+    return this.preparedActive ? undefined : this.view.stream?.();
+  }
+
+  /** Lightweight series metadata without forcing ring-buffer payload materialization. */
+  seriesMeta(datasetIndex: number): LyraLiteChartSeries | undefined {
+    const stream = this.activeStream();
+    return stream ? stream.seriesMetaList()[datasetIndex] : this.datasets[datasetIndex];
+  }
+
+  /** Reads one series value at logical category `index`, bypassing ring-buffer materialization. */
+  seriesValueAt(datasetIndex: number, index: number): number | null | undefined {
+    const stream = this.activeStream();
+    if (stream) return stream.valueAt(datasetIndex, index);
+    return this.datasets[datasetIndex]?.data[index];
+  }
+
   /** Safely coerces one raw label entry to text at read time while preserving raw snapshot entries. */
   labelText(index: number): string {
+    const stream = this.activeStream();
+    if (stream) return stream.labelAt(index);
     const raw: unknown = this.labels[index];
     return typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
   }
@@ -222,7 +247,8 @@ export class LiteChartModel {
   };
 
   seriesVisibility() {
-    const datasets = this.datasets;
+    const stream = this.activeStream();
+    const datasets = stream ? stream.seriesMetaList() : this.datasets;
     const cached = this.#visibilityCache;
     if (cached && cached.source === this.host.hiddenDatasets && cached.datasets === datasets) return cached;
     const hidden = new Set(normalizeHiddenDatasets(this.host.hiddenDatasets, datasets.length));
@@ -360,6 +386,8 @@ export class LiteChartModel {
 
   /** The complete category domain, including values supplied without a matching label. */
   recordCount(): number {
+    const stream = this.activeStream();
+    if (stream) return stream.count;
     let count = this.type === 'scatter' ? 0 : this.labels.length;
     for (let i = 0; i < this.datasets.length; i++) {
       count = Math.max(count, this.seriesLength(i));
@@ -394,6 +422,9 @@ export class LiteChartModel {
     const memo = table ? this.tableSampleMemo : this.recordSampleMemo;
     const limit = normalizeChartRecordLimit(this.host.maxRecords, MAX_LITE_CHART_RECORDS);
     const visibility = this.seriesVisibility();
+    const stream = this.activeStream();
+    const streamGen = stream?.generation ?? 0;
+    const labelsKey = stream ?? this.labels;
     const polar = this.polar;
     const scatter = this.type === 'scatter';
     const missingCategories = polar || scatter ? undefined : this.host.missingCategories;
@@ -401,7 +432,7 @@ export class LiteChartModel {
     const zoom = this.zoomWindow();
     const windowStart = zoom?.start ?? 0;
     const windowEnd = zoom?.end ?? -1;
-    if (memo?.labels === this.labels && memo.missingCategories === missingCategories && memo.polar === polar && memo.scatter === scatter && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
+    if (memo?.labels === labelsKey && memo.streamGen === streamGen && memo.missingCategories === missingCategories && memo.polar === polar && memo.scatter === scatter && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
       memo.windowStart === windowStart && memo.windowEnd === windowEnd) return memo.value;
     const rowCount = zoom ? zoom.end - zoom.start + 1 : this.recordCount();
     const seriesCount = visibility.indexes.length;
@@ -409,28 +440,44 @@ export class LiteChartModel {
       ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: visibility.indexes }
       : sampleChartTableIndexes(rowCount, seriesCount, {
           maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width,
-          valueAt: (row, series) => {
-            const target = visibility.visible[series];
-            if (!target) return undefined;
-            if (this.type === 'scatter' && Array.isArray(target.points)) return target.points[row + windowStart]?.y;
-            return target.data[row + windowStart];
-          },
+          valueAt: stream
+            ? (row, series) => stream.valueAt(visibility.indexes[series]!, row + windowStart)
+            : (row, series) => {
+                const target = visibility.visible[series];
+                if (!target) return undefined;
+                if (this.type === 'scatter' && Array.isArray(target.points)) return target.points[row + windowStart]?.y;
+                return target.data[row + windowStart];
+              },
         });
     const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
-    const rowIndexes = polar && seriesCount === 1 && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
+    const rowIndexes = polar && seriesCount === 1 && !stream && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
       ? polarSampleRows(sample.rowIndexes, this.sliceBoundaries(this.datasets[0]!)) : sample.rowIndexes;
     const seriesIndexes = this.preparedActive || !visibility.hidden.size ? sample.seriesIndexes
       : sample.seriesIndexes.map(index => visibility.indexes[index]!);
+    const totalSeriesCount = stream ? stream.seriesCount : this.datasets.length;
     // Keep the full-series legend reachable even when the visual sample contains no marks.
     const legendIndexes = !visibility.hidden.size ? seriesIndexes : this.preparedActive
-      ? this.datasets.map((_, index) => index)
-      : sampleChartTableIndexes(rowCount, this.datasets.length, { maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width }).seriesIndexes;
-    const missing = this.preparedCache?.missing ?? resolveMissingCategories(
-      missingCategories ?? [], this.labels, sample.rowIndexes,
-      index => !this.datasets.some(series => Number.isFinite(series.data[index])),
+      ? Array.from({ length: totalSeriesCount }, (_, index) => index)
+      : sampleChartTableIndexes(rowCount, totalSeriesCount, { maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width }).seriesIndexes;
+    const missing = this.preparedCache?.missing ?? (
+      !missingCategories?.length
+        ? EMPTY_MISSING_SET
+        : resolveMissingCategories(
+            missingCategories,
+            this.labels,
+            sample.rowIndexes,
+            stream
+              ? (index) => {
+                  for (let s = 0; s < stream.seriesCount; s += 1) {
+                    if (stream.valueAt(s, index) !== null) return false;
+                  }
+                  return true;
+                }
+              : (index) => !this.datasets.some(series => Number.isFinite(series.data[index])),
+          )
     );
     const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
-    const next = { labels: this.labels, visibility, limit, width, missingCategories, polar, scatter, windowStart, windowEnd, value };
+    const next = { labels: labelsKey, streamGen, visibility, limit, width, missingCategories, polar, scatter, windowStart, windowEnd, value };
     if (table) this.tableSampleMemo = next;
     else this.recordSampleMemo = next;
     return value;
@@ -441,7 +488,8 @@ export class LiteChartModel {
   recordSampleMemo?: {
     limit: number;
     width: number | undefined;
-    labels: readonly string[];
+    labels: readonly string[] | LiteChartStreamBuffer;
+    streamGen: number;
     visibility: ReturnType<LiteChartModel['seriesVisibility']>;
     polar: boolean;
     scatter: boolean;
@@ -563,14 +611,14 @@ export class LiteChartModel {
 
   /** Whether a series opts out of the built-in legend via `legend: false`. */
   seriesLegendOmitted(datasetIndex: number): boolean {
-    if (this.datasets[datasetIndex]?.legend === false) return true;
+    if (this.seriesMeta(datasetIndex)?.legend === false) return true;
     const id = this.prepared?.kind === 'series' ? this.prepared.series[datasetIndex]?.id : undefined;
     return id !== undefined && this.host.timeComparison?.series?.[id]?.legend === false;
   }
 
   /** Optional non-empty `legendGroup` collapsing matching series into one legend entry. */
   seriesLegendGroup(datasetIndex: number): string | undefined {
-    const raw = this.datasets[datasetIndex]?.legendGroup ??
+    const raw = this.seriesMeta(datasetIndex)?.legendGroup ??
       (this.prepared?.kind === 'series'
         ? this.host.timeComparison?.series?.[this.prepared.series[datasetIndex]?.id ?? '']?.legendGroup
         : undefined);
@@ -634,24 +682,38 @@ export class LiteChartModel {
   logDomainFloor(lo: number, hi: number): number {
     if (lo > 0) return lo;
     // Every plotted coordinate asks for the floor; scan the immutable snapshot once per data set.
-    const datasets = this.seriesVisibility().visible;
+    const visibility = this.seriesVisibility();
+    const datasets = visibility.visible;
+    const stream = this.activeStream();
+    const streamGen = stream?.generation ?? 0;
     const annotations = this.resolvedAnnotations();
     const zoom = this.prepared?.kind === 'series' ? null : this.zoomWindow();
     const start = zoom?.start ?? 0;
     const end = zoom?.end ?? -1;
     if (
       this.#smallestPositive?.datasets !== datasets ||
+      this.#smallestPositive.streamGen !== streamGen ||
       this.#smallestPositive.annotations !== annotations ||
       this.#smallestPositive.start !== start ||
       this.#smallestPositive.end !== end
     ) {
       let smallest = Number.POSITIVE_INFINITY;
-      for (const series of datasets) {
-        const last = zoom ? Math.min(zoom.end, series.data.length - 1) : series.data.length - 1;
-        for (let i = start; i <= last; i++) {
-          const value = series.data[i];
-          if (value == null || !Number.isFinite(value) || value <= 0) continue;
-          if (value < smallest) smallest = value;
+      if (stream) {
+        const last = zoom ? Math.min(zoom.end, stream.count - 1) : stream.count - 1;
+        for (const di of visibility.indexes) {
+          for (let i = start; i <= last; i += 1) {
+            const value = stream.valueAt(di, i);
+            if (value !== null && value > 0 && value < smallest) smallest = value;
+          }
+        }
+      } else {
+        for (const series of datasets) {
+          const last = zoom ? Math.min(zoom.end, series.data.length - 1) : series.data.length - 1;
+          for (let i = start; i <= last; i++) {
+            const value = series.data[i];
+            if (value == null || !Number.isFinite(value) || value <= 0) continue;
+            if (value < smallest) smallest = value;
+          }
         }
       }
       for (const annotation of annotations) {
@@ -660,7 +722,7 @@ export class LiteChartModel {
           if (value !== undefined && value > 0) smallest = Math.min(smallest, value);
         }
       }
-      this.#smallestPositive = { datasets, annotations, start, end, value: smallest };
+      this.#smallestPositive = { datasets, streamGen, annotations, start, end, value: smallest };
     }
     const smallest = this.#smallestPositive.value;
     if (Number.isFinite(smallest)) return decadeBelow(smallest);
@@ -669,6 +731,7 @@ export class LiteChartModel {
 
   #smallestPositive?: {
     datasets: readonly LyraLiteChartSeries[];
+    streamGen: number;
     annotations: readonly LyraChartAnnotation[];
     start: number;
     end: number;
@@ -677,6 +740,7 @@ export class LiteChartModel {
 
   private domainMemo?: {
     visible: readonly LyraLiteChartSeries[];
+    streamGen: number;
     prepared: PreparedChartModel | undefined;
     type: LyraLiteChartType;
     stacked: boolean;
@@ -690,6 +754,8 @@ export class LiteChartModel {
 
   domain() {
     const visibility = this.seriesVisibility();
+    const stream = this.activeStream();
+    const streamGen = stream?.generation ?? 0;
     const prepared = this.prepared;
     const type = this.type;
     const stacked = this.host.stacked;
@@ -703,6 +769,7 @@ export class LiteChartModel {
     if (
       memo &&
       memo.visible === visibility.visible &&
+      memo.streamGen === streamGen &&
       memo.prepared === prepared &&
       memo.type === type &&
       memo.stacked === stacked &&
@@ -727,23 +794,58 @@ export class LiteChartModel {
       for (let i = zoomStart; i < count; i++) {
         let pos = 0;
         let neg = 0;
-        for (const s of visibility.visible) {
-          const v = s.data[i];
-          if (v == null || !Number.isFinite(v)) continue;
-          if (v >= 0) pos = finiteAdd(pos, v);
-          else neg = finiteAdd(neg, v);
+        if (stream) {
+          for (const di of visibility.indexes) {
+            const v = stream.valueAt(di, i);
+            if (v === null) continue;
+            if (v >= 0) pos = finiteAdd(pos, v);
+            else neg = finiteAdd(neg, v);
+          }
+        } else {
+          for (const s of visibility.visible) {
+            const v = s.data[i];
+            if (v == null || !Number.isFinite(v)) continue;
+            if (v >= 0) pos = finiteAdd(pos, v);
+            else neg = finiteAdd(neg, v);
+          }
         }
-        lo = Math.min(lo, neg);
-        hi = Math.max(hi, pos);
+        if (neg < lo) lo = neg;
+        if (pos > hi) hi = pos;
+      }
+    } else if (stream && !zoom) {
+      const bounds = stream.domainMinMax(visibility.indexes);
+      if (bounds.hasFinite) {
+        lo = bounds.lo;
+        hi = bounds.hi;
+      }
+    } else if (stream) {
+      const end = Math.min(zoomEnd, stream.count - 1);
+      for (const di of visibility.indexes) {
+        for (let i = zoomStart; i <= end; i += 1) {
+          const v = stream.valueAt(di, i);
+          if (v === null) continue;
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
       }
     } else {
       for (const s of visibility.visible) {
-        const end = Math.min(zoomEnd, s.data.length - 1);
-        for (let i = zoomStart; i <= end; i++) {
-          const v = s.data[i];
-          if (v == null || !Number.isFinite(v)) continue;
-          lo = Math.min(lo, v);
-          hi = Math.max(hi, v);
+        const data = s.data;
+        const end = Math.min(zoomEnd, data.length - 1);
+        if (isNumericTypedArray(data)) {
+          for (let i = zoomStart; i <= end; i += 1) {
+            const v = data[i]!;
+            if (!Number.isFinite(v)) continue;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+          }
+        } else {
+          for (let i = zoomStart; i <= end; i += 1) {
+            const v = data[i];
+            if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+          }
         }
       }
     }
@@ -755,8 +857,8 @@ export class LiteChartModel {
       if (annotation.axis === 'x') continue;
       for (const value of [annotation.value ?? annotation.from, annotation.value ?? annotation.to]) {
         if (value === undefined || (scale === 'logarithmic' && value <= 0)) continue;
-        lo = Math.min(lo, value);
-        hi = Math.max(hi, value);
+        if (value < lo) lo = value;
+        if (value > hi) hi = value;
       }
     }
     const domain = niceDomain(lo, hi, !withoutZeroBaseline, TICK_COUNT);
@@ -767,6 +869,7 @@ export class LiteChartModel {
     }
     this.domainMemo = {
       visible: visibility.visible,
+      streamGen,
       prepared,
       type,
       stacked,

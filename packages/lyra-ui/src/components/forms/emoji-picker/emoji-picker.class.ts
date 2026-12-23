@@ -1,14 +1,12 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { styleMap } from '../../../internal/style-map.js';
+import { html, isServer, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -36,16 +34,25 @@ import { revealRange, revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './emoji-picker.styles.js';
 import {
-  EMOJI_PICKER_MAX_EMOJIS as MAX_EMOJIS,
-  EMOJI_PICKER_MAX_GROUPS as MAX_EMOJI_GROUPS,
-  EMOJI_PICKER_MAX_SHORTCODES as MAX_SHORTCODES_PER_EMOJI,
+  groupSnapshotLimits,
   loadEmojiDataOutcomeCached,
+  snapshotEmojiGroups,
   type EmojiDataLoadFailure,
 } from './emoji-data-loader.js';
 import type { OptionalPeerFailure } from '../../../internal/optional-peer-failure.js';
 // Data types live in ./emoji-types.js (extracted to break a type-only import cycle with
 // emoji-data-loader.ts); re-exported so `export *` from lr-emoji-picker.js keeps the public paths.
 import type { EmojiPickerItem, EmojiPickerGroup } from './emoji-types.js';
+import {
+  buildVirtualRows,
+  EmojiVirtualRowPool,
+  findVirtualRowIndex,
+  scheduleEmojiVirtualBatch,
+  sharedUnfilteredItems,
+  sharedUnfilteredVirtualRows,
+  type EmojiVirtualBatchEntry,
+  type VirtualEmojiRow,
+} from './emoji-virtual-pool.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_emojiPickerEmpty, LYRA_DEFAULT_emojiPickerGridLabel, LYRA_DEFAULT_emojiPickerGroupActivities, LYRA_DEFAULT_emojiPickerGroupAnimalsNature, LYRA_DEFAULT_emojiPickerGroupComponent, LYRA_DEFAULT_emojiPickerGroupFlags, LYRA_DEFAULT_emojiPickerGroupFoodDrink, LYRA_DEFAULT_emojiPickerGroupObjects, LYRA_DEFAULT_emojiPickerGroupPeopleBody, LYRA_DEFAULT_emojiPickerGroupSmileysEmotion, LYRA_DEFAULT_emojiPickerGroupSymbols, LYRA_DEFAULT_emojiPickerGroupTravelPlaces, LYRA_DEFAULT_emojiPickerGroupUnknown, LYRA_DEFAULT_emojiPickerInputLimit, LYRA_DEFAULT_emojiPickerLoadError, LYRA_DEFAULT_emojiPickerPeerMissing, LYRA_DEFAULT_emojiPickerSearchLabel, LYRA_DEFAULT_emojiPickerSearchPlaceholder } from '../../../internal/default-strings/forms.generated.js';
@@ -61,7 +68,7 @@ const VIRTUALIZE_AT = 200;
 const ITEM_SIZE_FALLBACK = 40;
 const GAP_FALLBACK = 2;
 const VIRTUAL_ROW_HEIGHT_FALLBACK = 56;
-const MAX_VIRTUAL_COLUMNS = 20;
+const MAX_VIRTUAL_COLUMNS = 9;
 
 // The numeric keys are an implementation detail of the optional emojibase-backed loader, not
 // consumer-authored group metadata. Provenance is tracked separately so a consumer group that
@@ -79,24 +86,6 @@ const BUILT_IN_GROUP_LABEL_KEYS: Readonly<Record<string, string>> = Object.freez
   9: 'emojiPickerGroupFlags',
 }));
 
-interface VirtualEmojiRow {
-  heading: EmojiPickerGroup;
-  group?: EmojiPickerGroup;
-  items: ReadonlyArray<{ item: EmojiPickerItem; index: number }>;
-}
-
-/** The windowed row holding option `index` (rows ascend and are never empty), or `-1`. */
-function findVirtualRowIndex(rows: readonly VirtualEmojiRow[], index: number): number {
-  let low = 0;
-  let high = rows.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (rows[middle]!.items.at(-1)!.index < index) low = middle + 1;
-    else high = middle;
-  }
-  return low < rows.length && rows[low]!.items[0]!.index <= index ? low : -1;
-}
-
 interface EmojiProjection {
   source: readonly EmojiPickerGroup[];
   query: string;
@@ -105,102 +94,20 @@ interface EmojiProjection {
   items: readonly EmojiPickerItem[];
 }
 
-/** One read of a caller array's `length`, as a non-negative safe integer; `undefined` when a
- *  hostile proxy throws or reports something that is not a length. */
-function readLength(source: readonly unknown[]): number | undefined {
-  try {
-    const length: unknown = source.length;
-    return typeof length === 'number' && Number.isSafeInteger(length) && length >= 0 ? length : undefined;
-  } catch {
-    return undefined;
-  }
-}
+const VIRTUAL_ROW_SYNC_SKIP_PROPS: ReadonlySet<PropertyKey> = new Set([
+  'frame',
+  'required',
+  'label',
+  'hint',
+  'errorText',
+  'labelPlacement',
+  'searchPlaceholder',
+  'accessibleLabel',
+  'name',
+  'defaultValue',
+]);
 
-const groupSnapshotLimits = new WeakMap<object, boolean>();
 const loadedGroupSnapshots = new WeakMap<object, readonly EmojiPickerGroup[]>();
-
-function snapshotEmojiGroups(
-  source: unknown,
-  itemSnapshots: WeakMap<object, EmojiPickerItem>,
-  replacements: Map<EmojiPickerItem, EmojiPickerItem>,
-): readonly EmojiPickerGroup[] {
-  if (!isRuntimeArray(source)) return Object.freeze([]);
-  const groups: EmojiPickerGroup[] = [];
-  const sourceLength = readLength(source);
-  if (sourceLength === undefined) {
-    groupSnapshotLimits.set(groups, false);
-    return Object.freeze(groups);
-  }
-  let remaining = MAX_EMOJIS;
-  let limited = sourceLength > MAX_EMOJI_GROUPS;
-  const groupBound = Math.min(sourceLength, MAX_EMOJI_GROUPS);
-  let groupIndex = 0;
-  for (; groupIndex < groupBound && remaining > 0; groupIndex += 1) {
-    try {
-      const rawGroup = source[groupIndex];
-      if (rawGroup === null || typeof rawGroup !== 'object') continue;
-      const group = rawGroup as Record<string, unknown>;
-      const key = group['key'];
-      const label = group['label'];
-      const rawEmojis = group['emojis'];
-      if (typeof key !== 'string' || typeof label !== 'string' || !Array.isArray(rawEmojis)) continue;
-      const emojiCount = readLength(rawEmojis);
-      if (emojiCount === undefined) continue;
-      if (emojiCount > remaining) limited = true;
-      const emojis: EmojiPickerItem[] = [];
-      const length = Math.min(emojiCount, remaining);
-      for (let itemIndex = 0; itemIndex < length; itemIndex += 1) {
-        try {
-          const rawItem = rawEmojis[itemIndex];
-          if (rawItem === null || typeof rawItem !== 'object') continue;
-          const item = rawItem as Record<string, unknown>;
-          const emoji = item['emoji'];
-          const name = item['name'];
-          const rawShortcodes = item['shortcodes'];
-          if (
-            typeof emoji !== 'string' || typeof name !== 'string' ||
-            (rawShortcodes !== undefined && !Array.isArray(rawShortcodes))
-          ) continue;
-          let shortcodes: readonly string[] | undefined;
-          if (rawShortcodes !== undefined) {
-            const shortcodeCount = readLength(rawShortcodes);
-            if (shortcodeCount === undefined) continue;
-            if (shortcodeCount > MAX_SHORTCODES_PER_EMOJI) limited = true;
-            // Indexed reads into a plain array: `slice()`/`filter()` would run a subclass's species constructor.
-            const copied: string[] = [];
-            const shortcodeBound = Math.min(shortcodeCount, MAX_SHORTCODES_PER_EMOJI);
-            for (let shortcodeIndex = 0; shortcodeIndex < shortcodeBound; shortcodeIndex += 1) {
-              const entry: unknown = rawShortcodes[shortcodeIndex];
-              if (typeof entry === 'string') copied.push(entry);
-            }
-            shortcodes = Object.freeze(copied);
-          }
-          const cached = itemSnapshots.get(rawItem);
-          // Reuse identity only while the explicitly reassigned source still has the same content.
-          const unchanged = cached?.emoji === emoji && cached.name === name &&
-            (shortcodes === undefined ? cached.shortcodes === undefined :
-              cached.shortcodes !== undefined && cached.shortcodes.length === shortcodes.length &&
-              shortcodes.every((shortcode, index) => shortcode === cached.shortcodes?.[index]));
-          const snapshot = unchanged ? cached :
-            Object.freeze({ emoji, name, ...(shortcodes === undefined ? {} : { shortcodes }) });
-          if (cached && cached !== snapshot) replacements.set(cached, snapshot);
-          itemSnapshots.set(rawItem, snapshot);
-          emojis.push(snapshot);
-        } catch {
-          // A hostile getter invalidates only its own emoji; later valid items remain reachable.
-        }
-      }
-      remaining -= emojis.length;
-      groups.push(Object.freeze({ key, label, emojis: Object.freeze(emojis) }));
-    } catch {
-      // A hostile getter invalidates only its own group; later valid groups remain reachable.
-    }
-  }
-  // The cursor, not the admitted count: a skipped malformed group is not unexamined input.
-  if (remaining === 0 && groupIndex < groupBound) limited = true;
-  groupSnapshotLimits.set(groups, limited);
-  return Object.freeze(groups);
-}
 
 /** Pixel geometry of the windowed layout, resolved from the three geometry custom properties. */
 interface EmojiPickerGeometry {
@@ -704,12 +611,20 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private focusedGridItem?: EmojiPickerItem;
   private pendingGridFocus?: { item?: EmojiPickerItem; index: number };
 
-  /** The large-data path keeps only visible rows in the DOM. */
+  /** The large-data path keeps only visible rows in the DOM via a recycled row pool. */
   private virtualScrollTop = 0;
+  private cachedGridWidth?: number;
+  private cachedGridHeight?: number;
+  private wasVirtualized = false;
+  /** @renderController EmojiVirtualRowPool */
+  private readonly virtualPool = new EmojiVirtualRowPool(this);
+  private cancelVirtualBatch?: () => void;
+  private pendingVirtualSampleScroll = false;
+  private pendingVirtualPostSync = false;
   private readonly scrollFrame = new OwnedFrame(this);
   private readonly geometryFrame = new OwnedFrame(this);
   private observedGrid?: HTMLElement;
-  private readonly gridResizeObserver = new OwnedResizeObserver(this, () => this.requestUpdate());
+  private readonly gridResizeObserver = new OwnedResizeObserver(this, (entries) => this.onGridResize(entries));
   private geometryProbe?: { root: HTMLElement; item: HTMLElement; gap: HTMLElement; row: HTMLElement };
   private geometryCache?: EmojiPickerGeometry;
   private liveGeometryReady = false;
@@ -785,7 +700,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
           })
           .filter((group) => group.emojis.length > 0)
       : this._groups;
-    const next = { source: this._groups, query, locale, groups, items: groups.flatMap((group) => group.emojis) };
+    const items = query ? groups.flatMap((group) => group.emojis) : sharedUnfilteredItems(this._groups);
+    const next = { source: this._groups, query, locale, groups, items };
     this.projectionCache = next;
     return next;
   }
@@ -855,14 +771,21 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   /** Adopts render()'s permanent declarative probe after the update and arms its invalidation
    * observer. On hydration, a non-default CSS override corrects on the next animation frame so the
-   * server-owned tree has already completed its identity-preserving first reuse pass. */
+   * server-owned tree has already completed its identity-preserving first reuse pass. Non-virtualized
+   * pickers skip reading computed styles until they actually enter the windowed path. */
   private bindRenderedGeometryProbe(): void {
     const root = this.renderRoot?.querySelector<HTMLElement>('[data-probe="root"]');
     const item = root?.querySelector<HTMLElement>('[data-probe="item"]');
     const gap = root?.querySelector<HTMLElement>('[data-probe="gap"]');
     const row = root?.querySelector<HTMLElement>('[data-probe="row"]');
     if (!root || !item || !gap || !row) return;
-    if (this.geometryProbe?.root === root) {
+    if (!this.isVirtualized) {
+      this.geometryProbe = { root, item, gap, row };
+      this.liveGeometryReady = true;
+      this.resetGeometryObserver();
+      return;
+    }
+    if (this.geometryProbe?.root === root && this.liveGeometryReady) {
       this.observeGeometryProbe();
       return;
     }
@@ -881,7 +804,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       prior.gap !== next.gap ||
       prior.rowHeight !== next.rowHeight
     ) {
-      this.geometryFrame.schedule(() => this.requestUpdate());
+      this.geometryFrame.schedule(() => {
+        if (this.isVirtualized) this.syncVirtualRows();
+      });
     }
   }
 
@@ -912,8 +837,22 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (next.itemSize === previous.itemSize && next.gap === previous.gap && next.rowHeight === previous.rowHeight) {
       return;
     }
-    this.requestUpdate();
+    if (this.isVirtualized) this.syncVirtualRows();
   };
+
+  private onGridResize(entries: readonly ResizeObserverEntry[]): void {
+    const grid = this.observedGrid;
+    if (!grid) return;
+    const rect = entries[0]?.contentRect;
+    const nextWidth = rect ? Math.round(rect.width) : grid.clientWidth;
+    const nextHeight = rect ? Math.round(rect.height) : grid.clientHeight;
+    const widthChanged = nextWidth > 0 && nextWidth !== this.cachedGridWidth;
+    const heightChanged = nextHeight > 0 && nextHeight !== this.cachedGridHeight;
+    if (!widthChanged && !heightChanged) return;
+    if (nextWidth > 0) this.cachedGridWidth = nextWidth;
+    if (nextHeight > 0) this.cachedGridHeight = nextHeight;
+    if (this.isVirtualized) this.syncVirtualRows();
+  }
 
   /**
    * Localizes only groups whose object identity came from the built-in loader. A built-in group
@@ -942,17 +881,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (this.rowCache?.projection === projection && this.rowCache.columns === columns) {
       return this.rowCache.rows;
     }
-    let index = 0;
-    const rows: VirtualEmojiRow[] = [];
-    for (const group of projection.groups) {
-      for (let offset = 0; offset < group.emojis.length; offset += columns) {
-        rows.push({
-          heading: group,
-          group: offset === 0 ? group : undefined,
-          items: group.emojis.slice(offset, offset + columns).map((item) => ({ item, index: index++ })),
-        });
-      }
-    }
+    const rows = projection.query
+      ? buildVirtualRows(projection.groups, columns)
+      : sharedUnfilteredVirtualRows(projection.source, columns);
     this.rowCache = { projection, columns, rows };
     return rows;
   }
@@ -977,14 +908,19 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     }
   }
 
-  /** Options per windowed row, from the grid's live width and the resolved item geometry. */
+  /** Options per windowed row, from the grid's cached live width and the resolved item geometry. */
   private columnsPerRow(): number {
-    const grid = this.liveGeometryReady
-      ? this.renderRoot?.querySelector<HTMLElement>('[part="grid"]')
-      : undefined;
-    const width = grid?.clientWidth ?? 0;
+    let width = this.cachedGridWidth;
+    if (width === undefined && this.liveGeometryReady) {
+      const grid = this.renderRoot?.querySelector<HTMLElement>('[part="grid"]');
+      if (grid) {
+        width = grid.clientWidth;
+        if (width > 0) this.cachedGridWidth = width;
+        if (grid.clientHeight > 0) this.cachedGridHeight = grid.clientHeight;
+      }
+    }
     const { itemSize, gap } = this.geometry();
-    return Math.min(MAX_VIRTUAL_COLUMNS, Math.max(1, Math.floor((Math.max(width, itemSize) + gap) / (itemSize + gap))));
+    return Math.min(MAX_VIRTUAL_COLUMNS, Math.max(1, Math.floor((Math.max(width ?? 0, itemSize) + gap) / (itemSize + gap))));
   }
 
   /** The option one visual row before (`-1`) or after (`1`) the active one, keeping its column
@@ -998,7 +934,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       const row = rows[at];
       const next = rows[at + step];
       if (!row || !next) return undefined;
-      return next.items[Math.min(this.activeIndex - row.items[0]!.index, next.items.length - 1)]!.index;
+      return next.startIndex + Math.min(this.activeIndex - row.startIndex, next.items.length - 1);
     }
     const lines: number[][] = [];
     let top: number | undefined;
@@ -1051,20 +987,28 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const grid = this.renderRoot.querySelector<HTMLElement>('[part="grid"]');
     if (grid && this.isVirtualized) {
       const rowIndex = findVirtualRowIndex(this.virtualRows(), this.activeIndex);
-      if (rowIndex >= 0) {
+      if (rowIndex >= 0 && (!fromUpdate || rowIndex > 0 || this.virtualScrollTop > 0)) {
         const { rowHeight } = this.geometry();
         const before = grid.scrollTop;
         revealRange(grid, rowIndex * rowHeight, rowHeight);
         if (grid.scrollTop !== before) {
           this.virtualScrollTop = grid.scrollTop;
-          if (!fromUpdate) this.requestUpdate();
-          else if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
+          if (!fromUpdate) this.syncVirtualRows();
+          else if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.syncVirtualRows());
         }
       }
     } else if (grid && target) revealRow(grid, target);
-    if (focusTarget && target) {
+    const focusable = focusTarget
+      ? (target ??
+          (this.isVirtualized
+            ? this.renderRoot.querySelector<HTMLButtonElement>(
+                `[part="emoji"][data-index="${this.activeIndex}"]`,
+              )
+            : undefined))
+      : undefined;
+    if (focusTarget && focusable) {
       this.pendingGridFocus = undefined;
-      target.focus();
+      focusable.focus();
     }
   }
 
@@ -1186,7 +1130,11 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (!this.isVirtualized) return;
     const grid = event.currentTarget as HTMLElement;
     this.virtualScrollTop = grid.scrollTop;
-    if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
+    if (this.ssrHydratedVirtual) {
+      if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
+      return;
+    }
+    if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.syncVirtualRows());
   };
 
   private syncGridObserver(): void {
@@ -1211,7 +1159,10 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('groups')) this.geometryCache = undefined;
+    if (!this.hasUpdated && !isServer && this.shadowRoot?.querySelector('[part="virtual-row"]') !== null) {
+      this.ssrHydratedVirtual = true;
+    }
+    if (changed.has('size')) this.geometryCache = undefined;
     // A collection that no longer reaches the active option restarts it, windowed or not; a
     // focused option is instead resolved to its nearest survivor in updated().
     if (
@@ -1223,6 +1174,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   @state() private inputLimited = false;
   private limitMounted = false;
+  private ssrHydratedVirtual = false;
   protected override updated(changed: PropertyValues): void {
     this.updatingFocus = true;
     try {
@@ -1236,14 +1188,99 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private updatedFocusAware(changed: PropertyValues): void {
     if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.announcements.announcePolite(this.localize('emojiPickerInputLimit'));
     this.limitMounted = true;
-    this.bindRenderedGeometryProbe();
-    this.syncGridObserver();
+    const virtualized = this.isVirtualized;
+    const enteredVirtual = virtualized && !this.wasVirtualized;
+    if (!virtualized && this.wasVirtualized) {
+      this.cancelVirtualBatch?.();
+      this.cancelVirtualBatch = undefined;
+      this.virtualPool.clear();
+      this.cachedGridWidth = undefined;
+      this.cachedGridHeight = undefined;
+    }
+    this.wasVirtualized = virtualized;
+    const dataChanged = changed.has('queryText') || changed.has('groups');
     // Catches a locale change after the first mount -- effectiveLocale can change through the
     // `locale` property (in `changed`) or an inherited document/ancestor subscription (not), so
     // this runs unconditionally every cycle; loadBuiltInGroups() itself is a cheap no-op once the
     // built-in dataset already reflects the current locale.
     this.loadBuiltInGroups();
-    if (!changed.has('queryText') && !changed.has('groups')) {
+    if (virtualized && !this.ssrHydratedVirtual) {
+      const onlySkippable =
+        !enteredVirtual &&
+        changed.size > 0 &&
+        [...changed.keys()].every((key) => VIRTUAL_ROW_SYNC_SKIP_PROPS.has(key));
+      const onlyDisabled =
+        !enteredVirtual &&
+        changed.size === 1 &&
+        changed.has('disabled');
+      const onlyValue =
+        !enteredVirtual &&
+        changed.size === 1 &&
+        changed.has('value');
+      if (onlyDisabled) {
+        this.virtualPool.syncDisabled(this.effectiveDisabled);
+      } else if (onlyValue) {
+        this.syncSelectedProjection();
+      } else if (!onlySkippable) {
+        // When the permanent probe is already mounted (the steady-state and built-in async load
+        // path), batch reads before writes across all sibling pickers in the same microtask turn so
+        // 50 concurrent mounts share one layout/style pass and still settle before `updateComplete`.
+        if (this.geometryProbe && this.liveGeometryReady && this.isConnected) {
+          this.pendingVirtualSampleScroll ||= enteredVirtual || dataChanged;
+          this.pendingVirtualPostSync ||= dataChanged;
+          this.scheduleVirtualBatch();
+          this.syncGridObserver();
+          return;
+        }
+        this.syncVirtualRows(enteredVirtual || dataChanged);
+      }
+    }
+    this.bindRenderedGeometryProbe();
+    this.syncGridObserver();
+    this.finishDataChangedFocus(dataChanged, virtualized);
+  }
+
+  private readonly virtualBatchEntry: EmojiVirtualBatchEntry = {
+    read: () => {
+      if (!this.isConnected || !this.isVirtualized) return;
+      this.geometry();
+      const grid = this.renderRoot?.querySelector<HTMLElement>('[part="grid"]');
+      if (grid) {
+        if (this.cachedGridWidth === undefined && grid.clientWidth > 0) {
+          this.cachedGridWidth = grid.clientWidth;
+        }
+        if (this.cachedGridHeight === undefined && grid.clientHeight > 0) {
+          this.cachedGridHeight = grid.clientHeight;
+        }
+        if (this.pendingVirtualSampleScroll) {
+          this.virtualScrollTop = grid.scrollTop;
+        }
+      }
+    },
+    write: () => {
+      this.cancelVirtualBatch = undefined;
+      const postSync = this.pendingVirtualPostSync;
+      this.pendingVirtualSampleScroll = false;
+      this.pendingVirtualPostSync = false;
+      if (!this.isConnected || !this.isVirtualized) return;
+      this.updatingFocus = true;
+      try {
+        this.syncVirtualRows(false, true);
+        this.bindRenderedGeometryProbe();
+        this.finishDataChangedFocus(postSync, true);
+      } finally {
+        this.updatingFocus = false;
+      }
+    },
+  };
+
+  private scheduleVirtualBatch(): void {
+    this.cancelVirtualBatch?.();
+    this.cancelVirtualBatch = scheduleEmojiVirtualBatch(this, this.virtualBatchEntry);
+  }
+
+  private finishDataChangedFocus(dataChanged: boolean, virtualized: boolean): void {
+    if (!dataChanged) {
       this.restorePendingGridFocus();
       return;
     }
@@ -1267,11 +1304,51 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
         item: this.flatItems[this.activeIndex],
         index: this.activeIndex,
       };
+      if (virtualized) this.syncVirtualRows();
     }
     // The grid just re-rendered: re-assert roving focus separately from committed selection.
     this.setActiveIndex(this.activeIndex, false, true);
     this.syncSelectedProjection();
     this.restorePendingGridFocus();
+  }
+
+  private syncVirtualRows(sampleScrollTop = false, skipGridRead = false): void {
+    if (this.ssrHydratedVirtual) return;
+    const spacer = this.renderRoot?.querySelector<HTMLElement>('[part="virtual-spacer"]');
+    if (!spacer || !this.isVirtualized) return;
+    const rows = this.virtualRows();
+    const { rowHeight } = this.geometry();
+    let viewportHeight = this.cachedGridHeight;
+    if (!skipGridRead && (sampleScrollTop || (viewportHeight === undefined && this.liveGeometryReady))) {
+      const grid = this.renderRoot?.querySelector<HTMLElement>('[part="grid"]');
+      if (grid && this.liveGeometryReady) {
+        // Ensure spacer height is in place before sampling clientHeight when returning from a
+        // non-virtualized render (grid uses max-block-size, so an empty spacer collapses it to 0).
+        spacer.style.setProperty('block-size', `${rows.length * rowHeight}px`);
+        if (viewportHeight === undefined) {
+          if (grid.clientWidth > 0) this.cachedGridWidth = grid.clientWidth;
+          if (grid.clientHeight > 0) {
+            this.cachedGridHeight = grid.clientHeight;
+            viewportHeight = grid.clientHeight;
+          }
+        }
+        if (sampleScrollTop) {
+          this.virtualScrollTop = grid.scrollTop;
+        }
+      }
+    }
+    this.virtualScrollTop = this.virtualPool.sync(spacer, {
+      rows,
+      rowHeight,
+      scrollTop: this.virtualScrollTop,
+      viewportHeight: viewportHeight || 256,
+      total: this.flatItems.length,
+      activeIndex: this.activeIndex,
+      selectedIndex: this.selectedIndex,
+      disabled: this.effectiveDisabled,
+      gridId: this.gridId,
+      groupLabel: (group) => this.groupLabel(group),
+    });
   }
 
   private restorePendingGridFocus(): void {
@@ -1303,11 +1380,19 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.virtualPool.clear();
+    this.cachedGridWidth = undefined;
+    this.cachedGridHeight = undefined;
+    this.wasVirtualized = false;
     this.resetOwnerRealmResources();
     this.hostDescription.adopted();
   }
 
   private resetOwnerRealmResources(): void {
+    this.cancelVirtualBatch?.();
+    this.cancelVirtualBatch = undefined;
+    this.pendingVirtualSampleScroll = false;
+    this.pendingVirtualPostSync = false;
     this.geometryFrame.cancel();
     if (this.pendingGroupsLoad) {
       this.pendingGroupsLoad = undefined;
@@ -1342,42 +1427,22 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     >${item.emoji}</button>`;
   }
 
-  private renderVirtualRows(): TemplateResult {
-    const rows = this.virtualRows();
-    const rowHeight = this.geometry().rowHeight;
-    const grid = this.liveGeometryReady
-      ? this.renderRoot?.querySelector<HTMLElement>('[part="grid"]')
-      : undefined;
-    const viewportHeight = grid?.clientHeight || 256;
-    // The scroll listener is detached while the grid is not windowed, and the browser clamps a
-    // shrinking extent only after this render commits: a laid-out grid's own offset is
-    // authoritative, held inside the extent about to render.
-    if (grid?.clientHeight) this.virtualScrollTop = grid.scrollTop;
-    this.virtualScrollTop = Math.max(0, Math.min(this.virtualScrollTop, rows.length * rowHeight - viewportHeight));
-    const start = Math.max(0, Math.floor(this.virtualScrollTop / rowHeight) - 3);
-    const end = Math.min(rows.length, Math.ceil((this.virtualScrollTop + viewportHeight) / rowHeight) + 3);
-    const total = this.flatItems.length;
-    const selectedIndex = this.selectedIndex;
-    const visibleRows = rows.slice(start, end).map((row, offset) => ({ row, index: start + offset }));
-    // Keep the active descendant and a focused option connected when scrolling moves their row
-    // outside the viewport. One extra row preserves the relationship without changing the scroll.
-    const activeRow = findVirtualRowIndex(rows, this.activeIndex);
-    if (activeRow >= 0 && activeRow < start) visibleRows.unshift({ row: rows[activeRow]!, index: activeRow });
-    else if (activeRow >= end) visibleRows.push({ row: rows[activeRow]!, index: activeRow });
-    return html`
-      <div part="virtual-spacer" style=${styleMap({ 'block-size': `${rows.length * rowHeight}px` })}>
-        ${repeat(visibleRows, ({ index }) => index,
-          ({ row, index }) => html`
-            <div part="virtual-row" role="group" aria-label=${this.groupLabel(row.heading)} style=${styleMap({ transform: `translateY(${index * rowHeight}px)` })}>
-              ${row.group ? html`<div part="group-label">${this.groupLabel(row.group)}</div>` : html`<div part="virtual-label" aria-hidden="true"></div>`}
-              <div part="virtual-items">
-                ${row.items.map(({ item, index }) => this.renderEmojiButton(item, index, total, selectedIndex))}
-              </div>
-            </div>
-          `,
-        )}
-      </div>
-    `;
+  private renderVirtualSpacer(): TemplateResult {
+    if (isServer || this.ssrHydratedVirtual) {
+      const rows = this.virtualRows();
+      const { rowHeight } = this.geometry();
+      const total = this.flatItems.length;
+      const selectedIndex = this.selectedIndex;
+      const startRow = isServer || !this.hasUpdated ? 0 : Math.max(0, Math.floor(this.virtualScrollTop / rowHeight) - 2);
+      const count = isServer || !this.hasUpdated ? 16 : Math.ceil((this.cachedGridHeight || 256) / rowHeight) + 5;
+      const visible = rows.slice(startRow, Math.min(rows.length, startRow + count));
+      return html`<div part="virtual-spacer" style=${styleMap({ blockSize: `${rows.length * rowHeight}px` })}>${visible.map(
+        (row, offsetIndex) => html`<div part="virtual-row" role="group" style=${styleMap({ transform: `translateY(${(startRow + offsetIndex) * rowHeight}px)` })}><div part=${row.group ? 'group-label' : 'virtual-label'} aria-hidden=${row.group ? nothing : 'true'}>${row.group ? this.groupLabel(row.group) : nothing}</div><div part="virtual-items">${row.items.map(
+          (item, offset) => this.renderEmojiButton(item, row.startIndex + offset, total, selectedIndex),
+        )}</div></div>`,
+      )}</div>`;
+    }
+    return html`<div part="virtual-spacer"></div>`;
   }
 
   override render(): TemplateResult {
@@ -1397,15 +1462,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const searchLabel = this.localize('emojiPickerSearchLabel');
     const placeholder = this.searchPlaceholder ?? this.localize('emojiPickerSearchPlaceholder');
     const searchPlaceholder = placeholder.trim() ? placeholder : searchLabel;
-    return html`
-      <div part="form-control">
-        <div part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>
-          ${this.label}<slot name="label"></slot>
-        </div>
-        <div part="base">
-          ${this.inputLimited ? html`<p part="limit">${this.localize('emojiPickerInputLimit')}</p>` : nothing}
-          <div part="search-wrapper">
-            <input
+    return html`<div part="form-control"><div part="form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label"></slot></div><div part="base">${this.inputLimited ? html`<p part="limit">${this.localize('emojiPickerInputLimit')}</p>` : nothing}<div part="search-wrapper"><input
               part="search"
               dir=${this.queryText ? 'auto' : nothing}
               type="search"
@@ -1423,20 +1480,15 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
               @keydown=${this.onNavigationKeyDown}
               @focus=${this.onSearchFocus}
               @blur=${this.onSearchBlur}
-            />
-            ${this.queryText !== ''
+            />${this.queryText !== ''
               ? html`<button
                   part="search-clear"
                   type="button"
                   ?disabled=${this.effectiveDisabled}
                   aria-label=${this.localize('clear')}
                   @click=${this.onClearSearch}
-                >
-                  <span aria-hidden="true" inert>${closeIcon()}</span>
-                </button>`
-              : nothing}
-          </div>
-          <div
+                ><span aria-hidden="true" inert>${closeIcon()}</span></button>`
+              : nothing}</div><div
             part="grid"
             id=${this.gridId}
             role="listbox"
@@ -1448,8 +1500,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
             @keydown=${this.onNavigationKeyDown}
             @focusin=${this.onGridFocusIn}
             @click=${this.onGridClick}
-          >
-            ${items.length === 0
+          >${items.length === 0
               ? this.peerLoadFailure
                 ? html`<div
                     part="load-error"
@@ -1464,31 +1515,15 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
                     aria-disabled="true"
                   >${this.localize('emojiPickerEmpty')}</div>`
               : this.isVirtualized
-                ? this.renderVirtualRows()
+                ? this.renderVirtualSpacer()
                 : this.filteredGroups.map(
-                  (group, groupIndex) => html`
-                    <div role="group" class="group" aria-labelledby=${`${this.gridId}-group-${groupIndex}`}>
-                      <div part="group-label" id=${`${this.gridId}-group-${groupIndex}`}>${this.groupLabel(group)}</div>
-                      ${group.emojis.map((item) => {
+                  (group, groupIndex) => html`<div role="group" class="group" aria-labelledby=${`${this.gridId}-group-${groupIndex}`}><div part="group-label" id=${`${this.gridId}-group-${groupIndex}`}>${this.groupLabel(group)}</div>${group.emojis.map((item) => {
                         index++;
                         return this.renderEmojiButton(item, index, items.length, selectedIndex);
-                      })}
-                    </div>
-                  `,
-                )}
-          </div>
-          ${this.peerLoadFailure === 'failed' && items.length === 0
+                      })}</div>`,
+                )}</div>${this.peerLoadFailure === 'failed' && items.length === 0
             ? html`<button part="load-retry" type="button" ?disabled=${this.effectiveDisabled} @click=${this.retryLoad}>${this.localize('retry')}</button>`
-            : nothing}
-        </div>
-        ${renderFormControlHintError({ idPrefix: 'emoji-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}
-      </div>
-      <div data-probe="root" aria-hidden="true">
-        <div data-probe="item"></div>
-        <div data-probe="gap"></div>
-        <div data-probe="row"></div>
-      </div>
-    `;
+            : nothing}</div>${renderFormControlHintError({ idPrefix: 'emoji-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}</div><div data-probe="root" aria-hidden="true"><div data-probe="item"></div><div data-probe="gap"></div><div data-probe="row"></div></div>`;
   }
 }
 

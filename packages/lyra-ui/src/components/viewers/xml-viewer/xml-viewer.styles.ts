@@ -31,6 +31,12 @@ export const styles = css`
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-sm);
   }
+  [part='base'].host-height-bounded {
+    max-block-size: var(--lr-xml-viewer-max-height, 100%);
+  }
+  [part='base'].host-max-bounded {
+    max-block-size: var(--lr-xml-viewer-max-height, inherit);
+  }
   [part='toolbar'] {
     display: flex;
     justify-content: flex-end;

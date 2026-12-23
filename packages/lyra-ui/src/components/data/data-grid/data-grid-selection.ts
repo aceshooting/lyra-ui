@@ -1,4 +1,3 @@
-import type { PropertyValues } from 'lit';
 import type { DataGridKey } from './data-grid-types.js';
 import {
   DATA_GRID_TREE_DEPTH_LIMIT,
@@ -21,6 +20,10 @@ export class DataGridSelection<Row> {
 
   /** Key of the row the last plain or shift click selected or cleared: the next shift range anchor. */
   private lastSelectedKey: DataGridKey | undefined;
+
+  clearAnchor(): void {
+    this.lastSelectedKey = undefined;
+  }
 
   canSelect(row: Row): boolean {
     return this.model.selectionEnabled && (this.host.selectableRows?.(row) ?? true);
@@ -346,27 +349,5 @@ export class DataGridSelection<Row> {
     let next = this.host.selectedKeys.filter((key) => !groupKeySet.has(typedKey(key)));
     if (selected) next = [...next, ...groupKeys];
     this.#commitSelection(next);
-  }
-
-  reconcile(changed: PropertyValues): void {
-    if (this.model.usesServerData || !(
-      changed.has('data') ||
-      changed.has('rowKey') ||
-      changed.has('childRows') ||
-      changed.has('server') ||
-      changed.has('dataSource')
-    )) return;
-
-    const { byKey, truncated } = this.model.sourceProjection();
-    if (truncated) return; // Hidden rows may still hold valid keys.
-    const { selectedKeys } = this.host;
-    if (selectedKeys.length) {
-      const retained = selectedKeys.filter(key => byKey.has(key));
-      if (retained.length !== selectedKeys.length) {
-        this.host.selectedKeys = retained;
-        if (this.host.hasUpdated) this.#emitSelection();
-      }
-    }
-    this.lastSelectedKey = undefined;
   }
 }

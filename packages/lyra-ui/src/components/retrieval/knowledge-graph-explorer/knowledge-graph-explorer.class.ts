@@ -501,6 +501,8 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   @query('[part="graph"]') private graphEl?: LyraGraph;
   @query('[part="detail-popover"]') private popoverEl?: LyraPopover;
+  #detachReleaseTimer?: ReturnType<typeof globalThis.setTimeout>;
+  #detachedReleased = false;
 
   #indexInputs() {
     return {
@@ -568,7 +570,15 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   }
 
   override connectedCallback(): void {
+    if (this.#detachReleaseTimer !== undefined) {
+      globalThis.clearTimeout(this.#detachReleaseTimer);
+      this.#detachReleaseTimer = undefined;
+    }
     super.connectedCallback();
+    if (this.#detachedReleased) {
+      this.#detachedReleased = false;
+      if (this.graphSource === undefined) this.index.rebuild(this.#indexInputs());
+    }
     if (this.hasUpdated) {
       this.requestUpdate();
       this.detailController.resumePresetActivation();
@@ -671,6 +681,14 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     this.detailController.disconnect();
     this.hoveredNodeId = null;
     super.disconnectedCallback();
+    if (this.#detachReleaseTimer !== undefined) globalThis.clearTimeout(this.#detachReleaseTimer);
+    this.#detachReleaseTimer = globalThis.setTimeout(() => {
+      this.#detachReleaseTimer = undefined;
+      if (!this.isConnected) {
+        this.#detachedReleased = true;
+        this.index.clear();
+      }
+    }, 0);
   }
 
   override adoptedCallback(): void {

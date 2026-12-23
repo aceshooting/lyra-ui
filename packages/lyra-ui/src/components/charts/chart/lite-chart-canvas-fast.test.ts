@@ -9,6 +9,7 @@ import {
   nearestCategoryIndex,
   type LiteChartCanvasGeometry,
 } from './lite-chart-canvas-fast.js';
+import { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 
 async function mount(template: ReturnType<typeof html>): Promise<LyraLiteChart> {
   const el = await fixture<LyraLiteChart>(template);
@@ -537,5 +538,183 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     emptyScatter.dispose();
 
     el.remove();
+  });
+
+  it('decimateLinearPath2D handles wrapped ring buffers with linearY and matches unwrapped arrays', () => {
+    const cap = 4_000;
+    const head = 1_500;
+    const unwrapped = new Float64Array(cap);
+    const ring = new Float64Array(cap);
+    for (let i = 0; i < cap; i += 1) {
+      const val =
+        i === 500 || i === 2_499 || i === 2_501
+          ? Number.NaN
+          : i === 2_500
+            ? 95
+            : Math.sin(i * 0.04) * 40 + 50;
+      unwrapped[i] = val;
+      ring[(head + i) % cap] = val;
+    }
+
+    const fromUnwrapped = decimateLinearPath2D({
+      values: unwrapped,
+      startIndex: 0,
+      endIndex: cap - 1,
+      plotX: 20,
+      plotY: 10,
+      plotW: 200,
+      plotH: 100,
+      dpr: 2,
+      reversed: false,
+      bandCentered: false,
+      valueToY: (v) => 110 - v,
+      fillBaselineY: 110,
+    });
+    const fromRing = decimateLinearPath2D({
+      values: ring,
+      startIndex: 0,
+      endIndex: cap - 1,
+      plotX: 20,
+      plotY: 10,
+      plotW: 200,
+      plotH: 100,
+      dpr: 2,
+      reversed: false,
+      bandCentered: false,
+      valueToY: (v) => 110 - v,
+      linearY: { lo: 0, hi: 100 },
+      fillBaselineY: 110,
+      ringHead: head,
+      ringCapacity: cap,
+    });
+    expect(fromRing.segments).to.equal(fromUnwrapped.segments);
+    expect(fromRing.vertexCount).to.equal(fromUnwrapped.vertexCount);
+    expect(fromRing.fill).to.be.instanceOf(Path2D);
+
+    // Sparse wrapped ring (fewer points than pixel columns) + reversed band-centered dense ring
+    const smallCap = 12;
+    const smallHead = 7;
+    const smallRing = new Float64Array(smallCap);
+    for (let i = 0; i < smallCap; i += 1) {
+      smallRing[(smallHead + i) % smallCap] = i === 4 ? Number.NaN : i * 5;
+    }
+    const sparseRing = decimateLinearPath2D({
+      values: smallRing,
+      startIndex: 0,
+      endIndex: smallCap - 1,
+      plotX: 0,
+      plotY: 0,
+      plotW: 300,
+      plotH: 100,
+      dpr: 1,
+      reversed: true,
+      bandCentered: true,
+      valueToY: (v) => 100 - v,
+      linearY: { lo: 0, hi: 100 },
+      fillBaselineY: 100,
+      ringHead: smallHead,
+      ringCapacity: smallCap,
+    });
+    expect(sparseRing.segments).to.equal(2);
+    expect(sparseRing.vertexCount).to.be.greaterThan(8);
+  });
+
+  it('paintStream reuses cached style, falls back when uncached, and handleKeyDown respects LTR and RTL', async () => {
+    const el = await mount(html`
+      <lr-lite-chart
+        type="line"
+        renderer="canvas"
+        dir="rtl"
+        reverse-categories
+        style="inline-size: 360px; block-size: 200px"
+        .labels=${['a', 'b', 'c', 'd']}
+        .datasets=${[{ label: 'RTL', data: new Float64Array([10, Number.NaN, 30, 40]) }]}
+      ></lr-lite-chart>
+    `);
+    const fast = new LiteChartCanvasFast(el);
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="plot-canvas"]')!;
+    const crosshair = el.shadowRoot!.querySelector<HTMLElement>('[part="canvas-crosshair"]')!;
+    const model = (el as unknown as { model: Parameters<LiteChartCanvasFast['paint']>[2] }).model;
+    const buffer = new LiteChartStreamBuffer(
+      4,
+      ['a', 'b', 'c', 'd'],
+      [{ label: 'RTL', data: new Float64Array([10, Number.NaN, 30, 40]) }],
+    );
+    const geom: LiteChartCanvasGeometry = {
+      kind: 'line',
+      width: 360,
+      height: 200,
+      plotX: 40,
+      plotY: 10,
+      plotW: 300,
+      plotH: 150,
+      startIndex: 0,
+      endIndex: 3,
+      lo: 0,
+      hi: 40,
+      slot: 100,
+      reversed: false,
+      bandCentered: false,
+      selectedIndices: new Set(),
+    };
+    const opts = { groupGap: 0.2, maxBarWidth: undefined, minBarHeight: undefined, pointRadius: 4 };
+
+    // Uncached paintStream populates style cache; second paintStream reuses cached style; clearThemeCache invalidates it.
+    expect(fast.paintStream(canvas, geom, buffer, model, el, opts)).to.equal(true);
+    expect(fast.paintCount).to.equal(1);
+    expect(fast.paintStream(canvas, geom, buffer, model, el, opts)).to.equal(true);
+    expect(fast.paintCount).to.equal(2);
+    fast.clearThemeCache();
+    expect(fast.paintStream(canvas, geom, buffer, model, el, opts)).to.equal(true);
+    expect(fast.paintCount).to.equal(3);
+
+    // RTL handleKeyDown swaps ArrowLeft (forward) and ArrowRight (backward), handles Home/End/Enter/Escape.
+    const activated: [number, number][] = [];
+    const announced: string[] = [];
+    let cursorIndex = 0;
+    let currentHit: { datasetIndex: number; index: number; x: number } | undefined;
+    const dispatchKey = (key: string, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init });
+      const next = fast.handleKeyDown(event, geom, model, crosshair, {
+        cursorIndex,
+        lastHit: currentHit,
+        effectiveDirection: 'rtl',
+        locale: 'en',
+        emitPoint: (di, idx) => activated.push([di, idx]),
+        announce: (text) => announced.push(text),
+        localize: (k, _fb, vals) => (vals ? `${k}:${vals['label']}=${vals['value']}` : k),
+      });
+      if (next) {
+        cursorIndex = next.cursorIndex;
+        currentHit = next.lastHit;
+      }
+    };
+    dispatchKey('Home');
+    expect(cursorIndex).to.equal(0);
+    expect(currentHit?.index).to.equal(0);
+    dispatchKey('ArrowLeft');
+    expect(cursorIndex).to.equal(1);
+    expect(announced.at(-1)).to.contain('noData');
+    dispatchKey('ArrowDown');
+    expect(cursorIndex).to.equal(2);
+    dispatchKey('ArrowUp');
+    expect(cursorIndex).to.equal(1);
+    dispatchKey('ArrowRight');
+    expect(cursorIndex).to.equal(0);
+    dispatchKey('Tab');
+    expect(cursorIndex).to.equal(0);
+    dispatchKey('End');
+    expect(cursorIndex).to.equal(3);
+    dispatchKey('Enter');
+    expect(activated).to.deep.equal([[0, 3]]);
+    dispatchKey('Enter', { repeat: true });
+    expect(activated).to.deep.equal([[0, 3]]);
+    dispatchKey('ArrowLeft', { ctrlKey: true });
+    expect(cursorIndex).to.equal(3);
+    dispatchKey('Escape');
+    expect(currentHit).to.equal(undefined);
+    expect(crosshair.hidden).to.equal(true);
+    expect(announced.length).to.equal(6);
+    fast.dispose();
   });
 });

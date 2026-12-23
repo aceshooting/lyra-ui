@@ -2,10 +2,9 @@ import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'li
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { hullPathD, hullCentroidX, hullTopY } from './graph-hull.js';
-import { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide } from './graph-canvas.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { admittedLinkDash, ownGraphText } from './graph-model.js';
+import { admittedLinkDash, EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, ownGraphText, shapeHalfSide } from './graph-model.js';
 import { hasD3Force } from './graph-loader.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
 import { type GraphScene, type SimNode, FOCUS_HALO_PADDING, HULL_PADDING, NODE_LABEL_MIN_ZOOM, sanitizeNodeColor } from './graph-scene.js';

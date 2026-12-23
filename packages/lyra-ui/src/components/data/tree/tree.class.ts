@@ -36,6 +36,7 @@ import {
   flushTreeBulkMotionBatch,
   fromInteractiveDescendant,
   setTreeItemSelection,
+  TREE_BULK_INSTANT_BRANCH_THRESHOLD,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
   treeItemOwnerContext,
 } from './tree-owner-controller.js';
@@ -62,12 +63,14 @@ import {
   findRenderedTreeSiblings,
   findTreeDataItem,
   firstEnabledTreeId,
+  isActiveTreeNodeReachable,
   isEnabledReachableTreeId,
   isExcludedWithin,
   normalizeTreeSelectionState,
   normalizeTreeSourceValue,
   selectableInSingleTreeMode,
   setTreeBranchSelection,
+  shouldCollapseBulkInstant,
   subtreeContainsTreeId,
   withHoistedTreeMotion,
   type PendingPointerTreeReorder,
@@ -383,6 +386,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     this._data = normalized.data;
     this.dataExpansion.replace(normalized.data);
+    this.eagerIconBudget.remaining = 48;
     this.declaredChildrenAtPath = normalized.declaredChildrenAtPath;
     this.declaredRootCount = normalized.declaredRootCount;
     this._dataTruncated = normalized.truncated;
@@ -465,6 +469,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   /** Whether the tree is being driven by author-written `<lr-tree-item>` children rather than by
    *  `data` (see the class doc's child-model note). Recomputed from the light DOM, never guessed. */
   @state() private hasAuthoredItems = false;
+  /** Flipped when a declarative tree mounts or expands past the large-tree row threshold. */
+  @state() private largeAuthoredTree = false;
+  private readonly eagerIconBudget = { remaining: 48 };
   /** Set by `willUpdate()` when a `data` reassignment displaces the node that currently holds real DOM focus -- either by removing it (refocus the newly-designated `activeId`) or by merely re-indexing it (refocus that same node); consumed by `restorePendingFocus()` once the target is actually focusable again. */
   private pendingFocusId: string | null = null;
   /** The `<lr-tree-item>` elements `syncNodes()` created from `data`. Everything else among this
@@ -569,6 +576,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       expandIcon: this.iconSource('expand-icon'),
       collapseIcon: this.iconSource('collapse-icon'),
       pointerReorderable: this.pointerReorderable,
+      largeTree: this.isLargeTree,
+      eagerIconBudget: this.eagerIconBudget,
       syncOwner: this.requestContextSync,
       focusOwner: this.onItemFocus,
       onActiveMatch: (node) => this.setActiveNode(node),
@@ -842,6 +851,42 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
   }
 
+  private configureRootItem(
+    node: LyraTreeItem,
+    index: number,
+    setSize: number,
+    expandIcon: Element | null,
+    collapseIcon: Element | null,
+    dataMode: boolean,
+  ): void {
+    configureTreeItemOwner(node, {
+      ...treeItemOwnerContext(node),
+      activeId: null,
+      activeNodeId: this.readActiveId,
+      ancestry: [],
+      depth: 0,
+      setSize,
+      posInSet: index + 1,
+      selection: this.selection,
+      ownsSelection: true,
+      ...(dataMode
+        ? {
+            dataExpansion: this.dataExpansion,
+            dataPath: String(index),
+            declaredChildCount: this.readDeclaredChildCount,
+            expansionVisible: true,
+          }
+        : {}),
+      expandIcon,
+      collapseIcon,
+      pointerReorderable: this.pointerReorderable,
+      largeTree: this.isLargeTree,
+      eagerIconBudget: this.eagerIconBudget,
+      syncOwner: this.requestContextSync,
+      focusOwner: this.onItemFocus,
+    });
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.treeSource !== undefined) { this.announceSource(); return; }
@@ -859,47 +904,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const node of this.dirtyConfigureRoots) {
         const i = positions ? positions.get(node) ?? -1 : nodes.indexOf(node);
         if (i < 0) continue;
-        configureTreeItemOwner(node, {
-          ...treeItemOwnerContext(node),
-          activeId: null,
-          activeNodeId: this.readActiveId,
-          ancestry: [],
-          depth: 0,
-          setSize: count,
-          posInSet: i + 1,
-          selection: this.selection,
-          ownsSelection: true,
-          expandIcon,
-          collapseIcon,
-          pointerReorderable: this.pointerReorderable,
-          syncOwner: this.requestContextSync,
-          focusOwner: this.onItemFocus,
-        });
+        this.configureRootItem(node, i, count, expandIcon, collapseIcon, false);
       }
     } else if (changed.has('data') || this.hasAuthoredItems) {
       const nodes = this.nodeElements;
       const count = this.hasAuthoredItems ? nodes.length : this.declaredRootCount;
       nodes.forEach((node, i) => {
-        configureTreeItemOwner(node, {
-          ...treeItemOwnerContext(node),
-          activeId: null,
-          activeNodeId: this.readActiveId,
-          ancestry: [],
-          depth: 0,
-          setSize: count,
-          posInSet: i + 1,
-          selection: this.selection,
-          ownsSelection: true,
-          dataExpansion: this.hasAuthoredItems ? undefined : this.dataExpansion,
-          dataPath: this.hasAuthoredItems ? undefined : String(i),
-          declaredChildCount: this.hasAuthoredItems ? undefined : this.readDeclaredChildCount,
-          expansionVisible: true,
-          expandIcon,
-          collapseIcon,
-          pointerReorderable: this.pointerReorderable,
-          syncOwner: this.requestContextSync,
-          focusOwner: this.onItemFocus,
-        });
+        this.configureRootItem(node, i, count, expandIcon, collapseIcon, !this.hasAuthoredItems);
       });
     }
     if (!targeted) this.contextSyncPending = true;
@@ -988,8 +999,14 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  contexts, a target that is not a reachable row gives way to the first one that is, or
    *  to none: a row that stayed the target would take the tab stop back on its next render. The
    *  declarative model already resolves against the live elements. */
+  private get isLargeTree(): boolean {
+    if (this.hasAuthoredItems) return this.largeAuthoredTree || this.childElementCount > 100;
+    return this.dataExpansion.size > 100;
+  }
+
   private repairExcludedActiveNode(): void {
     if (this.hasAuthoredItems) return;
+    if (isActiveTreeNodeReachable(this, this.activeNode, this.activeId, (node) => this.isNavigable(node))) return;
     const visible = this.visibleNodeElements();
     if (visible.some((node) => node.nodeId === this.activeId)) return;
     this.setActiveNode(visible[0]);
@@ -1102,6 +1119,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingFocusId = null;
     this.selectionBeforeRefresh = undefined;
     this.dirtyConfigureRoots.clear();
+    this.largeAuthoredTree = false;
     this.pendingReorder = undefined;
     this.activeNode = undefined;
     this.childObserver.clear();
@@ -1137,26 +1155,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         this.generatedNodes.add(node);
       }
       node.item = item;
-      configureTreeItemOwner(node, {
-        ...treeItemOwnerContext(node),
-        activeId: null,
-        activeNodeId: this.readActiveId,
-        ancestry: [],
-        depth: 0,
-        setSize: this.declaredRootCount,
-        posInSet: index + 1,
-        selection: this.selection,
-        ownsSelection: true,
-        dataExpansion: this.dataExpansion,
-        dataPath: String(index),
-        declaredChildCount: this.readDeclaredChildCount,
-        expansionVisible: true,
-        expandIcon,
-        collapseIcon,
-        pointerReorderable: this.pointerReorderable,
-        syncOwner: this.requestContextSync,
-        focusOwner: this.onItemFocus,
-      });
+      this.configureRootItem(node, index, this.declaredRootCount, expandIcon, collapseIcon, true);
       const targetPosition: Element | null = previousSibling
         ? previousSibling.nextElementSibling
         : this.firstElementChild;
@@ -1243,11 +1242,15 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   protected override async getUpdateComplete(): Promise<boolean> {
     let result = await this.sourceRuntime.settled(() => super.getUpdateComplete());
     if (this.treeSource !== undefined) return result;
+    let ranSync = false;
     while (this.syncRunning || this.isUpdatePending) {
-      if (this.syncRunning) await this.syncTask;
+      if (this.syncRunning) {
+        ranSync = true;
+        await this.syncTask;
+      }
       result = await this.sourceRuntime.settled(() => super.getUpdateComplete());
     }
-    if (this.treeSource === undefined) await cascadeUpdateComplete(this.nodeElements);
+    if (this.treeSource === undefined && !ranSync) await cascadeUpdateComplete(this.nodeElements);
     return result;
   }
 
@@ -1482,30 +1485,39 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       this,
       systemReduced,
       systemReduced ? 'reduce' : inheritedPreference(this, 'data-lr-motion', 'reduce'),
+      true,
     );
     this.bulkExpansions += 1;
     try {
       while (level.length > 0 && seen.size < this.nodeWalkLimit && generation === this.bulkExpansionGeneration) {
-        const current: typeof level = [];
+        const branchesToAwait: Array<{ node: LyraTreeItem; depth: number }> = [];
         for (const entry of level) {
           const {node} = entry;
           if (generation !== this.bulkExpansionGeneration) break;
           if (!node.isConnected || seen.has(node) || seen.size >= this.nodeWalkLimit) continue;
           seen.add(node);
-          current.push(entry);
-          if (node.isDisabled) node.expanded = false;
-          else if (node.hasChildren) {
+          if (node.isDisabled) {
+            node.expanded = false;
+            continue;
+          }
+          if (node.hasChildren) {
             const wasExpanded = node.expanded;
             withHoistedTreeMotion(node, motionBatch, () => node.expand());
             if (!wasExpanded && node.expanded) changed.add(node.nodeId);
+            if (node.expanded) branchesToAwait.push(entry);
           }
         }
-        await Promise.all(current.map(({node}) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
+        if (branchesToAwait.length > 0) {
+          await Promise.all(branchesToAwait.map(({node}) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
+        }
         level = [];
-        for (const {node, depth} of current) {
+        for (const {node, depth} of branchesToAwait) {
           if (depth < TREE_MAX_RENDER_DEPTH)
             level.push(...this.childrenOf(node).map(child => ({node: child, depth: depth + 1})));
         }
+      }
+      if (this.hasAuthoredItems && !this.largeAuthoredTree && seen.size > 100) {
+        this.largeAuthoredTree = true;
       }
     } finally {
       this.bulkExpansions -= 1;
@@ -1538,11 +1550,14 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const node of nodes) if (node.item) mounted.add(node.item);
       this.dataExpansion.closeAll(changed, mounted);
     }
+    const bulkInstant = shouldCollapseBulkInstant(nodes, TREE_BULK_INSTANT_BRANCH_THRESHOLD);
     const systemReduced = preferenceMediaMatches(this.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
     const motionBatch = createTreeBulkMotionBatch(
       this,
       systemReduced,
       systemReduced ? 'reduce' : inheritedPreference(this, 'data-lr-motion', 'reduce'),
+      false,
+      bulkInstant,
     );
     this.bulkExpansions += 1;
     try {
@@ -1615,6 +1630,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       <div
         part="base tree"
         role="tree"
+        ?data-large=${this.isLargeTree}
         aria-label=${this.treeAccessibleName() ?? nothing}
         aria-multiselectable=${String(this.selection === 'multiple' || this.selection === 'leaf-multiple')}
         @pointerdown=${this.pointerOrder.start}

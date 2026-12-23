@@ -52,3 +52,46 @@ it('discloses a limit only for unexamined input, not for a skipped malformed gro
   await el.updateComplete;
   expect(limit(), 'a group after the full catalog').to.equal(true);
 });
+
+it('keeps virtualized DOM compact with recycled buttons and fast-paths disabled/value/unrelated toggles', async () => {
+  const countNodes = (root: Node): number => {
+    let total = 1;
+    for (let child = root.firstChild; child; child = child.nextSibling) {
+      total += countNodes(child);
+    }
+    return total;
+  };
+  const el = await fixture<LyraEmojiPicker>(html`<lr-emoji-picker .groups=${groups}></lr-emoji-picker>`);
+  await nextFrame();
+  await el.updateComplete;
+
+  const firstButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!;
+  const nodeCount = countNodes(el.shadowRoot!);
+  expect(nodeCount, 'recycled virtual pool keeps shadow DOM compact').to.be.lessThan(150);
+
+  // Toggling disabled patches mounted pooled buttons in place without replacing nodes.
+  el.disabled = true;
+  await el.updateComplete;
+  expect(firstButton.isConnected).to.equal(true);
+  expect(firstButton.disabled).to.equal(true);
+  el.disabled = false;
+  await el.updateComplete;
+  expect(firstButton.disabled).to.equal(false);
+
+  // Toggling non-geometric chrome props keeps the pooled buttons intact.
+  el.frame = 'plain';
+  el.required = true;
+  el.hint = 'Pick one';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]') === firstButton).to.equal(true);
+
+  // Recycling a button onto a whitespace-named item drops stale aria-label.
+  el.groups = [{
+    key: 'blank',
+    label: 'Blank names',
+    emojis: Array.from({ length: 250 }, () => ({ emoji: '✨', name: '   ' })),
+  }];
+  await el.updateComplete;
+  const recycled = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!;
+  expect(recycled.hasAttribute('aria-label')).to.equal(false);
+});

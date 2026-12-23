@@ -9,15 +9,20 @@ import { styleMap } from '../../../internal/style-map.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
+import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { splitLines as splitTextLines } from '../../../internal/text-lines.js';
-import { revealWithinScrollParent, trackScrollRegions } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import {
+  detectBoundedViewport,
+  hasExternalHostBlockSize,
+  revealInKnownScrollers,
+} from '../../../internal/reveal-row.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { advanceViewerSearchIndex, announceSearchResult, viewerSearchDetail } from '../../../internal/viewer-search.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -88,7 +93,21 @@ const MAX_DIFF_CHARACTERS = 1_000_000;
 const MAX_DIFF_COMPARISONS = 4_000_000;
 const MAX_DIFF_LANGUAGES = 10_000;
 const MAX_DIFF_LANGUAGE_INSPECTIONS = MAX_DIFF_LANGUAGES * 2;
-const DIFF_VIRTUAL_THRESHOLD = 500;
+const DIFF_VIRTUAL_THRESHOLD = 200;
+
+function isAsciiText(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) > 0x7f) return false;
+  }
+  return true;
+}
+
+function isAsciiLowerSafeLocale(locale: string): boolean {
+  const resolved = resolveIntlLocale(locale);
+  const primary = resolved.slice(0, 2).toLowerCase();
+  const third = resolved.charCodeAt(2);
+  return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
+}
 
 type DiffVirtualUnifiedRow =
   | { readonly kind: 'fold'; readonly count: number; readonly key: string }
@@ -462,6 +481,24 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   private virtualList: LyraVirtualList | null = null;
   private virtualListLoad?: Promise<void>;
   private virtualRowIndexByOpIndex?: Map<number, number>;
+  private virtualScroller: Element | undefined;
+  private hostHadExternalBlockSize = false;
+  private unifiedVirtualCache?: {
+    ops: LyraDiffOp[];
+    contextLines: number | undefined;
+    forcedVisibleOps: ReadonlySet<LyraDiffOp>;
+    source: LyraVirtualListIndexedSource<DiffVirtualUnifiedRow>;
+    rowIndexByOpIndex: Map<number, number>;
+    count: number;
+  };
+  private splitVirtualCache?: {
+    ops: LyraDiffOp[];
+    contextLines: number | undefined;
+    forcedVisibleOps: ReadonlySet<LyraDiffOp>;
+    source: LyraVirtualListIndexedSource<DiffVirtualSplitRow>;
+    rowIndexByOpIndex: Map<number, number>;
+    count: number;
+  };
 
   private ensureVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.virtualListLoad) return;
@@ -474,8 +511,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     this.virtualListLoad = load;
   }
 
-  private static readonly unifiedRowKey = (row: DiffVirtualUnifiedRow): string => row.key;
-  private static readonly splitRowKey = (row: DiffVirtualSplitRow): string => row.key;
+  private resolveVirtualScroller(): Element | undefined {
+    return this.virtualScroller ?? this.baseElement ?? undefined;
+  }
 
   private readonly stopInternalListEvent = (event: Event): void => {
     event.stopPropagation();
@@ -483,12 +521,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private readonly bindBaseElement = (element: Element | undefined): void => {
     this.baseElement = (element as HTMLElement | undefined) ?? null;
-    if (this.virtualList) this.virtualList.scrollElement = this.baseElement ?? undefined;
+    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
   };
 
   private readonly bindVirtualList = (element: Element | undefined): void => {
     this.virtualList = (element as LyraVirtualList | undefined) ?? null;
-    if (this.virtualList) this.virtualList.scrollElement = this.baseElement ?? undefined;
+    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
   };
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -574,6 +612,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.pairedOpMap = buildPairedOpMap(this.diffOps);
       this.inlineDiffCache = new WeakMap();
       this.virtualRowIndexByOpIndex = undefined;
+      this.unifiedVirtualCache = undefined;
+      this.splitVirtualCache = undefined;
       // Every op above is a fresh object literal, so a previously forced-visible/matched op can
       // never alias one in the new array -- both reset alongside it.
       this.pendingSearchResetEvent ||= this.hasSearchState();
@@ -866,16 +906,14 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const overflows = (body: HTMLElement): boolean =>
       body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth;
     if (!bodies.some((body) => body.contains(target) && overflows(body))) return true;
-    revealWithinScrollParent(target);
-    // A split side scrolls only inline, so its nearest-scroller reveal leaves the capped base's
-    // block offset alone; bring the line into the base's block range too.
-    const inSide = bodies.some((body) => body.matches('[part="side"]') && body.contains(target));
-    const base = inSide ? bodies.find((body) => body.matches('[part="base"]')) : undefined;
-    if (base && base.scrollHeight > base.clientHeight) {
-      const box = target.getBoundingClientRect();
-      const port = base.getBoundingClientRect();
-      if (box.top < port.top) base.scrollTop -= port.top - box.top;
-      else if (box.bottom > port.bottom) base.scrollTop += box.bottom - port.bottom;
+    const side = this.layout === 'split'
+      ? bodies.find((body) => body.matches('[part="side"]') && body.contains(target))
+      : undefined;
+    const base = this.baseElement ?? bodies.find((body) => body.matches('[part="base"]')) ?? null;
+    if (side) {
+      revealInKnownScrollers(target, { horizontal: side, vertical: base });
+    } else {
+      revealInKnownScrollers(target, base);
     }
     return true;
   }
@@ -964,11 +1002,27 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     let matchCountExact = boundedQuery.accepted;
     if (boundedQuery.accepted && needle) {
       const budget = new ViewerSearchWorkBudget();
+      const locale = this.effectiveLocale;
+      const asciiSafe = isAsciiLowerSafeLocale(locale);
       // One match per admitted diff op keeps retained matches within the rendered-line cap.
       for (let index = 0; index < this.diffOps.length; index++) {
-        if (budget.includes(this.diffOps[index]!.text, needle, this.effectiveLocale)) {
-          matches.push({ opIndex: index });
+        const text = this.diffOps[index]!.text;
+        let matched: boolean;
+        if (asciiSafe && isAsciiText(text)) {
+          if (text.length === 0) {
+            budget.consume('');
+            matched = false;
+          } else if (budget.remainingWork >= text.length * 2) {
+            budget.consume(text);
+            budget.consume(text);
+            matched = text.toLowerCase().includes(needle);
+          } else {
+            matched = budget.includes(text, needle, locale);
+          }
+        } else {
+          matched = budget.includes(text, needle, locale);
         }
+        if (matched) matches.push({ opIndex: index });
         if (!budget.complete) {
           matchCountExact = false;
           break;
@@ -1165,49 +1219,80 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   // every `add`/`equal` op (an `equal` op advances both sides in lockstep), so both counters must
   // independently advance on `equal`.
   private renderUnified(virtualize: boolean): TemplateResult {
-    const { visible, foldBefore, trailingFold } = this.computeFolds();
     const context = this.lineRenderContext();
+    if (virtualize) {
+      let cached = this.unifiedVirtualCache;
+      if (
+        !cached ||
+        cached.ops !== this.diffOps ||
+        cached.contextLines !== this.contextLines ||
+        cached.forcedVisibleOps !== this.forcedVisibleOps
+      ) {
+        const { visible, foldBefore, trailingFold } = this.computeFolds();
+        if (visible.size > DIFF_VIRTUAL_THRESHOLD) {
+          let oldCounter = 0;
+          let newCounter = 0;
+          const items: DiffVirtualUnifiedRow[] = [];
+          const rowIndexByOpIndex = new Map<number, number>();
+          let foldIndex = 0;
+          for (let opIndex = 0; opIndex < this.diffOps.length; opIndex += 1) {
+            const op = this.diffOps[opIndex]!;
+            const fold = foldBefore.get(op);
+            if (fold !== undefined) items.push({ kind: 'fold', count: fold, key: `f:${foldIndex++}` });
+            if (visible.has(op)) {
+              rowIndexByOpIndex.set(opIndex, items.length);
+              const lineIndex = op.type === 'add' ? newCounter : oldCounter;
+              items.push({ kind: 'op', op, lineIndex, key: `o:${opIndex}` });
+            }
+            if (op.type !== 'add') oldCounter += 1;
+            if (op.type !== 'remove') newCounter += 1;
+          }
+          if (trailingFold > 0) items.push({ kind: 'fold', count: trailingFold, key: `f:${foldIndex}` });
+          const source: LyraVirtualListIndexedSource<DiffVirtualUnifiedRow> = {
+            count: items.length,
+            itemAt: (index) => items[index]!,
+            keyAt: (index) => items[index]!.key,
+          };
+          cached = {
+            ops: this.diffOps,
+            contextLines: this.contextLines,
+            forcedVisibleOps: this.forcedVisibleOps,
+            source,
+            rowIndexByOpIndex,
+            count: items.length,
+          };
+          this.unifiedVirtualCache = cached;
+        } else {
+          cached = undefined;
+          this.unifiedVirtualCache = undefined;
+        }
+      }
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD) {
+        this.ensureVirtualList();
+        this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
+        const renderItem = (row: DiffVirtualUnifiedRow): TemplateResult => {
+          if (row.kind === 'fold') return this.foldMarker(row.count);
+          const marker = row.op.type === 'add' ? '+' : row.op.type === 'remove' ? '-' : ' ';
+          const lines = row.op.type === 'add' ? this.highlightedNewLines : this.highlightedOldLines;
+          return this.renderDiffLine(row.op, marker, this.renderInlineContent(row.op, lines?.[row.lineIndex]), context);
+        };
+        return html`<pre><lr-virtual-list
+          class="diff-virtual-list"
+          row-projection="light"
+          row-height="auto"
+          .source=${cached.source}
+          .renderItem=${renderItem}
+          .overscan=${8}
+          @lr-visible-range-change=${this.stopInternalListEvent}
+          @lr-virtual-scroll=${this.stopInternalListEvent}
+          @lr-load-more=${this.stopInternalListEvent}
+          ${ref(this.bindVirtualList)}
+        ></lr-virtual-list></pre>`;
+      }
+    }
+    const { visible, foldBefore, trailingFold } = this.computeFolds();
     let oldCounter = 0;
     let newCounter = 0;
-    if (virtualize && visible.size > DIFF_VIRTUAL_THRESHOLD) {
-      this.ensureVirtualList();
-      const items: DiffVirtualUnifiedRow[] = [];
-      const rowIndexByOpIndex = new Map<number, number>();
-      let foldIndex = 0;
-      for (let opIndex = 0; opIndex < this.diffOps.length; opIndex += 1) {
-        const op = this.diffOps[opIndex]!;
-        const fold = foldBefore.get(op);
-        if (fold !== undefined) items.push({ kind: 'fold', count: fold, key: `f:${foldIndex++}` });
-        if (visible.has(op)) {
-          rowIndexByOpIndex.set(opIndex, items.length);
-          const lineIndex = op.type === 'add' ? newCounter : oldCounter;
-          items.push({ kind: 'op', op, lineIndex, key: `o:${opIndex}` });
-        }
-        if (op.type !== 'add') oldCounter += 1;
-        if (op.type !== 'remove') newCounter += 1;
-      }
-      if (trailingFold > 0) items.push({ kind: 'fold', count: trailingFold, key: `f:${foldIndex}` });
-      this.virtualRowIndexByOpIndex = rowIndexByOpIndex;
-      const renderItem = (row: DiffVirtualUnifiedRow): TemplateResult => {
-        if (row.kind === 'fold') return this.foldMarker(row.count);
-        const marker = row.op.type === 'add' ? '+' : row.op.type === 'remove' ? '-' : ' ';
-        const lines = row.op.type === 'add' ? this.highlightedNewLines : this.highlightedOldLines;
-        return this.renderDiffLine(row.op, marker, this.renderInlineContent(row.op, lines?.[row.lineIndex]), context);
-      };
-      return html`<pre><lr-virtual-list
-        class="diff-virtual-list"
-        row-projection="light"
-        row-height="auto"
-        .items=${items}
-        .keyFunction=${LyraDiffView.unifiedRowKey}
-        .renderItem=${renderItem}
-        .overscan=${8}
-        @lr-visible-range-change=${this.stopInternalListEvent}
-        @lr-virtual-scroll=${this.stopInternalListEvent}
-        @lr-load-more=${this.stopInternalListEvent}
-        ${ref(this.bindVirtualList)}
-      ></lr-virtual-list></pre>`;
-    }
     this.virtualRowIndexByOpIndex = undefined;
     const rows: TemplateResult[] = [];
     for (const op of this.diffOps) {
@@ -1229,49 +1314,76 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   }
 
   private renderSplit(virtualize: boolean): TemplateResult {
-    const { visible, foldBefore, trailingFold } = this.computeFolds();
     const context = this.lineRenderContext();
     if (this.splitRows?.ops !== this.diffOps) this.splitRows = { ops: this.diffOps, rows: pairOpsForSplit(this.diffOps) };
     const splitRows = this.splitRows.rows;
-    let oldCounter = 0;
-    let newCounter = 0;
     if (virtualize && splitRows.length > DIFF_VIRTUAL_THRESHOLD) {
-      const items: DiffVirtualSplitRow[] = [];
-      const rowIndexByOpIndex = new Map<number, number>();
-      let foldIndex = 0;
-      for (let rowIndex = 0; rowIndex < splitRows.length; rowIndex += 1) {
-        const row = splitRows[rowIndex]!;
-        const foldOp =
-          row.left && row.left.type === 'equal' ? row.left : row.right && row.right.type === 'equal' ? row.right : null;
-        const fold = foldOp ? foldBefore.get(foldOp) : undefined;
-        if (fold !== undefined) items.push({ kind: 'fold', count: fold, key: `sf:${foldIndex++}` });
-        const rowHidden = foldOp !== null && !visible.has(foldOp);
-        if (!rowHidden) {
-          const itemIndex = items.length;
-          if (row.left) {
-            const leftIdx = this.opIndexMap.get(row.left);
-            if (leftIdx !== undefined) rowIndexByOpIndex.set(leftIdx, itemIndex);
+      let cached = this.splitVirtualCache;
+      if (
+        !cached ||
+        cached.ops !== this.diffOps ||
+        cached.contextLines !== this.contextLines ||
+        cached.forcedVisibleOps !== this.forcedVisibleOps
+      ) {
+        const { visible, foldBefore, trailingFold } = this.computeFolds();
+        let oldCounter = 0;
+        let newCounter = 0;
+        const items: DiffVirtualSplitRow[] = [];
+        const rowIndexByOpIndex = new Map<number, number>();
+        let foldIndex = 0;
+        for (let rowIndex = 0; rowIndex < splitRows.length; rowIndex += 1) {
+          const row = splitRows[rowIndex]!;
+          const foldOp =
+            row.left && row.left.type === 'equal' ? row.left : row.right && row.right.type === 'equal' ? row.right : null;
+          const fold = foldOp ? foldBefore.get(foldOp) : undefined;
+          if (fold !== undefined) items.push({ kind: 'fold', count: fold, key: `sf:${foldIndex++}` });
+          const rowHidden = foldOp !== null && !visible.has(foldOp);
+          if (!rowHidden) {
+            const itemIndex = items.length;
+            if (row.left) {
+              const leftIdx = this.opIndexMap.get(row.left);
+              if (leftIdx !== undefined) rowIndexByOpIndex.set(leftIdx, itemIndex);
+            }
+            if (row.right) {
+              const rightIdx = this.opIndexMap.get(row.right);
+              if (rightIdx !== undefined) rowIndexByOpIndex.set(rightIdx, itemIndex);
+            }
+            items.push({
+              kind: 'pair',
+              left: row.left,
+              right: row.right,
+              leftLineIndex: row.left ? oldCounter : -1,
+              rightLineIndex: row.right ? newCounter : -1,
+              key: `sp:${rowIndex}`,
+            });
           }
-          if (row.right) {
-            const rightIdx = this.opIndexMap.get(row.right);
-            if (rightIdx !== undefined) rowIndexByOpIndex.set(rightIdx, itemIndex);
-          }
-          items.push({
-            kind: 'pair',
-            left: row.left,
-            right: row.right,
-            leftLineIndex: row.left ? oldCounter : -1,
-            rightLineIndex: row.right ? newCounter : -1,
-            key: `sp:${rowIndex}`,
-          });
+          if (row.left) oldCounter += 1;
+          if (row.right) newCounter += 1;
         }
-        if (row.left) oldCounter += 1;
-        if (row.right) newCounter += 1;
+        if (trailingFold > 0) items.push({ kind: 'fold', count: trailingFold, key: `sf:${foldIndex}` });
+        if (items.length > DIFF_VIRTUAL_THRESHOLD) {
+          const source: LyraVirtualListIndexedSource<DiffVirtualSplitRow> = {
+            count: items.length,
+            itemAt: (index) => items[index]!,
+            keyAt: (index) => items[index]!.key,
+          };
+          cached = {
+            ops: this.diffOps,
+            contextLines: this.contextLines,
+            forcedVisibleOps: this.forcedVisibleOps,
+            source,
+            rowIndexByOpIndex,
+            count: items.length,
+          };
+          this.splitVirtualCache = cached;
+        } else {
+          cached = undefined;
+          this.splitVirtualCache = undefined;
+        }
       }
-      if (trailingFold > 0) items.push({ kind: 'fold', count: trailingFold, key: `sf:${foldIndex}` });
-      if (items.length > DIFF_VIRTUAL_THRESHOLD) {
+      if (cached && cached.count > DIFF_VIRTUAL_THRESHOLD) {
         this.ensureVirtualList();
-        this.virtualRowIndexByOpIndex = rowIndexByOpIndex;
+        this.virtualRowIndexByOpIndex = cached.rowIndexByOpIndex;
         const renderItem = (row: DiffVirtualSplitRow): TemplateResult => {
           if (row.kind === 'fold') {
             return html`<div class="split-virtual-row"><div class="split-virtual-cell">${this.foldMarker(row.count)}</div><div class="split-virtual-cell">${this.foldMarker(row.count)}</div></div>`;
@@ -1282,8 +1394,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           class="diff-virtual-list"
           row-projection="light"
           row-height="auto"
-          .items=${items}
-          .keyFunction=${LyraDiffView.splitRowKey}
+          .source=${cached.source}
           .renderItem=${renderItem}
           .overscan=${8}
           @lr-visible-range-change=${this.stopInternalListEvent}
@@ -1292,9 +1403,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           ${ref(this.bindVirtualList)}
         ></lr-virtual-list></div>`;
       }
-      oldCounter = 0;
-      newCounter = 0;
     }
+    const { visible, foldBefore, trailingFold } = this.computeFolds();
+    let oldCounter = 0;
+    let newCounter = 0;
     this.virtualRowIndexByOpIndex = undefined;
     const leftCells: TemplateResult[] = [];
     const rightCells: TemplateResult[] = [];
@@ -1351,7 +1463,26 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   override render(): TemplateResult {
     const sanitizedMaxHeight = sanitizeCssLength(this.maxHeight);
-    const virtualize = Boolean(sanitizedMaxHeight);
+    if (!this.hasUpdated && !sanitizedMaxHeight) {
+      this.hostHadExternalBlockSize = hasExternalHostBlockSize(this);
+    }
+    const viewport = this.diffOps.length > DIFF_VIRTUAL_THRESHOLD
+      ? detectBoundedViewport(
+          this,
+          this.baseElement,
+          Boolean(sanitizedMaxHeight),
+          '--lr-diff-view-max-height',
+          this.hostHadExternalBlockSize,
+        )
+      : { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
+    const virtualize = viewport.bounded;
+    this.virtualScroller = viewport.scroller;
+    if (this.virtualList) this.virtualList.scrollElement = this.resolveVirtualScroller();
+    const baseClass = virtualize && viewport.hostHeightBounded
+      ? 'host-height-bounded'
+      : virtualize && viewport.hostMaxBounded
+        ? 'host-max-bounded'
+        : nothing;
     if (this.diffTooLarge) {
       return html`<div
         part="base"
@@ -1361,6 +1492,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     }
     return html`<div
       part="base"
+      class=${baseClass}
       ${ref(this.bindBaseElement)}
       data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
       style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}

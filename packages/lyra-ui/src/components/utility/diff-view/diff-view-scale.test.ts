@@ -198,3 +198,72 @@ it('virtualizes height-capped diffs beyond 500 rows in unified and split layouts
     el.remove();
   }
 });
+
+it('virtualizes diffs constrained by CSS custom property, host height, host max-height, or ancestor scroller', async () => {
+  const oldLines = Array.from({ length: 600 }, (_, i) => `fn row_${i}() { return ${i}; }`);
+  const newLines = oldLines.slice();
+  newLines[500] = 'fn row_500() { return foundTarget(); }';
+  const oldText = oldLines.join('\n');
+  const newText = newLines.join('\n');
+
+  for (const style of [
+    '--lr-diff-view-max-height: 280px',
+    'height: 280px',
+    'max-height: 280px',
+  ]) {
+    const el = document.createElement('lr-diff-view');
+    el.setAttribute('style', style);
+    el.oldText = oldText;
+    el.newText = newText;
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null, style).to.equal(true);
+      expect(el.shadowRoot!.querySelectorAll('[part="line"]').length, style).to.be.lessThan(150);
+      expect(await el.search('foundTarget')).to.equal(1);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('[part="line"]').length, `${style} after search`).to.be.lessThan(150);
+      expect(el.shadowRoot!.querySelector('[part="line"][data-active-match]')?.textContent).to.include('foundTarget');
+    } finally {
+      el.remove();
+    }
+  }
+
+  const scroller = document.createElement('div');
+  scroller.style.height = '280px';
+  scroller.style.overflowY = 'auto';
+  const nested = document.createElement('lr-diff-view');
+  nested.oldText = oldText;
+  nested.newText = newText;
+  scroller.append(nested);
+  document.body.append(scroller);
+  try {
+    await nested.updateComplete;
+    expect(nested.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(nested.shadowRoot!.querySelectorAll('[part="line"]').length).to.be.lessThan(150);
+
+    // Folding a height-capped diff below the threshold falls back to direct rendering in both layouts.
+    nested.contextLines = 1;
+    await nested.updateComplete;
+    expect(nested.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+    nested.layout = 'split';
+    await nested.updateComplete;
+    expect(nested.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+
+    // Multiple scattered changes with contextLines keep visible rows above threshold with fold rows.
+    const multiOld = Array.from({ length: 600 }, (_, i) => (i % 40 === 0 ? '' : `line-${i}`));
+    const multiNew = multiOld.slice();
+    for (let i = 10; i < 580; i += 20) multiNew[i] = `changed-${i}`;
+    nested.oldText = multiOld.join('\n');
+    nested.newText = multiNew.join('\n');
+    nested.contextLines = 3;
+    await nested.updateComplete;
+    expect(nested.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(await nested.search('changed-550')).to.equal(1);
+    nested.layout = 'unified';
+    await nested.updateComplete;
+    expect(nested.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  } finally {
+    scroller.remove();
+  }
+});

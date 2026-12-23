@@ -67,4 +67,42 @@ describe('computeLineDiff properties', () => {
     expect(ops!.filter((op) => op.type !== 'add').map((op) => op.text)).to.deep.equal(oldLines);
     expect(ops!.filter((op) => op.type !== 'remove').map((op) => op.text)).to.deep.equal(newLines);
   });
+
+  it('matches exact LCS on large interned inputs with repeated tokens and enforces maxSteps', () => {
+    fc.assert(
+      fc.property(
+        fc.array(lineArb, { minLength: 35, maxLength: 75 }),
+        fc.array(lineArb, { minLength: 35, maxLength: 75 }),
+        (oldLines, newLines) => {
+          const ops = computeLineDiff(oldLines, newLines);
+          const rebuiltOld = ops.filter((op) => op.type !== 'add').map((op) => op.text);
+          const rebuiltNew = ops.filter((op) => op.type !== 'remove').map((op) => op.text);
+          expect(rebuiltOld).to.deep.equal(oldLines);
+          expect(rebuiltNew).to.deep.equal(newLines);
+          const equalCount = ops.filter((op) => op.type === 'equal').length;
+          expect(equalCount).to.equal(referenceLcsLength(oldLines, newLines));
+        },
+      ),
+      propertyRuns(50),
+    );
+
+    const oldSmall = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const newSmall = ['x', 'y', 'z', 'w', 'v', 'u'];
+    expect(computeLineDiffBounded(oldSmall, newSmall, 0)).to.equal(null);
+    expect(computeLineDiffBounded(oldSmall, newSmall, 1)).to.equal(null);
+
+    const oldRepeated = Array.from({ length: 200 }, (_, i) => `tok-${i % 7}`);
+    const newRepeated = Array.from({ length: 200 }, (_, i) => `tok-${(i * 3 + 1) % 7}`);
+    expect(computeLineDiffBounded(oldRepeated, newRepeated, 0)).to.equal(null);
+    expect(computeLineDiffBounded(oldRepeated, newRepeated, 1)).to.equal(null);
+    expect(computeLineDiffBounded(oldRepeated, newRepeated, 5)).to.equal(null);
+
+    const old10k = Array.from({ length: 10_000 }, (_, i) => `line_${i}`);
+    const new10k = old10k.slice();
+    for (let i = 0; i < 10_000; i += 10) new10k[i] = `edited_${i}`;
+    const ops10k = computeLineDiffBounded(old10k, new10k, 4_000_000);
+    expect(ops10k !== null).to.equal(true);
+    expect(ops10k!.filter((op) => op.type !== 'add').map((op) => op.text)).to.deep.equal(old10k);
+    expect(ops10k!.filter((op) => op.type !== 'remove').map((op) => op.text)).to.deep.equal(new10k);
+  });
 });

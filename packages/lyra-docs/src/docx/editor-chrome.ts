@@ -147,6 +147,17 @@ export function hasUnsavedDocumentContent(
   return Boolean(page.textContent?.trim()) || page.querySelector('img, svg, table, .docx-drawing, .docx-table') !== null;
 }
 
+let zoomLabelsCache: { locale: string; labels: ReadonlyMap<number, string> } | null = null;
+function zoomPercentLabel(level: number, locale: string): string {
+  if (zoomLabelsCache?.locale !== locale) {
+    zoomLabelsCache = {
+      locale,
+      labels: new Map(zoomLevels.map(value => [value, formatNumber(value, locale, { style: 'percent' })])),
+    };
+  }
+  return zoomLabelsCache.labels.get(level) ?? formatNumber(level, locale, { style: 'percent' });
+}
+
 export function renderEditorZoom(options: {
   readonly strings: LyraElement['strings'];
   readonly effectiveLocale: string;
@@ -165,7 +176,7 @@ export function renderEditorZoom(options: {
       if (typeof event.detail.value === 'string') options.onChange(normalizeZoom(event.detail.value));
     }}>
     <${optionTag} value="fit">${options.localize('docxEditorZoomFit')}</${optionTag}>
-    ${levels.map(level => staticHtml`<${optionTag} value=${String(level)}>${formatNumber(level, options.effectiveLocale, { style: 'percent' })}</${optionTag}>`)}
+    ${levels.map(level => staticHtml`<${optionTag} value=${String(level)}>${zoomPercentLabel(level, options.effectiveLocale)}</${optionTag}>`)}
   </${selectTag}>`;
 }
 

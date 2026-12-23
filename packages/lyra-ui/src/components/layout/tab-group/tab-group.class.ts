@@ -507,8 +507,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     containShadowChildEvents(this.renderRoot, OVERFLOW_DRAWER_EVENTS);
     // Hydration preserves the native-slot fallback until real light-DOM
     // assignment becomes visible. Browser-only mounts sync immediately.
-    if (this.hasUpdated) this.syncTabs();
-    else this.seedFirstRenderState(this.syncTabs);
+    if (this.hasUpdated) {
+      this.syncTabs();
+      this.overflowController.onConnected();
+    } else this.seedFirstRenderState(this.syncTabs);
     this.projection.observeHost();
   }
 
@@ -669,7 +671,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if ((changed.has('active') || changed.has('tabs')) && this.active) {
       this.overflowController.requestReveal(this.active);
     }
-    this.overflowController.onUpdated();
+    this.overflowController.onUpdated(changed);
     const panelFocus = this.panelFocusRepair;
     this.panelFocusRepair = null;
     if (panelFocus && (!panelFocus.owner.isConnected || panelFocus.owner.hasAttribute('hidden'))) {

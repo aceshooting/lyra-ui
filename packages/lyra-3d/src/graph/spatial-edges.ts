@@ -147,7 +147,7 @@ function createEdgeController(data: GraphSpatialData, resources: GraphSpatialEdg
   const { edgeStart: start, edgeEnd: end, edgePath: path, stroke, edgeColor: colors, edgeCurvature: curvature } = attributes;
   const { anchors, patternRows, offsets, valid, partialRows, values } = storage;
   const { window, lyraView } = uniforms;
-  const color = new Color(); let translucent = false, revision = 0;
+  const color = new Color(); const scratchRgba = { r: 0, g: 0, b: 0, a: 0 }; let translucent = false, revision = 0;
   let partialCount = 0, fullChange = true, denseChange = false;
   const changedRows = new Set<number>();
   let lookup: GraphPositionLookup | undefined;
@@ -188,7 +188,15 @@ function createEdgeController(data: GraphSpatialData, resources: GraphSpatialEdg
     // Keyboard focus outranks selection and hover, matching the node and decoration paint.
     const focused = state.focus === item, selected = focused || state.selected.has(item) || state.hover === item;
     const raw = appearance.edgeColors, dangling = appearance.dangling?.[edge] === 1;
-    const rgba = focused ? style.focus : selected ? style.accent : style.forcedColors ? style.foreground : raw ? { r: raw[edge * 4]!, g: raw[edge * 4 + 1]!, b: raw[edge * 4 + 2]!, a: raw[edge * 4 + 3]! } : style.muted;
+    let rgba;
+    if (focused) rgba = style.focus;
+    else if (selected) rgba = style.accent;
+    else if (style.forcedColors) rgba = style.foreground;
+    else if (raw) {
+      const c = edge * 4;
+      scratchRgba.r = raw[c]!; scratchRgba.g = raw[c + 1]!; scratchRgba.b = raw[c + 2]!; scratchRgba.a = raw[c + 3]!;
+      rgba = scratchRgba;
+    } else rgba = style.muted;
     paintColor(rgba, color);
     const alpha = rgba.a * (!style.forcedColors && state.dimmed.has(item) ? appearance.dimmedOpacity ?? 0.35 : 1);
     const baseWidth = appearance.edgeWidths?.[edge] ?? style.lineWidth;

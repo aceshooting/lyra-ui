@@ -1,8 +1,9 @@
 /**
  * `#version 300 es` instanced WebGL2 shaders for raw zero-dependency graph rendering.
- * - Instanced SDF node program: circles, area-matched squares, diamonds, AA, selection/focus rings.
- * - Instanced edge ribbon program: fetches live endpoints from `NodeDataTexture` via `texelFetch`,
- *   supports straight + quadratic curved ribbons, dashes, dangling stubs, and directed arrowheads.
+ * - Compile-time `#define PICKING_MODE` and `#define FORCED_COLORS` specialization eliminates
+ *   per-fragment uniform branching and unused varyings.
+ * - Flat uniform-location structs populated once at program link time eliminate per-frame string
+ *   Map lookups and bind immutable texture unit / focal-length uniforms once.
  */
 
 const COMMON_UNPACK_GLSL = `
@@ -11,21 +12,31 @@ vec4 fetchTexel(sampler2D tex, int index, int sub) {
   int row = index >> 10;
   return texelFetch(tex, ivec2(col, row), 0);
 }
+#ifndef PICKING_MODE
 vec3 unpackRgb24(float packed) {
   int v = int(packed + 0.5);
   return vec3(float((v >> 16) & 255), float((v >> 8) & 255), float(v & 255)) / 255.0;
 }
+#else
 vec3 encodePickId(int id) {
   return vec3(float((id >> 16) & 255), float((id >> 8) & 255), float(id & 255)) / 255.0;
 }
+#endif
 `;
+
+/** Injects compile-time `#define <NAME> 1` directives directly after `#version 300 es`. */
+export function specializeGl2Shader(source: string, defines: readonly string[]): string {
+  if (defines.length === 0) return source;
+  const header = defines.map((name) => `#define ${name} 1`).join('\n');
+  return source.replace('#version 300 es\n', `#version 300 es\n${header}\n`);
+}
 
 export const NODE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-layout(location = 0) in vec2 aCorner;
+layout(location = 1) in float aLocalId;
 
 uniform sampler2D uNodeTex;
 uniform mat4 uViewProj;
@@ -33,69 +44,116 @@ uniform vec2 uViewport;
 uniform float uFocalLength;
 uniform float uDpr;
 uniform int uSizeMode;
-uniform int uPickMode;
-uniform int uForcedColors;
+uniform int uBatchSize;
+uniform int uItemCount;
+
+#ifndef PICKING_MODE
+#ifdef FORCED_COLORS
 uniform vec4 uForeground;
+#endif
 uniform vec4 uAccent;
 uniform vec4 uFocus;
 uniform float uDimmedOpacity;
+uniform int uHoverIndex;
+uniform int uFocusIndex;
 
-out vec2 vUv;
-out vec4 vColor;
-out vec4 vRingColor;
-out float vShape;
-out float vExpandable;
-out float vHasRing;
-out vec3 vPickColor;
+flat out vec4 vColor;
+flat out vec4 vRingColor;
+flat out vec2 vInnerOuterR2;
+flat out float vExpandable;
+flat out float vHasRing;
+flat out float vAa;
+#else
+uniform float uMinPickRadius;
+flat out vec3 vPickColor;
+#endif
+
+flat out float vShape;
+flat out float vPadFactor;
 
 ${COMMON_UNPACK_GLSL}
 
 void main() {
-  int id = gl_InstanceID;
+  int id = gl_InstanceID * uBatchSize + int(aLocalId + 0.5);
+  if (id >= uItemCount) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
   vec4 t0 = fetchTexel(uNodeTex, id, 0);
-  vec4 t1 = fetchTexel(uNodeTex, id, 1);
-  vec3 worldPos = t0.xyz;
   float radius = max(t0.w, 0.0);
-  int shapeBits = int(t1.z + 0.5);
-  int shape = shapeBits & 3;
-  int expandable = (shapeBits >> 3) & 1;
-  int state = int(t1.w + 0.5);
-
-  vec4 clip = uViewProj * vec4(worldPos, 1.0);
+  vec4 clip = uViewProj * vec4(t0.xyz, 1.0);
   if (clip.w <= 0.0 || radius <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
     return;
   }
 
   float screenRadiusPx = uSizeMode == 1
     ? (radius * uViewport.y * 0.5 * uFocalLength) / clip.w
     : radius;
-  if (uPickMode == 1) {
-    screenRadiusPx = max(screenRadiusPx + 2.0, 12.0);
-  }
-  float padFactor = uPickMode == 1 ? 1.0 : 1.35;
-  float quadPx = max(screenRadiusPx, 1.0) * padFactor;
-  vec2 ndcOffset = (aCorner * quadPx * 2.0) / max(uViewport, vec2(1.0));
-  gl_Position = vec4(clip.xy + ndcOffset * clip.w, clip.z, clip.w);
 
-  vUv = aCorner * padFactor;
+  #ifdef PICKING_MODE
+  screenRadiusPx = max(screenRadiusPx + 2.0, uMinPickRadius);
+  float padFactor = 1.06;
+  float quadPx = screenRadiusPx * padFactor;
+  vec2 ndcScale = (quadPx * 2.0) / max(uViewport, vec2(1.0));
+  if (abs(clip.x) > clip.w * (1.0 + ndcScale.x) || abs(clip.y) > clip.w * (1.0 + ndcScale.y)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
+  vec4 t1 = fetchTexel(uNodeTex, id, 1);
+  int shape = int(t1.z + 0.5) & 3;
+  gl_Position = clip;
+  gl_PointSize = clamp(quadPx * 2.0 * uDpr, 1.0, 256.0);
+  vPadFactor = padFactor;
   vShape = float(shape);
-  vExpandable = float(expandable);
   vPickColor = encodePickId(id + 1);
+  #else
+  vec4 t1 = fetchTexel(uNodeTex, id, 1);
+  int shapeBits = int(t1.z + 0.5);
+  int shape = shapeBits & 3;
+  int expandable = (shapeBits >> 3) & 1;
+  int state = int(t1.w + 0.5);
 
   bool selected = (state & 1) != 0;
   bool dimmed = (state & 2) != 0;
-  bool hovered = (state & 4) != 0;
-  bool focused = (state & 8) != 0;
+  bool hovered = (state & 4) != 0 || id == uHoverIndex;
+  bool focused = (state & 8) != 0 || id == uFocusIndex;
+  bool hasRing = selected || hovered || focused;
 
-  vec3 baseRgb = uForcedColors == 1 ? uForeground.rgb : unpackRgb24(t1.x);
-  float alpha = t1.y;
-  if (dimmed && !selected && !hovered && !focused && uForcedColors == 0) {
-    alpha *= uDimmedOpacity;
+  float padFactor = hasRing ? 1.35 : 1.06;
+  float quadPx = max(screenRadiusPx, 1.0) * padFactor;
+  vec2 ndcScale = (quadPx * 2.0) / max(uViewport, vec2(1.0));
+  if (abs(clip.x) > clip.w * (1.0 + ndcScale.x) || abs(clip.y) > clip.w * (1.0 + ndcScale.y)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
   }
+  gl_Position = clip;
+  gl_PointSize = clamp(quadPx * 2.0 * uDpr, 1.0, 256.0);
+
+  float aa = max(1.25 / max(screenRadiusPx, 1.0), 0.02);
+  float innerR = max(1.0 - aa, 0.0);
+  float outerR = 1.0 + aa;
+  vPadFactor = padFactor;
+  vShape = float(shape);
+  vExpandable = float(expandable);
+  vAa = aa;
+  vInnerOuterR2 = vec2(innerR * innerR, outerR * outerR);
+
+  #ifdef FORCED_COLORS
+  vec3 baseRgb = uForeground.rgb;
+  float alpha = t1.y;
+  #else
+  vec3 baseRgb = unpackRgb24(t1.x);
+  float alpha = (dimmed && !hasRing) ? t1.y * uDimmedOpacity : t1.y;
+  #endif
   vColor = vec4(baseRgb, alpha);
-  vHasRing = (selected || hovered || focused) ? 1.0 : 0.0;
+  vHasRing = hasRing ? 1.0 : 0.0;
   vRingColor = focused ? uFocus : uAccent;
+  #endif
 }
 `;
 
@@ -103,15 +161,19 @@ export const NODE_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 
-uniform int uPickMode;
+flat in float vShape;
+flat in float vPadFactor;
 
-in vec2 vUv;
-in vec4 vColor;
-in vec4 vRingColor;
-in float vShape;
-in float vExpandable;
-in float vHasRing;
-in vec3 vPickColor;
+#ifdef PICKING_MODE
+flat in vec3 vPickColor;
+#else
+flat in vec4 vColor;
+flat in vec4 vRingColor;
+flat in vec2 vInnerOuterR2;
+flat in float vExpandable;
+flat in float vHasRing;
+flat in float vAa;
+#endif
 
 out vec4 fragColor;
 
@@ -127,13 +189,38 @@ float nodeSdf(vec2 p, float shape) {
 }
 
 void main() {
-  float d = nodeSdf(vUv, vShape);
-  if (uPickMode == 1) {
-    if (d > 0.0) discard;
-    fragColor = vec4(vPickColor, 1.0);
+  vec2 uv = vec2(gl_PointCoord.x * 2.0 - 1.0, 1.0 - gl_PointCoord.y * 2.0) * vPadFactor;
+
+  #ifdef PICKING_MODE
+  if (vShape < 0.5) {
+    if (dot(uv, uv) > 1.0) discard;
+  } else if (nodeSdf(uv, vShape) > 0.0) {
+    discard;
+  }
+  fragColor = vec4(vPickColor, 1.0);
+  #else
+  if (vShape < 0.5 && vHasRing < 0.5) {
+    float r2 = dot(uv, uv);
+    if (r2 > vInnerOuterR2.y) discard;
+    float alpha = r2 < vInnerOuterR2.x
+      ? vColor.a
+      : (1.0 - smoothstep(vInnerOuterR2.x, vInnerOuterR2.y, r2)) * vColor.a;
+    if (alpha <= 0.002) discard;
+    vec3 rgb = vColor.rgb;
+    if (vExpandable > 0.5 && r2 < 1.0) {
+      vec2 badge = uv - vec2(0.62, 0.62);
+      if (dot(badge, badge) < 0.0576) {
+        float crossMask = (abs(badge.x) < 0.05 && abs(badge.y) < 0.13) || (abs(badge.y) < 0.05 && abs(badge.x) < 0.13) ? 1.0 : 0.0;
+        rgb = mix(vec3(1.0), vec3(0.12), crossMask);
+        alpha = 1.0;
+      }
+    }
+    fragColor = vec4(rgb, alpha);
     return;
   }
-  float aa = max(fwidth(d), 0.02);
+
+  float d = nodeSdf(uv, vShape);
+  float aa = vAa;
   float fillMask = 1.0 - smoothstep(-aa, aa, d);
   float ringMask = 0.0;
   if (vHasRing > 0.5) {
@@ -145,15 +232,15 @@ void main() {
 
   vec3 rgb = mix(vColor.rgb, vRingColor.rgb, clamp(ringMask, 0.0, 1.0));
   if (vExpandable > 0.5 && fillMask > 0.5) {
-    vec2 badge = vUv - vec2(0.62, 0.62);
-    float bd = length(badge) - 0.24;
-    if (bd < 0.0) {
+    vec2 badge = uv - vec2(0.62, 0.62);
+    if (dot(badge, badge) < 0.0576) {
       float crossMask = (abs(badge.x) < 0.05 && abs(badge.y) < 0.13) || (abs(badge.y) < 0.05 && abs(badge.x) < 0.13) ? 1.0 : 0.0;
       rgb = mix(vec3(1.0), vec3(0.12), crossMask);
       totalAlpha = 1.0;
     }
   }
   fragColor = vec4(rgb, totalAlpha);
+  #endif
 }
 `;
 
@@ -163,6 +250,7 @@ precision highp int;
 precision highp sampler2D;
 
 layout(location = 0) in vec2 aRib;
+layout(location = 1) in float aLocalId;
 
 uniform sampler2D uNodeTex;
 uniform sampler2D uEdgeTex;
@@ -171,21 +259,28 @@ uniform vec2 uViewport;
 uniform float uFocalLength;
 uniform int uSizeMode;
 uniform int uNodeCount;
-uniform int uPickMode;
-uniform int uForcedColors;
+uniform int uBatchSize;
+uniform int uItemCount;
+
+#ifndef PICKING_MODE
+#ifdef FORCED_COLORS
 uniform vec4 uForeground;
+#endif
 uniform vec4 uAccent;
 uniform float uDimmedOpacity;
+uniform int uHoverIndex;
 
 out float vAlongPx;
-out float vEdgeLenPx;
 out float vCross;
-out vec2 vDash;
-out float vDirected;
-out float vArrowLenPx;
-out float vHalfWidthPx;
-out vec4 vColor;
-out vec3 vPickColor;
+flat out float vEdgeLenPx;
+flat out vec2 vDash;
+flat out float vDirected;
+flat out float vArrowLenPx;
+flat out float vHalfWidthPx;
+flat out vec4 vColor;
+#else
+flat out vec3 vPickColor;
+#endif
 
 ${COMMON_UNPACK_GLSL}
 
@@ -200,22 +295,32 @@ vec3 curveControl(vec3 a, vec3 b, float curvature) {
 }
 
 void main() {
-  int id = gl_InstanceID;
+  int id = gl_InstanceID * uBatchSize + int(aLocalId + 0.5);
+  if (id >= uItemCount) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vec4 e0 = fetchTexel(uEdgeTex, id, 0);
-  vec4 e1 = fetchTexel(uEdgeTex, id, 1);
-
   float widthPx = e0.z;
   int flags = int(e0.w + 0.5);
   bool directed = (flags & 1) != 0;
   bool dangling = (flags & 2) != 0;
-  float dashOn = float((flags >> 2) & 255);
-  float dashOff = float((flags >> 10) & 255);
 
-  if (widthPx <= 0.0 || (uPickMode == 1 && dangling)) {
+  #ifdef PICKING_MODE
+  if (widthPx <= 0.0 || dangling) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
+  #else
+  if (widthPx <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  float dashOn = float((flags >> 2) & 255);
+  float dashOff = float((flags >> 10) & 255);
+  #endif
 
+  vec4 e1 = fetchTexel(uEdgeTex, id, 1);
   int srcIdx = int(e0.x + 0.5);
   int tgtIdx = int(e0.y + 0.5);
   vec4 nSrc = fetchTexel(uNodeTex, srcIdx, 0);
@@ -227,36 +332,49 @@ void main() {
 
   float t = aRib.x;
   float side = aRib.y;
-  vec3 worldPos;
-  vec3 worldNext;
-  if (abs(curvature) > 1e-4) {
-    vec3 ctrl = curveControl(a, b, curvature);
-    float omt = 1.0 - t;
-    worldPos = omt * omt * a + 2.0 * omt * t * ctrl + t * t * b;
-    float t2 = clamp(t + (t < 0.99 ? 0.01 : -0.01), 0.0, 1.0);
-    float omt2 = 1.0 - t2;
-    vec3 samplePos = omt2 * omt2 * a + 2.0 * omt2 * t2 * ctrl + t2 * t2 * b;
-    worldNext = t < 0.99 ? samplePos : (worldPos + (worldPos - samplePos));
-  } else {
-    worldPos = mix(a, b, t);
-    worldNext = t < 0.99 ? b : (b + (b - a));
-  }
-
   vec4 clipA = uViewProj * vec4(a, 1.0);
   vec4 clipB = uViewProj * vec4(b, 1.0);
-  vec4 clipP = uViewProj * vec4(worldPos, 1.0);
-  vec4 clipN = uViewProj * vec4(worldNext, 1.0);
-  if (clipP.w <= 0.0 || clipA.w <= 0.0 || clipB.w <= 0.0) {
+  if (clipA.w <= 0.0 || clipB.w <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
+  vec4 clipP;
   vec2 screenA = (clipA.xy / clipA.w) * uViewport * 0.5;
   vec2 screenB = (clipB.xy / clipB.w) * uViewport * 0.5;
-  vec2 screenP = (clipP.xy / clipP.w) * uViewport * 0.5;
-  vec2 screenN = (clipN.xy / clipN.w) * uViewport * 0.5;
+  vec2 tangent;
 
-  vec2 tangent = screenN - screenP;
+  if (abs(curvature) > 1e-4) {
+    vec3 ctrl = curveControl(a, b, curvature);
+    float omt = 1.0 - t;
+    vec3 worldPos = omt * omt * a + 2.0 * omt * t * ctrl + t * t * b;
+    float t2 = clamp(t + (t < 0.99 ? 0.01 : -0.01), 0.0, 1.0);
+    float omt2 = 1.0 - t2;
+    vec3 samplePos = omt2 * omt2 * a + 2.0 * omt2 * t2 * ctrl + t2 * t2 * b;
+    vec3 worldNext = t < 0.99 ? samplePos : (worldPos + (worldPos - samplePos));
+    clipP = uViewProj * vec4(worldPos, 1.0);
+    vec4 clipN = uViewProj * vec4(worldNext, 1.0);
+    if (clipP.w <= 0.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    vec2 screenP = (clipP.xy / clipP.w) * uViewport * 0.5;
+    vec2 screenN = (clipN.xy / clipN.w) * uViewport * 0.5;
+    tangent = screenN - screenP;
+  } else {
+    if (
+      (clipA.x < -clipA.w * 1.1 && clipB.x < -clipB.w * 1.1) ||
+      (clipA.x > clipA.w * 1.1 && clipB.x > clipB.w * 1.1) ||
+      (clipA.y < -clipA.w * 1.1 && clipB.y < -clipB.w * 1.1) ||
+      (clipA.y > clipA.w * 1.1 && clipB.y > clipB.w * 1.1)
+    ) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    clipP = mix(clipA, clipB, t);
+    tangent = screenB - screenA;
+  }
+
   float tanLen = length(tangent);
   if (tanLen <= 1e-4) {
     tangent = screenB - screenA;
@@ -269,22 +387,26 @@ void main() {
   vec2 dir = tangent / tanLen;
   vec2 perp = vec2(-dir.y, dir.x);
 
+  #ifdef PICKING_MODE
+  float halfWidthPx = max(widthPx * 0.5 + 2.0, 6.0);
+  vec2 ndcOffset = (perp * side * halfWidthPx * 2.0) / max(uViewport, vec2(1.0));
+  gl_Position = vec4(clipP.xy + ndcOffset * clipP.w, clipP.z + 0.0002 * clipP.w, clipP.w);
+  vPickColor = encodePickId(uNodeCount + id + 1);
+  #else
+  int state = int(e1.w + 0.5);
+  bool selected = (state & 1) != 0;
+  bool dimmed = (state & 2) != 0;
+  bool hovered = (state & 4) != 0 || (uNodeCount + id) == uHoverIndex;
+
   float edgeLenPx = max(length(screenB - screenA), 1.0);
   float tgtRadiusPx = uSizeMode == 1
     ? (max(nTgt.w, 0.0) * uViewport.y * 0.5 * uFocalLength) / clipB.w
     : max(nTgt.w, 0.0);
   float effectiveLenPx = directed && !dangling ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
 
-  int state = int(e1.w + 0.5);
-  bool selected = (state & 1) != 0;
-  bool dimmed = (state & 2) != 0;
-  bool hovered = (state & 4) != 0;
-
   float strokePx = selected ? max(widthPx, 3.0) : widthPx;
   float arrowLenPx = directed && !dangling ? max(7.0, strokePx * 3.0) : 0.0;
-  float halfWidthPx = uPickMode == 1
-    ? max(strokePx * 0.5 + 3.0, 12.0)
-    : max(strokePx * 0.5, directed && !dangling ? arrowLenPx * 0.45 : 0.75);
+  float halfWidthPx = max(strokePx * 0.5, directed && !dangling ? arrowLenPx * 0.45 : 0.75);
 
   vec2 ndcOffset = (perp * side * halfWidthPx * 2.0) / max(uViewport, vec2(1.0));
   gl_Position = vec4(clipP.xy + ndcOffset * clipP.w, clipP.z + 0.0002 * clipP.w, clipP.w);
@@ -296,14 +418,16 @@ void main() {
   vArrowLenPx = arrowLenPx;
   vDirected = (directed && !dangling) ? 1.0 : 0.0;
   vDash = dangling ? vec2(4.0, 3.0) : vec2(dashOn, dashOff);
-  vPickColor = encodePickId(uNodeCount + id + 1);
 
-  vec3 rgb = (selected || hovered) ? uAccent.rgb : (uForcedColors == 1 ? uForeground.rgb : unpackRgb24(e1.x));
+  #ifdef FORCED_COLORS
+  vec3 rgb = (selected || hovered) ? uAccent.rgb : uForeground.rgb;
   float alpha = e1.y;
-  if (dimmed && !selected && !hovered && uForcedColors == 0) {
-    alpha *= uDimmedOpacity;
-  }
+  #else
+  vec3 rgb = (selected || hovered) ? uAccent.rgb : unpackRgb24(e1.x);
+  float alpha = (dimmed && !selected && !hovered) ? e1.y * uDimmedOpacity : e1.y;
+  #endif
   vColor = vec4(rgb, alpha);
+  #endif
 }
 `;
 
@@ -311,25 +435,26 @@ export const EDGE_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 
-uniform int uPickMode;
+#ifdef PICKING_MODE
+flat in vec3 vPickColor;
+out vec4 fragColor;
 
+void main() {
+  fragColor = vec4(vPickColor, 1.0);
+}
+#else
 in float vAlongPx;
-in float vEdgeLenPx;
 in float vCross;
-in vec2 vDash;
-in float vDirected;
-in float vArrowLenPx;
-in float vHalfWidthPx;
-in vec4 vColor;
-in vec3 vPickColor;
+flat in float vEdgeLenPx;
+flat in vec2 vDash;
+flat in float vDirected;
+flat in float vArrowLenPx;
+flat in float vHalfWidthPx;
+flat in vec4 vColor;
 
 out vec4 fragColor;
 
 void main() {
-  if (uPickMode == 1) {
-    fragColor = vec4(vPickColor, 1.0);
-    return;
-  }
   if (vAlongPx > vEdgeLenPx) discard;
   float dist = abs(vCross);
   float limit = vHalfWidthPx;
@@ -341,12 +466,142 @@ void main() {
     float period = vDash.x + vDash.y;
     if (mod(vAlongPx, period) > vDash.x) discard;
   }
-  float aa = max(fwidth(dist), 0.6);
+  float aa = 0.75;
   float alpha = (1.0 - smoothstep(limit - aa, limit + aa, dist)) * vColor.a;
   if (alpha <= 0.002) discard;
   fragColor = vec4(vColor.rgb, alpha);
 }
+#endif
 `;
+
+/** Dedicated 1-varying `gl.LINES` vertex shader for straight, undirected, undashed, thin edges. */
+export const EDGE_LINE_VERTEX_SHADER = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+layout(location = 0) in vec2 aRib;
+layout(location = 1) in float aLocalId;
+
+uniform sampler2D uNodeTex;
+uniform sampler2D uEdgeTex;
+uniform mat4 uViewProj;
+uniform int uNodeCount;
+#ifdef FORCED_COLORS
+uniform vec4 uForeground;
+#endif
+uniform vec4 uAccent;
+uniform float uDimmedOpacity;
+uniform int uBatchSize;
+uniform int uItemCount;
+uniform int uHoverIndex;
+
+flat out vec4 vColor;
+
+${COMMON_UNPACK_GLSL}
+
+void main() {
+  int id = gl_InstanceID * uBatchSize + int(aLocalId + 0.5);
+  if (id >= uItemCount) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec4 e0 = fetchTexel(uEdgeTex, id, 0);
+  if (e0.z <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  int endIdx = aRib.x < 0.5 ? int(e0.x + 0.5) : int(e0.y + 0.5);
+  vec4 nEnd = fetchTexel(uNodeTex, endIdx, 0);
+  vec4 clipEnd = uViewProj * vec4(nEnd.xyz, 1.0);
+  if (clipEnd.w <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  gl_Position = vec4(clipEnd.xy, clipEnd.z + 0.0002 * clipEnd.w, clipEnd.w);
+  vec4 e1 = fetchTexel(uEdgeTex, id, 1);
+  int state = int(e1.w + 0.5);
+  bool selected = (state & 1) != 0;
+  bool dimmed = (state & 2) != 0;
+  bool hovered = (state & 4) != 0 || (uNodeCount + id) == uHoverIndex;
+  #ifdef FORCED_COLORS
+  vec3 rgb = (selected || hovered) ? uAccent.rgb : uForeground.rgb;
+  float alpha = e1.y;
+  #else
+  vec3 rgb = (selected || hovered) ? uAccent.rgb : unpackRgb24(e1.x);
+  float alpha = (dimmed && !selected && !hovered) ? e1.y * uDimmedOpacity : e1.y;
+  #endif
+  vColor = vec4(rgb, alpha);
+}
+`;
+
+export const EDGE_LINE_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+flat in vec4 vColor;
+out vec4 fragColor;
+
+void main() {
+  fragColor = vColor;
+}
+`;
+
+export interface Gl2NodeUniforms {
+  readonly uViewProj: WebGLUniformLocation | null;
+  readonly uViewport: WebGLUniformLocation | null;
+  readonly uDpr: WebGLUniformLocation | null;
+  readonly uSizeMode: WebGLUniformLocation | null;
+  readonly uForeground: WebGLUniformLocation | null;
+  readonly uAccent: WebGLUniformLocation | null;
+  readonly uFocus: WebGLUniformLocation | null;
+  readonly uDimmedOpacity: WebGLUniformLocation | null;
+  readonly uBatchSize: WebGLUniformLocation | null;
+  readonly uItemCount: WebGLUniformLocation | null;
+  readonly uHoverIndex: WebGLUniformLocation | null;
+  readonly uFocusIndex: WebGLUniformLocation | null;
+}
+
+export interface Gl2NodePickUniforms {
+  readonly uViewProj: WebGLUniformLocation | null;
+  readonly uViewport: WebGLUniformLocation | null;
+  readonly uDpr: WebGLUniformLocation | null;
+  readonly uSizeMode: WebGLUniformLocation | null;
+  readonly uMinPickRadius: WebGLUniformLocation | null;
+  readonly uBatchSize: WebGLUniformLocation | null;
+  readonly uItemCount: WebGLUniformLocation | null;
+}
+
+export interface Gl2EdgeUniforms {
+  readonly uViewProj: WebGLUniformLocation | null;
+  readonly uViewport: WebGLUniformLocation | null;
+  readonly uSizeMode: WebGLUniformLocation | null;
+  readonly uNodeCount: WebGLUniformLocation | null;
+  readonly uForeground: WebGLUniformLocation | null;
+  readonly uAccent: WebGLUniformLocation | null;
+  readonly uDimmedOpacity: WebGLUniformLocation | null;
+  readonly uBatchSize: WebGLUniformLocation | null;
+  readonly uItemCount: WebGLUniformLocation | null;
+  readonly uHoverIndex: WebGLUniformLocation | null;
+}
+
+export interface Gl2EdgePickUniforms {
+  readonly uViewProj: WebGLUniformLocation | null;
+  readonly uViewport: WebGLUniformLocation | null;
+  readonly uNodeCount: WebGLUniformLocation | null;
+  readonly uBatchSize: WebGLUniformLocation | null;
+  readonly uItemCount: WebGLUniformLocation | null;
+}
+
+export interface Gl2EdgeLineUniforms {
+  readonly uViewProj: WebGLUniformLocation | null;
+  readonly uNodeCount: WebGLUniformLocation | null;
+  readonly uForeground: WebGLUniformLocation | null;
+  readonly uAccent: WebGLUniformLocation | null;
+  readonly uDimmedOpacity: WebGLUniformLocation | null;
+  readonly uBatchSize: WebGLUniformLocation | null;
+  readonly uItemCount: WebGLUniformLocation | null;
+  readonly uHoverIndex: WebGLUniformLocation | null;
+}
 
 export interface CompiledGl2Program {
   readonly program: WebGLProgram;
@@ -354,11 +609,17 @@ export interface CompiledGl2Program {
   dispose(gl: WebGL2RenderingContext | null): void;
 }
 
-export function compileGl2Program(
+export interface BoundGl2Program<U> {
+  readonly program: WebGLProgram;
+  readonly u: U;
+  dispose(gl: WebGL2RenderingContext | null): void;
+}
+
+function linkProgram(
   gl: WebGL2RenderingContext,
   vertexSource: string,
   fragmentSource: string,
-): CompiledGl2Program {
+): WebGLProgram {
   const compile = (type: number, source: string): WebGLShader => {
     const shader = gl.createShader(type);
     if (!shader) throw new Error('Unable to allocate WebGL2 shader');
@@ -393,9 +654,16 @@ export function compileGl2Program(
   }
   gl.deleteShader(vert);
   gl.deleteShader(frag);
+  return program;
+}
 
+export function compileGl2Program(
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+): CompiledGl2Program {
+  const compiled = linkProgram(gl, vertexSource, fragmentSource);
   const uniforms = new Map<string, WebGLUniformLocation | null>();
-  const compiled = program;
   return {
     program: compiled,
     uniform(name: string): WebGLUniformLocation | null {
@@ -409,4 +677,120 @@ export function compileGl2Program(
       if (context && !context.isContextLost()) context.deleteProgram(compiled);
     },
   };
+}
+
+function bindProgramWithUniforms<U>(
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+  defines: readonly string[],
+  hasEdgeTex: boolean,
+  focalLength: number | null,
+  resolveUniforms: (loc: (name: string) => WebGLUniformLocation | null) => U,
+): BoundGl2Program<U> {
+  const compiled = linkProgram(
+    gl,
+    specializeGl2Shader(vertexSource, defines),
+    specializeGl2Shader(fragmentSource, defines),
+  );
+  const loc = (name: string) => gl.getUniformLocation(compiled, name);
+  gl.useProgram(compiled);
+  gl.uniform1i(loc('uNodeTex'), 0);
+  if (hasEdgeTex) gl.uniform1i(loc('uEdgeTex'), 1);
+  if (focalLength !== null) gl.uniform1f(loc('uFocalLength'), focalLength);
+  const u = resolveUniforms(loc);
+  gl.useProgram(null);
+  return {
+    program: compiled,
+    u,
+    dispose(context: WebGL2RenderingContext | null): void {
+      if (context && !context.isContextLost()) context.deleteProgram(compiled);
+    },
+  };
+}
+
+export function compileGl2NodeProgram(
+  gl: WebGL2RenderingContext,
+  focalLength: number,
+  forcedColors: boolean,
+): BoundGl2Program<Gl2NodeUniforms> {
+  const defines = forcedColors ? ['FORCED_COLORS'] : [];
+  return bindProgramWithUniforms(gl, NODE_VERTEX_SHADER, NODE_FRAGMENT_SHADER, defines, false, focalLength, (loc) => ({
+    uViewProj: loc('uViewProj'),
+    uViewport: loc('uViewport'),
+    uDpr: loc('uDpr'),
+    uSizeMode: loc('uSizeMode'),
+    uForeground: forcedColors ? loc('uForeground') : null,
+    uAccent: loc('uAccent'),
+    uFocus: loc('uFocus'),
+    uDimmedOpacity: forcedColors ? null : loc('uDimmedOpacity'),
+    uBatchSize: loc('uBatchSize'),
+    uItemCount: loc('uItemCount'),
+    uHoverIndex: loc('uHoverIndex'),
+    uFocusIndex: loc('uFocusIndex'),
+  }));
+}
+
+export function compileGl2NodePickProgram(
+  gl: WebGL2RenderingContext,
+  focalLength: number,
+): BoundGl2Program<Gl2NodePickUniforms> {
+  return bindProgramWithUniforms(gl, NODE_VERTEX_SHADER, NODE_FRAGMENT_SHADER, ['PICKING_MODE'], false, focalLength, (loc) => ({
+    uViewProj: loc('uViewProj'),
+    uViewport: loc('uViewport'),
+    uDpr: loc('uDpr'),
+    uSizeMode: loc('uSizeMode'),
+    uMinPickRadius: loc('uMinPickRadius'),
+    uBatchSize: loc('uBatchSize'),
+    uItemCount: loc('uItemCount'),
+  }));
+}
+
+export function compileGl2EdgeProgram(
+  gl: WebGL2RenderingContext,
+  focalLength: number,
+  forcedColors: boolean,
+): BoundGl2Program<Gl2EdgeUniforms> {
+  const defines = forcedColors ? ['FORCED_COLORS'] : [];
+  return bindProgramWithUniforms(gl, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER, defines, true, focalLength, (loc) => ({
+    uViewProj: loc('uViewProj'),
+    uViewport: loc('uViewport'),
+    uSizeMode: loc('uSizeMode'),
+    uNodeCount: loc('uNodeCount'),
+    uForeground: forcedColors ? loc('uForeground') : null,
+    uAccent: loc('uAccent'),
+    uDimmedOpacity: forcedColors ? null : loc('uDimmedOpacity'),
+    uBatchSize: loc('uBatchSize'),
+    uItemCount: loc('uItemCount'),
+    uHoverIndex: loc('uHoverIndex'),
+  }));
+}
+
+export function compileGl2EdgePickProgram(
+  gl: WebGL2RenderingContext,
+): BoundGl2Program<Gl2EdgePickUniforms> {
+  return bindProgramWithUniforms(gl, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER, ['PICKING_MODE'], true, null, (loc) => ({
+    uViewProj: loc('uViewProj'),
+    uViewport: loc('uViewport'),
+    uNodeCount: loc('uNodeCount'),
+    uBatchSize: loc('uBatchSize'),
+    uItemCount: loc('uItemCount'),
+  }));
+}
+
+export function compileGl2EdgeLineProgram(
+  gl: WebGL2RenderingContext,
+  forcedColors: boolean,
+): BoundGl2Program<Gl2EdgeLineUniforms> {
+  const defines = forcedColors ? ['FORCED_COLORS'] : [];
+  return bindProgramWithUniforms(gl, EDGE_LINE_VERTEX_SHADER, EDGE_LINE_FRAGMENT_SHADER, defines, true, null, (loc) => ({
+    uViewProj: loc('uViewProj'),
+    uNodeCount: loc('uNodeCount'),
+    uForeground: forcedColors ? loc('uForeground') : null,
+    uAccent: loc('uAccent'),
+    uDimmedOpacity: forcedColors ? null : loc('uDimmedOpacity'),
+    uBatchSize: loc('uBatchSize'),
+    uItemCount: loc('uItemCount'),
+    uHoverIndex: loc('uHoverIndex'),
+  }));
 }

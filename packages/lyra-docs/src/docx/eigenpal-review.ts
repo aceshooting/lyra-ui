@@ -21,18 +21,18 @@ export function createLyraReviewModule(deps: EigenpalReviewDependencies): Editor
   const emptyParagraph: readonly ReviewRevisionItem[] = Object.freeze([]);
   const partReview = (part: OoxmlPart): PartReview => {
     let result = partReviews.get(part);
-    if (!result) { result = { items: deriveLyraReview({ storyPart: part }, deps).items }; partReviews.set(part, result); }
+    if (!result) { result = { items: deriveLyraReview({ storyPart: part }, deps, undefined, false).items }; partReviews.set(part, result); }
     return result;
   };
   const collect = (input: ReviewModelInput): readonly ReviewItem[] => {
     const furniture = input.furnitureParts ?? [];
     if (!input.stylesPart && !input.commentsPart && !input.commentsExtendedPart && furniture.length === 0) return partReview(input.storyPart).items;
     // Keep one bounded combination per live main part; callback input objects and arrays may be recreated.
-    if (furniture.length > REVIEW_MODEL_LIMITS.parts) return deriveLyraReview(input, deps).items;
+    if (furniture.length > REVIEW_MODEL_LIMITS.parts) return deriveLyraReview(input, deps, undefined, false).items;
     const parts = [input.stylesPart, input.commentsPart, input.commentsExtendedPart, ...furniture];
     const cached = combinedReviews.get(input.storyPart);
     if (cached && cached.parts.length === parts.length && parts.every((part, index) => part === cached.parts[index])) return cached.items;
-    const items = deriveLyraReview(input, deps).items;
+    const items = deriveLyraReview(input, deps, undefined, false).items;
     combinedReviews.set(input.storyPart, { parts, items });
     return items;
   };

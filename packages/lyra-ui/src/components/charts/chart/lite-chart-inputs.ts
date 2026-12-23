@@ -3,9 +3,11 @@ import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCo
 import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, isNumericTypedArray, LONG_CHART_SNAPSHOT_CEILINGS, type LyraNumericTypedArray } from './chart-series-bounds.js';
 import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
+import { LiteChartStreamBuffer, canUseLiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 
 function safeIsArray(value: unknown): value is readonly unknown[] {
   try {
@@ -67,7 +69,50 @@ export class LiteChartInputs {
   _datasets: readonly LyraLiteChartSeries[] = Object.freeze([]);
   datasetsTruncated = false;
   hasTypedArrayData = false;
+  streamBuffer?: LiteChartStreamBuffer;
   readonly datasetsSources = new CollectionSourceTracker();
+
+  /** Materializes any active ring-buffer streams back into owned snapshots and clears the buffer. */
+  materializeStreamBuffer(keepLabels: boolean, keepDatasets: boolean): void {
+    const buffer = this.streamBuffer;
+    if (!buffer) return;
+    this.streamBuffer = undefined;
+    if (keepLabels) {
+      const labels = buffer.materializeLabels();
+      this._labels = labels;
+      this.#labelsExtent = labels.length;
+      this.offsets.labels = 0;
+      this.labelsTruncated = false;
+      this.sources.delete('labels');
+    }
+    if (keepDatasets) {
+      const datasets = buffer.materializeDatasets();
+      const previous = this._datasets;
+      this._datasets = datasets;
+      this.hasTypedArrayData = buffer.hasTypedArrayData;
+      this.seriesExtent = { count: datasets.length, domain: buffer.count };
+      this.offsets.datasets = 0;
+      this.datasetsTruncated = false;
+      this.sources.delete('datasets');
+      this.datasetsSources.isRebind('datasets', datasets, previous);
+    }
+    this.admission = this.mode().key;
+  }
+
+  /** Synchronizes admission bookkeeping after a ring-buffer append without materializing snapshots. */
+  recordStreamBufferState(buffer: LiteChartStreamBuffer): void {
+    this.streamBuffer = buffer;
+    this.hasTypedArrayData = buffer.hasTypedArrayData;
+    this.#labelsExtent = buffer.count;
+    this.seriesExtent = { count: buffer.seriesCount, domain: buffer.count };
+    this.offsets.labels = 0;
+    this.offsets.datasets = 0;
+    this.labelsTruncated = false;
+    this.datasetsTruncated = false;
+    this.admission = this.mode().key;
+    this.sources.delete('labels');
+    this.sources.delete('datasets');
+  }
 
   /** The bound and retained end that `labels` and `datasets` were last admitted with. */
   admission = '';
@@ -238,6 +283,97 @@ export class LiteChartInputs {
     this._datasets = Object.freeze(rows);
   }
 
+  /** Appends one category either via the O(1) columnar ring buffer or owned snapshot fallback. */
+  appendCategory(
+    label: string,
+    values: (number | null)[],
+    maxPoints: number,
+    onSnapshotAppend?: () => void,
+  ): { readonly usedStream: boolean; readonly priorCount: number; readonly retained: number; readonly dropped: number } {
+    const existing = this.streamBuffer;
+    let priorCount = existing ? existing.count : this._labels.length;
+    if (!existing) {
+      for (const series of this._datasets) {
+        if (series.data.length > priorCount) priorCount = series.data.length;
+      }
+    }
+    const bound = chartSeriesValueLimit(
+      existing ? existing.seriesCount : this._datasets.length,
+      1,
+      this.mode().long,
+    );
+    const requested = Math.max(0, finiteCount(maxPoints, 0));
+    const limit = requested > 0 ? Math.min(requested, bound) : bound;
+    const streamCapacity = existing
+      ? limit
+      : canUseLiteChartStreamBuffer(this.host, this.model, maxPoints, priorCount);
+
+    if (streamCapacity > 0) {
+      let buffer = existing;
+      if (!buffer) {
+        buffer = new LiteChartStreamBuffer(streamCapacity, this._labels, this._datasets);
+      } else if (buffer.capacity !== streamCapacity) {
+        buffer = buffer.resize(streamCapacity);
+      }
+      const { dropped: pushDropped, count } = buffer.push(label, values, this.host.ownerDocument?.defaultView);
+      const dropped = Math.max(pushDropped, priorCount + 1 - count);
+      this.recordStreamBufferState(buffer);
+      if (
+        dropped > 0 &&
+        (this.host.selectedIndices.length ||
+          this.host.missingCategories.length ||
+          this.host.categoryBands.length ||
+          this.host.annotations.length)
+      ) {
+        this.shiftIndexes(dropped);
+      }
+      return { usedStream: true, priorCount, retained: count, dropped };
+    }
+
+    onSnapshotAppend?.();
+    let domainLength = this._labels.length;
+    for (const series of this._datasets) domainLength = Math.max(domainLength, series.data.length);
+    const retained = Math.min(domainLength + 1, limit);
+    const start = domainLength + 1 - retained;
+    const previousLabels = this._labels;
+    const labels = new Array<string>(retained);
+    for (let i = 0; i < retained - 1; i++) labels[i] = previousLabels[start + i] ?? '';
+    labels[retained - 1] = typeof label === 'string'
+      ? label
+      : snapshotPublicCollection(label, this.host.ownerDocument?.defaultView) as string;
+    this.seriesExtent = { count: this._datasets.length, domain: retained };
+    this.setAppendedLabels(Object.freeze(labels));
+    this.offsets.datasets = 0;
+    this.sources.delete('datasets');
+    this.host.requestUpdate('labels', previousLabels);
+    const previous = this._datasets;
+    this._datasets = Object.freeze(previous.map((series, index) => {
+      const rawNext = values[index] ?? null;
+      const nextValue = rawNext === null || typeof rawNext === 'number'
+        ? rawNext
+        : snapshotPublicCollection(rawNext, this.host.ownerDocument?.defaultView) as number | null;
+      const colors = start && Array.isArray(series.colors) ? Object.freeze(series.colors.slice(start)) : series.colors;
+      if (isNumericTypedArray(series.data)) {
+        const Ctor = series.data instanceof Float32Array ? Float32Array : Float64Array;
+        const nextTyped = new Ctor(retained);
+        const copyLen = Math.max(0, Math.min(retained - 1, series.data.length - start));
+        if (copyLen > 0) nextTyped.set(series.data.subarray(start, start + copyLen), 0);
+        if (copyLen < retained - 1) nextTyped.fill(Number.NaN, copyLen, retained - 1);
+        nextTyped[retained - 1] = typeof nextValue === 'number' && Number.isFinite(nextValue) ? nextValue : Number.NaN;
+        return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: nextTyped });
+      }
+      const data = new Array<number | null>(retained);
+      for (let i = 0; i < retained - 1; i++) data[i] = start + i < series.data.length ? series.data[start + i]! : null;
+      data[retained - 1] = nextValue;
+      return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: Object.freeze(data) });
+    }));
+    this.datasetsSources.isRebind('datasets', this._datasets, previous);
+    this.datasetsTruncated = false;
+    this.host.requestUpdate('datasets', previous);
+    if (start > 0) this.shiftIndexes(start);
+    return { usedStream: false, priorCount, retained, dropped: start };
+  }
+
   /** Commits an already-owned frozen labels array produced by `appendData()` without re-walking descriptors. */
   setAppendedLabels(labels: readonly string[]): void {
     const previous = this._labels;
@@ -295,6 +431,7 @@ export class LiteChartInputs {
    *  changed their bound. */
   readmit(): void {
     if (this.mode().key === this.admission) return;
+    if (this.streamBuffer) this.materializeStreamBuffer(true, true);
     const beforeDatasets = this._datasets;
     for (const name of ['labels', 'datasets'] as const) {
       if (name === 'datasets' && this._datasets !== beforeDatasets) continue;

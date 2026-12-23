@@ -4,7 +4,6 @@ import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from './gr
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
 import type { LyraGraphColumns } from '../../../internal/typed-columns.js';
 import { admitGraphEngineColumns, type GraphEngineColumns } from './graph-engine-columns.js';
-import { graphWebglCamera } from './graph-webgl-engine.js';
 import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -18,7 +17,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './graph.styles.js';
 import { hasD3Force, loadD3, loadD3Preset, type D3Modules, type D3PresetModules } from './graph-loader.js';
-import { normalizeGraphCamera } from './graph-spatial-model.js';
+import { graphWebglCamera, normalizeGraphCamera } from './graph-spatial-model.js';
 import { finiteRange, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -829,13 +828,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private loadSpatialController() { return GraphSpatialBridge.loadDefaultSpatial(); }
   private loadLayeredLayout() { return GraphSpatialBridge.loadDefaultLayered(); }
 
-  /** Also settles the source pager's lazy registration and first render. */
+  /** Also settles the source pager's lazy registration, optional controllers, and first render. */
   protected override async getUpdateComplete(): Promise<boolean> {
     const complete = await awaitLazyChildren(this, super.getUpdateComplete());
-    const pending = this.bridge.pendingLoad();
-    if (pending) {
-      await pending;
-      if (this.isUpdatePending) return super.getUpdateComplete();
+    const pending = [
+      this.bridge.pendingLoad(),
+      this.catalog.pendingLoad(),
+      this.canvasSurface.pendingLoad(),
+    ].filter((load): load is Promise<void> => load !== undefined);
+    if (pending.length) {
+      await Promise.all(pending);
+      if (this.isUpdatePending) return this.getUpdateComplete();
     }
     return complete;
   }
@@ -1025,6 +1028,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.viewport.detachZoom();
     this.canvasSurface.releaseDetachedResources();
     this.svgSurface.releaseDetachedDom();
+    this.actions.svgCursorItems = [];
     this.simNodes = [];
     this.simLinks = [];
     this.#svgTemplate = undefined;
@@ -1183,6 +1187,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (this.renderer !== 'canvas') {
         this.canvasSurface.retire();
       }
+    }
+    if (this.view === '2d' && this.renderer === 'canvas') {
+      void this.canvasSurface.ensureLoaded();
     }
     if (changed.has('layout') && this.view === '2d' && this.isConnected && this.layout === 'force' && !hasD3Force(this.viewport.d3)) {
       this.connect2d();

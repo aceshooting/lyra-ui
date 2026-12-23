@@ -5,9 +5,27 @@ import type { LyraGraphCamera, LyraGraphNode, LyraGraphPosition } from './graph-
 
 const WORLD_LIMIT = 1_000_000;
 const CAMERA_LIMIT = WORLD_LIMIT * 10;
+const WEBGL_CAMERA_LIMIT = 3.4028234663852886e38 / 8;
+
+/** Camera distance is independent of the largest renderable world coordinate. */
+export function graphWebglCamera(value: unknown, fallback: LyraGraphCamera): LyraGraphCamera {
+  const number = (input: unknown, otherwise: number, min: number, max: number) =>
+    finiteRange(typeof input === 'number' ? input : NaN, otherwise, min, max);
+  const target = ownGraphValue(value, 'target');
+  return Object.freeze({
+    yaw: number(ownGraphValue(value, 'yaw'), fallback.yaw, -WEBGL_CAMERA_LIMIT, WEBGL_CAMERA_LIMIT) % (Math.PI * 2),
+    pitch: number(ownGraphValue(value, 'pitch'), fallback.pitch, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01),
+    distance: number(ownGraphValue(value, 'distance'), fallback.distance, 0.01, WEBGL_CAMERA_LIMIT),
+    target: Object.freeze({
+      x: number(ownGraphValue(target, 'x'), fallback.target.x, -1e7, 1e7),
+      y: number(ownGraphValue(target, 'y'), fallback.target.y, -1e7, 1e7),
+      z: number(ownGraphValue(target, 'z'), fallback.target.z, -1e7, 1e7),
+    }),
+  });
+}
 
 /** Reads an own data property of an object-typed value; anything else yields `undefined`. */
-export function ownGraphValue(value: unknown, key: string): unknown {
+function ownGraphValue(value: unknown, key: string): unknown {
   return value !== null && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
 }
 

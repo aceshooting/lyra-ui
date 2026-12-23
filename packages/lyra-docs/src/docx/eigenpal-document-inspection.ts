@@ -35,7 +35,7 @@ class InspectionFailure extends Error {
   constructor(readonly code: 'unsupported' | 'resource-limit') { super(code); }
 }
 function reject(code: 'unsupported' | 'resource-limit' = 'unsupported'): never { throw new InspectionFailure(code); }
-function data(value: unknown, key: string): unknown {
+function data(value: unknown, key: PropertyKey): unknown {
   if (!value || typeof value !== 'object') return reject();
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
   if (!descriptor || !Object.hasOwn(descriptor, 'value')) return reject();
@@ -45,7 +45,7 @@ function array(value: unknown, maximum: number): unknown[] {
   if (!Array.isArray(value)) return reject();
   if (value.length > maximum) return reject('resource-limit');
   const copy: unknown[] = [];
-  for (let i = 0; i < value.length; i++) copy.push(data(value, String(i)));
+  for (let i = 0; i < value.length; i++) copy.push(data(value, i));
   return copy;
 }
 interface NodeCopy {
@@ -95,6 +95,18 @@ function readTree(root: OoxmlElement, limits: typeof LIMITS, budget: { nodes: nu
     nodes.set(id, node); frames.push({ node, path: frame.path });
   }
   return frames;
+}
+/** Collect descendants of one copied node in document order on demand, avoiding eager maps over plain paragraphs. */
+function subtreeEntries(root: NodeCopy): { node: NodeCopy; parent: NodeCopy }[] {
+  const entries: { node: NodeCopy; parent: NodeCopy }[] = [];
+  const stack: { node: NodeCopy; parent: NodeCopy }[] = [];
+  for (let i = root.children.length - 1; i >= 0; i--) stack.push({ node: root.children[i]!, parent: root });
+  while (stack.length) {
+    const entry = stack.pop()!;
+    entries.push(entry);
+    for (let i = entry.node.children.length - 1; i >= 0; i--) stack.push({ node: entry.node.children[i]!, parent: entry.node });
+  }
+  return entries;
 }
 function clipped(text: string, maximum: number): { text: string; textTruncated: boolean } {
   const clippedText = clipText(text, maximum);
@@ -223,7 +235,7 @@ function blockText(block: unknown, budget: FragmentBudget): { text: string; text
       continue;
     }
     if (frame.index >= frame.length) { stack.pop(); continue; }
-    const node = data(frame.list, String(frame.index++));
+    const node = data(frame.list, frame.index++);
     if (--budget.nodes < 0) { budget.nodes = 0; truncated = exhausted = true; break; }
     // A canonical tree is acyclic and shallow; a shared or cyclic node or excess depth is refused.
     if (!node || typeof node !== 'object' || visited.has(node) || frame.depth >= LIMITS.depth) reject();
@@ -255,6 +267,11 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
   navigate: (run: () => DocxResult<void>) => DocxResult<void>, overrides: Partial<typeof LIMITS> = {}) {
   const limits = { ...LIMITS, ...overrides };
   let tokens = new WeakMap<object, { paragraphId: string; valid(): boolean }>(), disposed = false;
+  let previousParagraphIndexes: {
+    readonly map: ReadonlyMap<string, number>;
+    readonly ids: readonly string[];
+    readonly positions: readonly number[];
+  } | null = null;
   function query() {
     if (disposed) reject();
     for (const value of Object.values(limits)) if (!Number.isSafeInteger(value) || value < 0) reject();
@@ -283,11 +300,6 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         const id = attr(frame.node, 'styleId'); if (!id || styles.has(id)) reject(); styles.set(id, frame.node);
       }
     }
-    const descendants = new Map<string, Frame[]>();
-    for (const frame of frames) for (const ancestor of frame.path) {
-      if (!is(ancestor, 'p') && !is(ancestor, 'drawing') && !is(ancestor, 'tbl')) continue;
-      const list = descendants.get(ancestor.id) ?? []; list.push(frame); descendants.set(ancestor.id, list);
-    }
     const counts = new Map(families.map(code => [code, 0])), refused = new Set<DocxDocumentCapabilityCode>();
     const headings: { paragraph: NodeCopy; blockIndex: number; level: number; text: string; textTruncated: boolean }[] = [];
     // Only a jump from an earlier heading is reported; the first heading may start at any level.
@@ -311,15 +323,21 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
       }
       return null;
     }
-    const hiddenStyles = [...styleNodes.values()].some(node => node.ns === W && hiddenNames.has(node.name) && !['0', 'false', 'off'].includes(attr(node, 'val') ?? ''));
+    let hiddenStyles = false;
+    for (const node of styleNodes.values()) {
+      if (node.ns === W && hiddenNames.has(node.name) && !['0', 'false', 'off'].includes(attr(node, 'val') ?? '')) {
+        hiddenStyles = true;
+        break;
+      }
+    }
     for (const frame of frames) {
       const node = frame.node;
       if (is(node, 'p') && frame.path.length === 2 && frame.path[1]?.id === body.id) {
         const level = headingLevel(node); if (level === null) continue;
-        const content = descendants.get(node.id) ?? [];
+        const content = subtreeEntries(node);
         if (hiddenStyles || content.some(({ node }) => node.ns === W && (complexNames.has(node.name) || hiddenNames.has(node.name)))) { limitation('body-headings'); continue; }
         let text = '';
-        for (const entry of content) if (entry.node.value !== null && is(entry.path.at(-1)!, 't')) text += entry.node.value;
+        for (const entry of content) if (entry.node.value !== null && is(entry.parent, 't')) text += entry.node.value;
         else if (is(entry.node, 'tab') || is(entry.node, 'br')) text += ' ';
         headings.push({ paragraph: node, blockIndex: blockIndexes.get(node.id)!, level,
           ...clipped(text.replace(/[\u0000-\u001f]/g, ' '), limits.label) });
@@ -335,13 +353,13 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         const paragraph = [...frame.path].reverse().find(value => is(value, 'p')) ?? null;
         if (!inline || !properties || !picture || !graphicData || attr(graphicData, 'uri', '') !== PIC || !paragraph ||
           frame.path.some(value => value.ns === W && complexNames.has(value.name)) ||
-          (descendants.get(paragraph.id) ?? []).some(entry => entry.node.ns === W && hiddenNames.has(entry.node.name)) ||
+          subtreeEntries(paragraph).some(entry => entry.node.ns === W && hiddenNames.has(entry.node.name)) ||
           hiddenStyles || !['0', 'false', 'off'].includes(attr(properties, 'hidden', '') ?? '0')) { limitation('inline-image-descriptions'); continue; }
         counts.set('inline-image-descriptions', counts.get('inline-image-descriptions')! + 1);
         if (!(attr(properties, 'descr', '') ?? '').trim()) findings.push({ rule: 'image-description-missing', data: Object.freeze({}), paragraph });
       }
       if (is(node, 'tbl') && frame.path[1]?.id === body.id) {
-        const content = descendants.get(node.id) ?? [], direct = frame.path.length === 2;
+        const content = subtreeEntries(node), direct = frame.path.length === 2;
         const rows = node.children.filter(value => is(value, 'tr'));
         const sizes = rows.map(row => { let cells = 0; for (const value of row.children) if (is(value, 'tc')) cells++; return cells; });
         const cells = content.filter(entry => is(entry.node, 'tc'));
@@ -367,7 +385,7 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
       preserved: 'unverified' as const, renderable: 'unverified' as const, editable: 'unverified' as const, refused: refused.has(code) }))) };
   }
   function failure(error: unknown) { return refusal(error instanceof InspectionFailure ? error.code : 'unsupported'); }
-  function bodyBlocks() {
+  function bodyElement() {
     if (disposed) reject();
     const editor = current(), surface = editor.surface;
     if (!surface) reject();
@@ -379,7 +397,11 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
     if (elementName(part.root) !== wordName('document')) reject();
     const bodies = array(data(part.root, 'children'), limits.nodes).filter(value => elementName(value) === wordName('body'));
     if (bodies.length !== 1) reject();
-    return { pkg, part, valid, body: bodies[0], blocks: topLevelBlocks(bodies[0]) };
+    return { pkg, part, valid, body: bodies[0] };
+  }
+  function bodyBlocks() {
+    const resolved = bodyElement();
+    return { ...resolved, blocks: topLevelBlocks(resolved.body) };
   }
   return {
     /** Locate the semantic selection head by ancestry in the admitted canonical body. */
@@ -406,18 +428,59 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         return { ok: true, value: index < 0 ? null : index };
       } catch (error) { return failure(error); }
     },
-    /** Join painted paragraph identities to direct body block indexes without reading their text. */
+    /** Join painted paragraph identities to direct body block indexes without reading their text.
+     *  Reuses the previous map identity when no body paragraph was added, removed or reordered. */
     paragraphIndexes(): ReadonlyMap<string, number> | null {
       try {
-        const { blocks, valid } = bodyBlocks();
-        const indexes = new Map<string, number>();
-        for (const [index, block] of blocks.entries()) {
-          if (elementName(block) !== wordName('p')) continue;
-          const id = data(block, 'id');
-          if (typeof id !== 'string' || !id || indexes.has(id)) return null;
-          indexes.set(id, index);
+        const { body, valid } = bodyElement();
+        const raw = data(body, 'children');
+        if (!Array.isArray(raw) || raw.length > fragmentLimits.bodyBlocks) return null;
+        const previous = previousParagraphIndexes;
+        let same = previous !== null, matched = 0, blockIndex = 0;
+        let indexes: Map<string, number> | null = same ? null : new Map<string, number>();
+        let ids: string[] | null = same ? null : [];
+        let positions: number[] | null = same ? null : [];
+        const copyFirst = (count: number) => {
+          const map = new Map<string, number>();
+          const nextIds: string[] = [];
+          const nextPositions: number[] = [];
+          for (let i = 0; i < count; i++) {
+            const prevId = previous!.ids[i]!, prevIndex = previous!.positions[i]!;
+            map.set(prevId, prevIndex);
+            nextIds.push(prevId);
+            nextPositions.push(prevIndex);
+          }
+          return { map, ids: nextIds, positions: nextPositions };
+        };
+        for (let i = 0; i < raw.length; i++) {
+          const node = data(raw, i);
+          if (data(node, 'kind') === 'textValue') continue;
+          const index = blockIndex++;
+          const ns = data(node, 'namespaceUri'), local = data(node, 'localName');
+          if (ns !== W || local !== 'p') continue;
+          const id = data(node, 'id');
+          if (typeof id !== 'string' || !id) return null;
+          if (same) {
+            if (matched < previous!.ids.length && previous!.ids[matched] === id && previous!.positions[matched] === index) {
+              matched++;
+              continue;
+            }
+            same = false;
+            const prefix = copyFirst(matched);
+            indexes = prefix.map;
+            ids = prefix.ids;
+            positions = prefix.positions;
+          }
+          if (indexes!.has(id)) return null;
+          indexes!.set(id, index);
+          ids!.push(id);
+          positions!.push(index);
         }
-        return valid() ? indexes : null;
+        if (!valid()) return null;
+        if (same && matched === previous!.ids.length) return previous!.map;
+        const next = indexes ? { map: indexes, ids: ids!, positions: positions! } : copyFirst(matched);
+        previousParagraphIndexes = next;
+        return next.map;
       } catch { return null; }
     },
     /** Copies a bounded run of top-level body blocks; other blocks' subtrees are never visited. */
@@ -543,6 +606,6 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
       });
     },
     invalidate() { tokens = new WeakMap(); },
-    dispose() { disposed = true; tokens = new WeakMap(); },
+    dispose() { disposed = true; tokens = new WeakMap(); previousParagraphIndexes = null; },
   };
 }

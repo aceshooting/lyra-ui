@@ -71,17 +71,26 @@ export function preflightXml(
       break;
     }
     if (depth > 0 && open > offset) count();
-    if (raw.startsWith('<!--', open) || raw.startsWith('<![CDATA[', open) || raw.startsWith('<?', open)) {
+    const nextChar = raw.charCodeAt(open + 1);
+    if (nextChar === 33) {
       const comment = raw.startsWith('<!--', open);
-      const cdata = raw.startsWith('<![CDATA[', open);
-      const terminator = comment ? '-->' : cdata ? ']]>' : '?>';
-      if (comment || cdata || !/^<\?xml(?:\s|\?)/.test(raw.slice(open, open + 8))) count();
-      const end = raw.indexOf(terminator, open + (comment ? 4 : cdata ? 9 : 2));
+      const cdata = !comment && raw.startsWith('<![CDATA[', open);
+      if (comment || cdata) {
+        const terminator = comment ? '-->' : ']]>';
+        count();
+        const end = raw.indexOf(terminator, open + (comment ? 4 : 9));
+        if (end < 0) break;
+        offset = end + terminator.length;
+        continue;
+      }
+      if (raw.slice(open, open + 9).toUpperCase() === '<!DOCTYPE') throw new XmlDoctypeError();
+    } else if (nextChar === 63) {
+      if (!/^<\?xml(?:\s|\?)/.test(raw.slice(open, open + 8))) count();
+      const end = raw.indexOf('?>', open + 2);
       if (end < 0) break;
-      offset = end + terminator.length;
+      offset = end + 2;
       continue;
     }
-    if (raw.slice(open, open + 9).toUpperCase() === '<!DOCTYPE') throw new XmlDoctypeError();
     let quote = '';
     let end = open + 1;
     for (; end < raw.length; end++) {
@@ -130,21 +139,25 @@ export function isRenderedXmlChild(node: Node): boolean {
 
 export function validateDocumentComplexity(node: Node, maxNodes: number): WeakMap<Node, number> {
   const childCounts = new WeakMap<Node, number>();
-  const pending: Array<{ node: Node; depth: number }> = [{ node, depth: 0 }];
+  const pendingNodes: Node[] = [node];
+  const pendingDepths: number[] = [0];
   let count = 0;
-  while (pending.length) {
-    const current = pending.pop()!;
+  while (pendingNodes.length) {
+    const currentNode = pendingNodes.pop()!;
+    const currentDepth = pendingDepths.pop()!;
     count++;
-    if (count > maxNodes || current.depth > MAX_DEPTH) throw new LyraResourceLimitError();
-    let child: ChildNode | null = current.node.lastChild;
+    if (count > maxNodes || currentDepth > MAX_DEPTH) throw new LyraResourceLimitError();
+    let child: ChildNode | null = currentNode.lastChild;
     let children = 0;
+    const childDepth = currentDepth + 1;
     while (child) {
       if (isRenderedXmlChild(child)) children++;
-      if (count + pending.length >= maxNodes) throw new LyraResourceLimitError();
-      pending.push({ node: child, depth: current.depth + 1 });
+      if (count + pendingNodes.length >= maxNodes) throw new LyraResourceLimitError();
+      pendingNodes.push(child);
+      pendingDepths.push(childDepth);
       child = child.previousSibling;
     }
-    childCounts.set(current.node, children);
+    childCounts.set(currentNode, children);
   }
   return childCounts;
 }

@@ -43,6 +43,8 @@ export function renderBars(
 ) {
   const { host, model, controls } = plot;
   const prepared = model.prepared;
+  plot.renderedPrepared = prepared;
+  plot.lineHitPoints = [];
   const groupCount = host.stacked || prepared?.kind === 'series' ? 1 : Math.max(1, recordSample.seriesIndexes.length);
   // Clamp the gap fraction so it cannot invert the bar group.
   const groupGap = controls.groupGap();
@@ -235,69 +237,10 @@ export function renderBars(
       const hitHeight = host.stacked ? h : clampSvgLength(Math.max(24, h));
       const hitX = clampSvgCoordinate(rectX - (hitWidth - w) / 2, rectX);
       const hitY = clampSvgCoordinate(y1 - (hitHeight - h) / 2, y1);
-      const activate = () => { if (prepared === model.prepared) controls.activate(di, i); };
-      const onKey = (e: KeyboardEvent) => { if (prepared === model.prepared) controls.keyDown(e, di, i, markIndex); };
-      const publish = () => plot.publishSyncMark({ datasetIndex: di, index: i, label, value: v });
-      const hitTarget = svg`
-        <rect
-          data-mark-hit-target="bar"
-          aria-hidden="true"
-          x=${hitX}
-          y=${hitY}
-          width=${hitWidth}
-          height=${hitHeight}
-          @click=${activate}
-        ></rect>
-      `;
       bars.push(
         host.roundedBars
-          ? svg`
-        <g class="mark-hit-group" @pointermove=${publish}>
-          ${hitTarget}
-          <path
-            part="bar"
-            d=${plot.roundedBarPath(rectX, y1, w, h)}
-            fill=${paint}
-            style=${styleMap(colorStyle)}
-            tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
-            role="button"
-            aria-label=${titleText}
-            aria-pressed=${selected ? 'true' : 'false'}
-            ?data-selected=${selected}
-            data-mark-index=${markIndex}
-            data-dataset-index=${di}
-            data-index=${i}
-            @click=${activate}
-            @focus=${() => controls.focus(markIndex)}
-            @keydown=${onKey}
-          >${plot.markTitle(titleText)}</path>
-        </g>
-      `
-          : svg`
-        <g class="mark-hit-group" @pointermove=${publish}>
-          ${hitTarget}
-          <rect
-            part="bar"
-            x=${rectX}
-            y=${y1}
-            width=${w}
-            height=${h}
-            fill=${paint}
-            style=${styleMap(colorStyle)}
-            tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
-            role="button"
-            aria-label=${titleText}
-            aria-pressed=${selected ? 'true' : 'false'}
-            ?data-selected=${selected}
-            data-mark-index=${markIndex}
-            data-dataset-index=${di}
-            data-index=${i}
-            @click=${activate}
-            @focus=${() => controls.focus(markIndex)}
-            @keydown=${onKey}
-          >${plot.markTitle(titleText)}</rect>
-        </g>
-      `,
+          ? svg`<g class="mark-hit-group"><rect data-mark-hit-target="bar" aria-hidden="true" x=${hitX} y=${hitY} width=${hitWidth} height=${hitHeight}></rect><path part="bar" d=${plot.roundedBarPath(rectX, y1, w, h)} fill=${paint} style=${styleMap(colorStyle)} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} role="button" aria-label=${titleText} aria-pressed=${selected ? 'true' : 'false'} ?data-selected=${selected} data-mark-index=${markIndex} data-dataset-index=${di} data-index=${i}>${plot.markTitle(titleText)}</path></g>`
+          : svg`<g class="mark-hit-group"><rect data-mark-hit-target="bar" aria-hidden="true" x=${hitX} y=${hitY} width=${hitWidth} height=${hitHeight}></rect><rect part="bar" x=${rectX} y=${y1} width=${w} height=${h} fill=${paint} style=${styleMap(colorStyle)} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} role="button" aria-label=${titleText} aria-pressed=${selected ? 'true' : 'false'} ?data-selected=${selected} data-mark-index=${markIndex} data-dataset-index=${di} data-index=${i}>${plot.markTitle(titleText)}</rect></g>`,
       );
     });
     if (segments?.length && categoryIndexes) {
@@ -306,19 +249,7 @@ export function renderBars(
       const label = normalizeLabel(callerFormatterText(host.categoryText, mark.label, i))
         ?? normalizeLabel(mark.label) ?? numberFormat.format(i + 1);
       const name = plot.withBandContext(label, i);
-      const current = (event: Event) => prepared === model.prepared &&
-        (event.currentTarget as SVGGElement).getRootNode() === host.renderRoot;
-      bars.push(svg`<g part="category-target" class="mark-hit-group" role="button"
-        aria-label=${name} aria-pressed=${String(selectedIndices.has(i))}
-        tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} data-mark-index=${markIndex} data-index=${i}
-        @click=${(e: MouseEvent) => { if (current(e)) controls.activateCategory(mark); }}
-        @focus=${() => controls.focus(markIndex)}
-        @pointermove=${() => plot.publishSyncMark(mark)}
-        @keydown=${(e: KeyboardEvent) => { if (current(e)) controls.keyDown(e, mark.datasetIndex, i, markIndex, mark); }}>
-        <rect data-mark-hit-target="category" aria-hidden="true" x=${categorySlotStart} y=${plotY}
-          width=${groupW} height=${plotH}>${plot.markTitle(name)}</rect>
-        ${segments}
-      </g>`);
+      bars.push(svg`<g part="category-target" class="mark-hit-group" role="button" aria-label=${name} aria-pressed=${String(selectedIndices.has(i))} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} data-mark-index=${markIndex} data-index=${i}><rect data-mark-hit-target="category" aria-hidden="true" x=${categorySlotStart} y=${plotY} width=${groupW} height=${plotH}>${plot.markTitle(name)}</rect>${segments}</g>`);
     }
   }
   return gaps.length ? [gaps, bars] : bars;
@@ -340,6 +271,7 @@ export function renderLines(
   const { host, model } = plot;
   const n = model.recordCount();
   const prepared = model.prepared;
+  plot.renderedPrepared = prepared;
   const xFor = (i: number, datasetIndex: number) => prepared?.kind === 'series' ? model.preparedX(datasetIndex, i, plotX, plotW) : categoryX(i);
   const yFor = (v: number) => plotY + plotH - model.valueFraction(v, lo, hi) * plotH;
   const markIndexes = model.markIndexMap();
@@ -361,6 +293,7 @@ export function renderLines(
       });
     });
   });
+  plot.lineHitPoints = hitPoints;
 
   const lines = recordSample.seriesIndexes.map((di) => {
     const s = model.datasets[di];
@@ -406,38 +339,7 @@ export function renderLines(
       const selected = selectedIndices.has(i);
       const cx = xFor(i, di);
       const cy = yFor(v);
-      const activate = (event: MouseEvent) => { if (prepared === model.prepared) plot.emitNearestLinePoint(event, hitPoints, di, i); };
-      return svg`
-        <g class="mark-hit-group" @pointermove=${() => plot.publishSyncMark({ datasetIndex: di, index: i, label, value: v })}>
-          <circle
-            data-mark-hit-target="point"
-            aria-hidden="true"
-            cx=${cx}
-            cy=${cy}
-            r=${n > 1 ? Math.min(12, categoryPitch / 2) : 12}
-            @click=${activate}
-          ></circle>
-          <circle
-            part="point"
-            cx=${cx}
-            cy=${cy}
-            fill=${color}
-            style=${styleMap(pointStyle)}
-            tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
-            role="button"
-            aria-label=${titleText}
-            aria-describedby=${host.timeComparison && host.timeAxis && prepared?.kind === 'series' && !host.withoutTooltip ? plot.comparisonOutputId : nothing}
-            aria-pressed=${selected ? 'true' : 'false'}
-            ?data-selected=${selected}
-            data-mark-index=${markIndex}
-            data-dataset-index=${di}
-            data-index=${i}
-            @click=${activate}
-            @focus=${() => plot.controls.focus(markIndex)}
-            @keydown=${(e: KeyboardEvent) => { if (prepared === model.prepared) plot.controls.keyDown(e, di, i, markIndex); }}
-          >${plot.markTitle(titleText)}</circle>
-        </g>
-      `;
+      return svg`<g class="mark-hit-group"><circle data-mark-hit-target="point" aria-hidden="true" cx=${cx} cy=${cy} r=${n > 1 ? Math.min(12, categoryPitch / 2) : 12}></circle><circle part="point" cx=${cx} cy=${cy} fill=${color} style=${styleMap(pointStyle)} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} role="button" aria-label=${titleText} aria-describedby=${host.timeComparison && host.timeAxis && prepared?.kind === 'series' && !host.withoutTooltip ? plot.comparisonOutputId : nothing} aria-pressed=${selected ? 'true' : 'false'} ?data-selected=${selected} data-mark-index=${markIndex} data-dataset-index=${di} data-index=${i}>${plot.markTitle(titleText)}</circle></g>`;
     });
     return svg`<path
       part="line"

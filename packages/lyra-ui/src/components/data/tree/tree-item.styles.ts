@@ -21,6 +21,8 @@ export const styles = css`
     --_lr-tree-selected-fill: initial;
     border-radius: var(--lr-radius);
     ${interactiveTransition}
+    content-visibility: var(--_lr-tree-item-cv, visible);
+    contain-intrinsic-block-size: auto max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
   }
   :host(:focus-visible) [part='row'] {
     ${focusRingInsetOffset}

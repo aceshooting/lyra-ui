@@ -38,6 +38,13 @@ export class DocumentLibraryLocalProjection {
     locale: string;
     haystacks: ReadonlyMap<LibraryDocument, string>;
   };
+  private ascendingCorpusMemo?: {
+    documents: readonly LibraryDocument[];
+    key: LibraryDocumentSortKey;
+    locale: string;
+    ascending: LibraryDocument[];
+    equalWithPrev: Uint8Array;
+  };
   private readonly documentTags = new WeakMap<LibraryDocument, ReadonlySet<string>>();
   private readonly documentDates = new WeakMap<LibraryDocument, Date | undefined>();
   private readonly documentDateMs = new WeakMap<LibraryDocument, number>();
@@ -52,32 +59,29 @@ export class DocumentLibraryLocalProjection {
     private readonly readExplicitRefresh: () => number,
     private readonly normalizeDateValue: (value: Date | string | undefined) => Date | undefined,
     private readonly readComparator: () => (a: LibraryDocument, b: LibraryDocument) => number,
+    private readonly defaultComparator?: (a: LibraryDocument, b: LibraryDocument) => number,
   ) {}
 
-  private defaultFilter = (document: LibraryDocument, query: string): boolean => {
-    const documents = this.readDocuments();
-    const locale = this.readLocale();
+  private ensureHaystacks(documents: readonly LibraryDocument[], locale: string): ReadonlyMap<LibraryDocument, string> {
+    if (this.corpusMemo?.documents === documents && this.corpusMemo.locale === locale) {
+      return this.corpusMemo.haystacks;
+    }
     const asciiSafe = isAsciiSearchLocale(locale);
-    if (query.includes('\u0000')) {
-      const fields = [document.name, document.owner ?? '', ...(document.tags ?? [])];
-      return fields.some((value) => foldDocumentText(value, locale, asciiSafe).includes(query));
-    }
-    if (this.corpusMemo?.documents !== documents || this.corpusMemo.locale !== locale) {
-      const haystacks = new Map<LibraryDocument, string>();
-      for (const row of documents) {
-        let joined = `${foldDocumentText(row.name, locale, asciiSafe)}\u0000${foldDocumentText(row.owner ?? '', locale, asciiSafe)}`;
-        const tags = row.tags;
-        if (tags && tags.length > 0) {
-          for (let index = 0; index < tags.length; index += 1) {
-            joined += `\u0000${foldDocumentText(tags[index]!, locale, asciiSafe)}`;
-          }
+    const haystacks = new Map<LibraryDocument, string>();
+    for (let i = 0; i < documents.length; i += 1) {
+      const row = documents[i]!;
+      let joined = `${foldDocumentText(row.name, locale, asciiSafe)}\u0000${foldDocumentText(row.owner ?? '', locale, asciiSafe)}`;
+      const tags = row.tags;
+      if (tags && tags.length > 0) {
+        for (let index = 0; index < tags.length; index += 1) {
+          joined += `\u0000${foldDocumentText(tags[index]!, locale, asciiSafe)}`;
         }
-        haystacks.set(row, joined);
       }
-      this.corpusMemo = { documents, locale, haystacks };
+      haystacks.set(row, joined);
     }
-    return this.corpusMemo.haystacks.get(document)?.includes(query) === true;
-  };
+    this.corpusMemo = { documents, locale, haystacks };
+    return haystacks;
+  }
 
   private matchesTagFilter(document: LibraryDocument): boolean {
     const required = this.host.tagFilter;
@@ -109,45 +113,108 @@ export class DocumentLibraryLocalProjection {
   }
 
   private documentTimeMs(document: LibraryDocument): number {
-    const cached = this.documentDateMs.get(document);
-    if (cached !== undefined) return cached;
-    return this.documentDate(document)?.getTime() ?? 0;
+    return this.documentDateMs.get(document) ?? this.documentDate(document)?.getTime() ?? 0;
   }
 
-  sortValue(document: LibraryDocument): string | number {
-    switch (this.host.sortKey) {
-      case 'freshness':
-        return document.freshness ? FRESHNESS_RANK[document.freshness] : 3;
-      case 'updatedAt':
-        return this.documentTimeMs(document);
-      case 'name':
-        return document.name;
-      case 'version':
-        return document.version ?? '';
-      case 'owner':
-        return document.owner ?? '';
-      default:
-        return '';
-    }
+  private sortField(document: LibraryDocument, key: LibraryDocumentSortKey): string {
+    return key === 'name' ? document.name : key === 'owner' ? (document.owner ?? '') : (document.version ?? '');
   }
 
   compare(a: LibraryDocument, b: LibraryDocument): number {
     const key = this.sortKeyCache;
     const dir = this.sortDirSign;
-    if (key === 'updatedAt') {
-      const la = this.documentTimeMs(a);
-      const lb = this.documentTimeMs(b);
+    if (key === 'updatedAt' || key === 'freshness') {
+      const la = key === 'updatedAt' ? this.documentTimeMs(a) : (a.freshness ? FRESHNESS_RANK[a.freshness] : 3);
+      const lb = key === 'updatedAt' ? this.documentTimeMs(b) : (b.freshness ? FRESHNESS_RANK[b.freshness] : 3);
       return la === lb ? 0 : (la < lb ? -1 : 1) * dir;
     }
+    const la = this.sortField(a, key);
+    const lb = this.sortField(b, key);
+    return la === lb ? 0 : this.sortCollator.compare(la, lb) * dir;
+  }
+
+  private bucketSort(buckets: readonly LibraryDocument[][], n: number): { ascending: LibraryDocument[]; equalWithPrev: Uint8Array } {
+    const ascending: LibraryDocument[] = new Array(n);
+    const equalWithPrev = new Uint8Array(n);
+    let out = 0;
+    for (const bucket of buckets) {
+      for (let i = 0; i < bucket.length; i += 1) {
+        if (i > 0) equalWithPrev[out] = 1;
+        ascending[out++] = bucket[i]!;
+      }
+    }
+    return { ascending, equalWithPrev };
+  }
+
+  private sortAscendingFast(
+    documents: readonly LibraryDocument[],
+    key: LibraryDocumentSortKey,
+    locale: string,
+  ): { ascending: LibraryDocument[]; equalWithPrev: Uint8Array } {
+    const n = documents.length;
+    if (n <= 1) return { ascending: [...documents], equalWithPrev: new Uint8Array(n) };
     if (key === 'freshness') {
-      const la = a.freshness ? FRESHNESS_RANK[a.freshness] : 3;
-      const lb = b.freshness ? FRESHNESS_RANK[b.freshness] : 3;
-      return la === lb ? 0 : (la < lb ? -1 : 1) * dir;
+      const buckets: LibraryDocument[][] = [[], [], [], []];
+      for (const doc of documents) buckets[doc.freshness ? FRESHNESS_RANK[doc.freshness] : 3]!.push(doc);
+      return this.bucketSort(buckets, n);
     }
-    const la = key === 'name' ? a.name : key === 'owner' ? (a.owner ?? '') : key === 'version' ? (a.version ?? '') : '';
-    const lb = key === 'name' ? b.name : key === 'owner' ? (b.owner ?? '') : key === 'version' ? (b.version ?? '') : '';
-    if (la === lb) return 0;
-    return this.sortCollator.compare(la, lb) * dir;
+    if (key === 'updatedAt') {
+      const times = new Float64Array(n);
+      const idx = Array.from({ length: n }, (_, i) => ((times[i] = this.documentTimeMs(documents[i]!)), i));
+      idx.sort((a, b) => times[a]! - times[b]!);
+      const equalWithPrev = new Uint8Array(n);
+      const ascending = idx.map((k, i) => {
+        if (i > 0 && times[k] === times[idx[i - 1]!]) equalWithPrev[i] = 1;
+        return documents[k]!;
+      });
+      return { ascending, equalWithPrev };
+    }
+    const collator = getCollator(locale, { numeric: true });
+    this.sortCollator = collator;
+    const keys = documents.map((doc) => this.sortField(doc, key));
+    const unique = new Set<string>();
+    const cap = n >>> 1;
+    let lowCard = n >= 16;
+    for (const k of keys) {
+      if (lowCard) {
+        unique.add(k);
+        if (unique.size > cap) lowCard = false;
+      }
+    }
+    if (lowCard) {
+      const distinct = [...unique].sort(collator.compare);
+      const rankByText = new Map<string, number>();
+      let groups = 0;
+      for (let i = 0; i < distinct.length; i += 1) {
+        if (i > 0 && collator.compare(distinct[i - 1]!, distinct[i]!) !== 0) groups += 1;
+        rankByText.set(distinct[i]!, groups);
+      }
+      const buckets: LibraryDocument[][] = Array.from({ length: groups + 1 }, () => []);
+      for (let i = 0; i < n; i += 1) buckets[rankByText.get(keys[i]!)!]!.push(documents[i]!);
+      return this.bucketSort(buckets, n);
+    }
+    const idx = Array.from({ length: n }, (_, i) => i);
+    idx.sort((a, b) => (keys[a] === keys[b] ? 0 : collator.compare(keys[a]!, keys[b]!)));
+    const equalWithPrev = new Uint8Array(n);
+    const ascending = idx.map((k, i) => {
+      if (i > 0 && (keys[k] === keys[idx[i - 1]!] || collator.compare(keys[idx[i - 1]!]!, keys[k]!) === 0)) {
+        equalWithPrev[i] = 1;
+      }
+      return documents[k]!;
+    });
+    return { ascending, equalWithPrev };
+  }
+
+  private stableReverse(ascending: readonly LibraryDocument[], equalWithPrev: Uint8Array): LibraryDocument[] {
+    const result: LibraryDocument[] = new Array(ascending.length);
+    let out = 0;
+    for (let end = ascending.length; end > 0;) {
+      let start = end - 1;
+      while (start > 0 && equalWithPrev[start] === 1) start -= 1;
+      for (let i = start; i < end; i += 1) result[out++] = ascending[i]!;
+      end = start;
+    }
+    return result;
   }
 
   private readonly sortedCorpusMemo = createInputMemo(
@@ -159,12 +226,19 @@ export class DocumentLibraryLocalProjection {
     ): LibraryDocument[] => {
       this.sortKeyCache = key;
       this.sortDirSign = direction === 'asc' ? 1 : -1;
-      if (key === 'updatedAt') {
-        for (const row of documents) this.documentDate(row);
-      } else if (key !== 'freshness') {
-        this.sortCollator = getCollator(locale, { numeric: true });
+      const comparator = this.readComparator();
+      if (this.defaultComparator && comparator !== this.defaultComparator) {
+        if (key === 'updatedAt') for (const row of documents) this.documentDate(row);
+        else if (key !== 'freshness') this.sortCollator = getCollator(locale, { numeric: true });
+        return [...documents].sort(comparator);
       }
-      return [...documents].sort(this.readComparator());
+      const memoLocale = key === 'updatedAt' || key === 'freshness' ? '' : locale;
+      let asc = this.ascendingCorpusMemo;
+      if (!asc || asc.documents !== documents || asc.key !== key || asc.locale !== memoLocale) {
+        asc = { documents, key, locale: memoLocale, ...this.sortAscendingFast(documents, key, locale) };
+        this.ascendingCorpusMemo = asc;
+      }
+      return direction === 'asc' ? asc.ascending : this.stableReverse(asc.ascending, asc.equalWithPrev);
     },
   );
 
@@ -178,10 +252,19 @@ export class DocumentLibraryLocalProjection {
       _refresh: number,
     ): LibraryDocument[] => {
       if (query === '' && tags.length === 0) return sorted as LibraryDocument[];
-      const match = filter ?? this.defaultFilter;
-      return sorted.filter(
-        (document) => (query === '' || match(document, query)) && this.matchesTagFilter(document),
-      );
+      if (filter) return sorted.filter((doc) => (query === '' || filter(doc, query)) && this.matchesTagFilter(doc));
+      const hasTags = tags.length > 0;
+      if (query === '') return sorted.filter((doc) => this.matchesTagFilter(doc));
+      const locale = this.readLocale();
+      if (query.includes('\u0000')) {
+        const asciiSafe = isAsciiSearchLocale(locale);
+        return sorted.filter((doc) =>
+          (!hasTags || this.matchesTagFilter(doc)) &&
+          [doc.name, doc.owner ?? '', ...(doc.tags ?? [])].some((v) => foldDocumentText(v, locale, asciiSafe).includes(query)),
+        );
+      }
+      const haystacks = this.ensureHaystacks(this.readDocuments(), locale);
+      return sorted.filter((doc) => (!hasTags || this.matchesTagFilter(doc)) && haystacks.get(doc)?.includes(query) === true);
     },
   );
 

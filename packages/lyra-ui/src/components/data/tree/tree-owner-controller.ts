@@ -1,9 +1,10 @@
 import { nothing } from 'lit';
 import { Directive, directive, type ElementPart } from 'lit/directive.js';
+import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js';
 import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
-import { finiteInteger } from '../../../internal/numbers.js';
+import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
 import type { LyraTreeNodeData, TreeSelection } from './tree-types.js';
 
 /**
@@ -32,6 +33,11 @@ export interface TreeItemOwnerContext {
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly indeterminate: boolean;
+  /** Whether the owning tree exceeds the large-tree row threshold and defers off-screen icons. */
+  readonly largeTree?: boolean;
+  /** Shared mutable eager-icon counter for large trees so initial viewport rows render icons
+   *  synchronously while thousands of off-screen rows wait for content-visibility reveal. */
+  readonly eagerIconBudget?: { remaining: number };
   /** Asks the owning tree to push context to child rows this item just rendered or revealed. */
   readonly syncOwner?: (closedBy?: HTMLElement) => void;
   /** Reports local item focus when shadow retargeting prevents the tree from receiving focusin. */
@@ -102,36 +108,42 @@ export function configureTreeItemOwner(
   next: TreeItemOwnerContextInput,
 ): void {
   const previous = treeItemOwnerContext(owner);
-  const normalized: TreeItemOwnerContext = Object.freeze({
-    ...next,
-    ancestry: Object.freeze([...next.ancestry]),
-    depth: finiteInteger(next.depth, 0, 0),
-    setSize: next.setSize === -1 ? -1 : finiteInteger(next.setSize, 1, 1),
-    posInSet: finiteInteger(next.posInSet, 1, 1),
-    indeterminate: next.indeterminate ?? previous.indeterminate,
-  });
+  const depth = finiteInteger(next.depth, 0, 0);
+  const setSize = next.setSize === -1 ? -1 : finiteInteger(next.setSize, 1, 1);
+  const posInSet = finiteInteger(next.posInSet, 1, 1);
+  const indeterminate = next.indeterminate ?? previous.indeterminate;
   if (
-    previous.pointerReorderable === normalized.pointerReorderable &&
-    previous.activeId === normalized.activeId &&
-    previous.activeNodeId === normalized.activeNodeId &&
-    sameAncestry(previous.ancestry, normalized.ancestry) &&
-    previous.depth === normalized.depth &&
-    previous.setSize === normalized.setSize &&
-    previous.posInSet === normalized.posInSet &&
-    previous.selection === normalized.selection &&
-    previous.ownsSelection === normalized.ownsSelection &&
-    previous.dataExpansion === normalized.dataExpansion &&
-    previous.dataPath === normalized.dataPath &&
-    previous.declaredChildCount === normalized.declaredChildCount &&
-    previous.expansionVisible === normalized.expansionVisible &&
-    previous.expandIcon === normalized.expandIcon &&
-    previous.collapseIcon === normalized.collapseIcon &&
-    previous.indeterminate === normalized.indeterminate &&
-    previous.syncOwner === normalized.syncOwner &&
-    previous.focusOwner === normalized.focusOwner
+    previous.pointerReorderable === next.pointerReorderable &&
+    previous.activeId === next.activeId &&
+    previous.activeNodeId === next.activeNodeId &&
+    previous.depth === depth &&
+    previous.setSize === setSize &&
+    previous.posInSet === posInSet &&
+    previous.selection === next.selection &&
+    previous.ownsSelection === next.ownsSelection &&
+    previous.dataExpansion === next.dataExpansion &&
+    previous.dataPath === next.dataPath &&
+    previous.declaredChildCount === next.declaredChildCount &&
+    previous.expansionVisible === next.expansionVisible &&
+    previous.expandIcon === next.expandIcon &&
+    previous.collapseIcon === next.collapseIcon &&
+    previous.indeterminate === indeterminate &&
+    previous.largeTree === next.largeTree &&
+    previous.eagerIconBudget === next.eagerIconBudget &&
+    previous.syncOwner === next.syncOwner &&
+    previous.focusOwner === next.focusOwner &&
+    sameAncestry(previous.ancestry, next.ancestry)
   ) {
     return;
   }
+  const normalized: TreeItemOwnerContext = Object.freeze({
+    ...next,
+    ancestry: Object.freeze([...next.ancestry]),
+    depth,
+    setSize,
+    posInSet,
+    indeterminate,
+  });
   contexts.set(owner, normalized);
   owner.requestUpdate();
 }
@@ -162,6 +174,8 @@ export function childTreeItemOwnerContext(
     expandIcon: parentContext.expandIcon,
     collapseIcon: parentContext.collapseIcon,
     pointerReorderable: parentContext.pointerReorderable,
+    largeTree: parentContext.largeTree,
+    eagerIconBudget: parentContext.eagerIconBudget,
     syncOwner: parentContext.syncOwner,
     focusOwner: parentContext.focusOwner,
   };
@@ -228,9 +242,14 @@ export interface TreeBulkMotionStyle {
   readonly animationName: string;
 }
 
+/** Branch count above which bulk motion settles immediately for unstyled rows instead of scheduling
+ *  hundreds of concurrent timers and post-mutation computed style flushes. */
+export const TREE_BULK_INSTANT_BRANCH_THRESHOLD = 32;
+
 /** Deferred motion completion task queued during a bulk tree expand/collapse. @internal */
 interface TreeBulkMotionEntry {
-  readonly cacheKey?: string;
+  readonly usePrecomputed?: boolean;
+  readonly bulkInstantEligible?: boolean;
   readonly read: () => TreeBulkMotionStyle | null;
   readonly apply: (style: TreeBulkMotionStyle | null) => void;
 }
@@ -239,8 +258,10 @@ interface TreeBulkMotionEntry {
 export interface TreeBulkMotionBatch {
   readonly tree: HTMLElement;
   readonly systemReduced: boolean;
+  readonly bulkInstant: boolean;
   readonly inheritedMotion: string;
   readonly reduced: boolean;
+  readonly precomputedStyle?: TreeBulkMotionStyle;
   readonly pending: TreeBulkMotionEntry[];
 }
 
@@ -252,38 +273,65 @@ export interface TreeItemBulkMotion {
 
 const bulkMotionState = new WeakMap<HTMLElement, TreeItemBulkMotion>();
 
-/** Creates a bulk motion batch with the tree's inherited motion preference hoisted once. @internal */
+function readTreeInheritedMotionStyle(tree: HTMLElement, expanding: boolean): TreeBulkMotionStyle | undefined {
+  const view = tree.ownerDocument?.defaultView;
+  if (!view) return undefined;
+  const computed = view.getComputedStyle(tree);
+  const motionAnim = computed.getPropertyValue('--_lr-motion-animation').trim();
+  const animationName = motionAnim === 'none' ? 'none' : expanding ? 'lr-tree-show' : 'lr-tree-hide';
+  const motionDuration = computed.getPropertyValue('--_lr-motion-duration').trim();
+  const durationVar = expanding ? ('--show-duration') : ('--hide-duration');
+  const raw =
+    motionDuration ||
+    computed.getPropertyValue(durationVar).trim() ||
+    computed.getPropertyValue('--lr-duration-base').trim();
+  return {
+    duration: finiteDuration(parseCssTimeToken(raw)?.ms ?? 0, 0),
+    animationName,
+  };
+}
+
+/** Creates a bulk motion batch with the tree's inherited motion preference and motion tokens hoisted
+ *  once BEFORE any children mutate, so bulk expand/collapse never forces a post-mutation style recalc
+ *  across thousands of newly rendered shadow roots. @internal */
 export function createTreeBulkMotionBatch(
   tree: HTMLElement,
   systemReduced: boolean,
   inheritedMotion: string,
+  expanding: boolean,
+  bulkInstant = false,
 ): TreeBulkMotionBatch {
+  const reduced = bulkInstant || systemReduced || inheritedMotion === 'reduce';
   return {
     tree,
     systemReduced,
+    bulkInstant,
     inheritedMotion,
-    reduced: systemReduced || inheritedMotion === 'reduce',
+    reduced,
+    precomputedStyle: reduced ? undefined : readTreeInheritedMotionStyle(tree, expanding),
     pending: [],
   };
 }
 
 /** Runs all queued bulk motion style reads before any write/callback so the browser performs at most
- *  one style recalculation across the entire batch. @internal */
+ *  one style recalculation across the entire batch. Large batches settle unstyled rows immediately
+ *  using the hoisted preference/tokens without post-mutation computed-style flushes. @internal */
 export function flushTreeBulkMotionBatch(batch: TreeBulkMotionBatch): void {
   const entries = batch.pending.splice(0);
   if (entries.length === 0) return;
+  const largeBulk = entries.length > TREE_BULK_INSTANT_BRANCH_THRESHOLD;
   const styles = new Array<TreeBulkMotionStyle | null>(entries.length);
-  const cache = new Map<string, TreeBulkMotionStyle>();
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index]!;
-    const key = entry.cacheKey;
-    if (key !== undefined && cache.has(key)) {
-      styles[index] = cache.get(key)!;
+    if (largeBulk && entry.bulkInstantEligible) {
+      styles[index] = null;
       continue;
     }
-    const result = entry.read();
-    styles[index] = result;
-    if (key !== undefined && result !== null) cache.set(key, result);
+    if (entry.usePrecomputed && batch.precomputedStyle) {
+      styles[index] = batch.precomputedStyle;
+      continue;
+    }
+    styles[index] = entry.read();
   }
   for (let index = 0; index < entries.length; index++) {
     entries[index]!.apply(styles[index] ?? null);

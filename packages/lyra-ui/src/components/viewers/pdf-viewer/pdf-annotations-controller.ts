@@ -94,6 +94,8 @@ const ANNOTATION_KIND_KEYS = {
   signature: 'pdfViewerAnnotationSignature',
 } as const;
 
+const EMPTY_PAGE_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
+
 function inverseOperation(operation: PdfAnnotationOperation): PdfAnnotationOperation {
   switch (operation.action) {
     case 'create': return { action: 'delete', annotation: operation.annotation };
@@ -146,6 +148,8 @@ export interface PdfAnnotationsHooks {
 export class PdfAnnotationsController implements ReactiveController {
   #_annotations: readonly LyraPdfAnnotation[] = Object.freeze([]);
   #annotationsSource: unknown = this.#_annotations;
+  #annotationsByPageSource?: readonly LyraPdfAnnotation[];
+  #annotationsByPage?: Map<number, readonly LyraPdfAnnotation[]>;
   #annotationsDropped = 0;
   #annotationsMounted = false;
   readonly #annotationGuard = new VetoWriteGuard();
@@ -338,7 +342,18 @@ export class PdfAnnotationsController implements ReactiveController {
   }
 
   #annotationsOnPage(page: number): readonly LyraPdfAnnotation[] {
-    return this.#_annotations.filter((annotation) => annotation.page === page);
+    if (this.#_annotations.length === 0) return EMPTY_PAGE_ANNOTATIONS;
+    if (this.#annotationsByPageSource !== this.#_annotations) {
+      const grouped = new Map<number, LyraPdfAnnotation[]>();
+      for (const annotation of this.#_annotations) {
+        const list = grouped.get(annotation.page);
+        if (list) list.push(annotation);
+        else grouped.set(annotation.page, [annotation]);
+      }
+      this.#annotationsByPage = grouped;
+      this.#annotationsByPageSource = this.#_annotations;
+    }
+    return this.#annotationsByPage!.get(page) ?? EMPTY_PAGE_ANNOTATIONS;
   }
 
   #annotationKindLabel(kind: LyraPdfAnnotationKind): string {

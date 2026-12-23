@@ -513,6 +513,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.progressiveRebuild = false;
       this.progressiveChangedFrom = 0;
       this.renderedBlocks.length = 0;
+      this.inFlightHighlightKeys.clear();
+      this.codeHeader.setBlocks([]);
       liveMarkdownInstances.delete(this);
       if (liveMarkdownInstances.size === 0) clearCachedHighlights(sharedHighlightCache);
     }
@@ -732,7 +734,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     mode: MarkdownHtmlMode,
   ): boolean {
     if (!deps.marked || (mode === 'sanitize' && !deps.DOMPurify)) return false;
-    if (session.failed || !session.isComplete || session.blocks.length === 0 || session.hasDefinitions) return false;
+    if (session.failed || !session.isComplete || session.blocks.length === 0) return false;
     if (this.math && session.hadMathFallback && this.markdownVariant.katexState.getIfLoaded() !== null) return false;
     if (session.blocks.some((block) => block.hasRawHtml || !block.balanced)) return false;
     const configurations = [this.markdownVariant.sharedParser.get(deps.marked)?.defaults, this.marked?.defaults];
@@ -779,7 +781,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.headingTree = [...session.headings];
       this.progressiveAdopted = true;
       this.syncProgressiveMarkdown();
-      this.renderedHtml = session.blocks.map((block) => block.html).join('');
+      this.renderedHtml = '';
       this.completedHighlights = new Map();
       const pending = session.drainHighlights();
       const mathFailed = session.hadMathFallback && this.markdownVariant.katexState.isConfirmedMissing();
@@ -851,7 +853,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const deps = this.deps;
     const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     if (!deps?.marked || mode === 'sanitize' && !deps.DOMPurify) return undefined;
-    const context = createMarkdownRenderContext(this.markdownParseOptions(deps.marked, '', [], [], undefined, []));
+    const activeHighlightKeys = new Set<string>();
+    const baseOptions = this.markdownParseOptions(deps.marked, '', [], [], undefined, []);
+    baseOptions.activeHighlightKeys = activeHighlightKeys;
+    baseOptions.highlightCodeOption = !this.withoutSyntaxHighlighting;
+    const context = createMarkdownRenderContext(baseOptions);
     if (!markdownProgressiveEligible(context.instance, !this.withoutGfm)) {
       devWarnOnce('lyra-markdown-progressive-unavailable', '<lr-markdown>: this parser configuration uses plain streaming.');
       return undefined;
@@ -859,17 +865,22 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const withoutImages = this.withoutImages;
     const linkSchemes = parseLinkSchemes(this.linkSchemes);
     const policy = markdownSanitizerPolicy({ htmlMode: mode, math: this.math });
-    const activeHighlightKeys = new Set<string>();
     const session = new MarkdownProgressiveSession({
       parser: context.instance, gfm: !this.withoutGfm, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
       render: (source, rawSource, links, state, slugger, prefix) => {
         const pendingKeys: PendingHighlight[] = [], headings: MarkdownHeadingItem[] = [];
         const records: MarkdownCodeBlockRecord[] = [];
-        const options = this.markdownParseOptions(deps.marked!, source, pendingKeys, headings, slugger, records, rawSource);
-        options.codeBlockIndexOffset = prefix;
-        options.activeHighlightKeys = activeHighlightKeys;
-        options.highlightCodeOption = !this.withoutSyntaxHighlighting;
-        const result = createMarkdownRenderContext(options).render(source, { links, state });
+        const result = context.render(source, {
+          links,
+          state,
+          slugger,
+          pendingKeys,
+          headingTreeOut: headings,
+          codeBlocksOut: records,
+          codeBlockIndexOffset: prefix,
+          rawContent: rawSource,
+          cachedKatex: this.math ? this.markdownVariant.katexState.getIfLoaded() : null,
+        });
         this.maybeLoadKatex();
         return { ...result, rawHtml: result.html, html: finishMarkdownHtml(deps, policy, result.html, result.hasRawHtml, withoutImages, linkSchemes), headings, codeBlocks: records, pendingKeys };
       },

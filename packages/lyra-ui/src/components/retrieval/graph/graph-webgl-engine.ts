@@ -1,20 +1,11 @@
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeGraphCurvature } from './graph-curvature.js';
-import { ownGraphValue as own } from './graph-spatial-model.js';
-import { admittedLinkDash, graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
+import { graphWebglCamera } from './graph-spatial-model.js';
+import { admittedLinkDash, graphLinkIdentity, type LyraGraphEdge } from './graph-model.js';
 import type { SpatialWorldNode } from './graph-spatial.js';
 import type { GraphBuiltin3dPaint } from './graph-builtin-3d-engine.js';
 
-const CAMERA_LIMIT = 3.4028234663852886e38 / 8;
-/** Camera distance is independent of the largest renderable world coordinate. */
-export function graphWebglCamera(value: unknown, fallback: LyraGraphCamera): LyraGraphCamera {
-  const number = (input: unknown, otherwise: number, min: number, max: number) => finiteRange(typeof input === 'number' ? input : NaN, otherwise, min, max);
-  const target = own(value, 'target');
-  return Object.freeze({ yaw: number(own(value, 'yaw'), fallback.yaw, -CAMERA_LIMIT, CAMERA_LIMIT) % (Math.PI * 2),
-    pitch: number(own(value, 'pitch'), fallback.pitch, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01),
-    distance: number(own(value, 'distance'), fallback.distance, 0.01, CAMERA_LIMIT),
-    target: Object.freeze({ x: number(own(target, 'x'), fallback.target.x, -1e7, 1e7), y: number(own(target, 'y'), fallback.target.y, -1e7, 1e7), z: number(own(target, 'z'), fallback.target.z, -1e7, 1e7) }) });
-}
+export { graphWebglCamera };
 
 /** Translate only the already-admitted spatial model. Semantic labels stay in the component. */
 export function graphWebglData(world: readonly SpatialWorldNode[], edges: readonly LyraGraphEdge[], paint: GraphBuiltin3dPaint, rgba: (color: string) => readonly [number, number, number, number]) {

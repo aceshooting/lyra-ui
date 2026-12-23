@@ -38,6 +38,16 @@ interface Relationship {
 
 /** Resolves `.`/`..` segments of an archive path. */
 function normalizePath(path: string): string {
+  if (
+    path.length > 0
+    && !path.startsWith('/')
+    && !path.endsWith('/')
+    && !path.startsWith('.')
+    && !path.includes('//')
+    && !path.includes('/.')
+  ) {
+    return path;
+  }
   const resolved: string[] = [];
   for (const segment of path.split('/')) {
     if (segment === '' || segment === '.') continue;
@@ -74,24 +84,24 @@ function relationshipsPathOf(part: string): string {
   return `${directory ? `${directory}/` : ''}_rels/${name}.rels`;
 }
 
+const DECODERS: Partial<Record<'utf-8' | 'utf-16le' | 'utf-16be', TextDecoder>> = {};
+
 function decode(bytes: Uint8Array): string {
   const label = bytes[0] === 0xff && bytes[1] === 0xfe
     ? 'utf-16le'
     : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
-  return new TextDecoder(label).decode(bytes);
+  return (DECODERS[label] ??= new TextDecoder(label)).decode(bytes);
 }
 
 /** Parses an XML part without a document type; `null` for malformed input or a missing parser. */
-function parseXml(bytes: Uint8Array | null | undefined): Document | null {
-  if (!bytes) return null;
-  const Parser = globalThis.DOMParser;
-  if (typeof Parser !== 'function') return null;
+function parseXml(bytes: Uint8Array | null | undefined, parser: DOMParser | null): Document | null {
+  if (!bytes || !parser) return null;
   const text = decode(bytes);
   // Entity declarations can expand far beyond the measured bytes; OOXML never needs them.
   if (/<!DOCTYPE/i.test(text)) return null;
   let doc: Document;
   try {
-    doc = new Parser().parseFromString(text, 'application/xml');
+    doc = parser.parseFromString(text, 'application/xml');
   } catch {
     return null;
   }
@@ -101,12 +111,18 @@ function parseXml(bytes: Uint8Array | null | undefined): Document | null {
 
 function relationshipsIn(doc: Document | null): Relationship[] {
   if (!doc) return [];
-  return [...doc.getElementsByTagNameNS('*', 'Relationship')].map((element) => ({
-    id: element.getAttribute('Id') ?? '',
-    type: element.getAttribute('Type') ?? '',
-    target: element.getAttribute('Target') ?? '',
-    external: element.getAttribute('TargetMode') === 'External',
-  }));
+  const elements = doc.getElementsByTagNameNS('*', 'Relationship');
+  const results = new Array<Relationship>(elements.length);
+  for (let index = 0; index < elements.length; index++) {
+    const element = elements[index]!;
+    results[index] = {
+      id: element.getAttribute('Id') ?? '',
+      type: element.getAttribute('Type') ?? '',
+      target: element.getAttribute('Target') ?? '',
+      external: element.getAttribute('TargetMode') === 'External',
+    };
+  }
+  return results;
 }
 
 function isType(relationship: Relationship, kind: string): boolean {
@@ -158,12 +174,22 @@ function paragraphText(paragraph: Element): string {
 /** Plain text of the notes slide's body placeholders; slide image, number and header shapes are skipped. */
 function notesText(doc: Document): string {
   const bodies: string[] = [];
-  for (const shape of doc.getElementsByTagNameNS('*', 'sp')) {
+  const shapes = doc.getElementsByTagNameNS('*', 'sp');
+  for (let shapeIndex = 0; shapeIndex < shapes.length; shapeIndex++) {
+    const shape = shapes[shapeIndex]!;
     const placeholder = shape.getElementsByTagNameNS('*', 'ph')[0];
     if (placeholder?.getAttribute('type') !== 'body') continue;
-    const body = [...shape.children].find((child) => child.localName === 'txBody');
+    let body: Element | undefined;
+    for (let child = shape.firstElementChild; child; child = child.nextElementSibling) {
+      if (child.localName === 'txBody') { body = child; break; }
+    }
     if (!body) continue;
-    bodies.push([...body.getElementsByTagNameNS(DRAWING, 'p')].map(paragraphText).join('\n'));
+    const paragraphs = body.getElementsByTagNameNS(DRAWING, 'p');
+    const lines = new Array<string>(paragraphs.length);
+    for (let paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
+      lines[paragraphIndex] = paragraphText(paragraphs[paragraphIndex]!);
+    }
+    bodies.push(lines.join('\n'));
   }
   return bodies.join('\n').trim();
 }
@@ -171,6 +197,8 @@ function notesText(doc: Document): string {
 /** Byte-capped reader of selected archive parts, sharing one total budget across passes. */
 class PartReader {
   private total = 0;
+  private namesCollected = false;
+  private readonly lookupCache = new Map<string, readonly string[]>();
   readonly names = new Set<string>();
 
   constructor(private readonly source: ArrayBuffer, private readonly signal: AbortSignal | undefined) {}
@@ -178,6 +206,7 @@ class PartReader {
   /** Reads the wanted parts; a part over a ceiling, or absent, is missing from the result. */
   async read(wanted: ReadonlySet<string>): Promise<Map<string, Uint8Array>> {
     const parts = new Map<string, Uint8Array>();
+    if (wanted.size === 0 && this.namesCollected) return parts;
     await assertZipArchiveWithinLimits(this.source, {
       description: 'PPTX',
       maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT,
@@ -186,12 +215,19 @@ class PartReader {
       inspectOnlySelected: true,
       createInspector: (entry) => this.inspect(entry, wanted, parts),
     });
+    this.namesCollected = true;
     return parts;
   }
 
   private inspect(entry: ZipEntryInfo, wanted: ReadonlySet<string>, parts: Map<string, Uint8Array>): ZipEntryInspector | undefined {
-    const lookups = zipEntryLookupNames(entry.name);
-    for (const name of lookups) this.names.add(name);
+    let lookups = this.lookupCache.get(entry.name);
+    if (!lookups) {
+      lookups = zipEntryLookupNames(entry.name);
+      this.lookupCache.set(entry.name, lookups);
+    }
+    if (!this.namesCollected) {
+      for (const name of lookups) this.names.add(name);
+    }
     const name = lookups.find((lookup) => wanted.has(lookup));
     if (name === undefined || parts.has(name) || entry.uncompressedBytes > MAX_NOTES_PART_BYTES) return undefined;
     const chunks: Uint8Array[] = [];
@@ -211,6 +247,10 @@ class PartReader {
       },
       close: () => {
         if (!fits) return;
+        if (chunks.length === 1) {
+          parts.set(name, chunks[0]!);
+          return;
+        }
         const joined = new Uint8Array(bytes);
         let offset = 0;
         for (const chunk of chunks) {
@@ -233,11 +273,20 @@ export async function readPptxSpeakerNotes(
   source: ArrayBuffer,
   options: PptxSpeakerNotesOptions = {},
 ): Promise<PptxSpeakerNotes> {
+  const Parser = globalThis.DOMParser;
+  const parser = typeof Parser === 'function' ? new Parser() : null;
   const reader = new PartReader(source, options.signal);
   const root = await reader.read(new Set([PRESENTATION_PART, PRESENTATION_RELS]));
-  const order = slideOrder(parseXml(root.get(PRESENTATION_PART)), relationshipsIn(parseXml(root.get(PRESENTATION_RELS))))
-    .filter((path) => reader.names.has(path));
-  const slideRels = await reader.read(new Set(order.map(relationshipsPathOf)));
+  const order = slideOrder(
+    parseXml(root.get(PRESENTATION_PART), parser),
+    relationshipsIn(parseXml(root.get(PRESENTATION_RELS), parser)),
+  ).filter((path) => reader.names.has(path));
+  const wantedRels = new Set<string>();
+  for (const slide of order) {
+    const relsPath = relationshipsPathOf(slide);
+    if (reader.names.has(relsPath)) wantedRels.add(relsPath);
+  }
+  const slideRels = await reader.read(wantedRels);
   // Per slide: the notes part path, '' for a slide without notes, or null when that is unknowable.
   const notesPathBySlide = new Map<string, string | null>();
   for (const slide of new Set(order)) {
@@ -246,7 +295,7 @@ export async function readPptxSpeakerNotes(
       notesPathBySlide.set(slide, '');
       continue;
     }
-    const relsDoc = parseXml(slideRels.get(relsPath));
+    const relsDoc = parseXml(slideRels.get(relsPath), parser);
     if (!relsDoc) {
       notesPathBySlide.set(slide, null);
       continue;
@@ -254,10 +303,14 @@ export async function readPptxSpeakerNotes(
     const notes = relationshipsIn(relsDoc).find((relationship) => isType(relationship, 'notesSlide'));
     notesPathBySlide.set(slide, notes ? resolveTarget(directoryOf(slide), notes.target) : '');
   }
-  const notesParts = await reader.read(new Set([...notesPathBySlide.values()].filter((path): path is string => !!path)));
+  const wantedNotes = new Set<string>();
+  for (const path of notesPathBySlide.values()) {
+    if (path) wantedNotes.add(path);
+  }
+  const notesParts = await reader.read(wantedNotes);
   const textByPart = new Map<string, string | null>();
   for (const [path, bytes] of notesParts) {
-    const doc = parseXml(bytes);
+    const doc = parseXml(bytes, parser);
     textByPart.set(path, doc ? notesText(doc) : null);
   }
   const bySlidePath = new Map<string, string | null>();

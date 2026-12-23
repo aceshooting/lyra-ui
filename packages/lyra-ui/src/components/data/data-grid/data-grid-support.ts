@@ -79,6 +79,7 @@ export type DisplayItem<Row> = DataDisplayRow<Row> | DataDisplayGroup<Row>;
 export interface DataGridViewportAnchor {
   readonly itemKey: string;
   readonly offset: number;
+  readonly indexHint?: number;
 }
 
 /** A virtual target is re-aligned only after its newly rendered measurements have settled. */
@@ -404,7 +405,7 @@ export interface ColumnDragSession {
 }
 
 export const VIRTUALIZATION_THRESHOLD = 80;
-export const VIRTUAL_OVERSCAN = 5;
+export const VIRTUAL_OVERSCAN = 3;
 export const DATA_GRID_TREE_NODE_LIMIT = 10_000;
 export const DATA_GRID_TREE_DEPTH_LIMIT = 64;
 export const MAX_DATA_GRID_KEY_ENTRIES = 100_000;
@@ -757,4 +758,17 @@ export function snapshotCellRange(value: unknown): DataGridCellRange | null {
   } catch {
     return null;
   }
+}
+
+/** Scroll window coordinates without allocating a sliced row array or eager display rows. */
+export interface FastPoolViewportRange<Row> {
+  readonly displayVersion: object;
+  readonly count: number;
+  readonly itemAt: (index: number) => DisplayItem<Row> | undefined;
+  readonly start: number;
+  readonly end: number;
+  readonly virtualized: boolean;
+  readonly totalHeight: number;
+  readonly sizerHeight: number;
+  readonly renderOffset: number;
 }

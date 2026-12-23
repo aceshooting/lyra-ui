@@ -43,12 +43,11 @@ export function columnValue<Row>(column: DataGridColumn<Row>, row: Row): unknown
   return column.field ? pathValue(row, column.field) : undefined;
 }
 
-function makeColumnReader<Row>(column: DataGridColumn<Row>): (row: Row) => unknown {
-  if (column.value) return column.value;
-  const field = column.field;
-  if (!field) return () => undefined;
-  if (!field.includes('.')) return (row) => (typeof row === 'object' && row !== null ? (row as Record<string, unknown>)[field] : undefined);
-  const segments = field.split('.');
+export function makePathReader(path: string): (row: unknown) => unknown {
+  if (!path.includes('.')) {
+    return (row) => (typeof row === 'object' && row !== null ? (row as Record<string, unknown>)[path] : undefined);
+  }
+  const segments = path.split('.');
   return (row) => {
     let current: unknown = row;
     for (let index = 0; index < segments.length; index += 1) {
@@ -57,6 +56,11 @@ function makeColumnReader<Row>(column: DataGridColumn<Row>): (row: Row) => unkno
     }
     return current;
   };
+}
+
+export function makeColumnReader<Row>(column: DataGridColumn<Row>): (row: Row) => unknown {
+  if (column.value) return column.value;
+  return column.field ? makePathReader(column.field) : () => undefined;
 }
 
 function comparableText(value: unknown): string {
@@ -237,41 +241,102 @@ export function matchesFilter<Row>(
 }
 
 /** A lazy folded cell corpus; callers replace it when canonical rows or locale change. */
-export function textFilterCorpus<Row>(locale: string): (column: DataGridColumn<Row>, row: Row) => string {
+export function textFilterCorpus<Row>(locale: string): {
+  (column: DataGridColumn<Row>, row: Row): string;
+  readonly forColumn: (column: DataGridColumn<Row>) => (row: Row) => string;
+} {
   const intlLocale = resolveIntlLocale(locale);
-  const columns = new Map<DataGridColumn<Row>, Map<Row, string>>();
-  return (column, row) => {
-    let cells = columns.get(column);
-    if (!cells) { cells = new Map(); columns.set(column, cells); }
-    let text = cells.get(row);
-    if (text === undefined) {
-      text = foldSearchText(comparableText(columnValue(column, row)), intlLocale);
-      cells.set(row, text);
-    }
-    return text;
+  const asciiSafe = isAsciiSearchLocale(intlLocale);
+  const columns = new Map<DataGridColumn<Row>, (row: Row) => string>();
+  const forColumn = (column: DataGridColumn<Row>): ((row: Row) => string) => {
+    let resolver = columns.get(column);
+    if (resolver) return resolver;
+    const foldedStrings = new Map<string, string>();
+    const directField =
+      !column.value && column.field && !column.field.includes('.') ? column.field : null;
+    const read =
+      directField !== null
+        ? (row: Row): unknown => (row as Record<string, unknown> | null)?.[directField]
+        : makeColumnReader(column);
+    let cells: Map<Row, string> | undefined;
+    const foldString = (value: string): string | undefined => {
+      const cached = foldedStrings.get(value);
+      if (cached !== undefined) return cached;
+      if (foldedStrings.size >= 4_096) return undefined;
+      const folded = foldCellSearchText(value, intlLocale, asciiSafe);
+      foldedStrings.set(value, folded);
+      return folded;
+    };
+    resolver = (row: Row): string => {
+      if (directField !== null) {
+        const value = read(row);
+        if (typeof value === 'string') {
+          const folded = foldString(value);
+          if (folded !== undefined) return folded;
+        }
+        cells ??= new Map<Row, string>();
+        let text = cells.get(row);
+        if (text === undefined) {
+          text = foldSearchValue(value, intlLocale, asciiSafe);
+          cells.set(row, text);
+        }
+        return text;
+      }
+      cells ??= new Map<Row, string>();
+      let text = cells.get(row);
+      if (text === undefined) {
+        const value = read(row);
+        text =
+          (typeof value === 'string' ? foldString(value) : undefined) ??
+          foldSearchValue(value, intlLocale, asciiSafe);
+        cells.set(row, text);
+      }
+      return text;
+    };
+    columns.set(column, resolver);
+    return resolver;
   };
+  const lookup = (column: DataGridColumn<Row>, row: Row): string => forColumn(column)(row);
+  lookup.forColumn = forColumn;
+  return lookup;
 }
 
-export function filterRows<Row>(
-  rows: readonly Row[],
+function identityIndices(count: number): Uint32Array {
+  const out = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) out[i] = i;
+  return out;
+}
+
+function compileFilterPredicates<Row>(
   columns: readonly DataGridColumn<Row>[],
   filters: readonly DataGridFilter[],
   locale: string,
-  textFor?: (column: DataGridColumn<Row>, row: Row) => string,
-): Row[] {
-  if (filters.length === 0) return [...rows];
+  textFor?: ((column: DataGridColumn<Row>, row: Row) => string) & {
+    readonly forColumn?: (column: DataGridColumn<Row>) => (row: Row) => string;
+  },
+): Array<(row: Row) => boolean> {
   const byId = new Map(columns.map((column, index) => [columnId(column, index), column]));
-  const predicates = filters.flatMap(filter => {
+  const intlLocale = resolveIntlLocale(locale);
+  const asciiSafe = isAsciiSearchLocale(intlLocale);
+  return filters.flatMap((filter) => {
     const column = byId.get(filter.id);
     if (!column) return [];
     if (!column.filterFn && (column.filterType === undefined || column.filterType === 'text')) {
       if (valuesFromFilter(filter.value).length === 0) return [(_row: Row) => true];
-      const intlLocale = resolveIntlLocale(locale);
-      const needle = foldSearchText(comparableText(filter.value), intlLocale);
-      return [(row: Row) => (textFor ? textFor(column, row) : foldSearchText(comparableText(columnValue(column, row)), intlLocale)).includes(needle)];
+      const needle = foldCellSearchText(comparableText(filter.value), intlLocale, asciiSafe);
+      if (textFor?.forColumn) {
+        const readFolded = textFor.forColumn(column);
+        return [(row: Row) => readFolded(row).includes(needle)];
+      }
+      if (textFor) {
+        return [(row: Row) => textFor(column, row).includes(needle)];
+      }
+      const read = makeColumnReader(column);
+      return [(row: Row) => foldSearchValue(read(row), intlLocale, asciiSafe).includes(needle)];
     }
     if (!column.filterFn && (column.filterType === 'number-range' || column.filterType === 'date-range') && isRuntimeArray(filter.value)) {
       const date = column.filterType === 'date-range';
+      const readVal = makeColumnReader(column);
       const read = date ? (value: unknown) => localCalendarDay(value) ?? numericDate(value) : finiteValue;
       const start = read(ownDataDescriptorValue(getOwnDataDescriptor(filter.value, '0')));
       let end = read(ownDataDescriptorValue(getOwnDataDescriptor(filter.value, '1')));
@@ -279,13 +344,68 @@ export function filterRows<Row>(
         const dayEnd = new Date(end); dayEnd.setHours(23, 59, 59, 999); end = dayEnd.getTime();
       }
       return [(row: Row) => {
-        const value = read(columnValue(column, row));
+        const value = read(readVal(row));
         return value !== undefined && (start === undefined || value >= start) && (end === undefined || value <= end);
       }];
     }
     return [filterPredicate(column, filter.value, locale)];
   });
-  return rows.filter(row => predicates.every(predicate => predicate(row)));
+}
+
+/** Filters `rows` (or a `Uint32Array` index view over `rows`) into a compact `Uint32Array` of matching source indices. */
+export function filterRowIndices<Row>(
+  rows: readonly Row[],
+  indices: Uint32Array | undefined,
+  columns: readonly DataGridColumn<Row>[],
+  filters: readonly DataGridFilter[],
+  locale: string,
+  textFor?: ((column: DataGridColumn<Row>, row: Row) => string) & {
+    readonly forColumn?: (column: DataGridColumn<Row>) => (row: Row) => string;
+  },
+): Uint32Array {
+  const count = indices ? indices.length : rows.length;
+  if (filters.length === 0) return indices ?? identityIndices(count);
+  const predicates = compileFilterPredicates(columns, filters, locale, textFor);
+  if (predicates.length === 0) return indices ?? identityIndices(count);
+  const out = new Uint32Array(count);
+  let written = 0;
+  if (predicates.length === 1) {
+    const predicate = predicates[0]!;
+    for (let index = 0; index < count; index += 1) {
+      const srcIdx = indices ? indices[index]! : index;
+      if (predicate(rows[srcIdx]!)) out[written++] = srcIdx;
+    }
+  } else {
+    for (let index = 0; index < count; index += 1) {
+      const srcIdx = indices ? indices[index]! : index;
+      const row = rows[srcIdx]!;
+      let pass = true;
+      for (let p = 0; p < predicates.length; p += 1) {
+        if (!predicates[p]!(row)) { pass = false; break; }
+      }
+      if (pass) out[written++] = srcIdx;
+    }
+  }
+  return written === count ? out : out.subarray(0, written);
+}
+
+function materializeRows<Row>(rows: readonly Row[], indices: Uint32Array): Row[] {
+  const out = new Array<Row>(indices.length);
+  for (let i = 0; i < indices.length; i += 1) out[i] = rows[indices[i]!]!;
+  return out;
+}
+
+export function filterRows<Row>(
+  rows: readonly Row[],
+  columns: readonly DataGridColumn<Row>[],
+  filters: readonly DataGridFilter[],
+  locale: string,
+  textFor?: ((column: DataGridColumn<Row>, row: Row) => string) & {
+    readonly forColumn?: (column: DataGridColumn<Row>) => (row: Row) => string;
+  },
+): Row[] {
+  if (filters.length === 0) return [...rows];
+  return materializeRows(rows, filterRowIndices(rows, undefined, columns, filters, locale, textFor));
 }
 
 function isAsciiSearchLocale(intlLocale: string): boolean {
@@ -314,27 +434,98 @@ function foldSearchValue(value: unknown, intlLocale: string, asciiSafe: boolean)
 }
 
 /** Per-row folded cell strings separated by NUL preserve column boundaries with one string per row. */
-export function searchHaystacks<Row>(rows: readonly Row[], columns: readonly DataGridColumn<Row>[], locale: string): ReadonlyMap<Row, string> {
+export function createSearchHaystackLookup<Row>(
+  columns: readonly DataGridColumn<Row>[],
+  locale: string,
+): { get(row: Row): string } {
   const intlLocale = resolveIntlLocale(locale);
   const asciiSafe = isAsciiSearchLocale(intlLocale);
-  const readers = columns
-    .filter(column => (column.field || column.value) && column.searchable !== false)
-    .map(makeColumnReader);
-  const map = new Map<Row, string>();
-  const colCount = readers.length;
-  for (let r = 0; r < rows.length; r += 1) {
-    const row = rows[r]!;
-    if (colCount === 0) {
-      map.set(row, '');
-      continue;
+  const directFields: Array<string | null> = [];
+  const readers: Array<((row: Row) => unknown) | null> = [];
+  for (let c = 0; c < columns.length; c += 1) {
+    const column = columns[c]!;
+    if ((!column.field && !column.value) || column.searchable === false) continue;
+    if (!column.value && column.field && !column.field.includes('.')) {
+      directFields.push(column.field);
+      readers.push(null);
+    } else {
+      directFields.push(null);
+      readers.push(makeColumnReader(column));
     }
-    let joined = foldSearchValue(readers[0]!(row), intlLocale, asciiSafe);
-    for (let c = 1; c < colCount; c += 1) {
-      joined += `\u0000${foldSearchValue(readers[c]!(row), intlLocale, asciiSafe)}`;
-    }
-    map.set(row, joined);
   }
-  return map;
+  const cache = new Map<Row, string>();
+  const colCount = directFields.length;
+  return {
+    get(row: Row): string {
+      const existing = cache.get(row);
+      if (existing !== undefined) return existing;
+      if (colCount === 0) {
+        cache.set(row, '');
+        return '';
+      }
+      const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : undefined;
+      let joined = '';
+      for (let c = 0; c < colCount; c += 1) {
+        const field = directFields[c]!;
+        const raw = field !== null ? (record ? record[field] : undefined) : readers[c]!(row);
+        const part =
+          raw === null || raw === undefined
+            ? ''
+            : typeof raw === 'string'
+              ? raw
+              : typeof raw === 'number'
+                ? String(raw)
+                : comparableText(raw);
+        joined = c === 0 ? part : `${joined}\u0000${part}`;
+      }
+      const folded = asciiSafe && isAsciiText(joined) ? joined.toLowerCase() : foldSearchText(joined, intlLocale);
+      cache.set(row, folded);
+      return folded;
+    },
+  };
+}
+
+/** Searches `rows` (or a `Uint32Array` index view) into a compact `Uint32Array` of matching source indices. */
+export function searchRowIndices<Row>(
+  rows: readonly Row[],
+  indices: Uint32Array | undefined,
+  columns: readonly DataGridColumn<Row>[],
+  term: string,
+  locale: string,
+  searchFn: ((value: unknown, term: string, row: Row) => boolean) | null,
+  haystacks?: { get(row: Row): string | undefined },
+): Uint32Array {
+  const count = indices ? indices.length : rows.length;
+  const needle = term.trim();
+  if (!needle) return indices ?? identityIndices(count);
+  const intlLocale = resolveIntlLocale(locale);
+  const asciiSafe = isAsciiSearchLocale(intlLocale);
+  const normalizedNeedle = searchFn ? '' : foldCellSearchText(needle, intlLocale, asciiSafe);
+  const out = new Uint32Array(count);
+  let written = 0;
+  if (!searchFn && haystacks && !normalizedNeedle.includes('\u0000')) {
+    for (let index = 0; index < count; index += 1) {
+      const srcIdx = indices ? indices[index]! : index;
+      if (haystacks.get(rows[srcIdx]!)?.includes(normalizedNeedle)) out[written++] = srcIdx;
+    }
+    return written === count ? out : out.subarray(0, written);
+  }
+  const searchable = columns.filter((column) => (column.field || column.value) && column.searchable !== false);
+  for (let index = 0; index < count; index += 1) {
+    const srcIdx = indices ? indices[index]! : index;
+    const row = rows[srcIdx]!;
+    if (
+      searchable.some((column) => {
+        const value = columnValue(column, row);
+        return searchFn
+          ? Boolean(searchFn(value, needle, row))
+          : foldCellSearchText(comparableText(value), intlLocale, asciiSafe).includes(normalizedNeedle);
+      })
+    ) {
+      out[written++] = srcIdx;
+    }
+  }
+  return written === count ? out : out.subarray(0, written);
 }
 
 export function searchRows<Row>(
@@ -343,36 +534,16 @@ export function searchRows<Row>(
   term: string,
   locale: string,
   searchFn: ((value: unknown, term: string, row: Row) => boolean) | null,
-  haystacks?: ReadonlyMap<Row, string>,
+  haystacks?: { get(row: Row): string | undefined },
 ): Row[] {
-  const intlLocale = resolveIntlLocale(locale);
-  const needle = term.trim();
-  if (!needle) return [...rows];
-  const asciiSafe = isAsciiSearchLocale(intlLocale);
-  const normalizedNeedle = searchFn ? '' : foldCellSearchText(needle, intlLocale, asciiSafe);
-  if (!searchFn && haystacks && !normalizedNeedle.includes('\u0000')) {
-    const matched: Row[] = [];
-    for (let index = 0; index < rows.length; index += 1) {
-      const row = rows[index]!;
-      if (haystacks.get(row)?.includes(normalizedNeedle)) matched.push(row);
-    }
-    return matched;
-  }
-  const searchable = columns.filter((column) => (column.field || column.value) && column.searchable !== false);
-  return rows.filter((row) =>
-    searchable.some((column) => {
-      const value = columnValue(column, row);
-      return searchFn
-        ? Boolean(searchFn(value, needle, row))
-        : foldCellSearchText(comparableText(value), intlLocale, asciiSafe)
-            .includes(normalizedNeedle);
-    }),
-  );
+  if (!term.trim()) return [...rows];
+  return materializeRows(rows, searchRowIndices(rows, undefined, columns, term, locale, searchFn, haystacks));
 }
 
 function isMissingSortValue(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === 'number') return !Number.isFinite(value);
+  if (typeof value !== 'object') return false;
   const timestamp = readDateEpochMs(value);
   return timestamp !== undefined && !Number.isFinite(timestamp);
 }
@@ -448,135 +619,261 @@ function cellComparator<Row>(column: DataGridColumn<Row>, locale: string): CellC
   };
 }
 
-function sortRowsSingle<Row>(
+function isSimpleAsciiAlnum(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code === 32 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/** Matches `Intl.Collator('en', { sensitivity: 'base', numeric })` for `[A-Za-z0-9 ]` ASCII strings. */
+function compareAsciiBase(left: string, right: string, numeric: boolean): number {
+  let i = 0;
+  let j = 0;
+  const al = left.length;
+  const bl = right.length;
+  while (i < al && j < bl) {
+    let ca = left.charCodeAt(i);
+    let cb = right.charCodeAt(j);
+    if (numeric && ca >= 48 && ca <= 57 && cb >= 48 && cb <= 57) {
+      while (i < al && left.charCodeAt(i) === 48) i += 1;
+      while (j < bl && right.charCodeAt(j) === 48) j += 1;
+      const sa = i;
+      const sb = j;
+      while (i < al && left.charCodeAt(i) >= 48 && left.charCodeAt(i) <= 57) i += 1;
+      while (j < bl && right.charCodeAt(j) >= 48 && right.charCodeAt(j) <= 57) j += 1;
+      const la = i - sa;
+      const lb = j - sb;
+      if (la !== lb) return la < lb ? -1 : 1;
+      for (let k = 0; k < la; k += 1) {
+        const diff = left.charCodeAt(sa + k) - right.charCodeAt(sb + k);
+        if (diff !== 0) return diff < 0 ? -1 : 1;
+      }
+      continue;
+    }
+    if (ca >= 65 && ca <= 90) ca += 32;
+    if (cb >= 65 && cb <= 90) cb += 32;
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += 1;
+    j += 1;
+  }
+  return i < al ? 1 : j < bl ? -1 : 0;
+}
+
+/** Stable 8-bit LSD radix sort over finite Float64 values (including Int32), preserving tie order. */
+function radixSortFiniteNumbers(
+  numbers: Float64Array,
+  desc: boolean,
+  sourceIndices?: Uint32Array,
+): Uint32Array {
+  const count = numbers.length;
+  let src = new Uint32Array(count);
+  let dst = new Uint32Array(count);
+  const words = new Uint32Array(numbers.buffer);
+  const loOff = new Uint32Array(new Float64Array([1]).buffer)[1] === 0x3ff00000 ? 0 : 1;
+  const hiOff = loOff ^ 1;
+  const loKeys = new Uint32Array(count);
+  const hiKeys = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    src[i] = i;
+    const base = i * 2;
+    let lo = words[base + loOff]!;
+    let hi = words[base + hiOff]!;
+    if ((hi & 0x80000000) !== 0) {
+      lo = ~lo >>> 0;
+      hi = ~hi >>> 0;
+    } else {
+      hi = (hi ^ 0x80000000) >>> 0;
+    }
+    loKeys[i] = desc ? (~lo >>> 0) : lo;
+    hiKeys[i] = desc ? (~hi >>> 0) : hi;
+  }
+
+  const counts = new Int32Array(256);
+  for (let byte = 0; byte < 8; byte += 1) {
+    const active = byte < 4 ? loKeys : hiKeys;
+    const shift = (byte & 3) * 8;
+    const first = (active[src[0]!]! >>> shift) & 0xff;
+    let uniform = true;
+    counts.fill(0);
+    for (let i = 0; i < count; i += 1) {
+      const b = (active[src[i]!]! >>> shift) & 0xff;
+      if (b !== first) uniform = false;
+      counts[b] = counts[b]! + 1;
+    }
+    if (uniform) continue;
+    let sum = 0;
+    for (let b = 0; b < 256; b += 1) {
+      const c = counts[b]!;
+      counts[b] = sum;
+      sum += c;
+    }
+    for (let i = 0; i < count; i += 1) {
+      const r = src[i]!;
+      const b = (active[r]! >>> shift) & 0xff;
+      const p = counts[b]!;
+      counts[b] = p + 1;
+      dst[p] = r;
+    }
+    const swap = src;
+    src = dst;
+    dst = swap;
+  }
+  if (sourceIndices) {
+    for (let i = 0; i < count; i += 1) src[i] = sourceIndices[src[i]!]!;
+  }
+  return src;
+}
+
+function trySortRowIndicesSingle<Row>(
   rows: readonly Row[],
+  indices: Uint32Array | undefined,
   column: DataGridColumn<Row>,
   desc: boolean,
   locale: string,
-): Row[] {
-  const count = rows.length;
-  const values = new Array<unknown>(count);
-  const order = new Array<number>(count);
-  const comparator = column.comparator;
+): Uint32Array | undefined {
+  const count = indices ? indices.length : rows.length;
+  if (count <= 1) return indices ? new Uint32Array(indices) : identityIndices(count);
+  if (count < 256 || column.comparator) return undefined;
   const algorithm = column.sortFn ?? 'alphanumeric';
+  if (algorithm === 'datetime') return undefined;
   const caseSensitive = algorithm === 'alphanumericCaseSensitive' || algorithm === 'textCaseSensitive';
   const numeric = algorithm === 'alphanumeric' || algorithm === 'alphanumericCaseSensitive';
   const byValue = numeric || algorithm === 'basic';
-  const undefinedPolicy = column.sortUndefined ?? 'last';
-  const undefinedStringPolicy = typeof undefinedPolicy === 'string';
-  const missingFirst = undefinedPolicy === 'first' || undefinedPolicy === -1;
 
-  const readValue = makeColumnReader(column);
-  let allNumeric = !comparator && byValue;
-  let hasMissing = false;
-  for (let index = 0; index < count; index += 1) {
-    order[index] = index;
-    const value = readValue(rows[index]!);
-    values[index] = value;
-    if (isMissingSortValue(value)) {
-      hasMissing = true;
-    } else if (allNumeric && typeof value !== 'number') {
-      allNumeric = false;
+  const directField =
+    !column.value && column.field && !column.field.includes('.') ? column.field : null;
+  const readValue = directField ? undefined : makeColumnReader(column);
+  const readAt = (i: number): unknown => {
+    const row = rows[indices ? indices[i]! : i]!;
+    return directField !== null ? (row as Record<string, unknown> | null)?.[directField] : readValue!(row);
+  };
+  const firstVal = readAt(0);
+
+  if (byValue && typeof firstVal === 'number' && Number.isFinite(firstVal)) {
+    const numbers = new Float64Array(count);
+    for (let i = 0; i < count; i += 1) {
+      const value = readAt(i);
+      if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+      numbers[i] = value === 0 ? 0 : value;
+    }
+    return radixSortFiniteNumbers(numbers, desc, indices);
+  }
+
+  if (typeof firstVal === 'string') {
+    const strings = new Array<string>(count);
+    for (let i = 0; i < count; i += 1) {
+      const value = readAt(i);
+      if (typeof value !== 'string') return undefined;
+      strings[i] = value;
+    }
+
+    const intlLocale = resolveIntlLocale(locale);
+    const englishAscii = !caseSensitive && (intlLocale === 'en' || intlLocale.startsWith('en-'));
+    const maxUnique = count >>> 2;
+    const uniqueMap = new Map<string, number>();
+    const uniqueStrings: string[] = [];
+    const rowUniqueIds = new Int32Array(count);
+    let lowCard = true;
+    let allAscii = englishAscii;
+
+    for (let i = 0; i < count; i += 1) {
+      const str = strings[i]!;
+      let uid = uniqueMap.get(str);
+      if (uid === undefined) {
+        if (uniqueStrings.length >= maxUnique) {
+          lowCard = false;
+          if (allAscii) {
+            for (let t = i; t < count; t += 1) {
+              if (!isSimpleAsciiAlnum(strings[t]!)) { allAscii = false; break; }
+            }
+          }
+          break;
+        }
+        uid = uniqueStrings.length;
+        uniqueMap.set(str, uid);
+        uniqueStrings.push(str);
+        if (allAscii && !isSimpleAsciiAlnum(str)) allAscii = false;
+      }
+      rowUniqueIds[i] = uid;
+    }
+
+    if (lowCard) {
+      const uCount = uniqueStrings.length;
+      const cmp = allAscii
+        ? (l: string, r: string) => compareAsciiBase(l, r, numeric)
+        : (() => {
+            const collator = getCollator(locale, { sensitivity: caseSensitive ? 'variant' : 'base', numeric });
+            return (l: string, r: string) => collator.compare(l, r);
+          })();
+      const uOrder = new Array<number>(uCount);
+      for (let u = 0; u < uCount; u += 1) uOrder[u] = u;
+      uOrder.sort((l, r) => cmp(uniqueStrings[l]!, uniqueStrings[r]!));
+
+      const rankOf = new Int32Array(uCount);
+      let rank = 0;
+      rankOf[uOrder[0]!] = 0;
+      for (let i = 1; i < uCount; i += 1) {
+        if (cmp(uniqueStrings[uOrder[i - 1]!]!, uniqueStrings[uOrder[i]!]!) !== 0) rank += 1;
+        rankOf[uOrder[i]!] = rank;
+      }
+      const offsets = new Int32Array(rank + 1);
+      for (let i = 0; i < count; i += 1) {
+        const r = rankOf[rowUniqueIds[i]!]!;
+        const b = desc ? rank - r : r;
+        offsets[b] = offsets[b]! + 1;
+      }
+      let sum = 0;
+      for (let b = 0; b <= rank; b += 1) {
+        const c = offsets[b]!;
+        offsets[b] = sum;
+        sum += c;
+      }
+      const sorted = new Uint32Array(count);
+      for (let i = 0; i < count; i += 1) {
+        const r = rankOf[rowUniqueIds[i]!]!;
+        const b = desc ? rank - r : r;
+        const p = offsets[b]!;
+        offsets[b] = p + 1;
+        sorted[p] = indices ? indices[i]! : i;
+      }
+      return sorted;
+    }
+
+    if (allAscii) {
+      const order = new Array<number>(count);
+      for (let i = 0; i < count; i += 1) order[i] = i;
+      order.sort((l, r) => {
+        const ls = strings[l]!;
+        const rs = strings[r]!;
+        const cmp = ls === rs ? 0 : compareAsciiBase(ls, rs, numeric);
+        return cmp !== 0 ? (desc ? -cmp : cmp) : l - r;
+      });
+      const sorted = new Uint32Array(count);
+      for (let i = 0; i < count; i += 1) {
+        const pos = order[i]!;
+        sorted[i] = indices ? indices[pos]! : pos;
+      }
+      return sorted;
     }
   }
-
-  if (allNumeric) {
-    order.sort((left, right) => {
-      const lv = values[left] as number | undefined | null;
-      const rv = values[right] as number | undefined | null;
-      if (hasMissing) {
-        const lm = lv === null || lv === undefined || !Number.isFinite(lv);
-        const rm = rv === null || rv === undefined || !Number.isFinite(rv);
-        if (lm !== rm) {
-          const rank = lm === missingFirst ? -1 : 1;
-          return undefinedStringPolicy ? rank : desc ? -rank : rank;
-        }
-        if (lm) return left - right;
-      }
-      const diff = (lv as number) - (rv as number);
-      if (diff !== 0) return desc ? -diff : diff;
-      return left - right;
-    });
-  } else {
-    let collator: Intl.Collator | undefined;
-    let texts: Array<string | undefined> | undefined;
-    let times: Array<number | null | undefined> | undefined;
-    const readText = (index: number): string => {
-      texts ??= new Array<string | undefined>(count);
-      let cached = texts[index];
-      if (cached === undefined) {
-        cached = comparableText(values[index]);
-        texts[index] = cached;
-      }
-      return cached;
-    };
-    const readTime = (index: number): number | undefined => {
-      times ??= new Array<number | null | undefined>(count);
-      let cached = times[index];
-      if (cached === undefined) {
-        cached = numericDate(values[index]) ?? null;
-        times[index] = cached;
-      }
-      return cached ?? undefined;
-    };
-    order.sort((left, right) => {
-      const lv = values[left];
-      const rv = values[right];
-      if (hasMissing) {
-        const missing = undefinedRank(column, lv, rv);
-        if (missing !== undefined) {
-          return undefinedStringPolicy ? missing : desc ? -missing : missing;
-        }
-      }
-      let compared: number;
-      if (comparator) {
-        compared = comparator(lv, rv, rows[left]!, rows[right]!);
-      } else if (algorithm === 'datetime') {
-        const lt = readTime(left);
-        const rt = readTime(right);
-        if (lt !== undefined && rt !== undefined) {
-          compared = lt < rt ? -1 : lt > rt ? 1 : 0;
-        } else {
-          const lText = readText(left);
-          const rText = readText(right);
-          if (lText === rText) compared = 0;
-          else {
-            collator ??= getCollator(locale, { sensitivity: caseSensitive ? 'variant' : 'base', numeric });
-            compared = collator.compare(lText, rText);
-          }
-        }
-      } else if (byValue && isNumeric(lv) && isNumeric(rv)) {
-        compared = compareNumeric(lv, rv);
-      } else if (typeof lv === 'string' && lv === rv) {
-        compared = 0;
-      } else {
-        const lText = readText(left);
-        const rText = readText(right);
-        if (lText === rText) compared = 0;
-        else {
-          collator ??= getCollator(locale, { sensitivity: caseSensitive ? 'variant' : 'base', numeric });
-          compared = collator.compare(lText, rText);
-        }
-      }
-      if (compared !== 0) return desc ? -compared : compared;
-      return left - right;
-    });
-  }
-
-  const sorted = new Array<Row>(count);
-  for (let index = 0; index < count; index += 1) {
-    sorted[index] = rows[order[index]!]!;
-  }
-  return sorted;
+  return undefined;
 }
 
-export function sortRows<Row>(
+/** Sorts `rows` (or a `Uint32Array` index view over `rows`) into a compact `Uint32Array` of source row indices. */
+export function sortRowIndices<Row>(
   rows: readonly Row[],
+  indices: Uint32Array | undefined,
   columns: readonly DataGridColumn<Row>[],
   sorting: readonly DataGridSortingState[number][],
   locale: string,
-): Row[] {
-  if (sorting.length === 0) return [...rows];
+): Uint32Array {
+  const count = indices ? indices.length : rows.length;
+  if (sorting.length === 0) return indices ? new Uint32Array(indices) : identityIndices(count);
   const byId = new Map(columns.map((column, index) => [columnId(column, index), column]));
   const active: Array<{
     readonly desc: boolean;
@@ -587,34 +884,57 @@ export function sortRows<Row>(
     const column = byId.get(sort.id);
     if (column) active.push({ desc: sort.desc, column, compare: cellComparator(column, locale) });
   }
-  if (active.length === 0) return [...rows];
+  if (active.length === 0) return indices ? new Uint32Array(indices) : identityIndices(count);
   if (active.length === 1) {
-    return sortRowsSingle(rows, active[0]!.column, active[0]!.desc, locale);
+    const fast = trySortRowIndicesSingle(rows, indices, active[0]!.column, active[0]!.desc, locale);
+    if (fast) return fast;
   }
   // Decorate once: every sort value is read (and its text/time form derived) once per row.
-  const decorated = rows.map((row, index) => ({
-    row,
-    index,
-    cells: active.map(({ column }): SortCell => ({ value: columnValue(column, row) })),
-  }));
-  return decorated
-    .sort((left, right) => {
-      for (let position = 0; position < active.length; position += 1) {
-        const { desc, column, compare } = active[position]!;
-        const leftCell = left.cells[position]!;
-        const rightCell = right.cells[position]!;
-        const missing = undefinedRank(column, leftCell.value, rightCell.value);
-        if (missing !== undefined) {
-          return typeof (column.sortUndefined ?? 'last') === 'string'
-            ? missing
-            : desc ? -missing : missing;
-        }
-        const compared = compare(leftCell, rightCell, left.row, right.row);
-        if (compared !== 0) return desc ? -compared : compared;
+  const decorated = new Array<{
+    readonly srcIdx: number;
+    readonly row: Row;
+    readonly index: number;
+    readonly cells: SortCell[];
+  }>(count);
+  for (let index = 0; index < count; index += 1) {
+    const srcIdx = indices ? indices[index]! : index;
+    const row = rows[srcIdx]!;
+    decorated[index] = {
+      srcIdx,
+      row,
+      index,
+      cells: active.map(({ column }): SortCell => ({ value: columnValue(column, row) })),
+    };
+  }
+  decorated.sort((left, right) => {
+    for (let position = 0; position < active.length; position += 1) {
+      const { desc, column, compare } = active[position]!;
+      const leftCell = left.cells[position]!;
+      const rightCell = right.cells[position]!;
+      const missing = undefinedRank(column, leftCell.value, rightCell.value);
+      if (missing !== undefined) {
+        return typeof (column.sortUndefined ?? 'last') === 'string'
+          ? missing
+          : desc ? -missing : missing;
       }
-      return left.index - right.index;
-    })
-    .map(({ row }) => row);
+      const compared = compare(leftCell, rightCell, left.row, right.row);
+      if (compared !== 0) return desc ? -compared : compared;
+    }
+    return left.index - right.index;
+  });
+  const out = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) out[i] = decorated[i]!.srcIdx;
+  return out;
+}
+
+export function sortRows<Row>(
+  rows: readonly Row[],
+  columns: readonly DataGridColumn<Row>[],
+  sorting: readonly DataGridSortingState[number][],
+  locale: string,
+): Row[] {
+  if (sorting.length === 0) return [...rows];
+  return materializeRows(rows, sortRowIndices(rows, undefined, columns, sorting, locale));
 }
 
 export function rowsAsDelimited<Row>(

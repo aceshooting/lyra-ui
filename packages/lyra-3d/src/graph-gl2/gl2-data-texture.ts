@@ -1,7 +1,7 @@
 /**
  * GPU data textures (`RGBA32F`, 2 texels per item) backing raw WebGL2 instanced graph rendering.
- * Nodes and edges live in flat CPU `Float32Array` mirrors with dirty-row tracking so position or
- * visual-state updates upload only modified rows via `gl.texSubImage2D` — moving nodes requires
+ * Nodes and edges live in flat CPU `Float32Array` mirrors with per-row dirty tracking so position
+ * or visual-state updates upload only modified rows via `gl.texSubImage2D` — moving nodes requires
  * zero edge buffer rebuilds because the edge shader fetches live endpoints from `NodeDataTexture`.
  */
 
@@ -16,6 +16,8 @@ export const GL2_STATE_FOCUS = 8;
 
 export const GL2_EDGE_DIRECTED = 1;
 export const GL2_EDGE_DANGLING = 2;
+
+const MAX_DISJOINT_DIRTY_RUNS = 8;
 
 const clampByte = (value: number): number => {
   if (!Number.isFinite(value)) return 0;
@@ -42,6 +44,9 @@ class PackedDataTexture {
   private allocatedRows = 0;
   private dirtyMinRow = 0;
   private dirtyMaxRow = 0;
+  private dirtyRows: Uint8Array = new Uint8Array(1);
+  private readonly runStarts = new Int32Array(MAX_DISJOINT_DIRTY_RUNS);
+  private readonly runEnds = new Int32Array(MAX_DISJOINT_DIRTY_RUNS);
 
   resize(itemCount: number): void {
     const safeCount = Math.max(0, Math.floor(itemCount));
@@ -50,6 +55,7 @@ class PackedDataTexture {
     if (nextRows !== this.rows || this.data.length !== nextRows * GL2_TEX_WIDTH * 4) {
       this.rows = nextRows;
       this.data = new Float32Array(nextRows * GL2_TEX_WIDTH * 4);
+      this.dirtyRows = new Uint8Array(nextRows);
       this.allocatedRows = 0;
     } else {
       this.data.fill(0);
@@ -60,11 +66,13 @@ class PackedDataTexture {
   markRowDirty(index: number): void {
     const row = index >>> 10;
     if (row < 0 || row >= this.rows) return;
+    this.dirtyRows[row] = 1;
     if (row < this.dirtyMinRow) this.dirtyMinRow = row;
     if (row > this.dirtyMaxRow) this.dirtyMaxRow = row;
   }
 
   markAllDirty(): void {
+    this.dirtyRows.fill(1);
     this.dirtyMinRow = 0;
     this.dirtyMaxRow = this.rows - 1;
   }
@@ -78,7 +86,7 @@ class PackedDataTexture {
     return { minRow: this.dirtyMinRow, maxRow: this.dirtyMaxRow };
   }
 
-  /** Uploads full texture on first bind/resize, or only dirty rows via `texSubImage2D`. */
+  /** Uploads full texture on first bind/resize, or coalesced dirty row runs via `texSubImage2D`. */
   sync(gl: WebGL2RenderingContext, unit: number): WebGLTexture | null {
     if (gl.isContextLost()) return null;
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -99,6 +107,7 @@ class PackedDataTexture {
     if (this.allocatedRows !== this.rows) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, GL2_TEX_WIDTH, this.rows, 0, gl.RGBA, gl.FLOAT, this.data);
       this.allocatedRows = this.rows;
+      this.dirtyRows.fill(0);
       this.dirtyMinRow = this.rows;
       this.dirtyMaxRow = -1;
       return this.texture;
@@ -107,8 +116,36 @@ class PackedDataTexture {
       const minRow = Math.max(0, this.dirtyMinRow);
       const maxRow = Math.min(this.rows - 1, this.dirtyMaxRow);
       const rowFloats = GL2_TEX_WIDTH * 4;
-      const slice = this.data.subarray(minRow * rowFloats, (maxRow + 1) * rowFloats);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, minRow, GL2_TEX_WIDTH, maxRow - minRow + 1, gl.RGBA, gl.FLOAT, slice);
+      let runCount = 0;
+      let dirtyTotal = 0;
+      let row = minRow;
+      while (row <= maxRow) {
+        if (this.dirtyRows[row] === 0) {
+          row++;
+          continue;
+        }
+        const start = row;
+        while (row <= maxRow && this.dirtyRows[row] !== 0) row++;
+        const end = row - 1;
+        dirtyTotal += end - start + 1;
+        if (runCount < MAX_DISJOINT_DIRTY_RUNS) {
+          this.runStarts[runCount] = start;
+          this.runEnds[runCount] = end;
+        }
+        runCount++;
+      }
+      if (runCount > 0 && runCount <= MAX_DISJOINT_DIRTY_RUNS && dirtyTotal < maxRow - minRow + 1) {
+        for (let r = 0; r < runCount; r++) {
+          const start = this.runStarts[r]!;
+          const end = this.runEnds[r]!;
+          const slice = this.data.subarray(start * rowFloats, (end + 1) * rowFloats);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, start, GL2_TEX_WIDTH, end - start + 1, gl.RGBA, gl.FLOAT, slice);
+        }
+      } else {
+        const slice = this.data.subarray(minRow * rowFloats, (maxRow + 1) * rowFloats);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, minRow, GL2_TEX_WIDTH, maxRow - minRow + 1, gl.RGBA, gl.FLOAT, slice);
+      }
+      this.dirtyRows.fill(0, minRow, maxRow + 1);
       this.dirtyMinRow = this.rows;
       this.dirtyMaxRow = -1;
     }
@@ -129,6 +166,7 @@ class PackedDataTexture {
     this.count = 0;
     this.rows = 1;
     this.data = new Float32Array(0);
+    this.dirtyRows = new Uint8Array(0);
     this.dirtyMinRow = 1;
     this.dirtyMaxRow = -1;
   }
@@ -154,36 +192,65 @@ export class NodeDataTexture extends PackedDataTexture {
   ): void {
     if (index < 0 || index >= this.count) return;
     const base = index * GL2_FLOATS_PER_ITEM;
-    this.data[base] = x;
-    this.data[base + 1] = y;
-    this.data[base + 2] = z;
-    this.data[base + 3] = radius;
-    this.data[base + 4] = rgb24;
-    this.data[base + 5] = alpha;
-    this.data[base + 6] = (shape & 3) + (expandable ? 8 : 0);
-    this.data[base + 7] = stateFlags;
+    const d = this.data;
+    const fx = Math.fround(x);
+    const fy = Math.fround(y);
+    const fz = Math.fround(z);
+    const fr = Math.fround(radius);
+    const fa = Math.fround(alpha);
+    const packedShape = (shape & 3) + (expandable ? 8 : 0);
+    if (
+      d[base] === fx &&
+      d[base + 1] === fy &&
+      d[base + 2] === fz &&
+      d[base + 3] === fr &&
+      d[base + 4] === rgb24 &&
+      d[base + 5] === fa &&
+      d[base + 6] === packedShape &&
+      d[base + 7] === stateFlags
+    ) {
+      return;
+    }
+    d[base] = fx;
+    d[base + 1] = fy;
+    d[base + 2] = fz;
+    d[base + 3] = fr;
+    d[base + 4] = rgb24;
+    d[base + 5] = fa;
+    d[base + 6] = packedShape;
+    d[base + 7] = stateFlags;
     this.markRowDirty(index);
   }
 
   setPosition(index: number, x: number, y: number, z: number): void {
     if (index < 0 || index >= this.count) return;
     const base = index * GL2_FLOATS_PER_ITEM;
-    this.data[base] = x;
-    this.data[base + 1] = y;
-    this.data[base + 2] = z;
+    const d = this.data;
+    const fx = Math.fround(x);
+    const fy = Math.fround(y);
+    const fz = Math.fround(z);
+    if (d[base] === fx && d[base + 1] === fy && d[base + 2] === fz) return;
+    d[base] = fx;
+    d[base + 1] = fy;
+    d[base + 2] = fz;
     this.markRowDirty(index);
   }
 
   setPositions(positions: Float32Array): void {
     const count = Math.min(this.count, Math.floor(positions.length / 3));
+    const d = this.data;
     for (let i = 0; i < count; i++) {
       const base = i * GL2_FLOATS_PER_ITEM;
       const p = i * 3;
-      this.data[base] = positions[p]!;
-      this.data[base + 1] = positions[p + 1]!;
-      this.data[base + 2] = positions[p + 2]!;
+      const x = positions[p]!;
+      const y = positions[p + 1]!;
+      const z = positions[p + 2]!;
+      if (d[base] === x && d[base + 1] === y && d[base + 2] === z) continue;
+      d[base] = x;
+      d[base + 1] = y;
+      d[base + 2] = z;
+      this.markRowDirty(i);
     }
-    this.markAllDirty();
   }
 
   setStateFlags(index: number, stateFlags: number): void {
@@ -214,14 +281,30 @@ export class EdgeDataTexture extends PackedDataTexture {
   ): void {
     if (index < 0 || index >= this.count) return;
     const base = index * GL2_FLOATS_PER_ITEM;
-    this.data[base] = sourceIndex;
-    this.data[base + 1] = targetIndex;
-    this.data[base + 2] = width;
-    this.data[base + 3] = packedFlags;
-    this.data[base + 4] = rgb24;
-    this.data[base + 5] = alpha;
-    this.data[base + 6] = curvature;
-    this.data[base + 7] = stateFlags;
+    const d = this.data;
+    const fw = Math.fround(width);
+    const fa = Math.fround(alpha);
+    const fc = Math.fround(curvature);
+    if (
+      d[base] === sourceIndex &&
+      d[base + 1] === targetIndex &&
+      d[base + 2] === fw &&
+      d[base + 3] === packedFlags &&
+      d[base + 4] === rgb24 &&
+      d[base + 5] === fa &&
+      d[base + 6] === fc &&
+      d[base + 7] === stateFlags
+    ) {
+      return;
+    }
+    d[base] = sourceIndex;
+    d[base + 1] = targetIndex;
+    d[base + 2] = fw;
+    d[base + 3] = packedFlags;
+    d[base + 4] = rgb24;
+    d[base + 5] = fa;
+    d[base + 6] = fc;
+    d[base + 7] = stateFlags;
     this.markRowDirty(index);
   }
 

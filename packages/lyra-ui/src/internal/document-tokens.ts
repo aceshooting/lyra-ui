@@ -319,9 +319,10 @@ function layerState(doc: Document): DocumentLayerState | undefined {
   // iframe's) cannot construct stylesheets. It is skipped, and checked again when the element
   // connects to a real document; a known state is kept for the document regaining one.
   const view = doc.defaultView;
-  if (!view || typeof view.CSSStyleSheet !== 'function' || !('adoptedStyleSheets' in doc)) return undefined;
+  if (!view) return undefined;
   const known = documentStates.get(doc);
   if (known) return known;
+  if (typeof view.CSSStyleSheet !== 'function' || !('adoptedStyleSheets' in doc)) return undefined;
   const state: DocumentLayerState = { unreadableProvider: false, arrivedLate: false };
   state.provider = findProvider(doc, undefined, false);
   if (!state.provider) {
@@ -508,7 +509,10 @@ function awaitRootChange(doc: Document, state: DocumentLayerState, key: CSSStyle
     state.rootKeyLive = true;
     return;
   }
-  const observer = new view.MutationObserver(() => {
+  const hasVar = () => (root.getAttribute('style') ?? '').includes('--');
+  const hadCustomProp = hasVar();
+  const observer = new view.MutationObserver((records) => {
+    if (!hadCustomProp && records.every((r) => r.attributeName === 'style') && !hasVar()) return;
     observer.disconnect();
     if (state.rootKeyLive) return;
     state.rootKeyLive = true;
@@ -596,7 +600,7 @@ function isLibraryRoot(root: ShadowRoot): boolean {
  * @internal Called by `LyraElement` on connect and when one of its own scope attributes changes.
  */
 export function ensureLyraTokens(element: Element): void {
-  shareAdopter();
+  if (!adopterShared) shareAdopter();
   // A load that failed (a missing chunk) is retried while a sheet still waits for the text.
   if (unfilled.length) requestLayerCss();
   const doc = element.ownerDocument;

@@ -27,11 +27,18 @@ export interface DocumentLibraryColumnsHooks {
   readonly onOpenDocument: (document: LibraryDocument) => void;
 }
 
+const MEDIUM_DATE_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({ dateStyle: 'medium' });
+const UNIT_LIST_OPTIONS: Intl.ListFormatOptions = Object.freeze({ type: 'unit' });
+
 /** Builds memoized `<lr-table>` column definitions and cell templates for `<lr-document-library>`. */
 export class DocumentLibraryColumns {
   private columnsMemo?: { inputs: unknown[]; columns: TableColumn<LibraryDocument>[] };
   private currentVisible: LibraryDocument[] = [];
   private currentSelected: ReadonlySet<string> = new Set();
+  private cachedDateFormat?: Intl.DateTimeFormat;
+  private cachedListFormat?: Intl.ListFormat;
+  private cachedFreshnessLabels?: Partial<Record<LibraryDocumentFreshness, string>>;
+  private cachedSelectAllLabel?: string;
 
   constructor(
     private readonly host: LyraElement<LyraDocumentLibraryEventMap>,
@@ -41,12 +48,13 @@ export class DocumentLibraryColumns {
   build(visible: LibraryDocument[], selected: ReadonlySet<string>): TableColumn<LibraryDocument>[] {
     this.currentVisible = visible;
     this.currentSelected = selected;
+    const locale = this.hooks.locale();
     const messageLocale = this.hooks.messageLocale();
     const providerMode = this.hooks.isProviderMode();
     const inputs = [
       providerMode ? visible : null,
       providerMode,
-      this.hooks.locale(),
+      locale,
       messageLocale,
       this.host.strings,
       lyraLocaleCatalogVersion(messageLocale),
@@ -54,20 +62,34 @@ export class DocumentLibraryColumns {
       this.hooks.isSelectionBlocked(),
     ];
     if (!this.columnsMemo || inputs.some((input, index) => input !== this.columnsMemo!.inputs[index])) {
+      this.cachedDateFormat = getDateTimeFormat(locale, MEDIUM_DATE_OPTIONS);
+      this.cachedListFormat = getListFormat(locale, UNIT_LIST_OPTIONS);
+      this.cachedFreshnessLabels = undefined;
+      this.cachedSelectAllLabel = undefined;
       this.columnsMemo = { inputs, columns: this.createColumns(providerMode ? visible : undefined) };
     }
     return this.columnsMemo.columns;
   }
 
   private freshnessLabel(freshness: LibraryDocumentFreshness): string {
-    switch (freshness) {
-      case 'fresh':
-        return this.hooks.localize('documentLibraryFreshnessFresh');
-      case 'aging':
-        return this.hooks.localize('documentLibraryFreshnessAging');
-      case 'stale':
-        return this.hooks.localize('documentLibraryFreshnessStale');
-    }
+    const cache = (this.cachedFreshnessLabels ??= {});
+    const cached = cache[freshness];
+    if (cached !== undefined) return cached;
+    const key =
+      freshness === 'fresh'
+        ? 'documentLibraryFreshnessFresh'
+        : freshness === 'aging'
+          ? 'documentLibraryFreshnessAging'
+          : 'documentLibraryFreshnessStale';
+    const label = this.hooks.localize(key);
+    cache[freshness] = label;
+    return label;
+  }
+
+  private selectAllLabel(): string {
+    return (this.cachedSelectAllLabel ??= this.hooks.localize(
+      this.hooks.isProviderMode() ? 'documentLibrarySelectPage' : 'documentLibrarySelectAll',
+    ));
   }
 
   private renderSelectAllCheckbox(capturedVisible: LibraryDocument[] | undefined): TemplateResult {
@@ -85,9 +107,7 @@ export class DocumentLibraryColumns {
     return html`<lr-checkbox .strings=${this.host.strings}
       .checked=${live(allSelected)}
       .indeterminate=${live(someSelected)}
-      aria-label=${this.hooks.localize(
-        this.hooks.isProviderMode() ? 'documentLibrarySelectPage' : 'documentLibrarySelectAll',
-      )}
+      aria-label=${this.selectAllLabel()}
       .disabled=${this.hooks.isSelectionBlocked()}
       @lr-checkbox-toggle-request=${this.hooks.stopOwnedEvent}
       @input=${this.hooks.stopOwnedEvent}
@@ -135,7 +155,7 @@ export class DocumentLibraryColumns {
     const tags = document.tags ?? [];
     if (tags.length === 0) return nothing;
     if (this.hooks.isProviderMode()) {
-      return html`<span>${getListFormat(this.hooks.locale(), { type: 'unit' }).format(tags)}</span>`;
+      return html`<span>${this.cachedListFormat!.format(tags)}</span>`;
     }
     return html`<lr-chip-group .strings=${this.host.strings}
       >${tags.map((tag) => html`<lr-chip>${tag}</lr-chip>`)}</lr-chip-group
@@ -151,9 +171,7 @@ export class DocumentLibraryColumns {
 
   private renderUpdatedCell(document: LibraryDocument): string {
     const date = this.hooks.documentDate(document);
-    return date
-      ? getDateTimeFormat(this.hooks.locale(), { dateStyle: 'medium' }).format(date)
-      : '';
+    return date ? this.cachedDateFormat!.format(date) : '';
   }
 
   private createColumns(

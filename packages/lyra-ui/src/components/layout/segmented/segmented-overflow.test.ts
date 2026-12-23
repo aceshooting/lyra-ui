@@ -324,4 +324,47 @@ describe("lr-segmented auto-reveal", () => {
     // `instant`, not `auto`: `auto` defers to a consumer `scroll-behavior: smooth`.
     expect(calls.map((call) => call?.behavior)).to.deep.equal(["smooth", "instant"]);
   });
+
+  it('skips scrollWidth reads when empty or when only disabled/hint toggle', async () => {
+    const empty = (await fixture(html`<lr-segmented></lr-segmented>`)) as LyraSegmented;
+    await nextFrames();
+    const emptyBase = empty.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const scrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+    let emptyReads = 0;
+    Object.defineProperty(emptyBase, 'scrollWidth', {
+      configurable: true,
+      get() { emptyReads += 1; return scrollWidth.get!.call(this); },
+    });
+    try {
+      for (const attr of ['disabled', 'full-width', 'icon-only'] as const) {
+        empty.toggleAttribute(attr);
+        await empty.updateComplete;
+      }
+      await nextFrames();
+      expect(emptyReads, 'empty segmented control never reads scrollWidth').to.equal(0);
+    } finally {
+      Reflect.deleteProperty(emptyBase, 'scrollWidth');
+    }
+
+    const populated = (await fixture(
+      html`<lr-segmented .items=${items()} value="week"></lr-segmented>`,
+    )) as LyraSegmented;
+    await nextFrames();
+    const base = populated.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    let reads = 0;
+    Object.defineProperty(base, 'scrollWidth', {
+      configurable: true,
+      get() { reads += 1; return scrollWidth.get!.call(this); },
+    });
+    try {
+      populated.disabled = true;
+      await populated.updateComplete;
+      populated.hint = 'Supporting hint';
+      await populated.updateComplete;
+      await nextFrames();
+      expect(reads, 'disabled and hint toggles never re-measure track scrollWidth').to.equal(0);
+    } finally {
+      Reflect.deleteProperty(base, 'scrollWidth');
+    }
+  });
 });

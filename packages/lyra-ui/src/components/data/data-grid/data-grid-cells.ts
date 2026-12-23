@@ -4,11 +4,11 @@ import { columnValue } from './data-grid-processing.js';
 import type { DataGridCellContextMenuDetail, DataGridColumn } from './data-grid-types.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
-import { displayItemKey, arrayHasKey, isElementValue, type DataDisplayRow, type DisplayItem } from './data-grid-support.js';
+import { displayItemKey, arrayHasKey, isElementValue, type DataDisplayRow } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
-import type { DataGridSelection } from './data-grid-selection.js';
+import type { DataGridSelectionAccess } from './data-grid-io.js';
 
 /** How long after a reported Shift+F10 the platform's own follow-up contextmenu is absorbed. */
 const KEYBOARD_CONTEXT_MENU_WINDOW_MS = 1000;
@@ -23,37 +23,37 @@ export class DataGridCells<Row> {
     private readonly model: DataGridProjection<Row>,
     private readonly viewport: DataGridViewport<Row>,
     private readonly tracks: DataGridColumns<Row>,
-    private readonly selection: DataGridSelection<Row>,
+    private readonly selection: DataGridSelectionAccess<Row>,
   ) {}
 
-  /** The display rows and column ids the last render used, so the roving cell can follow its row
-   *  and column identity when a refresh re-derives them. */
-  renderedDisplayItems?: readonly DisplayItem<Row>[];
+  /** Display version and focused key from the last render, so roving focus follows identity lazily. */
+  renderedDisplayVersion?: object;
+  #renderedFocusedRow = -1;
+  #renderedFocusedKey?: string;
   #renderedColumns?: ReadonlyArray<{ readonly id: string }>;
   /** Set when a refresh re-derived the rows while a body cell held focus; consumed in `updated()`. */
   restoreCellFocus = false;
 
   detach(): void {
-    this.renderedDisplayItems = undefined;
+    this.renderedDisplayVersion = undefined;
+    this.#renderedFocusedRow = -1;
+    this.#renderedFocusedKey = undefined;
     this.#renderedColumns = undefined;
   }
 
   /**
-   * Rows render through a keyed `repeat()`, so a refresh that reorders rows moves the focused cell's
-   * row node (which drops DOM focus) and one that removes it deletes the node. Keep the roving cell
-   * on the same row key and column id (or the nearest surviving index, clamped afterwards) and note
-   * whether a body cell held focus, so `updated()` can put focus back.
+   * Keep the roving cell on the same row key and column id across refreshes without forcing eager
+   * materialization of every off-screen display row.
    */
   followRovingCell(): void {
-    const previousItems = this.renderedDisplayItems;
-    const items = this.model.displayItems;
-    if (previousItems && previousItems !== items && this.cursor.row >= 0) {
+    const previousVer = this.renderedDisplayVersion;
+    const ver = this.model.displayVersion;
+    if (previousVer && previousVer !== ver && this.cursor.row >= 0) {
       // Remap only positions from the previous display. A newer focus or edit already uses current
       // coordinates.
-      if (this.#focusedRowItems !== items) {
-        const previous = previousItems[this.cursor.row];
-        const current = items[this.cursor.row];
-        const key = previous ? displayItemKey(previous) : undefined;
+      if (this.#focusedRowVersion !== ver) {
+        const current = this.model.displayItemAt(this.cursor.row);
+        const key = this.cursor.row === this.#renderedFocusedRow ? this.#renderedFocusedKey : undefined;
         if (key !== undefined && (!current || displayItemKey(current) !== key)) {
           const index = (this.model.displayIndexes.get(key) ?? -1);
           if (index >= 0) this.cursor.row = index;
@@ -94,7 +94,7 @@ export class DataGridCells<Row> {
         active.getAttribute('data-column-position') === String(this.cursor.column)
       );
     }
-    const expectedColumn = this.model.displayItems[this.cursor.row]?.kind === 'group' ? 0 : this.cursor.column;
+    const expectedColumn = this.model.displayItemAt(this.cursor.row)?.kind === 'group' ? 0 : this.cursor.column;
     return (
       role === 'gridcell' &&
       active.getAttribute('data-row-position') === String(this.cursor.row) &&
@@ -117,13 +117,15 @@ export class DataGridCells<Row> {
     if (!cell) return;
     const rowPosition = Number(cell.dataset['rowPosition']);
     const columnPosition = Number(cell.dataset['columnPosition']);
-    const item = this.model.displayItems[rowPosition];
+    const item = this.model.displayItemAt(rowPosition);
     const id = cell.dataset['columnId']!;
     const entry = this.model.columnIndex.get(id);
     if (!item || item.kind !== 'row' || !entry) return;
     if (event.type === 'focusin') {
       this.cursor.row = rowPosition;
       this.cursor.column = columnPosition;
+      this.#renderedFocusedRow = rowPosition;
+      this.#renderedFocusedKey = displayItemKey(item);
     } else if (event.type === 'click') {
       // The click that ends a selecting drag is not a cell activation.
       if (this.cursor.editor?.consumeDragClick(event)) return;
@@ -188,15 +190,15 @@ export class DataGridCells<Row> {
   }
 
   focusCellGeneration = 0;
-  /** The display items the roving row was last placed against by `focusCell()` or the editor. */
-  #focusedRowItems?: readonly unknown[];
+  /** The display version the roving row was last placed against by `focusCell()` or the editor. */
+  #focusedRowVersion?: object;
 
   focusCell(row: number, column: number): void {
     const generation = ++this.focusCellGeneration;
-    this.#focusedRowItems = this.model.displayItems;
+    this.#focusedRowVersion = this.model.displayVersion;
     const previousRow = this.cursor.row;
     const previousColumn = this.cursor.column;
-    const rowLimit = Math.max(-1, this.model.displayItems.length - 1);
+    const rowLimit = Math.max(-1, this.model.displayCount - 1);
     const columnLimit = Math.max(0, this.model.visibleColumns.length - 1);
     this.cursor.row = finiteInteger(row, this.cursor.row, -1, rowLimit);
     this.cursor.column = finiteInteger(
@@ -209,10 +211,7 @@ export class DataGridCells<Row> {
     if (this.cursor.row >= 0) {
       const selector = `[role="gridcell"][data-row-position="${this.cursor.row}"]`;
       if (!this.host.renderRoot.querySelector(selector)) {
-        const top = this.viewport.visualOffsetForItem(
-          this.cursor.row,
-          this.model.displayItems
-        );
+        const top = this.viewport.visualOffsetForIndex(this.cursor.row);
         pendingScrollTop = top;
         this.scroll.top = top;
         if (this.scroll.body) this.scroll.body.scrollTop = top;
@@ -227,7 +226,7 @@ export class DataGridCells<Row> {
       this.host.hasUpdated
     ) {
       const targetColumn =
-        this.model.displayItems[this.cursor.row]?.kind === 'group' ? 0 : this.cursor.column;
+        this.model.displayItemAt(this.cursor.row)?.kind === 'group' ? 0 : this.cursor.column;
       const selector =
         this.cursor.row < 0
           ? `[role="columnheader"][data-column-position="${this.cursor.column}"][tabindex="0"]`
@@ -403,7 +402,7 @@ export class DataGridCells<Row> {
     } else if (event.key === 'End') {
       this.focusCell(
         event.ctrlKey || event.metaKey
-          ? this.model.displayItems.length - 1
+          ? this.model.displayCount - 1
           : rowPosition,
         this.model.visibleColumns.length - 1
       );
@@ -438,7 +437,7 @@ export class DataGridCells<Row> {
         event.preventDefault();
       }
     } else if (event.key === ' ' && rowPosition >= 0) {
-      const group = this.model.displayItems[rowPosition];
+      const group = this.model.displayItemAt(rowPosition);
       if (group?.kind === 'group' && this.host.selectionMode === 'multiple') {
         const eligible = group.rows.filter((row) => this.selection.canSelect(row));
         if (eligible.length > 0) {
@@ -467,13 +466,16 @@ export class DataGridCells<Row> {
   }
 
   recordRender(): void {
-    this.renderedDisplayItems = this.model.displayItems;
+    this.renderedDisplayVersion = this.model.displayVersion;
+    this.#renderedFocusedRow = this.cursor.row;
+    const focused = this.cursor.row >= 0 ? this.model.displayItemAt(this.cursor.row) : undefined;
+    this.#renderedFocusedKey = focused ? displayItemKey(focused) : undefined;
     this.#renderedColumns = this.model.visibleColumns;
   }
 
   setEditingFocus(row: number, column: number): void {
     this.focusCellGeneration += 1;
-    this.#focusedRowItems = this.model.displayItems;
+    this.#focusedRowVersion = this.model.displayVersion;
     this.cursor.row = row;
     this.cursor.column = column;
   }

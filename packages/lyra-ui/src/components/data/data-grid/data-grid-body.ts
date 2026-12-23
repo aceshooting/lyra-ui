@@ -1,5 +1,5 @@
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { html, noChange, nothing, type TemplateResult } from 'lit';
+import { css, html, isServer, noChange, nothing, type TemplateResult } from 'lit';
 import { Directive, directive, type ChildPart } from 'lit/directive.js';
 import { live } from 'lit/directives/live.js';
 import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
@@ -8,8 +8,6 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
-import { pageSizeChoices } from '../../../internal/page-size.js';
-import { renderDataState } from '../../../internal/data-state-renderer.js';
 import { columnValue } from './data-grid-processing.js';
 import type { DataGridColumn } from './data-grid-types.js';
 import {
@@ -23,14 +21,43 @@ import {
   type DataDisplayRow,
   type DataDisplayGroup,
   type DisplayItem,
+  type FastPoolViewportRange,
 } from './data-grid-support.js';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { pageDetail, type GridHost, type DataGridProjection, type GridScroll, type GridServices, type GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
-import type { DataGridSelection } from './data-grid-selection.js';
+import type { DataGridSelectionAccess } from './data-grid-io.js';
 import type { DataGridCells } from './data-grid-cells.js';
-import type { GroupRowPoolPosition, renderGroupRow as renderGroupRowFn } from './data-grid-grouping.js';
+import type { GroupRowPoolPosition, GroupRowUtils, renderGroupRow as renderGroupRowFn } from './data-grid-grouping.js';
+import type { adoptErrorStateStyles as adoptErrorStateStylesFn, renderErrorRow as renderErrorRowFn } from './data-grid-error-state.js';
+import type { PagerUtils, renderPager as renderPagerFn } from './data-grid-pager.js';
+import { DataGridFastPool } from './data-grid-fast-pool.js';
+
+const PAGER_UTILS: PagerUtils = Object.freeze({
+  html,
+  booleanProperty,
+  stopChildEvent,
+  chevronIcon,
+  getNumberFormat,
+});
+
+const GROUP_ROW_UTILS: GroupRowUtils = Object.freeze({
+  html,
+  nothing,
+  live,
+  liveBooleanProperty,
+  stopChildEvent,
+  callerFormatted,
+  chevronIcon,
+  getNumberFormat,
+  styleMap,
+  columnValue,
+  arrayHasKey,
+  checkableControl,
+  displayItemKey,
+  safeText,
+});
 
 interface TrackedCellHandle {
   readonly node: Text;
@@ -99,14 +126,14 @@ const trackedCellText = directive(TrackedCellTextDirective);
 /** Renders the visible row window, expanded details, empty states and footer. */
 export class DataGridBody<Row> {
   constructor(
-    private readonly host: GridHost<Row>,
-    private readonly services: GridServices<Row>,
+    readonly host: GridHost<Row>,
+    readonly services: GridServices<Row>,
     private readonly scroll: GridScroll,
     private readonly cursor: GridFocus<Row>,
-    private readonly model: DataGridProjection<Row>,
+    readonly model: DataGridProjection<Row>,
     private readonly viewport: DataGridViewport<Row>,
     private readonly tracks: DataGridColumns<Row>,
-    private readonly selection: DataGridSelection<Row>,
+    private readonly selection: DataGridSelectionAccess<Row>,
     private readonly cells: DataGridCells<Row>,
   ) {}
 
@@ -114,10 +141,139 @@ export class DataGridBody<Row> {
   readonly #cellHandles = new Map<string, TrackedCellHandle>();
   #renderGroupRowImpl?: typeof renderGroupRowFn;
   pendingGroupingLoad?: Promise<void>;
+  #renderErrorRowImpl?: typeof renderErrorRowFn;
+  #adoptErrorStylesImpl?: typeof adoptErrorStateStylesFn;
+  pendingErrorLoad?: Promise<void>;
+  #renderPagerImpl?: typeof renderPagerFn;
+  pendingPagerLoad?: Promise<void>;
+  #fastPool?: DataGridFastPool<Row>;
+  #usingFastPool = false;
+
+  /** Lazily loads grouping, error-row, or pager chunks when their features are active. */
+  ensureChunks(): void {
+    this.ensureGrouping();
+    this.ensureErrorState();
+    this.ensurePager();
+  }
+
+  get pendingLoads(): readonly Promise<void>[] {
+    const loads: Promise<void>[] = [];
+    if (this.pendingGroupingLoad) loads.push(this.pendingGroupingLoad);
+    if (this.pendingErrorLoad) loads.push(this.pendingErrorLoad);
+    if (this.pendingPagerLoad) loads.push(this.pendingPagerLoad);
+    return loads;
+  }
+
+  adoptStyles(): void {
+    if (this.host.error && this.#adoptErrorStylesImpl) {
+      this.#adoptErrorStylesImpl(css, this.host);
+    }
+  }
+
+  /** Lazily loads the pager template and page-size options only when `paginate` is enabled. */
+  ensurePager(): void {
+    if (!this.host.paginate || this.#renderPagerImpl || this.pendingPagerLoad || !this.host.isConnected) return;
+    const load: Promise<void> = import('./data-grid-pager.js')
+      .then(
+        ({ renderPager }) => {
+          this.#renderPagerImpl = renderPager;
+          if (this.host.isConnected && this.host.paginate) this.services.requestRender();
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.pendingPagerLoad === load) this.pendingPagerLoad = undefined;
+      });
+    this.pendingPagerLoad = load;
+  }
+
+  /** Lazily loads the error-row renderer only when `error` is set. */
+  ensureErrorState(): void {
+    if (!this.host.error || this.#renderErrorRowImpl || this.pendingErrorLoad || !this.host.isConnected) return;
+    const load: Promise<void> = import('./data-grid-error-state.js')
+      .then(
+        ({ adoptErrorStateStyles, renderErrorRow }) => {
+          this.#renderErrorRowImpl = renderErrorRow;
+          this.#adoptErrorStylesImpl = adoptErrorStateStyles;
+          if (this.host.isConnected && this.host.error) this.services.requestRender();
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.pendingErrorLoad === load) this.pendingErrorLoad = undefined;
+      });
+    this.pendingErrorLoad = load;
+  }
+
+  #getFastPool(): DataGridFastPool<Row> {
+    return (this.#fastPool ??= new DataGridFastPool<Row>(
+      this.host,
+      this.services,
+      this.scroll,
+      this.cursor,
+      this.model,
+      this.viewport,
+      this.tracks,
+      this.selection,
+    ));
+  }
 
   detach(): void {
     this.#poolSize = 0;
     this.#cellHandles.clear();
+    this.#usingFastPool = false;
+    this.#fastPool?.detach();
+  }
+
+  /** Restores the imperative fast pool after reconnect or document adoption without a Lit update. */
+  resume(): void {
+    const layer = this.scroll.body?.querySelector<HTMLElement>('.virtual-pool-layer');
+    if (!layer) return;
+    const range = this.viewport.virtualRange();
+    if (!this.#canUseFastPool(range)) return;
+    this.#usingFastPool = true;
+    this.#getFastPool().sync(layer, range, (index) => this.viewport.displayOffset(index), false);
+  }
+
+  #canUseFastPool(range: FastPoolViewportRange<Row>): boolean {
+    return (
+      !isServer &&
+      typeof document !== 'undefined' &&
+      range.virtualized &&
+      !this.host.childRows &&
+      !this.host.rowDetail &&
+      !this.host.rowClass &&
+      normalizedGroupBy(this.host.groupBy).length === 0 &&
+      !this.cursor.editor &&
+      (!this.host.error || this.host.loading) &&
+      this.host.columns.length > 0 &&
+      this.model.visibleColumns.length > 0 &&
+      this.model.visibleColumns.length <= 50 &&
+      this.model.canonicalRootRows.length > 0 &&
+      this.viewport.isFixedRowHeight
+    );
+  }
+
+  /** Synchronizes the imperative fast row pool after Lit commits a render. */
+  syncFastPool(): void {
+    if (!this.#usingFastPool) {
+      this.#fastPool?.detach();
+      return;
+    }
+    const layer = this.scroll.body?.querySelector<HTMLElement>('.virtual-pool-layer');
+    if (!layer) return;
+    this.#getFastPool().sync(layer, this.viewport.virtualRange(), (index) => this.viewport.displayOffset(index), false);
+  }
+
+  /** Synchronizes the imperative fast row pool directly during native scroll without a Lit re-render. */
+  syncFastPoolOnScroll(): boolean {
+    if (!this.#usingFastPool) return false;
+    const layer = this.scroll.body?.querySelector<HTMLElement>('.virtual-pool-layer');
+    if (!layer) return false;
+    const range = this.viewport.virtualRange();
+    if (!this.#canUseFastPool(range)) return false;
+    this.#getFastPool().sync(layer, range, (index) => this.viewport.displayOffset(index), true);
+    return true;
   }
 
   /** Lazily loads the grouping & aggregation chunk only when `groupBy` is active. */
@@ -140,6 +296,7 @@ export class DataGridBody<Row> {
 
   /** Patches one mounted plain-text cell in O(1) without running a full body template diff. */
   patchCellText(rowPosition: number, columnId: string, text: string, title?: string): boolean {
+    if (this.#fastPool?.patchCellText(rowPosition, columnId, text, title)) return true;
     const key = `${rowPosition}:${columnId}`;
     const handle = this.#cellHandles.get(key);
     if (!handle || !handle.node.isConnected) {
@@ -157,24 +314,28 @@ export class DataGridBody<Row> {
 
   /** Patches mounted row selection attributes and checkboxes in O(k) for flat selection toggles. */
   patchSelectionInPlace(): boolean {
-    const body = this.scroll.body;
-    if (!body) return false;
-    const items = this.model.displayItems;
-    const rows = body.querySelectorAll<HTMLElement>('[part~="row"][data-visible-index]');
-    if (rows.length === 0 && items.length > 0) return false;
-    const selectedKeys = this.host.selectedKeys;
-    for (let index = 0; index < rows.length; index += 1) {
-      const rowEl = rows[index]!;
-      const pos = Number(rowEl.dataset['visibleIndex']);
-      const item = items[pos];
-      if (!item || item.kind !== 'row') return false;
-      const checked = arrayHasKey(selectedKeys, item.key);
-      rowEl.setAttribute('aria-selected', checked ? 'true' : 'false');
-      const input = rowEl.firstElementChild?.querySelector<HTMLInputElement>('input');
-      if (input) {
-        input.checked = checked;
-        input.indeterminate = false;
+    let ok = this.#usingFastPool && Boolean(this.#fastPool?.patchSelectionInPlace());
+    if (!ok) {
+      const body = this.scroll.body;
+      if (!body) return false;
+      const count = this.model.displayCount;
+      const rows = body.querySelectorAll<HTMLElement>('[part~="row"][data-visible-index]');
+      if (rows.length === 0 && count > 0) return false;
+      const selectedKeys = this.host.selectedKeys;
+      for (let index = 0; index < rows.length; index += 1) {
+        const rowEl = rows[index]!;
+        const pos = Number(rowEl.dataset['visibleIndex']);
+        const item = this.model.displayItemAt(pos);
+        if (!item || item.kind !== 'row') return false;
+        const checked = arrayHasKey(selectedKeys, item.key);
+        rowEl.setAttribute('aria-selected', checked ? 'true' : 'false');
+        const input = rowEl.firstElementChild?.querySelector<HTMLInputElement>('input');
+        if (input) {
+          input.checked = checked;
+          input.indeterminate = false;
+        }
       }
+      ok = true;
     }
     if (this.host.selectionMode === 'multiple') {
       const selectAll = this.host.renderRoot.querySelector<HTMLInputElement>('[part="select-all-checkbox"]');
@@ -185,7 +346,7 @@ export class DataGridBody<Row> {
         selectAll.disabled = total === 0;
       }
     }
-    return true;
+    return ok;
   }
 
   #renderCellValue(column: DataGridColumn<Row>, row: Row): unknown {
@@ -238,7 +399,7 @@ export class DataGridBody<Row> {
     ariaRowIndex: number,
     pooled?: GroupRowPoolPosition,
   ): TemplateResult {
-    const selection = this.selection.stateFor(item);
+    const selection = this.model.selectionEnabled ? this.selection.stateFor(item) : undefined;
     const expandable =
       this.model.childrenFor(item.row).length > 0 || this.host.rowDetail !== null;
     const expanded = arrayHasKey(this.host.expandedKeys, item.key);
@@ -258,7 +419,7 @@ export class DataGridBody<Row> {
         role="row"
         aria-rowindex=${ariaRowIndex}
         aria-level=${this.isTreeGrid ? item.depth + 1 : nothing}
-        aria-selected=${this.model.selectionEnabled
+        aria-selected=${selection
           ? live(selection.checked ? 'true' : 'false')
           : nothing}
         aria-expanded=${this.host.childRows && expandable
@@ -275,7 +436,7 @@ export class DataGridBody<Row> {
         data-virtual-slot=${pooled && !useDetailPair ? pooled.slotIndex : nothing}
         style=${styleMap(rowStyle)}
       >
-        ${this.model.selectionEnabled
+        ${selection
           // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
           ? html`
               <div role="gridcell" aria-colindex="1" part="cell">
@@ -299,8 +460,17 @@ export class DataGridBody<Row> {
         ${this.tracks.windowColumns.map(
           ({ column, id, position: columnPosition }) => {
             const editing = this.cursor.editor?.cellState(item, column, id, rowPosition, columnPosition);
-            return html`
-            <div
+            const pin = normalizePinSide(this.host.getColumnPin(id));
+            const expand = columnPosition === 0 ? this.#renderExpandButton(item, column) : nothing;
+            const content = editing?.editor
+              ? editing.editor
+              : columnPosition === 0 && this.model.selectionEnabled
+                ? html`<span class="row-label" id=${`row-${rowPosition}-label`}>${this.#renderCellContent(column, item.row, rowPosition, id)}</span>`
+                : this.#renderCellContent(column, item.row, rowPosition, id);
+            const cellBody = expand === nothing && !pin
+              ? content
+              : html`${expand}${content}${pin ? html`<span part="pin-indicator" aria-hidden="true"></span>` : nothing}`;
+            return html`<div
               part=${editing?.part ?? 'cell'}
               role="gridcell"
               aria-colindex=${columnPosition + 1 + selectionOffset}
@@ -315,24 +485,10 @@ export class DataGridBody<Row> {
               data-column-position=${columnPosition}
               data-column-id=${id}
               data-align=${column.align ?? 'start'}
-              data-pin=${normalizePinSide(this.host.getColumnPin(id)) || nothing}
+              data-pin=${pin || nothing}
               title=${callerFormattedOptionalText(column.cellTitle, [item.row], () => undefined) || nothing}
               style=${styleMap(this.tracks.columnStyle(column, id))}
-
-            >
-              ${columnPosition === 0 ? this.#renderExpandButton(item, column) : nothing}
-              ${editing?.editor
-                ? editing.editor
-                : columnPosition === 0 && this.model.selectionEnabled
-                  ? html`<span class="row-label" id=${`row-${rowPosition}-label`}
-                      >${this.#renderCellContent(column, item.row, rowPosition, id)}</span
-                    >`
-                  : this.#renderCellContent(column, item.row, rowPosition, id)}
-              ${this.host.getColumnPin(id)
-                ? html`<span part="pin-indicator" aria-hidden="true"></span>`
-                : nothing}
-            </div>
-          `;
+            >${cellBody}</div>`;
           }
         )}
       </div>
@@ -389,6 +545,7 @@ export class DataGridBody<Row> {
         model: this.model,
         selection: this.selection,
         cells: this.cells,
+        utils: GROUP_ROW_UTILS,
       },
       item,
       rowPosition,
@@ -403,31 +560,18 @@ export class DataGridBody<Row> {
     this.host.error = false;
   };
 
-  renderBodyContent(): TemplateResult {
+  renderBodyContent(): TemplateResult | typeof nothing {
     // Keep rows under the loading overlay so a stale failure never flashes beneath the spinner.
     if (this.host.error && !this.host.loading) {
-      return html`
-        <div role="row" aria-rowindex="2" part="error-row">
-          <div part="error-cell" role="gridcell" aria-colspan=${this.model.ariaColumnCount}>
-            ${renderDataState(
-              this.host,
-              {
-                loading: false,
-                error: true,
-                empty: false,
-                errorHeading: this.host.errorHeading,
-                errorDescription: this.host.errorDescription,
-                onRetry: this.#onErrorRetry,
-                emitRetryRequest: (detail, init: { cancelable: true }) => this.services.emit('lr-retry-request', detail, init),
-              },
-              'error',
-              'lr-retry-request'
-            )}
-          </div>
-        </div>
-      `;
+      this.#usingFastPool = false;
+      if (!this.#renderErrorRowImpl) {
+        this.ensureErrorState();
+        return nothing;
+      }
+      return this.#renderErrorRowImpl(html, css, this.host, this.services, this.model.ariaColumnCount, this.#onErrorRetry);
     }
     if (this.host.columns.length === 0 || this.model.visibleColumns.length === 0) {
+      this.#usingFastPool = false;
       return html`
         <div role="row" aria-rowindex="2">
           <div part="empty" role="gridcell" aria-colindex="1">
@@ -437,6 +581,7 @@ export class DataGridBody<Row> {
       `;
     }
     if (this.model.canonicalRootRows.length === 0) {
+      this.#usingFastPool = false;
       return html`
         <div role="row" aria-rowindex="2">
           <div
@@ -449,7 +594,8 @@ export class DataGridBody<Row> {
         </div>
       `;
     }
-    if (this.model.displayItems.length === 0) {
+    if (this.model.displayCount === 0) {
+      this.#usingFastPool = false;
       return html`
         <div role="row" aria-rowindex="2">
           <div
@@ -462,8 +608,19 @@ export class DataGridBody<Row> {
         </div>
       `;
     }
-    const window = this.viewport.virtualWindow;
-    const allItems = window.allItems;
+    const window = this.viewport.virtualRange();
+    if (this.#canUseFastPool(window)) {
+      this.#usingFastPool = true;
+      this.#poolSize = 0;
+      if (this.#cellHandles.size > 0) this.#cellHandles.clear();
+      return html`<div class="virtual-pool-layer" role="none"></div><div
+        class="virtual-sizer"
+        aria-hidden="true"
+        style=${styleMap({ height: `${window.sizerHeight}px` })}
+      ></div>`;
+    }
+    this.#usingFastPool = false;
+    const allItems = this.model.displayItems;
     const detailOffsets = this.viewport.detailRowOffsets(allItems);
     if (!window.virtualized) {
       this.#poolSize = 0;
@@ -523,9 +680,9 @@ export class DataGridBody<Row> {
     const needed = visibleCount + (pinnedOutside ? 1 : 0);
     const minEvenPool = needed + (needed % 2);
     if (this.#poolSize < minEvenPool) {
-      this.#poolSize = minEvenPool + 2;
-    } else if (this.#poolSize > minEvenPool + 16) {
-      this.#poolSize = minEvenPool + 2;
+      this.#poolSize = minEvenPool;
+    } else if (this.#poolSize > minEvenPool + 12) {
+      this.#poolSize = minEvenPool;
     }
     const poolSize = this.#poolSize;
     if (pinnedSlot >= poolSize) {
@@ -664,66 +821,12 @@ export class DataGridBody<Row> {
     this.services.emit('lr-page-change', pageDetail(0, this.model.safePageSize));
   };
 
-  #onPagerRequest = (event: CustomEvent<{ page: number }>): void => {
-    event.stopPropagation();
-    const { page, pageSize, paginate, hasNext, pageCount } = this.host;
-    const { indeterminatePage } = this.model;
-    const detail = pageDetail(event.detail.page - 1, this.model.safePageSize);
-    if (
-      this.services.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
-      !this.host.isConnected ||
-      this.host.page !== page ||
-      this.host.pageSize !== pageSize ||
-      this.host.pageCount !== pageCount ||
-      this.host.paginate !== paginate ||
-      this.host.hasNext !== hasNext ||
-      this.model.indeterminatePage !== indeterminatePage
-    ) {
-      event.preventDefault();
-    }
-  };
-
-  #onPagerChange = (event: CustomEvent<{ page: number }>): void => {
-    event.stopPropagation();
-    this.applyPageChange(event.detail.page - 1);
-  };
-
-  #onPagerActivate = (event: CustomEvent<{ value: number }>): void => {
-    event.stopPropagation();
-    this.services.emit('lr-activate', Object.freeze({ value: event.detail.value - 1 }));
-  };
-
   renderPager(): TemplateResult | typeof nothing {
     if (!this.host.paginate) return nothing;
-    const format = getNumberFormat(this.services.effectiveLocale, {
-      maximumFractionDigits: 0,
-    });
-    const pageSizes = pageSizeChoices(this.host.pageSizeOptions, this.model.safePageSize);
-    // Setting select.value before options render would lose the selection.
-    return html`
-      <div part="pager">
-        <span class="page-size-wrapper">
-          <select
-            part="page-size"
-            aria-label=${this.services.localize('dataGridRowsPerPage')}
-            @input=${stopChildEvent}
-            @change=${this.onPageSizeChange}
-          >
-            ${pageSizes.map(
-              (value) =>
-                html`<option value=${value} .selected=${booleanProperty(value === this.model.safePageSize)}>${format.format(value)}</option>`,
-            )}
-          </select>
-          <span class="page-size-chevron" aria-hidden="true">${chevronIcon()}</span>
-        </span>
-        <lr-pagination
-          exportparts="button:pager-button, first-button, previous-button, next-button, last-button, first-icon, previous-icon, next-icon, last-icon, page, page-current, ellipsis, page-input, summary:page-summary"
-          with-edges .withSummary=${this.host.paginationWithSummary} .format=${this.host.paginationFormat} .page=${this.model.safePage + 1} .pageSize=${this.model.safePageSize}
-          .total=${this.model.indeterminatePage ? -1 : this.model.pageItemCount} .hasNext=${this.host.hasNext}
-          .strings=${this.host.strings} @lr-before-page-change=${this.#onPagerRequest}
-          @lr-page-change=${this.#onPagerChange} @lr-activate=${this.#onPagerActivate}
-        ></lr-pagination>
-      </div>
-    `;
+    if (!this.#renderPagerImpl) {
+      this.ensurePager();
+      return nothing;
+    }
+    return this.#renderPagerImpl(PAGER_UTILS, this);
   }
 }

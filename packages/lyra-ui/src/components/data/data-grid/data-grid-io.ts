@@ -1,3 +1,4 @@
+import type { PropertyValues } from 'lit';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { downloadBlob, resolveCsvTextOptions } from '../../../internal/csv.js';
 import {
@@ -11,13 +12,18 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import type { DirectClipboardAttempt } from './data-grid-export.js';
 import { columnId, columnValue, filterList, filterRows, finiteValue, rowsAsDelimited, searchRows } from './data-grid-processing.js';
 import type { DataGridProjection, GridColumnState, GridHost, GridServices } from './data-grid-projection.js';
+import type { DataGridSelection } from './data-grid-selection.js';
 import {
+  arrayHasKey,
   boundedEntries,
   freezeSnapshot,
   keysEqual,
   MAX_DATA_GRID_KEY_ENTRIES,
+  normalizedGroupBy,
   safeText,
   serializableFilterValue,
+  type DataDisplayGroup,
+  type DataDisplayRow,
 } from './data-grid-support.js';
 import type {
   DataGridCellAddress,
@@ -57,9 +63,14 @@ export function admitRows<Row>(
       length = readOwnArrayLength(value) ?? 0;
       const end = Math.min(length, limit);
       for (let index = 0; index < end; index += 1) {
-        const entry = getOwnDataDescriptor(value, String(index));
-        if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-        const row = entry.value;
+        let descriptor: PropertyDescriptor | undefined;
+        try {
+          descriptor = Object.getOwnPropertyDescriptor(value, index);
+        } catch {
+          continue;
+        }
+        if (!descriptor || !('value' in descriptor)) continue;
+        const row = descriptor.value;
         if (row !== null && (typeof row === 'object' || typeof row === 'function')) admitted.push(row as Row);
       }
     }
@@ -512,5 +523,128 @@ export class DataGridClipboardController<Row> {
       directAttempt,
       current,
     );
+  }
+}
+
+/** Structural selection and row/group expansion contract shared by the body, header, cells and pool. */
+export interface DataGridSelectionAccess<Row> {
+  readonly pendingLoad: Promise<void> | undefined;
+  ensure(): void;
+  canSelect(row: Row): boolean;
+  pageSelectAllState(): { readonly total: number; readonly selected: number };
+  setRowSelected(item: DataDisplayRow<Row>, selected: boolean, event?: MouseEvent): void;
+  selectCurrentPage(selected: boolean): void;
+  stateFor(item: DataDisplayRow<Row>): { checked: boolean; indeterminate: boolean };
+  toggleRowExpanded(item: DataDisplayRow<Row>, emitUserEvent: boolean): void;
+  toggleGroupExpanded(item: DataDisplayGroup<Row>): void;
+  setGroupSelected(group: DataDisplayGroup<Row>, selected: boolean): void;
+  reconcile(changed: PropertyValues): void;
+}
+
+/** Lazily loads `DataGridSelection` only when row selection, trees, details, or grouping are active. */
+export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row> {
+  #impl?: DataGridSelection<Row>;
+  #pendingLoad?: Promise<void>;
+
+  constructor(
+    private readonly host: GridHost<Row>,
+    private readonly services: GridServices<Row>,
+    private readonly model: DataGridProjection<Row>,
+  ) {}
+
+  get pendingLoad(): Promise<void> | undefined {
+    return this.#pendingLoad;
+  }
+
+  get #needed(): boolean {
+    return (
+      this.model.selectionEnabled ||
+      this.host.childRows !== null ||
+      this.host.rowDetail !== null ||
+      normalizedGroupBy(this.host.groupBy).length > 0
+    );
+  }
+
+  ensure(): void {
+    if (!this.#needed || this.#impl || this.#pendingLoad || !this.host.isConnected) return;
+    const load: Promise<void> = import('./data-grid-selection.js')
+      .then(
+        ({ DataGridSelection }) => {
+          this.#impl ??= new DataGridSelection<Row>(this.host, this.services, this.model);
+          if (this.host.isConnected && this.#needed) this.services.requestRender();
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.#pendingLoad === load) this.#pendingLoad = undefined;
+      });
+    this.#pendingLoad = load;
+  }
+
+  canSelect(row: Row): boolean {
+    return this.model.selectionEnabled && (this.host.selectableRows?.(row) ?? true);
+  }
+
+  pageSelectAllState(): { readonly total: number; readonly selected: number } {
+    return this.#impl ? this.#impl.pageSelectAllState() : { total: 0, selected: 0 };
+  }
+
+  setRowSelected(item: DataDisplayRow<Row>, selected: boolean, event?: MouseEvent): void {
+    this.#impl?.setRowSelected(item, selected, event);
+  }
+
+  selectCurrentPage(selected: boolean): void {
+    this.#impl?.selectCurrentPage(selected);
+  }
+
+  stateFor(item: DataDisplayRow<Row>): { checked: boolean; indeterminate: boolean } {
+    return this.#impl
+      ? this.#impl.stateFor(item)
+      : { checked: arrayHasKey(this.host.selectedKeys, item.key), indeterminate: false };
+  }
+
+  toggleRowExpanded(item: DataDisplayRow<Row>, emitUserEvent: boolean): void {
+    this.#impl?.toggleRowExpanded(item, emitUserEvent);
+  }
+
+  toggleGroupExpanded(item: DataDisplayGroup<Row>): void {
+    this.#impl?.toggleGroupExpanded(item);
+  }
+
+  setGroupSelected(group: DataDisplayGroup<Row>, selected: boolean): void {
+    this.#impl?.setGroupSelected(group, selected);
+  }
+
+  reconcile(changed: PropertyValues): void {
+    if (
+      this.model.usesServerData ||
+      !(
+        changed.has('data') ||
+        changed.has('rowKey') ||
+        changed.has('childRows') ||
+        changed.has('server') ||
+        changed.has('dataSource')
+      )
+    ) {
+      return;
+    }
+    const { byKey, truncated } = this.model.sourceProjection();
+    if (truncated) return;
+    const { selectedKeys } = this.host;
+    if (selectedKeys.length) {
+      const retained = selectedKeys.filter((key) => byKey.has(key));
+      if (retained.length !== selectedKeys.length) {
+        this.host.selectedKeys = retained;
+        if (this.host.hasUpdated) {
+          const selectedRowKeys = freezeSnapshot(this.host.selectedRowKeys);
+          const selectedRows = freezeSnapshot(this.host.selectedRows);
+          this.services.emit(
+            'lr-row-select',
+            Object.freeze({ selectedRowKeys, selectedKeys: selectedRowKeys, selectedRows }),
+          );
+        }
+      }
+    }
+    this.#impl?.clearAnchor();
   }
 }

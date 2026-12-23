@@ -171,6 +171,8 @@ export class GraphScene {
   pendingPresetFit = false;
   /** Frame-budgeted tick driver used when `simNodes.length >= LARGE_FORCE_NODE_THRESHOLD`. */
   private readonly forceTickFrame = new OwnedFrame(this.host);
+  #hoverPauseUntil = 0;
+  #forceResumeTimer?: ReturnType<typeof globalThis.setTimeout>;
   /** Announce a return to zero hidden nodes but stay silent if none have ever been hidden. */
   #lastHiddenNodeCount = 0;
 
@@ -488,9 +490,28 @@ export class GraphScene {
 
   stopLargeForceLoop(): void {
     this.forceTickFrame.cancel();
+    if (this.#forceResumeTimer !== undefined) {
+      globalThis.clearTimeout(this.#forceResumeTimer);
+      this.#forceResumeTimer = undefined;
+    }
   }
 
-  /** Drives large (`N >= 1500`) force simulations within an 8 ms per-frame main-thread budget. */
+  /** Briefly pauses large (`N >= 1500`) force ticks during active pointer hover streams. */
+  pauseLargeForceForHover(): void {
+    if (!this.simulation || this.options.nodes().length < LARGE_FORCE_NODE_THRESHOLD) return;
+    const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
+    this.#hoverPauseUntil = (perf ? perf.now() : Date.now()) + 160;
+  }
+
+  #isLargeForceInteractionPaused(): boolean {
+    if (this.viewport.isPanning || this.viewport.isCameraTweening) return true;
+    if (this.#hoverPauseUntil <= 0) return false;
+    const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
+    return (perf ? perf.now() : Date.now()) < this.#hoverPauseUntil;
+  }
+
+  /** Drives large (`N >= 1500`) force simulations within an 8 ms per-frame main-thread budget,
+   *  pausing ticks while the user pans, zooms, or hovers so camera interaction stays smooth. */
   resumeLargeForceLoop(): void {
     const sim = this.simulation;
     if (
@@ -505,7 +526,7 @@ export class GraphScene {
     ) {
       return;
     }
-    if (this.forceTickFrame.pending) return;
+    if (this.forceTickFrame.pending || this.#forceResumeTimer !== undefined) return;
     this.forceTickFrame.schedule(() => {
       if (
         this.simulation !== sim ||
@@ -514,6 +535,13 @@ export class GraphScene {
         this.host.view !== '2d' ||
         prefersReducedMotion(this.host)
       ) {
+        return;
+      }
+      if (this.#isLargeForceInteractionPaused()) {
+        this.#forceResumeTimer = globalThis.setTimeout(() => {
+          this.#forceResumeTimer = undefined;
+          this.resumeLargeForceLoop();
+        }, 120);
         return;
       }
       const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
@@ -533,7 +561,8 @@ export class GraphScene {
 
   /** Releases simulation, caches, and position tables when truly disconnected (prevents GC leaks). */
   releaseDetachedState(): void {
-    this.forceTickFrame.cancel();
+    this.stopLargeForceLoop();
+    this.#hoverPauseUntil = 0;
     if (this.simulation) {
       (this.simulation as { on(type: 'tick', listener: (() => void) | null): unknown }).on('tick', null);
       this.simulation.stop();
@@ -541,6 +570,7 @@ export class GraphScene {
     }
     this.chargeForce = undefined;
     this.linkForce = undefined;
+    this.#nodeTypeIndex = undefined;
     this.simNodeById.clear();
     this.lastPositionById.clear();
     this.lastPositionRefs = [];

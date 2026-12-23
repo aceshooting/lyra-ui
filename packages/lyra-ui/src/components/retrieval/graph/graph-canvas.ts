@@ -7,6 +7,9 @@
  * against a bare detached `<canvas>`.
  */
 
+import { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide } from './graph-model.js';
+export { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide };
+
 export interface CanvasCamera {
   k: number;
   x: number;
@@ -137,10 +140,6 @@ const MIN_PICK_TARGET_PX = 24;
 const PICK_RASTER_GUARD_PX = 2;
 /** How far around the pointer `pickTargetAt()` looks for candidate colors, in backing-store pixels. */
 const PICK_SEARCH_RADIUS_PX = 3;
-/** World px radius of the "+" expand badge, shared with the SVG renderer. */
-export const EXPAND_BADGE_R = 5;
-/** Places the expand badge at the node's edge, diagonally upper-right. */
-export const EXPAND_BADGE_OFFSET = Math.SQRT1_2;
 
 /** Maximum entries retained in the shared text-width LRU cache. */
 export const LABEL_WIDTH_CACHE_MAX = 4096;
@@ -307,9 +306,163 @@ export class LabelGrid {
   }
 }
 
-/** Half the side of a square area-matched to a circle of radius `r` (side^2 = pi * r^2). */
-export function shapeHalfSide(r: number): number {
-  return (r * Math.sqrt(Math.PI)) / 2;
+export interface SpatialPickNodeEntry {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+}
+
+export interface SpatialPickLinkEntry {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly halfW: number;
+}
+
+/**
+ * World-space spatial hash grid built once per layout revision to accelerate analytical hover and
+ * click picking on large 2D canvas graphs (`N + E >= 1000`) from O(N + E) to O(1).
+ */
+export class SpatialPickGrid {
+  readonly cellSize: number;
+  readonly revision: number;
+  private readonly nodeCells = new Map<number, number[]>();
+  private readonly linkCells = new Map<number, number[]>();
+  private readonly wideNodes: number[] = [];
+  private readonly wideLinks: number[] = [];
+  private readonly maxNodeRadius: number;
+  private readonly maxLinkHalfW: number;
+
+  constructor(
+    nodes: readonly SpatialPickNodeEntry[],
+    links: readonly SpatialPickLinkEntry[],
+    revision: number,
+  ) {
+    this.revision = revision;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxNodeR = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      if (n.x < minX) minX = n.x;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.y > maxY) maxY = n.y;
+      if (n.r > maxNodeR) maxNodeR = n.r;
+    }
+    let maxLinkW = 0;
+    for (let i = 0; i < links.length; i++) {
+      const l = links[i]!;
+      if (l.halfW > maxLinkW) maxLinkW = l.halfW;
+    }
+    this.maxNodeRadius = maxNodeR;
+    this.maxLinkHalfW = maxLinkW;
+    const spanX = minX <= maxX ? Math.max(1, maxX - minX) : 800;
+    const spanY = minY <= maxY ? Math.max(1, maxY - minY) : 600;
+    const targetCell = Math.sqrt((spanX * spanY) / Math.max(1, nodes.length / 8));
+    this.cellSize = Math.max(48, Math.min(512, Math.ceil(targetCell)));
+    const inv = 1 / this.cellSize;
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]!;
+      const pad = n.r * Math.SQRT2;
+      const x1 = Math.floor((n.x - pad) * inv);
+      const x2 = Math.floor((n.x + pad) * inv);
+      const y1 = Math.floor((n.y - pad) * inv);
+      const y2 = Math.floor((n.y + pad) * inv);
+      if ((x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
+        this.wideNodes.push(i);
+        continue;
+      }
+      for (let cy = y1; cy <= y2; cy++) {
+        const rowOff = cy + 0x40000;
+        for (let cx = x1; cx <= x2; cx++) {
+          const key = (cx + 0x40000) * 0x80000 + rowOff;
+          let bucket = this.nodeCells.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.nodeCells.set(key, bucket);
+          }
+          bucket.push(i);
+        }
+      }
+    }
+
+    for (let i = 0; i < links.length; i++) {
+      const l = links[i]!;
+      const left = (l.x1 < l.x2 ? l.x1 : l.x2) - l.halfW;
+      const right = (l.x1 > l.x2 ? l.x1 : l.x2) + l.halfW;
+      const top = (l.y1 < l.y2 ? l.y1 : l.y2) - l.halfW;
+      const bottom = (l.y1 > l.y2 ? l.y1 : l.y2) + l.halfW;
+      const x1 = Math.floor(left * inv);
+      const x2 = Math.floor(right * inv);
+      const y1 = Math.floor(top * inv);
+      const y2 = Math.floor(bottom * inv);
+      if ((x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
+        this.wideLinks.push(i);
+        continue;
+      }
+      for (let cy = y1; cy <= y2; cy++) {
+        const rowOff = cy + 0x40000;
+        for (let cx = x1; cx <= x2; cx++) {
+          const key = (cx + 0x40000) * 0x80000 + rowOff;
+          let bucket = this.linkCells.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.linkCells.set(key, bucket);
+          }
+          bucket.push(i);
+        }
+      }
+    }
+  }
+
+  /** Returns candidate node indices overlapping `(wx, wy)` padded by `extraRadius`, descending. */
+  queryNodes(wx: number, wy: number, extraRadius: number): number[] {
+    return this.#query(this.nodeCells, this.wideNodes, wx, wy, Math.max(0, extraRadius - this.maxNodeRadius));
+  }
+
+  /** Returns candidate link indices overlapping `(wx, wy)` padded by `extraHalfW`, descending. */
+  queryLinks(wx: number, wy: number, extraHalfW: number): number[] {
+    return this.#query(this.linkCells, this.wideLinks, wx, wy, Math.max(0, extraHalfW - this.maxLinkHalfW));
+  }
+
+  #query(
+    cells: Map<number, number[]>,
+    wide: readonly number[],
+    wx: number,
+    wy: number,
+    pad: number,
+  ): number[] {
+    const inv = 1 / this.cellSize;
+    const x1 = Math.floor((wx - pad) * inv);
+    const x2 = Math.floor((wx + pad) * inv);
+    const y1 = Math.floor((wy - pad) * inv);
+    const y2 = Math.floor((wy + pad) * inv);
+    // Fast single-cell path with no wide overflow needs no dedup Set or sorting.
+    if (x1 === x2 && y1 === y2 && wide.length === 0) {
+      const bucket = cells.get((x1 + 0x40000) * 0x80000 + (y1 + 0x40000));
+      if (!bucket) return [];
+      const out = new Array<number>(bucket.length);
+      for (let i = 0; i < bucket.length; i++) out[i] = bucket[bucket.length - 1 - i]!;
+      return out;
+    }
+    const seen = new Set<number>();
+    for (let cy = y1; cy <= y2; cy++) {
+      const rowOff = cy + 0x40000;
+      for (let cx = x1; cx <= x2; cx++) {
+        const bucket = cells.get((cx + 0x40000) * 0x80000 + rowOff);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) seen.add(bucket[i]!);
+      }
+    }
+    for (let i = 0; i < wide.length; i++) seen.add(wide[i]!);
+    if (seen.size === 0) return [];
+    return [...seen].sort((a, b) => b - a);
+  }
 }
 
 /** Traces a node outline onto a fresh `Path2D` or straight onto the context's current path. */
@@ -413,6 +566,41 @@ export function drawGraphScene(
   const viewMaxX = hasViewport ? (viewport!.width - camera.x) * invK : Infinity;
   const viewMaxY = hasViewport ? (viewport!.height - camera.y) * invK : Infinity;
 
+  const segmentOutside = (x1: number, y1: number, x2: number, y2: number, padding: number): boolean => {
+    if (!hasViewport) return false;
+    const minX = viewMinX - padding;
+    const minY = viewMinY - padding;
+    const maxX = viewMaxX + padding;
+    const maxY = viewMaxY + padding;
+    const c1 = (x1 < minX ? 1 : x1 > maxX ? 2 : 0) | (y1 < minY ? 4 : y1 > maxY ? 8 : 0);
+    const c2 = (x2 < minX ? 1 : x2 > maxX ? 2 : 0) | (y2 < minY ? 4 : y2 > maxY ? 8 : 0);
+    if ((c1 & c2) !== 0) return true;
+    if ((c1 | c2) === 0) return false;
+    // Liang-Barsky clip test rejects diagonal links whose AABB touches the viewport without crossing it.
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    let t0 = 0;
+    let t1 = 1;
+    const clip = (p: number, q: number): boolean => {
+      if (p === 0) return q >= 0;
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+      return true;
+    };
+    return !(
+      clip(-dx, x1 - minX) &&
+      clip(dx, maxX - x1) &&
+      clip(-dy, y1 - minY) &&
+      clip(dy, maxY - y1)
+    );
+  };
+
   const outside = (x1: number, y1: number, x2: number, y2: number, padding = 0): boolean => {
     if (!hasViewport) return false;
     const left = (x1 < x2 ? x1 : x2) - padding;
@@ -454,15 +642,18 @@ export function drawGraphScene(
   let lastDash: readonly number[] | undefined;
   let lastDimmed = false;
   let hasDirected = false;
+  const denseLinks = scene.links.length >= 2000;
   ctx.beginPath();
   for (let i = 0; i < scene.links.length; i++) {
     const link = scene.links[i]!;
     if (link.width <= 0) continue;
     if (link.directed) hasDirected = true;
     const pad = (thick > link.width ? thick : link.width) * 3;
-    if (outside(link.x1, link.y1, link.x2, link.y2, pad)) continue;
+    if (segmentOutside(link.x1, link.y1, link.x2, link.y2, pad)) continue;
     const color = link.selected ? scene.selectedColor : link.color;
-    const width = link.selected ? thick : link.width;
+    const rawWidth = link.selected ? thick : link.width;
+    // Keep dense unselected hairlines within 1 device pixel so Skia stays on its hairline path.
+    const width = denseLinks && !link.selected && rawWidth <= 2 && rawWidth * camera.k > 1 ? invK : rawWidth;
     const dash = link.dash ?? NO_DASH;
     const dimmed = Boolean(link.dimmed);
     if (!hasActivePath || color !== lastColor || width !== lastWidth || dash !== lastDash || dimmed !== lastDimmed) {
@@ -487,7 +678,7 @@ export function drawGraphScene(
   if (hasDirected) {
     for (let i = 0; i < scene.links.length; i++) {
       const link = scene.links[i]!;
-      if (link.width <= 0 || !link.directed || outside(link.x1, link.y1, link.x2, link.y2, Math.max(6, link.width * 3))) continue;
+      if (link.width <= 0 || !link.directed || segmentOutside(link.x1, link.y1, link.x2, link.y2, Math.max(6, link.width * 3))) continue;
       styleLink(link);
       drawArrowhead(ctx, link);
     }

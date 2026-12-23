@@ -5960,6 +5960,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -6579,6 +6580,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -7731,6 +7733,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -10561,6 +10564,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -18886,7 +18890,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 243,
+              "line": 242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19146,7 +19150,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 613,
+              "line": 618,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19356,7 +19360,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/dataset-viewer/dataset-viewer.class.ts",
-              "line": 19,
+              "line": 20,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20986,7 +20990,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 738,
+              "line": 769,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22970,6 +22974,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -24228,7 +24233,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -27753,7 +27758,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 846,
+              "line": 849,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33319,6 +33324,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -33684,6 +33690,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -35511,7 +35518,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36136,7 +36143,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 882,
+              "line": 863,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36360,7 +36367,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 550,
+              "line": 556,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38336,6 +38343,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -38843,6 +38851,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -45306,7 +45315,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46814,7 +46823,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47680,7 +47689,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 413,
+              "line": 480,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48102,7 +48111,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 535,
+              "line": 537,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48955,7 +48964,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
-              "line": 528,
+              "line": 543,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50149,6 +50158,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -50339,7 +50349,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 603,
+              "line": 669,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50762,6 +50772,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -51823,7 +51834,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 299,
+              "line": 301,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53741,6 +53752,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -55625,7 +55637,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58268,7 +58280,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
-              "line": 210,
+              "line": 194,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59076,6 +59088,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
@@ -69091,7 +69104,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1213,
+              "line": 1225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69990,7 +70003,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1346,
+              "line": 1515,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70214,7 +70227,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1346,
+              "line": 1515,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74505,7 +74518,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 799,
+              "line": 887,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74767,7 +74780,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 799,
+              "line": 887,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

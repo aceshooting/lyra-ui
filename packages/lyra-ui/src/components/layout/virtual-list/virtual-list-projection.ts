@@ -1,5 +1,5 @@
-import { nothing, render, type RootPart } from 'lit';
-import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { html, nothing, render, type RootPart } from 'lit';
+import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -7,12 +7,10 @@ import { VIRTUAL_LIST_ROW_ATTRIBUTE } from './virtual-list-attributes.js';
 import type { LyraVirtualListRowProjection } from './virtual-list-types.js';
 import { domKeyToken, rowIdentity, type VirtualListKey } from './virtual-list-measurements.js';
 
-/** lit-html binds attribute VALUES, never attribute NAMES, and the reserved row attribute is
- *  derived from `tag()` rather than typed out — so the light template splices it in as a static
- *  value. It is a module-level constant on purpose: `lit/static-html.js` caches a call site's
- *  expanded template by static-value identity, and a fresh `unsafeStatic()` per render would miss
- *  that cache on every frame. */
-const ROW_ATTRIBUTE_STATIC = unsafeStatic(VIRTUAL_LIST_ROW_ATTRIBUTE);
+/** Sets the reserved light-DOM row attribute synchronously during commit without pulling in `lit/static-html.js`. */
+const markProjectedRow = (element: Element | undefined): void => {
+  element?.setAttribute(VIRTUAL_LIST_ROW_ATTRIBUTE, '');
+};
 
 /** Text of the trailing comment node that bounds the light-DOM render part. */
 const PROJECTION_ANCHOR_MARKER = `${tag('virtual-list')}-projection`;
@@ -22,6 +20,8 @@ export interface RenderedWindowEntry<T> {
   readonly index: number;
   readonly identity: string;
   readonly key: VirtualListKey;
+  readonly keyToken: string;
+  readonly slotId: number;
 }
 
 export interface VirtualListProjectionHost<T> extends HTMLElement {
@@ -239,11 +239,11 @@ export class VirtualListProjectionController<T> {
     return repeat(
       windowed,
       (w) => w.identity,
-      (w) => staticHtml`<div
-          ${ROW_ATTRIBUTE_STATIC}
+      (w) => html`<div
+          ${ref(markProjectedRow)}
           slot=${this.rowSlotName(w.identity)}
           data-row-index=${w.index}
-          data-row-key=${domKeyToken(w.key)}
+          data-row-key=${w.keyToken}
         >${this.host.renderItem(w.item, w.index)}</div>`,
     );
   }

@@ -78,6 +78,7 @@ function isNonInteractiveChartCanvas(
 export class ChartCanvasRenderer {
   builtType?: string;
   builtPlugins: LyraChartPlugin[] = [];
+  #lastPreparedStyleKey?: string;
   #snapshots?: ChartSnapshotController;
   #snapshotDisconnectGeneration = 0;
   readonly snapshots = {
@@ -140,6 +141,8 @@ export class ChartCanvasRenderer {
 
   discardChart(announceZoomReset: boolean, preserveZoom = false): void {
     this.model.appliedLegendVisibility = undefined;
+    this.model.builtPrepared = undefined;
+    this.#lastPreparedStyleKey = undefined;
     this.chartSync.disconnect();
     const retiring = this.host.chart;
     this.host.chart = undefined;
@@ -168,6 +171,83 @@ export class ChartCanvasRenderer {
     this.withCanvasRenderer(() => this.#drawCanvas());
   }
 
+  #tryInPlacePreparedUpdate(chart: RuntimeChart, styleKey: string | undefined): boolean {
+    const { host, model } = this;
+    const prepared = model.prepared;
+    if (
+      styleKey === undefined ||
+      styleKey !== this.#lastPreparedStyleKey ||
+      !prepared ||
+      prepared.kind !== 'series' ||
+      this.builtType !== 'line' ||
+      this.builtPlugins.length !== 0 ||
+      host.zoomed
+    ) {
+      return false;
+    }
+    const data = chart.data;
+    if (!data || !Array.isArray(data.datasets) || data.datasets.length !== prepared.series.length) {
+      return false;
+    }
+    for (let i = 0; i < prepared.series.length; i += 1) {
+      const ds = data.datasets[i];
+      if (!ds || ds.label !== prepared.series[i]!.label || !Array.isArray(ds.data) || Object.isFrozen(ds.data)) {
+        return false;
+      }
+    }
+    const effective = model.effectiveData();
+    if (Array.isArray(data.labels) && !Object.isFrozen(data.labels)) {
+      data.labels.length = effective.labels.length;
+      for (let i = 0; i < effective.labels.length; i += 1) data.labels[i] = effective.labels[i];
+    }
+    let xMin = Number.POSITIVE_INFINITY;
+    let xMax = Number.NEGATIVE_INFINITY;
+    let yMin = Number.POSITIVE_INFINITY;
+    let yMax = Number.NEGATIVE_INFINITY;
+    for (let s = 0; s < prepared.series.length; s += 1) {
+      const series = prepared.series[s]!;
+      const values = effective.datasets[s]!.data as readonly unknown[];
+      const target = data.datasets[s]!.data as unknown[];
+      target.length = values.length;
+      for (let r = 0; r < values.length; r += 1) {
+        target[r] = values[r] ?? { x: series.samples[r + 1]?.x ?? 0, y: null };
+      }
+      if (series.xDomain) {
+        if (series.xDomain.min < xMin) xMin = series.xDomain.min;
+        if (series.xDomain.max > xMax) xMax = series.xDomain.max;
+      }
+      if (series.yDomain) {
+        if (series.yDomain.min < yMin) yMin = series.yDomain.min;
+        if (series.yDomain.max > yMax) yMax = series.yDomain.max;
+      }
+    }
+    if (chart.options) {
+      chart.options['onClick'] = (event: unknown, _elements: unknown, peer: RuntimeChart) => {
+        if (prepared !== model.prepared) return;
+        this.interaction.handlePointClick(event, peer);
+      };
+    }
+    const scales = chart.options?.['scales'] as Record<string, Record<string, unknown>> | undefined;
+    if (scales?.['x'] && Number.isFinite(xMin) && Number.isFinite(xMax)) {
+      scales['x']['min'] = xMin;
+      scales['x']['max'] = xMax;
+    }
+    if (scales?.['y'] && Number.isFinite(yMin) && Number.isFinite(yMax)) {
+      scales['y']['min'] = yMin;
+      scales['y']['max'] = yMax;
+    }
+    model.visualRows = undefined;
+    model.visualSeries = undefined;
+    model.builtPrepared = prepared;
+    chart.update('none');
+    this.layout.updateChartArea(chart);
+    this.chartSync.update(
+      host.syncGroup,
+      typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '' && this.interaction.syncCompatible(),
+    );
+    return true;
+  }
+
   #drawCanvas(): void {
     const { host, model } = this;
     if (
@@ -186,6 +266,13 @@ export class ChartCanvasRenderer {
       this.setCanvasUnavailable(true);
       return;
     }
+    const preparedStyleKey = model.preparedFastStyleKey(
+      this.canvasTokens.generation,
+      this.paint.hasExplicitScaleBounds(),
+    );
+    if (host.chart && this.#tryInPlacePreparedUpdate(host.chart as RuntimeChart, preparedStyleKey)) {
+      return;
+    }
     this.canvasTokens.beginThemeDraw();
     const config = host.buildConfig();
     model.scaleExtremeSlices(config);
@@ -198,6 +285,8 @@ export class ChartCanvasRenderer {
       const zoomedBounds = host.zoomed ? host.chart.getZoomedScaleBounds?.() : undefined;
       host.chart.data = config.data;
       host.chart.options = config.options ?? {};
+      model.builtPrepared = model.prepared;
+      this.#lastPreparedStyleKey = preparedStyleKey;
       model.applyDatasetVisibility();
       host.chart.update('none');
       this.layout.restoreZoomedBounds(host.chart, zoomedBounds);
@@ -209,6 +298,7 @@ export class ChartCanvasRenderer {
       return;
     }
     this.discardChart(!model.spatialActive, model.spatialActive && host.viewport !== null);
+    model.builtPrepared = model.prepared;
     const candidate = createCanvasChart(
       host.chartJsModule.Chart,
       canvasEl,
@@ -228,6 +318,7 @@ export class ChartCanvasRenderer {
     this.setCanvasUnavailable(false);
     this.builtType = effectiveType;
     this.builtPlugins = [...nextPlugins];
+    this.#lastPreparedStyleKey = preparedStyleKey;
     // A new peer honors dataset.hidden. Only controlled visibility needs an extra draw.
     const datasetsControlled = host.canonicalHiddenDatasets() !== undefined;
     if (datasetsControlled) model.applyDatasetVisibility();
@@ -334,7 +425,7 @@ export class ChartCanvasRenderer {
               : { left: '50%', top: '50%' }
           )}
         >
-          <slot name="center"></slot>
+          <slot name="center" @slotchange=${() => host.requestUpdate('canvasPresentation', null)}></slot>
         </div>
         ${host.zoomable && this.features.zoomFeatureState === 'available' && host.zoomed
           ? html`<button part="reset-zoom-button" type="button" @click=${() => host.resetZoom()}>

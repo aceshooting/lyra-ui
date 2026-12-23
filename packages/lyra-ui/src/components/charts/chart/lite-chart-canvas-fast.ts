@@ -1,11 +1,16 @@
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { forcedColorEncoding } from './chart-forced-colors.js';
+import { isNumericTypedArray } from './chart-series-bounds.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import type { LiteChartHost, LyraLiteChartNumericData } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { BAR_CORNER_RADIUS } from './lite-chart-plot.js';
 import { domainFraction, logDomainFraction } from './lite-chart-scale.js';
+import type { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 
 const BAR_GAP = 0.08;
 
@@ -48,6 +53,11 @@ export interface DecimateLinearOptions {
   readonly bandCentered: boolean;
   readonly valueToY: (value: number) => number;
   readonly fillBaselineY?: number;
+  /** Optional circular ring-buffer start index and capacity for zero-copy streaming decimation. */
+  readonly ringHead?: number;
+  readonly ringCapacity?: number;
+  /** Optional linear Y-domain fast path avoiding per-column closure overhead. */
+  readonly linearY?: { readonly lo: number; readonly hi: number };
 }
 
 export interface DecimatedPathResult {
@@ -154,6 +164,9 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     bandCentered,
     valueToY,
     fillBaselineY,
+    ringHead,
+    ringCapacity,
+    linearY,
   } = options;
   const stroke = new Path2D();
   const fill = fillBaselineY !== undefined ? new Path2D() : undefined;
@@ -162,7 +175,9 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     return fill ? { stroke, fill, vertexCount: 0, segments: 0 } : { stroke, vertexCount: 0, segments: 0 };
   }
 
-  const clampedEnd = Math.min(endIndex, values.length - 1);
+  const useRing = ringHead !== undefined && ringCapacity !== undefined && ringCapacity > 0;
+  const logicalLength = useRing ? ringCapacity : values.length;
+  const clampedEnd = Math.min(endIndex, logicalLength - 1);
   if (clampedEnd < startIndex) {
     return fill ? { stroke, fill, vertexCount: 0, segments: 0 } : { stroke, vertexCount: 0, segments: 0 };
   }
@@ -174,6 +189,19 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     ? (reversed ? -1 : 1) * (bandCentered ? plotW / n : plotW / (n - 1))
     : 0;
   const dir = dx >= 0 ? 1 : -1;
+  const isTyped = isNumericTypedArray(values);
+  const linearLo = linearY?.lo ?? 0;
+  const linearSpan = linearY ? linearY.hi - linearY.lo : 0;
+  const linearBottom = plotY + plotH;
+  const linearScale = linearSpan > 0 ? plotH / linearSpan : 0;
+  const toY = linearY
+    ? (raw: number): number => {
+        const mapped = linearSpan > 0 ? linearBottom - (raw - linearLo) * linearScale : linearBottom - plotH * 0.5;
+        return mapped >= -MAX_SCROLL_CONTENT_WIDTH && mapped <= MAX_SCROLL_CONTENT_WIDTH
+          ? mapped
+          : clampCoord(mapped, plotY);
+      }
+    : (raw: number): number => clampCoord(valueToY(raw), plotY);
 
   let vertexCount = 0;
   let segments = 0;
@@ -205,13 +233,14 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     };
 
     for (let i = startIndex; i <= clampedEnd; i += 1) {
-      const raw = values[i];
+      const phys = useRing ? (ringHead + i) % ringCapacity : i;
+      const raw = values[phys];
       if (typeof raw !== 'number' || !Number.isFinite(raw)) {
         finishSegment();
         continue;
       }
       const x = xStart + (i - startIndex) * dx;
-      const y = clampCoord(valueToY(raw), plotY);
+      const y = toY(raw);
       if (!penDown) {
         stroke.moveTo(x, y);
         if (fill) {
@@ -233,15 +262,15 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     return fill ? { stroke, fill, vertexCount, segments } : { stroke, vertexCount, segments };
   }
 
-  // Dense path: multiple observations per physical pixel column — single float threshold check per sample.
+  // Dense path: aggregate raw min/max/in/out per pixel column so Y conversion runs <= 4 times per column.
   let penDown = false;
   let hasCol = false;
   let colX = 0;
   let nextColBoundary = 0;
-  let inY = 0;
-  let minY = 0;
-  let maxY = 0;
-  let outY = 0;
+  let inRaw = 0;
+  let minRaw = 0;
+  let maxRaw = 0;
+  let outRaw = 0;
   let colPoints = 0;
   let segCols = 0;
   let fillStartX = 0;
@@ -250,6 +279,7 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
 
   const flushCol = (): void => {
     if (!hasCol) return;
+    const inY = toY(inRaw);
     if (!penDown) {
       stroke.moveTo(colX, inY);
       if (fill) {
@@ -264,7 +294,13 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
       if (fill) fill.lineTo(colX, inY);
       vertexCount += 1;
     }
+    let outY = inY;
     if (colPoints > 1) {
+      const yA = toY(minRaw);
+      const yB = toY(maxRaw);
+      const minY = yA < yB ? yA : yB;
+      const maxY = yA < yB ? yB : yA;
+      outY = toY(outRaw);
       if (minY !== inY && minY !== outY) {
         stroke.lineTo(colX, minY);
         if (fill) fill.lineTo(colX, minY);
@@ -299,37 +335,71 @@ export function decimateLinearPath2D(options: DecimateLinearOptions): DecimatedP
     segCols = 0;
   };
 
-  const beginCol = (x: number, y: number): void => {
+  const beginCol = (x: number, raw: number): void => {
     const colIndex = Math.floor((x - plotX) / colStep);
     colX = plotX + (colIndex + 0.5) * colStep;
     nextColBoundary = plotX + (dir > 0 ? colIndex + 1 : colIndex) * colStep;
-    inY = y;
-    minY = y;
-    maxY = y;
-    outY = y;
+    inRaw = raw;
+    minRaw = raw;
+    maxRaw = raw;
+    outRaw = raw;
     colPoints = 1;
     hasCol = true;
   };
 
-  for (let i = startIndex; i <= clampedEnd; i += 1) {
-    const raw = values[i];
-    if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-      finishSegment();
-      continue;
-    }
-    const x = xStart + (i - startIndex) * dx;
-    const y = clampCoord(valueToY(raw), plotY);
-    if (!hasCol) {
-      beginCol(x, y);
-    } else if (dir > 0 ? x >= nextColBoundary : x <= nextColBoundary) {
-      flushCol();
-      beginCol(x, y);
+  const feedSlice = (physStart: number, physEnd: number, logicalBase: number): void => {
+    let x = xStart + (logicalBase - startIndex) * dx;
+    if (isTyped) {
+      const typed = values as Float64Array | Float32Array;
+      for (let phys = physStart; phys < physEnd; phys += 1, x += dx) {
+        const raw = typed[phys]!;
+        if (!Number.isFinite(raw)) {
+          finishSegment();
+          continue;
+        }
+        if (!hasCol) {
+          beginCol(x, raw);
+        } else if (dir > 0 ? x >= nextColBoundary : x <= nextColBoundary) {
+          flushCol();
+          beginCol(x, raw);
+        } else {
+          if (raw < minRaw) minRaw = raw;
+          if (raw > maxRaw) maxRaw = raw;
+          outRaw = raw;
+          colPoints += 1;
+        }
+      }
     } else {
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      outY = y;
-      colPoints += 1;
+      for (let phys = physStart; phys < physEnd; phys += 1, x += dx) {
+        const raw = values[phys];
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+          finishSegment();
+          continue;
+        }
+        if (!hasCol) {
+          beginCol(x, raw);
+        } else if (dir > 0 ? x >= nextColBoundary : x <= nextColBoundary) {
+          flushCol();
+          beginCol(x, raw);
+        } else {
+          if (raw < minRaw) minRaw = raw;
+          if (raw > maxRaw) maxRaw = raw;
+          outRaw = raw;
+          colPoints += 1;
+        }
+      }
     }
+  };
+
+  if (useRing) {
+    const total = clampedEnd - startIndex + 1;
+    const firstPhys = (ringHead + startIndex) % ringCapacity;
+    const firstLen = Math.min(total, ringCapacity - firstPhys);
+    feedSlice(firstPhys, firstPhys + firstLen, startIndex);
+    const secondLen = total - firstLen;
+    if (secondLen > 0) feedSlice(0, secondLen, startIndex + firstLen);
+  } else {
+    feedSlice(startIndex, clampedEnd + 1, startIndex);
   }
   finishSegment();
   return fill ? { stroke, fill, vertexCount, segments } : { stroke, vertexCount, segments };
@@ -393,10 +463,19 @@ function roundedTopRectPath(
  * Keeps SVG axes/gridlines/annotations intact while painting decimated lines, bars, and scatter
  * marks onto a DPR-aware `<canvas part="plot-canvas">` and driving a zero-redraw CSSOM crosshair.
  */
+interface CachedStreamPaintStyle {
+  readonly metaRef: readonly unknown[];
+  readonly hiddenRef: readonly number[] | undefined;
+  readonly lineWidth: number;
+  readonly colors: readonly string[];
+  readonly dashes: readonly (readonly number[])[];
+}
+
 export class LiteChartCanvasFast {
   readonly #tokens: ChartTokenCache;
   readonly #pathCache = new Map<number, CachedLinePath>();
   #scatterIndex?: ScatterIndexCache;
+  #streamStyle?: CachedStreamPaintStyle;
   paintCount = 0;
 
   constructor(host: HTMLElement) {
@@ -405,6 +484,7 @@ export class LiteChartCanvasFast {
 
   clearThemeCache(): void {
     this.#tokens.clear();
+    this.#streamStyle = undefined;
   }
 
   clearPathCache(): void {
@@ -415,6 +495,7 @@ export class LiteChartCanvasFast {
   dispose(): void {
     this.#pathCache.clear();
     this.#scatterIndex = undefined;
+    this.#streamStyle = undefined;
     this.#tokens.clear();
   }
 
@@ -461,6 +542,90 @@ export class LiteChartCanvasFast {
     return true;
   }
 
+  /**
+   * Zero-layout streaming repaint reading directly from `LiteChartStreamBuffer` ring columns while
+   * reusing cached resolved theme paint tokens between theme changes.
+   */
+  paintStream(
+    canvas: HTMLCanvasElement,
+    geom: LiteChartCanvasGeometry,
+    buffer: LiteChartStreamBuffer,
+    model: LiteChartModel,
+    host: LiteChartHost,
+    options: CanvasPaintOptions,
+  ): boolean {
+    const view = host.ownerDocument?.defaultView;
+    const dpr = Math.max(1, Math.min(4, Number.isFinite(view?.devicePixelRatio) ? view!.devicePixelRatio : 1));
+    const pixelW = Math.max(1, Math.round(geom.width * dpr));
+    const pixelH = Math.max(1, Math.round(geom.height * dpr));
+    if (canvas.width !== pixelW) canvas.width = pixelW;
+    if (canvas.height !== pixelH) canvas.height = pixelH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+
+    const visibility = model.seriesVisibility();
+    const metaList = buffer.seriesMetaList();
+    let style = this.#streamStyle;
+    if (!style || style.metaRef !== metaList || style.hiddenRef !== visibility.source) {
+      const forced = model.forcedColors();
+      const lineWidth = this.#tokens.styleNumber('--lr-border-width-medium', undefined, 2);
+      const colors = visibility.indexes.map((di) =>
+        this.#tokens.resolve(model.colorFor(di, metaList[di]!), 'currentColor'),
+      );
+      const dashes = visibility.indexes.map((di) =>
+        forced ? [...forcedColorEncoding(di).dash] : parseDashPattern(model.seriesDashPattern(di)),
+      );
+      style = { metaRef: metaList, hiddenRef: visibility.source, lineWidth, colors, dashes };
+      this.#streamStyle = style;
+    }
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, geom.width, geom.height);
+    if (geom.plotW > 0 && geom.plotH > 0) {
+      ctx.beginPath();
+      ctx.rect(geom.plotX - 2, geom.plotY - 2, geom.plotW + 4, geom.plotH + 4);
+      ctx.clip();
+      if (geom.kind === 'line') {
+        const linearY = { lo: geom.lo, hi: geom.hi };
+        const valueToY = (value: number): number =>
+          geom.plotY + geom.plotH - domainFraction(value, geom.lo, geom.hi) * geom.plotH;
+        ctx.lineWidth = style.lineWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        for (let s = 0; s < visibility.indexes.length; s += 1) {
+          const di = visibility.indexes[s]!;
+          if (model.boundOnly(di)) continue;
+          const result = decimateLinearPath2D({
+            values: buffer.rawColumn(di),
+            startIndex: geom.startIndex,
+            endIndex: geom.endIndex,
+            plotX: geom.plotX,
+            plotY: geom.plotY,
+            plotW: geom.plotW,
+            plotH: geom.plotH,
+            dpr,
+            reversed: geom.reversed,
+            bandCentered: geom.bandCentered,
+            valueToY,
+            ringHead: buffer.head,
+            ringCapacity: buffer.capacity,
+            linearY,
+          });
+          ctx.strokeStyle = style.colors[s]!;
+          ctx.setLineDash(style.dashes[s] as number[]);
+          ctx.stroke(result.stroke);
+        }
+        ctx.setLineDash([]);
+      } else {
+        this.#paintBars(ctx, geom, model, host, options, dpr);
+      }
+    }
+    ctx.restore();
+    this.paintCount += 1;
+    return true;
+  }
+
   #paintLines(
     ctx: CanvasRenderingContext2D,
     geom: LiteChartCanvasGeometry,
@@ -471,14 +636,17 @@ export class LiteChartCanvasFast {
     const forced = model.forcedColors();
     const scale = model.effectiveYScale();
     const lineWidth = this.#tokens.styleNumber('--lr-border-width-medium', undefined, 2);
+    const stream = model.activeStream();
     const keyBase = `${geom.startIndex}:${geom.endIndex}:${geom.plotX}:${geom.plotY}:${geom.plotW}:${geom.plotH}:${dpr}:${geom.lo}:${geom.hi}:${scale}:${geom.reversed ? 1 : 0}:${geom.bandCentered ? 1 : 0}`;
+    const linearY = scale === 'linear' ? { lo: geom.lo, hi: geom.hi } : undefined;
     const valueToY = (value: number): number =>
       geom.plotY + geom.plotH - model.valueFraction(value, geom.lo, geom.hi) * geom.plotH;
 
+    const seriesCount = stream ? stream.seriesCount : model.datasets.length;
     // Retire cached entries for series indexes no longer present.
-    if (this.#pathCache.size > model.datasets.length) {
+    if (this.#pathCache.size > seriesCount) {
       for (const cachedKey of this.#pathCache.keys()) {
-        if (cachedKey >= model.datasets.length) this.#pathCache.delete(cachedKey);
+        if (cachedKey >= seriesCount) this.#pathCache.delete(cachedKey);
       }
     }
 
@@ -487,12 +655,12 @@ export class LiteChartCanvasFast {
     ctx.lineCap = 'round';
 
     for (const di of visibility.indexes) {
-      const series = model.datasets[di];
+      const series = stream ? stream.seriesMetaList()[di] : model.datasets[di];
       if (!series || model.boundOnly(di)) continue;
-      let cached = this.#pathCache.get(di);
-      if (!cached || cached.dataRef !== series.data || cached.key !== keyBase) {
-        const result = decimateLinearPath2D({
-          values: series.data,
+      let path: Path2D;
+      if (stream) {
+        path = decimateLinearPath2D({
+          values: stream.rawColumn(di),
           startIndex: geom.startIndex,
           endIndex: geom.endIndex,
           plotX: geom.plotX,
@@ -503,9 +671,31 @@ export class LiteChartCanvasFast {
           reversed: geom.reversed,
           bandCentered: geom.bandCentered,
           valueToY,
-        });
-        cached = { dataRef: series.data, key: keyBase, path: result.stroke };
-        this.#pathCache.set(di, cached);
+          ringHead: stream.head,
+          ringCapacity: stream.capacity,
+          ...(linearY ? { linearY } : {}),
+        }).stroke;
+      } else {
+        let cached = this.#pathCache.get(di);
+        if (!cached || cached.dataRef !== series.data || cached.key !== keyBase) {
+          const result = decimateLinearPath2D({
+            values: series.data,
+            startIndex: geom.startIndex,
+            endIndex: geom.endIndex,
+            plotX: geom.plotX,
+            plotY: geom.plotY,
+            plotW: geom.plotW,
+            plotH: geom.plotH,
+            dpr,
+            reversed: geom.reversed,
+            bandCentered: geom.bandCentered,
+            valueToY,
+            ...(linearY ? { linearY } : {}),
+          });
+          cached = { dataRef: series.data, key: keyBase, path: result.stroke };
+          this.#pathCache.set(di, cached);
+        }
+        path = cached.path;
       }
       const color = this.#tokens.resolve(model.colorFor(di, series), 'currentColor');
       const dash = forced
@@ -513,7 +703,7 @@ export class LiteChartCanvasFast {
         : parseDashPattern(model.seriesDashPattern(di));
       ctx.strokeStyle = color;
       ctx.setLineDash(dash);
-      ctx.stroke(cached.path);
+      ctx.stroke(path);
     }
     ctx.setLineDash([]);
   }
@@ -536,9 +726,11 @@ export class LiteChartCanvasFast {
     const stackedSqrt = stacked && effectiveScale === 'sqrt';
     const stackedLog = stacked && effectiveScale === 'logarithmic';
     const zeroY = geom.plotY + geom.plotH - (stackedLog ? 0 : domainFraction(0, geom.lo, geom.hi)) * geom.plotH;
-    const resolvedColors = seriesIndexes.map((di) =>
-      this.#tokens.resolve(model.colorFor(di, model.datasets[di]!), 'currentColor'),
-    );
+    const stream = model.activeStream();
+    const resolvedColors = seriesIndexes.map((di) => {
+      const meta = stream ? stream.seriesMetaList()[di]! : model.datasets[di]!;
+      return this.#tokens.resolve(model.colorFor(di, meta), 'currentColor');
+    });
 
     const maxCols = Math.max(1, Math.ceil(geom.plotW * dpr));
     // Ultra-dense bar fast path: aggregate min/max pixel spans per physical pixel column in O(N).
@@ -551,11 +743,14 @@ export class LiteChartCanvasFast {
       const zeroClamped = Math.min(geom.hi, Math.max(geom.lo, 0));
       for (let s = 0; s < seriesIndexes.length; s += 1) {
         const di = seriesIndexes[s]!;
-        const series = model.datasets[di]!;
+        const streamCol = stream ? stream.rawColumn(di) : undefined;
+        const streamHead = stream ? stream.head : 0;
+        const streamCap = stream ? stream.capacity : 1;
+        const seriesData = streamCol ? undefined : model.datasets[di]!.data;
         hasCol.fill(0);
-        const end = Math.min(geom.endIndex, series.data.length - 1);
+        const end = Math.min(geom.endIndex, (stream ? stream.count : seriesData!.length) - 1);
         for (let i = geom.startIndex; i <= end; i += 1) {
-          const v = series.data[i];
+          const v = streamCol ? streamCol[(streamHead + i) % streamCap]! : seriesData![i];
           if (typeof v !== 'number' || !Number.isFinite(v)) continue;
           if (host.skipZero && v === 0) continue;
           const rel = i - geom.startIndex;
@@ -615,7 +810,7 @@ export class LiteChartCanvasFast {
       let negShareTotal = 0;
       if (stackedSqrt || stackedLog) {
         for (const di of seriesIndexes) {
-          const v = model.datasets[di]!.data[i];
+          const v = model.seriesValueAt(di, i);
           if (typeof v !== 'number' || !Number.isFinite(v) || (host.skipZero && v === 0)) continue;
           if (v >= 0) posTotal = finiteAdd(posTotal, v);
           else negTotal = finiteAdd(negTotal, v);
@@ -623,7 +818,7 @@ export class LiteChartCanvasFast {
         const absNeg = -negTotal;
         if (posTotal > 0 || (stackedSqrt && absNeg > 0)) {
           for (const di of seriesIndexes) {
-            const v = model.datasets[di]!.data[i];
+            const v = model.seriesValueAt(di, i);
             if (typeof v !== 'number' || !Number.isFinite(v)) continue;
             if (v > 0 && posTotal > 0) posShareTotal += v / posTotal;
             else if (stackedSqrt && v < 0 && absNeg > 0) negShareTotal += -v / absNeg;
@@ -636,8 +831,8 @@ export class LiteChartCanvasFast {
 
       for (let s = 0; s < seriesIndexes.length; s += 1) {
         const di = seriesIndexes[s]!;
-        const series = model.datasets[di]!;
-        const v = series.data[i];
+        const series = model.seriesMeta(di)!;
+        const v = model.seriesValueAt(di, i);
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         if (host.skipZero && v === 0) continue;
 
@@ -945,9 +1140,8 @@ export class LiteChartCanvasFast {
     let bestDataset = visibility.indexes[0] ?? 0;
     let bestYDist = Number.POSITIVE_INFINITY;
     for (const di of visibility.indexes) {
-      const series = model.datasets[di];
-      if (!series || model.boundOnly(di)) continue;
-      const v = series.data[index];
+      if (model.boundOnly(di)) continue;
+      const v = model.seriesValueAt(di, index);
       if (typeof v !== 'number' || !Number.isFinite(v)) continue;
       const py = geom.kind === 'bar'
         ? model.barValueToY(v, geom.plotY, geom.plotH, geom.lo, geom.hi)
@@ -969,5 +1163,67 @@ export class LiteChartCanvasFast {
     );
     this.positionCrosshair(hitX, geom, crosshairEl);
     return { datasetIndex: bestDataset, index, x: hitX };
+  }
+
+  /** Handles keyboard crosshair navigation and activation on the Canvas 2D mark layer. */
+  handleKeyDown(
+    event: KeyboardEvent,
+    geom: LiteChartCanvasGeometry,
+    model: LiteChartModel,
+    crosshairEl: HTMLElement | undefined,
+    state: {
+      cursorIndex: number;
+      lastHit: CanvasHitResult | undefined;
+      effectiveDirection: 'ltr' | 'rtl';
+      locale: string;
+      emitPoint(datasetIndex: number, index: number): void;
+      announce(text: string): void;
+      localize(key: 'chartSeriesLabel' | 'liteChartBarLabel' | 'noData', fallback?: string, values?: Record<string, string | number>): string;
+    },
+  ): { readonly cursorIndex: number; readonly lastHit: CanvasHitResult | undefined } | undefined {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return undefined;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return undefined;
+    if (event.key === 'Escape') {
+      this.hideCrosshair(crosshairEl);
+      return { cursorIndex: state.cursorIndex, lastHit: undefined };
+    }
+    const count = geom.endIndex - geom.startIndex + 1;
+    if (count <= 0) return undefined;
+    const isRtl = state.effectiveDirection === 'rtl';
+    const mirrored = model.categoriesReversed || (isRtl && geom.kind === 'scatter');
+    const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
+    const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.cursorIndex));
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (isRepeatedActivationKey(event)) return undefined;
+      const datasetIndex = state.lastHit?.datasetIndex ?? model.seriesVisibility().indexes[0] ?? 0;
+      state.emitPoint(datasetIndex, current);
+      return undefined;
+    }
+    let next = current;
+    if (event.key === forwardKey || event.key === 'ArrowDown') next = Math.min(geom.endIndex, current + 1);
+    else if (event.key === backwardKey || event.key === 'ArrowUp') next = Math.max(geom.startIndex, current - 1);
+    else if (event.key === 'Home') next = geom.startIndex;
+    else if (event.key === 'End') next = geom.endIndex;
+    else return undefined;
+    event.preventDefault();
+    const datasetIndex = model.seriesVisibility().indexes[0] ?? 0;
+    const x = categoryCenterX(next, geom.startIndex, geom.endIndex, geom.plotX, geom.plotW, geom.reversed, geom.bandCentered);
+    const lastHit: CanvasHitResult = { datasetIndex, index: next, x };
+    this.positionCrosshair(x, geom, crosshairEl);
+    const label = model.datumLabel(datasetIndex, next);
+    const rawVal = geom.kind === 'scatter'
+      ? model.scatterPointAt(datasetIndex, next)?.y ?? null
+      : model.seriesValueAt(datasetIndex, next) ?? null;
+    const seriesLabel = normalizeLabel(model.seriesMeta(datasetIndex)?.label) ?? state.localize('chartSeriesLabel');
+    state.announce(state.localize('liteChartBarLabel', undefined, {
+      series: seriesLabel,
+      label,
+      value: typeof rawVal === 'number' && Number.isFinite(rawVal)
+        ? formatChartValue(rawVal, state.locale)
+        : state.localize('noData'),
+    }));
+    return { cursorIndex: next, lastHit };
   }
 }

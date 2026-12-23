@@ -275,6 +275,9 @@ describe('<lr-rich-text-editor> schema, security and ingress contracts', () => {
     try {
       const el = await mounted(html`<lr-rich-text-editor value="<p>hello</p>"></lr-rich-text-editor>`);
       expect(calls).to.equal(1);
+      // Writing back the unchanged canonical HTML skips re-sanitization and re-parsing.
+      el.value = el.value;
+      expect(calls).to.equal(1);
       el.value = '<p>second</p>';
       expect(calls).to.equal(2);
       el.images = 'remote';

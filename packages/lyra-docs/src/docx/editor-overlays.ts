@@ -85,6 +85,14 @@ export class EditorOverlays {
       snapshot.activity === null && this.images.imageDialog === null && this.tools.available({ type: 'delete-image' });
   }
 
+  onScroll = (): void => {
+    if (this.imageClip || this.imageDrag || this.observedImage || this.doc.snapshot?.image ||
+        this.chartLayer || this.observedSurface ||
+        (this.doc.snapshot?.status === 'ready' && internalDocxCharts(this.doc.session).length > 0)) {
+      this.scheduleImageFrame();
+    }
+  };
+
   scheduleImageFrame = (): void => {
     const view = this.host.ownerDocument.defaultView;
     if (!view || this.imageFrameRequest) return;
@@ -172,17 +180,30 @@ export class EditorOverlays {
       }
     }
     const clip = placements.length ? this.overlayClip() : null;
+    const previous = this.chartLayer;
     let next: ChartLayer | null = null;
     if (clip && this.doc.mount) {
       const painted = new Map<string, Element>();
       for (const node of this.doc.mount.querySelectorAll('[data-drawing-node-id]')) painted.set(node.getAttribute('data-drawing-node-id')!, node);
-      const rendered = new Map<string, HTMLElement>();
-      for (const node of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="chart"][data-drawing-id]')) {
-        rendered.set(node.getAttribute('data-drawing-id')!, node);
-      }
+      const previousById = previous ? new Map(previous.charts.map(entry => [entry.placement.drawingId, entry])) : null;
+      let rendered: Map<string, HTMLElement> | null = null;
+      const renderedHost = (drawingId: string): HTMLElement | undefined => {
+        if (!rendered) {
+          rendered = new Map<string, HTMLElement>();
+          for (const node of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="chart"][data-drawing-id]')) {
+            rendered.set(node.getAttribute('data-drawing-id')!, node);
+          }
+        }
+        return rendered.get(drawingId);
+      };
       const round = (value: number) => Math.round(value * 100) / 100;
-      const measureChrome = (drawingId: string, model: DocxChartModel): { chrome: number; measured: boolean } => {
-        const host = rendered.get(drawingId);
+      const measureChrome = (placement: DocxChartPlacement, width: number): { chrome: number; measured: boolean } => {
+        const cached = previousById?.get(placement.drawingId);
+        if (cached?.measured && cached.placement === placement && cached.frame.width === width) {
+          return { chrome: cached.chrome!, measured: true };
+        }
+        const model = placement.model;
+        const host = renderedHost(placement.drawingId);
         const titleHeight = model.title ? Math.ceil(host?.querySelector<HTMLElement>('.chart-title')?.getBoundingClientRect().height ?? 0) : 0;
         const legend = model.series.length > 1
           ? host?.querySelector(tag('lite-chart'))?.shadowRoot?.querySelector<HTMLElement>('[part="legend"]') ?? null : null;
@@ -195,12 +216,13 @@ export class EditorOverlays {
       };
       const charts = placements.flatMap(placement => {
         const box = painted.get(placement.drawingId)?.getBoundingClientRect();
-        return box?.width && box.height ? [{ placement, frame: { left: round(box.left - clip.x), top: round(box.top - clip.y),
-          width: round(box.width), height: round(box.height) }, ...measureChrome(placement.drawingId, placement.model) }] : [];
+        if (!box?.width || !box.height) return [];
+        const width = round(box.width);
+        return [{ placement, frame: { left: round(box.left - clip.x), top: round(box.top - clip.y),
+          width, height: round(box.height) }, ...measureChrome(placement, width) }];
       });
       if (charts.length) next = { clip: { left: clip.left, top: clip.top, width: clip.width, height: clip.height }, charts };
     }
-    const previous = this.chartLayer;
     const same = (a: ImageFrame, b: ImageFrame) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
     if (next === previous || (next && previous && same(next.clip, previous.clip) && next.charts.length === previous.charts.length &&
         next.charts.every((chart, index) => chart.placement === previous.charts[index]!.placement &&

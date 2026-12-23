@@ -11,7 +11,7 @@ import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { styleMap } from '../../../internal/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
@@ -25,7 +25,6 @@ import {
 } from '../../../internal/resource-loader.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { ownCellRangeAnchor, TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
-import { delimitedColumnCount } from '../../../internal/delimited-data.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
   type LyraAnchorTargetEventMap,
@@ -56,10 +55,19 @@ export interface SpreadsheetViewerWorkbook {
   sheets: { name: string; rows: unknown[][] }[];
 }
 
+interface SpreadsheetIndexedRows {
+  readonly count: number;
+  itemAt(index: number): unknown;
+  keyAt(index: number): number;
+  indexOfKey(key: string | number): number;
+}
+
 interface SpreadsheetSheet {
   name: string;
   rows: unknown[][];
   body: unknown[][];
+  bodyLength?: number;
+  indexedSource?: SpreadsheetIndexedRows;
   columns: number;
 }
 type SpreadsheetState =
@@ -69,9 +77,78 @@ type SpreadsheetState =
   | { kind: 'error'; message: () => string };
 const MAX_SPREADSHEET_SHEETS = 256;
 const MAX_SPREADSHEET_CELLS = 1_000_000;
+const EMPTY_SHEET_BODY: unknown[][] = [];
 
-function cell(value: unknown, locale: string): string {
+/** Tight loop column-count scan avoiding per-row `.reduce()` closures across 100k rows. */
+function maxRowColumns(rows: readonly unknown[][]): number {
+  let max = 0;
+  for (let i = 0; i < rows.length; i += 1) {
+    const len = rows[i]!.length;
+    if (len > max) max = len;
+  }
+  return max;
+}
+
+function buildSpreadsheetSheet(name: string, rows: unknown[][]): SpreadsheetSheet {
+  const bodyLength = Math.max(0, rows.length - 1);
+  const large = bodyLength > 10000;
+  return {
+    name,
+    rows,
+    body: large ? EMPTY_SHEET_BODY : rows.slice(1),
+    bodyLength,
+    indexedSource: large
+      ? Object.freeze({
+          count: bodyLength,
+          itemAt: (index: number) => rows[index + 1],
+          keyAt: (index: number) => index,
+          indexOfKey: (key: string | number) => (typeof key === 'number' ? key : -1),
+        })
+      : undefined,
+    columns: maxRowColumns(rows),
+  };
+}
+
+const GENERAL_NUMBER_STD_OPTIONS: Intl.NumberFormatOptions = Object.freeze({
+  useGrouping: false,
+  maximumSignificantDigits: 15,
+});
+const GENERAL_NUMBER_SCI_OPTIONS: Intl.NumberFormatOptions = Object.freeze({
+  notation: 'scientific',
+  maximumSignificantDigits: 15,
+});
+
+interface LocaleCellFormatters {
+  readonly locale: string;
+  readonly std: Intl.NumberFormat;
+  sci?: Intl.NumberFormat;
+  readonly dates: Array<Intl.DateTimeFormat | undefined>;
+}
+
+let cachedCellFormatters: LocaleCellFormatters | undefined;
+
+function localeCellFormatters(locale: string): LocaleCellFormatters {
+  if (cachedCellFormatters?.locale === locale) return cachedCellFormatters;
+  cachedCellFormatters = {
+    locale,
+    std: getNumberFormat(locale, GENERAL_NUMBER_STD_OPTIONS),
+    dates: new Array<Intl.DateTimeFormat | undefined>(8),
+  };
+  return cachedCellFormatters;
+}
+
+function formatCellWith(value: unknown, formatters: LocaleCellFormatters): string {
   if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    const magnitude = value < 0 ? -value : value;
+    if (magnitude > 0 && magnitude < 1e-18) {
+      formatters.sci ??= getNumberFormat(formatters.locale, GENERAL_NUMBER_SCI_OPTIONS);
+      return formatters.sci.format(value);
+    }
+    return formatters.std.format(value);
+  }
   if (isDateObject(value)) {
     // An unparseable date cell has no time to format.
     if (!Number.isFinite(value.getTime())) return '';
@@ -79,26 +156,19 @@ function cell(value: unknown, locale: string): string {
     const dated = value.getUTCFullYear() >= 1900;
     const seconds = value.getUTCSeconds() > 0;
     const timed = !dated || seconds || value.getUTCHours() + value.getUTCMinutes() > 0;
-    return getDateTimeFormat(locale, {
-      timeZone: 'UTC',
-      dateStyle: dated ? 'medium' : undefined,
-      timeStyle: timed ? (seconds ? 'medium' : 'short') : undefined,
-    }).format(value);
+    const mask = (dated ? 4 : 0) | (timed ? 2 : 0) | (seconds ? 1 : 0);
+    let df = formatters.dates[mask];
+    if (!df) {
+      df = getDateTimeFormat(formatters.locale, {
+        timeZone: 'UTC',
+        dateStyle: dated ? 'medium' : undefined,
+        timeStyle: timed ? (seconds ? 'medium' : 'short') : undefined,
+      });
+      formatters.dates[mask] = df;
+    }
+    return df.format(value);
   }
-  return typeof value === 'number' ? generalNumber(value, locale) : String(value);
-}
-
-/**
- * A General number as a spreadsheet shows it: locale digits without grouping, at the 15
- * significant digits a workbook stores, with magnitudes below 1e-18 in scientific notation. A
- * non-finite number has no cell text.
- */
-function generalNumber(value: number, locale: string): string {
-  if (!Number.isFinite(value)) return '';
-  const magnitude = Math.abs(value);
-  return getNumberFormat(locale, magnitude > 0 && magnitude < 1e-18
-    ? { notation: 'scientific', maximumSignificantDigits: 15 }
-    : { useGrouping: false, maximumSignificantDigits: 15 }).format(value);
+  return String(value);
 }
 
 export interface LyraSpreadsheetViewerEventMap
@@ -389,7 +459,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     repaint: () => super.requestUpdate(),
     error: error => this.emit('lr-render-error', { error }),
     emitSearch: detail => this.emit('lr-search-change', detail),
-    format: value => cell(value, this.effectiveLocale),
+    format: value => formatCellWith(value, localeCellFormatters(this.effectiveLocale)),
     label: () => hostAriaLabel(this) ?? normalizeLabel(this.name) ?? this.localize('spreadsheetViewerLabel'),
     colorVar: '--_lr-spreadsheet-viewer-highlight-color',
     headerPart: 'cell',
@@ -441,7 +511,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       this.transport.cancel();
       try {
         const workbook = this.input.admitted(this.limits)!;
-        this.fetchState = { kind: 'loaded', sheets: workbook.sheets.map(sheet => ({ ...sheet, body: sheet.rows.slice(1), columns: delimitedColumnCount(sheet.rows) })) };
+        this.fetchState = { kind: 'loaded', sheets: workbook.sheets.map(sheet => buildSpreadsheetSheet(sheet.name, sheet.rows)) };
         this.table.replaySearch();
       } catch (error) {
         this.fetchState = {
@@ -551,12 +621,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         header: 1,
         UTC: true,
       }) as unknown[][];
-      sheets.push({
-        name,
-        rows,
-        body: rows.slice(1),
-        columns: delimitedColumnCount(rows),
-      });
+      sheets.push(buildSpreadsheetSheet(name, rows));
     }
     if (!this.transport.isStale(token)) {
       this.fetchState = { kind: 'loaded', sheets };
@@ -586,7 +651,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (!parsed || this.transport.isStale(token)) return;
     this.fetchState = {
       kind: 'loaded',
-      sheets: parsed.map(({ name, rows }) => ({ name, rows, body: rows.slice(1), columns: delimitedColumnCount(rows) })),
+      sheets: parsed.map(({ name, rows }) => buildSpreadsheetSheet(name, rows)),
     };
     if (this.table.search.query) await this.search(this.table.search.query);
   }
@@ -598,10 +663,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     colIndex: number,
     rowHighlights: ResolvedCellHighlight[],
     role: 'cell' | 'columnheader',
-    columnCount: number
+    columnCount: number,
+    formatters: LocaleCellFormatters,
   ): TemplateResult {
     return this.table.renderCell(
-      cell(value, this.effectiveLocale), colIndex, rowHighlights, role, 'cell',
+      formatCellWith(value, formatters), colIndex, rowHighlights, role, 'cell',
       '--_lr-spreadsheet-viewer-highlight-color', this.activeHighlightId, columnCount,
     );
   }
@@ -611,9 +677,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     count: number,
     part: 'header-row' | 'data-row',
     rawRow: number,
-    sheetName: string
+    sheetName: string,
+    window: { columns: number[]; style: StyleInfo },
+    formatters: LocaleCellFormatters,
   ): TemplateResult {
-    const window = this.table.columnWindow(sheetName, count);
     const rowHighlights = this.table.highlightsForRow(rawRow, sheetName);
     const header = part === 'header-row';
     return html`<div
@@ -621,13 +688,14 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       role=${header ? 'row' : 'presentation'}
       aria-rowindex=${header ? '1' : nothing}
       style=${styleMap(window.style)}
-      >${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((index) =>
+      >${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings], () => window.columns.map((index) =>
         this.renderCell(
           row[index],
           index,
           rowHighlights,
           header ? 'columnheader' : 'cell',
-          count
+          count,
+          formatters,
         )
       ))}</div
     >`;
@@ -642,6 +710,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (!header)
       return html`<p class="empty-note">${this.localize('noData')}</p>`;
     const count = sheet.columns;
+    const window = this.table.columnWindow(sheet.name, count);
+    const formatters = localeCellFormatters(this.effectiveLocale);
+    const bodyLength = sheet.bodyLength ?? sheet.body.length;
+    const indexedSource = sheet.indexedSource ?? this.table.indexedSource(sheet.body);
     return html`<div
       part="sheet"
       @scroll=${(event: Event) => this.table.scrollColumns(sheet.name, event.currentTarget as HTMLElement)}
@@ -656,23 +728,27 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         count,
         'header-row',
         1,
-        sheet.name
+        sheet.name,
+        window,
+        formatters,
       )}<lr-virtual-list
         part="rows"
         exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
         data-sheet-index=${index}
-        .items=${guard([sheet.body], () => sheet.body.length <= 10000 ? sheet.body : nothing)}
+        .items=${guard([sheet.body], () => bodyLength <= 10000 ? sheet.body : nothing)}
         .scrollElement=${this.table.scrollWindow(this.scrollMode)}
-        .source=${this.table.indexedSource(sheet.body)}
-        .renderItem=${this.table.rowRenderer(sheet, [this.table.columnWindow(sheet.name, count).columns, this.activeHighlightId, this.strings], (row: unknown, bodyIndex: number) =>
+        .source=${indexedSource}
+        .renderItem=${this.table.rowRenderer(sheet, [window.columns, this.activeHighlightId, this.strings], (row: unknown, bodyIndex: number) =>
           this.renderRow(
             row as unknown[],
             count,
             'data-row',
             bodyIndex + 2,
-            sheet.name
+            sheet.name,
+            window,
+            formatters,
           ))}
-        .keyFunction=${sheet.body.length <= 10000 ? this.virtualListKeyFunction : undefined}
+        .keyFunction=${bodyLength <= 10000 ? this.virtualListKeyFunction : undefined}
         .activeItemId=${index === this.activeRowSheet ? this.table.activeRowKey : ''}
         item-role="row"
         row-index-offset="1"
@@ -798,12 +874,13 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     return this.table.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
       if (this.fetchState.kind !== 'loaded') return;
       const { sheets } = this.fetchState;
+      const formatters = localeCellFormatters(this.effectiveLocale);
       for (let sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
         const sheet = sheets[sheetIndex]!;
         for (let r = 0; r < sheet.rows.length; r++) {
           const row = sheet.rows[r]!;
           for (let c = 0; c < row.length; c++)
-            if (!visit(cell(row[c], this.effectiveLocale), { sheetIndex, row: r + 1, col: c })) return;
+            if (!visit(formatCellWith(row[c], formatters), { sheetIndex, row: r + 1, col: c })) return;
         }
       }
     }, this.fetchState);

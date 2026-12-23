@@ -1,6 +1,7 @@
 import { activeFill, focusRing, focusRingOffset, focusRingOutline, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
+import { formControlAdornments } from '../../../internal/form-control/chrome.styles.js';
 import { inputFrame } from './input-frame.styles.js';
 
 export const styles = css`
@@ -9,8 +10,7 @@ export const styles = css`
      to base size, so long adornments would otherwise squeeze the field out. Without one the field
      is the only item that can shrink and must still yield to the fixed actions (clear, password,
      steppers) in a narrow row. */
-  :where([part~='input-wrapper']:has(> [part='start']:not([hidden]), > [part='end']:not([hidden])))
-    > [part='input'] {
+  [part~='input-wrapper'][data-has-adornment] > [part='input'] {
     min-inline-size: min(var(--lr-size-4ch), 100%);
   }
   [part='input'][type='search']::-webkit-search-cancel-button,
@@ -51,36 +51,7 @@ export const styles = css`
     background-color: var(--lr-input-time-picker-focus-bg, var(--lr-color-brand-quiet));
     outline-color: var(--lr-input-time-picker-focus-ring, var(--lr-focus-ring-color));
   }
-  [part='start'],
-  [part='end'] {
-    flex: 0 1 auto;
-    display: inline-flex;
-    align-items: center;
-    min-inline-size: 0;
-    max-inline-size: 50%;
-    overflow: hidden;
-    color: var(--lr-color-text-quiet);
-  }
-  /* Icon or image adornments keep their size: only text content shrinks and ellipsizes, so an
-     icon is never clipped by a long neighbouring adornment. */
-  [part='start']:where([data-textless]),
-  [part='end']:where([data-textless]) {
-    flex-shrink: 0;
-  }
-  [part='start'] slot,
-  [part='end'] slot,
-  [part='start'] slot::slotted(*),
-  [part='end'] slot::slotted(*) {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  [part='start'][hidden],
-  [part='end'][hidden] {
-    display: none;
-  }
+  ${formControlAdornments()}
   /* The action keeps its full hit area across the control border in compact sizes. */
   .clear-action {
     display: flex;
@@ -106,9 +77,7 @@ export const styles = css`
     ${interactiveTransition}
     ${iconCentring}
   }
-  [part='password-toggle']:not(:disabled):hover {
-    color: var(--lr-input-action-hover-color, var(--lr-color-text));
-  }
+  [part='password-toggle']:not(:disabled):hover,
   [part='clear-button']:not(:disabled):hover {
     color: var(--lr-input-action-hover-color, var(--lr-color-text));
   }
@@ -123,9 +92,7 @@ export const styles = css`
       ${activeFill('var(--lr-color-surface)')}
     );
   }
-  [part='password-toggle']:focus-visible {
-    ${focusRing}
-  }
+  [part='password-toggle']:focus-visible,
   [part='clear-button']:focus-visible {
     ${focusRing}
   }

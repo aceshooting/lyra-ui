@@ -6,14 +6,17 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { OptionAdornmentCache } from '../../../internal/option-catalog-host.js';
 import type { LyraOption } from '../combobox/option.class.js';
-import type { VirtualSelectProjection, VirtualSelectWindow } from './select-catalog.js';
+import type {
+  VirtualSelectProjection,
+  VirtualSelectWindow,
+} from './select-catalog.js';
 
 /** Context shared when rendering listbox option rows. */
 export interface SelectRowRenderContext {
   readonly listId: string;
   readonly activeId: string;
   readonly chosen: ReadonlySet<LyraOption>;
-  readonly available: ReadonlySet<LyraOption>;
+  readonly isAvailable: (option: LyraOption) => boolean;
   readonly unknownOptionCache: ReadonlyMap<string, LyraOption>;
   readonly adornments: OptionAdornmentCache<LyraOption>;
   readonly notInCatalogLabel: () => string;
@@ -40,7 +43,7 @@ function renderSelectOptionRow(
     ?data-unknown-value=${unknown}
     title=${option.title || nothing}
     aria-selected=${selected ? 'true' : 'false'}
-    aria-disabled=${ctx.available.has(option) ? 'false' : 'true'}
+    aria-disabled=${ctx.isAvailable(option) ? 'false' : 'true'}
     aria-setsize=${setSize ?? nothing}
     aria-posinset=${setSize !== undefined ? rawIndex + 1 : nothing}
     ?data-active=${id === ctx.activeId}

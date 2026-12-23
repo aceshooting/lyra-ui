@@ -425,12 +425,18 @@ export class LiteChartZoom {
     count: number;
     paths: readonly string[];
   };
+  /** Consumes a post-drag suppressed click even for non-cancelable synthetic clicks. */
+  consumeSuppressedClick(event: MouseEvent): boolean {
+    if (!this.#suppressClick) return false;
+    this.clearClickGuard();
+    event.stopPropagation();
+    event.preventDefault();
+    return true;
+  }
+
   readonly clickCapture = {
     handleEvent: (event: MouseEvent) => {
-      if (!this.#suppressClick) return;
-      this.clearClickGuard();
-      event.stopPropagation();
-      event.preventDefault();
+      this.consumeSuppressedClick(event);
     },
     capture: true,
   };

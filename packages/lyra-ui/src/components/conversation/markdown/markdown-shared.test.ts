@@ -8,6 +8,7 @@ import {
   applyMarkdownFragmentAnchor,
   clearCachedHighlights,
   createMarkdownParser,
+  createMarkdownRenderContext,
   FAILED_HIGHLIGHT_MAX,
   finishMarkdownHtml,
   getCachedHighlight,
@@ -1332,5 +1333,55 @@ describe('Markdown DOM-fragment post-processing and highlight cache eviction', (
     expect(cache.size).to.equal(0);
     expect(setCachedHighlight(cache, 'c', 'z'.repeat(40), 10, 120)).to.equal(true);
     expect(cache.get('c')).to.equal('z'.repeat(40));
+  });
+
+  it('reuses one render context across multiple progressive seeds with distinct headings and offsets', async () => {
+    const deps = await loadMarkdownDeps();
+    const { Slugger } = await import('../../../internal/slugger.js');
+    const slugger = new Slugger();
+    const firstHeadings: Array<{ id: string; label: string; level: number }> = [];
+    const secondHeadings: Array<{ id: string; label: string; level: number }> = [];
+    const context = createMarkdownRenderContext({
+      marked: deps.marked!,
+      content: '',
+      gfm: true,
+      linkTarget: null,
+      headingOffset: 0,
+      escapeHtmlOption: false,
+      trustedHtmlOption: false,
+      highlightCodeOption: false,
+      getCachedHighlight: () => undefined,
+      failedHighlightKeys: new Set(),
+      headingAnchorsOption: true,
+      mathOption: false,
+      cachedKatex: null,
+      pendingKeys: [],
+      headingTreeOut: [],
+    });
+    const first = context.render('# Alpha\n\nBody\n\n', {
+      links: Object.create(null),
+      state: { inLink: false, inRawBlock: false },
+      slugger,
+      headingTreeOut: firstHeadings,
+      pendingKeys: [],
+      codeBlocksOut: [],
+      codeBlockIndexOffset: 0,
+      rawContent: '# Alpha\n\nBody\n\n',
+      cachedKatex: null,
+    });
+    const second = context.render('# Alpha\n\nSecond\n\n', {
+      links: Object.create(null),
+      state: first.state,
+      slugger,
+      headingTreeOut: secondHeadings,
+      pendingKeys: [],
+      codeBlocksOut: [],
+      codeBlockIndexOffset: 1,
+      rawContent: '# Alpha\n\nSecond\n\n',
+      cachedKatex: null,
+    });
+    expect(firstHeadings.map((item) => item.id)).to.deep.equal(['alpha']);
+    expect(secondHeadings.map((item) => item.id)).to.deep.equal(['alpha-1']);
+    expect(second.html).to.contain("id='alpha-1'");
   });
 });

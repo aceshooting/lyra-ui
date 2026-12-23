@@ -6,7 +6,7 @@ void LyraGraph;
 it('does not instantiate spatial machinery for the default 2D view', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph></lr-graph>`);
   expect((graph as unknown as { spatial?: unknown }).spatial === undefined).to.equal(true);
-  expect(fetchedModule(/\/(?:graph-spatial-controller|graph-spatial|layered-layout)\.(?:ts|js)$/, { control: '/lr-graph.ts' })).to.equal(false);
+  expect(fetchedModule(/\/(?:graph-spatial-controller|graph-spatial|layered-layout|graph-canvas|graph-source-runtime)\.(?:ts|js)$/, { control: '/lr-graph.ts' })).to.equal(false);
 });
 
 it('settles the spatial view through updateComplete and preserves synchronous world positions', async () => {
@@ -107,4 +107,11 @@ it('loads the pager when source navigation first needs it and settles its first 
   expect(pager.isUpdatePending).to.equal(false);
   expect(pager.shadowRoot!.querySelector('[part~="base"]') !== null).to.equal(true);
   expect(pager.page).to.equal(1);
+});
+
+it('loads the 2D canvas drawing module on demand when switching to renderer="canvas"', async () => {
+  const el = await fixture<LyraGraph>(html`<lr-graph .nodes=${[{ id: 'a', label: 'A', x: 10, y: 10 }]} layout="preset"></lr-graph>`);
+  el.renderer = 'canvas';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('canvas')).to.not.equal(null);
 });

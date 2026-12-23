@@ -33,9 +33,9 @@ export const hostTokens = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :host *,
-    :host *::before,
-    :host *::after {
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.001ms;
       animation-iteration-count: 1;
       scroll-behavior: auto;

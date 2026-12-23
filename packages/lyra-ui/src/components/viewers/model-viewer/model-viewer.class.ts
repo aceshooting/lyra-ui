@@ -241,6 +241,8 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private readonly refreshFrame = new OwnedFrame(this);
   private pendingRestyle = false;
   private lastStyle?: EngineStyle;
+  private lastViewportWidth = -1;
+  private lastViewportHeight = -1;
   private readonly announcements = new ViewerAnnouncementController(this);
   private readonly descriptions = new HostDescriptionController(this, () => this.viewport, () => {
     const instructions = this.renderRoot.querySelector('[part="instructions"]');
@@ -256,6 +258,8 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     this.announcements.connect();
     if (this.detached.cancel() && this.engine) {
       const generation = this.generation;
+      this.lastViewportWidth = -1;
+      this.lastViewportHeight = -1;
       this.watchEnvironment(() => this.isConnected && generation === this.generation);
       this.refreshEngine(true);
     } else if (this.hasUpdated) this.scheduleAfterUpdate(() => { void this.load(); });
@@ -340,6 +344,8 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     this.software = false;
     this.loaded = 0;
     this.total = null;
+    this.lastViewportWidth = -1;
+    this.lastViewportHeight = -1;
   }
 
   private fail(message: ModelMessage, reason: Engine3dFallbackReason, error?: unknown): void {
@@ -445,6 +451,8 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
             this.message = '';
             if (parsed) publishParsedView(); else this.status = 'loading';
             this.lastStyle = undefined;
+            this.lastViewportWidth = -1;
+            this.lastViewportHeight = -1;
             if (current()) this.refreshEngine(true);
           } catch (error) {
             if (current()) this.fail('invalid', 'error', error);
@@ -500,7 +508,15 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
       if (restyle) this.applyEngineStyle(engine);
       if (generation !== this.generation) return;
       const box = this.viewport?.getBoundingClientRect();
-      if (box) engine.resize(Math.max(1, box.width), Math.max(1, box.height));
+      if (box) {
+        const width = Math.max(1, box.width);
+        const height = Math.max(1, box.height);
+        if (width !== this.lastViewportWidth || height !== this.lastViewportHeight) {
+          this.lastViewportWidth = width;
+          this.lastViewportHeight = height;
+          engine.resize(width, height);
+        }
+      }
     } catch (error) {
       if (generation === this.generation) this.fail('invalid', 'error', error);
     }

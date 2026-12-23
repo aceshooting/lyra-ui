@@ -6,7 +6,7 @@ import { modalHostStyles } from '../../../internal/modal-host.styles.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues, type ReactiveControllerHost } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -89,6 +89,76 @@ const WIDGET_HEADING_LEVEL = {
  *  another assignment's count. A snapshot absent from the map omitted nothing. */
 const omittedWidgetViews = new WeakMap<readonly Readonly<LyraWidgetView>[], number>();
 const EMPTY_WIDGET_VIEWS: readonly Readonly<LyraWidgetView>[] = Object.freeze([]);
+const EMPTY_STYLE_MAP: Readonly<Record<string, never>> = Object.freeze({});
+const NOOP_CONTROLLER_METHOD = (): void => {};
+
+const widgetHeaderOverflowMicrotasks = new WeakMap<Window, Set<() => void>>();
+function scheduleWidgetMicrotask(host: HTMLElement, task: () => void): (() => void) | undefined {
+  const view = host.ownerDocument.defaultView;
+  if (!view) return undefined;
+  let tasks = widgetHeaderOverflowMicrotasks.get(view);
+  if (!tasks) {
+    tasks = new Set();
+    widgetHeaderOverflowMicrotasks.set(view, tasks);
+    view.queueMicrotask(() => {
+      const pending = widgetHeaderOverflowMicrotasks.get(view);
+      widgetHeaderOverflowMicrotasks.delete(view);
+      if (!pending) return;
+      for (const run of pending) run();
+    });
+  }
+  tasks.add(task);
+  return () => {
+    widgetHeaderOverflowMicrotasks.get(view)?.delete(task);
+  };
+}
+
+const widgetScrollRegionFrames = new WeakMap<Window, Set<() => void>>();
+function scheduleWidgetFrame(host: HTMLElement, task: () => void): (() => void) | undefined {
+  const view = host.ownerDocument.defaultView;
+  if (!view) return undefined;
+  let tasks = widgetScrollRegionFrames.get(view);
+  if (!tasks) {
+    tasks = new Set();
+    widgetScrollRegionFrames.set(view, tasks);
+    view.requestAnimationFrame(() => {
+      const pending = widgetScrollRegionFrames.get(view);
+      widgetScrollRegionFrames.delete(view);
+      if (!pending) return;
+      for (const run of pending) run();
+    });
+  }
+  tasks.add(task);
+  return () => {
+    widgetScrollRegionFrames.get(view)?.delete(task);
+  };
+}
+
+const WIDGET_HEADER_OVERFLOW_PROPS: ReadonlySet<PropertyKey> = new Set([
+  'views',
+  'collapsible',
+  'expandable',
+  'size',
+  'label',
+  'sublabel',
+  'fullscreen',
+  'labelSlotText',
+]);
+
+const WIDGET_BODY_REGION_PROPS: ReadonlySet<PropertyKey> = new Set([
+  'collapsed',
+  'fillBody',
+  'fullscreen',
+  'size',
+  'views',
+  'activeViewId',
+  'collapsible',
+  'expandable',
+  'label',
+  'sublabel',
+  'accessibleLabel',
+  'labelSlotText',
+]);
 
 /** Duplicate view IDs cannot identify distinct slots or public active states. Keep the first
  * occurrence so the rendered controls and body expose one deterministic target per view ID.
@@ -396,18 +466,30 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     installSynchronousCollapsedReflection(this.prototype);
   }
 
+  private readonly manualControllerHost: ReactiveControllerHost = {
+    addController: NOOP_CONTROLLER_METHOD,
+    removeController: NOOP_CONTROLLER_METHOD,
+    requestUpdate: NOOP_CONTROLLER_METHOD,
+    updateComplete: Promise.resolve(true),
+  };
+
   // Two independent observers: either header row can overflow on its own, and each one gates its
-  // own edge fade. Stored (rather than a bare
-  // statement-expression call) so `updated()` can register each row's own content on the
-  // controller's own `ResizeObserver` via `observeExtra()` -- a slotted action's label growing (or
-  // a view toggle's label growing) can grow scrollWidth without the row's own border box changing
-  // at all.
-  private actionsScrollOverflow = observeScrollOverflow(this, () =>
-    this.renderRoot.querySelector('[part="actions"]')
+  // own edge fade. Driven through the manual proxy host and a shared per-window microtask batch so
+  // empty/hidden rows never touch layout, unrelated toggles (`collapsed`, `fill-body`) never force
+  // measurements, and sibling updates coalesce reads after all DOM writes complete.
+  private actionsScrollOverflow = observeScrollOverflow(this.manualControllerHost, () =>
+    this.slotPresence.has('actions') ? this.renderRoot.querySelector('[part="actions"]') : null
   );
-  private viewTogglesScrollOverflow = observeScrollOverflow(this, () =>
-    this.renderRoot.querySelector('[part="view-toggles"]')
+  private viewTogglesScrollOverflow = observeScrollOverflow(this.manualControllerHost, () =>
+    this.views.length > 0 ? this.renderRoot.querySelector('[part="view-toggles"]') : null
   );
+  private readonly scrollRegions: ReturnType<typeof trackScrollRegions>;
+  private actionsOverflowActive = false;
+  private viewTogglesOverflowActive = false;
+  private scrollRegionsActive = false;
+  private cancelActionsOverflow?: () => void;
+  private cancelViewTogglesOverflow?: () => void;
+  private cancelScrollRegions?: () => void;
 
   /** Header title. Removing the attribute omits the copy without changing null readback. */
   @property() label = '';
@@ -675,17 +757,44 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
     // write while the first update is already rendering, and Lit drops that change record.
     this.syncHostDescription();
-    // Each row's own content can alter scroll reachability without that row's own border box
-    // changing at all -- the primary observers above only watch each row container itself, so
-    // every current slotted action / rendered view-toggle rides along on its own controller's
-    // single ResizeObserver instance instead of a second one of its own. The actions row is real
-    // slotted (author) content, read via the live assigned-elements list rather than a
-    // `[part="action"]` selector, which doesn't exist -- author markup owns its own parts. The
-    // slot renders unconditionally.
-    this.syncActionExtras();
-    this.viewTogglesScrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="view-toggle"]')
-    );
+    // Gate header overflow observers on actual presence and header-affecting updates, and coalesce
+    // them so sibling renders never interleave writes with synchronous scrollWidth reads.
+    const headerChanged = [...changed.keys()].some((key) => WIDGET_HEADER_OVERFLOW_PROPS.has(key));
+    if (!this.slotPresence.has('actions')) {
+      this.cancelActionsOverflow?.();
+      this.cancelActionsOverflow = undefined;
+      if (this.actionsOverflowActive) {
+        this.actionsScrollOverflow.hostDisconnected();
+        this.actionsOverflowActive = false;
+      }
+    } else if (!this.actionsOverflowActive || headerChanged) {
+      this.scheduleActionsOverflowSync();
+    }
+    if (this.views.length === 0) {
+      this.cancelViewTogglesOverflow?.();
+      this.cancelViewTogglesOverflow = undefined;
+      if (this.viewTogglesOverflowActive) {
+        this.viewTogglesScrollOverflow.hostDisconnected();
+        this.viewTogglesOverflowActive = false;
+      }
+    } else if (!this.viewTogglesOverflowActive || headerChanged) {
+      this.scheduleViewTogglesOverflowSync();
+    }
+    // Track the scrollable body only while expanded and populated, coalesced per animation frame.
+    const hasBodyContent = this.views.length > 0 || this.slotPresence.has('');
+    if (this.collapsed || !hasBodyContent) {
+      this.cancelScrollRegions?.();
+      this.cancelScrollRegions = undefined;
+      if (this.scrollRegionsActive) {
+        this.scrollRegions.hostDisconnected();
+        this.scrollRegionsActive = false;
+      }
+    } else if (
+      !this.scrollRegionsActive ||
+      [...changed.keys()].some((key) => WIDGET_BODY_REGION_PROPS.has(key))
+    ) {
+      this.scheduleScrollRegionsSync();
+    }
     // Persist `collapsed` whenever it changes, but never on the initial update -- willUpdate()
     // restored it on that pass, so writing it back would be redundant, and with no `storage-key`
     // set `writePersistedState(undefined, ...)` is a silent no-op regardless.
@@ -768,6 +877,11 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       activate: () => this.activateFullscreenOverlay(),
     });
     if (this.hasUpdated) {
+      if (this.slotPresence.has('actions')) this.scheduleActionsOverflowSync();
+      if (this.views.length > 0) this.scheduleViewTogglesOverflowSync();
+      if (!this.collapsed && (this.views.length > 0 || this.slotPresence.has(''))) {
+        this.scheduleScrollRegionsSync();
+      }
       this.queueOwnerMicrotask(() => {
         const slot =
           this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
@@ -799,12 +913,77 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     if (this.isConnected && slot) this.syncLabelSlot(slot.assignedElements({ flatten: true }));
     this.labelTextObserver.adopted();
     this.hostDescription?.adopted();
+    if (this.isConnected && this.hasUpdated) {
+      if (this.slotPresence.has('actions')) this.scheduleActionsOverflowSync();
+      if (this.views.length > 0) this.scheduleViewTogglesOverflowSync();
+      if (!this.collapsed && (this.views.length > 0 || this.slotPresence.has(''))) {
+        this.scheduleScrollRegionsSync();
+      }
+    }
   }
 
   private resetOwnerRealmWork(): void {
     this.ownerRealmGeneration += 1;
     this.scrollRestoreFrame.cancel();
     this.labelTextObserver.setEnabled(false);
+    this.cancelActionsOverflow?.();
+    this.cancelActionsOverflow = undefined;
+    if (this.actionsOverflowActive) {
+      this.actionsScrollOverflow.hostDisconnected();
+      this.actionsOverflowActive = false;
+    }
+    this.cancelViewTogglesOverflow?.();
+    this.cancelViewTogglesOverflow = undefined;
+    if (this.viewTogglesOverflowActive) {
+      this.viewTogglesScrollOverflow.hostDisconnected();
+      this.viewTogglesOverflowActive = false;
+    }
+    this.cancelScrollRegions?.();
+    this.cancelScrollRegions = undefined;
+    if (this.scrollRegionsActive) {
+      this.scrollRegions.hostDisconnected();
+      this.scrollRegionsActive = false;
+    }
+  }
+
+  private readonly flushActionsOverflow = (): void => {
+    this.cancelActionsOverflow = undefined;
+    if (!this.isConnected || !this.slotPresence.has('actions')) return;
+    this.actionsScrollOverflow.hostUpdated();
+    this.syncActionExtras();
+    this.actionsOverflowActive = true;
+  };
+
+  private scheduleActionsOverflowSync(): void {
+    this.cancelActionsOverflow?.();
+    this.cancelActionsOverflow = scheduleWidgetMicrotask(this, this.flushActionsOverflow);
+  }
+
+  private readonly flushViewTogglesOverflow = (): void => {
+    this.cancelViewTogglesOverflow = undefined;
+    if (!this.isConnected || this.views.length === 0) return;
+    this.viewTogglesScrollOverflow.hostUpdated();
+    this.viewTogglesScrollOverflow.observeExtra(
+      this.renderRoot.querySelectorAll('[part="view-toggle"]')
+    );
+    this.viewTogglesOverflowActive = true;
+  };
+
+  private scheduleViewTogglesOverflowSync(): void {
+    this.cancelViewTogglesOverflow?.();
+    this.cancelViewTogglesOverflow = scheduleWidgetMicrotask(this, this.flushViewTogglesOverflow);
+  }
+
+  private readonly flushScrollRegions = (): void => {
+    this.cancelScrollRegions = undefined;
+    if (!this.isConnected || this.collapsed) return;
+    this.scrollRegions.sync();
+    this.scrollRegionsActive = true;
+  };
+
+  private scheduleScrollRegionsSync(): void {
+    this.cancelScrollRegions?.();
+    this.cancelScrollRegions = scheduleWidgetFrame(this, this.flushScrollRegions);
   }
 
   private queueOwnerMicrotask(callback: VoidFunction): void {
@@ -891,7 +1070,23 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   /** Adding or removing an action while the row stays populated schedules no update (slot
    *  presence is unchanged), yet can change whether the row overflows. */
   private onActionsSlotChange = (): void => {
-    this.syncActionExtras();
+    const actionsSlot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="actions"]');
+    const assigned = actionsSlot?.assignedElements({ flatten: true }) ?? [];
+    if (assigned.length === 0) {
+      this.actionsScrollOverflow.replaceExtras([]);
+      this.cancelActionsOverflow?.();
+      this.cancelActionsOverflow = undefined;
+      if (this.actionsOverflowActive) {
+        this.actionsScrollOverflow.hostDisconnected();
+        this.actionsOverflowActive = false;
+      }
+      return;
+    }
+    if (!this.actionsOverflowActive) {
+      this.actionsScrollOverflow.hostUpdated();
+      this.actionsOverflowActive = true;
+    }
+    this.actionsScrollOverflow.replaceExtras(assigned);
     this.actionsScrollOverflow.measure();
   };
 
@@ -1021,10 +1216,21 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     super();
     // A body taller than its box (a short dashboard row, a capped host) scrolls; with only text or
     // a stat inside it has nothing tabbable, so it takes its own tab stop while it overflows.
-    trackScrollRegions(this, () => {
-      const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      return [el && { el, name: this.controlContext() }];
-    });
+    const widget = this;
+    this.scrollRegions = trackScrollRegions(
+      {
+        addController: NOOP_CONTROLLER_METHOD,
+        removeController: NOOP_CONTROLLER_METHOD,
+        requestUpdate: NOOP_CONTROLLER_METHOD,
+        updateComplete: Promise.resolve(true),
+        get isConnected() { return widget.isConnected; },
+      } as unknown as Parameters<typeof trackScrollRegions>[0],
+      () => {
+        if (this.collapsed) return [];
+        const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+        return [el && { el, name: this.controlContext() }];
+      },
+    );
   }
 
   /** The widget's own name for qualifying its header controls, so every widget on a dashboard
@@ -1082,7 +1288,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     return this.nativeModal.render(html`${this.fullscreen
         ? html`<div
             part="backdrop"
-            style=${styleMap(backdropInset ? { '--lr-widget-backdrop-inset': backdropInset } : {})}
+            style=${styleMap(backdropInset ? { '--lr-widget-backdrop-inset': backdropInset } : EMPTY_STYLE_MAP)}
             @click=${this.onBackdropClick}
           ></div>`
         : nothing}<div
@@ -1093,7 +1299,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
           ? this.fullscreenDialogLabel()
           : nothing}
         tabindex=${this.fullscreen ? '-1' : nothing}
-        style=${styleMap(fullscreenInset ? { '--lr-widget-fullscreen-inset': fullscreenInset } : {})}
+        style=${styleMap(fullscreenInset ? { '--lr-widget-fullscreen-inset': fullscreenInset } : EMPTY_STYLE_MAP)}
       >
         <div
           part="header"

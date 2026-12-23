@@ -320,12 +320,20 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private didInitialScroll = false;
   /** Last reported content width of the host, in px; 0 while hidden. */
   private allocatedWidth = 0;
+  /** Last reported width of `.rem-probe` (1rem), in px; 0 until observed. */
+  private allocatedRemPx = 0;
+  private receivedAllocation = false;
   /** The probe is one root em wide, so a root font size change re-evaluates the rem threshold of a
    *  host whose own size did not change. */
   private readonly allocation = new AllocationObserverController(this, {
     extra: () => this.renderRoot?.querySelector('.rem-probe') ?? null,
     onInlineSize: (width, target) => {
-      if (target === this) this.allocatedWidth = width;
+      if (target === this) {
+        this.allocatedWidth = width;
+        this.receivedAllocation = true;
+      } else if (width > 0) {
+        this.allocatedRemPx = width;
+      }
       this.applyAllocation();
     },
   });
@@ -355,6 +363,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.minuteTimer.cancel();
     this.focusCheck.cancel();
     this.initialScrollFrame.cancel();
+    this.allocatedRemPx = 0;
+    this.receivedAllocation = false;
     this.disarmDragClick?.();
     this.disarmDragClick = undefined;
     this.endGesture();
@@ -368,14 +378,21 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
    *  itself is a container query, so the first paint is already right. */
   private applyAllocation(): void {
     const width = this.allocatedWidth;
-    const root = this.ownerDocument.documentElement;
-    const rem = parseFloat(this.ownerDocument.defaultView?.getComputedStyle(root).fontSize ?? '') || 16;
+    const rem = this.allocatedRemPx || (parseFloat(this.ownerDocument.defaultView?.getComputedStyle(this.ownerDocument.documentElement).fontSize ?? '') || 16);
     const collapsed = width > 0 && width < 30 * rem;
     if (collapsed !== this.collapsed) this.collapsed = collapsed;
-    if (!this.didInitialScroll && width > 0) this.scrollToBusinessHours();
+    if (!this.didInitialScroll && width > 0) {
+      this.initialScrollFrame.cancel();
+      this.scrollToBusinessHours();
+    }
   }
 
-  override adoptedCallback(): void { super.adoptedCallback(); this.announcements.adopted(); }
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.allocatedRemPx = 0;
+    this.receivedAllocation = false;
+    this.announcements.adopted();
+  }
 
   /** Re-derives readable text colors of colored events from the live theme (after changing tokens inline). */
   refreshTheme(): void {
@@ -391,11 +408,17 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
   private offsetMemo?: { zone: string; read: ZoneOffset };
 
+  private intlZoneMemo?: { zone: string; locale: string; resolved: string | undefined };
   /** The zone name for `Intl`, or undefined for the runtime's zone. */
   private get intlZone(): string | undefined {
     const zone = String(this.timeZone ?? '').trim();
     if (!zone) return undefined;
-    try { dateTimeFormat(this.effectiveLocale, { timeZone: zone }); return zone; } catch { return undefined; }
+    const locale = this.effectiveLocale;
+    if (this.intlZoneMemo?.zone === zone && this.intlZoneMemo.locale === locale) return this.intlZoneMemo.resolved;
+    let resolved: string | undefined;
+    try { dateTimeFormat(locale, { timeZone: zone }); resolved = zone; } catch { resolved = undefined; }
+    this.intlZoneMemo = { zone, locale, resolved };
+    return resolved;
   }
 
   private itemsMemo?: { events: readonly unknown[]; zone: string; items: SchedulerItem[] };
@@ -456,12 +479,23 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return days.includes(today) ? today : days[0]!;
   }
 
+  private displayItemsMemo?: { items: readonly SchedulerItem[]; entries: { item: SchedulerItem; preview: boolean; pending: boolean }[] };
   /** Items with the pending and previewed proposals applied, plus proposed new events. */
   private displayItems(): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
-    return buildSchedulerDisplayItems(this.items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'));
+    const items = this.items;
+    if (this.pending.length === 0 && !this.preview) {
+      if (this.displayItemsMemo?.items !== items) {
+        this.displayItemsMemo = {
+          items,
+          entries: buildSchedulerDisplayItems(items, this.pending, undefined, this.offset, ''),
+        };
+      }
+      return this.displayItemsMemo.entries;
+    }
+    return buildSchedulerDisplayItems(items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'));
   }
 
-  private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult };
+  private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult; itemsByKey: Map<string, SchedulerItem> };
   /** The layout of `days`, recomputed only when its inputs change (render and key handlers share it). */
   private layout(days: readonly number[]): SchedulerLayoutResult {
     // A requested new event is titled with the localized default, which `.strings` or a catalog
@@ -471,7 +505,16 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const memo = this.layoutMemo;
     if (memo && memo.key.length === key.length && memo.key.every((value, index) => value === key[index])) return memo.result;
     const result = computeSchedulerLayout(this.displayItems(), days, this.range, this.slotMinutes, this.offset);
-    this.layoutMemo = { key, result };
+    const itemsByKey = new Map<string, SchedulerItem>();
+    for (let i = 0; i < result.bars.length; i += 1) {
+      const bar = result.bars[i]!;
+      itemsByKey.set(bar.key, bar.item);
+    }
+    for (let i = 0; i < result.segments.length; i += 1) {
+      const segment = result.segments[i]!;
+      itemsByKey.set(segment.key, segment.item);
+    }
+    this.layoutMemo = { key, result, itemsByKey };
     return result;
   }
 
@@ -483,11 +526,24 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   /** Spoken and visible time text of an item, e.g. "Tuesday, March 3, 9:00 – 9:30 AM". */
   private itemTime(item: SchedulerItem, withDate: boolean): string {
-    return formatSchedulerItemTime(item, withDate, this.effectiveLocale, this.intlZone, this.slotMinutes);
+    return formatSchedulerItemTime(item, withDate, this.effectiveLocale, this.intlZone, this.slotMinutes, this.offset);
   }
 
+  private minuteLabelsMemo?: { locale: string; format: Intl.DateTimeFormat; cache: Map<number, string> };
   private minuteLabel(minute: number): string {
-    return this.dayFormat({ hour: 'numeric', minute: '2-digit' }).format(new Date(minute * MINUTE_MS));
+    const locale = this.effectiveLocale;
+    const format = this.dayFormat({ hour: 'numeric', minute: '2-digit' });
+    let memo = this.minuteLabelsMemo;
+    if (!memo || memo.locale !== locale || memo.format !== format) {
+      memo = { locale, format, cache: new Map() };
+      this.minuteLabelsMemo = memo;
+    }
+    let label = memo.cache.get(minute);
+    if (label === undefined) {
+      label = format.format(new Date(minute * MINUTE_MS));
+      memo.cache.set(minute, label);
+    }
+    return label;
   }
 
   // ---- lifecycle -----------------------------------------------------------------------------
@@ -544,26 +600,36 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.initialScrollFrame.schedule(() => this.scrollToBusinessHours());
     // The probe exists from here on.
     this.allocation.refresh();
-    // A platform without a working ResizeObserver delivers no first size.
-    this.scheduleAfterUpdate(() => {
-      this.allocatedWidth = this.getBoundingClientRect().width;
-      this.applyAllocation();
-    }, 'scheduler-allocation');
+    // Scroll to business hours after the first paintable update so initial interactions land on
+    // the visible business window without forcing an extra host getBoundingClientRect/getComputedStyle.
+    this.scheduleAfterUpdate(() => this.scrollToBusinessHours(), 'scheduler-scroll');
+    // Fallback for platforms without a working ResizeObserver.
+    this.initialScrollFrame.schedule(() => {
+      if (!this.receivedAllocation) {
+        this.allocatedWidth = this.getBoundingClientRect().width;
+        this.applyAllocation();
+      }
+      this.scrollToBusinessHours();
+    });
   }
 
   private scrollToBusinessHours(): void {
     if (this.didInitialScroll || isServer) return;
-    const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
-    const columns = this.renderRoot.querySelector<HTMLElement>('[part~="columns"]');
-    if (!body || !columns || body.scrollHeight <= body.clientHeight) return;
-    this.didInitialScroll = true;
     const [rangeStart, rangeEnd] = this.range;
     const target = finiteInteger(this.businessHoursStart, 9, 0, 24) * 60;
     const fraction = Math.min(Math.max((target - rangeStart) / (rangeEnd - rangeStart), 0), 1);
-    body.scrollTop = fraction * columns.offsetHeight;
+    const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
+    if (!body) return;
+    if (fraction === 0) {
+      this.didInitialScroll = true;
+      return;
+    }
+    const scrollHeight = body.scrollHeight;
+    if (scrollHeight <= body.clientHeight) return;
+    this.didInitialScroll = true;
+    body.scrollTop = fraction * scrollHeight;
   }
 
   /** Repaints the current-time line each minute, only while today is a visible day. */
@@ -832,11 +898,32 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (event.key === ' ' && this.editable && !shouldIgnoreNavigationKey(event)) event.preventDefault();
   }
 
-  /** Moves the events' tab stop to a focused event; focus landing on the current stop changes nothing. */
-  private readonly onEventFocus = (event: FocusEvent): void => {
-    const target = event.currentTarget as HTMLElement;
-    const key = target.dataset['eventKey'];
-    if (key && target.tabIndex !== 0 && key !== this.activeEventKey) this.activeEventKey = key;
+  private readonly onDelegatedEvent = (event: Event): void => {
+    const target = event.target;
+    if (!isElementNode(target)) return;
+    const button = target.closest<HTMLElement>('[data-event-key]');
+    const key = button?.dataset['eventKey'];
+    if (!button || !key) return;
+    if (event.type === 'focusin') {
+      if (button.tabIndex !== 0 && key !== this.activeEventKey) this.activeEventKey = key;
+      return;
+    }
+    if (event.type === 'focusout') { this.onEventFocusOut(); return; }
+    const item = this.layoutMemo?.itemsByKey.get(key);
+    if (!item) return;
+    if (event.type === 'click') this.onEventClick(item);
+    else if (event.type === 'keydown') this.onEventKeyDown(event as KeyboardEvent, item, Number(button.dataset['dayIndex'] ?? 0));
+    else if (event.type === 'keyup') this.onEventKeyUp(event as KeyboardEvent);
+  };
+
+  private readonly onDelegatedSlotFocusIn = (event: FocusEvent): void => {
+    const target = event.target;
+    if (!isElementNode(target) || target.getAttribute('role') !== 'gridcell' || target.getAttribute('aria-disabled') === 'true') return;
+    const day = Number((target as HTMLElement).dataset['day']);
+    const slot = Number((target as HTMLElement).dataset['slot']);
+    if (Number.isInteger(day) && Number.isInteger(slot) && (this.cursor?.day !== day || this.cursor.slot !== slot)) {
+      this.cursor = { day, slot, anchor: slot };
+    }
   };
 
   private onEventFocusOut(): void {
@@ -1074,11 +1161,15 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     </header>`;
   }
 
-  private eventStyle(item: SchedulerItem): Record<string, string | undefined> {
+  private eventStyle(item: SchedulerItem, base?: Record<string, string | undefined>): Record<string, string | undefined> {
+    if (!item.color && !item.textColor) return base ?? {};
     const background = item.color ? sanitizeCssColor(item.color) : undefined;
     const explicit = item.textColor ? sanitizeCssColor(item.textColor) : undefined;
     const foreground = explicit ?? (background && !isServer ? this.foregrounds.resolve(background) : undefined);
-    return { '--_lr-scheduler-event-fill': background, '--_lr-scheduler-event-ink': foreground };
+    const style = base ?? {};
+    if (background !== undefined) style['--_lr-scheduler-event-fill'] = background;
+    if (foreground !== undefined) style['--_lr-scheduler-event-ink'] = foreground;
+    return style;
   }
 
   /** Title and time are the visible name; the day joins it for assistive technology. */
@@ -1102,7 +1193,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const gaps = new Map(days.map(day => [day, this.gapRows(day, rows)]));
     return html`<div part="slots" role="grid" aria-label=${this.localize('schedulerSlotsLabel')}
       aria-multiselectable="true" style=${styleMap({ '--_lr-scheduler-grid-rows-per-slot': String(grid / this.slotMinutes) })}
-      @keydown=${(event: KeyboardEvent) => this.onSlotKeyDown(event, days)}>
+      @keydown=${(event: KeyboardEvent) => this.onSlotKeyDown(event, days)}
+      @focusin=${this.onDelegatedSlotFocusIn}>
       <div role="row" class="sr-only">${days.map(day => html`<span role="columnheader">${fullDay.format(dayToUtcDate(day))}</span>`)}</div>
       ${labels.map((time, index) => html`<div role="row">
         <span role="rowheader" class="sr-only">${time}</span>
@@ -1112,8 +1204,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
           return html`<!-- hit-area-exempt: a slot is one cell of the time scale; pointer gestures read the whole column. -->
           <div role="gridcell" part=${selected ? 'slot slot-selected' : 'slot'} data-day=${day} data-slot=${index}
             data-active=${String(day === shown)} aria-selected=${String(selected)} aria-disabled=${gap ? 'true' : nothing}
-            tabindex=${day === cursor.day && index === cursor.slot ? '0' : '-1'}
-            @focus=${() => { if (!gap && (this.cursor?.day !== day || this.cursor.slot !== index)) this.cursor = { day, slot: index, anchor: index }; }}></div>`;
+            tabindex=${day === cursor.day && index === cursor.slot ? '0' : '-1'}></div>`;
         })}
       </div>`)}
     </div>`;
@@ -1140,15 +1231,28 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const weekday = this.dayFormat({ weekday: 'short' });
     const dayNumber = this.dayFormat({ day: 'numeric' });
     const fullDay = this.dayFormat({ weekday: 'long', month: 'long', day: 'numeric' });
+    const dayDates = days.map(day => dayToUtcDate(day));
+    const fullDayLabels = dayDates.map(date => fullDay.format(date));
     const multi = days.length > 1;
     const columnStyle = { '--_lr-scheduler-days': String(days.length), '--_lr-scheduler-slots': String(slotCount), '--_lr-scheduler-slots-per-hour': String(60 / slot) };
-    const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0);
+    let laneCount = 0;
+    const overflow = new Array<number>(days.length).fill(0);
+    const shownBars: SchedulerBar[] = [];
+    for (let i = 0; i < bars.length; i += 1) {
+      const bar = bars[i]!;
+      if (bar.lane + 1 > laneCount) laneCount = bar.lane + 1;
+      if (bar.lane >= MAX_ALL_DAY_LANES) {
+        for (let d = bar.first; d <= bar.last; d += 1) overflow[d]! += 1;
+      }
+      if (this.allDayExpanded || bar.lane < MAX_ALL_DAY_LANES) shownBars.push(bar);
+    }
     const visibleLanes = this.allDayExpanded ? laneCount : Math.min(MAX_ALL_DAY_LANES, laneCount);
-    const overflow = days.map((_, index) => bars.filter(bar => bar.lane >= MAX_ALL_DAY_LANES && bar.first <= index && bar.last >= index).length);
-    const shownBars = bars.filter(bar => this.allDayExpanded || bar.lane < MAX_ALL_DAY_LANES);
     const segmentsByDayIndex = segmentsByDay(segments);
     const business: [number, number] = [finiteInteger(this.businessHoursStart, 9, 0, 24) * 60, finiteInteger(this.businessHoursEnd, 17, 0, 24) * 60];
     const toFraction = (minute: number) => (Math.min(Math.max(minute, rangeStart), rangeEnd) - rangeStart) / slot;
+    const offHours = business[1] > business[0]
+      ? ([[rangeStart, business[0]], [business[1], rangeEnd]] as const).filter(([from, to]) => to > from)
+      : [];
     const nowMinute = this.clockReady ? (wallOf(Date.now(), this.offset) - today * DAY_MS) / MINUTE_MS : NaN;
     const showNow = !this.withoutNowIndicator && days.includes(today) && nowMinute >= rangeStart && nowMinute < rangeEnd;
     const grid = this.gridMinutes;
@@ -1163,16 +1267,18 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       ${this.renderHeader(days)}
       <div part="day-headers">
         <span part="corner" aria-hidden="true"></span>
-        ${days.map(day => {
-          const parts = ['day-header', day === today ? 'day-header-today' : '', day === shown && multi ? 'day-header-active' : ''].filter(Boolean).join(' ');
-          const date = dayToUtcDate(day);
+        ${days.map((day, dayIndex) => {
+          const parts = day === today
+            ? (day === shown && multi ? 'day-header day-header-today day-header-active' : 'day-header day-header-today')
+            : (day === shown && multi ? 'day-header day-header-active' : 'day-header');
+          const date = dayDates[dayIndex]!;
           return html`<button type="button" part=${parts} data-day=${day} data-active=${String(day === shown)}
             aria-current=${day === today ? 'date' : nothing}
             aria-pressed=${multi && this.collapsed ? String(day === shown) : nothing}
             @click=${() => this.selectDay(day)}>
             <span part="day-header-weekday">${weekday.format(date)}</span>
             <span part="day-header-date">${dayNumber.format(date)}</span>
-            <span class="sr-only">${fullDay.format(date)}</span>
+            <span class="sr-only">${fullDayLabels[dayIndex]!}</span>
           </button>`;
         })}
       </div>
@@ -1180,20 +1286,18 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         <span part="all-day-label">${this.localize('schedulerAllDay')}</span>
         <div part="all-day" style=${styleMap({ '--_lr-scheduler-lanes': String(Math.max(visibleLanes, 1)) })}
           @pointerdown=${this.onPointerDown} @pointermove=${this.onPointerMove} @pointerup=${this.onPointerUp}
-          @pointercancel=${this.onPointerCancel} @lostpointercapture=${this.onPointerCancel}>
+          @pointercancel=${this.onPointerCancel} @lostpointercapture=${this.onPointerCancel}
+          @click=${this.onDelegatedEvent} @keydown=${this.onDelegatedEvent}
+          @keyup=${this.onDelegatedEvent} @focusin=${this.onDelegatedEvent}
+          @focusout=${this.onDelegatedEvent}>
           ${repeat(shownBars, bar => `${bar.key}`, bar => {
             const time = this.itemTime(bar.item, false);
             const covers = shown >= days[bar.first]! && shown <= days[bar.last]!;
-            const parts = ['all-day-event', bar.preview ? 'event-preview' : '', bar.pending ? 'event-pending' : ''].filter(Boolean).join(' ');
             return html`<!-- hit-area-exempt: an all-day bar spans its days' columns at the row's text height; the whole bar is the target. -->
-            <button type="button" part=${parts} data-event-key=${bar.key} data-day-index=${bar.first}
+            <button type="button" part=${bar.preview ? (bar.pending ? 'all-day-event event-preview event-pending' : 'all-day-event event-preview') : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first}
               data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)}
               tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'}
-              style=${styleMap({ ...this.eventStyle(bar.item), '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) })}
-              @click=${() => this.onEventClick(bar.item)}
-              @keydown=${(event: KeyboardEvent) => this.onEventKeyDown(event, bar.item, bar.first)}
-              @keyup=${this.onEventKeyUp} @focusout=${this.onEventFocusOut}
-              @focus=${this.onEventFocus}
+              style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}
             >${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
           })}
           ${overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)}
@@ -1210,34 +1314,32 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
           ${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}
         </div>
         ${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}
-        <div part="columns">
+        <div part="columns"
+          @click=${this.onDelegatedEvent} @keydown=${this.onDelegatedEvent}
+          @keyup=${this.onDelegatedEvent} @focusin=${this.onDelegatedEvent}
+          @focusout=${this.onDelegatedEvent}>
           ${days.map((day, dayIndex) => {
             const daySegments = segmentsByDayIndex.get(dayIndex) ?? [];
-            const offHours = [[rangeStart, business[0]], [business[1], rangeEnd]].filter(([from, to]) => to! > from! && business[1] > business[0]);
-            return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${fullDay.format(dayToUtcDate(day))} role="group">
+            const dayLabel = fullDayLabels[dayIndex]!;
+            return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${dayLabel} role="group">
               ${offHours.map(([from, to]) => html`<span part="off-hours" aria-hidden="true"
-                style=${styleMap({ '--_lr-scheduler-at': String(toFraction(from!)), '--_lr-scheduler-length': String(toFraction(to!) - toFraction(from!)) })}></span>`)}
+                style=${styleMap({ '--_lr-scheduler-at': String(toFraction(from)), '--_lr-scheduler-length': String(toFraction(to) - toFraction(from)) })}></span>`)}
               ${repeat(daySegments, segment => segment.key, segment => {
                 const time = this.itemTime(segment.item, false);
-                const parts = ['event', segment.preview ? 'event-preview' : '', segment.pending ? 'event-pending' : ''].filter(Boolean).join(' ');
+                const segStyle: Record<string, string | undefined> = {
+                  '--_lr-scheduler-at': String(toFraction(segment.startMinute)),
+                  '--_lr-scheduler-length': String(toFraction(segment.endMinute) - toFraction(segment.startMinute)),
+                };
+                if (segment.column !== 0) segStyle['--_lr-scheduler-column'] = String(segment.column);
+                if (segment.span !== 1) segStyle['--_lr-scheduler-span'] = String(segment.span);
+                if (segment.columns !== 1) segStyle['--_lr-scheduler-columns'] = String(segment.columns);
                 return html`<!-- hit-area-exempt: the box is the event's time span and overlap column and must paint exactly that extent. -->
-                <button type="button" part=${parts} data-event-key=${segment.key} data-day-index=${dayIndex}
+                <button type="button" part=${segment.preview ? (segment.pending ? 'event event-preview event-pending' : 'event event-preview') : segment.pending ? 'event event-pending' : 'event'} data-event-key=${segment.key} data-day-index=${dayIndex}
                   data-preview=${String(segment.preview)} data-pending=${String(segment.pending)}
                   data-continues-before=${String(segment.continuesBefore)} data-continues-after=${String(segment.continuesAfter)}
                   tabindex=${isTabStop(segment.key, dayIndex) ? '0' : '-1'}
-                  style=${styleMap({
-                    ...this.eventStyle(segment.item),
-                    '--_lr-scheduler-at': String(toFraction(segment.startMinute)),
-                    '--_lr-scheduler-length': String(toFraction(segment.endMinute) - toFraction(segment.startMinute)),
-                    '--_lr-scheduler-column': String(segment.column),
-                    '--_lr-scheduler-span': String(segment.span),
-                    '--_lr-scheduler-columns': String(segment.columns),
-                  })}
-                  @click=${() => this.onEventClick(segment.item)}
-                  @keydown=${(event: KeyboardEvent) => this.onEventKeyDown(event, segment.item, dayIndex)}
-                  @keyup=${this.onEventKeyUp} @focusout=${this.onEventFocusOut}
-                  @focus=${this.onEventFocus}
-                >${this.renderEventContent(segment.item, time, fullDay.format(dayToUtcDate(day)), this.editable && !segment.continuesAfter && !segment.item.key.startsWith('new:'))}</button>`;
+                  style=${styleMap(this.eventStyle(segment.item, segStyle))}
+                >${this.renderEventContent(segment.item, time, dayLabel, this.editable && !segment.continuesAfter && !segment.item.key.startsWith('new:'))}</button>`;
               })}
               ${showNow && day === today ? html`<span part="now-indicator" aria-hidden="true"
                 style=${styleMap({ '--_lr-scheduler-at': String(toFraction(nowMinute)) })}></span>` : nothing}

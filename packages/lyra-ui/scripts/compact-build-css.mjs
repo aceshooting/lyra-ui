@@ -285,7 +285,6 @@ export const PURE_STYLE_HELPERS = new Set([
   'activeFill',
   'forcedColorsInteractiveOutline',
   'forcedColorsPart',
-  'formControlInvalidBorder',
   'formControlLabelTypography',
   'formControlTouchFontFloor',
   'glassSurface',

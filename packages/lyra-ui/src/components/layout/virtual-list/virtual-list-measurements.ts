@@ -1,9 +1,151 @@
-import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
-import { finiteAdd } from '../../../internal/numbers.js';
+import { finiteAdd, finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { DEFAULT_GROUP_ESTIMATE_PX } from './virtual-list-groups.js';
 import type { LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list-types.js';
+
+function clampHeight(height: number, fallback: number): number {
+  return typeof height === 'number' && height >= 0 && height <= Number.MAX_VALUE
+    ? height + 0
+    : finiteRange(height, fallback, 0, Number.MAX_VALUE);
+}
+
+function uniformIndex(offset: number, height: number, count: number, after: boolean): number {
+  if (offset <= 0) return 0;
+  let row = after ? Math.floor(offset / height) : Math.ceil(offset / height) - 1;
+  if (after ? (row + 1) * height <= offset : (row + 1) * height < offset) row += 1;
+  else if (after ? row * height > offset : row * height >= offset) row -= 1;
+  return Math.max(0, Math.min(count - 1, row));
+}
+
+function mulCap(count: number, height: number): number {
+  return count > Number.MAX_VALUE / height ? Number.MAX_VALUE : count * height;
+}
+
+/**
+ * Packed flat `Float64Array` offset/size buffer: O(1) offset lookup, branchless unsigned binary
+ * search over contiguous prefix sums, and incremental delta sweeps from the earliest resized row.
+ */
+export class PackedOffsetBuffer {
+  private sizes = new Float64Array(0);
+  private offsets = new Float64Array(1);
+  private count = 0;
+  private dirtyFrom = 0x7fffffff;
+  private fallback: number;
+
+  constructor(estimate = DEFAULT_ROW_ESTIMATE_PX) {
+    this.fallback = finiteRange(estimate, DEFAULT_ROW_ESTIMATE_PX, 1, Number.MAX_VALUE);
+  }
+
+  get length(): number {
+    return this.count;
+  }
+
+  get total(): number {
+    this.flushDirty();
+    return this.offsets[this.count]!;
+  }
+
+  reset(heights: readonly number[], estimate = this.fallback): void {
+    this.fallback = finiteRange(estimate, Math.max(1, this.fallback), 1, Number.MAX_VALUE);
+    const n = heights.length;
+    this.count = n;
+    if (n === 0) {
+      this.sizes = new Float64Array(0);
+      this.offsets = new Float64Array(1);
+      this.dirtyFrom = 0x7fffffff;
+      return;
+    }
+    if (this.sizes.length < n) {
+      this.sizes = new Float64Array(n);
+      this.offsets = new Float64Array(n + 1);
+    }
+    for (let i = 0; i < n; i += 1) this.sizes[i] = clampHeight(heights[i]!, this.fallback);
+    this.dirtyFrom = 0;
+    this.flushDirty();
+  }
+
+  append(heights: readonly number[]): void {
+    const add = heights.length;
+    if (add === 0) return;
+    const start = this.count;
+    const nextCount = start + add;
+    if (nextCount > this.sizes.length) {
+      let capacity = this.sizes.length || 16;
+      while (capacity < nextCount) capacity *= 2;
+      const nextSizes = new Float64Array(capacity);
+      nextSizes.set(this.sizes.subarray(0, start));
+      const nextOffsets = new Float64Array(capacity + 1);
+      nextOffsets.set(this.offsets.subarray(0, start + 1));
+      this.sizes = nextSizes;
+      this.offsets = nextOffsets;
+    }
+    for (let i = 0; i < add; i += 1) this.sizes[start + i] = clampHeight(heights[i]!, this.fallback);
+    if (start < this.dirtyFrom) this.dirtyFrom = start;
+    this.count = nextCount;
+  }
+
+  set(index: number, height: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= this.count) return;
+    const prev = this.sizes[index]!;
+    const next = clampHeight(height, prev);
+    if (next === prev) return;
+    this.sizes[index] = next;
+    if (index < this.dirtyFrom) this.dirtyFrom = index;
+  }
+
+  flushDirty(): void {
+    const start = this.dirtyFrom;
+    const n = this.count;
+    if (start >= n) return;
+    const sizes = this.sizes;
+    const offsets = this.offsets;
+    let sum = offsets[start]!;
+    for (let i = start; i < n; i += 1) {
+      const next = sum + sizes[i]!;
+      sum = next > Number.MAX_VALUE ? Number.MAX_VALUE : next;
+      offsets[i + 1] = sum;
+    }
+    this.dirtyFrom = 0x7fffffff;
+  }
+
+  offsetOf(index: number): number {
+    this.flushDirty();
+    return this.offsets[finiteInteger(index, 0, 0, this.count)]!;
+  }
+
+  indexAt(px: number): number {
+    return this.search(px, true);
+  }
+
+  indexBefore(px: number): number {
+    return this.search(px, false);
+  }
+
+  private search(px: number, includeBoundary: boolean): number {
+    const n = this.count;
+    if (n === 0) return -1;
+    this.flushDirty();
+    const target = finiteRange(px, 0, 0, Number.MAX_VALUE);
+    const offsets = this.offsets;
+    let lo = 0;
+    let hi = n - 1;
+    if (includeBoundary) {
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (offsets[mid + 1]! <= target) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    }
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >>> 1;
+      if (offsets[mid]! < target) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+}
 
 /** Fallback per-row height (px) used for any row that hasn't been measured
  *  yet in `row-height="auto"` mode -- close enough to a typical single-line
@@ -40,10 +182,12 @@ export function sameSequence(a: unknown, b: unknown): boolean {
 /** Preserve key type and signed zero in DOM attributes and row identities. */
 export function domKeyToken(key: VirtualListKey): string {
   if (typeof key === 'number') {
+    if (key > 0) return `number:${key}`;
     if (Number.isNaN(key)) return 'number:NaN';
     if (Object.is(key, -0)) return 'number:-0';
+    return `number:${key}`;
   }
-  return `${typeof key}:${String(key)}`;
+  return `string:${key}`;
 }
 
 export function rowIdentity(token: string, occurrence: number): string {
@@ -124,11 +268,8 @@ export class VirtualListMeasurementsController<T> {
   private readonly host: VirtualListMeasurementsHost<T>;
   private readonly deps: VirtualListMeasurementsDeps<T>;
 
-  /** Array prefix sums include group markers. Indexed and uniform-unkeyed sources stay O(1). */
-  readonly offsetIndex = new MeasuredOffsetIndex(DEFAULT_ROW_ESTIMATE_PX, 0, {
-    minimumHeight: 0,
-    maximumTotal: Number.MAX_VALUE,
-  });
+  /** Packed prefix sums for keyed/grouped/auto-height arrays. Uniform fixed-height and indexed sources stay O(1). */
+  readonly offsetIndex = new PackedOffsetBuffer(DEFAULT_ROW_ESTIMATE_PX);
   /** Rows whose measured height or group marker changed since the last rebuild. */
   readonly dirtyHeightIndices = new Set<number>();
   offsetDirtyStart = 0;
@@ -142,6 +283,8 @@ export class VirtualListMeasurementsController<T> {
   fixedRowHeight: number | null = null;
   /** True when fixed-height array source has no `keyFunction` and no groups: O(1) arithmetic mode. */
   uniformUnkeyed = false;
+  /** True when every row has an identical height and no groups contribute extra offset. */
+  uniformFixed = false;
   /**
    * Auto heights follow live array identities. Indexed sources retain a bounded
    * window around the rendered rows.
@@ -149,9 +292,9 @@ export class VirtualListMeasurementsController<T> {
   readonly measuredHeights = new Map<string, number>();
   /** Pruned together with `measuredHeights`. */
   readonly measuredIndices = new Map<string, number>();
-  /** Binary search these sorted indexes and cumulative deltas for sparse offsets. */
-  private indexedMeasurementIndices: number[] = [];
-  private indexedMeasurementDeltaPrefix: number[] = [0];
+  /** Binary search these packed sorted indexes and cumulative deltas for sparse offsets. */
+  private indexedMeasurementIndices = new Float64Array(0);
+  private indexedMeasurementDeltaPrefix = new Float64Array(1);
   private indexedMeasurementIndexDirty = true;
   /** A pure scroll must skip the O(n) offset rebuild and its per-item `keyFunction` calls. */
   offsetsDirty = true;
@@ -252,17 +395,19 @@ export class VirtualListMeasurementsController<T> {
   indexedOffsetForIndex(index: number): number {
     const baseHeight = this.fixedRowHeight ?? DEFAULT_ROW_ESTIMATE_PX;
     let offset = index > Number.MAX_VALUE / baseHeight ? Number.MAX_VALUE : index * baseHeight;
-    if (this.fixedRowHeight == null) {
+    if (this.fixedRowHeight == null && this.measuredIndices.size > 0) {
       this.rebuildIndexedMeasurementIndex();
+      const indices = this.indexedMeasurementIndices;
       let low = 0;
-      let high = this.indexedMeasurementIndices.length;
+      let high = indices.length;
       while (low < high) {
-        const middle = (low + high) >> 1;
-        if (this.indexedMeasurementIndices[middle]! < index) low = middle + 1;
+        const middle = (low + high) >>> 1;
+        if (indices[middle]! < index) low = middle + 1;
         else high = middle;
       }
       offset = finiteAdd(offset, this.indexedMeasurementDeltaPrefix[low] ?? 0);
     }
+    if (!this.deps.hasGroups()) return offset;
     return Math.max(0, finiteAdd(offset, this.deps.groupContributionThrough(index)));
   }
 
@@ -303,6 +448,19 @@ export class VirtualListMeasurementsController<T> {
     return pruned;
   }
 
+  private uniformRowHeight(): number | null {
+    if (this.uniformFixed) return this.fixedRowHeight!;
+    if (
+      this.fixedRowHeight == null &&
+      this.measuredIndices.size === 0 &&
+      !this.deps.hasGroups() &&
+      isIndexedSource(this.deps.effectiveSource())
+    ) {
+      return DEFAULT_ROW_ESTIMATE_PX;
+    }
+    return null;
+  }
+
   offsetAt(index: number): number {
     const gridColumns = this.deps.gridColumns();
     const count = this.deps.itemCount();
@@ -310,29 +468,29 @@ export class VirtualListMeasurementsController<T> {
       if (index === count) return index > 0 ? this.rowBottomAt(index - 1) : 0;
       return Math.min(Number.MAX_VALUE, Math.floor(index / gridColumns) * this.gridRowStride);
     }
+    const uniformH = this.uniformRowHeight();
+    if (uniformH !== null) return mulCap(index, uniformH);
     if (isIndexedSource(this.deps.effectiveSource())) return this.indexedOffsetForIndex(index);
-    if (this.uniformUnkeyed) {
-      const h = this.fixedRowHeight!;
-      return index > Number.MAX_VALUE / h ? Number.MAX_VALUE : index * h;
-    }
     if (index >= this.offsetIndex.length) return this.offsetIndex.total;
     return this.offsetIndex.offsetOf(index) + this.deps.groupHeightAt(index);
   }
 
   groupTopAt(index: number): number {
+    const uniformH = this.uniformRowHeight();
+    if (uniformH !== null) return mulCap(index, uniformH);
     if (isIndexedSource(this.deps.effectiveSource())) {
       return Math.max(0, this.indexedOffsetForIndex(index) - this.deps.groupHeightAt(index));
     }
-    if (this.uniformUnkeyed) return this.offsetAt(index);
     return this.offsetIndex.offsetOf(index);
   }
 
   rowBottomAt(index: number): number {
     if (this.deps.gridColumns()) return finiteAdd(this.offsetAt(index), this.fixedRowHeight!);
+    const uniformH = this.uniformRowHeight();
+    if (uniformH !== null) return mulCap(index + 1, uniformH);
     if (isIndexedSource(this.deps.effectiveSource())) {
       return finiteAdd(this.indexedOffsetForIndex(index), this.rowHeightAt(index));
     }
-    if (this.uniformUnkeyed) return this.offsetAt(index + 1);
     return this.offsetIndex.offsetOf(index + 1);
   }
 
@@ -347,21 +505,16 @@ export class VirtualListMeasurementsController<T> {
         this.deps.gridGap() > 0 && offset >= row * this.gridRowStride + this.fixedRowHeight!;
       return Math.max(0, Math.min(lastRow, inGap ? row + 1 : row)) * gridColumns;
     }
-    if (this.uniformUnkeyed) {
-      if (offset <= 0) return 0;
-      const h = this.fixedRowHeight!;
-      let row = Math.floor(offset / h);
-      if ((row + 1) * h <= offset) row += 1;
-      else if (row * h > offset) row -= 1;
-      return Math.max(0, Math.min(count - 1, row));
-    }
+    const uniformH = this.uniformRowHeight();
+    if (uniformH !== null) return uniformIndex(offset, uniformH, count, true);
     if (!isIndexedSource(this.deps.effectiveSource())) {
       return offset < 0 ? 0 : this.offsetIndex.indexAt(offset);
     }
     let lo = 0;
     let hi = count - 1;
+    const smallCount = count <= 0x7fffffff;
     while (lo < hi) {
-      const mid = lo + Math.floor((hi - lo) / 2);
+      const mid = smallCount ? (lo + hi) >>> 1 : lo + Math.floor((hi - lo) / 2);
       if (this.rowBottomAt(mid) <= offset) lo = mid + 1;
       else hi = mid;
     }
@@ -377,23 +530,32 @@ export class VirtualListMeasurementsController<T> {
       const rowLimit = offset > row * this.gridRowStride ? row + 1 : row;
       return Math.max(0, Math.min(count, rowLimit * gridColumns) - 1);
     }
-    if (this.uniformUnkeyed) {
-      if (offset <= 0) return 0;
-      const h = this.fixedRowHeight!;
-      let row = Math.ceil(offset / h) - 1;
-      if ((row + 1) * h < offset) row += 1;
-      else if (row * h >= offset) row -= 1;
-      return Math.max(0, Math.min(count - 1, row));
-    }
+    const uniformH = this.uniformRowHeight();
+    if (uniformH !== null) return uniformIndex(offset, uniformH, count, false);
     if (!isIndexedSource(this.deps.effectiveSource())) return this.offsetIndex.indexBefore(offset);
     let lo = 0;
     let hi = count - 1;
+    const smallCount = count <= 0x7fffffff;
     while (lo < hi) {
-      const mid = lo + Math.ceil((hi - lo) / 2);
+      const mid = smallCount ? (lo + hi + 1) >>> 1 : lo + Math.ceil((hi - lo) / 2);
       if (this.groupTopAt(mid) < offset) lo = mid;
       else hi = mid - 1;
     }
     return lo;
+  }
+
+  private applyDirtyHeights(n: number): void {
+    if (this.dirtyHeightIndices.size === 0) return;
+    for (const index of this.dirtyHeightIndices) {
+      if (index < n) {
+        this.offsetIndex.set(
+          index,
+          finiteAdd(this.deps.groupHeightAt(index), this.rowHeightAt(index)),
+        );
+      }
+    }
+    this.offsetIndex.flushDirty();
+    this.dirtyHeightIndices.clear();
   }
 
   recomputeOffsets(): void {
@@ -405,12 +567,12 @@ export class VirtualListMeasurementsController<T> {
     const effective = this.deps.effectiveSource();
     const indexed = isIndexedSource(effective);
     const grouped = this.deps.hasGroups();
-    const nextUniformUnkeyed =
-      !indexed && this.fixedRowHeight != null && !this.host.keyFunction && !grouped;
+    this.uniformFixed = this.fixedRowHeight != null && !grouped;
+    const nextUniformUnkeyed = !indexed && this.uniformFixed && !this.host.keyFunction;
 
     if (indexed || nextUniformUnkeyed) {
       // Indexed and uniform-unkeyed fixed-height lists compute offsets in O(1) without per-row
-      // Fenwick, identity, or key allocations.
+      // offset, identity, or key allocations.
       this.uniformUnkeyed = nextUniformUnkeyed;
       this.offsetIndex.reset([]);
       this.dirtyHeightIndices.clear();
@@ -435,7 +597,21 @@ export class VirtualListMeasurementsController<T> {
     const keyFunction = this.host.keyFunction;
     const append = this.appendIdentityStart >= 0;
     const start = this.identitiesDirty && !append ? 0 : Math.min(n, this.offsetDirtyStart);
-    const heights = new Array<number>(Math.max(0, n - start));
+
+    // Pure height-measurement update: apply only dirty indices and sweep deltas from the earliest one.
+    if (
+      !this.identitiesDirty &&
+      !this.itemsChangedPendingPrune &&
+      !this.uniformFixed &&
+      start >= n &&
+      this.offsetIndex.length === n
+    ) {
+      this.applyDirtyHeights(n);
+      return;
+    }
+
+    const buildOffsets = !this.uniformFixed;
+    const heights = buildOffsets ? new Array<number>(Math.max(0, n - start)) : null;
     const pruneStale = this.itemsChangedPendingPrune && !append && this.fixedRowHeight == null;
     const liveKeys = pruneStale ? new Set<string>() : null;
     const occurrences = append ? this.keyOccurrences : new Map<string, number>();
@@ -456,25 +632,27 @@ export class VirtualListMeasurementsController<T> {
         this.rowKeys[i] = key;
         this.identityIndices.set(identities[i]!, i);
       }
-      const identity = identities[i]!;
-      let h: number;
-      if (this.fixedRowHeight != null) {
-        h = this.fixedRowHeight;
-      } else {
-        liveKeys?.add(identity);
-        h = this.measuredHeights.get(identity) ?? DEFAULT_ROW_ESTIMATE_PX;
+      if (heights) {
+        const identity = identities[i]!;
+        let h: number;
+        if (this.fixedRowHeight != null) {
+          h = this.fixedRowHeight;
+        } else {
+          liveKeys?.add(identity);
+          h = this.measuredHeights.get(identity) ?? DEFAULT_ROW_ESTIMATE_PX;
+        }
+        heights[i - start] = grouped ? finiteAdd(this.deps.groupHeightAt(i), h) : h;
       }
-      heights[i - start] = grouped ? finiteAdd(this.deps.groupHeightAt(i), h) : h;
     }
-    if (start === 0) this.offsetIndex.reset(heights, undefined, true);
-    else this.offsetIndex.append(heights);
+    if (heights) {
+      if (start === 0) this.offsetIndex.reset(heights);
+      else this.offsetIndex.append(heights);
+      this.applyDirtyHeights(n);
+    } else {
+      this.offsetIndex.reset([]);
+      this.dirtyHeightIndices.clear();
+    }
     this.rowIdentities = identities;
-    for (const index of this.dirtyHeightIndices) {
-      if (index < n) {
-        this.offsetIndex.set(index, finiteAdd(this.deps.groupHeightAt(index), this.rowHeightAt(index)));
-      }
-    }
-    this.dirtyHeightIndices.clear();
     if (!reuse) this.keyOccurrences = occurrences;
     this.identitiesDirty = false;
     this.itemsChangedPendingPrune = false;
@@ -672,10 +850,11 @@ export class VirtualListMeasurementsController<T> {
       }
     }
     retained.sort((a, b) => a.index - b.index);
-    const indices = new Array<number>(retained.length);
-    const prefix = new Array<number>(retained.length + 1);
+    const len = retained.length;
+    const indices = new Float64Array(len);
+    const prefix = new Float64Array(len + 1);
     prefix[0] = 0;
-    for (let position = 0; position < retained.length; position++) {
+    for (let position = 0; position < len; position++) {
       const measurement = retained[position]!;
       indices[position] = measurement.index;
       prefix[position + 1] = finiteAdd(prefix[position]!, measurement.delta);

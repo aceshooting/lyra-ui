@@ -694,8 +694,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const body = this.body;
     if (!body) return;
     const hostInline = this.observedInline ?? this.contentInlineSize();
-    const remPx = this.rootFontSize();
     const probe = (name: string) => this.renderRoot.querySelector<HTMLElement>(`[data-probe="${name}"]`)?.getBoundingClientRect().width ?? 0;
+    const remPx = this.cachedRootFontSize || (this.cachedRootFontSize = probe('rem') || this.readRootFontSize());
     const next = { block: body.clientHeight, inline: body.clientWidth, hostInline, remPx, unitPx: probe('unit'), rowPx: probe('row'), tablePx: probe('table') };
     const current = this.viewport;
     if (Object.entries(next).some(([key, value]) => current[key as keyof typeof current] !== value)) this.viewport = next;
@@ -806,12 +806,14 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         this.reRootedWarned = model;
         devWarnOnce('lr-gantt:depth', `lr-gantt: ${model.reRooted} task(s) nested deeper than 32 levels were attached at level 32.`);
       }
-      const parents = [...model.nodes.values()].filter(node => node.children.length);
       const collapsed = new Set<string>();
-      for (const node of parents) {
+      const nextKnownParents = new Set<string>();
+      for (const node of model.nodes.values()) {
+        if (!node.children.length) continue;
+        nextKnownParents.add(node.id);
         if (this.knownParents.has(node.id) ? this.collapsedIds.has(node.id) : node.collapsed) collapsed.add(node.id);
       }
-      this.knownParents = new Set(parents.map(node => node.id));
+      this.knownParents = nextKnownParents;
       this.collapsedIds = collapsed;
       const from = this.preview && displayPlacement(this.preview.node, this.pending);
       if (this.pending.size) this.pending = new Map();
@@ -875,10 +877,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         }
       }
     }
-    if (changed.has('tableInlineSize') || changed.has('withoutTable') || !this.viewport.unitPx) {
+    if (changed.has('tableInlineSize') || changed.has('withoutTable') || (!this.viewport.unitPx && !this.resizeObserver)) {
       this.measureFrame.cancel();
       queueMicrotask(() => { if (this.isConnected) this.measure(); });
-    } else if (changed.has('scale') || changed.has('view')) {
+    } else if (!this.viewport.unitPx || changed.has('scale') || changed.has('view')) {
       this.measureFrame.schedule(() => this.measure());
     }
     const anchor = this.zoomAnchor;
@@ -1550,15 +1552,20 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const window = tasksView
       ? rowWindow({ scrollTop: this.chartScrollTop / rowPx, viewport: Math.max(0, viewportRows - 2), rowSize: 1, count: rows.length, overscan: OVERSCAN, pinned: cursor.row })
       : { start: 0, endExclusive: rows.length };
-    const mountedSet = new Set<number>();
-    for (let at = window.start; at < window.endExclusive; at += 1) mountedSet.add(at);
+    const mounted: number[] = [];
+    for (let at = window.start; at < window.endExclusive; at += 1) mounted.push(at);
     if (tasksView && rows.length) {
-      if (cursor.row >= 0 && cursor.row < rows.length) mountedSet.add(cursor.row);
+      const insertPinned = (row: number | undefined): void => {
+        if (row === undefined || row < 0 || row >= rows.length) return;
+        if (row >= window.start && row < window.endExclusive) return;
+        let idx = 0;
+        while (idx < mounted.length && mounted[idx]! < row) idx += 1;
+        if (mounted[idx] !== row) mounted.splice(idx, 0, row);
+      };
+      insertPinned(cursor.row);
       const draggedId = this.gesture?.node.id ?? this.preview?.node.id;
-      const draggedRow = draggedId !== undefined ? this.taskRowIndexById.get(draggedId) : undefined;
-      if (draggedRow !== undefined && draggedRow >= 0 && draggedRow < rows.length) mountedSet.add(draggedRow);
+      insertPinned(draggedId !== undefined ? this.taskRowIndexById.get(draggedId) : undefined);
     }
-    const mounted = [...mountedSet].sort((a, b) => a - b);
     const tops: number[] = [];
     if (!tasksView) (rows as GanttResourceRow[]).reduce((sum, row) => { tops.push(sum); return sum + row.lanes; }, 0);
     const totalRows = tasksView ? rows.length : (rows as GanttResourceRow[]).reduce((sum, row) => sum + row.lanes, 0);

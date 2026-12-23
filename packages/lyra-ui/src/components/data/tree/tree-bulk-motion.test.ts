@@ -177,3 +177,83 @@ it('batches shadow-nested data branch style reads during bulk expandAll()', asyn
     window.getComputedStyle = original;
   }
 });
+
+it('settles large bulk expandAll() and collapseAll() without post-mutation children style reads and defers off-screen icons', async () => {
+  const data = Array.from({ length: 40 }, (_, branchIndex) => ({
+    id: `b-${branchIndex}`,
+    label: `Branch ${branchIndex}`,
+    children: Array.from({ length: 2 }, (_, leafIndex) => ({
+      id: `b-${branchIndex}-l-${leafIndex}`,
+      label: `Leaf ${branchIndex}.${leafIndex}`,
+      icon: html`<span class="leaf-icon">F</span>`,
+    })),
+  }));
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Large" data-lr-motion="system" .data=${data}></lr-tree>`);
+  await tree.updateComplete;
+  const base = tree.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  expect(base.hasAttribute('data-large')).to.equal(true);
+
+  const original = window.getComputedStyle;
+  let childrenReads = 0;
+  window.getComputedStyle = (target, pseudo) => {
+    if (target instanceof Element && target.getAttribute('part') === 'children') {
+      childrenReads += 1;
+    }
+    return original.call(window, target, pseudo);
+  };
+  let afterExpandCount = 0;
+  let afterCollapseCount = 0;
+  tree.addEventListener('lr-after-expand', () => { afterExpandCount += 1; });
+  tree.addEventListener('lr-after-collapse', () => { afterCollapseCount += 1; });
+  try {
+    await tree.expandAll();
+    expect(childrenReads, 'expandAll() hoists tree motion style with zero post-mutation children reads').to.equal(0);
+    expect(afterExpandCount).to.equal(40);
+
+    // First rows render icons eagerly while rows past the eager budget defer until content-visibility reveal.
+    const roots = [...tree.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
+    const firstLeaf = roots[0]!.childItems()[0]!;
+    const lastLeaf = roots[39]!.childItems()[1]!;
+    expect(firstLeaf.shadowRoot!.querySelector('.leaf-icon') !== null).to.equal(true);
+    expect(lastLeaf.shadowRoot!.querySelector('.leaf-icon') === null).to.equal(true);
+
+    const lastRowItem = lastLeaf.shadowRoot!.querySelector<HTMLElement>('[part~="item"]')!;
+    const reveal = new Event('contentvisibilityautostatechange');
+    Object.defineProperty(reveal, 'skipped', { value: false });
+    lastRowItem.dispatchEvent(reveal);
+    await lastLeaf.updateComplete;
+    expect(lastLeaf.shadowRoot!.querySelector('.leaf-icon')).to.not.equal(null);
+
+    await tree.collapseAll();
+    expect(childrenReads, 'collapseAll() settles >32 unstyled branches instantly with zero children reads').to.equal(0);
+    expect(afterCollapseCount).to.equal(40);
+    expect(roots.every((root) => !root.expanded && root.childItems().length === 0)).to.equal(true);
+
+    // A branch carrying custom inline motion style opts out of instant bulk collapse.
+    await tree.expandAll();
+    roots[0]!.style.setProperty('--hide-duration', '0ms');
+    await tree.collapseAll();
+    expect(roots.every((root) => !root.expanded)).to.equal(true);
+  } finally {
+    window.getComputedStyle = original;
+  }
+});
+
+it('handles large attribute-only declarative trees without computed-style label walks and upgrades on dynamic content', async () => {
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Declarative large" data-lr-motion="system">
+    ${Array.from({ length: 40 }, (_, index) => html`<lr-tree-item label=${`Branch ${index}`}><lr-tree-item label=${`Child ${index}`}></lr-tree-item></lr-tree-item>`)}
+  </lr-tree>`);
+  await tree.updateComplete;
+  await tree.expandAll();
+  const roots = [...tree.children] as LyraTreeItem[];
+  expect(roots.every((root) => root.expanded)).to.equal(true);
+
+  // Appending a direct text node upgrades observation for that item dynamically.
+  const firstLeaf = roots[0]!.childItems()[0]!;
+  firstLeaf.append(document.createTextNode('Slotted Override'));
+  await firstLeaf.updateComplete;
+  expect(firstLeaf.nodeLabel).to.equal('Slotted Override');
+
+  await tree.collapseAll();
+  expect(roots.every((root) => !root.expanded)).to.equal(true);
+});

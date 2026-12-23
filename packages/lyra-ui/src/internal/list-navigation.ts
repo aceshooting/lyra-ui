@@ -1,5 +1,8 @@
 import { composedParentElement } from './active-element.js';
 import { isAriaTrue } from './aria-values.js';
+import { positionIndex } from './keyed-index.js';
+import { finiteCount } from './numbers.js';
+import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
 
 export interface ListMoveOptions {
   count: number;
@@ -186,4 +189,117 @@ export function isCatalogOptionAvailableWithinOwner(option: HTMLElement, owner: 
 export function isCatalogOptionAvailable(option: HTMLElement, owner: Element): boolean {
   if (!isCatalogOptionAvailableWithinOwner(option, owner)) return false;
   return !isCatalogOwnerInertOrHidden(owner);
+}
+
+/** Syncs live selectedness onto option items incrementally when the catalog array is unchanged. */
+export function syncReflectedOptionSelection<T>(
+  options: readonly T[],
+  previousSelected: ReadonlyMap<T, string>,
+  nextSelected: ReadonlyMap<T, string>,
+  touched: Set<T>,
+  sameCatalog: boolean,
+  apply: (option: T, selected: boolean) => void,
+): void {
+  if (sameCatalog) {
+    for (const option of previousSelected.keys()) {
+      if (!nextSelected.has(option)) apply(option, false);
+    }
+    for (const option of touched) {
+      apply(option, nextSelected.has(option));
+    }
+    touched.clear();
+    for (const option of nextSelected.keys()) {
+      apply(option, true);
+    }
+    return;
+  }
+  touched.clear();
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index]!;
+    apply(option, nextSelected.has(option));
+  }
+}
+
+/** Bounds a non-virtualized catalog prefix to `maxRender` while retaining active/selected/unknown
+ *  entries, reusing the precomputed position index to avoid O(N) Map rebuilds on every move. */
+export function capIndexedOptionWindow<T>(
+  options: readonly T[],
+  unknown: readonly T[],
+  positions: ReadonlyMap<T, number>,
+  maxRender: number,
+  retained: readonly T[],
+): { rows: readonly T[]; overflow: number } {
+  const all = unknown.length ? [...options, ...unknown] : options;
+  const limit = finiteCount(maxRender, 200, MAX_RENDERED_OPTION_ROWS);
+  if (all.length <= limit) return { rows: all, overflow: 0 };
+  const unknownOffset = options.length;
+  const unknownPositions = unknown.length > 0
+    ? new Map(unknown.map((option, index) => [option, unknownOffset + index]))
+    : undefined;
+  const positionOf = (option: T): number | undefined =>
+    positions.get(option) ?? unknownPositions?.get(option);
+  let hasOutsidePrefix = false;
+  for (let index = 0; index < retained.length; index += 1) {
+    const pos = positionOf(retained[index]!);
+    if (pos !== undefined && pos >= limit) {
+      hasOutsidePrefix = true;
+      break;
+    }
+  }
+  if (!hasOutsidePrefix) {
+    return { rows: all.slice(0, limit), overflow: all.length - limit };
+  }
+  const included = new Set<T>();
+  for (let index = 0; index < retained.length; index += 1) {
+    const option = retained[index]!;
+    if (positionOf(option) !== undefined) included.add(option);
+    if (included.size >= MAX_RENDERED_OPTION_ROWS) break;
+  }
+  for (let index = 0; index < limit && included.size < MAX_RENDERED_OPTION_ROWS; index += 1) {
+    included.add(all[index]!);
+  }
+  const rows = [...included].sort((a, b) => positionOf(a)! - positionOf(b)!);
+  return { rows, overflow: all.length - rows.length };
+}
+
+/** Resolves active row identity and per-row availability predicate without scanning the entire
+ *  catalog on every virtualized render. */
+export function resolveCatalogListboxRenderState<T extends HTMLElement>(params: {
+  readonly owner: Element;
+  readonly options: readonly T[];
+  readonly listId: string;
+  readonly virtualize: boolean;
+  readonly needsListboxState: boolean;
+  readonly activeIndex: number;
+  readonly activeOption: T | undefined;
+  readonly getNavigable: () => T[];
+}): {
+  readonly active: T | undefined;
+  readonly activeId: string;
+  readonly isAvailable: (option: T) => boolean;
+} {
+  const { owner, options, listId, virtualize, needsListboxState, activeIndex, activeOption, getNavigable } = params;
+  let active: T | undefined;
+  let isAvailable: (option: T) => boolean;
+  if (virtualize) {
+    const ownerUnavailable = needsListboxState ? isCatalogOwnerInertOrHidden(owner) : true;
+    isAvailable = (option) => !ownerUnavailable && isCatalogOptionAvailableWithinOwner(option, owner);
+    if (
+      activeOption &&
+      !ownerUnavailable &&
+      positionIndex(options).has(activeOption) &&
+      isCatalogOptionAvailableWithinOwner(activeOption, owner)
+    ) {
+      active = activeOption;
+    } else if (activeIndex >= 0) {
+      active = getNavigable()[activeIndex];
+    }
+  } else {
+    const navigable = needsListboxState ? getNavigable() : [];
+    active = activeIndex >= 0 ? navigable[activeIndex] : undefined;
+    let availableSet: Set<T> | undefined;
+    isAvailable = (option) => (availableSet ??= new Set(navigable)).has(option);
+  }
+  const activeId = active ? `${listId}-opt-${positionIndex(options).get(active)}` : '';
+  return { active, activeId, isAvailable };
 }

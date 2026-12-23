@@ -32,6 +32,9 @@ This file is a short index. The primary documentation lives on the sites linked 
   exemptions, known limitations, and honest pending human review.
 - **[Component integration cards](component-integration.md)** — per-tag imports, optional peers,
   direct/transitive component dependencies, and bundle measurements when available.
+- **[Benchmarks (`aceshooting/lyra-ui-benchmarks`)](https://github.com/aceshooting/lyra-ui-benchmarks)**
+  — standalone MIT-licensed head-to-head browser runtime (CDP) and bundle-size benchmark suite
+  against 14 pinned UI, chart, grid, virtual-list, and graph libraries, plus 10k–100k stress tests.
 
 - **[Release history](../packages/lyra-ui/CHANGELOG.md)** — the package changelog; older majors in
   the [archive](changelog/).

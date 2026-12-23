@@ -613,8 +613,9 @@ function localeUsesCatalog(locale: string, lookupKey: string): boolean {
 
 /** Remembers that a connected Lyra host's owner was once backed by a browsing context. */
 export function recordLyraOwnerDocumentConnection(host: Element): void {
-  if (ownerView(host))
-    ownerDocumentsWithBrowsingContext.add(host.ownerDocument);
+  const doc = host.ownerDocument;
+  if (!doc || ownerDocumentsWithBrowsingContext.has(doc)) return;
+  if (ownerView(host)) ownerDocumentsWithBrowsingContext.add(doc);
 }
 
 function forgetHostLocaleSubscription(

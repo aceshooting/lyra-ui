@@ -1,14 +1,17 @@
 import { expect } from '@open-wc/testing';
 import {
+  capIndexedOptionWindow,
   isCatalogOptionAvailable,
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
   isHandledOrComposingKey,
   isRepeatedActivationKey,
   isRovingTargetAvailable,
+  resolveCatalogListboxRenderState,
   resolveListMove,
   shouldIgnoreActivationKey,
   shouldIgnoreNavigationKey,
+  syncReflectedOptionSelection,
 } from './list-navigation.js';
 
 describe('list navigation', () => {
@@ -241,6 +244,72 @@ describe('catalog option availability', () => {
       customOption.setAttribute('disabled', '');
       expect(isCatalogOptionAvailableWithinOwner(customOption, owner)).to.equal(false);
       expect(matchesCalls).to.equal(0);
+    } finally {
+      owner.remove();
+    }
+  });
+
+  it('caps indexed option windows while retaining out-of-prefix entries and syncs reflected selection incrementally', () => {
+    const items = ['a', 'b', 'c', 'd', 'e'];
+    const positions = new Map(items.map((item, index) => [item, index]));
+    expect(capIndexedOptionWindow(items, [], positions, 10, []).rows).to.deep.equal(items);
+    expect(capIndexedOptionWindow(items, [], positions, 3, ['b'])).to.deep.equal({
+      rows: ['a', 'b', 'c'],
+      overflow: 2,
+    });
+    expect(capIndexedOptionWindow(items, ['u'], positions, 2, ['e', 'u', 'missing'])).to.deep.equal({
+      rows: ['a', 'b', 'e', 'u'],
+      overflow: 2,
+    });
+
+    const applied: Array<[string, boolean]> = [];
+    const prev = new Map([['a', 'a']]);
+    const next = new Map([['b', 'b']]);
+    const touched = new Set(['c']);
+    syncReflectedOptionSelection(items, prev, next, touched, true, (item, selected) => applied.push([item, selected]));
+    expect(applied).to.deep.equal([['a', false], ['c', false], ['b', true]]);
+    expect(touched.size).to.equal(0);
+
+    applied.length = 0;
+    syncReflectedOptionSelection(['a', 'b'], prev, next, new Set(['a']), false, (item, selected) => applied.push([item, selected]));
+    expect(applied).to.deep.equal([['a', false], ['b', true]]);
+  });
+
+  it('resolves virtualized and standard catalog listbox render state without eager scans', () => {
+    const owner = document.createElement('div');
+    const a = document.createElement('x-non-form-option');
+    const b = document.createElement('x-non-form-option');
+    b.setAttribute('disabled', '');
+    owner.append(a, b);
+    document.body.append(owner);
+    try {
+      let navigableCalls = 0;
+      const virtualState = resolveCatalogListboxRenderState({
+        owner, options: [a, b], listId: 'list', virtualize: true, needsListboxState: true,
+        activeIndex: 0, activeOption: a, getNavigable: () => { navigableCalls += 1; return [a]; },
+      });
+      expect(virtualState.active === a).to.equal(true);
+      expect(virtualState.activeId).to.equal('list-opt-0');
+      expect(virtualState.isAvailable(a)).to.equal(true);
+      expect(virtualState.isAvailable(b)).to.equal(false);
+      expect(navigableCalls).to.equal(0);
+
+      const fallbackVirtual = resolveCatalogListboxRenderState({
+        owner, options: [a, b], listId: 'list', virtualize: true, needsListboxState: false,
+        activeIndex: 0, activeOption: b, getNavigable: () => { navigableCalls += 1; return [a]; },
+      });
+      expect(fallbackVirtual.active === a).to.equal(true);
+      expect(fallbackVirtual.isAvailable(a)).to.equal(false);
+      expect(navigableCalls).to.equal(1);
+
+      const standard = resolveCatalogListboxRenderState({
+        owner, options: [a, b], listId: 'list', virtualize: false, needsListboxState: true,
+        activeIndex: -1, activeOption: undefined, getNavigable: () => [a],
+      });
+      expect(standard.active === undefined).to.equal(true);
+      expect(standard.activeId).to.equal('');
+      expect(standard.isAvailable(a)).to.equal(true);
+      expect(standard.isAvailable(b)).to.equal(false);
     } finally {
       owner.remove();
     }

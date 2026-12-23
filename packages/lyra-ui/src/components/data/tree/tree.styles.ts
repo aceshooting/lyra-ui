@@ -54,6 +54,11 @@ export const styles = css`
     overflow-x: auto;
     overflow-y: hidden;
   }
+  /* Large trees defer off-screen row styling, container queries, and layout via content-visibility
+     on each individual row wrapper ([part~='item']) while keeping child groups outside it. */
+  [part~='base'][data-large] {
+    --_lr-tree-item-cv: auto;
+  }
   [part='limit'] {
     padding: var(--lr-space-s);
     color: var(--lr-color-text-quiet);

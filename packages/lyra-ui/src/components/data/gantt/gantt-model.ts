@@ -59,7 +59,6 @@ export const GANTT_MAX_DEPTH = 32;
 /** Maximum dependency entries inspected and retained from caller input. */
 const GANTT_MAX_DEPENDENCIES = 20_000;
 const EMPTY_DEPENDENCIES: readonly GanttDependency[] = Object.freeze([]);
-const DEPENDENCY_TYPES: readonly GanttDependencyType[] = ['finish-to-start', 'start-to-start', 'finish-to-finish', 'start-to-finish'];
 /** Maximum finite Date epoch ms (±100,000,000 days). */
 export const MAX_WALL_MS = 8_640_000_000_000_000;
 export const isValidWall = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_WALL_MS;
@@ -233,12 +232,14 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
       const own = draft.start !== undefined && !draft.milestone;
       let start = Infinity;
       let end = -Infinity;
+      let allChildrenDay = true;
       const total = { weight: 0, done: 0, count: 0, sum: 0 };
       for (const id of draft.children) {
         const child = drafts.get(id)!;
         if (child.start !== undefined) {
-          start = Math.min(start, child.start);
-          end = Math.max(end, child.end!);
+          if (child.start < start) start = child.start;
+          if (child.end! > end) end = child.end!;
+          if (!child.allDay) allChildrenDay = false;
         }
         const part = weights.get(id)!;
         total.weight += part.weight;
@@ -250,7 +251,7 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
         draft.start = start;
         draft.end = end;
         draft.milestone = false;
-        draft.allDay = draft.children.every(id => drafts.get(id)!.allDay || drafts.get(id)!.start === undefined);
+        draft.allDay = allChildrenDay;
       } else if (!own) {
         draft.start = draft.end = undefined;
       }
@@ -267,8 +268,8 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
   let min: number | undefined;
   let max: number | undefined;
   for (const draft of ordered) {
-    const { ownProgress: _ownProgress, ...rest } = draft;
-    nodes.set(draft.id, Object.freeze({ ...rest, rebindKey: `id:${draft.id}`, children: Object.freeze(draft.children) }));
+    delete draft.ownProgress;
+    nodes.set(draft.id, Object.freeze({ ...draft, rebindKey: `id:${draft.id}`, children: Object.freeze(draft.children) }));
     if (draft.start !== undefined) {
       min = min === undefined ? draft.start : Math.min(min, draft.start);
       max = max === undefined ? draft.end! : Math.max(max, draft.end!);
@@ -357,7 +358,11 @@ export function normalizeDependencies(values: readonly unknown[], model: GanttMo
     const to = readOwnString(value, 'to');
     if (!from || !to || from === to || !model.nodes.has(from) || !model.nodes.has(to)) continue;
     const type = readOwnString(value, 'type') as GanttDependencyType | undefined;
-    edges.push(Object.freeze({ source: value as unknown as GanttDependency, from, to, type: type && DEPENDENCY_TYPES.includes(type) ? type : 'finish-to-start' }));
+    const resolvedType: GanttDependencyType =
+      type === 'start-to-start' || type === 'finish-to-finish' || type === 'start-to-finish'
+        ? type
+        : 'finish-to-start';
+    edges.push(Object.freeze({ source: value as unknown as GanttDependency, from, to, type: resolvedType }));
   }
   return edges;
 }
@@ -429,11 +434,12 @@ export function resourceRows(model: GanttModel, resources: readonly unknown[], u
 export function indexDependencies(model: GanttModel, dependencies: readonly unknown[]) {
   const edges = normalizeDependencies(dependencies, model);
   const byTask = new Map<string, GanttEdge[]>();
-  for (const edge of edges) {
-    for (const id of [edge.from, edge.to]) {
-      const list = byTask.get(id);
-      if (list) list.push(edge); else byTask.set(id, [edge]);
-    }
+  for (let i = 0; i < edges.length; i += 1) {
+    const edge = edges[i]!;
+    const fromList = byTask.get(edge.from);
+    if (fromList) fromList.push(edge); else byTask.set(edge.from, [edge]);
+    const toList = byTask.get(edge.to);
+    if (toList) toList.push(edge); else byTask.set(edge.to, [edge]);
   }
   return { edges, byTask };
 }

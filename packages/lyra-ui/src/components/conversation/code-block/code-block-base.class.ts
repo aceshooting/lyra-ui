@@ -327,6 +327,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   private paintedLines = new Map<number, HTMLElement>();
   private previousHighlighted = new Set<number>();
   private previousActive = new Set<number>();
+  private previousHighlightedDesc?: string;
+  private previousActiveDesc?: string;
 
   protected get highlightLimited(): boolean {
     return (this.sourceCode).length > SHIKI_SOURCE_MAX_CODE_UNITS;
@@ -403,6 +405,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.announcements.adopted();
     this.interactions.disconnect();
     this.slottedObserver.clear();
+    this.plainTemplate = undefined;
+    this.plainKey = [];
   }
 
   private readonly toggleCollapsed = (): void => {
@@ -560,6 +564,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
         line: formatLine.format(line),
       }),
       lineNumberText: (line) => formatLine.format(line),
+      ownerDocument: this.ownerDocument,
     });
   }
 
@@ -582,7 +587,22 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     }
     const highlighted = this.lineHighlightSet();
     const active = this.activeHighlightLineSet();
-    const changed = new Set([...this.previousHighlighted, ...highlighted, ...this.previousActive, ...active]);
+    const highlightedDesc = highlighted.size > 0 ? this.localize('codeBlockHighlightedLine') : undefined;
+    const activeDesc = active.size > 0 ? this.localize('codeBlockActiveLine') : undefined;
+    const descriptionsChanged =
+      highlightedDesc !== this.previousHighlightedDesc || activeDesc !== this.previousActiveDesc;
+    const changed = new Set<number>();
+    if (sourceReplaced || descriptionsChanged) {
+      for (const n of this.previousHighlighted) changed.add(n);
+      for (const n of highlighted) changed.add(n);
+      for (const n of this.previousActive) changed.add(n);
+      for (const n of active) changed.add(n);
+    } else {
+      for (const n of this.previousHighlighted) if (!highlighted.has(n)) changed.add(n);
+      for (const n of highlighted) if (!this.previousHighlighted.has(n)) changed.add(n);
+      for (const n of this.previousActive) if (!active.has(n)) changed.add(n);
+      for (const n of active) if (!this.previousActive.has(n)) changed.add(n);
+    }
     if (code && changed.size > 0) {
       if (this.paintedLines.size === 0 && changed.size > 200) {
         for (const line of code.querySelectorAll<HTMLElement>('.line[data-line]')) {
@@ -596,12 +616,14 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
           if (line) this.paintedLines.set(number, line);
         }
         if (!line) continue;
-        line.toggleAttribute('data-highlighted', highlighted.has(number));
-        line.toggleAttribute('data-active', active.has(number));
-        line.part?.toggle('line-highlight', highlighted.has(number));
+        const isHighlighted = highlighted.has(number);
+        const isActive = active.has(number);
+        line.toggleAttribute('data-highlighted', isHighlighted);
+        line.toggleAttribute('data-active', isActive);
+        line.part?.toggle('line-highlight', isHighlighted);
         const gutter = line.querySelector('button.line-gutter');
-        if (highlighted.has(number)) {
-          const description = active.has(number) ? this.localize('codeBlockActiveLine') : this.localize('codeBlockHighlightedLine');
+        if (isHighlighted) {
+          const description = isActive ? (activeDesc ?? this.localize('codeBlockActiveLine')) : highlightedDesc!;
           line.setAttribute('role', 'mark');
           line.setAttribute('aria-roledescription', description);
           gutter?.setAttribute('aria-description', description);
@@ -614,6 +636,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     }
     this.previousHighlighted = highlighted;
     this.previousActive = active;
+    this.previousHighlightedDesc = highlightedDesc;
+    this.previousActiveDesc = activeDesc;
   }
 
   private cachedPlainCode(): TemplateResult {

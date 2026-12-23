@@ -13,7 +13,6 @@ import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../inter
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { DataGridCells } from './data-grid-cells.js';
 import type { DataGridColumns } from './data-grid-columns.js';
 import type { DataGridEditingAccess, DataGridEditingController } from './data-grid-editing.js';
@@ -40,7 +39,6 @@ const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
   activeTint,
   focusRingOffsetInsetOffset,
   formControlTouchFontFloor,
-  requestThenCommit,
   captureFocusContinuity,
   mayRestoreHostFocus,
   shadowFocusTarget,

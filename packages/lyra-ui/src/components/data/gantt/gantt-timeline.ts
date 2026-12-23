@@ -104,7 +104,7 @@ export function renderedSpan(
   return { from: Math.max(origin, origin + (first - chartUnits) * unit), to: Math.min(end, origin + (first + 2 * chartUnits) * unit) };
 }
 
-const FORMAT_CACHE_LIMIT = 512;
+const FORMAT_CACHE_LIMIT = 4096;
 const formattedDateCache = new WeakMap<Intl.DateTimeFormat, Map<number, string>>();
 const formattedRangeCache = new WeakMap<Intl.DateTimeFormat, Map<string, string>>();
 
@@ -119,12 +119,8 @@ function safeFormatDate(format: Intl.DateTimeFormat, wall: number): string {
   if (hit !== undefined) return hit;
   let value: string;
   try { value = format.format(new Date(wall)); } catch { value = ''; }
-  if (!cache) {
-    cache = new Map();
-    formattedDateCache.set(format, cache);
-  } else if (cache.size >= FORMAT_CACHE_LIMIT) {
-    cache.clear();
-  }
+  if (!cache) formattedDateCache.set(format, cache = new Map());
+  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.clear();
   cache.set(wall, value);
   return value;
 }
@@ -143,12 +139,8 @@ function safeFormatRange(format: Intl.DateTimeFormat, start: number, end: number
   } catch {
     value = safeFormatDate(format, from);
   }
-  if (!cache) {
-    cache = new Map();
-    formattedRangeCache.set(format, cache);
-  } else if (cache.size >= FORMAT_CACHE_LIMIT) {
-    cache.clear();
-  }
+  if (!cache) formattedRangeCache.set(format, cache = new Map());
+  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.clear();
   cache.set(key, value);
   return value;
 }
@@ -183,15 +175,15 @@ export function timescaleText(locale: string, { origin, end }: GanttTimeline): s
   return safeFormatRange(wallFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }), origin, Math.max(origin, end - 1));
 }
 
-function tickLabel(locale: string, start: number, end: number, unit: TimeScaleUnit, major: boolean): string {
-  switch (unit) {
-    case 'hour': return safeFormatDate(wallFormat(locale, { hour: 'numeric' }), start);
-    case 'day': return safeFormatDate(wallFormat(locale, major ? { weekday: 'short', month: 'short', day: 'numeric' } : { day: 'numeric' }), start);
-    case 'week': return safeFormatDate(wallFormat(locale, { month: 'short', day: 'numeric' }), start);
-    case 'month': return safeFormatDate(wallFormat(locale, major ? { month: 'long', year: 'numeric' } : { month: 'short' }), start);
-    case 'quarter': return safeFormatRange(wallFormat(locale, { month: 'short' }), start, Math.max(start, end - DAY_MS));
-    default: return safeFormatDate(wallFormat(locale, { year: 'numeric' }), start);
-  }
+function tickFormatter(locale: string, unit: TimeScaleUnit, major: boolean): Intl.DateTimeFormat {
+  const options: Intl.DateTimeFormatOptions =
+    unit === 'hour' ? { hour: 'numeric' } :
+    unit === 'day' ? (major ? { weekday: 'short', month: 'short', day: 'numeric' } : { day: 'numeric' }) :
+    unit === 'week' ? { month: 'short', day: 'numeric' } :
+    unit === 'month' ? (major ? { month: 'long', year: 'numeric' } : { month: 'short' }) :
+    unit === 'quarter' ? { month: 'short' } :
+    { year: 'numeric' };
+  return wallFormat(locale, options);
 }
 
 export function renderTicks(
@@ -201,15 +193,20 @@ export function renderTicks(
   major: boolean,
   locale: string,
 ): TemplateResult[] {
+  const format = tickFormatter(locale, unit, major);
+  const isQuarter = unit === 'quarter';
   const result: TemplateResult[] = [];
   for (const tick of wallTicks(span.from, span.to, unit, firstDay, 400)) {
     const tickStart = Math.max(tick.start, origin);
     const tickEnd = Math.min(tick.end, end);
     if (tickEnd <= tickStart) continue;
+    const label = isQuarter
+      ? safeFormatRange(format, tick.start, Math.max(tick.start, tick.end - DAY_MS))
+      : safeFormatDate(format, tick.start);
     result.push(html`<span part="tick" style=${styleMap({
       '--_lr-gantt-at': String(unitOffset(tickStart, origin, scale)),
       '--_lr-gantt-length': String(unitOffset(tickEnd, tickStart, scale)),
-    })}>${tickLabel(locale, tick.start, tick.end, unit, major)}</span>`);
+    })}>${label}</span>`);
   }
   return result;
 }
@@ -217,11 +214,13 @@ export function renderTicks(
 export function renderShading(
   { origin, end, scale }: GanttTimeline, span: WallSpan, locale: string, withoutNonWorkingDays: boolean,
 ): TemplateResult[] {
-  if (withoutNonWorkingDays || !['hour', 'day', 'week'].includes(scale)) return [];
+  if (withoutNonWorkingDays || (scale !== 'hour' && scale !== 'day' && scale !== 'week')) return [];
   const weekend = localeWeekend(locale);
+  let weekendMask = 0;
+  for (const day of weekend) weekendMask |= 1 << day;
   const result: TemplateResult[] = [];
   for (let day = Math.floor(span.from / DAY_MS); day * DAY_MS < span.to && result.length < 400; day += 1) {
-    if (!weekend.includes(dayOfWeek(day))) continue;
+    if ((weekendMask & (1 << dayOfWeek(day))) === 0) continue;
     const start = Math.max(day * DAY_MS, origin);
     const finish = Math.min((day + 1) * DAY_MS, end);
     if (finish <= start) continue;

@@ -7,6 +7,7 @@ import { formatUngroupedNumber, parseLocaleNumber } from '../../../internal/numb
 import { statePart } from '../../../internal/state-part.js';
 import { nextId } from '../../../internal/a11y.js';
 import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPointerCapture } from '../../../internal/pointer-capture.js';
+import { requestThenCommit } from '../../../internal/request-commit.js';
 import {
   isDateValue,
   parseHtmlTable,
@@ -470,7 +471,7 @@ export class DataGridEditingController<Row> {
     const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
       Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
     let committed: readonly DataGridCommittedCellChange<Row>[] = [];
-    this.kit.requestThenCommit({
+    requestThenCommit({
       requestDetail: Object.freeze({ source, changes: requested }),
       emitRequest: (detail, init: { cancelable: true }) => this.access.emitEditRequest(detail, init),
       commit: () => {

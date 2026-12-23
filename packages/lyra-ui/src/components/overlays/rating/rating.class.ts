@@ -70,6 +70,19 @@ const MIN_PRECISION = 0.01;
 /** PageUp/PageDown move by this many precision units. */
 const PAGE_STEPS = 10;
 
+const FILL_EMPTY_STYLE = Object.freeze({ 'inline-size': '0%' });
+const FILL_FULL_STYLE = Object.freeze({ 'inline-size': '100%' });
+const NON_HOST_SEMANTIC_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
+  'hoverValue',
+  'hovering',
+  'withLabel',
+  'clearable',
+  'precision',
+  'defaultValue',
+  'getSymbol',
+  'name',
+]);
+
 /** Visual density of the rendered symbols, on the library's one size ladder. */
 export type LyraRatingSize = LyraSize;
 
@@ -973,11 +986,11 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     // `formDisabledCallback`, and `readonly` is a plain reactive property — so a rating that
     // becomes non-settable mid-hover drops its preview here.
     if (changed.has('readonly') && !this.interactive) this.resetHover();
-    const hoverOnly =
+    const skipHostSemantics =
       this.hasUpdated &&
       changed.size > 0 &&
-      [...changed.keys()].every((key) => key === 'hoverValue' || key === 'hovering');
-    if (!hoverOnly) this.syncHostSemantics();
+      [...changed.keys()].every((key) => NON_HOST_SEMANTIC_PROPERTIES.has(key));
+    if (!skipHostSemantics) this.syncHostSemantics();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -1031,6 +1044,12 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
       ${Array.from({ length: count }, (_, index) => {
         const star = index + 1;
         const fraction = Math.max(0, Math.min(1, displayValue - index));
+        const fillStyle =
+          fraction <= 0
+            ? FILL_EMPTY_STYLE
+            : fraction >= 1
+              ? FILL_FULL_STYLE
+              : { 'inline-size': `${fraction * 100}%`, '--_fill-fraction': String(fraction) };
         return html`<span
           part="star"
           data-value=${star}
@@ -1038,7 +1057,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
           aria-hidden="true"
         >
           ${this.renderSymbol(star, false)}
-          <span part="star-fill" style=${styleMap({ 'inline-size': `${fraction * 100}%` })}
+          <span part="star-fill" style=${styleMap(fillStyle)}
             >${this.renderSymbol(star, true)}</span
           >
         </span>`;

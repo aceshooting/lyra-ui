@@ -105,7 +105,9 @@ export class LyraDivider extends LyraElement {
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    if (dividerLabelModule) return super.getUpdateComplete();
+    if (dividerLabelModule || (!this.isUpdatePending && !this.labelRuntimeLoad)) {
+      return super.getUpdateComplete();
+    }
     return super.getUpdateComplete().then(async (result) => {
       if (this.labelRuntimeLoad) {
         await this.labelRuntimeLoad;
@@ -139,7 +141,7 @@ export class LyraDivider extends LyraElement {
     if (isServer) return undefined;
     if (this.labelRuntime) return this.labelRuntime.slottedLabel();
     let text = '';
-    for (const node of Array.from(this.childNodes)) {
+    for (let node = this.firstChild; node; node = node.nextSibling) {
       if (node.nodeType === 3) text += node.textContent ?? '';
       else if (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '') return undefined;
     }

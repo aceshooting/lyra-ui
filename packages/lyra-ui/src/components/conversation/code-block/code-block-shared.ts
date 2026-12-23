@@ -753,10 +753,86 @@ interface CodeBlockPlainCodeOptions {
   activeLines: Set<number>;
   lineLabel: (line: number) => string;
   lineNumberText: (line: number) => string;
+  /** Document used to build chunked DOM directly without per-line Lit parts; pass `null` for template fallback. */
+  ownerDocument?: Document | null;
 }
 
 const CODE_BLOCK_CHUNK_THRESHOLD = 400;
 const CODE_BLOCK_CHUNK_SIZE = 100;
+
+/** Builds a chunked `<code part="code">` DOM tree directly so multi-thousand-line blocks skip
+ *  per-line Lit parts and comment markers while keeping exact textContent, parts, and gutters. */
+function buildChunkedPlainCodeElement(
+  lines: readonly string[],
+  options: CodeBlockPlainCodeOptions,
+  doc: Document,
+): HTMLElement {
+  const interactive = options.activatableLines && options.lineNumbers;
+  const codeEl = doc.createElement('code');
+  codeEl.setAttribute('part', 'code');
+  if (options.lineNumbers) codeEl.className = 'line-numbered-code';
+
+  const linePrototype = doc.createElement('span');
+  linePrototype.className = 'line';
+  if (interactive) {
+    const gutter = doc.createElement('button');
+    gutter.type = 'button';
+    gutter.className = 'line-gutter';
+    gutter.setAttribute('part', 'line-button');
+    linePrototype.appendChild(gutter);
+  } else if (options.lineNumbers) {
+    const gutter = doc.createElement('span');
+    gutter.className = 'line-number';
+    gutter.setAttribute('aria-hidden', 'true');
+    linePrototype.appendChild(gutter);
+  }
+  const sourcePrototype = doc.createElement('span');
+  sourcePrototype.className = 'line-source';
+  linePrototype.appendChild(sourcePrototype);
+
+  const hasHighlighted = options.highlightedLines.size > 0;
+  const hasActive = options.activeLines.size > 0;
+  for (let start = 0; start < lines.length; start += CODE_BLOCK_CHUNK_SIZE) {
+    if (start > 0) codeEl.appendChild(doc.createTextNode('\n'));
+    const end = Math.min(lines.length, start + CODE_BLOCK_CHUNK_SIZE);
+    const count = end - start;
+    const chunkEl = doc.createElement('span');
+    chunkEl.className = 'line-chunk';
+    if (count < CODE_BLOCK_CHUNK_SIZE) {
+      chunkEl.style.setProperty('contain-intrinsic-block-size', `auto ${count * 1.5}em`);
+    }
+    for (let index = start; index < end; index += 1) {
+      if (index > start) chunkEl.appendChild(doc.createTextNode('\n'));
+      const lineNumber = index + 1;
+      const lineEl = linePrototype.cloneNode(true) as HTMLSpanElement;
+      const lineNumberStr = String(lineNumber);
+      lineEl.setAttribute('data-line', lineNumberStr);
+      if (hasHighlighted && options.highlightedLines.has(lineNumber)) {
+        lineEl.setAttribute('part', 'line-highlight');
+        lineEl.setAttribute('data-highlighted', '');
+      }
+      if (hasActive && options.activeLines.has(lineNumber)) {
+        lineEl.setAttribute('data-active', '');
+      }
+      if (interactive) {
+        const gutter = lineEl.firstChild as HTMLButtonElement;
+        gutter.setAttribute('data-line', lineNumberStr);
+        gutter.setAttribute('aria-label', options.lineLabel(lineNumber));
+        gutter.setAttribute('tabindex', options.focusedLine === lineNumber ? '0' : '-1');
+        gutter.textContent = options.lineNumberText(lineNumber);
+        (lineEl.lastChild as HTMLSpanElement).textContent = lines[index]!;
+      } else if (options.lineNumbers) {
+        (lineEl.firstChild as HTMLSpanElement).textContent = options.lineNumberText(lineNumber);
+        (lineEl.lastChild as HTMLSpanElement).textContent = lines[index]!;
+      } else {
+        (lineEl.firstChild as HTMLSpanElement).textContent = lines[index]!;
+      }
+      chunkEl.appendChild(lineEl);
+    }
+    codeEl.appendChild(chunkEl);
+  }
+  return codeEl;
+}
 
 /**
  * The plain-text (non-shiki) fallback `<code>` rendering shared by `<lr-code-block>` and
@@ -811,6 +887,10 @@ export function renderCodeBlockPlainCode(
     >`;
   };
   if (lines.length > CODE_BLOCK_CHUNK_THRESHOLD) {
+    const doc = options.ownerDocument === undefined
+      ? (typeof document !== 'undefined' ? document : null)
+      : options.ownerDocument;
+    if (doc) return html`${buildChunkedPlainCodeElement(lines, options, doc)}`;
     const chunks: TemplateResult[] = [];
     for (let start = 0; start < lines.length; start += CODE_BLOCK_CHUNK_SIZE) {
       const end = Math.min(lines.length, start + CODE_BLOCK_CHUNK_SIZE);

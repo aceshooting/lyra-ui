@@ -11,7 +11,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
   const pending = new Set<Element>();
   const affected = new Set<number>();
   let frame: number | null = null, timer: ReturnType<Window['setTimeout']> | null = null, active = true;
-  let indexes: ReadonlyMap<string, number> | null = null, refreshIndexes = true;
+  let indexes: ReadonlyMap<string, number> | null = null, refreshIndexes = true, pendingRefresh = false;
   const addIndex = (value: string | null) => {
     if (value === null || value === '') return;
     const index = Number(value);
@@ -25,8 +25,16 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
   const flush = () => {
     frame = null;
     timer = null;
-    if (!active || (!pending.size && !affected.size)) return;
+    if (!active || (!pending.size && !affected.size && !pendingRefresh)) return;
+    const previous = indexes;
     if (refreshIndexes) { indexes = readIndexes(); refreshIndexes = false; }
+    if (pendingRefresh) {
+      pendingRefresh = false;
+      // Unchanged page nodes only shift indexes when paragraph identities or positions changed.
+      if (indexes !== previous) {
+        for (const page of mount.querySelectorAll(paintedSelector)) pending.add(page);
+      }
+    }
     for (const page of pending) {
       if (!mount.contains(page) || !page.matches(paintedSelector)) continue;
       for (const fragment of page.querySelectorAll(paragraphSelector)) {
@@ -45,7 +53,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
     if (active && pageIndexes.length) notify(Object.freeze({ revision, pageIndexes: Object.freeze(pageIndexes) }));
   };
   const schedule = () => {
-    if ((!pending.size && !affected.size) || frame !== null || timer !== null) return;
+    if ((!pending.size && !affected.size && !pendingRefresh) || frame !== null || timer !== null) return;
     if (mount.ownerDocument.visibilityState === 'hidden') timer = view.setTimeout(flush, 0);
     else frame = view.requestAnimationFrame(flush);
   };
@@ -73,8 +81,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
   const refresh = (next: DocxRevision) => {
     revision = next;
     refreshIndexes = true;
-    // Unchanged page nodes can keep their paragraph identities while an earlier edit shifts their indexes.
-    for (const page of mount.querySelectorAll(paintedSelector)) pending.add(page);
+    pendingRefresh = true;
     schedule();
   };
   for (const page of mount.querySelectorAll(paintedSelector)) add(page);
@@ -83,6 +90,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
     refresh,
     disconnect() {
       active = false;
+      pendingRefresh = false;
       observer.disconnect();
       if (frame !== null) view.cancelAnimationFrame(frame);
       if (timer !== null) view.clearTimeout(timer);

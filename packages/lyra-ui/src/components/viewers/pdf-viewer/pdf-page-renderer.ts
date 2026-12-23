@@ -1,6 +1,7 @@
 import { tag } from '../../../internal/prefix.js';
 import { resolveBoundedCanvasAllocation, type BoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { finiteRange } from '../../../internal/numbers.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isPdfRenderCancellation } from '../../../internal/resource-loader.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
 import { boundedPdfTextLayerSource } from './pdf-text-layer-source.js';
@@ -17,6 +18,8 @@ const MAX_PDF_CANVAS_PIXELS = 16_777_216;
 const MAX_PDF_CANVAS_DIMENSION = 16_384;
 const DEFAULT_THUMBNAIL_WIDTH = 96;
 const MAX_THUMBNAIL_WIDTH = 2048;
+/** Maximum page canvases allowed to retain a live GPU/RAM bitmap backing store at once. */
+export const MAX_RENDERED_PDF_CANVASES = 12;
 
 /** Clamps a candidate zoom multiplier to `[MIN_ZOOM, MAX_ZOOM]`, defaulting non-finite/`NaN` input
  *  to `1` (100%) rather than letting it reach the PDF.js viewport scale unsanitized. */
@@ -89,18 +92,18 @@ interface PageRenderHooks {
   onRenderError(error: unknown): void;
   pageFailedText(pageNumber: number): string;
   announcePageFailure(pageNumber: number): void;
+  isScrollDrivenPage(): boolean;
 }
 
 /** Owns pending paints, backing stores and the fit observer for the virtualized page list. */
 export class PdfPageRenderer {
-  constructor(
-    private readonly host: HTMLElement & { page: number; zoom: number; fit: string },
-    private readonly pages: PdfPages,
-    private readonly layers: PageLayers,
-    private readonly hooks: PageRenderHooks,
-  ) {}
-
   readonly #renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
+  readonly #renderedCanvasPages = new Map<number, HTMLCanvasElement>();
+  readonly #evictedPages = new Set<number>();
+  readonly #fitFrame: OwnedFrame;
+  readonly #visibilityFrame: OwnedFrame;
+  #visibleStart = 1;
+  #visibleEnd = 1;
   #fitObserver?: ResizeObserver;
   #fitViewport?: HTMLElement;
   fittedZoom?: number;
@@ -118,30 +121,170 @@ export class PdfPageRenderer {
   #thumbnailGeneration = 0;
   readonly #mountWaits = new Set<() => void>();
 
+  constructor(
+    private readonly host: HTMLElement & { page: number; zoom: number; fit: string },
+    private readonly pages: PdfPages,
+    private readonly layers: PageLayers,
+    private readonly hooks: PageRenderHooks,
+  ) {
+    this.#fitFrame = new OwnedFrame(host);
+    this.#visibilityFrame = new OwnedFrame(host);
+  }
+
   disconnectFit(): void {
+    this.#fitFrame.cancel();
     this.#fitObserver?.disconnect();
     // A reconnect, possibly into another realm, builds a fresh observer from its own window.
     this.#fitObserver = undefined;
     this.#fitViewport = undefined;
   }
 
+  scheduleUpdateFit(): void {
+    this.#fitFrame.schedule(this.updateFit);
+  }
+
+  setVisibleRange(startPage: number, endPage: number): void {
+    const start = Math.max(1, startPage);
+    const end = Math.max(start, endPage);
+    if (start === this.#visibleStart && end === this.#visibleEnd) return;
+    this.#visibleStart = start;
+    this.#visibleEnd = end;
+    this.scheduleVisibilitySync();
+  }
+
+  scheduleVisibilitySync(): void {
+    this.#visibilityFrame.schedule(() => this.syncRenderedCanvasPool());
+  }
+
+  #poolFocus(): number {
+    return this.hooks.isScrollDrivenPage()
+      ? (this.#visibleStart + this.#visibleEnd) / 2
+      : this.host.page;
+  }
+
+  #evictCanvasPage(pageNumber: number, canvas: HTMLCanvasElement): void {
+    this.versions.delete(pageNumber);
+    this.#tasks.get(pageNumber)?.cancel();
+    this.#tasks.delete(pageNumber);
+    this.#textLayers.get(pageNumber)?.cancel();
+    this.#textLayers.delete(pageNumber);
+    this.pages.ready.delete(pageNumber);
+    this.#renderedPages.delete(canvas);
+    releaseCanvasBackingStore(canvas);
+    this.#renderedCanvasPages.delete(pageNumber);
+    if (this.pages.canvases.get(pageNumber) === canvas) this.#evictedPages.add(pageNumber);
+  }
+
+  #farthestRenderedPage(excludePage: number): [number, HTMLCanvasElement] | undefined {
+    const focus = this.#poolFocus();
+    let victimPage = -1;
+    let victimCanvas: HTMLCanvasElement | undefined;
+    let victimDistance = -1;
+    for (const [pageNumber, canvas] of this.#renderedCanvasPages) {
+      if (pageNumber === excludePage) continue;
+      const distance = Math.abs(pageNumber - focus);
+      if (distance > victimDistance) {
+        victimDistance = distance;
+        victimPage = pageNumber;
+        victimCanvas = canvas;
+      }
+    }
+    return victimCanvas ? [victimPage, victimCanvas] : undefined;
+  }
+
+  #admitCanvasToPool(pageNumber: number, canvas: HTMLCanvasElement): boolean {
+    if (this.#renderedCanvasPages.has(pageNumber)) {
+      this.#renderedCanvasPages.set(pageNumber, canvas);
+      this.#evictedPages.delete(pageNumber);
+      return true;
+    }
+    if (this.#renderedCanvasPages.size >= MAX_RENDERED_PDF_CANVASES) {
+      const victim = this.#farthestRenderedPage(pageNumber);
+      if (victim) {
+        const focus = this.#poolFocus();
+        if (Math.abs(pageNumber - focus) > Math.abs(victim[0] - focus)) {
+          this.#evictCanvasPage(pageNumber, canvas);
+          return false;
+        }
+        this.#evictCanvasPage(victim[0], victim[1]);
+      }
+    }
+    this.#evictedPages.delete(pageNumber);
+    this.#renderedCanvasPages.set(pageNumber, canvas);
+    return true;
+  }
+
+  /** Keeps active GPU/canvas bitmaps bounded around the visible viewport and re-renders mounted
+   *  pages that re-enter the active window after earlier eviction. */
+  syncRenderedCanvasPool(): void {
+    if (!this.host.isConnected || this.pages.loadState.kind !== 'ready' || this.#evictedPages.size === 0) return;
+    const focus = this.#poolFocus();
+    const ordered = [...this.pages.canvases.keys()].sort(
+      (left, right) => Math.abs(left - focus) - Math.abs(right - focus),
+    );
+    const activeLimit = Math.min(ordered.length, MAX_RENDERED_PDF_CANVASES);
+    for (let index = 0; index < activeLimit; index++) {
+      const pageNumber = ordered[index]!;
+      if (!this.#evictedPages.has(pageNumber)) continue;
+      const canvas = this.pages.canvases.get(pageNumber);
+      if (canvas) void this.renderPage(pageNumber, canvas);
+    }
+  }
+
+  /** Re-renders mounted pages closest to the active viewport first, evicting distant offscreen
+   *  canvases beyond the pool ceiling so zoom/form changes stay memory- and CPU-bounded. */
+  renderMountedPages(): void {
+    const focus = this.#poolFocus();
+    const ordered = [...this.pages.canvases.entries()].sort(
+      ([left], [right]) => Math.abs(left - focus) - Math.abs(right - focus),
+    );
+    for (let index = MAX_RENDERED_PDF_CANVASES; index < ordered.length; index++) {
+      const [pageNumber, canvas] = ordered[index]!;
+      this.#evictCanvasPage(pageNumber, canvas);
+    }
+    const renderLimit = Math.min(ordered.length, MAX_RENDERED_PDF_CANVASES);
+    for (let index = 0; index < renderLimit; index++) {
+      const [pageNumber, canvas] = ordered[index]!;
+      void this.renderPage(pageNumber, canvas);
+    }
+  }
+
   retireDocumentWork(): void {
+    this.#fitFrame.cancel();
+    this.#visibilityFrame.cancel();
+    this.#visibleStart = 1;
+    this.#visibleEnd = 1;
     this.cancelPendingPageMountWaits();
     for (const task of this.#tasks.values()) task.cancel();
     for (const layer of this.#textLayers.values()) layer.cancel();
     for (const task of this.thumbnailTasks.values()) task.cancel();
+    for (const canvas of this.#renderedCanvasPages.values()) this.#renderedPages.delete(canvas);
     this.#tasks.clear();
     this.versions.clear();
     this.#textLayers.clear();
+    this.#renderedCanvasPages.clear();
+    this.#evictedPages.clear();
     this.pages.ready.clear();
     this.thumbnailTasks.clear();
     this.thumbnailVersions.clear();
   }
 
   releasePages(): void {
-    for (const canvas of this.pages.canvases.values()) releaseCanvasBackingStore(canvas);
+    this.#fitFrame.cancel();
+    this.#visibilityFrame.cancel();
+    this.#visibleStart = 1;
+    this.#visibleEnd = 1;
+    for (const canvas of this.pages.canvases.values()) {
+      this.#renderedPages.delete(canvas);
+      releaseCanvasBackingStore(canvas);
+    }
     this.pages.canvases.clear();
+    this.#renderedCanvasPages.clear();
+    this.#evictedPages.clear();
+    this.#pageCanvasRefs.clear();
+    this.#textRefs.clear();
     this.fallbacks.clear();
+    this.failures.clear();
     this.pages.layers.clear();
     this.pages.ready.clear();
     this.thumbnailTasks.clear();
@@ -202,7 +345,7 @@ export class PdfPageRenderer {
       this.#fitViewport = viewport;
       if (viewport) {
         const ResizeObserverCtor = this.host.ownerDocument.defaultView?.ResizeObserver;
-        this.#fitObserver ??= ResizeObserverCtor ? new ResizeObserverCtor(this.updateFit) : undefined;
+        this.#fitObserver ??= ResizeObserverCtor ? new ResizeObserverCtor(() => this.scheduleUpdateFit()) : undefined;
         this.#fitObserver?.observe(viewport);
       }
     }
@@ -282,6 +425,7 @@ export class PdfPageRenderer {
 
   async renderPage(pageNumber: number, canvas: HTMLCanvasElement): Promise<void> {
     if (this.pages.loadState.kind !== 'ready') return;
+    if (!this.#admitCanvasToPool(pageNumber, canvas)) return;
     const version = ++this.#generation;
     this.versions.set(pageNumber, version);
     const doc = this.pages.loadState.doc;
@@ -427,7 +571,12 @@ export class PdfPageRenderer {
           this.fallbacks.delete(pageNumber);
           this.#tasks.get(pageNumber)?.cancel();
           this.#tasks.delete(pageNumber);
-          if (canvas) releaseCanvasBackingStore(canvas);
+          this.#renderedCanvasPages.delete(pageNumber);
+          this.#evictedPages.delete(pageNumber);
+          if (canvas) {
+            this.#renderedPages.delete(canvas);
+            releaseCanvasBackingStore(canvas);
+          }
           this.layers.releaseHighlights(pageNumber);
           this.hooks.releaseAnnotations(pageNumber);
           this.#pageCanvasRefs.delete(pageNumber);

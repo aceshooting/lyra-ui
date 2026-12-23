@@ -118,7 +118,13 @@ export class ScrollOverflowController implements ReactiveController {
     this.sync();
   }
 
-  private sync(): void {
+  /** Attaches or rebinds the `ResizeObserver` and passive scroll listener without forcing a
+   *  synchronous layout read (`scrollWidth`/`clientWidth`). */
+  syncObserver(): void {
+    this.sync(false);
+  }
+
+  private sync(measure = true): void {
     const resolved = this.resolve();
     const element = resolved?.isConnected ? resolved : undefined;
     const ownerWindow = element?.ownerDocument.defaultView ?? undefined;
@@ -155,7 +161,7 @@ export class ScrollOverflowController implements ReactiveController {
         for (const [extra, box] of this.#extras) observer.observe(extra, { box });
       }
     }
-    if (!element) return;
+    if (!element || !measure) return;
     this.measureEdges(true);
   }
 

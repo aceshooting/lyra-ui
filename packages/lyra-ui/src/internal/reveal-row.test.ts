@@ -1,5 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { revealInOwnScroller } from './reveal-row.js';
+import {
+  detectBoundedViewport,
+  hasExternalHostBlockSize,
+  revealInKnownScrollers,
+  revealInOwnScroller,
+} from './reveal-row.js';
 
 async function nested(style = '') {
   const outer = await fixture<HTMLElement>(html`
@@ -140,5 +145,146 @@ describe('revealInOwnScroller', () => {
     } finally {
       target.scrollIntoView = orig;
     }
+  });
+
+  it('uses distinct { horizontal, vertical } knownScrollers without calling getComputedStyle', async () => {
+    const outer = await fixture<HTMLElement>(html`
+      <div data-v style="inline-size: 200px; block-size: 100px; overflow-y: auto">
+        <div style="block-size: 260px"></div>
+        <div data-h style="inline-size: 160px; overflow-x: auto; overflow-y: hidden">
+          <div style="display: flex; inline-size: 500px">
+            <div style="flex: 0 0 300px; block-size: 20px"></div>
+            <div data-target style="flex: 0 0 40px; block-size: 20px">Item</div>
+          </div>
+        </div>
+        <div style="block-size: 260px"></div>
+      </div>
+    `);
+    const h = outer.querySelector<HTMLElement>('[data-h]')!;
+    const target = outer.querySelector<HTMLElement>('[data-target]')!;
+    const origGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    window.getComputedStyle = function (...args: Parameters<typeof getComputedStyle>) {
+      styleReads += 1;
+      return Reflect.apply(origGetComputedStyle, this, args);
+    };
+    try {
+      revealInOwnScroller(target, 'nearest', 'auto', { horizontal: h, vertical: outer });
+      expect(styleReads).to.equal(0);
+      expect(h.scrollLeft).to.be.greaterThan(0);
+      expect(outer.scrollTop).to.be.greaterThan(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
+
+  it('falls back to ownedScrollers when neither { horizontal, vertical } scroller contains target', async () => {
+    const { inner, target } = await nested();
+    const unrelated = document.createElement('div');
+    revealInOwnScroller(target, 'nearest', 'auto', { horizontal: unrelated, vertical: unrelated });
+    expect(inner.scrollTop).to.equal(220);
+  });
+
+  it('writes scrollLeft/scrollTop directly via revealInKnownScrollers without getComputedStyle', async () => {
+    const outer = await fixture<HTMLElement>(html`
+      <div data-v style="inline-size: 200px; block-size: 100px; overflow-y: auto">
+        <div style="block-size: 260px"></div>
+        <div data-h style="inline-size: 160px; overflow-x: auto; overflow-y: hidden">
+          <div style="display: flex; inline-size: 500px">
+            <div style="flex: 0 0 300px; block-size: 20px"></div>
+            <div data-target style="flex: 0 0 40px; block-size: 20px">Item</div>
+          </div>
+        </div>
+        <div style="block-size: 260px"></div>
+      </div>
+    `);
+    const h = outer.querySelector<HTMLElement>('[data-h]')!;
+    const target = outer.querySelector<HTMLElement>('[data-target]')!;
+    const origGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    window.getComputedStyle = function (...args: Parameters<typeof getComputedStyle>) {
+      styleReads += 1;
+      return Reflect.apply(origGetComputedStyle, this, args);
+    };
+    try {
+      revealInKnownScrollers(target, null);
+      revealInKnownScrollers(target, document.createElement('div'));
+      revealInKnownScrollers(target, { horizontal: h, vertical: outer });
+      expect(styleReads).to.equal(0);
+      expect(h.scrollLeft).to.be.greaterThan(0);
+      expect(outer.scrollTop).to.be.greaterThan(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
+});
+
+describe('detectBoundedViewport and hasExternalHostBlockSize', () => {
+  it('detects max-height prop, CSS custom property, base max-block-size, host height/max-height, host overflow, and scrolling ancestor', async () => {
+    const detached = document.createElement('div');
+    expect(hasExternalHostBlockSize(detached)).to.equal(false);
+    expect(detectBoundedViewport(detached, null, false, '--lr-test-max-height').bounded).to.equal(false);
+
+    const uncapped = await fixture<HTMLElement>(html`<div></div>`);
+    expect(hasExternalHostBlockSize(uncapped)).to.equal(false);
+    expect(detectBoundedViewport(uncapped, null, false, '--lr-test-max-height').bounded).to.equal(false);
+    expect(detectBoundedViewport(uncapped, null, true, '--lr-test-max-height')).to.deep.equal({
+      bounded: true,
+      hostHeightBounded: false,
+      hostMaxBounded: false,
+      scroller: undefined,
+    });
+
+    const cssVarWrap = await fixture<HTMLElement>(html`<div style="--lr-test-max-height: 240px"><div data-host></div></div>`);
+    const cssVarHost = cssVarWrap.querySelector<HTMLElement>('[data-host]')!;
+    expect(detectBoundedViewport(cssVarHost, null, false, '--lr-test-max-height').bounded).to.equal(true);
+
+    const baseCapHost = await fixture<HTMLElement>(html`<div><div data-base style="max-block-size: 180px"></div></div>`);
+    const baseEl = baseCapHost.querySelector<HTMLElement>('[data-base]')!;
+    const baseResult = detectBoundedViewport(baseCapHost, baseEl, false, '--lr-test-max-height');
+    expect(baseResult.bounded).to.equal(true);
+    expect(baseResult.scroller === baseEl).to.equal(true);
+
+    const inlineHeight = await fixture<HTMLElement>(html`<div style="height: 240px"></div>`);
+    expect(hasExternalHostBlockSize(inlineHeight)).to.equal(false);
+    expect(detectBoundedViewport(inlineHeight, null, false, '--lr-test-max-height')).to.deep.equal({
+      bounded: true,
+      hostHeightBounded: true,
+      hostMaxBounded: false,
+      scroller: undefined,
+    });
+
+    const maxHeightOnly = await fixture<HTMLElement>(html`<div style="max-height: 240px"></div>`);
+    expect(detectBoundedViewport(maxHeightOnly, null, false, '--lr-test-max-height')).to.deep.equal({
+      bounded: true,
+      hostHeightBounded: false,
+      hostMaxBounded: true,
+      scroller: undefined,
+    });
+
+    const scrollableHost = await fixture<HTMLElement>(html`<div style="height: 240px; overflow-y: auto"></div>`);
+    const scrollableResult = detectBoundedViewport(scrollableHost, null, false, '--lr-test-max-height');
+    expect(scrollableResult.bounded).to.equal(true);
+    expect(scrollableResult.hostHeightBounded).to.equal(false);
+    expect(scrollableResult.hostMaxBounded).to.equal(false);
+    expect(scrollableResult.scroller === scrollableHost).to.equal(true);
+
+    const externalCssWrap = await fixture<HTMLElement>(html`
+      <div>
+        <style>.ext-fixed-h { display: block; height: 220px; }</style>
+        <div class="ext-fixed-h"></div>
+      </div>
+    `);
+    const extHost = externalCssWrap.querySelector<HTMLElement>('.ext-fixed-h')!;
+    expect(hasExternalHostBlockSize(extHost)).to.equal(true);
+    expect(detectBoundedViewport(extHost, null, false, '--lr-test-max-height', true).hostHeightBounded).to.equal(true);
+
+    const ancestorWrap = await fixture<HTMLElement>(html`
+      <div style="height: 200px; overflow-y: auto"><div data-child></div></div>
+    `);
+    const child = ancestorWrap.querySelector<HTMLElement>('[data-child]')!;
+    const ancestorResult = detectBoundedViewport(child, null, false, '--lr-test-max-height');
+    expect(ancestorResult.bounded).to.equal(true);
+    expect(ancestorResult.scroller === ancestorWrap).to.equal(true);
   });
 });

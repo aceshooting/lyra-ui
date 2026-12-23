@@ -28,6 +28,7 @@ type SlotPresenceHost = ReactiveControllerHost &
  */
 export class SlotPresenceController implements ReactiveController {
   readonly #presence = new Map<string, SlotContentKind>();
+  readonly #namedOnly: boolean;
   #listeningRoot?: EventTarget;
   #reconcileQueued = false;
   #connected = false;
@@ -41,8 +42,9 @@ export class SlotPresenceController implements ReactiveController {
 
   constructor(
     private readonly host: SlotPresenceHost,
-    options: { observeLightDom?: boolean } = {},
+    options: { observeLightDom?: boolean; namedOnly?: boolean } = {},
   ) {
+    this.#namedOnly = Boolean(options.namedOnly);
     host.addController(this);
     if (options.observeLightDom) {
       new HostChildrenObserver(host as ReactiveControllerHost & HTMLElement, {
@@ -140,7 +142,18 @@ export class SlotPresenceController implements ReactiveController {
     this.#stopListening();
   }
 
-  readonly #onSlotChange = (): void => {
+  readonly #onSlotChange = (event: Event): void => {
+    // Hosts that only query named slots ignore default-slot churn: moving a node out of a named
+    // slot also fires `slotchange` on that named slot itself.
+    if (
+      this.#namedOnly &&
+      !this.#sawForwardingSlot &&
+      event.target &&
+      isSlotElement(event.target as Node) &&
+      (event.target as HTMLSlotElement).name === ''
+    ) {
+      return;
+    }
     // Slot assignment can move one node between two names, so reseed every light-DOM group instead
     // of trusting only event.target.name.
     this.#dirty = true;
@@ -157,6 +170,7 @@ export class SlotPresenceController implements ReactiveController {
     queueMicrotask(() => {
       this.#reconcileQueued = false;
       if (!this.#connected) return;
+      if (this.#reconciled && this.#isSteady()) return;
       const seed = (): void => this.#seedRenderedSlots(true);
       if (this.host[SEED_FIRST_RENDER_STATE]) this.host[SEED_FIRST_RENDER_STATE](seed);
       else seed();
@@ -191,7 +205,7 @@ export class SlotPresenceController implements ReactiveController {
     if (this.#childless()) {
       for (const name of [...this.#presence.keys()]) this.#setPresence(name, 0, requestUpdate);
       this.#seeded = true;
-      if (expandForwardingSlots) this.#reconciled = true;
+      if (expandForwardingSlots || this.#namedOnly) this.#reconciled = true;
       this.#dirty = false;
       this.#sawForwardingSlot = false;
       this.#lastChildCount = 0;
@@ -203,11 +217,13 @@ export class SlotPresenceController implements ReactiveController {
     const kinds = new Map<string, SlotContentKind>();
     let sawForwardingSlot = false;
     let childCount = 0;
+    const namedOnly = this.#namedOnly;
     for (let node = this.host.firstChild; node; node = node.nextSibling) {
       childCount += 1;
       const nodeType = node.nodeType;
-      if (nodeType !== 1 && nodeType !== 3) continue;
+      if (namedOnly ? nodeType !== 1 : nodeType !== 1 && nodeType !== 3) continue;
       const name = nodeType === 1 ? ((node as Element).getAttribute('slot') ?? '') : '';
+      if (namedOnly && !name) continue;
       const current = kinds.get(name) ?? 0;
       if (current === 1) {
         if (!sawForwardingSlot && nodeType === 1 && isSlotElement(node)) sawForwardingSlot = true;
@@ -221,8 +237,8 @@ export class SlotPresenceController implements ReactiveController {
           continue;
         }
       }
-      const text = node.textContent;
-      if (text && text.trim().length > 0) {
+      const text = nodeType === 3 ? node.nodeValue : node.firstChild !== null ? node.textContent : null;
+      if (text && /\S/.test(text)) {
         kinds.set(name, 1);
       } else if (nodeType === 1 && current === 0) {
         kinds.set(name, 2);
@@ -237,7 +253,11 @@ export class SlotPresenceController implements ReactiveController {
       this.#setPresence(name, kind, requestUpdate);
     }
     this.#seeded = true;
-    if (expandForwardingSlots) this.#reconciled = true;
+    // Named-only hosts without forwarding slots ignore default-slot slotchange events and do not
+    // need a second microtask reconciliation pass when no named slots are present.
+    if (expandForwardingSlots || (namedOnly && !sawForwardingSlot && kinds.size === 0)) {
+      this.#reconciled = true;
+    }
     this.#dirty = false;
     this.#sawForwardingSlot = sawForwardingSlot;
     this.#lastChildCount = childCount;

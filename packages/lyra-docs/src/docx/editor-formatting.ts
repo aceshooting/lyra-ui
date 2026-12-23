@@ -52,7 +52,11 @@ export class EditorFormatting {
   /** Word-style split color tools remember the last applied value; the engine cannot report the current one. */
   @toolState private lastTextColor = '#FF0000';
   @toolState private lastHighlight: Exclude<DocxHighlight, 'none'> = 'yellow';
-  private colorItems: { key: string; text: readonly object[]; highlight: readonly object[] } | null = null;
+  private colorItems: {
+    text: readonly { readonly value: string; readonly color: string; readonly label: string }[];
+    highlight: readonly { readonly value: string; readonly color: string; readonly label: string }[];
+  } | null = null;
+  private spacingLabels: { locale: string; labels: readonly string[] } | null = null;
   private openPicker: 'paragraph-style' | 'font-family' | null = null;
   pickerFocusReturn = false;
 
@@ -315,9 +319,9 @@ export class EditorFormatting {
         ${this.renderEditButton({ type: 'indent', direction: 'increase' }, 'indent-increase')}
         ${this.renderToolPopover('line-spacing', Boolean(editable) && this.tools.available({ type: 'line-spacing', multiple: 1 }), html`
           <div part="line-spacing-options" role="group" aria-label=${localize('docxEditorLineSpacing')}>
-            ${lineSpacings.map(multiple => staticHtml`<${buttonTag} part="line-spacing-option" data-value=${multiple} size="s" appearance="quiet"
+            ${lineSpacings.map((multiple, index) => staticHtml`<${buttonTag} part="line-spacing-option" data-value=${multiple} size="s" appearance="quiet"
               ?disabled=${!editable}
-              @click=${() => this.applyPopoverEdit({ type: 'line-spacing', multiple }, 'line-spacing-popover')}>${formatNumber(multiple, this.doc.effectiveLocale, { minimumFractionDigits: 1 })}</${buttonTag}>`)}
+              @click=${() => this.applyPopoverEdit({ type: 'line-spacing', multiple }, 'line-spacing-popover')}>${this.lineSpacingLabels()[index]}</${buttonTag}>`)}
           </div>`)}
       </div>
       <div class="color-tools">
@@ -349,12 +353,26 @@ export class EditorFormatting {
     </div>`;
   }
 
-  /** Swatch items keep their identity until a label changes, so closed pickers skip re-rendering. */
+  /** Formatted line-spacing multiples cached per locale so keystroke renders skip Intl formatting. */
+  private lineSpacingLabels(): readonly string[] {
+    const locale = this.doc.effectiveLocale;
+    if (this.spacingLabels?.locale !== locale) {
+      this.spacingLabels = { locale, labels: lineSpacings.map(multiple => formatNumber(multiple, locale, { minimumFractionDigits: 1 })) };
+    }
+    return this.spacingLabels.labels;
+  }
+
+  /** Swatch items keep their identity until a label changes, without allocating per render when unchanged. */
   private swatchItems() {
+    const cached = this.colorItems;
+    if (cached &&
+        textColors.every(([, name], i) => cached.text[i]!.label === this.doc.localize(`docxEditorColor${name}`)) &&
+        highlightColors.every(([, , name], i) => cached.highlight[i]!.label === this.doc.localize(`docxEditorColor${name}`))) {
+      return cached;
+    }
     const text = textColors.map(([color, name]) => ({ value: color, color, label: this.doc.localize(`docxEditorColor${name}`) }));
     const highlight = highlightColors.map(([value, color, name]) => ({ value, color, label: this.doc.localize(`docxEditorColor${name}`) }));
-    const key = [...text, ...highlight].map(item => item.label).join('\u0000');
-    if (this.colorItems?.key !== key) this.colorItems = { key, text, highlight };
+    this.colorItems = { text, highlight };
     return this.colorItems;
   }
 

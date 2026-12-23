@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
   importJsonWithJsFallback,
+  importLocaleJsonWithFallback,
   loadEmojiData,
   loadEmojiDataCached,
   loadEmojiDataOutcome,
@@ -388,5 +389,79 @@ describe('peer missing vs. peer failed', () => {
       );
     });
     expect(bothFailedOutcome).to.deep.equal({ reason: 'failed' });
+  });
+
+  it('prefers the plain module import in browsers and falls back to JSON attributes only on non-missing failures', async () => {
+    const sample = { default: [{ emoji: '😀', group: 0, annotation: 'grinning face' }] };
+    let jsonCalls = 0;
+    let moduleCalls = 0;
+
+    // Browser-first succeeds via plain module import without invoking the JSON-attribute import.
+    const browserDirect = await importLocaleJsonWithFallback(
+      () => {
+        jsonCalls += 1;
+        return Promise.resolve([]);
+      },
+      () => {
+        moduleCalls += 1;
+        return Promise.resolve(sample);
+      },
+      false,
+    );
+    expect(browserDirect).to.equal(sample);
+    expect([moduleCalls, jsonCalls]).to.deep.equal([1, 0]);
+
+    // Missing peer short-circuits without trying the JSON-attribute fallback.
+    let missingOutcome: unknown;
+    await captureWarnings(async () => {
+      missingOutcome = await loadEmojiDataOutcome('en', () =>
+        importLocaleJsonWithFallback(
+          () => {
+            jsonCalls += 1;
+            return Promise.resolve(sample);
+          },
+          notInstalled,
+          false,
+        ),
+      );
+    });
+    expect(missingOutcome).to.deep.equal({ reason: 'missing' });
+    expect(jsonCalls).to.equal(0);
+
+    // Non-missing MIME error falls back to JSON-attribute import and recovers.
+    const mimeError = new TypeError(
+      'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "application/json".',
+    );
+    const recovered = await importLocaleJsonWithFallback(
+      () => {
+        jsonCalls += 1;
+        return Promise.resolve(sample);
+      },
+      () => Promise.reject(mimeError),
+      false,
+    );
+    expect(recovered).to.equal(sample);
+    expect(jsonCalls).to.equal(1);
+
+    // When both fail, the original error propagates.
+    let bothFailed: unknown;
+    await captureWarnings(async () => {
+      bothFailed = await loadEmojiDataOutcome('en', () =>
+        importLocaleJsonWithFallback(
+          () => Promise.reject(new Error('json failed')),
+          () => Promise.reject(mimeError),
+          false,
+        ),
+      );
+    });
+    expect(bothFailed).to.deep.equal({ reason: 'failed' });
+
+    // Explicit Node/JSON-first mode delegates to importJsonWithJsFallback.
+    const nodeDirect = await importLocaleJsonWithFallback(
+      () => Promise.resolve(sample),
+      () => Promise.reject(new Error('should not run')),
+      true,
+    );
+    expect(nodeDirect).to.equal(sample);
   });
 });

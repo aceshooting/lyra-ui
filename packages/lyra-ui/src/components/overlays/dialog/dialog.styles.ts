@@ -9,51 +9,14 @@ import { activeFill, focusRingInwardOffset } from '../../../internal/interactive
 
 export const styles = css`
   :host {
-    /* Backdrop scrim color -- component-scoped: no shared --lr-*-overlay token exists to resolve
-       through, and a host still needs a retheme hook. Same as lr-widget's
-       --lr-widget-overlay-color. */
     --_lr-dialog-overlay-color: var(--lr-color-overlay);
-    /* The panel-width size ladder's private default. The unconditional value here IS the 'm' tier
-       (32rem, unchanged from before the size property existed); the tiered rules below only
-       override it for every other step. See the size property's own doc comment in
-       dialog.class.ts. */
     --_lr-dialog-max-width: var(--lr-size-32rem);
-    /* This dialog's own default paint for the close control, set on the HOST for organization only
-       -- unlike the old shape, nothing here reads an --lr-icon-button-* token to compute it. The
-       close-button rule below writes each of these onto lr-icon-button's own
-       --_lr-icon-button-<token>-default tier (never the public --lr-icon-button-* name), so an
-       ancestor theme wrapper's own --lr-icon-button-* still wins: lr-icon-button's own stylesheet
-       already checks the public token FIRST, ahead of any default a composing parent supplies. */
-    --_lr-dialog-close-background: transparent;
-    --_lr-dialog-close-background-hover: var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet));
-    /* Drives the hover's quiet brand fill toward --lr-color-mix-partner, which follows the text
-       colour, so it darkens on a light theme and lightens on a dark one without knowing which is in
-       force -- the property filter: brightness() never had. Reads the PUBLIC hover token (not this
-       dialog's own -background-hover default) so that an ancestor override of just the hover tier
-       still shapes the press mix -- a cross-reference to a DIFFERENT public token than the one being
-       defined here, so it introduces no loop. */
-    --_lr-dialog-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )')};
-    --_lr-dialog-close-color: var(--lr-dialog-close-color, var(--lr-color-text-quiet));
-    /* Restated for the press state because keyboard activation raises :active with no :hover. */
-    --_lr-dialog-close-color-hover: var(--lr-dialog-close-hover-color, var(--lr-color-brand));
-    --_lr-dialog-close-color-active: var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand)));
-    --_lr-dialog-close-radius: var(--lr-overlay-radius, var(--lr-radius-container));
+    --_lr-dialog-inset: var(--lr-dialog-viewport-inset, var(--lr-space-l));
     ${modalHostStyles}
-    /* The shared centred, safe-area-padded modal frame, with this dialog's own viewport-inset hook
-       in place of the fixed gap the other modal hosts use; the unset default is the same
-       --lr-space-l gap. The safe-area insets still win wherever they are larger. */
     align-items: center;
     justify-content: center;
-    padding-block-start: max(var(--lr-dialog-viewport-inset, var(--lr-space-l)), var(--lr-safe-area-top));
-    padding-block-end: max(var(--lr-dialog-viewport-inset, var(--lr-space-l)), var(--lr-safe-area-bottom));
-    padding-inline-start: max(
-      var(--lr-dialog-viewport-inset, var(--lr-space-l)),
-      var(--lr-safe-area-inline-start)
-    );
-    padding-inline-end: max(
-      var(--lr-dialog-viewport-inset, var(--lr-space-l)),
-      var(--lr-safe-area-inline-end)
-    );
+    padding-block: max(var(--_lr-dialog-inset), var(--lr-safe-area-top)) max(var(--_lr-dialog-inset), var(--lr-safe-area-bottom));
+    padding-inline: max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-start)) max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-end));
   }
   ${dialogOpenHost}
   /* Keeps the panel rendered after open flips to false, through the exit animation: the component
@@ -225,15 +188,13 @@ export const styles = css`
   [part~="close-button"] {
     flex: 0 0 auto;
     margin-inline-start: auto;
-    --_lr-icon-button-background-default: var(--_lr-dialog-close-background);
-    --_lr-icon-button-background-hover-default: var(--_lr-dialog-close-background-hover);
-    --_lr-icon-button-background-active-default: var(--_lr-dialog-close-background-active);
-    --_lr-icon-button-color-default: var(--_lr-dialog-close-color);
-    --_lr-icon-button-color-hover-default: var(--_lr-dialog-close-color-hover);
-    --_lr-icon-button-color-active-default: var(--_lr-dialog-close-color-active);
-    /* Follows the panel's corner radius: a squared-off overlay theme that left this control rounded
-       would read as a stray pill in the corner of a square panel. */
-    --_lr-icon-button-radius-default: var(--_lr-dialog-close-radius);
+    --_lr-icon-button-background-default: var(--_lr-dialog-close-background, transparent);
+    --_lr-icon-button-background-hover-default: var(--_lr-dialog-close-background-hover, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)));
+    --_lr-icon-button-background-active-default: var(--_lr-dialog-close-background-active, ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )')});
+    --_lr-icon-button-color-default: var(--_lr-dialog-close-color, var(--lr-dialog-close-color, var(--lr-color-text-quiet)));
+    --_lr-icon-button-color-hover-default: var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-color-brand)));
+    --_lr-icon-button-color-active-default: var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand))));
+    --_lr-icon-button-radius-default: var(--_lr-dialog-close-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
   }
   /* Once header-actions has claimed the auto margin, a second one on the close button would push
      it away from the group it belongs beside. */

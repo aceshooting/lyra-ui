@@ -112,6 +112,12 @@ Qualification ledger and evidence rules: **[docs/agents/component-qualification.
   slowdown). Dispatch it once on the release candidate before `pnpm release:prepare` to see problems
   while a fix is still a plain commit; the run that qualifies is the one on the release commit
   ([detail](docs/agents/ci-and-gates.md#quality-tools-quality-toolsyml)).
+- **Public head-to-head benchmark suite:**
+  [`aceshooting/lyra-ui-benchmarks`](https://github.com/aceshooting/lyra-ui-benchmarks) runs
+  reproducible Chromium CDP runtime, memory, and esbuild gzip/brotli bundle comparisons against 14
+  pinned open-source libraries plus 10k–100k stress sweeps. Set `LYRA_UI_REPO=<path>` to benchmark an
+  unreleased built checkout locally, and refresh the published-package report after each release
+  ([detail](docs/agents/ci-and-gates.md#quality-tools-quality-toolsyml)).
 - Release flow: `pnpm release:prepare`, `pnpm release:budgets` (version-stamped size budgets), review,
   commit `chore(release): <pkg>@<version>`, push to main, then dispatch `test-all-browsers.yml`,
   `full-engine.yml` and `quality-tools.yml` together on main for that exact commit (default inputs:

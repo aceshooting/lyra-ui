@@ -9,6 +9,7 @@ import {
 } from '../../../internal/form-control.styles.js';
 import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
 import { formatToolbarButtonStyles } from '../../../internal/format-toolbar.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
   disabledControl,
@@ -92,6 +93,7 @@ export const styles = css`
   ${formatToolbarButtonStyles}
   [part~='toolbar-button'] {
     ${iconHitTarget}
+    ${iconCentring}
   }
   [part~='toolbar-button-pressed'] {
     background: var(--_lr-rich-text-editor-pressed-bg);

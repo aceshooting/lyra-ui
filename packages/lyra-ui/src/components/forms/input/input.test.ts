@@ -720,3 +720,28 @@ it('inherits public row geometry and paint hooks across size, appearance, and pi
   expect(computed.borderTopColor).to.equal('rgb(4, 5, 6)');
   expect(getComputedStyle(input).fontSize).to.equal('18px');
 });
+
+it('omits #input-required unless required is set and syncs data-user-invalid on the wrapper across validation and form reset', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-input label="Code"></lr-input></form>`);
+  const el = form.querySelector('lr-input') as LyraInput;
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+  const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+
+  expect(el.shadowRoot!.querySelector('#input-required') === null).to.equal(true);
+  expect(wrapper.hasAttribute('data-user-invalid')).to.equal(false);
+
+  el.required = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('#input-required') !== null).to.equal(true);
+  expect(input.getAttribute('aria-describedby') ?? '').to.include('input-required');
+
+  // Reporting validity on an empty required input marks user-invalid on the wrapper; form reset clears it.
+  expect(el.reportValidity()).to.equal(false);
+  await el.updateComplete;
+  expect(wrapper.hasAttribute('data-user-invalid')).to.equal(true);
+
+  form.reset();
+  await el.updateComplete;
+  expect(wrapper.hasAttribute('data-user-invalid')).to.equal(false);
+});

@@ -69,8 +69,33 @@ describe('calendar-core', () => {
       expect(resolveFirstDayOfWeek('auto', 'not_a_locale')).to.equal(0);
       expect(resolveFirstDayOfWeek('auto', 'NOT_A_LOCALE')).to.equal(0);
       expect(constructions).to.equal(3);
+
+      // Sharing the unified week-info cache means localeWeekend reuses the already-read locale.
+      expect([...localeWeekend('en-GB')]).to.deep.equal([6, 0]);
+      expect([...localeWeekend('en-US')]).to.deep.equal([6, 0]);
+      expect(constructions).to.equal(3);
+
+      // Bounded 256-entry cache evicts cleanly when exceeded.
+      for (let i = 0; i < 260; i += 1) {
+        expect(resolveFirstDayOfWeek('auto', `en-US-x-cap${i}`)).to.equal(0);
+      }
     } finally {
       Object.defineProperty(Intl, 'Locale', descriptor);
+    }
+  });
+
+  it('matches native Intl.Locale weekInfo for common fast-path locales', () => {
+    for (const tag of ['en', 'en-US', 'en-GB', 'fr', 'de-DE', 'ja-JP', 'sv-SE']) {
+      const l = new Intl.Locale(tag) as Intl.Locale & {
+        weekInfo?: { firstDay: number; weekend?: readonly number[] };
+        getWeekInfo?: () => { firstDay: number; weekend?: readonly number[] };
+      };
+      const info = l.weekInfo ?? l.getWeekInfo?.();
+      if (!info) continue;
+      expect(resolveFirstDayOfWeek('auto', tag), tag).to.equal(info.firstDay % 7);
+      if (Array.isArray(info.weekend)) {
+        expect([...localeWeekend(tag)], tag).to.deep.equal(info.weekend.map((d) => d % 7));
+      }
     }
   });
 

@@ -12,6 +12,50 @@ import type { RuntimeChart } from './chart-types.js';
 
 export type ChartFeatureState = 'idle' | 'loading' | 'available' | 'unavailable';
 
+type ChartFeatureLoaderModule = typeof import('./chart-feature-loader.js');
+let cachedFeatureLoader: ChartFeatureLoaderModule | undefined;
+let featureLoaderImport: Promise<ChartFeatureLoaderModule> | undefined;
+
+function getFeatureLoader(): Promise<ChartFeatureLoaderModule> {
+  return (featureLoaderImport ??= import('./chart-feature-loader.js').then(
+    (mod) => (cachedFeatureLoader = mod),
+    (error) => {
+      featureLoaderImport = undefined;
+      throw error;
+    },
+  ));
+}
+
+/** Loads Chart.js alongside the optional zoom plugin without repeating dynamic import hops once loaded. */
+export function loadChartCoreWithZoom(): Promise<ChartJsModule | null> {
+  const toCore = (result: ChartFeatureLoadResult<ChartPluginCapability>) =>
+    result.kind === 'core-unavailable' ? null : result.mod;
+  return cachedFeatureLoader
+    ? cachedFeatureLoader.loadChartJsWithZoomResult().then(toCore)
+    : getFeatureLoader().then((mod) => mod.loadChartJsWithZoomResult()).then(toCore);
+}
+
+/** Loads the optional zoom feature result, returning the cached promise directly once the loader is resident. */
+export function loadChartZoomFeature(): Promise<ChartFeatureLoadResult<ChartPluginCapability>> {
+  return cachedFeatureLoader
+    ? cachedFeatureLoader.loadChartJsWithZoomResult()
+    : getFeatureLoader().then((mod) => mod.loadChartJsWithZoomResult());
+}
+
+/** Loads the optional data-labels feature result, returning the cached promise directly once the loader is resident. */
+export function loadChartDataLabelsFeature(): Promise<ChartFeatureLoadResult<DataLabelsPlugin>> {
+  return cachedFeatureLoader
+    ? cachedFeatureLoader.loadChartJsWithDataLabelsResult()
+    : getFeatureLoader().then((mod) => mod.loadChartJsWithDataLabelsResult());
+}
+
+/** Loads the optional annotation feature result, returning the cached promise directly once the loader is resident. */
+export function loadChartAnnotationFeature(): Promise<ChartFeatureLoadResult<AnnotationPlugin>> {
+  return cachedFeatureLoader
+    ? cachedFeatureLoader.loadChartJsWithAnnotationResult()
+    : getFeatureLoader().then((mod) => mod.loadChartJsWithAnnotationResult());
+}
+
 export interface ChartFeatureHost {
   readonly isConnected: boolean;
   readonly updateComplete: Promise<boolean>;

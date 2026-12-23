@@ -31,6 +31,12 @@ export const styles = css`
     background: var(--lr-color-surface);
     overflow: auto;
   }
+  [part="base"].host-height-bounded {
+    max-block-size: var(--lr-diff-view-max-height, 100%);
+  }
+  [part="base"].host-max-bounded {
+    max-block-size: var(--lr-diff-view-max-height, inherit);
+  }
   [part="base"]:focus-visible,
   [part="side"]:focus-visible {
     ${focusRingInsetOffset}

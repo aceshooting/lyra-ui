@@ -16,6 +16,9 @@ export const styles = css`
   [part='header-row'] {
     background: var(--lr-csv-viewer-header-row-bg, var(--lr-color-surface));
   }
+  lr-virtual-list::part(data-row) {
+    contain: layout style;
+  }
   ${tableCellHighlightStyles({
     tag: 'csv-viewer',
     color: css`var(--lr-csv-viewer-highlight-color, var(--_lr-csv-viewer-highlight-color, var(--lr-color-brand)))`,

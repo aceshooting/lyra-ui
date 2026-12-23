@@ -1,4 +1,7 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
+import { MAX_RENDERED_PDF_CANVASES } from './pdf-page-renderer.js';
 import '../../lr-pdf-viewer.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 
@@ -202,5 +205,69 @@ describe('lr-pdf-viewer page layout across page refreshes', () => {
     }, 're-revealed viewer restored page 4');
     await rendered(el);
     expect(el.page).to.equal(4);
+  });
+
+  it('bounds live rendered page canvases, evicts distant offscreen bitmaps, and releases resources on disconnect', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="240px" data-lr-motion="reduce"></lr-pdf-viewer>`);
+    let destroyed = 0;
+    const baseDoc = fakeDocument(30, 120, 80);
+    const doc = {
+      ...baseDoc,
+      destroy: () => { destroyed++; },
+    };
+    await load(el, 'large-pdf', doc);
+    await waitUntil(() => Boolean(rows(el)?.querySelector('[part="page-canvas"]')), 'initial pages mounted');
+    const vlist = list(el) as unknown as LyraVirtualList;
+    vlist.overscan = 20;
+    await vlist.updateComplete;
+    await twoFrames();
+
+    const canvases = () => [...rows(el)!.querySelectorAll<HTMLCanvasElement>('[part="page-canvas"]')];
+    const nonZeroCanvases = () => canvases().filter((canvas) => canvas.width > 0 && canvas.height > 0);
+    await waitUntil(() => canvases().length > MAX_RENDERED_PDF_CANVASES && nonZeroCanvases().length > 0, 'more canvases mounted than pool limit');
+    expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
+
+    // Move focus far down the deck: distant early pages evict to 0x0 while pages near page 25 render.
+    expect(await el.goToPage(25)).to.equal(true);
+    await rendered(el);
+    await twoFrames();
+    const pageCanvases = (el as unknown as { pageCanvases: Map<number, HTMLCanvasElement> }).pageCanvases;
+    await waitUntil(() => {
+      const target = pageCanvases.get(25);
+      return Boolean(target && target.width > 0 && target.height > 0);
+    }, 'target page 25 rendered');
+    expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
+    const page1Canvas = pageCanvases.get(1);
+    if (page1Canvas) {
+      expect(page1Canvas.width).to.equal(0);
+      expect(page1Canvas.height).to.equal(0);
+    }
+
+    // Zooming re-renders within the pool bound and prioritizes pages around the current page.
+    el.zoom = 1.5;
+    await rendered(el);
+    await twoFrames();
+    expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
+    expect(pageCanvases.get(25)!.width).to.be.greaterThan(0);
+
+    // Highlights clear fast-path and per-page annotation grouping stay consistent.
+    el.highlights = [{ id: 'p25', anchor: { kind: 'page', page: 25 } }];
+    await rendered(el);
+    el.highlights = [];
+    await rendered(el);
+    el.annotations = [
+      { id: 'n1', kind: 'note', page: 1, point: [10, 10], text: 'First' },
+      { id: 'n2', kind: 'note', page: 25, point: [20, 20], text: 'Twenty-fifth' },
+      { id: 'n3', kind: 'note', page: 25, point: [30, 30], text: 'Second on 25' },
+    ];
+    await rendered(el);
+
+    // Disconnect destroys the loaded document and zeroes all canvases.
+    const snapshotCanvases = [...pageCanvases.values()];
+    el.remove();
+    await aTimeout(0);
+    expect(destroyed).to.equal(1);
+    expect(pageCanvases.size).to.equal(0);
+    expect(snapshotCanvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).to.equal(true);
   });
 });

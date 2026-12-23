@@ -148,6 +148,7 @@ export function renderCartesianPlot(
     recordSample.rowIndexes,
     categoryLabelX,
     offset,
+    suppressMarks || (host.layout === 'fit' && recordSample.rowIndexes.length > 200),
   );
   // Call axisLabelText once per surviving category after max-labels thinning.
   const tickOverrides = new Map<number, string | null | undefined>();

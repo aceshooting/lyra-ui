@@ -67,6 +67,7 @@ interface RootObservation {
     Element,
     Set<InheritedContextSubscription>
   >;
+  readonly styleSignatures: WeakMap<Element, string>;
   readonly directionSubscriptions: Set<InheritedContextSubscription>;
   readonly slotchange?: EventListener;
   subscriberCount: number;
@@ -107,6 +108,25 @@ const hostStates = new WeakMap<Element, InheritedContextState>();
 const hostSubscriptions = new WeakMap<Element, InheritedContextSubscription>();
 const pendingSubscriptions = new Set<InheritedContextSubscription>();
 let flushQueued = false;
+
+const DIRECTION_STYLE_HINT = /(?:^|[;\s])(?:direction|all)\s*:|--(?!lr-overlay-stack-index\s*:)/i;
+
+/**
+ * Returns `''` when an inline `style` contains no `direction`, `all`, or custom-property write
+ * (other than `--lr-overlay-stack-index`), so unrelated mutations like scroll-lock `overflow: hidden`
+ * skip `getComputedStyle()` completely.
+ */
+export function directionStyleSignature(raw: string | null): string {
+  return raw && (raw.includes('/*') || raw.includes('\\') || DIRECTION_STYLE_HINT.test(raw)) ? raw : '';
+}
+
+function readStyleSignature(el: Element): string | undefined {
+  try {
+    return directionStyleSignature(el.getAttribute('style'));
+  } catch {
+    return undefined;
+  }
+}
 
 function observationTarget(root: Node): Node | null {
   if (root.nodeType === 9) return (root as Document).documentElement;
@@ -155,6 +175,7 @@ function createRootObservation(
     Element,
     Set<InheritedContextSubscription>
   >();
+  const styleSignatures = new WeakMap<Element, string>();
   const directionSubscriptions = new Set<InheritedContextSubscription>();
   const queueSlotChanges = (): void => {
     for (const subscription of [...directionSubscriptions]) queueSubscription(subscription, false, true, true);
@@ -191,10 +212,18 @@ function createRootObservation(
               queueSubscription(subscription, true, false);
             }
           }
+          if (attribute === 'style') {
+            const subs = directionSubscribers.get(mutationTarget);
+            const next = subs?.size ? readStyleSignature(mutationTarget) : '';
+            if (subs?.size && (next === undefined || styleSignatures.get(mutationTarget) !== next)) {
+              if (next !== undefined) styleSignatures.set(mutationTarget, next);
+              for (const subscription of subs) queueSubscription(subscription, false, true, false);
+            }
+            continue;
+          }
           const directionRelevant =
             attribute === 'dir' ||
             attribute === 'class' ||
-            attribute === 'style' ||
             localeChanged;
           const flattenedTreeChanged =
             attribute === 'slot' || attribute === 'name';
@@ -234,6 +263,7 @@ function createRootObservation(
     releaseObserver,
     localeSubscribers,
     directionSubscribers,
+    styleSignatures,
     directionSubscriptions,
     slotchange,
     subscriberCount: 0,
@@ -396,7 +426,13 @@ function attachBindings(
       kind === 'locale'
         ? observation.localeSubscribers
         : observation.directionSubscribers;
-    for (const ancestor of ancestors) addAncestorSubscriber(map, ancestor, subscription);
+    for (const ancestor of ancestors) {
+      if (kind === 'direction' && !map.has(ancestor)) {
+        const sig = readStyleSignature(ancestor);
+        if (sig !== undefined) observation.styleSignatures.set(ancestor, sig);
+      }
+      addAncestorSubscriber(map, ancestor, subscription);
+    }
     if (kind === 'direction')
       observation.directionSubscriptions.add(subscription);
   }
@@ -412,8 +448,12 @@ function detachBindings(
       kind === 'locale'
         ? observation.localeSubscribers
         : observation.directionSubscribers;
-    for (const ancestor of ancestors)
+    for (const ancestor of ancestors) {
       removeAncestorSubscriber(map, ancestor, subscription);
+      if (kind === 'direction' && !map.has(ancestor)) {
+        observation.styleSignatures.delete(ancestor);
+      }
+    }
     if (kind === 'direction')
       observation.directionSubscriptions.delete(subscription);
   }

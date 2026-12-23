@@ -33,7 +33,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 | Target | Kind | Open scope |
 |---|---|---|
 | **Following minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
-| **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
+| **[39.0.0](roadmap/v39-major.md)** | major | Breaking [base-layer and token-sheet decoupling](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring) with a `lyra-v38` migration profile, [legacy binary Office and vector/diagram](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths) optional-peer viewer paths, [interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation), and [scheduled deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile). |
 
 ### Open library work (prioritized)
 
@@ -66,6 +66,31 @@ Work below is sequenced for the 38.x minors.
   layout behind a real-GPU gate, broader WebXR scenes beyond unlabeled 3D points, and conditional
   deprecation of `lyra-ui`'s read-only document viewers only if `@aceshooting/lyra-docs` 1.0.0
   qualifies an equivalently small read-only viewer path.
+
+### Planned for 39.0.0 (next major)
+
+Detailed architecture, measured module baselines, migration profiles (`--origin=lyra-v38`), and
+release exit gates live in **[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)**:
+
+1. **[Base-layer, token-sheet, and runtime restructuring](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring):**
+   require explicit `theme-core.css` / `theme.css` or `adoptLyraDocumentTokens()` instead of
+   bundling `document-token-css.generated.ts` (~25 KiB raw) into every component, move preference
+   `@media` arms out of per-element shadow `HOST_TOKEN_CSS` (~15 KiB raw) into document-level
+   preference rules, and split `LyraElement` into a lean core + opt-in scope/observer controllers,
+   shipped with RFC 0004 and executable `--origin=lyra-v38` rules.
+2. **[Legacy binary Office and vector/diagram viewers](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths):**
+   optional-peer or host-converter adapter paths for `.doc`, `.ppt`, `.emf`, and `.vsdx` with
+   strict byte/entry ceilings and unconditional sanitization, adding zero bytes to the default
+   bundle.
+3. **[Interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation):**
+   finish `@aceshooting/lyra-docs` DOCX `1.0.0`, qualify a permissively licensed OOXML formula
+   engine for `<lr-xlsx-editor>` built on the virtualized 2D pool architecture, and consolidate
+   read-only viewers only if size, dependency, and feature-parity gates hold.
+4. **[Scheduled `39.0.0` deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile):**
+   starting from `0` open deprecations in `38.2.0`, enforce the RFC 0003 two-path lifecycle
+   (additive `38.x` deprecations removing in `40.0.0`; non-coexisting `39.0.0` changes under
+   `--origin=lyra-v38`), full codemod fixture rehearsals, atomic dead-code removal, and persisted
+   preference safety.
 
 ### Independent companion programs
 
@@ -150,7 +175,9 @@ and concurrency; preserve raw results and report variability.
 Numeric limits live in the executable budget configuration
 ([ci-and-gates](agents/ci-and-gates.md#package-delivery-budget)), not in prose. Do not raise a
 budget merely to make a change pass. Optimizations preserve behavior, accessibility, localization
-and rendering. Claim "fastest" only for the specific workload and versions measured.
+and rendering. Claim "fastest" only for the specific workload and versions measured. Standalone
+head-to-head competitor runtime and bundle comparisons against 14 pinned open-source libraries live
+in [`aceshooting/lyra-ui-benchmarks`](https://github.com/aceshooting/lyra-ui-benchmarks).
 
 ### Language quality
 

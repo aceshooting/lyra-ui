@@ -1,7 +1,7 @@
-import { isRenderedXmlChild, type PathSegment } from './xml-document-parser.js';
+import { isRenderedXmlChild } from './xml-document-parser.js';
 
 /** Visible row count above which legacy inline XML projects through `<lr-virtual-list>`. */
-const XML_LEGACY_VIRTUAL_THRESHOLD = 250;
+const XML_LEGACY_VIRTUAL_THRESHOLD = 200;
 
 interface XmlElementFlatRow {
   readonly kind: 'element';
@@ -30,7 +30,7 @@ export interface XmlFlatProjection {
 }
 
 type WalkEntry =
-  | { readonly kind: 'element'; readonly element: Element; readonly path: readonly PathSegment[]; readonly depth: number }
+  | { readonly kind: 'element'; readonly element: Element; readonly pathKey: string; readonly depth: number }
   | { readonly kind: 'leaf'; readonly node: Node; readonly parentPathKey: string; readonly depth: number; readonly ordinal: number };
 
 function leafKind(node: Node): XmlLeafFlatRow['kind'] {
@@ -41,75 +41,21 @@ function leafKind(node: Node): XmlLeafFlatRow['kind'] {
 }
 
 /**
- * Checks in preorder whether the currently expanded legacy XML document exceeds `limit` visible
- * rows, stopping as soon as `limit + 1` rows are seen so small trees return in bounded time and
- * never stringify hidden descendant paths.
+ * Projects the currently expanded legacy XML document into a flat preorder row array bounded by
+ * `maxRows` in a single pass, returning `null` when visible rows stay at or below `threshold` so
+ * small trees keep direct non-virtualized DOM without a second walk.
  */
-export function exceedsXmlRowThreshold(
+export function flattenXmlRowsIfLarge(
   root: Element,
   maxRows: number,
   childCounts: WeakMap<Node, number>,
   isExpanded: (pathKey: string, depth: number) => boolean,
   threshold = XML_LEGACY_VIRTUAL_THRESHOLD,
-): boolean {
-  const cap = Math.min(maxRows, threshold);
-  const stack: WalkEntry[] = [{ kind: 'element', element: root, path: [], depth: 0 }];
-  let seen = 0;
-
-  while (stack.length > 0) {
-    const entry = stack.pop()!;
-    seen += 1;
-    if (seen > cap) return true;
-    if (entry.kind !== 'element') continue;
-    const childCount = childCounts.get(entry.element) ?? 0;
-    if (childCount === 0) continue;
-    const pathKey = JSON.stringify(entry.path);
-    if (!isExpanded(pathKey, entry.depth)) continue;
-
-    const children: WalkEntry[] = [];
-    let elementIndex = 0;
-    let ordinal = 0;
-    for (let node = entry.element.firstChild; node; node = node.nextSibling) {
-      if (!isRenderedXmlChild(node)) continue;
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        children.push({
-          kind: 'element',
-          element: node as Element,
-          path: [...entry.path, elementIndex++],
-          depth: entry.depth + 1,
-        });
-      } else {
-        children.push({
-          kind: 'leaf',
-          node,
-          parentPathKey: pathKey,
-          depth: entry.depth,
-          ordinal: ordinal++,
-        });
-      }
-      if (seen + children.length > cap) return true;
-    }
-    for (let index = children.length - 1; index >= 0; index -= 1) {
-      stack.push(children[index]!);
-    }
-  }
-  return false;
-}
-
-/**
- * Projects the currently expanded legacy XML document into a flat preorder row array bounded by
- * `maxRows`, matching the recursive renderer's exact row order, indentation depth, and truncation
- * semantics.
- */
-export function flattenXmlRows(
-  root: Element,
-  maxRows: number,
-  childCounts: WeakMap<Node, number>,
-  isExpanded: (pathKey: string, depth: number) => boolean,
-): XmlFlatProjection {
+): XmlFlatProjection | null {
+  if (maxRows <= threshold) return null;
   const rows: XmlFlatRow[] = [];
   const rowIndexByPath = new Map<string, number>();
-  const stack: WalkEntry[] = [{ kind: 'element', element: root, path: [], depth: 0 }];
+  const stack: WalkEntry[] = [{ kind: 'element', element: root, pathKey: '[]', depth: 0 }];
   let remaining = maxRows;
   let truncated = false;
 
@@ -133,25 +79,26 @@ export function flattenXmlRows(
       continue;
     }
 
-    const pathKey = JSON.stringify(entry.path);
-    const childCount = childCounts.get(entry.element) ?? 0;
-    const expanded = childCount > 0 && isExpanded(pathKey, entry.depth);
+    const { pathKey, depth, element } = entry;
+    const childCount = childCounts.get(element) ?? 0;
+    const expanded = childCount > 0 && isExpanded(pathKey, depth);
     rowIndexByPath.set(pathKey, rows.length);
     rows.push({
       kind: 'element',
       key: pathKey,
-      element: entry.element,
+      element,
       pathKey,
-      depth: entry.depth,
+      depth,
       childCount,
       expanded,
     });
 
     if (!expanded) continue;
+    const prefix = pathKey === '[]' ? '[' : `${pathKey.slice(0, -1)},`;
     const children: WalkEntry[] = [];
     let elementIndex = 0;
     let ordinal = 0;
-    for (let node = entry.element.firstChild; node; node = node.nextSibling) {
+    for (let node = element.firstChild; node; node = node.nextSibling) {
       if (!isRenderedXmlChild(node)) continue;
       if (children.length >= remaining) {
         truncated = true;
@@ -161,15 +108,15 @@ export function flattenXmlRows(
         children.push({
           kind: 'element',
           element: node as Element,
-          path: [...entry.path, elementIndex++],
-          depth: entry.depth + 1,
+          pathKey: `${prefix}${elementIndex++}]`,
+          depth: depth + 1,
         });
       } else {
         children.push({
           kind: 'leaf',
           node,
           parentPathKey: pathKey,
-          depth: entry.depth,
+          depth,
           ordinal: ordinal++,
         });
       }
@@ -179,5 +126,6 @@ export function flattenXmlRows(
     }
   }
 
+  if (rows.length <= threshold) return null;
   return { rows, truncated, rowIndexByPath };
 }

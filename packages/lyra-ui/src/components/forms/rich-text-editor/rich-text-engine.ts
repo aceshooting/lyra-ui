@@ -1,4 +1,4 @@
-import type { DOMSerializer, MarkType, Node as PMNode, NodeType, ResolvedPos, Schema, Slice } from 'prosemirror-model';
+import type { MarkType, Node as PMNode, NodeType, ResolvedPos, Schema, Slice } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { isElementNode } from '../../../internal/dom-guards.js';
@@ -17,6 +17,7 @@ import {
   createTableCommand,
   createTaskItemNodeView,
   createTaskListCommand,
+  handleTaskCheckboxMouseDown,
   isInTable,
   isInTaskList,
   sanitizeRichTextHtmlExtended,
@@ -26,10 +27,10 @@ import {
 } from './rich-text-extensions.js';
 import {
   createRichTextSchema,
-  createRichTextValueSerializer,
   nearestHeadingLevel,
   parseHeadingLevels,
   parseOrderedListStart,
+  serializeRichTextDoc,
 } from './rich-text-schema.js';
 
 export type { RichTextFormatOptions };
@@ -74,6 +75,8 @@ export interface RichTextEngine {
   setContent(html: string, options?: { readonly onlyIfChanged?: boolean }): { html: string; removed: number; changed: boolean };
   getHtml(): string;
   isEmpty(): boolean;
+  /** Short-circuiting check for non-whitespace text or an image (O(1) on populated documents). */
+  hasContent(): boolean;
   getText(): string;
   hasImage(): boolean;
   apply(action: RichTextAction, options?: RichTextFormatOptions): boolean;
@@ -91,6 +94,8 @@ export interface RichTextEngine {
   textBeforeCaret(max: number): string;
   caretRect(): DOMRect | null;
   replaceBeforeCaret(length: number, text: string): boolean;
+  /** Diff-syncs editable-element attributes without triggering a ProseMirror view prop refresh. */
+  syncAttributes(): void;
   /** Re-reads settings that shape the view (editable, attributes, input rules). */
   refresh(): void;
   focus(): void;
@@ -124,13 +129,34 @@ export function createRichTextEngine(
     table: tableEnabled,
   };
   const schema: Schema = createRichTextSchema(kit, schemaSettings);
-  const valueSerializer: DOMSerializer = createRichTextValueSerializer(kit, schema, schemaSettings);
   const parser = kit.model.DOMParser.fromSchema(schema);
   const nodes = schema.nodes as Record<string, NodeType>;
   const marks = schema.marks as Record<string, MarkType>;
+  const allMarks = Object.values(marks);
   const { toggleMark, setBlockType, wrapIn, lift, chainCommands, exitCode, baseKeymap } = kit.commands;
   const { wrapInList, splitListItem, sinkListItem, liftListItem } = kit.schemaList;
   const { undo, redo, undoDepth, redoDepth } = kit.history;
+
+  let htmlBlockCache = new WeakMap<PMNode, string>();
+  let htmlBlockCacheLinkPolicy = '';
+  let cachedHtmlDoc: PMNode | null = null;
+  let cachedHtmlLinkPolicy = '';
+  let cachedHtmlParsePolicy = '';
+  let cachedHtml = '';
+
+  const blockTextCache = new WeakMap<PMNode, { readonly text: string; readonly contributes: boolean }>();
+  let cachedTextDoc: PMNode | null = null;
+  let cachedText = '';
+
+  let cachedImageDoc: PMNode | null = null;
+  let cachedHasImage = false;
+
+  let cachedCmdStateFor: EditorState | null = null;
+  let cachedCmdState: EditorState | null = null;
+
+  const currentLinkPolicy = (): string => `${settings.linkTarget()}\u0000${settings.linkRel()}`;
+  const currentParsePolicy = (): string =>
+    `${settings.images()}\u0000${settings.linkSchemes() ?? ''}\u0000${settings.headingLevels()}\u0000${taskListEnabled() ? '1' : '0'}\u0000${tableEnabled() ? '1' : '0'}`;
 
   let pendingSource: RichTextIngressSource | null = null;
   let pendingRemoved = 0;
@@ -170,10 +196,17 @@ export function createRichTextEngine(
     doc.childCount === 1 && doc.firstChild!.type === nodes['paragraph'] && doc.firstChild!.content.size === 0;
 
   const serialize = (doc: PMNode): string => {
-    if (isEmptyDoc(doc)) return '';
-    const holder = document.createElement('div');
-    holder.append(valueSerializer.serializeFragment(doc.content, { document }));
-    return holder.innerHTML;
+    const linkPolicy = currentLinkPolicy();
+    if (doc === cachedHtmlDoc && linkPolicy === cachedHtmlLinkPolicy) return cachedHtml;
+    if (linkPolicy !== htmlBlockCacheLinkPolicy) {
+      htmlBlockCache = new WeakMap<PMNode, string>();
+      htmlBlockCacheLinkPolicy = linkPolicy;
+    }
+    const html = isEmptyDoc(doc) ? '' : serializeRichTextDoc(doc, schemaSettings, htmlBlockCache);
+    cachedHtmlDoc = doc;
+    cachedHtmlLinkPolicy = linkPolicy;
+    cachedHtml = html;
+    return html;
   };
 
   const editableGuard = (command: Command): Command => (state, dispatch, view) =>
@@ -297,6 +330,10 @@ export function createRichTextEngine(
           if (mod && href !== null) document.defaultView?.open(href, '_blank', 'noopener,noreferrer');
           return true;
         },
+        mousedown: (view, event) =>
+          taskListEnabled()
+            ? handleTaskCheckboxMouseDown(view, event as MouseEvent, nodes, () => settings.editable(), API_META)
+            : false,
       },
       transformPastedHTML: (html) => {
         const result = sanitize(html);
@@ -360,14 +397,49 @@ export function createRichTextEngine(
   const initialCanonical = initialHtml === ''
     ? { html: '', removed: 0 }
     : { html: serialize(initial.doc), removed: initial.removed };
+  cachedHtmlDoc = initial.doc;
+  cachedHtmlLinkPolicy = currentLinkPolicy();
+  cachedHtmlParsePolicy = currentParsePolicy();
+  cachedHtml = initialCanonical.html;
+
   let rulesEnabled = settings.inputRules();
   let taskRulesEnabled = rulesEnabled && taskListEnabled();
+  let lastEditable = settings.editable();
+
+  let appliedAttributes: Record<string, string> = Object.create(null) as Record<string, string>;
+  const syncDomAttributes = (dom: HTMLElement): void => {
+    const next = settings.attributes();
+    for (const key in appliedAttributes) {
+      if (key === 'contenteditable' || key === 'class') continue;
+      if (!(key in next)) {
+        dom.removeAttribute(key);
+        delete appliedAttributes[key];
+      }
+    }
+    for (const key in next) {
+      if (key === 'contenteditable' || key === 'class') continue;
+      const value = next[key]!;
+      if (appliedAttributes[key] !== value) {
+        if (dom.getAttribute(key) !== value) dom.setAttribute(key, value);
+        appliedAttributes[key] = value;
+      }
+    }
+  };
+  const clearDomAttributes = (dom: HTMLElement): void => {
+    for (const key in appliedAttributes) {
+      if (key === 'contenteditable' || key === 'class' || key === 'translate') continue;
+      dom.removeAttribute(key);
+    }
+    appliedAttributes = Object.create(null) as Record<string, string>;
+  };
 
   // The host renders the editable element itself; ProseMirror adopts it in place.
+  // Non-contenteditable attributes are diff-synced directly onto `view.dom` rather than through
+  // ProseMirror's `attributes` decoration, so toggling ARIA/native hints never forces a full
+  // docView update or selection sync.
   const view: EditorView = new kit.view.EditorView({ mount }, {
     state: createState(initial.doc),
     editable: () => settings.editable(),
-    attributes: () => settings.attributes(),
     nodeViews: {
       task_item: (node, editorView, getPos) =>
         createTaskItemNodeView(node, editorView, getPos, () => settings.editable(), API_META),
@@ -382,18 +454,24 @@ export function createRichTextEngine(
       if (insertRemoved) callbacks.filtered('insert', insertRemoved);
       if (destroyed) return;
       if (tr.docChanged) {
+        cachedHtmlParsePolicy = currentParsePolicy();
         callbacks.documentChanged(tr.getMeta(API_META) ? 'api' : 'user');
       }
       if (destroyed) return;
       if (tr.docChanged || !before.selection.eq(view.state.selection) || tr.storedMarksSet) callbacks.selectionChanged();
     },
   });
+  syncDomAttributes(view.dom);
 
   /** A select-all starts in the document node itself; block commands need it in a text block. */
   const commandState = (state: EditorState): EditorState => {
     if (!(state.selection instanceof kit.state.AllSelection)) return state;
+    if (cachedCmdStateFor === state && cachedCmdState) return cachedCmdState;
     const selection = kit.state.TextSelection.between(state.doc.resolve(0), state.doc.resolve(state.doc.content.size));
-    return state.apply(state.tr.setSelection(selection));
+    const next = state.apply(state.tr.setSelection(selection));
+    cachedCmdStateFor = state;
+    cachedCmdState = next;
+    return next;
   };
 
   const run = (command: Command): boolean =>
@@ -532,7 +610,7 @@ export function createRichTextEngine(
       dispatch?.(state.tr.setStoredMarks([]));
       return true;
     }
-    const any = Object.values(marks).some((type) => state.doc.rangeHasMark(from, to, type));
+    const any = allMarks.some((type) => state.doc.rangeHasMark(from, to, type));
     if (!any) return false;
     dispatch?.(state.tr.removeMark(from, to));
     return true;
@@ -578,8 +656,94 @@ export function createRichTextEngine(
     }
   };
 
+  const leafText = (leaf: PMNode): string => (leaf.type === nodes['hard_break'] ? '\n' : '');
   const textBetween = (doc: PMNode, from: number, to: number): string =>
-    doc.textBetween(from, to, '\n', (leaf) => leaf.type === nodes['hard_break'] ? '\n' : '');
+    doc.textBetween(from, to, '\n', leafText);
+
+  const blockTextEntry = (child: PMNode): { readonly text: string; readonly contributes: boolean } => {
+    const cached = blockTextCache.get(child);
+    if (cached !== undefined) return cached;
+    let entry: { readonly text: string; readonly contributes: boolean };
+    if (child.isTextblock) {
+      const text = child.childCount === 0
+        ? ''
+        : child.childCount === 1 && child.firstChild!.isText
+          ? (child.firstChild!.text ?? '')
+          : child.textBetween(0, child.content.size, '\n', leafText);
+      entry = { text, contributes: true };
+    } else if (child.isLeaf) {
+      const text = leafText(child);
+      entry = { text, contributes: text.length > 0 };
+    } else {
+      let hasTextblock = false;
+      child.descendants((node) => {
+        if (node.isTextblock || (node.isBlock && node.isLeaf && leafText(node).length > 0)) {
+          hasTextblock = true;
+          return false;
+        }
+        return !hasTextblock;
+      });
+      entry = hasTextblock
+        ? { text: child.textBetween(0, child.content.size, '\n', leafText), contributes: true }
+        : { text: '', contributes: false };
+    }
+    blockTextCache.set(child, entry);
+    return entry;
+  };
+
+  const fullDocText = (doc: PMNode): string => {
+    if (doc === cachedTextDoc) return cachedText;
+    if (isEmptyDoc(doc)) {
+      cachedTextDoc = doc;
+      cachedText = '';
+      return '';
+    }
+    const count = doc.childCount;
+    let text: string;
+    if (count === 1) {
+      text = blockTextEntry(doc.firstChild!).text;
+    } else {
+      const parts: string[] = [];
+      for (let i = 0; i < count; i++) {
+        const entry = blockTextEntry(doc.child(i));
+        if (entry.contributes) parts.push(entry.text);
+      }
+      text = parts.join('\n');
+    }
+    cachedTextDoc = doc;
+    cachedText = text;
+    return text;
+  };
+
+  const docHasImage = (doc: PMNode): boolean => {
+    if (doc === cachedImageDoc) return cachedHasImage;
+    let found = false;
+    doc.descendants((node) => {
+      if (node.type === nodes['image']) found = true;
+      return !found;
+    });
+    cachedImageDoc = doc;
+    cachedHasImage = found;
+    return found;
+  };
+
+  const docHasContent = (doc: PMNode): boolean => {
+    if (isEmptyDoc(doc)) return false;
+    if (doc === cachedTextDoc) return cachedText.trim() !== '' || docHasImage(doc);
+    let found = false;
+    doc.descendants((node) => {
+      if (node.type === nodes['image']) {
+        found = true;
+        return false;
+      }
+      if (node.isText && node.text && /\S/.test(node.text)) {
+        found = true;
+        return false;
+      }
+      return !found;
+    });
+    return found;
+  };
 
   const rectAround = (from: number, to: number): DOMRect | null => {
     const DOMRectCtor = document.defaultView?.DOMRect;
@@ -599,25 +763,41 @@ export function createRichTextEngine(
     dom: view.dom,
     initial: initialCanonical,
     setContent(html, options) {
+      const parsePolicy = currentParsePolicy();
+      const linkPolicy = currentLinkPolicy();
+      if (
+        options?.onlyIfChanged &&
+        view.state.doc === cachedHtmlDoc &&
+        linkPolicy === cachedHtmlLinkPolicy &&
+        parsePolicy === cachedHtmlParsePolicy &&
+        html === cachedHtml
+      ) {
+        return { html: cachedHtml, removed: 0, changed: false };
+      }
       const { doc, removed } = parseDoc(html);
+      if (options?.onlyIfChanged && doc.eq(view.state.doc)) {
+        const currentHtml = serialize(view.state.doc);
+        cachedHtmlParsePolicy = parsePolicy;
+        return { html: currentHtml, removed, changed: false };
+      }
       const serialized = serialize(doc);
       if (options?.onlyIfChanged && serialized === serialize(view.state.doc)) {
+        cachedHtmlParsePolicy = parsePolicy;
         return { html: serialized, removed, changed: false };
       }
+      cachedHtmlDoc = doc;
+      cachedHtmlLinkPolicy = linkPolicy;
+      cachedHtmlParsePolicy = parsePolicy;
+      cachedHtml = serialized;
       view.updateState(createState(doc));
+      syncDomAttributes(view.dom);
       return { html: serialized, removed, changed: true };
     },
     getHtml: () => serialize(view.state.doc),
     isEmpty: () => isEmptyDoc(view.state.doc),
-    getText: () => textBetween(view.state.doc, 0, view.state.doc.content.size),
-    hasImage() {
-      let found = false;
-      view.state.doc.descendants((node) => {
-        if (node.type === nodes['image']) found = true;
-        return !found;
-      });
-      return found;
-    },
+    hasContent: () => docHasContent(view.state.doc),
+    getText: () => fullDocText(view.state.doc),
+    hasImage: () => docHasImage(view.state.doc),
     apply(action, options) {
       const cmd = command(action, options);
       return cmd ? run(cmd) : false;
@@ -684,6 +864,8 @@ export function createRichTextEngine(
     },
     selectedText() {
       const { from, to } = view.state.selection;
+      if (from === to) return '';
+      if (from === 0 && to === view.state.doc.content.size) return fullDocText(view.state.doc);
       return textBetween(view.state.doc, from, to);
     },
     isSelectionEmpty: () => view.state.selection.empty,
@@ -710,15 +892,22 @@ export function createRichTextEngine(
         return true;
       });
     },
+    syncAttributes() {
+      syncDomAttributes(view.dom);
+    },
     refresh() {
+      syncDomAttributes(view.dom);
       const enabled = settings.inputRules();
       const nextTaskRules = enabled && taskListEnabled();
+      const nextEditable = settings.editable();
       if (enabled !== rulesEnabled || nextTaskRules !== taskRulesEnabled) {
         rulesEnabled = enabled;
         taskRulesEnabled = nextTaskRules;
+        lastEditable = nextEditable;
         view.updateState(view.state.reconfigure({ plugins: plugins() }));
-      } else {
-        // Re-runs the `editable` and `attributes` props.
+      } else if (nextEditable !== lastEditable) {
+        lastEditable = nextEditable;
+        // Re-runs the `editable` prop without touching unrelated DOM attributes.
         view.setProps({});
       }
     },
@@ -728,6 +917,12 @@ export function createRichTextEngine(
       pendingSource = null;
       pendingRemoved = 0;
       pendingToken++;
+      cachedHtmlDoc = null;
+      cachedTextDoc = null;
+      cachedImageDoc = null;
+      cachedCmdStateFor = null;
+      cachedCmdState = null;
+      clearDomAttributes(view.dom);
       view.destroy();
     },
   };

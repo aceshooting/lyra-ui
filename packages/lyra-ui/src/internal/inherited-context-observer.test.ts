@@ -447,6 +447,51 @@ it('retires a root observation and removes its slotchange listener before releas
   }
 });
 
+it('ignores unrelated ancestor inline style writes without computing style, while still reacting to direction writes', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  let stop: (() => void) | undefined;
+  try {
+    const foreignWindow = frame.contentWindow!;
+    const foreignDocument = frame.contentDocument!;
+    const wrapper = foreignDocument.createElement('div');
+    const host = foreignDocument.createElement('div') as unknown as TestHost;
+    let updates = 0;
+    host.requestUpdate = () => {
+      updates += 1;
+    };
+    wrapper.append(host);
+    foreignDocument.body.append(wrapper);
+
+    stop = observeInheritedContext(host);
+    recordInheritedDirectionRead(host, 'ltr');
+    await flushObserverDelivery();
+
+    let computedStyleReads = 0;
+    const originalGetComputedStyle = foreignWindow.getComputedStyle.bind(foreignWindow);
+    foreignWindow.getComputedStyle = ((el: Element, pseudo?: string | null) => {
+      computedStyleReads += 1;
+      return originalGetComputedStyle(el, pseudo);
+    }) as typeof foreignWindow.getComputedStyle;
+
+    // Scroll-lock and overlay-stack inline styles cannot change inherited direction.
+    foreignDocument.documentElement.style.overflow = 'hidden';
+    foreignDocument.documentElement.style.paddingInlineEnd = '15px';
+    wrapper.style.setProperty('--lr-overlay-stack-index', '1000');
+    await flushObserverDelivery();
+    expect(computedStyleReads, 'non-direction inline styles must not trigger getComputedStyle').to.equal(0);
+    expect(updates).to.equal(0);
+
+    // An actual direction inline style write still invalidates the host.
+    wrapper.style.direction = 'rtl';
+    await flushObserverDelivery();
+    expect(updates).to.equal(1);
+  } finally {
+    stop?.();
+    frame.remove();
+  }
+});
+
 describe('reads outside an update', () => {
   it('re-validates a control when an ancestor locale changes away and back', async () => {
     await import('../components/lr-textarea.js');

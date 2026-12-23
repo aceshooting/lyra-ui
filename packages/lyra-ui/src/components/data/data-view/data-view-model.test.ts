@@ -172,5 +172,27 @@ describe('data-view model', () => {
       const model = resolveDataViewModel(rows, [{ id: 'region' }, { id: 'sales' }], {});
       expect(model.applicableViews).to.deep.equal(['table', 'bar']);
     });
+
+    it('formats labels only for kept slices and preserves source order on ties', () => {
+      const tiedRows = [
+        { region: 'r0', sales: 10 },
+        { region: 'r1', sales: 20 },
+        { region: 'r2', sales: 20 },
+        { region: 'r3', sales: 20 },
+        { region: 'r4', sales: 5 },
+      ];
+      const model = resolveDataViewModel(tiedRows, [{ id: 'region' }, { id: 'sales' }], {});
+      let calls = 0;
+      const result = dataViewPieSlices(tiedRows, model, 3, 'Others', (value) => {
+        calls += 1;
+        return String(value);
+      });
+      expect(result).to.deep.equal({
+        labels: ['r1', 'r2', 'Others'],
+        values: [20, 20, 35],
+        grouped: 3,
+      });
+      expect(calls).to.equal(2);
+    });
   });
 });

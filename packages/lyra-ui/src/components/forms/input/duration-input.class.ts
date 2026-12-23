@@ -338,6 +338,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     if (!this.hasUpdated) return;
     const invalid = !isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.internals.validity.valid;
     this.toggleAttribute('data-invalid', invalid);
+    this.renderRoot.querySelector<HTMLElement>('[part~="input-wrapper"]')?.toggleAttribute('data-user-invalid', invalid);
   }
 
   private quantity(value: number): string {
@@ -408,11 +409,12 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
       errorText: this.errorText || surfacedError };
     const state = formControlSupportingState(supporting);
     const text = this.draft ?? formatDurationDraft(this.value, this.unit, this.format, this.effectiveLocale);
+    const userInvalid = !barred && this.hasInteracted && !this.internals.validity.valid;
     return html`<div part="form-control">
       <label part="form-control-label" for="duration" ?hidden=${!caption}>
         <span part="label">${this.label}<slot name="label"></slot></span>
       </label>
-      <div part="base input-wrapper"><input id="duration" part="input" type="text" dir="ltr"
+      <div part="base input-wrapper" ?data-user-invalid=${userInvalid}><input id="duration" part="input" type="text" dir="ltr"
         placeholder=${this.placeholder} ?disabled=${this.effectiveDisabled}
         ?readonly=${this.readonly} ?required=${this.required}
         aria-label=${this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? (caption ? nothing : this.localize('duration'))}

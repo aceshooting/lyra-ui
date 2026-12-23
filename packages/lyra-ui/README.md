@@ -235,6 +235,9 @@ From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or nar
 - **Languages and typography.** 81 optional catalogs in `@aceshooting/lyra-translations` plus built-in English
   ([`locales.json`](./locales.json), [import guide](./llms/shared/localization-and-rtl.md#ready-made-catalogs-aceshootinglyra-translationslocalejs)) and
   [typography utilities](./llms/shared.md#typography).
+- **Reproducible benchmarks.** Open-source head-to-head Chromium CDP runtime and ESM bundle-size
+  comparisons against 14 UI, chart, data-grid, virtual-list, and graph libraries live in
+  [aceshooting/lyra-ui-benchmarks](https://github.com/aceshooting/lyra-ui-benchmarks).
 
 The [roadmap](https://github.com/aceshooting/lyra-ui/blob/main/docs/roadmap.md#version-plan) tracks
 upcoming work. See the [changelog](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/CHANGELOG.md)

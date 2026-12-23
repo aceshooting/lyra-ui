@@ -250,10 +250,12 @@ export function renderScatterPlot(
     }
   }
 
-  const markIndexes = model.markIndexMap();
-  const activeMarkIndex = plot.normalizedMarkIndex();
+  const markIndexes = suppressMarks ? undefined : model.markIndexMap();
+  const activeMarkIndex = suppressMarks ? -1 : plot.normalizedMarkIndex();
   const numberFormat = getNumberFormat(model.view.locale());
   const hitPoints: LineHitPoint[] = [];
+  plot.renderedPrepared = model.prepared;
+  plot.lineHitPoints = hitPoints;
   let hasAnyScatterPoint = false;
   if (!awaitingFitMeasurement) {
     if (suppressMarks) {
@@ -307,40 +309,9 @@ export function renderScatterPlot(
         label,
         value: formatChartValue(point.y, model.view.locale(), numberFormat),
       });
-      const markIndex = markIndexes.get(`${di}:${i}`)!;
+      const markIndex = markIndexes!.get(`${di}:${i}`)!;
       const selected = selectedIndices.has(i);
-      const activate = (event: MouseEvent) => plot.emitNearestLinePoint(event, hitPoints, di, i);
-      return svg`
-        <g class="mark-hit-group">
-          <circle
-            data-mark-hit-target="point"
-            aria-hidden="true"
-            cx=${cx}
-            cy=${cy}
-            r=${Math.max(12, radius ?? 12)}
-            @click=${activate}
-          ></circle>
-          <circle
-            part="point"
-            cx=${cx}
-            cy=${cy}
-            r=${radius ?? nothing}
-            fill=${color}
-            style=${styleMap(pointStyle)}
-            tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
-            role="button"
-            aria-label=${titleText}
-            aria-pressed=${selected ? 'true' : 'false'}
-            ?data-selected=${selected}
-            data-mark-index=${markIndex}
-            data-dataset-index=${di}
-            data-index=${i}
-            @click=${activate}
-            @focus=${() => controls.focus(markIndex)}
-            @keydown=${(e: KeyboardEvent) => controls.keyDown(e, di, i, markIndex)}
-          >${plot.markTitle(titleText)}</circle>
-        </g>
-      `;
+      return svg`<g class="mark-hit-group"><circle data-mark-hit-target="point" aria-hidden="true" cx=${cx} cy=${cy} r=${Math.max(12, radius ?? 12)}></circle><circle part="point" cx=${cx} cy=${cy} r=${radius ?? nothing} fill=${color} style=${styleMap(pointStyle)} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} role="button" aria-label=${titleText} aria-pressed=${selected ? 'true' : 'false'} ?data-selected=${selected} data-mark-index=${markIndex} data-dataset-index=${di} data-index=${i}>${plot.markTitle(titleText)}</circle></g>`;
     });
   });
 

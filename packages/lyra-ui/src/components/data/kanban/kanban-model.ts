@@ -157,6 +157,8 @@ export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknow
   const placements = new Map<string, LyraKanbanPlacement & { card: LyraKanbanCard }>();
   if (isRuntimeArray(cards) && columnList.length > 0) {
     const source = cards as readonly unknown[];
+    let lastColId: string | undefined;
+    let lastCell: LyraKanbanCard[] | undefined;
     for (let index = 0; index < source.length; index += 1) {
       const entry = source[index];
       if (typeof entry !== 'object' || entry === null) continue;
@@ -167,25 +169,37 @@ export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknow
       try {
         id = record['id'];
         column = record['column'];
-        if (hasLanes) laneRaw = record['lane'];
+        if (cellByColLane) laneRaw = record['lane'];
       } catch {
         continue;
       }
-      if (typeof id !== 'string' || !nonBlank(id) || placements.has(id) || typeof column !== 'string') continue;
-      let lane: string | null = null;
+      if (typeof id !== 'string' || !nonBlank(id) || typeof column !== 'string' || placements.has(id)) continue;
       let cell: LyraKanbanCard[] | undefined;
+      let lane: string | null = null;
       if (cellByColLane) {
         if (typeof laneRaw !== 'string') continue;
         cell = cellByColLane.get(column)?.get(laneRaw);
         lane = laneRaw;
       } else {
-        cell = cellByCol.get(column);
+        cell = column === lastColId ? lastCell : cellByCol.get(column);
+        if (cell) {
+          lastColId = column;
+          lastCell = cell;
+        }
       }
       if (!cell) continue;
       const card = entry as LyraKanbanCard;
       placements.set(id, { card, column, lane, index: cell.length });
       cell.push(card);
-      counts.set(column, (counts.get(column) ?? 0) + 1);
+    }
+    for (const column of columnList) {
+      if (cellByColLane) {
+        let total = 0;
+        for (const list of cellByColLane.get(column.id)!.values()) total += list.length;
+        counts.set(column.id, total);
+      } else {
+        counts.set(column.id, cellByCol.get(column.id)!.length);
+      }
     }
   }
   const model: KanbanModel = { columns: columnList, lanes: laneModels, hasLanes, cells, placements };

@@ -83,4 +83,26 @@ describe('lr-otp-input contained appearance', () => {
       await resetMouse();
     }
   });
+
+  it('skips scroll-overflow layout reads when toggling disabled, readonly, required, or autosubmit', async () => {
+    const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="6"></lr-otp-input>`);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="segments"]')!;
+    const scrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+    let reads = 0;
+    Object.defineProperty(row, 'scrollWidth', {
+      configurable: true,
+      get() { reads += 1; return scrollWidth.get!.call(this); },
+    });
+    try {
+      for (const attr of ['disabled', 'readonly', 'required', 'autosubmit'] as const) {
+        el.toggleAttribute(attr);
+        await el.updateComplete;
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(reads, 'non-geometric toggles never re-measure segments scrollWidth').to.equal(0);
+    } finally {
+      Reflect.deleteProperty(row, 'scrollWidth');
+    }
+  });
 });

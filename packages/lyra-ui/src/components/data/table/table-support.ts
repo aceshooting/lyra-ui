@@ -1,6 +1,7 @@
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
+import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import { literalSetConverter } from '../../../internal/converters.js';
@@ -170,6 +171,14 @@ export function admitSnapshot<Value>(
   try {
     const iterate = values[Symbol.iterator] as () => Iterator<Value>;
     const plain = iterate === Array.prototype[Symbol.iterator];
+    if (plain && Array.isArray(values)) {
+      const array = values as readonly Value[];
+      for (let index = 0; index < limit && index < array.length; index += 1) {
+        snapshot.push(array[index]!);
+      }
+      if (snapshot.length >= limit) stoppedAtLimit = true;
+      return { rows: Object.freeze(snapshot), stoppedAtLimit, more };
+    }
     iterator = iterate.call(values);
     for (;;) {
       if (snapshot.length >= limit) {
@@ -749,9 +758,14 @@ export function isImmutableSearchRow(value: unknown): boolean {
   try {
     if (!Object.isFrozen(value) || 'toJSON' in value ||
       (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) return false;
-    return Object.values(Object.getOwnPropertyDescriptors(value)).every(descriptor =>
-      'value' in descriptor && (descriptor.value === null ||
-        (typeof descriptor.value !== 'object' && typeof descriptor.value !== 'function')));
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor)) return false;
+      const prop = descriptor.value;
+      if (prop !== null && (typeof prop === 'object' || typeof prop === 'function')) return false;
+    }
+    return true;
   } catch { return false; }
 }
 
@@ -816,12 +830,11 @@ export function createFilterStringifier(): (row: unknown) => string {
   return (row) => {
     try {
       if (isPlainRecordWithoutToJson(row)) {
-        const keys = Object.keys(row);
         let out = '{';
         let written = false;
         let seen: Set<object> | undefined;
-        for (let index = 0; index < keys.length; index += 1) {
-          const key = keys[index]!;
+        for (const key in row) {
+          if (!Object.hasOwn(row, key)) continue;
           const value = row[key];
           if (value === undefined) continue;
           const type = typeof value;
@@ -860,6 +873,52 @@ const JSON_PUNCTUATION = /[\x22':,{}[\]\\]/;
 const NUMBER_OR_NULL_NEEDLE = /^[0-9e.+nlu-]*$/;
 const BIGINT_NEEDLE = /^[0-9-]*$/;
 
+function isAsciiText(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) > 0x7f) return false;
+  }
+  return true;
+}
+
+function isAsciiLowerSafeLocale(locale: string): boolean {
+  const resolved = resolveIntlLocale(locale);
+  const primary = resolved.slice(0, 2).toLowerCase();
+  const third = resolved.charCodeAt(2);
+  return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
+}
+
+/** Zero-allocation ASCII case-insensitive substring check with automatic fallback to full
+ *  locale-aware NFKD folding whenever a non-ASCII code unit is encountered. */
+function asciiCaseInsensitiveIncludes(haystack: string, needle: string, locale: string): boolean {
+  const nLen = needle.length;
+  const hLen = haystack.length;
+  if (nLen === 0) return true;
+  if (hLen < nLen) {
+    for (let index = 0; index < hLen; index += 1) {
+      if (haystack.charCodeAt(index) > 0x7f) return foldSearchText(haystack, locale).includes(needle);
+    }
+    return false;
+  }
+  const firstLower = needle.charCodeAt(0);
+  const firstUpper = firstLower >= 97 && firstLower <= 122 ? firstLower - 32 : firstLower;
+  const limit = hLen - nLen;
+  for (let index = 0; index < hLen; index += 1) {
+    const code = haystack.charCodeAt(index);
+    if (code > 0x7f) return foldSearchText(haystack, locale).includes(needle);
+    if (index <= limit && (code === firstLower || code === firstUpper)) {
+      let offset = 1;
+      for (; offset < nLen; offset += 1) {
+        let hCode = haystack.charCodeAt(index + offset);
+        if (hCode > 0x7f) return foldSearchText(haystack, locale).includes(needle);
+        if (hCode >= 65 && hCode <= 90) hCode += 32;
+        if (hCode !== needle.charCodeAt(offset)) break;
+      }
+      if (offset === nLen) return true;
+    }
+  }
+  return false;
+}
+
 /** Matches a live mutable row against a pre-folded needle without serializing a full JSON string
  *  for flat plain objects, while preserving exact own-property read, throwing-getter, BigInt,
  *  circular-reference, `toJSON`, and locale-folding semantics. */
@@ -871,6 +930,7 @@ export function createRowFilterMatcher(
   const hasJsonPunctuation = JSON_PUNCTUATION.test(normalizedNeedle);
   const canMatchNumber = NUMBER_OR_NULL_NEEDLE.test(normalizedNeedle);
   const canMatchBigInt = BIGINT_NEEDLE.test(normalizedNeedle);
+  const useAsciiFastPath = isAsciiLowerSafeLocale(locale) && isAsciiText(normalizedNeedle);
   const nullMatches = 'null'.includes(normalizedNeedle);
   const trueMatches = 'true'.includes(normalizedNeedle);
   const falseMatches = 'false'.includes(normalizedNeedle);
@@ -881,11 +941,10 @@ export function createRowFilterMatcher(
       if (!isPlainRecordWithoutToJson(row)) {
         return foldSearchText(stringify(row), locale).includes(normalizedNeedle);
       }
-      const keys = Object.keys(row);
       let matched = false;
       let seen: Set<object> | undefined;
-      for (let index = 0; index < keys.length; index += 1) {
-        const key = keys[index]!;
+      for (const key in row) {
+        if (!Object.hasOwn(row, key)) continue;
         const value = row[key];
         if (value === undefined) continue;
         const type = typeof value;
@@ -916,7 +975,10 @@ export function createRowFilterMatcher(
           continue;
         }
         if (type === 'string') {
-          if (foldSearchText(value as string, locale).includes(normalizedNeedle)) matched = true;
+          const hit = useAsciiFastPath
+            ? asciiCaseInsensitiveIncludes(value as string, normalizedNeedle, locale)
+            : foldSearchText(value as string, locale).includes(normalizedNeedle);
+          if (hit) matched = true;
         } else if (type === 'number') {
           if (canMatchNumber) {
             const text = Number.isFinite(value) ? String(value) : 'null';

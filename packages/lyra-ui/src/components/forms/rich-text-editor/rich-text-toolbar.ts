@@ -1,21 +1,55 @@
-import { svg, type SVGTemplateResult } from 'lit';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { collectComposedFocusTargets, isSemanticActionElement } from '../../../internal/focus-navigation.js';
+import { FORMAT_BASE_ACTIONS } from '../../../internal/format-actions.js';
 import {
   formatShortcutAction,
   type FormatShortcutWords,
   type FormatToolbarAction,
 } from '../../../internal/format-toolbar.js';
+import { hotkeyAriaKeyShortcuts, parseHotkey, type ParsedHotkey } from '../../../internal/hotkey.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import type { TabIndexLease } from '../../../internal/roving-toolbar.js';
 import { isLyraToolbarActionProvider, type LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 
 /** Extended action names owned by `<lr-rich-text-editor>` beyond `FormatToolbarAction`. */
-export type RichTextExtendedAction = 'task-list' | 'table';
+type RichTextExtendedAction = 'task-list' | 'table';
 
 /** Full action union supported by `<lr-rich-text-editor>`. */
 export type RichTextAction = FormatToolbarAction | RichTextExtendedAction;
+
+export const RICH_TEXT_ACTIONS: readonly RichTextAction[] = [
+  ...FORMAT_BASE_ACTIONS,
+  'task-list',
+  'table',
+  'underline',
+  'strikethrough',
+  'code-block',
+  'horizontal-rule',
+  'clear-formatting',
+  'undo',
+  'redo',
+];
+
+/** Actions with an on/off state, rendered with `aria-pressed`. */
+export const TOGGLE_ACTIONS: ReadonlySet<RichTextAction> = new Set<RichTextAction>([
+  'heading', 'bold', 'italic', 'underline', 'strikethrough', 'code', 'link', 'quote',
+  'bulleted-list', 'numbered-list', 'task-list', 'code-block',
+]);
+
+/** Commands that are unavailable rather than merely off when they would do nothing. */
+export const CONDITIONAL_ACTIONS: ReadonlySet<RichTextAction> = new Set<RichTextAction>([
+  'undo', 'redo', 'clear-formatting', 'table',
+]);
+
+export const INPUT_TYPES: Partial<Record<RichTextAction, string>> = {
+  bold: 'formatBold',
+  italic: 'formatItalic',
+  underline: 'formatUnderline',
+  strikethrough: 'formatStrikeThrough',
+  undo: 'historyUndo',
+  redo: 'historyRedo',
+};
 
 /** Supported operations when invoking `applyFormat('table', { operation })`. */
 export type LyraRichTextTableOperation =
@@ -39,13 +73,85 @@ export interface RichTextFormatOptions {
   operation?: LyraRichTextTableOperation | undefined;
 }
 
-const EXTENDED_GLYPHS: Readonly<Record<RichTextExtendedAction, SVGTemplateResult>> = {
-  'task-list': svg`<rect x="3.5" y="4.5" width="4.5" height="4.5" rx="1"></rect><path d="m4.5 6.8 1 1 2-2.2M11 6.75h9.5"></path><rect x="3.5" y="14.5" width="4.5" height="4.5" rx="1"></rect><path d="M11 16.75h9.5"></path>`,
-  table: svg`<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"></rect><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"></path>`,
+interface RichTextButtonSpec {
+  readonly path: string;
+  readonly hotkey?: string;
+  readonly shiftCode?: string;
+}
+
+const TOOLBAR_ACTION_SPECS: Readonly<Record<RichTextAction, RichTextButtonSpec>> = {
+  heading: { path: 'M6 5v14M18 5v14M6 12h12' },
+  bold: { hotkey: 'mod+b', path: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z' },
+  italic: { hotkey: 'mod+i', path: 'M10 5h8M6 19h8M14 5l-4 14' },
+  code: { hotkey: 'mod+e', path: 'M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5' },
+  link: { hotkey: 'mod+k', path: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1' },
+  quote: { shiftCode: 'Period', path: 'M5 6v12M9 8h10M9 12h10M9 16h7' },
+  'bulleted-list': { shiftCode: 'Digit8', path: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' },
+  'numbered-list': { shiftCode: 'Digit7', path: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.5 14.5a1.5 1.5 0 0 1 3 .5L3.5 19h3' },
+  'task-list': {
+    shiftCode: 'Digit9',
+    path: 'M4.5 4.5h2.5a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1zM4.5 6.8l1 1 2-2.2M11 6.75h9.5M4.5 14.5h2.5a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1zM11 16.75h9.5',
+  },
+  table: {
+    path: 'M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5v-12a1.5 1.5 0 0 1 1.5-1.5zM3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15',
+  },
+  underline: { hotkey: 'mod+u', path: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14' },
+  strikethrough: { hotkey: 'mod+shift+x', path: 'M4 12h16M16.5 7.5C16 5.5 14.2 4.5 12 4.5c-2.5 0-4.5 1.3-4.5 3.5 0 1.3.7 2.3 2 3M8 16.5c.6 2 2.4 3 4.5 3 2.5 0 4.5-1.3 4.5-3.5 0-.8-.2-1.4-.6-2' },
+  'code-block': { hotkey: 'mod+alt+c', path: 'M4 4h16v16H4zM9.5 9 7 12l2.5 3M14.5 9l2.5 3-2.5 3' },
+  'horizontal-rule': { path: 'M4 12h16M8 7h8M8 17h8' },
+  'clear-formatting': { hotkey: 'mod+\\', path: 'M6 5h12M12 5l-3 14M15 13l5 5M20 13l-5 5' },
+  undo: { hotkey: 'mod+z', path: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11' },
+  redo: { hotkey: 'mod+shift+z', path: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13' },
 };
 
-/** Whether `action` is one of the extended actions (`task-list` or `table`). */
-export function isExtendedAction(action: RichTextAction): action is RichTextExtendedAction {
+const PARSED_HOTKEYS = new Map<string, ParsedHotkey | null>();
+function parsedHotkey(source: string): ParsedHotkey | null {
+  let cached = PARSED_HOTKEYS.get(source);
+  if (cached === undefined) {
+    cached = parseHotkey(source);
+    PARSED_HOTKEYS.set(source, cached);
+  }
+  return cached;
+}
+
+function shiftedKey(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  return code === 'Period' ? '.' : code.replace('Digit', '');
+}
+
+/** Single-path SVG geometry and shortcut metadata for every `<lr-rich-text-editor>` toolbar action. */
+export function richTextToolbarButtonMeta(
+  action: RichTextAction,
+  isMac: boolean,
+  words: () => FormatShortcutWords,
+): { readonly path: string; readonly shortcut?: string; readonly title?: string } {
+  const spec = TOOLBAR_ACTION_SPECS[action];
+  const parsed = spec.hotkey ? parsedHotkey(spec.hotkey) : null;
+  const shifted = shiftedKey(spec.shiftCode);
+  let shortcut: string | undefined;
+  if (spec.hotkey) shortcut = hotkeyAriaKeyShortcuts(parsed, isMac) ?? undefined;
+  else if (shifted) shortcut = `${isMac ? 'Meta' : 'Control'}+Shift+${shifted}`;
+
+  const key = parsed ? parsed.key.toUpperCase() : shifted;
+  let title: string | undefined;
+  if (key) {
+    const shift = Boolean(shifted) || Boolean(parsed?.shift);
+    const alt = Boolean(parsed?.alt);
+    if (isMac) {
+      title = `${alt ? '⌥' : ''}${shift ? '⇧' : ''}⌘${key}`;
+    } else {
+      const labels = words();
+      title = [labels.control, alt ? labels.alt : '', shift ? labels.shift : '', key].filter(Boolean).join('+');
+    }
+  }
+  return {
+    path: spec.path,
+    ...(shortcut ? { shortcut } : {}),
+    ...(title ? { title } : {}),
+  };
+}
+
+function isExtendedAction(action: RichTextAction): action is RichTextExtendedAction {
   return action === 'task-list' || action === 'table';
 }
 
@@ -62,28 +168,6 @@ export function richTextShortcutAction(
   }
   const baseActions = actions.filter((action): action is FormatToolbarAction => !isExtendedAction(action));
   return formatShortcutAction(event, baseActions, isMac);
-}
-
-/** Glyph and shortcut metadata for an extended toolbar action (`task-list` or `table`). */
-export function extendedToolbarButtonMeta(
-  action: RichTextExtendedAction,
-  isMac: boolean,
-  words: () => FormatShortcutWords,
-): { readonly glyph: SVGTemplateResult; readonly shortcut?: string; readonly title?: string } {
-  let title: string | undefined;
-  if (action === 'task-list') {
-    if (isMac) {
-      title = '⇧⌘9';
-    } else {
-      const labels = words();
-      title = [labels.control, labels.shift, '9'].filter(Boolean).join('+');
-    }
-  }
-  return {
-    glyph: EXTENDED_GLYPHS[action],
-    ...(action === 'task-list' ? { shortcut: `${isMac ? 'Meta' : 'Control'}+Shift+9` } : {}),
-    ...(title ? { title } : {}),
-  };
 }
 
 const COMPOSITE_ROLES = new Set([

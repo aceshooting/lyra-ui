@@ -1,6 +1,16 @@
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { classifyOptionalPeerImportError, type OptionalPeerFailure } from '../../../internal/optional-peer-failure.js';
 import type { EmojiPickerGroup, EmojiPickerItem } from './emoji-types.js';
+
+/**
+ * Remembers whether this runtime requires `{ with: { type: 'json' } }` first (Node's native ESM
+ * loader or a raw `application/json` server) vs a plain module import first (browser dev servers
+ * and bundlers such as Vite, WTR, esbuild, Rollup and webpack that serve `.json` as
+ * `text/javascript`, where attempting `{ with: { type: 'json' } }` first logs a Chromium console
+ * MIME error even when caught).
+ */
+let preferJsonAttributeImport = typeof document === 'undefined';
 
 /**
  * Imports a JSON emoji dataset with `{ with: { type: 'json' } }` first (required by Node's native
@@ -28,6 +38,34 @@ export async function importJsonWithJsFallback(
   }
 }
 
+/**
+ * Picks the console-clean import order for the current runtime: in browsers, tries a plain module
+ * import first (succeeding cleanly under Vite/WTR/bundlers without triggering Chromium's JSON-MIME
+ * console error) and falls back to `{ with: { type: 'json' } }` for static `application/json`
+ * servers; in Node, tries `{ with: { type: 'json' } }` first.
+ *
+ * @internal Exposed for unit tests exercising both orderings directly.
+ */
+export async function importLocaleJsonWithFallback(
+  importJson: () => Promise<unknown>,
+  importModule: () => Promise<unknown>,
+  preferJson = preferJsonAttributeImport,
+): Promise<unknown> {
+  if (preferJson) return importJsonWithJsFallback(importJson, importModule);
+  try {
+    return await importModule();
+  } catch (error) {
+    if (classifyOptionalPeerImportError(error) === 'missing') throw error;
+    try {
+      const result = await importJson();
+      preferJsonAttributeImport = true;
+      return result;
+    } catch {
+      throw error;
+    }
+  }
+}
+
 // The locale directories `emoji-picker-element-data` actually ships -- verified against the
 // installed `emoji-picker-element-data@1.8.0` package tree: only the directories that hold an
 // `emojibase/data.json` (zh-hant, for example, ships CLDR data only). Not every BCP-47 tag has its own directory (e.g. no `fr-CA`), hence the
@@ -35,40 +73,40 @@ export async function importJsonWithJsFallback(
 // consumer bundlers can resolve and split each locale's dataset; a template-literal specifier is
 // not statically analyzable and fails to resolve in bundled builds.
 const LOCALE_DATA_IMPORTERS: Readonly<Record<string, () => Promise<unknown>>> = Object.freeze({
-  'en': () => importJsonWithJsFallback(
+  'en': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/en/emojibase/data.json', {}),
   ),
-  'en-gb': () => importJsonWithJsFallback(
+  'en-gb': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/en-gb/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/en-gb/emojibase/data.json', {}),
   ),
-  'fr': () => importJsonWithJsFallback(
+  'fr': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/fr/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/fr/emojibase/data.json', {}),
   ),
-  'ja': () => importJsonWithJsFallback(
+  'ja': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/ja/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/ja/emojibase/data.json', {}),
   ),
-  'ru': () => importJsonWithJsFallback(
+  'ru': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/ru/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/ru/emojibase/data.json', {}),
   ),
-  'sv': () => importJsonWithJsFallback(
+  'sv': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/sv/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/sv/emojibase/data.json', {}),
   ),
-  'zh': () => importJsonWithJsFallback(
+  'zh': () => importLocaleJsonWithFallback(
     () => import('emoji-picker-element-data/zh/emojibase/data.json', { with: { type: 'json' } }),
     () => import('emoji-picker-element-data/zh/emojibase/data.json', {}),
   ),
 });
 
 /** Admission ceilings `<lr-emoji-picker>` applies to any group list, built-in or caller-supplied. */
-export const EMOJI_PICKER_MAX_GROUPS = 64;
-export const EMOJI_PICKER_MAX_EMOJIS = 20_000;
-export const EMOJI_PICKER_MAX_SHORTCODES = 64;
+const EMOJI_PICKER_MAX_GROUPS = 64;
+const EMOJI_PICKER_MAX_EMOJIS = 20_000;
+const EMOJI_PICKER_MAX_SHORTCODES = 64;
 
 const SUPPORTED_LOCALE_DIRECTORIES: ReadonlySet<string> = new Set(Object.keys(LOCALE_DATA_IMPORTERS));
 
@@ -318,4 +356,100 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
     admitted += 1;
   }
   return [...byGroup.entries()].sort(([a], [b]) => a - b).map(([, group]) => group);
+}
+
+/** One read of a caller array's `length`, as a non-negative safe integer; `undefined` when a
+ *  hostile proxy throws or reports something that is not a length. */
+function readLength(source: readonly unknown[]): number | undefined {
+  try {
+    const length: unknown = source.length;
+    return typeof length === 'number' && Number.isSafeInteger(length) && length >= 0 ? length : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export const groupSnapshotLimits = new WeakMap<object, boolean>();
+
+export function snapshotEmojiGroups(
+  source: unknown,
+  itemSnapshots: WeakMap<object, EmojiPickerItem>,
+  replacements: Map<EmojiPickerItem, EmojiPickerItem>,
+): readonly EmojiPickerGroup[] {
+  if (!isRuntimeArray(source)) return Object.freeze([]);
+  const groups: EmojiPickerGroup[] = [];
+  const sourceLength = readLength(source);
+  if (sourceLength === undefined) {
+    groupSnapshotLimits.set(groups, false);
+    return Object.freeze(groups);
+  }
+  let remaining = EMOJI_PICKER_MAX_EMOJIS;
+  let limited = sourceLength > EMOJI_PICKER_MAX_GROUPS;
+  const groupBound = Math.min(sourceLength, EMOJI_PICKER_MAX_GROUPS);
+  let groupIndex = 0;
+  for (; groupIndex < groupBound && remaining > 0; groupIndex += 1) {
+    try {
+      const rawGroup = source[groupIndex];
+      if (rawGroup === null || typeof rawGroup !== 'object') continue;
+      const group = rawGroup as Record<string, unknown>;
+      const key = group['key'];
+      const label = group['label'];
+      const rawEmojis = group['emojis'];
+      if (typeof key !== 'string' || typeof label !== 'string' || !Array.isArray(rawEmojis)) continue;
+      const emojiCount = readLength(rawEmojis);
+      if (emojiCount === undefined) continue;
+      if (emojiCount > remaining) limited = true;
+      const emojis: EmojiPickerItem[] = [];
+      const length = Math.min(emojiCount, remaining);
+      for (let itemIndex = 0; itemIndex < length; itemIndex += 1) {
+        try {
+          const rawItem = rawEmojis[itemIndex];
+          if (rawItem === null || typeof rawItem !== 'object') continue;
+          const item = rawItem as Record<string, unknown>;
+          const emoji = item['emoji'];
+          const name = item['name'];
+          const rawShortcodes = item['shortcodes'];
+          if (
+            typeof emoji !== 'string' || typeof name !== 'string' ||
+            (rawShortcodes !== undefined && !Array.isArray(rawShortcodes))
+          ) continue;
+          let shortcodes: readonly string[] | undefined;
+          if (rawShortcodes !== undefined) {
+            const shortcodeCount = readLength(rawShortcodes);
+            if (shortcodeCount === undefined) continue;
+            if (shortcodeCount > EMOJI_PICKER_MAX_SHORTCODES) limited = true;
+            // Indexed reads into a plain array: `slice()`/`filter()` would run a subclass's species constructor.
+            const copied: string[] = [];
+            const shortcodeBound = Math.min(shortcodeCount, EMOJI_PICKER_MAX_SHORTCODES);
+            for (let shortcodeIndex = 0; shortcodeIndex < shortcodeBound; shortcodeIndex += 1) {
+              const entry: unknown = rawShortcodes[shortcodeIndex];
+              if (typeof entry === 'string') copied.push(entry);
+            }
+            shortcodes = Object.freeze(copied);
+          }
+          const cached = itemSnapshots.get(rawItem);
+          // Reuse identity only while the explicitly reassigned source still has the same content.
+          const unchanged = cached?.emoji === emoji && cached.name === name &&
+            (shortcodes === undefined ? cached.shortcodes === undefined :
+              cached.shortcodes !== undefined && cached.shortcodes.length === shortcodes.length &&
+              shortcodes.every((shortcode, index) => shortcode === cached.shortcodes?.[index]));
+          const snapshot = unchanged ? cached :
+            Object.freeze({ emoji, name, ...(shortcodes === undefined ? {} : { shortcodes }) });
+          if (cached && cached !== snapshot) replacements.set(cached, snapshot);
+          itemSnapshots.set(rawItem, snapshot);
+          emojis.push(snapshot);
+        } catch {
+          // A hostile getter invalidates only its own emoji; later valid items remain reachable.
+        }
+      }
+      remaining -= emojis.length;
+      groups.push(Object.freeze({ key, label, emojis: Object.freeze(emojis) }));
+    } catch {
+      // A hostile getter invalidates only its own group; later valid groups remain reachable.
+    }
+  }
+  // The cursor, not the admitted count: a skipped malformed group is not unexamined input.
+  if (remaining === 0 && groupIndex < groupBound) limited = true;
+  groupSnapshotLimits.set(groups, limited);
+  return Object.freeze(groups);
 }

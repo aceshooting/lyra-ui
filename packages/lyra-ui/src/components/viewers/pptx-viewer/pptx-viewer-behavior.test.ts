@@ -1657,4 +1657,91 @@ describe("lr-pptx-viewer", () => {
       restore();
     }
   });
+
+  it('bounds concurrent thumbnail renders, skips superseded queued slots, and clears residual DOM on disconnect', async () => {
+    const fake = fakeModule(100);
+    let active = 0;
+    let maxActive = 0;
+    const startedPages: number[] = [];
+    const pending: Array<{ resolve: () => void }> = [];
+    fake.viewer.renderThumbnailToContainer = (index, container) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      startedPages.push(index + 1);
+      const gate = deferred<void>();
+      pending.push({
+        resolve: () => {
+          active--;
+          gate.resolve();
+        },
+      });
+      const preview = document.createElement('div');
+      preview.dataset['slideIndex'] = String(index);
+      container.append(preview);
+      return {
+        ready: gate.promise,
+        dispose() {
+          fake.calls.disposeThumbnail++;
+          preview.remove();
+        },
+      };
+    };
+    const restore = stubFetch();
+    const targets: HTMLDivElement[] = [];
+    try {
+      const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+      el.loadRenderer = async () => fake.module;
+      el.src = 'https://example.test/large-deck.pptx';
+      await oneEvent(el, 'lr-load');
+      // Add a residual child in the container to verify teardown cleans it up.
+      el.shadowRoot!.querySelector('[part="container"]')!.append(document.createElement('div'));
+
+      for (let index = 0; index < 8; index++) {
+        const target = el.ownerDocument.createElement('div');
+        el.parentElement!.append(target);
+        targets.push(target);
+      }
+
+      // Queue 8 thumbnails concurrently; only 4 may start simultaneously.
+      const requests = targets.map((target, index) => el.renderPageThumbnailToContainer(index + 1, target));
+      expect(maxActive).to.equal(4);
+      expect(startedPages).to.deep.equal([1, 2, 3, 4]);
+
+      // Supersede target 4 (slide 5 -> slide 50) and disconnect target 5 (slide 6) while still queued.
+      const replacement = el.renderPageThumbnailToContainer(50, targets[4]!);
+      targets[5]!.remove();
+
+      // Drain all active + queued thumbnails.
+      while (pending.length > 0) {
+        pending.shift()!.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      const results = await Promise.all(requests);
+      const replacementResult = await replacement;
+
+      expect(maxActive).to.equal(4);
+      // Slide 5 (superseded) and slide 6 (disconnected) never invoked the peer renderer.
+      expect(startedPages).to.not.include(5);
+      expect(startedPages).to.not.include(6);
+      expect(results[4]).to.equal(false);
+      expect(results[5]).to.equal(false);
+      expect(replacementResult).to.not.equal(false);
+      expect(results[0]).to.not.equal(false);
+      expect(results[6]).to.not.equal(false);
+      expect(results[7]).to.not.equal(false);
+
+      // Disconnect cancels newly queued thumbnails and empties residual renderer DOM.
+      const holdRequests = targets.slice(0, 5).map((target, index) => el.renderPageThumbnailToContainer(index + 10, target));
+      el.remove();
+      await aTimeout(0);
+      while (pending.length > 0) pending.shift()!.resolve();
+      const postDisconnect = await Promise.all(holdRequests);
+      expect(postDisconnect.every((result) => result === false)).to.equal(true);
+      expect(el.shadowRoot!.querySelector('[part="container"]')?.childElementCount ?? 0).to.equal(0);
+    } finally {
+      for (const target of targets) target.remove();
+      restore();
+    }
+  });
 });

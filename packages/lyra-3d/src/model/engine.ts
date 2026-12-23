@@ -3,7 +3,7 @@ import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle, 
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, LYRA_3D_WORLD_LIMIT, orbitCameraPose, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle, type Lyra3dRgba } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
-import { snapshotVisualState } from '../core/visual-state.js';
+import { snapshotVisualState, type VisualStateRows } from '../core/visual-state.js';
 import { createPointsEngine } from '../points/engine.js';
 import type { PointsEngine, PointsEngineData } from '../points/types.js';
 import { admitModel, ModelAdmissionError } from './admission.js';
@@ -22,7 +22,7 @@ interface ModelEngineServices {
   readonly prepare?: typeof prepareModel;
 }
 interface MaterialPaint { material: Material; highlight: Material; opacity: number; transparent: boolean }
-interface Drawable { object: Object3D; center: Lyra3dWorldPoint; paints: MaterialPaint[]; array: boolean; original: Material | Material[] }
+interface Drawable { object: Object3D; center: Lyra3dWorldPoint; paints: MaterialPaint[]; painted?: Material[]; array: boolean; original: Material | Material[] }
 interface InstalledModel {
   parsed: ParsedModel;
   drawables: Drawable[];
@@ -106,7 +106,8 @@ function drawableData(parsed: ParsedModel): { drawables: Drawable[]; objects: Ob
     geometry.boundingBox!.getCenter(center).applyMatrix4(object.matrixWorld);
     objectIndices.set(object, result.length);
     objects.push(object);
-    result.push({ object, center: { x: center.x, y: center.y, z: center.z }, paints, array: Array.isArray(current.material), original });
+    const isArray = Array.isArray(current.material);
+    result.push({ object, center: { x: center.x, y: center.y, z: center.z }, paints, painted: isArray ? new Array<Material>(paints.length) : undefined, array: isArray, original });
   });
   return { drawables: result, objects, objectIndices, convert };
 }
@@ -122,23 +123,46 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
   let pendingSize: { width: number; height: number } | undefined;
   let ambient: AmbientLight | undefined; let directional: DirectionalLight | undefined;
   const raycaster = new Raycaster(); const pointer = new Vector2(); const rayCamera = new PerspectiveCamera(LYRA_3D_FIELD_OF_VIEW * 180 / Math.PI);
-  const paintDrawables = (): void => {
-    const resolved = viewport!.style;
-    current?.drawables.forEach((drawable, index) => {
-      const selected = state.selected.has(index) || state.hover === index;
-      const override = state.focus === index || selected || resolved.forcedColors;
-      const painted = drawable.paints.map((saved) => {
+  const paintOneDrawable = (drawable: Drawable, index: number, resolved: Lyra3dViewport['style']): void => {
+    const selected = state.selected.has(index) || state.hover === index;
+    const override = state.focus === index || selected || resolved.forcedColors;
+    const dimmed = !resolved.forcedColors && state.dimmed.has(index);
+    const paints = drawable.paints;
+    if (drawable.array) {
+      const painted = drawable.painted!;
+      for (let i = 0; i < paints.length; i++) {
+        const saved = paints[i]!;
         const material = override ? saved.highlight : saved.material;
         if (override && 'color' in material && material.color instanceof Color) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
-        const dimmed = !resolved.forcedColors && state.dimmed.has(index);
         material.opacity = dimmed ? saved.opacity * 0.3 : saved.opacity;
         const transparent = dimmed || saved.transparent;
-        // Three selects an opaque program variant from this flag, so a change needs a recompile.
         if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
-        return material;
-      });
-      (drawable.object as Object3D & { material: Material | Material[] }).material = drawable.array ? painted : painted[0]!;
-    });
+        painted[i] = material;
+      }
+      (drawable.object as Object3D & { material: Material | Material[] }).material = painted;
+    } else {
+      const saved = paints[0]!;
+      const material = override ? saved.highlight : saved.material;
+      if (override && 'color' in material && material.color instanceof Color) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
+      material.opacity = dimmed ? saved.opacity * 0.3 : saved.opacity;
+      const transparent = dimmed || saved.transparent;
+      // Three selects an opaque program variant from this flag, so a change needs a recompile.
+      if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
+      (drawable.object as Object3D & { material: Material | Material[] }).material = material;
+    }
+  };
+  const paintDrawables = (rows?: VisualStateRows): void => {
+    const resolved = viewport!.style;
+    const drawables = current?.drawables;
+    if (drawables) {
+      if (rows === undefined || rows === null) {
+        for (let index = 0; index < drawables.length; index++) paintOneDrawable(drawables[index]!, index, resolved);
+      } else {
+        for (const index of rows) {
+          if (index >= 0 && index < drawables.length) paintOneDrawable(drawables[index]!, index, resolved);
+        }
+      }
+    }
     viewport!.invalidate();
   };
   const paint = (): void => {
@@ -146,10 +170,10 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     if (current?.points) { current.points.setStyle(style); current.points.setState?.(state); viewport.invalidate(); return; }
     paintDrawables();
   };
-  const paintState = (): void => {
+  const paintState = (rows?: VisualStateRows): void => {
     if (!viewport || disposed) return;
     if (current?.points) { current.points.setState?.(state); viewport.invalidate(); return; }
-    paintDrawables();
+    paintDrawables(rows);
   };
   const pick = (x: number, y: number): number | null => {
     if (!viewport || disposed || viewport.lost || !current || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > viewport.width || y > viewport.height ||
@@ -333,10 +357,10 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     },
     setState(next) {
       if (disposed) return;
-      const update = snapshotVisualState(next, state, 0);
+      const update = snapshotVisualState(next, state, current?.drawables.length ?? 0);
       if (disposed) return;
       // An equal state still draws a frame, which a caller reading the canvas back relies on.
-      state = update.state; paintState();
+      state = update.state; paintState(update.rows);
     },
     setCamera(next) { if (!disposed) { authoredCamera = true; camera = normalizeOrbitCamera(next, camera); viewport?.setOrbit(camera); } },
     fit,
@@ -357,7 +381,9 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     dispose() {
       if (disposed) return; disposed = true; generation++; controller?.abort();
       release(current); current = undefined;
-      ambient?.removeFromParent(); directional?.removeFromParent(); viewport?.dispose(); viewport = undefined; host = undefined;
+      ambient?.removeFromParent(); ambient?.dispose(); ambient = undefined;
+      directional?.removeFromParent(); directional?.dispose(); directional = undefined;
+      viewport?.dispose(); viewport = undefined; host = undefined;
     },
   };
 }

@@ -89,6 +89,19 @@ export const styles = css`
     padding: 0;
   }
 
+  /* Isolate slotted items from base-only time-extent variables so extent writes never cascade
+     style invalidation through thousands of slotted timeline items. */
+  slot {
+    --_lr-timeline-trailing-extent: initial;
+    --_lr-timeline-content-height: initial;
+  }
+
+  /* Large vertical flow timelines defer off-screen item rendering via content-visibility while
+     retaining focusability, find-in-page, and accessibility tree membership. */
+  :host(:not([scale='time']):not([orientation='horizontal'], [data-effective-orientation='horizontal'])) [part~='base'][data-large] {
+    --_lr-timeline-item-cv: auto;
+  }
+
   /* scale="time": items sit at their true proportion of the range, not evenly spaced, so the shape
      of the history shows. Absolute positioning needs a definite extent -- percentages against an
      auto-sized track resolve to zero -- hence tokenized --lr-timeline-time-extent, not content
@@ -113,6 +126,7 @@ export const styles = css`
   :host([scale='time']) ::slotted(*) {
     position: absolute;
     box-sizing: border-box;
+    contain: layout style;
     inset-block-start: var(--_lr-timeline-item-offset, 0%);
     inset-inline-start: 0;
     inline-size: 100%;

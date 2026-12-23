@@ -316,3 +316,90 @@ it('re-sorts an aggregated model via sortPivotModel without re-running field acc
   expect(cleared).to.equal(base);
   expect(labels(baseGrid.rows)).to.deep.equal(['North', 'Bergen', 'Oslo', 'South', 'Rome']);
 });
+
+it('matches aggregateValues across leaf-only margin rollups, large sums, distinct dates, and partially cached grid slices', () => {
+  const dayA = new Date(Date.UTC(2025, 4, 1));
+  const dayB = new Date(Date.UTC(2025, 4, 2));
+  const huge = 2 ** 910;
+  const records = [
+    { r1: 'A', r2: 'x', c1: 'P', c2: '1', num: 10, big: huge, tag: dayA, opt: 'yes' },
+    { r1: 'A', r2: 'x', c1: 'P', c2: '1', num: 20, big: huge, tag: new Date(dayA.getTime()), opt: '' },
+    { r1: 'A', r2: 'y', c1: 'P', c2: '2', num: -5, big: -huge, tag: dayB, opt: 'no' },
+    { r1: 'A', r2: 'y', c1: 'Q', c2: '1', num: Number.NaN, big: 5, tag: 42, opt: null },
+    { r1: 'B', r2: 'z', c1: 'Q', c2: '2', num: 100, big: huge, tag: 'label', opt: 'ok' },
+    { r1: 'B', r2: 'z', c1: 'P', c2: '1', num: 0, big: -0, tag: dayA, opt: 'ok' },
+  ];
+  const m = buildPivotModel({
+    data: records,
+    fields: [
+      { id: 'r1' }, { id: 'r2' }, { id: 'c1' }, { id: 'c2' },
+      { id: 'num', type: 'number' }, { id: 'big', type: 'number' }, { id: 'tag' }, { id: 'opt' },
+    ],
+    rows: ['r1', 'r2'],
+    columns: ['c1', 'c2'],
+    measures: [
+      { id: 's', field: 'num', aggregation: 'sum' },
+      { id: 'a', field: 'num', aggregation: 'avg' },
+      { id: 'mn', field: 'num', aggregation: 'min' },
+      { id: 'mx', field: 'num', aggregation: 'max' },
+      { id: 'c_all', aggregation: 'count' },
+      { id: 'c_opt', field: 'opt', aggregation: 'count' },
+      { id: 'd', field: 'tag', aggregation: 'distinct' },
+      { id: 'big_s', field: 'big', aggregation: 'sum' },
+    ],
+    sort: null,
+    locale: 'en',
+  });
+  // First build with a tight column cap (caching only the first column), then widen to exercise
+  // partially-cached interior grid slices (`cellSkip`) and dense value cache lookup.
+  const partialGrid = buildPivotGrid(m, new Set([m.rowRoot.children[0]!.key]), { maxRows: 500, maxColumns: 16 });
+  const fullGrid = buildPivotGrid(m, new Set(), caps);
+  const totalCol = fullGrid.columns.at(-1)!;
+  const rowA = m.rowRoot.children[0]!;
+  expect(fullGrid.value(rowA, totalCol, 0)).to.equal(25); // sum: 10 + 20 - 5
+  expect(fullGrid.value(rowA, totalCol, 1)).to.equal(25 / 3); // avg
+  expect(fullGrid.value(rowA, totalCol, 2)).to.equal(-5); // min
+  expect(fullGrid.value(rowA, totalCol, 3)).to.equal(20); // max
+  expect(fullGrid.value(rowA, totalCol, 4)).to.equal(4); // record count
+  expect(fullGrid.value(rowA, totalCol, 5)).to.equal(2); // present count of opt
+  expect(fullGrid.value(rowA, totalCol, 6)).to.equal(3); // distinct: dayA, dayB, 42
+  expect(fullGrid.value(rowA, totalCol, 7)).to.equal(huge + 5); // scaled LARGE sum
+  // Grand total across all rows rolls up A + B cleanly.
+  expect(fullGrid.value(m.rowRoot, totalCol, 0)).to.equal(125);
+  expect(fullGrid.value(m.rowRoot, totalCol, 6)).to.equal(4); // dayA, dayB, 42, 'label'
+  // Cached cell from partialGrid matches expanded fullGrid identically.
+  const colP1 = fullGrid.columns[0]!;
+  expect(partialGrid.value(rowA, colP1, 0)).to.equal(30);
+  expect(fullGrid.value(rowA, colP1, 0)).to.equal(30);
+  expect(fullGrid.value(rowA, colP1, 6)).to.equal(1);
+
+  // High-cardinality (> 64 members per axis and > 262,144 cell capacity) grows typed accumulator
+  // banks and falls back to sparse interior caching cleanly across repeated partial/full slices.
+  const wideRecords = Array.from({ length: 520 }, (_, i) => ({
+    r: `R${i}`,
+    c: `C${i}`,
+    v: i + 1,
+    d: i % 10,
+  }));
+  const wideModel = buildPivotModel({
+    data: wideRecords,
+    fields: [{ id: 'r' }, { id: 'c' }, { id: 'v', type: 'number' }, { id: 'd' }],
+    rows: ['r'],
+    columns: ['c'],
+    measures: [
+      { id: 's', field: 'v', aggregation: 'sum' },
+      { id: 'mn', field: 'v', aggregation: 'min' },
+      { id: 'mx', field: 'v', aggregation: 'max' },
+      { id: 'cnt', field: 'd', aggregation: 'count' },
+      { id: 'dist', field: 'd', aggregation: 'distinct' },
+    ],
+    sort: null,
+    locale: 'en',
+  });
+  const slice1 = buildPivotGrid(wideModel, new Set(), { maxRows: 5, maxColumns: 10 });
+  const slice2 = buildPivotGrid(wideModel, new Set(), { maxRows: 10, maxColumns: 25 });
+  expect(slice1.value(slice1.rows[0]!, slice1.columns[0]!, 0)).to.equal(1);
+  expect(slice2.value(slice2.rows[0]!, slice2.columns[0]!, 0)).to.equal(1);
+  expect(slice2.value(slice2.rows[0]!, slice2.columns[1]!, 0)).to.equal(null);
+  expect(slice2.value(slice2.rows[0]!, slice2.columns.at(-1)!, 4)).to.equal(1);
+});

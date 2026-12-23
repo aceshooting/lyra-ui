@@ -9,7 +9,8 @@ import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { styleMap } from '../../../internal/style-map.js';
+import { ref } from 'lit/directives/ref.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import {
@@ -22,6 +23,7 @@ import {
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { loadPapaParseCached } from '../../../internal/papaparse-loader.js';
 import { parseCellRange } from '../../../internal/cell-range.js';
@@ -278,9 +280,10 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     if (fieldCount === 0) {
       return Object.freeze({ fields: fieldList, rows: Object.freeze([] as Record<string, string>[]) as Record<string, string>[] });
     }
-    const rows: Record<string, string>[] = [];
+    const rows = new Array<Record<string, string>>(rowCount);
+    const maxBytes = limits.bytes;
     for (let index = 0; index < rowCount; index++) {
-      const source = ownTableValue(records, String(index));
+      const source = ownTableValue(records, index);
       if (typeof source !== 'object' || source === null) throw new TypeError('Invalid table input.');
       budget.cells += fieldCount;
       if (budget.cells > 1000000) throw new LyraResourceLimitError();
@@ -288,16 +291,22 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       for (let col = 0; col < fieldCount; col++) {
         const field = fieldList[col]!;
         const cell = ownTableValue(source, field);
-        if (cell !== null && cell !== undefined && !['string', 'number', 'boolean'].includes(typeof cell)) {
+        let text: string;
+        if (cell === null || cell === undefined) {
+          text = '';
+        } else if (typeof cell === 'string') {
+          text = cell;
+        } else if (typeof cell === 'number' || typeof cell === 'boolean') {
+          text = String(cell);
+        } else {
           throw new TypeError('Table cells must be scalar values.');
         }
-        const text = cell == null ? '' : String(cell);
-        if (text.length > limits.bytes - budget.bytes) throw new LyraResourceLimitError();
+        if (text.length > maxBytes - budget.bytes) throw new LyraResourceLimitError();
         budget.bytes += utf8ByteLength(text);
-        if (budget.bytes > limits.bytes) throw new LyraResourceLimitError();
+        if (budget.bytes > maxBytes) throw new LyraResourceLimitError();
         record[field] = text;
       }
-      rows.push(Object.freeze(record));
+      rows[index] = Object.freeze(record);
     }
     return Object.freeze({ fields: fieldList, rows: Object.freeze(rows) as Record<string, string>[] });
   }
@@ -391,21 +400,76 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     scrollContainer: () => this.renderRoot.querySelector('[part="body"]'),
   });
 
+  private bodyEl?: HTMLElement;
+  private readonly scrollRegionFrame = new OwnedFrame(this);
+  private scrollRegionsActive = false;
+  private adoptedPendingScrollSync = false;
   /** A capped self-scrolling body that holds no focusable cell gets its own named tab stop while
-   *  it overflows, so keyboard users can scroll it; page mode hands scrolling to the page. The
-   *  region refreshes in place on every update, so a focused body keeps its focus. */
-  private readonly scrollRegions = trackScrollRegions(this, () => {
-    const body = this.scrollMode === 'self' ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
-    return body ? [{ el: body, name: this.localize('datasetViewerLabel') }] : [];
-  });
+   *  it overflows, so keyboard users can scroll it; page mode hands scrolling to the page. Driven
+   *  through a manual proxy host + `OwnedFrame` so updates never force synchronous layout. */
+  private readonly scrollRegions: ReturnType<typeof trackScrollRegions>;
+
+  constructor() {
+    super();
+    const viewer = this;
+    const noop = (): void => {};
+    this.scrollRegions = trackScrollRegions(
+      {
+        addController: noop,
+        removeController: noop,
+        requestUpdate: noop,
+        updateComplete: Promise.resolve(true),
+        get isConnected() { return viewer.isConnected; },
+      } as unknown as Parameters<typeof trackScrollRegions>[0],
+      () => {
+        const body = this.scrollRegionEligible
+          ? (this.bodyEl ?? this.renderRoot.querySelector<HTMLElement>('[part="body"]'))
+          : null;
+        return body ? [{ el: body, name: this.localize('datasetViewerLabel') }] : [];
+      },
+    );
+  }
+
+  private readonly setBodyRef = (el: Element | undefined): void => {
+    this.bodyEl = el as HTMLElement | undefined;
+  };
+
+  private get scrollRegionEligible(): boolean {
+    return this.scrollMode === 'self' && (this.fetchState.kind !== 'idle' || this.dataSource !== undefined);
+  }
+
+  private readonly flushScrollRegions = (): void => {
+    if (!this.isConnected || !this.scrollRegionEligible) return;
+    this.scrollRegions.sync();
+    this.scrollRegionsActive = true;
+  };
+
+  private scheduleScrollRegionsSync(): void {
+    if (!this.scrollRegionFrame.pending) this.scrollRegionFrame.schedule(this.flushScrollRegions);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.tableController.connected();
+    if (this.hasUpdated && this.scrollRegionEligible) {
+      if (this.adoptedPendingScrollSync) {
+        this.adoptedPendingScrollSync = false;
+        this.scrollRegions.sync();
+        this.scrollRegionsActive = true;
+      } else {
+        this.scheduleScrollRegionsSync();
+      }
+    } else {
+      this.adoptedPendingScrollSync = false;
+    }
     if (this.fetchState.kind === 'loading') this.scheduleAfterUpdate(() => { void this.load(); });
   }
 
   override disconnectedCallback(): void {
+    this.adoptedPendingScrollSync = false;
+    this.scrollRegionFrame.cancel();
+    this.scrollRegionsActive = false;
+    this.scrollRegions.hostDisconnected();
     this.tableController.disconnecting();
     super.disconnectedCallback();
     this.tableController.disconnected();
@@ -415,8 +479,12 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     super.adoptedCallback();
     this.provider.adopted();
     this.tableController.adopted();
-    // Re-measures under the adopting document's own observers.
-    this.scrollRegions.sync();
+    this.scrollRegionFrame.cancel();
+    this.scrollRegionsActive = false;
+    this.scrollRegions.hostDisconnected();
+    // Defer synchronous re-measurement to the immediately following `connectedCallback()` so
+    // adoption re-attaches observers in the new realm without queuing a spurious animation frame.
+    this.adoptedPendingScrollSync = true;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -428,9 +496,29 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.tableController.updated(changed, this.fetchState);
-    const list = this.renderRoot.querySelector<HTMLElement & { scrollElement?: HTMLElement }>(tag('virtual-list'));
-    if (list && this.scrollMode === 'self') {
-      list.scrollElement = this.renderRoot.querySelector<HTMLElement>('[part="body"]')!; // render() always draws it
+    if (!this.scrollRegionEligible) {
+      this.scrollRegionFrame.cancel();
+      if (this.scrollRegionsActive) {
+        this.scrollRegionsActive = false;
+        this.scrollRegions.sync();
+      }
+    } else if (
+      !this.scrollRegionsActive ||
+      changed.has('scrollMode') ||
+      changed.has('fetchState') ||
+      changed.has('maxHeight') ||
+      changed.has('dataSource') ||
+      changed.has('strings') ||
+      changed.has('lang')
+    ) {
+      this.scheduleScrollRegionsSync();
+    }
+    if (this.scrollMode === 'self') {
+      const body = this.bodyEl ?? this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+      const list = this.renderRoot.querySelector<HTMLElement & { scrollElement?: HTMLElement }>(tag('virtual-list'));
+      if (list && body && list.scrollElement !== body) {
+        list.scrollElement = body;
+      }
     }
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
@@ -512,14 +600,15 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   private renderRow = (
     row: Record<string, string>,
     index: number,
-    fields: string[]
+    fields: string[],
+    window: { columns: number[]; style: StyleInfo },
+    rowCount: number,
   ): TemplateResult => {
-    const window = this.tableController.columnWindow(this.fetchState, fields.length);
     const rawRow = index + 2; // +1 for the always-present header row, +1 to become 1-based
     const rowHighlights = this.tableController.highlightsForRow(rawRow);
     // The body shrinks to its content, so the last row sits on the frame's own bottom border; its
     // cell dividers would double that edge.
-    const last = this.fetchState.kind === 'loaded' && index === this.fetchState.table.rows.length - 1;
+    const last = index === rowCount - 1;
     return html`<div part="data-row" role="presentation" style=${styleMap(last ? { ...window.style, '--_lr-dataset-viewer-row-divider': '0' } : window.style)}>
       ${window.columns.map((col) =>
         this.renderCell(cellText(row, fields[col]!), col, rowHighlights, fields.length)
@@ -672,10 +761,10 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
               .items=${guard([rows], () => rows.length <= 10000 ? rows : nothing)}
               .source=${this.tableController.indexedSource(rows)}
               .renderItem=${this.tableController.rowRenderer(rows, [fields, window.columns, this.activeHighlightId, this.strings], (row: unknown, index: number) =>
-                this.renderRow(row as Record<string, string>, index, fields))}
+                this.renderRow(row as Record<string, string>, index, fields, window, rows.length))}
               .keyFunction=${rows.length <= 10000 ? this.virtualListKeyFunction : undefined}
               .activeItemId=${this.tableController.activeRowKey}
-              .scrollElement=${this.tableController.scrollWindow(this.scrollMode)}
+              .scrollElement=${this.scrollMode === 'self' ? (this.bodyEl ?? undefined) : this.tableController.scrollWindow(this.scrollMode)}
               item-role="row"
               row-index-offset="1"
               @lr-load-more=${this.stopInternalEvent}
@@ -714,7 +803,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       aria-busy=${(this.dataSource !== undefined ? this.provider.busy : this.fetchState.kind === 'loading') ? 'true' : 'false'}
       style=${styleMap(maxHeight ? { '--lr-dataset-viewer-max-height': maxHeight } : {})}
     >
-      <div part="body" @scroll=${(event: Event) => this.dataSource !== undefined ? this.provider.scrollColumns(event.currentTarget as HTMLElement) : this.tableController.scrollColumns(this.fetchState, event.currentTarget as HTMLElement)}>${this.renderBody()}</div>
+      <div part="body" ${ref(this.setBodyRef)} @scroll=${(event: Event) => this.dataSource !== undefined ? this.provider.scrollColumns(event.currentTarget as HTMLElement) : this.tableController.scrollColumns(this.fetchState, event.currentTarget as HTMLElement)}>${this.renderBody()}</div>
       ${this.renderAnchorLiveRegion()}
     </div>`;
   }

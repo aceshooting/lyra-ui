@@ -188,4 +188,41 @@ describe('DOCX resource guard', () => {
     expect(aborted).to.be.instanceOf(DOMException);
     expect((aborted as DOMException).name).to.equal('AbortError');
   });
+
+  it('fast-scans ASCII and Unicode XML across arbitrary chunk splits while rejecting malformed or overly deep input', () => {
+    const encoder = new TextEncoder();
+    const feed = (chunks: string[], maxDepth = 16): void => {
+      const inspector = createDocxXmlDepthInspector(maxDepth);
+      for (const chunk of chunks) inspector.write(encoder.encode(chunk));
+      inspector.close();
+    };
+
+    // Comments, CDATA, PIs, quoted attributes with '/' and '<', self-closing tags, and Unicode names split across chunks.
+    feed([
+      '<?xml version="1.0"?',
+      '><w:doc attr="a/b<c" other=\'d>e\'><!-- com-',
+      '-',
+      '>text<![CDATA[raw]]',
+      '><αβ:γ\u00a0attr="1"><empty/></αβ:γ ></w:doc>',
+    ]);
+    // Large valid ASCII document.
+    feed([`<w:doc>${'<w:p w:rsid="1234"><w:r><w:t>hello world</w:t></w:r></w:p>'.repeat(500)}</w:doc>`], 16);
+
+    const expectInvalid = (xml: string, maxDepth = 16): void => {
+      let failed = false;
+      try {
+        feed([xml], maxDepth);
+      } catch (error) {
+        failed = error instanceof LyraResourceLimitError;
+      }
+      expect(failed, xml).to.equal(true);
+    };
+
+    expectInvalid('<a><b><c/></b></a>', 2);
+    expectInvalid('<a><1bad/></a>');
+    expectInvalid('<a><!BAD></a>');
+    expectInvalid('<a></ a></a>');
+    expectInvalid('<a><b attr="x"<c/></a>');
+    expectInvalid('<a><α:1><β/></α:1></a>', 2);
+  });
 });

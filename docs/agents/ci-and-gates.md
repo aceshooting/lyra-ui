@@ -491,6 +491,14 @@ test enforces it). `WTR_FAILURE_REPORT=<file>` makes the runner append one JSON 
 per file-level error and per completed file; the flake hunt reads it, and an incomplete run (files that
 never reported) fails the job rather than counting as clean.
 
+**External head-to-head benchmark repository.** Cross-library runtime and bundle comparisons live in
+the separate MIT-licensed repository
+[`aceshooting/lyra-ui-benchmarks`](https://github.com/aceshooting/lyra-ui-benchmarks) (kept outside
+this workspace so competitor dependencies never enter the library lockfile). It compiles standalone
+production ESM bundles with `esbuild` and measures Chromium CDP metrics across 5 categories / 14
+pinned libraries plus 10k–100k stress workloads. Point `LYRA_UI_REPO` at a built local checkout to
+evaluate a candidate before release, then refresh against the published npm release afterwards.
+
 **Release rule.** On the release commit, dispatch the three on-demand qualification workflows together
 (default inputs; the Quality tools run must include the A/B benchmark):
 

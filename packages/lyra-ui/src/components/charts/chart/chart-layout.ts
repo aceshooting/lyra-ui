@@ -1,3 +1,4 @@
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import type { LyraChartCategoryRange } from './chart-category-zoom.js';
 import type { LyraChartArea, RuntimeChart } from './chart-types.js';
 import { chartDatasetValue } from './chart-dataset-values.js';
@@ -107,7 +108,8 @@ export class ChartLayout {
       return;
     }
     this.resolvedChartArea = next;
-    this.#queueChartAreaUpdate();
+    // Only request an overlay re-render when the consumer actually slotted center content.
+    if (hasSlotContent(this.host, 'center')) this.#queueChartAreaUpdate();
   }
 
   #queueChartAreaUpdate(): void {

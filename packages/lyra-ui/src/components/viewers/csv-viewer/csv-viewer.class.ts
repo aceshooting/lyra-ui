@@ -33,9 +33,9 @@ import {
 import { styles } from './csv-viewer.styles.js';
 import {
   delimitedCellText as cell,
-  delimitedColumnCount as columns,
   parseDelimitedGridYielding,
 } from '../../../internal/delimited-data.js';
+import type { StyleInfo } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 export type {
@@ -69,6 +69,18 @@ type CsvState =
 function headerOffset(hasHeaderRow: boolean): number {
   return hasHeaderRow ? 1 : 0;
 }
+
+/** Tight loop column-count scan avoiding per-row `.reduce()` closures across 100k rows. */
+function maxRowColumns(rows: readonly unknown[][]): number {
+  let max = 0;
+  for (let i = 0; i < rows.length; i += 1) {
+    const len = rows[i]!.length;
+    if (len > max) max = len;
+  }
+  return max;
+}
+
+const EMPTY_ROWS: unknown[][] = [];
 
 /** A stable, module-level `<lr-virtual-list>.keyFunction` -- a fresh closure identity on every
  *  render() would defeat the virtual list's own offset-cache memoization on every unrelated re-render (a search keystroke,
@@ -466,9 +478,9 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     row: unknown[],
     count: number,
     part: 'header-row' | 'data-row',
-    rawRow: number
+    rawRow: number,
+    window: { columns: number[]; style: StyleInfo },
   ): TemplateResult {
-    const window = this.table.columnWindow(this.fetchState, count);
     const rowHighlights = this.table.highlightsForRow(rawRow);
     const header = part === 'header-row';
     return html`<div
@@ -477,7 +489,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       aria-rowindex=${header ? '1' : nothing}
       style=${styleMap(window.style)}
     >
-      ${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((index) =>
+      ${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings], () => window.columns.map((index) =>
         this.renderCell(
           row[index],
           index,
@@ -504,8 +516,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const jump = ++this.jumpGeneration;
     const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
     const { rows } = loadedState;
-    this.virtualListInputs(rows, !this.withoutHeaderRow);
-    if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= this.virtualListInputsCache!.count)
+    const columnCount = this.ensureVirtualListCache(rows, !this.withoutHeaderRow).count;
+    if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= columnCount)
       return false;
     // The column and header cells exist only once this document has rendered.
     await this.updateComplete;
@@ -589,36 +601,65 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     event.stopPropagation();
   };
 
-  /** Memoized `<lr-virtual-list>.items`, keyed on the exact `rows` array reference and whether the
-   *  header row renders: a fresh `body` array on every render() (a search keystroke, active-row
-   *  change, locale change) would defeat the virtual list's offset-cache memoization and force its
-   *  O(n) `recomputeOffsets()`. `renderItem` changes only when cell output changes; active-row navigation retains it. */
+  /** Memoized `<lr-virtual-list>` inputs, keyed on the exact `rows` array reference and whether the
+   *  header row renders. Above 10,000 body rows an indexed source wraps `rows` directly without
+   *  copying 100k references via `rows.slice(1)`. */
   private virtualListInputsCache?: {
     rows: unknown[][];
     hasHeaderRow: boolean;
     body: unknown[][];
+    bodyLength: number;
+    indexedSource:
+      | {
+          count: number;
+          itemAt(index: number): unknown;
+          keyAt(index: number): number;
+          indexOfKey(key: string | number): number;
+        }
+      | undefined;
     count: number;
   };
 
-  private virtualListInputs(
-    rows: unknown[][],
-    hasHeaderRow: boolean
-  ): { body: unknown[][]; renderItem: (row: unknown, index: number) => TemplateResult } {
+  private ensureVirtualListCache(rows: unknown[][], hasHeaderRow: boolean) {
     let cached = this.virtualListInputsCache;
     if (!cached || cached.rows !== rows || cached.hasHeaderRow !== hasHeaderRow) {
+      const offset = headerOffset(hasHeaderRow);
+      const bodyLength = Math.max(0, rows.length - offset);
+      const large = bodyLength > 10000;
       cached = {
         rows,
         hasHeaderRow,
-        body: hasHeaderRow ? rows.slice(1) : rows,
-        count: columns(rows),
+        body: large ? EMPTY_ROWS : hasHeaderRow ? rows.slice(1) : rows,
+        bodyLength,
+        indexedSource: large
+          ? Object.freeze({
+              count: bodyLength,
+              itemAt: (index: number) => rows[index + offset],
+              keyAt: (index: number) => index,
+              indexOfKey: (key: string | number) => (typeof key === 'number' ? key : -1),
+            })
+          : undefined,
+        count: maxRowColumns(rows),
       };
       this.virtualListInputsCache = cached;
     }
-    const { body, count } = cached;
+    return cached;
+  }
+
+  private virtualListInputs(
+    rows: unknown[][],
+    hasHeaderRow: boolean,
+  ) {
+    const { body, bodyLength, indexedSource, count } = this.ensureVirtualListCache(rows, hasHeaderRow);
+    const window = this.table.columnWindow(this.fetchState, count);
     return {
       body,
-      renderItem: this.table.rowRenderer(rows, [count, hasHeaderRow, this.table.columnWindow(this.fetchState, count).columns, this.activeHighlightId, this.strings], (row, index) =>
-        this.renderRow(row as unknown[], count, 'data-row', index + 1 + headerOffset(hasHeaderRow))),
+      bodyLength,
+      indexedSource,
+      count,
+      window,
+      renderItem: this.table.rowRenderer(rows, [count, hasHeaderRow, window.columns, this.activeHighlightId, this.strings], (row, index) =>
+        this.renderRow(row as unknown[], count, 'data-row', index + 1 + headerOffset(hasHeaderRow), window)),
     };
   }
 
@@ -636,11 +677,10 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       else {
         const hasHeaderRow = !this.withoutHeaderRow;
         const header = hasHeaderRow ? rows[0] : undefined;
-        const { body, renderItem } = this.virtualListInputs(
+        const { body, bodyLength, indexedSource, count, window, renderItem } = this.virtualListInputs(
           rows,
-          hasHeaderRow
+          hasHeaderRow,
         );
-        const count = this.virtualListInputsCache!.count;
         const tableLabel = hostAriaLabel(this)
           ?? normalizeLabel(this.name) ?? this.localize('csvViewerLabel');
         content = html`<div
@@ -652,15 +692,15 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
           aria-colcount=${count}
         >
           ${header
-            ? this.renderRow(header, count, 'header-row', 1)
+            ? this.renderRow(header, count, 'header-row', 1, window)
             : nothing}<lr-virtual-list
             part="rows"
             exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
-            .items=${body.length <= 10000 ? body : nothing}
+            .items=${bodyLength <= 10000 ? body : nothing}
             .scrollElement=${this.table.scrollWindow(this.scrollMode)}
-            .source=${this.table.indexedSource(body)}
+            .source=${indexedSource}
             .renderItem=${renderItem}
-            .keyFunction=${body.length <= 10000 ? indexKeyFunction : undefined}
+            .keyFunction=${bodyLength <= 10000 ? indexKeyFunction : undefined}
             .activeItemId=${this.table.activeRowKey}
             item-role="row"
             row-index-offset=${hasHeaderRow ? '1' : '0'}

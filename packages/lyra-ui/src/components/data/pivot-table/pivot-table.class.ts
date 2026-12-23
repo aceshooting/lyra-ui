@@ -34,7 +34,8 @@ import {
 } from '../../../internal/pointer-capture.js';
 import { reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { scrollRegion } from '../../../internal/scroll-region-directive.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { statePart } from '../../../internal/state-part.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
@@ -441,6 +442,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   @state() private dropTarget: DropTarget | null = null;
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly scrollRegions: ReturnType<typeof trackScrollRegions>;
+  private readonly scrollRegionFrame = new OwnedFrame(this);
+  private scrollRegionsActive = false;
+  private adoptedPendingScrollSync = false;
   private aggregatedMemo?: { inputs: readonly unknown[]; model: PivotModel };
   private sortedMemo?: { base: PivotModel; sort: unknown; locale: string; model: PivotModel };
   private gridMemo?: { inputs: readonly unknown[]; grid: PivotGrid };
@@ -453,6 +458,36 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private disarmClick?: () => void;
   private copyGeneration = 0;
   private configGeneration = 0;
+
+  constructor() {
+    super();
+    const table = this;
+    const noop = (): void => {};
+    this.scrollRegions = trackScrollRegions(
+      {
+        addController: noop,
+        removeController: noop,
+        requestUpdate: noop,
+        updateComplete: Promise.resolve(true),
+        get isConnected() { return table.isConnected; },
+      } as unknown as Parameters<typeof trackScrollRegions>[0],
+      () => {
+        if (this.model.recordCount === 0) return [];
+        const scroller = this.renderRoot.querySelector<HTMLElement>('[part="scroller"]');
+        return scroller ? [{ el: scroller, name: resolveAccessibleName(this, this.label) ?? this.localize('pivotTableRegion') }] : [];
+      },
+    );
+  }
+
+  private readonly flushScrollRegions = (): void => {
+    if (!this.isConnected || this.model.recordCount === 0) return;
+    this.scrollRegions.sync();
+    this.scrollRegionsActive = true;
+  };
+
+  private scheduleScrollRegionsSync(): void {
+    if (!this.scrollRegionFrame.pending) this.scrollRegionFrame.schedule(this.flushScrollRegions);
+  }
 
   /** The aggregated model (sort-independent), rebuilt only when data, layout, measures or locale change. */
   private get aggregatedModel(): PivotModel {
@@ -501,12 +536,27 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener('click', this.onClickCapture, true);
+    if (this.hasUpdated && this.model.recordCount > 0) {
+      if (this.adoptedPendingScrollSync) {
+        this.adoptedPendingScrollSync = false;
+        this.scrollRegions.sync();
+        this.scrollRegionsActive = true;
+      } else {
+        this.scheduleScrollRegionsSync();
+      }
+    } else {
+      this.adoptedPendingScrollSync = false;
+    }
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener('click', this.onClickCapture, true);
     this.disarmClick?.();
     this.disarmClick = undefined;
+    this.adoptedPendingScrollSync = false;
+    this.scrollRegionFrame.cancel();
+    this.scrollRegionsActive = false;
+    this.scrollRegions.hostDisconnected();
     // A gesture never survives a disconnect.
     this.endPress();
     this.draggingChip = null;
@@ -520,6 +570,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.scrollRegionFrame.cancel();
+    this.scrollRegionsActive = false;
+    this.scrollRegions.hostDisconnected();
+    this.adoptedPendingScrollSync = true;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -572,6 +626,18 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.model.recordCount === 0) {
+      this.scrollRegionFrame.cancel();
+      if (this.scrollRegionsActive) {
+        this.scrollRegionsActive = false;
+        this.scrollRegions.sync();
+      }
+    } else if (
+      !this.scrollRegionsActive ||
+      changed.size > 0 && !(changed.size === 1 && (changed.has('focusedToggle') || changed.has('activeChip')))
+    ) {
+      this.scheduleScrollRegionsSync();
+    }
     const pending = this.pendingFocus;
     if (!pending) return;
     this.pendingFocus = null;
@@ -622,15 +688,15 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     if (node.depth === 0) return this.localize('pivotTableGrandTotal');
     if (node.blank) return this.localize('pivotTableBlank');
     const field = (axis === 'row' ? model.rowFields : model.columnFields)[node.depth - 1];
+    const value = node.value;
+    if (!field?.format && typeof value === 'string') return value;
     const fallback = (): string => {
-      const value = node.value;
-      if (typeof value === 'number') return getMessageNumberFormat(this.effectiveLocale).format(value);
-      if (typeof value === 'bigint') return getMessageNumberFormat(this.effectiveLocale).format(value);
+      if (typeof value === 'number' || typeof value === 'bigint') return getMessageNumberFormat(this.effectiveLocale).format(value);
       if (typeof value === 'boolean') return this.localize(value ? 'pivotTableBooleanTrue' : 'pivotTableBooleanFalse');
       if (isDateObject(value)) return getDateTimeFormat(this.effectiveLocale, DATE_FORMAT).format(value);
       return String(value);
     };
-    return callerFormattedText(field?.format, [node.value], fallback);
+    return field?.format ? callerFormattedText(field.format, [value], fallback) : fallback();
   }
 
   private measureLabel(measure: PivotMeasureInfo): string {
@@ -639,14 +705,13 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     return this.localize(MEASURE_LABEL_KEYS[measure.aggregation], undefined, { field: this.fieldLabel(measure.field) });
   }
 
-  private formatValue(measure: PivotMeasureInfo, value: number | null): string {
-    if (value === null) return '';
+  private measureFormatter(measure: PivotMeasureInfo): Intl.NumberFormat {
     const fallback = measure.aggregation === 'count' || measure.aggregation === 'distinct' ? COUNT_FORMAT : VALUE_FORMAT;
     try {
-      return getNumberFormat(this.effectiveLocale, measure.format ?? fallback).format(value);
+      return getNumberFormat(this.effectiveLocale, measure.format ?? fallback);
     } catch {
       // Invalid caller options (an unknown currency, say) fall back to the default presentation.
-      return getNumberFormat(this.effectiveLocale, fallback).format(value);
+      return getNumberFormat(this.effectiveLocale, fallback);
     }
   }
 
@@ -751,40 +816,88 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   }
 
   private renderBody(model: PivotModel, grid: PivotGrid, layout: Layout): TemplateResult {
-    const rowIds = new Map<PivotNode, string>();
-    grid.rows.forEach((row, index) => rowIds.set(row, `pt-r-${index}`));
-    const groups = grid.rows.filter((row) => row.children.length > 0);
-    const tabStop = groups.some((row) => row.key === this.focusedToggle) ? this.focusedToggle : groups[0]?.key ?? null;
+    const rowCount = grid.rows.length;
+    const rowChainByNode = new Map<PivotNode, string>();
+    const rowAncestorHeaders = new Array<string>(rowCount);
+    const rowHeaderChains = new Array<string>(rowCount);
+    let tabStop: string | null = null;
+    let firstGroupKey: string | null = null;
+    for (let index = 0; index < rowCount; index += 1) {
+      const row = grid.rows[index]!;
+      const id = `pt-r-${index}`;
+      if (row.children.length > 0) {
+        if (firstGroupKey === null) firstGroupKey = row.key;
+        if (row.key === this.focusedToggle) tabStop = row.key;
+      }
+      const ancestors = row.parent && row.parent.depth > 0 ? (rowChainByNode.get(row.parent) ?? '') : '';
+      const chain = ancestors ? `${ancestors} ${id}` : id;
+      rowAncestorHeaders[index] = ancestors;
+      rowHeaderChains[index] = chain;
+      rowChainByNode.set(row, chain);
+    }
+    tabStop ??= firstGroupKey;
     const collapsed = this.collapsed;
-    const cells = (row: PivotNode, rowHeaders: string, totalRow: boolean): TemplateResult[] =>
-      grid.columns.flatMap((column, index) => model.measures.map((measure, m) => {
-        const value = grid.value(row, column, m);
-        const headers = [rowHeaders, ...layout.columnHeaders[index]!, `pt-m-${index}-${m}`].join(' ');
-        return html`<td headers=${headers} part=${statePart('cell', { total: totalRow || column.kind !== 'member', empty: value === null })}
-          >${this.formatValue(measure, value)}</td>`;
-      }));
+    // Hoist Intl.NumberFormat instances, column header suffixes, and total flags out of the cell loop.
+    const M = model.measures.length;
+    const formatters = model.measures.map((measure) => this.measureFormatter(measure));
+    const colSpecs: Array<{
+      readonly column: PivotColumn;
+      readonly m: number;
+      readonly formatter: Intl.NumberFormat;
+      readonly totalCol: boolean;
+      readonly headerSuffix: string;
+    }> = [];
+    for (let index = 0; index < grid.columns.length; index += 1) {
+      const column = grid.columns[index]!;
+      const totalCol = column.kind !== 'member';
+      const colPrefix = layout.columnHeaders[index]!.join(' ');
+      for (let m = 0; m < M; m += 1) {
+        const measureId = `pt-m-${index}-${m}`;
+        colSpecs.push({
+          column,
+          m,
+          formatter: formatters[m]!,
+          totalCol,
+          headerSuffix: colPrefix ? `${colPrefix} ${measureId}` : measureId,
+        });
+      }
+    }
+    const specCount = colSpecs.length;
+    const renderCells = (row: PivotNode, rowHeaders: string, totalRow: boolean): TemplateResult[] => {
+      const out = new Array<TemplateResult>(specCount);
+      for (let s = 0; s < specCount; s += 1) {
+        const spec = colSpecs[s]!;
+        const value = grid.value(row, spec.column, spec.m);
+        const total = totalRow || spec.totalCol;
+        const part = value === null
+          ? (total ? 'cell cell-total cell-empty' : 'cell cell-empty')
+          : (total ? 'cell cell-total' : 'cell');
+        out[s] = html`<td headers=${`${rowHeaders} ${spec.headerSuffix}`} part=${part}
+          >${value === null ? '' : spec.formatter.format(value)}</td>`;
+      }
+      return out;
+    };
     return html`<tbody @keydown=${this.onTableKeyDown}>
-      ${repeat(grid.rows, (row) => row.key, (row) => {
-        const id = rowIds.get(row)!;
-        const ancestors: string[] = [];
-        for (let node = row.parent; node && node.depth > 0; node = node.parent) ancestors.unshift(rowIds.get(node)!);
+      ${repeat(grid.rows, (row) => row.key, (row, index) => {
+        const id = `pt-r-${index}`;
+        const ancestors = rowAncestorHeaders[index]!;
         const label = this.memberLabel(model, row, 'row');
         const group = row.children.length > 0;
         const expanded = group && !collapsed.has(row.key);
-        return html`<tr part=${statePart('row', { group: row.children.length > 0 })}>
-          <th scope="row" id=${id} headers=${ancestors.length ? ancestors.join(' ') : nothing} part="row-header"
+        return html`<tr part=${group ? 'row row-group' : 'row'}>
+          <th scope="row" id=${id} headers=${ancestors || nothing} part="row-header"
             style=${styleMap({ '--_lr-pivot-depth': String(row.depth - 1) })}>${group
               ? html`<button type="button" part="toggle" data-key=${row.key} tabindex=${row.key === tabStop ? '0' : '-1'}
                 aria-expanded=${expanded ? 'true' : 'false'} @click=${() => this.requestToggle(row)}
                 @focus=${() => { this.focusedToggle = row.key; }}><span part="toggle-icon"
                   ?data-expanded=${expanded} aria-hidden="true">${chevronIcon()}</span>${bdi(label)}</button>`
               : html`<span part="row-label"><span class="indent" aria-hidden="true">${chevronIcon()}</span>${bdi(label)}</span>`}</th>
-          ${cells(row, [...ancestors, id].join(' '), false)}
+          ${renderCells(row, rowHeaderChains[index]!, false)}
         </tr>`;
       })}
       <tr part="row row-total">
         <th scope="row" id="pt-r-total" part="row-header row-header-total">${this.localize('pivotTableGrandTotal')}</th>
-        ${cells(model.rowRoot, 'pt-r-total', true)}
+        ${renderCells(model.rowRoot, 'pt-r-total', true)}
       </tr>
     </tbody>`;
   }
@@ -1321,7 +1434,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     return html`<div part="base">
       ${builder}
       ${notes.map((note) => html`<p part="limit" role="note">${note}</p>`)}
-      <div part="scroller" ${scrollRegion({ name: name ?? this.localize('pivotTableRegion') })}>
+      <div part="scroller">
         <table part="table" aria-label=${name ?? nothing}>
           ${this.renderHead(model, grid, layout)}
           ${this.renderBody(model, grid, layout)}

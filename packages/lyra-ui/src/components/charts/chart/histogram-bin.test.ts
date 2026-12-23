@@ -1,6 +1,6 @@
 import { distributionBuckets } from './histogram-buckets.js';
 import { expect } from '@open-wc/testing';
-import { binValues } from './histogram-bin.js';
+import { binValues, histogramBucketIndex } from './histogram-bin.js';
 import { getLyraLocale, setLyraLocale } from '../../../internal/localization.js';
 
 /** Restores the module-global active locale after each case -- shared by the whole file. */
@@ -187,4 +187,15 @@ it('distinguishes tiny ranges in raw values and prepared distributions', () => {
     expect(new Set(buckets.map(bucket => bucket.label)).size).to.equal(2);
   }
   expect(binValues([1e-30], 1, 'en')[0]!.label).to.contain('1');
+});
+
+it('resolves exact right-closed and left-closed bucket indices including boundary edges', () => {
+  expect(histogramBucketIndex(0, 0, 10, 2, 'right')).to.equal(0);
+  expect(histogramBucketIndex(5, 0, 10, 2, 'right')).to.equal(0);
+  expect(histogramBucketIndex(10, 0, 10, 2, 'right')).to.equal(1);
+  expect(histogramBucketIndex(0, -Number.MAX_VALUE, Number.MAX_VALUE, 4, 'right')).to.equal(1);
+  expect(histogramBucketIndex(Number.MAX_VALUE, -Number.MAX_VALUE, Number.MAX_VALUE, 4, 'right')).to.equal(3);
+  expect(histogramBucketIndex(0.27, 0, 0.3, 10, 'right')).to.equal(8);
+  expect(binValues([0, 0.27, 0.3], 10, 'en', 'right')[8]!.count).to.equal(1);
+  expect(binValues([-Number.MAX_VALUE, 0, Number.MAX_VALUE], 2, 'en', 'right').map((b) => b.count)).to.deep.equal([2, 1]);
 });

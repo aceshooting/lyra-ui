@@ -268,6 +268,9 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     announce: (text) => this.announcements.announcePolite(text),
   });
 
+  private readonly defaultCompareDocuments = (a: LibraryDocument, b: LibraryDocument): number =>
+    this.local.compare(a, b);
+
   private readonly local = new DocumentLibraryLocalProjection(
     this,
     () => this.effectiveLocale,
@@ -275,6 +278,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     () => this.explicitRefresh,
     (value) => this.normalizeDate(value),
     () => this.compareDocuments,
+    this.defaultCompareDocuments,
   );
 
   // @renderController DocumentLibraryColumns
@@ -692,8 +696,8 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
 
-  private compareDocuments = (a: LibraryDocument, b: LibraryDocument): number =>
-    this.local.compare(a, b);
+  private compareDocuments: (a: LibraryDocument, b: LibraryDocument) => number =
+    this.defaultCompareDocuments;
 
   private emitFilterChange(): void {
     if (this.cursorMode) {

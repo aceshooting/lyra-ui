@@ -2,7 +2,6 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { activeElementIn, mayRestoreHostFocus } from '../../../internal/active-element.js';
@@ -19,7 +18,6 @@ import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePoi
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { statePart } from '../../../internal/state-part.js';
 import {
   applyKanbanMove,
   buildKanbanModel,
@@ -257,8 +255,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private cellScroll = new Map<string, { top: number; height: number }>();
   private cellHeights = new Map<string, number>();
   private observedCells = new Set<HTMLElement>();
+  private observedStrideCard?: HTMLElement;
   private cellResizeObserver?: ResizeObserver;
-  private readonly strideFrame = new OwnedFrame(this);
   private stride = 0;
 
   /** The admitted board, rebuilt only when a collection reference changes. */
@@ -301,10 +299,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     // A gesture never survives a disconnect; reconnecting starts from the committed board.
     this.grab = null;
     this.pendingFocusId = null;
-    this.strideFrame.cancel();
     this.cellResizeObserver?.disconnect();
     this.cellResizeObserver = undefined;
     this.observedCells.clear();
+    this.observedStrideCard = undefined;
     this.cellHeights.clear();
     this.cellScroll.clear();
     this.renderedWindows.clear();
@@ -319,8 +317,14 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // A new renderer can change the card height: measure the stride again.
-    if (changed.has('renderCard')) this.stride = 0;
+    // A new renderer can change the card height: measure the stride again via ResizeObserver.
+    if (changed.has('renderCard')) {
+      this.stride = 0;
+      if (this.observedStrideCard) {
+        this.cellResizeObserver?.unobserve(this.observedStrideCard);
+        this.observedStrideCard = undefined;
+      }
+    }
     const model = this.model;
     const dataChanged = changed.has('cards') || changed.has('columns') || changed.has('lanes');
     this.reconcileGrab();
@@ -338,8 +342,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.stride === 0 && this.renderedWindows.size > 0) {
-      this.strideFrame.schedule(() => this.measureStride());
+    if (this.stride === 0 && !this.observedStrideCard && this.renderedWindows.size > 0) {
+      this.observeFirstStrideCard();
     }
     const id = this.pendingFocusId;
     if (id === null) return;
@@ -352,7 +356,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     // Focus inside the card's own content stays where it is.
     if (active && active !== card && card.contains(active)) return;
     if (active !== card) card.focus({ preventScroll: true });
-    if (this.pendingReveal) revealInOwnScroller(card);
+    if (this.pendingReveal) {
+      revealInOwnScroller(card, 'nearest', 'auto', card.closest<HTMLElement>('[part~="cards"].windowed'));
+    }
   }
 
   private nearestCard(model: KanbanModel, near: LyraKanbanPlacement | null): string | null {
@@ -840,35 +846,81 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     return { column, lane, index };
   }
 
+  private ensureCellResizeObserver(): ResizeObserver | undefined {
+    if (this.cellResizeObserver) return this.cellResizeObserver;
+    const view = this.ownerDocument.defaultView;
+    if (!view?.ResizeObserver) return undefined;
+    this.cellResizeObserver = new view.ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        if (el === this.observedStrideCard) {
+          const cardHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+          if (Number.isFinite(cardHeight) && cardHeight > 0) {
+            const next = el.nextElementSibling as HTMLElement | null;
+            let gap = 0;
+            if (next && next.dataset['cardId'] !== undefined) {
+              const marginTop = Number.parseFloat(view.getComputedStyle(next).marginBlockStart);
+              if (Number.isFinite(marginTop) && marginTop > 0) gap = marginTop;
+            }
+            const stride = cardHeight + gap;
+            if (Number.isFinite(stride) && stride > 0) {
+              this.stride = stride;
+              this.cellResizeObserver?.unobserve(el);
+              this.observedStrideCard = undefined;
+              changed = true;
+            }
+          }
+          continue;
+        }
+        const key = el.dataset['key'];
+        if (!key) continue;
+        const height = entry.contentBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+        if (!Number.isFinite(height) || height <= 0) continue;
+        if (this.cellHeights.get(key) === height) continue;
+        this.cellHeights.set(key, height);
+        const scroll = this.cellScroll.get(key);
+        if (scroll) this.cellScroll.set(key, { top: scroll.top, height });
+        else this.cellScroll.set(key, { top: 0, height });
+        const cards = this.shownCells.get(key) ?? [];
+        const next = this.viewportWindow(key, cards.length);
+        const rendered = this.renderedWindows.get(key);
+        if (!rendered || rendered.start !== next.start || rendered.end !== next.end) changed = true;
+      }
+      if (changed && this.isConnected) this.requestUpdate();
+    });
+    return this.cellResizeObserver;
+  }
+
+  /** Observes one rendered card in the first windowed cell so stride arrives in the same
+   *  ResizeObserver delivery as cell viewport heights, avoiding sync `getBoundingClientRect()`. */
+  private observeFirstStrideCard(): void {
+    const observer = this.ensureCellResizeObserver();
+    if (!observer) return;
+    for (const list of this.observedCells) {
+      if (!list.isConnected) continue;
+      const card = list.querySelector<HTMLElement>('[data-card-id]');
+      if (!card) continue;
+      this.observedStrideCard = card;
+      observer.observe(card);
+      return;
+    }
+  }
+
   private observeWindowedCell(list: HTMLElement | undefined): void {
     if (!list) return;
-    const view = this.ownerDocument.defaultView;
-    if (!view?.ResizeObserver) return;
-    if (!this.cellResizeObserver) {
-      this.cellResizeObserver = new view.ResizeObserver((entries) => {
-        let changed = false;
-        for (const entry of entries) {
-          const el = entry.target as HTMLElement;
-          const key = el.dataset['key'];
-          if (!key) continue;
-          const height = entry.contentBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-          if (!Number.isFinite(height) || height <= 0) continue;
-          if (this.cellHeights.get(key) === height) continue;
-          this.cellHeights.set(key, height);
-          const scroll = this.cellScroll.get(key);
-          if (scroll) this.cellScroll.set(key, { top: scroll.top, height });
-          else this.cellScroll.set(key, { top: 0, height });
-          const cards = this.shownCells.get(key) ?? [];
-          const next = this.viewportWindow(key, cards.length);
-          const rendered = this.renderedWindows.get(key);
-          if (!rendered || rendered.start !== next.start || rendered.end !== next.end) changed = true;
-        }
-        if (changed && this.isConnected) this.requestUpdate();
-      });
-    }
+    const observer = this.ensureCellResizeObserver();
+    if (!observer) return;
     if (!this.observedCells.has(list)) {
       this.observedCells.add(list);
-      this.cellResizeObserver.observe(list);
+      observer.observe(list);
+    }
+    if (this.stride === 0 && !this.observedStrideCard) {
+      const card = list.querySelector<HTMLElement>('[data-card-id]');
+      if (card) {
+        this.observedStrideCard = card;
+        observer.observe(card);
+      }
     }
   }
 
@@ -885,23 +937,6 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (!rendered || rendered.start !== next.start || rendered.end !== next.end) this.requestUpdate();
   };
 
-  /** Measures the card stride from two adjacent cards of a windowed cell, once per renderer. */
-  private measureStride(): void {
-    if (this.stride > 0 || !this.isConnected) return;
-    for (const list of this.renderRoot.querySelectorAll<HTMLElement>('[part~="cards"].windowed')) {
-      for (const card of list.querySelectorAll<HTMLElement>('[data-card-id]')) {
-        const next = card.nextElementSibling as HTMLElement | null;
-        if (!next || next.dataset['cardId'] === undefined) continue;
-        const stride = next.getBoundingClientRect().top - card.getBoundingClientRect().top;
-        if (Number.isFinite(stride) && stride > 0) {
-          this.stride = stride;
-          this.requestUpdate();
-        }
-        return;
-      }
-    }
-  }
-
   /** Whether a cell of `count` cards renders a window. */
   private isWindowed(count: number): boolean {
     const threshold = finiteCount(this.virtualizeThreshold, 100);
@@ -913,7 +948,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const stride = this.stride > 0 ? this.stride : DEFAULT_STRIDE;
     const scroll = this.cellScroll.get(key);
     const top = scroll?.top ?? 0;
-    const height = scroll && scroll.height > 0 ? scroll.height : stride * 12;
+    const height = scroll && scroll.height > 0 ? scroll.height : stride * 8;
     return {
       start: Math.min(count, Math.max(0, Math.floor(top / stride) - OVERSCAN)),
       end: Math.min(count, Math.ceil((top + height) / stride) + OVERSCAN),
@@ -927,11 +962,16 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       : nothing}`;
   }
 
-  private renderCell(column: string, lane: string | null, laneLabel: string, ids: { column: string; lane: string }): TemplateResult {
+  private renderCell(
+    column: string,
+    lane: string | null,
+    laneLabel: string,
+    ids: { column: string; lane: string },
+    tabStop: string | null,
+  ): TemplateResult {
     const key = cellKey(column, lane);
     // Every model cell is in the shown cells, a preview included.
     const cards = this.shownCells.get(key)!;
-    const tabStop = this.tabStopId();
     const windowed = this.isWindowed(cards.length);
     // Rows: a card with its index in the cell, or a spacer standing for unrendered cards.
     const rows: Array<{ key: string; card?: LyraKanbanCard; index: number; size: number }> = [];
@@ -947,7 +987,18 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       };
       // The tab stop (the moving card during a move) stays rendered at its own offset outside the
       // viewport slice, so the board always keeps a tab stop and focus never falls out of the DOM.
-      const kept = cards.findIndex((card) => card.id === tabStop);
+      let kept = -1;
+      if (tabStop !== null) {
+        const grab = this.grab;
+        if (grab?.id === tabStop) {
+          kept = grab.to.column === column && grab.to.lane === lane ? grab.to.index : -1;
+        } else {
+          const placed = this.model.placements.get(tabStop);
+          if (placed && placed.column === column && placed.lane === lane) {
+            kept = grab ? cards.findIndex((card) => card.id === tabStop) : placed.index;
+          }
+        }
+      }
       if (kept >= 0 && kept < start) {
         spacer('before', kept);
         pushCards(kept, kept + 1);
@@ -963,9 +1014,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       this.renderedWindows.delete(key);
       pushCards(0, cards.length);
     }
+    const listClass = windowed ? 'windowed' : cards.length > 24 ? 'large' : '';
     return html`<div part="cell" data-cell data-column=${column} data-lane=${lane ?? nothing}>
       ${this.model.hasLanes ? html`<span part="lane-label" id=${ids.lane}>${laneLabel}</span>` : nothing}
-      <ul part="cards" role="list" class=${windowed ? 'windowed' : ''} data-key=${key}
+      <ul part="cards" role="list" class=${listClass} data-key=${key}
         ${windowed ? ref((el) => this.observeWindowedCell(el as HTMLElement | undefined)) : nothing}
         aria-labelledby=${this.model.hasLanes ? `${ids.column} ${ids.lane}` : ids.column}
         @scroll=${windowed ? this.onCellScroll : nothing}>${repeat(rows, (row) => row.key, (row) => {
@@ -976,8 +1028,11 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
           }
           const moving = this.grab?.id === card.id;
           const blocked = this.disabled || card.disabled === true;
+          const cardPart = moving
+            ? (blocked ? 'card card-grabbed card-disabled' : 'card card-grabbed')
+            : (blocked ? 'card card-disabled' : 'card');
           const context: LyraKanbanCardContext = { column, lane, index: row.index, total: cards.length, grabbed: moving };
-          return html`<li part=${statePart('card', { grabbed: moving, disabled: blocked })} data-card-id=${card.id}
+          return html`<li part=${cardPart} data-card-id=${card.id}
             tabindex=${card.id === tabStop ? '0' : '-1'} aria-disabled=${blocked ? 'true' : nothing}
             aria-describedby=${blocked ? nothing : 'help'} aria-setsize=${cards.length}
             aria-posinset=${row.index + 1} ?data-grabbed=${moving}><div part="content">${this.renderCard
@@ -1000,6 +1055,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const model = this.model;
     const name = resolveAccessibleName(this, this.label);
     const truncation = publicCollectionTruncation(this, 'cards');
+    const tabStop = this.tabStopId();
     return html`<div part="base" role=${name === undefined ? nothing : 'group'} aria-label=${name ?? nothing}
       @keydown=${this.onKeyDown} @focusin=${this.onFocusIn} @focusout=${this.onFocusOut}
       @pointerdown=${this.onPointerDown}>
@@ -1024,7 +1080,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
             ${model.lanes.map((lane, l) => this.renderCell(column.id, lane.id, lane.label, {
               column: `${headerId}-label`,
               lane: `lane-${c}-${l}`,
-            }))}
+            }, tabStop))}
           </div>`;
         })}
       </div>

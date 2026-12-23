@@ -96,8 +96,6 @@ export const styles = css`
   [part="star"] {
     position: relative;
     display: inline-flex;
-    container-type: inline-size;
-    contain-intrinsic-inline-size: var(--lr-rating-size, var(--_lr-rating-size));
     flex: 1 1 var(--lr-rating-size, var(--_lr-rating-size));
     min-inline-size: 0;
     max-inline-size: var(--lr-rating-size, var(--_lr-rating-size));
@@ -124,7 +122,7 @@ export const styles = css`
     max-inline-size: 100%;
   }
   [part="star-fill"] > .symbol[aria-hidden="true"] {
-    inline-size: 100cqi;
+    inline-size: calc(100% / var(--_fill-fraction, 1));
     max-inline-size: none;
   }
   /* The renderer-output wrapper never takes pointer input, so the star stays the one target. */

@@ -200,5 +200,53 @@ describe('search text reuse by row mutability', () => {
     el.filterText = '123';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
+    el.filterText = 'extra';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
+
+    // Non-plain circular row (array with self and repeated sub-object) falls back cleanly.
+    const repeated = { note: 'shared-ref' };
+    const cyclicArray: unknown[] = ['array-hit', repeated, repeated];
+    cyclicArray.push(cyclicArray);
+    el.rowKey = undefined;
+    el.rows = [cyclicArray as unknown as FilterRow];
+    el.filterText = 'array-hit';
+    await el.updateComplete;
+    expect(el.viewRows.length).to.equal(1);
+    el.filterText = 'circular';
+    await el.updateComplete;
+    expect(el.viewRows.length).to.equal(1);
+  });
+
+  it('matches accented non-ASCII text, ligatures, and homogeneous numeric/string sorts cleanly', async () => {
+    const el = await table([
+      { id: '1', name: 'Café Latte', data: 30 },
+      { id: '2', name: 'ﬁ', data: 10 },
+      { id: '3', name: 'Espresso', data: 20 },
+    ]);
+    el.columns = [
+      { key: 'name', label: 'Name', sortable: true, cell: row => row.name, sortValue: row => row.name },
+      { key: 'data', label: 'Score', sortable: true, cell: row => row.data, sortValue: row => row.data as number },
+    ];
+    await el.updateComplete;
+
+    el.filterText = 'cafe';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['1']);
+
+    el.filterText = 'fi';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['2']);
+
+    el.filterText = '';
+    el.sortKey = 'data';
+    el.sortDir = 'asc';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['2', '3', '1']);
+
+    el.sortKey = 'name';
+    el.sortDir = 'desc';
+    await el.updateComplete;
+    expect(el.viewRows.length).to.equal(3);
   });
 });

@@ -92,4 +92,32 @@ describe('lr-widget focus and naming repairs', () => {
     await element.updateComplete;
     expect(title.getAttribute('title')).to.equal(null);
   });
+
+  it('avoids synchronous scroll-geometry reads during collapsed, collapsible, expandable and fill-body toggles', async () => {
+    const element = await fixture<LyraWidget>(html`<lr-widget></lr-widget>`);
+    await element.updateComplete;
+    const actions = element.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    let layoutReads = 0;
+    const actionsScrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+    const bodyScrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!;
+    Object.defineProperty(actions, 'scrollWidth', {
+      configurable: true,
+      get() { layoutReads += 1; return actionsScrollWidth.get!.call(this); },
+    });
+    Object.defineProperty(body, 'scrollHeight', {
+      configurable: true,
+      get() { layoutReads += 1; return bodyScrollHeight.get!.call(this); },
+    });
+    try {
+      for (const attr of ['collapsed', 'collapsible', 'expandable', 'fill-body'] as const) {
+        element.toggleAttribute(attr);
+        await element.updateComplete;
+      }
+      expect(layoutReads, 'empty widget toggles never read scrollWidth/scrollHeight synchronously').to.equal(0);
+    } finally {
+      Reflect.deleteProperty(actions, 'scrollWidth');
+      Reflect.deleteProperty(body, 'scrollHeight');
+    }
+  });
 });

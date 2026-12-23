@@ -79,6 +79,7 @@ export const styles = css`
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(var(--lr-size-8rem), 1fr);
+    contain: layout style;
   }
   lr-virtual-list::part(cell) {
     padding: var(--lr-space-xs) var(--lr-space-s);

@@ -209,4 +209,15 @@ describe('label', () => {
     const line = divider.shadowRoot!.querySelector<HTMLElement>('[part~="line"]')!;
     expect(getComputedStyle(line).borderLeftWidth).to.not.equal('0px');
   });
+
+  it('defers label runtime creation for unlabeled dividers until a label is slotted', async () => {
+    const el = await fixture<LyraDivider>(html`<lr-divider></lr-divider>`);
+    const internal = el as unknown as { labelRuntime?: unknown };
+    expect(el.withLabel).to.be.false;
+    expect(internal.labelRuntime).to.equal(undefined);
+    el.textContent = 'Section';
+    await waitUntil(() => el.withLabel && internal.labelRuntime !== undefined);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Section');
+  });
 });

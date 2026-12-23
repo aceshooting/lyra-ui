@@ -78,6 +78,7 @@ export async function openEigenpalDocument(
   let fault = false;
   let composing = false;
   let chartCache: { surface: object; revision: number; value: readonly DocxChartPlacement[] } | null = null;
+  let cachedSelectedImage: { id: string; element: HTMLElement } | null = null;
   let compositionVersion = 0;
   let saving = false;
   let executingGuarded = false;
@@ -260,6 +261,8 @@ export async function openEigenpalDocument(
     pins.clear();
     inspected = null;
     image = null;
+    chartCache = null;
+    cachedSelectedImage = null;
     editing.dispose();
     inspection.dispose();
     review?.dispose();
@@ -1096,12 +1099,22 @@ export async function openEigenpalDocument(
       },
       selectedImageElement() {
         if (destroyed || saving || executingGuarded || !image?.supported || !owned()) return null;
+        if (cachedSelectedImage && cachedSelectedImage.id === image.id &&
+            mount.contains(cachedSelectedImage.element) &&
+            cachedSelectedImage.element.getAttribute('data-drawing-node-id') === image.id) {
+          return cachedSelectedImage.element;
+        }
         for (const node of mount.querySelectorAll('[data-drawing-node-id]'))
           if (node.getAttribute('data-drawing-node-id') === image.id) {
             // The mount may live in another frame; brand-check against its own realm's constructor.
             const HtmlElement = node.ownerDocument?.defaultView?.HTMLElement;
-            return HtmlElement && node instanceof HtmlElement ? node : null;
+            if (HtmlElement && node instanceof HtmlElement) {
+              cachedSelectedImage = { id: image.id, element: node };
+              return node;
+            }
+            return null;
           }
+        cachedSelectedImage = null;
         return null;
       },
       paragraphStyles: editing.paragraphStyles,

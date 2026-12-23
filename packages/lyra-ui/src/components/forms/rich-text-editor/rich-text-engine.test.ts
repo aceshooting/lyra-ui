@@ -4,6 +4,7 @@ import type { FormatToolbarAction } from '../../../internal/format-toolbar.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
 import { createRichTextEngine, type RichTextEngine } from './rich-text-engine.js';
+import { createRichTextSchema, createRichTextValueSerializer, serializeRichTextDoc } from './rich-text-schema.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import '../../lr-rich-text-editor.js';
 
@@ -247,6 +248,77 @@ describe('createRichTextEngine', () => {
       expect(opened).to.deep.equal(['https://x.test/']);
     } finally {
       window.open = original;
+    }
+  });
+
+  it('matches DOMSerializer byte-for-byte in serializeRichTextDoc across every node, mark and escape', async () => {
+    const kit = (await loadProseMirror())!;
+    const settings = {
+      headingLevels: () => [1, 2, 3, 4, 5, 6],
+      images: () => 'remote' as const,
+      linkSchemes: () => null,
+      linkTarget: () => '_blank' as const,
+      linkRel: () => 'nofollow',
+      taskList: () => true,
+      table: () => true,
+    };
+    const schema = createRichTextSchema(kit, settings);
+    const domSerializer = createRichTextValueSerializer(kit, schema, settings);
+    const parser = kit.model.DOMParser.fromSchema(schema);
+    const samples = [
+      '',
+      '<p></p>',
+      '<p>Plain &amp; &lt;escaped&gt; &quot;quotes&quot;&nbsp;nbsp</p>',
+      '<h1>Heading <em>nested <strong>bold</strong></em><br>line 2</h1>',
+      '<p><a href="https://example.test/?a=1&amp;b=2"><strong>link</strong><u>u</u><s>s</s><code>c</code></a></p>',
+      '<p><img src="https://example.test/pic.png?x=1&amp;y=2" alt="a &quot;quote&quot; &amp; alt"></p>',
+      '<blockquote><p>quoted</p><hr></blockquote>',
+      '<pre><code>const x = a &lt; b &amp;&amp; c &gt; d;</code></pre>',
+      '<ul><li><p>bullet</p><ul><li><p>nested</p></li></ul></li></ul>',
+      '<ol start="4"><li><p>fourth</p></li><li><p>fifth</p></li></ol>',
+      '<ul data-type="task-list"><li data-checked="true"><p>done</p></li><li data-checked="false"><p>todo</p></li></ul>',
+      '<table><tbody><tr><th colspan="2">H</th></tr><tr><td rowspan="2"><p>A</p></td><td><p>B</p></td></tr><tr><td><p>C</p></td></tr></tbody></table>',
+    ];
+    const cache = new WeakMap<typeof schema.topNodeType extends never ? never : Parameters<typeof serializeRichTextDoc>[0], string>();
+    for (const sample of samples) {
+      const holder = document.createElement('div');
+      holder.innerHTML = sample;
+      const doc = parser.parse(holder);
+      const out = document.createElement('div');
+      out.append(domSerializer.serializeFragment(doc.content));
+      const expected = doc.childCount === 1 && doc.firstChild!.type.name === 'paragraph' && doc.firstChild!.content.size === 0
+        ? '' : out.innerHTML;
+      expect(serializeRichTextDoc(doc, settings), sample).to.equal(expected);
+      expect(serializeRichTextDoc(doc, settings, cache), `${sample} (cached pass 1)`).to.equal(expected);
+      expect(serializeRichTextDoc(doc, settings, cache), `${sample} (cached pass 2)`).to.equal(expected);
+    }
+  });
+
+  it('matches ProseMirror textBetween for getText on mixed and leaf-only blocks', async () => {
+    const kit = (await loadProseMirror())!;
+    const schema = createRichTextSchema(kit, {
+      headingLevels: () => [2, 3],
+      images: () => 'none',
+      linkSchemes: () => null,
+      linkTarget: () => '',
+      linkRel: () => '',
+    });
+    const parser = kit.model.DOMParser.fromSchema(schema);
+    const target = await engineFor('');
+    const cases = [
+      ['<p>first</p><blockquote><hr></blockquote><p>last</p>', true],
+      ['<p>first</p><p></p><p>last</p>', true],
+      ['<p>first</p><blockquote><p></p></blockquote><p>last</p>', true],
+      ['<blockquote><hr></blockquote>', false],
+      ['<p></p>', false],
+    ] as const;
+    for (const [sample, expectedHasContent] of cases) {
+      target.setContent(sample);
+      const holder = document.createElement('div');
+      holder.innerHTML = sample;
+      const doc = parser.parse(holder);
+      expect(target.getText(), sample).to.equal(doc.textBetween(0, doc.content.size, '\n'));
+      expect(target.hasContent(), sample).to.equal(expectedHasContent);
     }
   });
 });

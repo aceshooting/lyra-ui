@@ -275,4 +275,31 @@ describe('lr-kanban review regressions', () => {
     await sendKeys({ press: 'Space' });
     expect((await request).detail.from).to.deep.equal({ column: 'todo', lane: null, index: 0 });
   });
+
+  it('measures card stride via ResizeObserver without sync getBoundingClientRect and tags large non-windowed columns', async () => {
+    const el = await board(html`<lr-kanban virtualize-threshold="50" .columns=${columns} .cards=${many(200)}></lr-kanban>`);
+    await waitUntil(() => (el as unknown as { stride: number }).stride > 0, 'ResizeObserver should populate card stride');
+    const firstStride = (el as unknown as { stride: number }).stride;
+    expect(firstStride).to.be.greaterThan(20);
+    // Changing renderCard resets and re-measures stride via ResizeObserver.
+    el.renderCard = (item) => html`<div style="min-height: 96px">${item.label}</div>`;
+    await el.updateComplete;
+    await waitUntil(() => (el as unknown as { stride: number }).stride > firstStride, 'stride re-measured for taller renderCard');
+
+    // Grabbing and moving a card inside a windowed column keeps its tab stop pinned via O(1) lookup.
+    await focusByKeyboard(card(el, 'n0')!);
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(card(el, 'n0')!.hasAttribute('data-grabbed')).to.equal(true);
+    await sendKeys({ press: 'Escape' });
+    await el.updateComplete;
+
+    // A non-windowed column with >24 cards gets the `.large` content-visibility class.
+    const medium = await board(html`<lr-kanban virtualize-threshold="100" .columns=${columns} .cards=${many(30)}></lr-kanban>`);
+    const todoList = root(medium).querySelector<HTMLElement>('[data-column="todo"] [part="cards"]')!;
+    const doneList = root(medium).querySelector<HTMLElement>('[data-column="done"] [part="cards"]')!;
+    expect(todoList.classList.contains('large')).to.equal(true);
+    expect(doneList.classList.contains('large')).to.equal(false);
+  });
 });

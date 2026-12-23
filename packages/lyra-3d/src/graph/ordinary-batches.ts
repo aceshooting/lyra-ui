@@ -2,7 +2,7 @@ import { Color, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matri
 import type { Lyra3dState } from '../core/contract.js';
 import { disposeAll } from '../core/dispose.js';
 import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
-import { projectOrbitPoint } from '../core/orbit.js';
+import { LYRA_3D_FIELD_OF_VIEW, orbitNearPlane } from '../core/orbit.js';
 import { createPaintColors, type PaintColors } from '../core/paint-colors.js';
 import { createPickColors, createPickMaterial, encodePickId } from '../core/picking.js';
 import type { ResolvedLyra3dStyle } from '../core/style.js';
@@ -61,9 +61,24 @@ type SubmittedFlag = 'nodeSubmitted' | 'nodePickSubmitted' | 'edgeSubmitted' | '
 function ordinaryColumns(data: OrdinaryColumns): OrdinaryColumns {
   return { nodeCount: data.nodeCount, source: data.source, target: data.target, sizes: data.sizes, categories: data.categories };
 }
+const TWO_TAN_HALF_FOV = 2 * Math.tan(LYRA_3D_FIELD_OF_VIEW / 2);
 function ordinaryProjection(view: GraphOrdinaryView): OrdinaryProjection {
   const { width, height, orbit, style } = view;
-  return { width, height, orbit, style, project: point => projectOrbitPoint(point, orbit, { width, height }) };
+  const cy = Math.cos(orbit.yaw), sy = Math.sin(orbit.yaw), cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  const tx = orbit.target.x, ty = orbit.target.y, tz = orbit.target.z, dist = orbit.distance;
+  const near = orbitNearPlane(orbit);
+  const projected = { x: 0, y: 0, depth: 0, scale: 0 };
+  return {
+    width, height, orbit, style,
+    project(p) {
+      const dx = p.x - tx, dy = p.y - ty, dz = p.z - tz;
+      const rz = sy * dx + cy * dz;
+      const eyeZ = dist - (sp * dy + cp * rz);
+      if (!(eyeZ >= near)) return null;
+      projected.scale = height / (TWO_TAN_HALF_FOV * eyeZ);
+      return projected;
+    },
+  };
 }
 function resourceMeshes(resources: GraphOrdinaryResources): OrdinaryMesh[] {
   return [resources.nodes, resources.nodePick, resources.edges, resources.edgePick];
@@ -106,6 +121,7 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   data = undefined as never;
   const color = new Color(), matrix = new Matrix4(), point = new Vector3(), scale = new Vector3();
   const rotation = new Quaternion(), direction = new Vector3(), up = new Vector3(0, 1, 0), bound = new Sphere();
+  const scratchA = { x: 0, y: 0, z: 0 }, scratchB = { x: 0, y: 0, z: 0 };
   let lastRevision = -1, lastWidth = -1, lastHeight = -1;
   let lastYaw = Number.NaN, lastPitch = Number.NaN, lastDistance = Number.NaN;
   let lastTargetX = Number.NaN, lastTargetY = Number.NaN, lastTargetZ = Number.NaN;
@@ -124,16 +140,18 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   };
   const writeRow = (kind: number, row: number, view: OrdinaryProjection, positions: Float32Array) => {
     const data = columns!, index = kind === 0 ? row : data.source[row]!;
-    const a = { x: positions[index * 3]!, y: positions[index * 3 + 1]!, z: positions[index * 3 + 2]! };
+    const a3 = index * 3;
+    scratchA.x = positions[a3]!; scratchA.y = positions[a3 + 1]!; scratchA.z = positions[a3 + 2]!;
     if (kind === 0) {
-      point.set(a.x, a.y, a.z); rotation.identity();
-      const projection = view.project(a);
+      point.set(scratchA.x, scratchA.y, scratchA.z); rotation.identity();
+      const projection = view.project(scratchA);
       const radius = projection ? (data.sizes?.[row] ?? view.style.pointSize) / (2 * projection.scale) : 0;
       scale.setScalar(radius);
     } else {
-      const target = data.target[row]!, b = { x: positions[target * 3]!, y: positions[target * 3 + 1]!, z: positions[target * 3 + 2]! };
-      point.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-      direction.set(b.x - a.x, b.y - a.y, b.z - a.z);
+      const b3 = data.target[row]! * 3;
+      scratchB.x = positions[b3]!; scratchB.y = positions[b3 + 1]!; scratchB.z = positions[b3 + 2]!;
+      point.set((scratchA.x + scratchB.x) / 2, (scratchA.y + scratchB.y) / 2, (scratchA.z + scratchB.z) / 2);
+      direction.set(scratchB.x - scratchA.x, scratchB.y - scratchA.y, scratchB.z - scratchA.z);
       const length = direction.length();
       rotation.setFromUnitVectors(up, length ? direction.divideScalar(length) : up);
       const projection = view.project(point), radius = projection ? view.style.lineWidth / (2 * projection.scale) : 0;

@@ -3,14 +3,15 @@ import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
+import { keypadStyles } from '../../../internal/keypad.styles.js';
+import { keypadOverrides } from './input.styles.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import type { StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
-import { keypadStyles } from '../../../internal/keypad.styles.js';
-import { keypadOverrides } from './input.styles.js';
 import {
   formatMaskedValue,
   invokeInputAdapter,
@@ -153,7 +154,7 @@ export class LyraInput extends LyraInputShared {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [...LyraInputShared.styles, keypadStyles, keypadOverrides];
+  static override styles = [...LyraInputShared.styles];
 
   /** Shows an on-screen digit keypad below the field for touch entry. Each key inserts its ASCII
    *  digit verbatim at the caret (replacing a selection) and backspace deletes before the caret,
@@ -171,7 +172,7 @@ export class LyraInput extends LyraInputShared {
    *  Escape or an outside press discards an active draft cleanly.
    *  @attr keypad-commit
    *  @default 'immediate' */
-  @property({ attribute: 'keypad-commit', reflect: true, converter: KEYPAD_COMMIT })
+  @property({ attribute: 'keypad-commit', reflect: true, useDefault: true, converter: KEYPAD_COMMIT })
   get keypadCommit(): LyraInputKeypadCommit {
     return this._keypadCommit;
   }
@@ -300,8 +301,13 @@ export class LyraInput extends LyraInputShared {
     if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }
 
+  private ensureKeypadStyles(): void {
+    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, `${keypadStyles.cssText}\n${keypadOverrides.cssText}`);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.ensureKeypadStyles();
     if (this.isStagedTextKeypad) {
       this.ensureStagedRuntime();
       this.stagedRuntime?.setExclusiveChannel(true);
@@ -368,6 +374,7 @@ export class LyraInput extends LyraInputShared {
     this.clearStagedKeypad();
     this.stagedRuntime?.adopted();
     super.adoptedCallback();
+    this.ensureKeypadStyles();
   }
 
   override disconnectedCallback(): void {
@@ -402,28 +409,26 @@ export class LyraInput extends LyraInputShared {
    *  own numeric-entry pad. */
   protected renderKeypad(): TemplateResult | typeof nothing {
     if (!TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
-    const keys = [...KEYPAD_DIGIT_ROWS, '0'].map(key => ({ key, text: key }));
-    const disabled = this.effectiveDisabled || this.readonly;
-    const baseKeys = [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }];
-    if (this._keypadCommit === 'staged') {
-      const draft = this.stagedKeypadDraft;
-      return renderKeypad({
-        label: this.keypadLabel,
-        output: draft ? draft.text : this.nativeInputText,
-        keys: baseKeys,
-        actions: [
-          { key: 'cancel', text: this.localize('cancel'), disabled: !draft },
-          { key: 'apply', text: this.localize('periodPickerApply'), disabled: !draft },
-        ],
-        disabled,
-        onKey: this.onTextKeypadKey,
-      });
-    }
+    const baseKeys = [
+      ...[...KEYPAD_DIGIT_ROWS, '0'].map((key) => ({ key, text: key })),
+      { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') },
+    ];
+    const staged = this._keypadCommit === 'staged';
+    const draft = staged ? this.stagedKeypadDraft : undefined;
     return renderKeypad({
       label: this.keypadLabel,
       keys: baseKeys,
-      disabled,
+      disabled: this.effectiveDisabled || this.readonly,
       onKey: this.onTextKeypadKey,
+      ...(staged
+        ? {
+            output: draft ? draft.text : this.nativeInputText,
+            actions: [
+              { key: 'cancel', text: this.localize('cancel'), disabled: !draft },
+              { key: 'apply', text: this.localize('periodPickerApply'), disabled: !draft },
+            ],
+          }
+        : {}),
     });
   }
 
@@ -478,56 +483,40 @@ export class LyraInput extends LyraInputShared {
   private onTextKeypadKey = (key: string): void => {
     const input = this.input;
     if (!input || !TEXT_KEYPAD_TYPES.has(this.type) || isLiveDisabled(this) || this.readonly) return;
-    if (this._keypadCommit === 'staged') {
+    const staged = this._keypadCommit === 'staged';
+    if (staged) {
       if (key === 'apply') { this.applyStagedKeypad(); return; }
       if (key === 'cancel') { this.cancelStagedKeypad(true); return; }
-      const existing = this.stagedKeypadDraft;
-      const text = existing ? existing.text : input.value;
-      const start = existing ? existing.caret : Math.min(input.selectionStart ?? text.length, text.length);
-      const end = existing ? existing.caret : Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
-      let nextText: string;
-      let nextCaret: number;
-      if (key === 'backspace') {
-        if (start !== end) {
-          nextText = text.slice(0, start) + text.slice(end);
-          nextCaret = start;
-        } else {
-          if (start === 0) return;
-          const pair = start > 1 && /[\uDC00-\uDFFF]/.test(text[start - 1]!) && /[\uD800-\uDBFF]/.test(text[start - 2]!);
-          const deleteStart = start - (pair ? 2 : 1);
-          nextText = text.slice(0, deleteStart) + text.slice(start);
-          nextCaret = deleteStart;
-        }
-      } else {
-        if (!/^[0-9]$/.test(key)) return;
-        const max = normalizeLengthLimit(this.maxlength);
-        if (max !== undefined && text.length - (end - start) + 1 > max) return;
-        nextText = text.slice(0, start) + key + text.slice(end);
-        nextCaret = start + 1;
+    }
+    const existing = staged ? this.stagedKeypadDraft : undefined;
+    const text = existing ? existing.text : input.value;
+    const start = existing ? existing.caret : Math.min(input.selectionStart ?? text.length, text.length);
+    const end = existing ? existing.caret : Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
+    let replaceStart = start;
+    let replacement = '';
+    if (key === 'backspace') {
+      if (start === end) {
+        if (start === 0) return;
+        // Delete one whole code point, never half of a surrogate pair.
+        const pair = start > 1 && /[\uDC00-\uDFFF]/.test(text[start - 1]!) && /[\uD800-\uDBFF]/.test(text[start - 2]!);
+        replaceStart = start - (pair ? 2 : 1);
       }
-      this.stagedKeypadDraft = { text: nextText, caret: nextCaret };
+    } else {
+      if (!/^[0-9]$/.test(key)) return;
+      // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here.
+      const max = normalizeLengthLimit(this.maxlength);
+      if (max !== undefined && text.length - (end - start) + 1 > max) return;
+      replacement = key;
+    }
+    if (staged) {
+      const nextText = text.slice(0, replaceStart) + replacement + text.slice(end);
+      this.stagedKeypadDraft = { text: nextText, caret: replaceStart + replacement.length };
       this.armStagedDismiss();
       this.requestUpdate();
       this.announceStagedPolite(nextText || this.localize('timeInputEmptySegment'));
       return;
     }
-    const text = input.value;
-    const start = Math.min(input.selectionStart ?? text.length, text.length);
-    const end = Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
-    if (key === 'backspace') {
-      if (start !== end) { this.applyUserTextEdit('', start, end, 'deleteContentBackward'); return; }
-      if (start === 0) return;
-      // Delete one whole code point, never half of a surrogate pair.
-      const pair = start > 1 && /[\uDC00-\uDFFF]/.test(text[start - 1]!) && /[\uD800-\uDBFF]/.test(text[start - 2]!);
-      this.applyUserTextEdit('', start - (pair ? 2 : 1), start, 'deleteContentBackward');
-      return;
-    }
-    if (!/^[0-9]$/.test(key)) return;
-    // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here, with the
-    // native parsing (a negative or non-finite limit is no limit).
-    const max = normalizeLengthLimit(this.maxlength);
-    if (max !== undefined && text.length - (end - start) + 1 > max) return;
-    this.applyUserTextEdit(key, start, end, 'insertText');
+    this.applyUserTextEdit(replacement, replaceStart, end, key === 'backspace' ? 'deleteContentBackward' : 'insertText');
   };
 }
 

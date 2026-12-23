@@ -91,7 +91,9 @@ export const styles = css`
        white-space: nowrap for horizontal scrolling. */
     overflow-wrap: anywhere;
     /* Row positions update via this transform on every scroll-driven re-render -- the compositor
-       hint avoids a full repaint per frame. */
+       hint avoids a full repaint per frame, and style containment isolates recycled rows without
+       hiding horizontal scrollable overflow from [part="base"]. */
+    contain: style;
     will-change: transform;
     /* A row is a transformed box inside a clipping scroller, so an absolute overlay in it is always
        clipped: fixed (which escapes into the top layer) is the only default that works here. A

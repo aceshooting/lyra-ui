@@ -172,7 +172,7 @@ function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeR
   const { mesh, pick, material } = resources;
   const { nodePosition: position, nodeSize: size, nodeShape: shape, nodeFlags: flags, nodeFill: fill, nodeRing: ring, nodeMarker: marker, pickColor } = attributes;
   const { viewportSize, lyraView, shared } = uniforms;
-  const color = new Color(); let translucent = false, revision = 0, forcedColors = false;
+  const color = new Color(); const scratchRgba = { r: 0, g: 0, b: 0, a: 0 }; let translucent = false, revision = 0, forcedColors = false;
   let partialCount = 0, fullChange = true, denseChange = false;
   const changedRows = new Set<number>();
   const setView = (viewport: NodeView) => {
@@ -197,7 +197,19 @@ function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeR
     const expanded = expandable?.[row] === 1;
     const alpha = style.forcedColors || !state.dimmed.has(row) ? 1 : opacity;
     const customColor = meshes?.nodeMeshes[row]?.color;
-    const source = style.forcedColors ? style.foreground : customColor ? { r: customColor[0], g: customColor[1], b: customColor[2], a: customColor[3] } : colors ? { r: colors[row * 4]!, g: colors[row * 4 + 1]!, b: colors[row * 4 + 2]!, a: colors[row * 4 + 3]! } : style.palette[(categories?.[row] ?? 0) % style.palette.length]!;
+    let source: Lyra3dRgba;
+    if (style.forcedColors) {
+      source = style.foreground;
+    } else if (customColor) {
+      scratchRgba.r = customColor[0]; scratchRgba.g = customColor[1]; scratchRgba.b = customColor[2]; scratchRgba.a = customColor[3];
+      source = scratchRgba;
+    } else if (colors) {
+      const c = row * 4;
+      scratchRgba.r = colors[c]!; scratchRgba.g = colors[c + 1]!; scratchRgba.b = colors[c + 2]!; scratchRgba.a = colors[c + 3]!;
+      source = scratchRgba;
+    } else {
+      source = style.palette[(categories?.[row] ?? 0) % style.palette.length]!;
+    }
     if (meshes?.nodeMeshes[row]) {
       const nextShape = source.a > 0 ? -1 : -2;
       if (shape.getX(row) !== nextShape) { shape.setX(row, nextShape); record(shape, row); }

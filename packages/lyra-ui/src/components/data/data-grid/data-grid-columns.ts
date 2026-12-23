@@ -1,20 +1,22 @@
 import type { PropertyValues } from 'lit';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { ColumnResizePointerSession, columnResizeKeyboardWidth, columnResizePointerWidth } from '../../../internal/column-resize.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { columnId } from './data-grid-processing.js';
 import type { DataGridColumn, DataGridSortingState } from './data-grid-types.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import type {
+  ColumnGestureUtils,
+  DataGridColumnGestures,
+  columnResizeAriaValues as columnResizeAriaValuesFn,
+} from './data-grid-column-gestures.js';
 import {
   DATA_GRID_DRAG_TYPE,
   freezeSnapshot,
   isElementValue,
   humanizeIdentifier,
   normalizePinSide,
-  type ResizeSession,
   type ColumnDragSession,
 } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus, GridColumnState } from './data-grid-projection.js';
@@ -23,7 +25,21 @@ import type { DataGridViewport } from './data-grid-viewport.js';
 const HEADER_CONTROL_SELECTOR =
   '[part="filter-panel"], [part="column-menu"], [part="resize-handle"]';
 
-/** Resolves the shared column tracks and owns drag and resize sessions. */
+const GESTURE_UTILS: ColumnGestureUtils = Object.freeze({
+  finiteRange,
+  freezeSnapshot,
+  formatInteger: (locale: string, value: number) => getNumberFormat(locale).format(value),
+  isRepeatedActivationKey,
+  shouldIgnoreNavigationKey,
+  dragType: DATA_GRID_DRAG_TYPE,
+});
+
+const RESIZE_SYNC_KEYS = [
+  'columns', 'columnWidths', 'columnOrder', 'columnVisibility',
+  'columnPinning', 'resizable', 'size', 'selectable',
+] as const;
+
+/** Resolves the shared column tracks and coordinates lazily loaded drag and resize gestures. */
 export class DataGridColumns<Row> {
   constructor(
     private readonly host: GridHost<Row>,
@@ -35,14 +51,70 @@ export class DataGridColumns<Row> {
     private readonly viewport: DataGridViewport<Row>,
   ) {}
 
-  private resizeSession?: ResizeSession;
-  readonly #resizePointer = new ColumnResizePointerSession(
-    (event) => this.onResizeMove(event),
-    (event) => this.onResizeEnd(event),
-    (event) => this.#onResizeCancel(event),
-  );
-  dragSession?: ColumnDragSession;
-  #dragSequence = 0;
+  #gestures?: DataGridColumnGestures<Row>;
+  #resizeAriaValues?: typeof columnResizeAriaValuesFn;
+  pendingGesturesLoad?: Promise<void>;
+
+  get dragSession(): ColumnDragSession | undefined {
+    return this.#gestures?.dragSession;
+  }
+  set dragSession(value: ColumnDragSession | undefined) {
+    if (this.#gestures) this.#gestures.dragSession = value;
+  }
+
+  get resizeSession() {
+    return this.#gestures?.resizeSession;
+  }
+  set resizeSession(value) {
+    if (this.#gestures) this.#gestures.resizeSession = value;
+  }
+
+  get hasResizableColumns(): boolean {
+    if (this.host.resizable) return this.model.visibleColumns.length > 0;
+    return this.model.memoize('hasResizableColumns', [this.model.visibleColumns], () =>
+      this.model.visibleColumns.some(({ column }) => column.resizable === true),
+    );
+  }
+
+  get hasMovableColumns(): boolean {
+    if (this.host.reorderable) return this.model.visibleColumns.length > 0;
+    return this.model.memoize('hasMovableColumns', [this.model.visibleColumns], () =>
+      this.model.visibleColumns.some(({ column }) => column.movable === true),
+    );
+  }
+
+  /** Lazily loads column resize/drag gestures only when resizing or reordering is enabled. */
+  ensureGestures(): void {
+    if (!this.hasResizableColumns && !this.hasMovableColumns) return;
+    if (this.#gestures || this.pendingGesturesLoad || !this.host.isConnected) return;
+    const load: Promise<void> = import('./data-grid-column-gestures.js')
+      .then(
+        ({ DataGridColumnGestures, columnResizeAriaValues }) => {
+          this.#resizeAriaValues = columnResizeAriaValues;
+          this.#gestures ??= new DataGridColumnGestures<Row>(
+            this.host,
+            this.services,
+            this.settings,
+            this.model,
+            this,
+            GESTURE_UTILS,
+          );
+          if (this.host.isConnected) this.services.requestRender();
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.pendingGesturesLoad === load) this.pendingGesturesLoad = undefined;
+      });
+    this.pendingGesturesLoad = load;
+  }
+
+  resizeAriaValues(now: number, min: number, max: number): { readonly min: number; readonly max: number; readonly now: number } {
+    if (this.#resizeAriaValues) return this.#resizeAriaValues(now, min, max);
+    const safeMin = Math.round(min);
+    const safeMax = Number.isFinite(max) && max < Number.MAX_SAFE_INTEGER ? Math.round(max) : Math.max(safeMin, Math.round(now));
+    return { min: safeMin, max: safeMax, now: Math.round(now) };
+  }
 
   renderedColumnElements(
     columnId: string,
@@ -197,7 +269,7 @@ export class DataGridColumns<Row> {
       this.viewport.queueRemeasure();
       return;
     }
-    const row = this.host.renderRoot.querySelector<HTMLElement>('[part~="row"]') ??
+    const row = this.host.renderRoot.querySelector<HTMLElement>('[part~="row"]:not([data-pool-abs])') ??
       this.host.renderRoot.querySelector<HTMLElement>('[part="header"]');
     const owner = this.host.ownerDocument.defaultView;
     if (!row || typeof owner?.getComputedStyle !== 'function') return;
@@ -291,24 +363,72 @@ export class DataGridColumns<Row> {
     return `${physical}px`;
   }
 
+  /** Cumulative pixel offsets when every visible column has an explicit or resolved pixel width. */
+  explicitColumnOffsets(): readonly number[] | undefined {
+    const columns = this.model.visibleColumns;
+    return this.model.memoize('explicitColOffsets', [columns, this.settings.widths, this.#resolvedWidths], () => {
+      const offsets = new Array<number>(columns.length + 1);
+      offsets[0] = 0;
+      for (let index = 0; index < columns.length; index += 1) {
+        const { column, id } = columns[index]!;
+        const resolved = this.#resolvedWidths?.[index];
+        let width: number | undefined = resolved;
+        if (width === undefined) {
+          const explicit = this.settings.widths.get(id) ?? column.width;
+          if (explicit !== undefined && Number.isFinite(explicit) && explicit > 0) {
+            const bounds = this.boundsFor(column);
+            width = finiteRange(explicit, bounds.minimum, bounds.minimum, bounds.maximum);
+          }
+        }
+        if (width === undefined) return undefined;
+        offsets[index + 1] = offsets[index]! + width;
+      }
+      return offsets;
+    });
+  }
+
+  /** Hook invoked after inline scroll translation updates so horizontally windowed fast pools sync. */
+  onInlineFastPool?: () => void;
+
+  /** Updates header and footer horizontal translation directly via CSSOM for non-windowed grids. */
+  syncInlineScrollTranslation(): boolean {
+    if (this.model.visibleColumns.length > 50) return false;
+    const translation = this.bodyScrollTranslation;
+    const root = this.host.renderRoot;
+    const header = root.querySelector<HTMLElement>('[part="header"]');
+    if (header) header.style.setProperty('--data-grid-scroll-translation', translation);
+    const footer = root.querySelector<HTMLElement>('[part="footer-row"]');
+    if (footer) footer.style.setProperty('--data-grid-scroll-translation', translation);
+    this.onInlineFastPool?.();
+    return true;
+  }
+
+  get columnStyleCache(): Map<string, Record<string, string>> {
+    return this.model.memoize(
+      'columnStyles',
+      [this.#columnLayout, this.model.selectionEnabled, this.model.visibleColumns.length > 50],
+      () => new Map<string, Record<string, string>>(),
+    );
+  }
+
   columnStyle(
     column: DataGridColumn<Row>,
     id: string
   ): Record<string, string> {
-    const cache = this.model.memoize('columnStyles', [this.#columnLayout, this.model.selectionEnabled], () => new Map<string, Record<string, string>>());
+    const cache = this.columnStyleCache;
     const cached = cache.get(id);
     if (cached) return cached;
+    const windowed = this.model.visibleColumns.length > 50;
     const side = normalizePinSide(this.host.getColumnPin(id));
     const pinOffset = side ? this.pinOffset(id, side) : 0;
-    const style = {
-      'grid-column': String((this.#columnLayout.positions.get(id) ?? 0) + 1 + (this.model.selectionEnabled ? 1 : 0)),
-      ...(side ? { '--pin-offset': `${pinOffset}px` } : {}),
-      ...(Number.isFinite(column.width) &&
-      column.width! > 0 &&
-      !this.settings.widths.has(id)
-        ? { '--column-authored-width': `${column.width}px` }
-        : {}),
-    };
+    const style: Record<string, string> = {};
+    if (windowed) {
+      style['grid-column'] = String((this.#columnLayout.positions.get(id) ?? 0) + 1 + (this.model.selectionEnabled ? 1 : 0));
+    }
+    if (side) style['--pin-offset'] = `${pinOffset}px`;
+    if (Number.isFinite(column.width) && column.width! > 0 && !this.settings.widths.has(id)) {
+      style['--column-authored-width'] = `${column.width}px`;
+    }
     cache.set(id, style);
     return style;
   }
@@ -443,281 +563,57 @@ export class DataGridColumns<Row> {
     return Boolean(entry && (this.host.reorderable || entry.column.movable));
   }
 
-  #canResize(id: string): boolean {
+  canResize(id: string): boolean {
     const entry = this.model.columnIndex.get(id);
     return Boolean(entry && (this.host.resizable || entry.column.resizable));
   }
 
   onDragStart(event: DragEvent, id: string): void {
-    if (this.isHeaderControlEvent(event)) {
+    if (!this.#gestures) {
       event.preventDefault();
       return;
     }
-    const entry = this.model.columnIndex.get(id);
-    if (!entry || !this.canMove(id) || !event.dataTransfer) {
-      event.preventDefault();
-      return;
-    }
-    const token = `${++this.#dragSequence}:${id}`;
-    this.dragSession = Object.freeze({ sourceId: id, token });
-    event.dataTransfer.setData(DATA_GRID_DRAG_TYPE, token);
-    event.dataTransfer.setData('text/plain', id);
-    event.dataTransfer.effectAllowed = 'move';
-    this.settings.dragGhost = this.labelFor(entry.column, id);
-    const { clientX, clientY } = event;
-    void this.host.updateComplete.then(() => this.positionDragGhost(clientX, clientY));
+    this.#gestures.onDragStart(event, id);
   }
 
-  /** Places the drag preview at the pointer, clamped inside the grid box so the grid's own
-   *  clipping and any clipping ancestor never cut it off. */
   positionDragGhost(clientX: number, clientY: number): void {
-    const ghost = this.host.renderRoot.querySelector<HTMLElement>('[part="drag-ghost"]');
-    const box = ghost?.parentElement;
-    if (!ghost || !box) return;
-    const bounds = box.getBoundingClientRect();
-    const maxX = Math.max(0, box.clientWidth - ghost.offsetWidth);
-    const maxY = Math.max(0, box.clientHeight - ghost.offsetHeight);
-    const x = finiteRange(clientX - bounds.left - box.clientLeft, 0, 0, maxX);
-    const y = finiteRange(clientY - bounds.top - box.clientTop, 0, 0, maxY);
-    ghost.style.translate = `${x}px ${y}px`;
+    this.#gestures?.positionDragGhost(clientX, clientY);
   }
 
   onDrop(event: DragEvent, targetId: string): void {
-    event.preventDefault();
-    const session = this.dragSession;
-    const token = event.dataTransfer?.getData(DATA_GRID_DRAG_TYPE);
-    const sourceId = session?.sourceId;
-    this.dragSession = undefined;
-    this.settings.dragGhost = '';
-    if (
-      !session ||
-      token !== session.token ||
-      !sourceId ||
-      sourceId === targetId ||
-      !this.canMove(sourceId) ||
-      !this.canMove(targetId)
-    )
-      return;
-    const order = this.model.orderedColumns.map((entry) => entry.id);
-    const source = order.indexOf(sourceId);
-    const target = order.indexOf(targetId);
-    if (source < 0 || target < 0) return;
-    order.splice(source, 1);
-    order.splice(target, 0, sourceId);
-    this.host.columnOrder = order;
-    this.services.emit(
-      'lr-column-move',
-      Object.freeze({
-        columnOrder: freezeSnapshot(order),
-        columnId: sourceId,
-        finished: true,
-      })
-    );
+    this.#gestures?.onDrop(event, targetId);
   }
 
   onResizeStart(event: PointerEvent, id: string): void {
-    if (event.button !== 0 || !Number.isFinite(event.clientX)) return;
-    const entry = this.model.columnIndex.get(id);
-    if (!entry || !this.#canResize(id)) return;
-    this.#resizePointer.stop();
-    if (this.resizeSession?.moved) this.#restoreResizeSession(this.resizeSession, true);
-    const header = this.renderedColumnElements(id, 'columnheader')[0];
-    this.resizeSession = {
-      columnId: id,
-      startClientX: event.clientX,
-      startWidth:
-        header?.getBoundingClientRect().width ??
-        this.estimatedColumnWidth(entry.column, id),
-      initialStateWidth: this.settings.widths.get(id),
-      pointerId: event.pointerId,
-      moved: false,
-      direction: this.services.effectiveDirection,
-    };
-    this.settings.resizeId = id;
-    this.#resizePointer.start(event, event.currentTarget as HTMLElement);
-    event.preventDefault();
+    this.#gestures?.onResizeStart(event, id);
   }
 
-  private onResizeMove(event: PointerEvent): void {
-    const session = this.resizeSession;
-    if (!session || event.pointerId !== session.pointerId) return;
-    if (!this.#canResize(session.columnId)) {
-      this.#resizePointer.stop();
-      this.resizeSession = undefined;
-      this.settings.resizeId = undefined;
-      if (session.moved) this.#restoreResizeSession(session, true);
-      return;
-    }
-    const { minimum, maximum } = this.boundsFor(this.model.columnIndex.get(session.columnId)!.column);
-    this.setColumnWidth(
-      session.columnId,
-      columnResizePointerWidth(session.startWidth, session.startClientX, event.clientX, session.direction === 'rtl', minimum, maximum),
-      true,
-      false
-    );
-    session.moved = true;
+  onResizeMove(event: PointerEvent): void {
+    this.#gestures?.onResizeMove(event);
   }
 
-  #takeResizeSession(event: PointerEvent): ResizeSession | undefined {
-    const session = this.resizeSession;
-    if (!session || event.pointerId !== session.pointerId) return undefined;
-    this.resizeSession = undefined;
-    this.settings.resizeId = undefined;
-    this.#resizePointer.stop();
-    return session;
+  onResizeEnd(event: PointerEvent): void {
+    this.#gestures?.onResizeEnd(event);
   }
 
-  #restoreResizeSession(session: ResizeSession, emit: boolean): void {
-    const next = new Map(this.settings.widths);
-    if (session.initialStateWidth === undefined) next.delete(session.columnId);
-    else next.set(session.columnId, session.initialStateWidth);
-    this.settings.widths = next;
-    if (emit) {
-      this.services.emit(
-        'lr-column-resize',
-        Object.freeze({
-          columnId: session.columnId,
-          columnKey: session.columnId,
-          width: session.startWidth,
-          finished: false,
-        })
-      );
-    }
-  }
-
-  private onResizeEnd(event: PointerEvent): void {
-    const session = this.#takeResizeSession(event);
-    if (!session || !session.moved) return;
-    if (!this.#canResize(session.columnId)) {
-      if (session.moved) this.#restoreResizeSession(session, true);
-      return;
-    }
-    const width = this.settings.widths.get(session.columnId) ?? session.startWidth;
-    const before = this.settings.widths;
-    // A veto discards the preview. Listener-written widths take precedence. Detachment or revoked
-    // resizing cancels the commit.
-    let outcome: 'vetoed' | 'committed' | 'superseded' = 'vetoed';
-    requestThenCommit({
-      requestDetail: Object.freeze({ columnId: session.columnId, columnKey: session.columnId, width }),
-      emitRequest: (detail, init: { cancelable: true }) => this.services.emit('lr-column-resize-request', detail, init),
-      commit: () => {
-        if (this.settings.widths !== before) {
-          outcome = 'superseded';
-          return;
-        }
-        if (!this.host.isConnected || !this.#canResize(session.columnId)) return;
-        outcome = 'committed';
-        this.services.emit('lr-column-resize', Object.freeze({ columnId: session.columnId, columnKey: session.columnId, width, finished: true }));
-      },
-    });
-    if (outcome === 'vetoed') this.#restoreResizeSession(session, this.host.isConnected);
-  }
-
-  #onResizeCancel(event: PointerEvent): void {
-    const session = this.#takeResizeSession(event);
-    if (!session || !session.moved) return;
-    this.#restoreResizeSession(session, true);
-  }
-
-  /**
-   * Keyboard resize, with `<lr-table>`'s step model: Left/Right ±10px (±50px with Shift; swapped
-   * under RTL), and on the focused separator itself Home/End jump to the column's minimum/maximum
-   * and Enter fits the column to its content, the keyboard form of double-click.
-   * Each step is proposed through the cancelable `lr-column-resize-request` before it commits.
-   */
   onResizeKey(event: KeyboardEvent, id: string, fromHandle = false): void {
-    const entry = this.model.columnIndex.get(id);
-    if (!entry || !this.#canResize(id)) return;
-    if (shouldIgnoreNavigationKey(event)) return;
-    const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    // End requires an explicit maximum.
-    const jump =
-      fromHandle &&
-      (event.key === 'Home' || (event.key === 'End' && entry.column.maxWidth !== undefined));
-    if (fromHandle && event.key === 'Enter') {
-      event.preventDefault();
-      if (!isRepeatedActivationKey(event)) this.host.autoSizeColumn(id);
-      return;
-    }
-    if (!arrow && !jump) return;
-    event.preventDefault();
-    const { minimum, maximum } = this.boundsFor(entry.column);
-    // Start from the rendered width because auto sizing can differ from the 7rem estimate.
-    const current = this.settings.widths.get(id) ?? this.#renderedColumnWidth(id) ?? this.estimatedColumnWidth(entry.column, id);
-    const width = columnResizeKeyboardWidth(event, current, minimum, maximum, this.services.effectiveDirection === 'rtl', fromHandle);
-    if (width === undefined) return;
-    const before = this.settings.widths;
-    requestThenCommit({
-      requestDetail: Object.freeze({ columnId: id, columnKey: id, width }),
-      emitRequest: (detail, init: { cancelable: true }) => this.services.emit('lr-column-resize-request', detail, init),
-      commit: () => {
-        // Discard a stale step after listener writes, disconnection or revoked resizing.
-        if (this.settings.widths !== before || !this.host.isConnected || !this.#canResize(id)) return;
-        this.setColumnWidth(id, width, true, true);
-      },
-    });
-  }
-
-  #renderedColumnWidth(id: string): number | undefined {
-    const width = this.renderedColumnElements(id, 'columnheader')[0]?.getBoundingClientRect().width;
-    return width !== undefined && Number.isFinite(width) && width > 0 ? width : undefined;
+    this.#gestures?.onResizeKey(event, id, fromHandle);
   }
 
   /** The render binds a separator's value from the stored or declared width, or a 7rem estimate.
    *  For an auto-sized column, report the rendered width instead, as `<lr-table>` does. */
-  syncResizeHandleValues(): void {
-    // Batch reads before writes to avoid forced style recalculation.
-    const updates: Array<readonly [HTMLElement, number]> = [];
-    for (const handle of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="resize-handle"]')) {
-      const header = handle.closest<HTMLElement>('[role="columnheader"][data-column-id]');
-      const id = header?.getAttribute('data-column-id');
-      if (!header || !id || this.settings.widths.has(id)) continue;
-      const entry = this.model.columnIndex.get(id);
-      if (!entry || entry.column.width !== undefined) continue;
-      const rendered = header.getBoundingClientRect().width;
-      if (!Number.isFinite(rendered) || rendered <= 0) continue;
-      updates.push([handle, Math.round(rendered)]);
-    }
-    for (const [handle, width] of updates) {
-      if (handle.getAttribute('aria-valuenow') === String(width)) continue;
-      handle.setAttribute('aria-valuenow', String(width));
-      handle.setAttribute(
-        'aria-valuetext',
-        this.services.localize('resizeValuePixels', undefined, {
-          value: getNumberFormat(this.services.effectiveLocale).format(width),
-        })
-      );
-    }
+  syncResizeHandleValues(changed?: PropertyValues, isMounting = true): void {
+    if (!this.hasResizableColumns || !this.#gestures) return;
+    if (changed && !isMounting && changed.size > 0 && !RESIZE_SYNC_KEYS.some((key) => changed.has(key))) return;
+    this.#gestures.syncResizeHandleValues();
   }
 
   cancelResize(): void {
-    if (this.resizeSession?.moved)
-      this.#restoreResizeSession(this.resizeSession, false);
-    this.#resizePointer.stop();
-    this.resizeSession = undefined;
-    this.settings.resizeId = undefined;
+    this.#gestures?.cancelResize();
   }
 
   reconcileGestures(changed: PropertyValues): void {
-    if (
-      this.resizeSession &&
-      (changed.has('resizable') || changed.has('columns')) &&
-      !this.#canResize(this.resizeSession.columnId)
-    ) {
-      const session = this.resizeSession;
-      this.#resizePointer.stop();
-      this.resizeSession = undefined;
-      this.settings.resizeId = undefined;
-      if (session.moved) this.#restoreResizeSession(session, true);
-    }
-    if (
-      this.dragSession &&
-      (changed.has('reorderable') || changed.has('columns')) &&
-      !this.canMove(this.dragSession.sourceId)
-    ) {
-      this.dragSession = undefined;
-      this.settings.dragGhost = '';
-    }
+    this.#gestures?.reconcileGestures(changed);
   }
 
   /** Sizes one column to its rendered header and cell contents. */

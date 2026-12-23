@@ -291,3 +291,23 @@ it('orders slides by relationship number and skips note bodies without text when
   expect(notes.order).to.deep.equal(['ppt/slides/main.xml', 'ppt/slides/two.xml', 'ppt/slides/ten.xml']);
   expect(notes.bySlidePath.get('ppt/slides/two.xml')).to.equal('Speak up');
 });
+
+it('handles 100-slide decks without speaker notes by skipping unnecessary archive passes', async () => {
+  const slideEntries: Record<string, string> = {};
+  const slideRefs: Array<[string, string, string]> = [];
+  const slideIds: string[] = [];
+  for (let index = 1; index <= 100; index++) {
+    slideRefs.push([`rId${index}`, 'slide', `slides/slide${index}.xml`]);
+    slideIds.push(`<p:sldId id="${255 + index}" r:id="rId${index}"/>`);
+    slideEntries[`ppt/slides/slide${index}.xml`] = `<p:sld xmlns:p="${P}"/>`;
+  }
+  slideEntries['ppt/presentation.xml'] = `<p:presentation xmlns:p="${P}" xmlns:r="${R}"><p:sldIdLst>${slideIds.join('')}</p:sldIdLst></p:presentation>`;
+  slideEntries['ppt/_rels/presentation.xml.rels'] = rels(slideRefs);
+  const notes = await readPptxSpeakerNotes(await deck(slideEntries));
+  expect(notes.order).to.have.lengthOf(100);
+  expect(notes.bySlidePath.get('ppt/slides/slide1.xml')).to.equal('');
+  expect(notes.bySlidePath.get('ppt/slides/slide100.xml')).to.equal('');
+  const aligned = alignPptxSpeakerNotes(notes, notes.order, 100);
+  expect(aligned).to.have.lengthOf(100);
+  expect(aligned!.every((text) => text === '')).to.equal(true);
+});

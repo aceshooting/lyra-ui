@@ -12,7 +12,9 @@ import { assignedSlotOf } from '../../../internal/composed-tree.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import {
   OBSERVE_TIMELINE_ITEM_TIMESTAMP,
+  SET_TIMELINE_CLUSTER_HIDDEN,
   SET_TIMELINE_CLUSTER_PRESENTATION,
+  SET_TIMELINE_DEFER_TIMESTAMP,
   SET_TIMELINE_ITEM_ORDINAL,
   TIMELINE_ITEM_ORDINAL_OF,
   isTimelineOrdinalOwner,
@@ -257,10 +259,45 @@ export class LyraTimelineItem extends LyraElement {
   // tracked in JS; the icon only suppresses the dot fill and keeps [part='marker'] visible.
   private readonly slotPresence = new SlotPresenceController(this);
   @state() private clusterPresentation?: TimelineClusterPresentation;
+  @state() private clusterHidden = false;
+  @state() private deferTimestamp = false;
+  private visibilityListenerBound = false;
   /** Step number pushed by an `ordered` parent timeline; `undefined` renders the ordinary marker. */
   @state() private ordinal?: number;
   private readonly timestampObservers = new Set<TimelineTimestampObserver>();
   private timestampObserversReady = false;
+
+  /** @internal */
+  [SET_TIMELINE_CLUSTER_HIDDEN](hidden: boolean): void {
+    if (this.clusterHidden === hidden) return;
+    this.clusterHidden = hidden;
+  }
+
+  /** @internal Defers mounting `<lr-relative-time>` for off-screen items in large flow timelines
+   *  until `contentvisibilityautostatechange` reveals the host. */
+  [SET_TIMELINE_DEFER_TIMESTAMP](defer: boolean): void {
+    if (this.deferTimestamp === defer) return;
+    this.deferTimestamp = defer;
+    this.syncVisibilityListener();
+  }
+
+  private onContentVisibilityChange = (event: Event): void => {
+    if (!(event as Event & { skipped?: boolean }).skipped && this.deferTimestamp) {
+      this.deferTimestamp = false;
+      this.syncVisibilityListener();
+    }
+  };
+
+  private syncVisibilityListener(): void {
+    const need = this.deferTimestamp && this.isConnected;
+    if (need && !this.visibilityListenerBound) {
+      this.addEventListener('contentvisibilityautostatechange', this.onContentVisibilityChange);
+      this.visibilityListenerBound = true;
+    } else if (!need && this.visibilityListenerBound) {
+      this.removeEventListener('contentvisibilityautostatechange', this.onContentVisibilityChange);
+      this.visibilityListenerBound = false;
+    }
+  }
 
   /** @internal */
   [SET_TIMELINE_CLUSTER_PRESENTATION](
@@ -296,17 +333,21 @@ export class LyraTimelineItem extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.setAttribute('role', 'listitem');
+    if (this.getAttribute('role') !== 'listitem') this.setAttribute('role', 'listitem');
     // An item that connects or upgrades after its ordered timeline last numbered its children
     // syncs its ordinal immediately; the timeline pushes every later change.
     // A wrapper component may forward the item into its timeline through slots.
     const owner = owningTimeline(this);
     this.ordinal = owner ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
+    this.syncVisibilityListener();
   }
 
   override disconnectedCallback(): void {
     this.ordinal = undefined;
     this.clusterPresentation = undefined;
+    this.clusterHidden = false;
+    this.deferTimestamp = false;
+    this.syncVisibilityListener();
     super.disconnectedCallback();
   }
 
@@ -314,8 +355,14 @@ export class LyraTimelineItem extends LyraElement {
     super.willUpdate(changed);
     // aria-current lives on the host (role="listitem" does too -- see connectedCallback), so it's a
     // plain imperative attribute write here rather than part of render()'s shadow-DOM template.
-    if (this.clusterPresentation) this.removeAttribute('aria-current');
-    else this.setAttribute('aria-current', String(this.active));
+    if (this.clusterPresentation) {
+      if (this.hasAttribute('aria-current')) this.removeAttribute('aria-current');
+    } else {
+      const activeValue = String(this.active);
+      if (this.getAttribute('aria-current') !== activeValue) {
+        this.setAttribute('aria-current', activeValue);
+      }
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -353,18 +400,20 @@ export class LyraTimelineItem extends LyraElement {
             >${this.clusterPresentation.countText}</span
           ></button>`;
     }
+    if (this.clusterHidden) return html``;
     const ts = this.normalizedTimestamp;
     // `has()` keeps authored slot content visible before the browser resolves it; fallback markup
     // and the server-render hints read `hasResolved()` so they stay in the server output.
-    const showTimestampFallback = !this.slotPresence.hasResolved('timestamp') && ts !== undefined;
+    const showTimestampFallback =
+      !this.deferTimestamp && !this.slotPresence.hasResolved('timestamp') && ts !== undefined;
     const showTimestamp = this.slotPresence.has('timestamp') || ts !== undefined;
     // Intl-formatted absolute date/time -- caller/data formatting exempt from localize() routing per
     // AGENTS.md's i18n carve-out for Intl-formatted dates. Never hand-rolled.
-    const absolute = ts
+    const absolute = showTimestampFallback
       ? getDateTimeFormat(this.effectiveLocale, {
           dateStyle: 'long',
           timeStyle: 'short',
-        }).format(ts)
+        }).format(ts!)
       : '';
 
     const hasIcon =

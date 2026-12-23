@@ -4,6 +4,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { type ChartTextDirection, isolateHtml, isolatedMessage, type IsolatableMessage } from './chart-bidi.js';
+import { SR_ONLY_SAMPLED_ROW_CAP, subsampleRowIndexes } from './chart-table-sampling.js';
 import type { LiteChartHost, LyraLiteChartTableCellContext } from './lite-chart-host.js';
 import type { LiteChartModel, InteractiveMark } from './lite-chart-model.js';
 
@@ -37,9 +38,7 @@ export class LiteChartTable {
     let total = 0;
     let hasValue = false;
     for (const seriesIndex of seriesIndexes) {
-      // Sampled series indexes come from seriesVisibility() over these same displayDatasets.
-      const series = this.model.datasets[seriesIndex]!;
-      const value = series.data[index];
+      const value = this.model.seriesValueAt(seriesIndex, index);
       if (value == null || !Number.isFinite(value)) continue;
       total = finiteAdd(total, value);
       hasValue = true;
@@ -62,7 +61,7 @@ export class LiteChartTable {
         total: getNumberFormat(model.view.locale()).format(marks.length) },
       isolated: ['content'],
     };
-    const series = normalizeLabel(model.datasets[mark.datasetIndex]?.label) ?? model.view.localize('chartSeriesLabel');
+    const series = normalizeLabel(model.seriesMeta(mark.datasetIndex)?.label) ?? model.view.localize('chartSeriesLabel');
     const custom = callerFormatterText(this.host.formatter, {
       value: mark.value,
       surface: 'spoken',
@@ -110,7 +109,8 @@ export class LiteChartTable {
   }
 
   deferRows(): void {
-    if (this.table.visible() || this.model.datasets.length < 2 || this.table.slotted()) {
+    const seriesCount = this.model.activeStream()?.seriesCount ?? this.model.datasets.length;
+    if (this.table.visible() || seriesCount < 2 || this.table.slotted()) {
       this.clearDeferred();
       return;
     }
@@ -140,26 +140,30 @@ export class LiteChartTable {
     if (!this.table.visible() && this.#deferredRows) return this.#deferredRows;
     if (this.rows) return this.rows;
     const recordSample = model.tableSample();
+    const rowIndexes =
+      !this.table.visible() &&
+      !model.preparedActive &&
+      model.generatedDataIsSampled(recordSample) &&
+      recordSample.rowCount * Math.max(1, recordSample.seriesCount) > 2_000
+        ? subsampleRowIndexes(recordSample.rowIndexes, SR_ONLY_SAMPLED_ROW_CAP)
+        : recordSample.rowIndexes;
     const direction: ChartTextDirection = model.view.direction() === 'rtl' ? 'rtl' : 'ltr';
     const tableNumberFormat = getNumberFormat(model.view.locale());
     const showTableTotals = model.type === 'bar' && this.host.stacked && this.host.tableTotals;
-    return this.rows = recordSample.rowIndexes.map(
+    return this.rows = rowIndexes.map(
       (index) => {
         const label = normalizeLabel(model.labelText(index)) ?? '';
         if (recordSample.missing.has(index)) {
           const columns = recordSample.seriesIndexes.length + Number(showTableTotals);
           return html`<tr><th scope="row">${isolateHtml(columns
-            ? label || tableNumberFormat.format(index + 1) : model.categoryGapText(index), direction)}</th>
-            ${columns ? html`<td colspan=${columns}>${model.view.localize('noData')}</td>` : nothing}</tr>`;
+            ? label || tableNumberFormat.format(index + 1) : model.categoryGapText(index), direction)}</th>${columns ? html`<td colspan=${columns}>${model.view.localize('noData')}</td>` : nothing}</tr>`;
         }
-        return html`<tr>
-        <th scope="row">${isolateHtml(
+        return html`<tr><th scope="row">${isolateHtml(
           label || tableNumberFormat.format(index + 1),
           direction,
-        )}</th>
-        ${recordSample.seriesIndexes.map((datasetIndex) => {
-          const series = model.datasets[datasetIndex]!;
-          const value = series.data[index];
+        )}</th>${recordSample.seriesIndexes.map((datasetIndex) => {
+          const series = model.seriesMeta(datasetIndex)!;
+          const value = model.seriesValueAt(datasetIndex, index);
           return html`<td>${isolateHtml(value == null || !Number.isFinite(value)
             ? (value === null && model.displaysGaps(series) ? model.view.localize('noData') : '')
             : this.#formatCell(
@@ -173,8 +177,7 @@ export class LiteChartTable {
                 },
                 tableNumberFormat,
               ), direction)}</td>`;
-        })}
-        ${showTableTotals
+        })}${showTableTotals
           ? (() => {
               const total = this.#totalAt(index, recordSample.seriesIndexes);
               return html`<td>${isolateHtml(total == null
@@ -191,13 +194,49 @@ export class LiteChartTable {
                     tableNumberFormat,
                   ), direction)}</td>`;
             })()
-          : nothing}
-      </tr>`;
+          : nothing}</tr>`;
       },
     );
   }
 
   listMemo?: { marks: readonly InteractiveMark[]; visible: boolean; value: TemplateResult[] };
+  sampledListMemo?: { sample: object; value: TemplateResult[] };
+
+  /** Renders the accessible data list, bounding hidden sampled lists on dense charts to avoid thousands of sr-only DOM nodes. */
+  renderDataList(): TemplateResult[] {
+    const { model } = this;
+    if (!this.table.visible() && !model.preparedActive) {
+      const sample = model.tableSample();
+      if (
+        model.generatedDataIsSampled(sample) &&
+        sample.rowCount * Math.max(1, sample.seriesCount) > 2_000 &&
+        sample.rowIndexes.length > SR_ONLY_SAMPLED_ROW_CAP
+      ) {
+        if (this.sampledListMemo?.sample === sample) return this.sampledListMemo.value;
+        const rows = subsampleRowIndexes(sample.rowIndexes, SR_ONLY_SAMPLED_ROW_CAP);
+        const marks: InteractiveMark[] = [];
+        for (const index of rows) {
+          if (sample.missing.has(index)) {
+            marks.push({ datasetIndex: -1, index, label: model.labelText(index), value: null });
+            continue;
+          }
+          for (const datasetIndex of sample.seriesIndexes) {
+            const value = model.type === 'scatter'
+              ? model.scatterPointAt(datasetIndex, index)?.y
+              : model.seriesValueAt(datasetIndex, index);
+            if (value == null || !Number.isFinite(value)) continue;
+            if (model.type === 'bar' && this.host.skipZero && value === 0) continue;
+            marks.push({ datasetIndex, index, label: model.datumLabel(datasetIndex, index), value });
+          }
+        }
+        const value = marks.map((_mark, idx) => html`<li>${this.markAnnouncement(idx, marks)}</li>`);
+        this.sampledListMemo = { sample, value };
+        return value;
+      }
+    }
+    this.sampledListMemo = undefined;
+    return this.dataListItems(model.listedMarks());
+  }
 
   /** The data-list items, rebuilt only when the marks or visibility change, not per arrow key. */
   dataListItems(marks: readonly InteractiveMark[]): TemplateResult[] {

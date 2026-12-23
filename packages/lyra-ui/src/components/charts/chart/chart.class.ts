@@ -47,7 +47,14 @@ import { ChartCanvas } from './chart-canvas.js';
 import { ChartSurface } from './chart-surface.js';
 import { appendChartCategory, exportChartCsv } from './chart-records.js';
 import { ChartStreamBuffer, canUseChartStreamBuffer } from './chart-stream-buffer.js';
-import { ChartFeatureController, type ChartFeatureState } from './chart-feature-controller.js';
+import {
+  ChartFeatureController,
+  loadChartAnnotationFeature,
+  loadChartCoreWithZoom,
+  loadChartDataLabelsFeature,
+  loadChartZoomFeature,
+  type ChartFeatureState,
+} from './chart-feature-controller.js';
 import { ChartPreparedController, loadedSpatialTools } from './chart-prepared-controller.js';
 import { ChartCanvasRenderer } from './chart-renderer.js';
 import type {
@@ -982,14 +989,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private canvasUnavailable = false;
   private rendererReady?: Promise<void>;
 
-  private loadLibrary = (withZoom: boolean): Promise<ChartJsModule | null> => withZoom
-    ? import('./chart-feature-loader.js')
-        .then(mod => mod.loadChartJsWithZoomResult())
-        .then(result => result.kind === 'core-unavailable' ? null : result.mod)
-    : loadChartJs();
-  private loadZoomFeature = () => import('./chart-feature-loader.js').then(mod => mod.loadChartJsWithZoomResult());
-  private loadDataLabelsFeature = () => import('./chart-feature-loader.js').then(mod => mod.loadChartJsWithDataLabelsResult());
-  private loadAnnotationFeature = () => import('./chart-feature-loader.js').then(mod => mod.loadChartJsWithAnnotationResult());
+  private loadLibrary = (withZoom: boolean): Promise<ChartJsModule | null> =>
+    withZoom ? loadChartCoreWithZoom() : loadChartJs();
+  private loadZoomFeature = () => loadChartZoomFeature();
+  private loadDataLabelsFeature = () => loadChartDataLabelsFeature();
+  private loadAnnotationFeature = () => loadChartAnnotationFeature();
 
   /** @internal */
   get zoomFeatureState(): ChartFeatureState { return this.features.zoomFeatureState; }

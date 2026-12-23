@@ -1,9 +1,8 @@
 export type {} from '../combobox/option.class.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { positionIndex } from '../../../internal/keyed-index.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
-import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
+import { authoredDefaultOptions } from '../../../internal/option-selection.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -55,9 +54,12 @@ import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../i
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import {
+  capIndexedOptionWindow,
   isCatalogOptionAvailable,
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
+  resolveCatalogListboxRenderState,
+  syncReflectedOptionSelection,
 } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
@@ -976,7 +978,7 @@ export class LyraSelect<
   private hasInteracted = false;
   // The slot itself prevents `[part]:empty` matching. The shared controller seeds named slots
   // synchronously, while options need identity-aware collection.
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   @query('[part="trigger"]') private triggerElement?: HTMLButtonElement;
   // Initial options are collected from `firstUpdated()` as well; see the shared timing contract.
   @query('slot:not([name])') private optionsSlot?: HTMLSlotElement;
@@ -1811,19 +1813,19 @@ export class LyraSelect<
     }
   }
 
+  private reflectedCatalog?: readonly LyraOption[];
+  private readonly optionsTouchedByWrite = new Set<LyraOption>();
+
   private reflectSelected(): void {
-    // Resolve against the current slot catalog before
-    // reflecting selection to avoid updating removed options.
-    this._selectedOptions = this.resolveOccurrences(
-      this._selected,
-      this._selectedOptions
+    const previous = this._selectedValuesByOption;
+    this._selectedOptions = this.resolveOccurrences(this._selected, this._selectedOptions);
+    this._selectedValuesByOption = new Map(this._selectedOptions.map((o) => [o, o.value]));
+    const sameCatalog = this.reflectedCatalog === this.options;
+    this.reflectedCatalog = this.options;
+    syncReflectedOptionSelection(
+      this.options, previous, this._selectedValuesByOption, this.optionsTouchedByWrite, sameCatalog,
+      (option, selected) => option[SET_OPTION_SELECTED_FROM_OWNER](selected),
     );
-    this._selectedValuesByOption = new Map(
-      this._selectedOptions.map((option) => [option, option.value])
-    );
-    for (const option of this.options) {
-      option[SET_OPTION_SELECTED_FROM_OWNER](this._selectedValuesByOption.has(option));
-    }
   }
 
   /**
@@ -1975,12 +1977,12 @@ export class LyraSelect<
   /** The option set the listbox renders and navigates: the authored options plus any synthetic
    *  unmatched-value rows. Virtualized mode exposes the complete logical catalog. */
   private get optionWindow(): { rows: readonly LyraOption[]; overflow: number } {
-    return this.memo.get('window', [this.callbackRefreshEpoch, this.options, this._selected, this._selectedOptions, this.activeOption,
-      this.maxRender, this.virtualize, this.withUnknownOption, this.loading, this.optionsObserved, this.getUnknownLabel, this.effectiveLocale, this.strings], () => {
+    return this.memo.get('window', [this.callbackRefreshEpoch, this.options, this._selected, this._selectedOptions,
+      this.virtualize ? undefined : this.activeOption, this.maxRender, this.virtualize, this.withUnknownOption,
+      this.loading, this.optionsObserved, this.getUnknownLabel, this.effectiveLocale, this.strings], () => {
       const unknown = this.unknownOptions;
-      const all = unknown.length ? [...this.options, ...unknown] : this.options;
-      if (this.virtualize) return { rows: all, overflow: 0 };
-      return capOptionRows(all, this.maxRender,
+      if (this.virtualize) return { rows: unknown.length ? [...this.options, ...unknown] : this.options, overflow: 0 };
+      return capIndexedOptionWindow(this.options, unknown, this.optionIndex.positions, this.maxRender,
         [...(this.activeOption ? [this.activeOption] : []), ...this._selectedOptions, ...unknown]);
     });
   }
@@ -2052,11 +2054,12 @@ export class LyraSelect<
 
   private onOptionChange = (e: Event): void => {
     e.stopPropagation();
-    const option = e.composedPath().find(isLyraOptionElement);
+    const option = isLyraOptionElement(e.target) ? e.target : e.composedPath().find(isLyraOptionElement);
     if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.members.has(option)) {
       markVetoGuardWrite(this.selectionWriteGuard);
       this._valueDirty = true;
       this._restoredStateActive = false;
+      this.optionsTouchedByWrite.add(option);
       this.selectedWrites.record(option, { selected: option.selected, value: option.value });
       return;
     }
@@ -2510,7 +2513,7 @@ export class LyraSelect<
     const navigable = this.navigableOptions();
     if (!navigable.length) return;
     const currentOption = this.open
-      ? navigable[this.activeIndex]
+      ? (this.activeOption ?? navigable[this.activeIndex])
       : this._selectedOptions[this._selectedOptions.length - 1];
     const currentIndex = navigable.indexOf(currentOption as LyraOption);
     // The buffer cycles single keys after the current option and narrows multi-key prefixes from
@@ -2533,25 +2536,18 @@ export class LyraSelect<
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    // `:disabled` (an ancestor fieldset) leads the re-rendered `disabled` trigger.
     if (isLiveDisabled(this)) return;
     handleSelectTriggerKeyDown(e, {
-      open: this.open,
-      multiple: this.multiple,
-      hasVisibleSelection: this.effectiveSelected.length > 0,
-      activeIndex: this.activeIndex,
-      onlyOption: this.onlyOption,
-      navigable: this.navigableOptions(),
+      open: this.open, multiple: this.multiple, virtualize: this.virtualize,
+      hasVisibleSelection: this.effectiveSelected.length > 0, activeIndex: this.activeIndex,
+      activeOption: this.activeOption, owner: this, listboxOptions: this.listboxOptions,
+      onlyOption: this.onlyOption, getNavigable: () => this.navigableOptions(),
       canEscapeClose: !this.overlayHandle?.isActive() || this.overlayHandle.isTopmost(),
-      acceptsTypeAhead: (event) => this.typeBuffer.accepts(event),
-      selectOption: (option) => this.selectOption(option),
-      show: () => void this.show(),
-      hide: () => void this.hide(),
-      setActiveIndex: (next, navigable) => this.setActiveIndex(next, navigable),
-      removeLastSelection: () => {
-        const last = this.selectionEntries().at(-1);
-        if (last) this.removeValueAt(last.index);
-      },
+      acceptsTypeAhead: (ev) => this.typeBuffer.accepts(ev),
+      selectOption: (opt) => this.selectOption(opt), show: () => void this.show(), hide: () => void this.hide(),
+      setActiveIndex: (next, nav) => this.setActiveIndex(next, nav),
+      setVirtualActive: (rawIndex, opt) => { this.activeIndex = rawIndex; this.activeOption = opt; },
+      removeLastSelection: () => { const last = this.selectionEntries().at(-1); if (last) this.removeValueAt(last.index); },
       typeAhead: (key) => this.typeAhead(key),
     });
   };
@@ -2564,9 +2560,7 @@ export class LyraSelect<
   };
 
   private onListboxClick = (e: MouseEvent): void => {
-    const optionEl = (e.target as HTMLElement).closest(
-      '[part="option"]'
-    ) as HTMLElement | null;
+    const optionEl = (e.target as HTMLElement).closest('[part="option"]') as HTMLElement | null;
     const index = Number(optionEl?.dataset['index']);
     if (!Number.isInteger(index)) return;
     const option = this.listboxOptions[index];
@@ -2574,31 +2568,22 @@ export class LyraSelect<
   };
 
   private renderListboxContent(
-    options: readonly LyraOption[],
-    active: LyraOption | undefined,
-    activeId: string,
-    navigable: readonly LyraOption[],
+    options: readonly LyraOption[], active: LyraOption | undefined, activeId: string,
+    isAvailable: (option: LyraOption) => boolean,
   ): TemplateResult {
     const ctx = {
-      listId: this.listId,
-      activeId,
-      chosen: new Set(this._selectedOptions),
-      available: new Set(navigable),
-      unknownOptionCache: this.unknownOptionCache,
-      adornments: this.adornments,
+      listId: this.listId, activeId, chosen: new Set(this._selectedOptions), isAvailable,
+      unknownOptionCache: this.unknownOptionCache, adornments: this.adornments,
       notInCatalogLabel: () => this.localize('notInCatalog'),
     };
     if (this.virtualize) {
       const projection = this.virtualProjection;
-      const window = computeVirtualSelectWindow(
-        projection.entries.length,
-        this.virtualScrollTop,
-        this.virtualViewportHeight,
-        this.virtualRowHeight,
+      const win = computeVirtualSelectWindow(
+        projection.entries.length, this.virtualScrollTop, this.virtualViewportHeight, this.virtualRowHeight,
       );
-      this.lastVirtualSliceKey = `${window.start}:${window.end}`;
+      this.lastVirtualSliceKey = `${win.start}:${win.end}`;
       const activeEntryIndex = active ? (projection.optionEntryIndex.get(active) ?? -1) : -1;
-      return renderSelectVirtualRows(projection, window, options.length, activeEntryIndex, ctx);
+      return renderSelectVirtualRows(projection, win, options.length, activeEntryIndex, ctx);
     }
     return html`${renderSelectRows(options, ctx)}${this.optionWindow.overflow > 0
       ? html`<div part="option-overflow">${this.localize('selectSelectedOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(this.optionWindow.overflow) })}</div>`
@@ -2611,47 +2596,34 @@ export class LyraSelect<
   private renderTag(value: string, index: number, position: number): unknown {
     const slot = this.selectedSlots[index];
     const option = (slot?.value === value ? slot : undefined) ?? this.optionIndex.values.get(value);
-    if (option) {
-      const custom = this.customTag(option, position);
-      if (custom !== NO_CUSTOM_TAG) return custom;
-    }
+    if (option) { const custom = this.customTag(option, position); if (custom !== NO_CUSTOM_TAG) return custom; }
     const label = this.labelFor(value, index);
     const unknown = this.isUnknownValue(value, index);
     return renderSelectBuiltInTag({
-      title: option?.title,
-      label,
-      unknown,
+      title: option?.title, label, unknown,
       notInCatalogLabel: unknown ? this.localize('notInCatalog') : '',
       removeLabel: this.localize('removeWithContext', undefined, { label }),
-      disabled: this.effectiveDisabled,
-      onRemove: (event: Event) => this.removeTag(value, index, position, event),
+      disabled: this.effectiveDisabled, onRemove: (event: Event) => this.removeTag(value, index, position, event),
     });
   }
 
   override render(): TemplateResult {
     const options = this.listboxOptions;
-    const navigable = this.open || this.activeIndex >= 0 || this.listboxRendered
-      ? this.navigableOptions(options)
-      : [];
-    const active =
-      this.activeIndex >= 0 ? navigable[this.activeIndex] : undefined;
-    const activeId = active
-      ? `${this.listId}-opt-${positionIndex(options).get(active)}`
-      : '';
+    const renderState = resolveCatalogListboxRenderState({
+      owner: this, options, listId: this.listId, virtualize: this.virtualize,
+      needsListboxState: this.open || this.activeIndex >= 0 || this.listboxRendered,
+      activeIndex: this.activeIndex, activeOption: this.activeOption,
+      getNavigable: () => this.navigableOptions(options),
+    });
+    const active = renderState.active;
+    const activeId = renderState.activeId;
     const selected = this.effectiveSelected;
-    const selectedLabel =
-      selected.length > 0 ? this.labelFor(selected[0]!) : '';
+    const selectedLabel = selected.length > 0 ? this.labelFor(selected[0]!) : '';
     const hasValue = selected.length > 0;
-    const emptyDisplayText = this.loading
-      ? this.localize('loading')
-      : this.placeholder;
-    const singleValueUnknown =
-      hasValue && !this.multiple && this.isUnknownValue(selected[0]!);
+    const emptyDisplayText = this.loading ? this.localize('loading') : this.placeholder;
+    const singleValueUnknown = hasValue && !this.multiple && this.isUnknownValue(selected[0]!);
     const entries = this.multiple && hasValue ? this.selectionEntries() : [];
-    const shownEntries =
-      this.maxOptionsVisible > 0
-        ? entries.slice(0, this.maxOptionsVisible)
-        : entries;
+    const shownEntries = this.maxOptionsVisible > 0 ? entries.slice(0, this.maxOptionsVisible) : entries;
     const overflow = entries.length - shownEntries.length;
     const showClear = (this.withClear || this.clearable) && hasValue;
     const supporting = formControlSupportingState({
@@ -2755,7 +2727,7 @@ export class LyraSelect<
           @scroll=${this.onListboxScroll}
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
-          ${this.listboxRendered ? this.renderListboxContent(options, active, activeId, navigable) : nothing}
+          ${this.listboxRendered ? this.renderListboxContent(options, active, activeId, renderState.isAvailable) : nothing}
         </div>
         ${renderFormControlHintError({
           ...supporting, idPrefix: 'select', hint: this.hint || this.helpText,

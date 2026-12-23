@@ -80,3 +80,44 @@ it('virtualizes height-capped legacy JSON beyond 250 rows and reveals off-screen
   expect(small.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
   expect(small.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(52);
 });
+
+it('virtualizes legacy JSON under CSS max-height, host height/max-height, ancestor scroller, and escaped keys', async () => {
+  const data = Array.from({ length: 400 }, (_, i) => (
+    i === 350
+      ? { 'quoted"key\\path': `Special ${i}`, empty: {}, nested: { deep: 'hit-deep' } }
+      : { id: i, label: `Item ${i}` }
+  ));
+
+  for (const tpl of [
+    html`<lr-json-viewer style="--lr-json-viewer-max-height: 280px" .data=${data}></lr-json-viewer>`,
+    html`<lr-json-viewer style="height: 280px" .data=${data}></lr-json-viewer>`,
+    html`<lr-json-viewer style="max-height: 280px" .data=${data}></lr-json-viewer>`,
+    html`<div style="height: 280px; overflow-y: auto"><lr-json-viewer .data=${data}></lr-json-viewer></div>`,
+  ]) {
+    const wrap = await fixture<HTMLElement>(tpl);
+    const el = (wrap.matches('lr-json-viewer') ? wrap : wrap.querySelector('lr-json-viewer')!) as LyraJsonViewer;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.lessThan(150);
+
+    expect(await el.runSearch('Special 350')).to.equal(1);
+    await el.searchNext();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.lessThan(150);
+    expect(el.shadowRoot!.querySelector('[part="value"][data-active]')?.textContent).to.include('Special 350');
+    wrap.remove();
+  }
+
+  const collapsed = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-height="280px" expand-depth="1" .data=${data}></lr-json-viewer>`);
+  await collapsed.updateComplete;
+  expect(collapsed.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  expect(await collapsed.runSearch('hit-deep')).to.equal(1);
+  await collapsed.searchNext();
+  await collapsed.updateComplete;
+  expect(collapsed.shadowRoot!.querySelector('[part="value"][data-active]')?.textContent).to.include('hit-deep');
+
+  const truncated = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-height="280px" max-nodes="250" .data=${data}></lr-json-viewer>`);
+  await truncated.updateComplete;
+  expect(truncated.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  expect(truncated.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
+});

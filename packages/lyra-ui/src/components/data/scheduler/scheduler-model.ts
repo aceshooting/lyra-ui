@@ -218,6 +218,9 @@ export function buildSchedulerDisplayItems(
   offset: ZoneOffset,
   newEventTitle: string,
 ): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
+  if (pending.length === 0 && !preview) {
+    return items.map(item => ({ item, preview: false, pending: false }));
+  }
   const overrides = new Map<SchedulerEvent, { proposal: SchedulerProposal; preview: boolean }>();
   const created: { proposal: SchedulerProposal; preview: boolean }[] = [];
   for (const proposal of pending) {
@@ -259,58 +262,91 @@ export function computeSchedulerLayout(
   offset: ZoneOffset,
 ): SchedulerLayoutResult {
   const [rangeStart, rangeEnd] = range;
+  const dayCount = days.length;
   const firstDay = days[0]!;
-  const lastDay = days[days.length - 1]!;
-  const visible: { item: SchedulerItem; preview: boolean; pending: boolean; first: number }[] = [];
-  for (const entry of displayItems) {
+  const lastDay = days[dayCount - 1]!;
+  const firstWall = firstDay * DAY_MS;
+  const afterLastWall = (lastDay + 1) * DAY_MS;
+  const minTimedSpan = slotMinutes * MINUTE_MS;
+  const visible: {
+    item: SchedulerItem;
+    preview: boolean;
+    pending: boolean;
+    first: number;
+    wallStart: number;
+    wallEnd: number;
+  }[] = [];
+  for (let i = 0; i < displayItems.length; i += 1) {
+    const entry = displayItems[i]!;
     const { item } = entry;
     if (item.allDay) {
-      if (item.end > firstDay && item.start <= lastDay) visible.push({ ...entry, first: item.start });
+      if (item.end > firstDay && item.start <= lastDay) {
+        visible.push({ item, preview: entry.preview, pending: entry.pending, first: item.start, wallStart: 0, wallEnd: 0 });
+      }
       continue;
     }
     const wallStart = wallOf(item.start, offset);
-    const wallEnd = Math.max(wallOf(item.end, offset), wallStart + slotMinutes * MINUTE_MS);
-    if (wallEnd > firstDay * DAY_MS && wallStart < (lastDay + 1) * DAY_MS) visible.push({ ...entry, first: wallStart / DAY_MS });
+    const rawEnd = wallOf(item.end, offset);
+    const wallEnd = rawEnd > wallStart + minTimedSpan ? rawEnd : wallStart + minTimedSpan;
+    if (wallEnd > firstWall && wallStart < afterLastWall) {
+      visible.push({ item, preview: entry.preview, pending: entry.pending, first: wallStart / DAY_MS, wallStart, wallEnd });
+    }
   }
   visible.sort((a, b) => a.first - b.first || Number(b.item.allDay) - Number(a.item.allDay) || a.item.order - b.item.order);
   // Previews and pending proposals always render: they are what the user is acting on.
-  const kept = visible.filter((entry, index) => index < MAX_RENDERED_EVENTS || entry.preview || entry.pending);
+  const kept = visible.length <= MAX_RENDERED_EVENTS
+    ? visible
+    : visible.filter((entry, index) => index < MAX_RENDERED_EVENTS || entry.preview || entry.pending);
   const segments: SchedulerSegment[] = [];
   const bars: SchedulerBar[] = [];
-  for (const { item, preview, pending } of kept) {
+  const rangeStartMs = rangeStart * MINUTE_MS;
+  const rangeEndMs = rangeEnd * MINUTE_MS;
+  for (let i = 0; i < kept.length; i += 1) {
+    const { item, preview, pending, wallStart, wallEnd } = kept[i]!;
     if (item.allDay) {
-      const indexes = days.map((day, index) => day >= item.start && day < item.end ? index : -1).filter(index => index >= 0);
-      if (indexes.length) bars.push({ item, key: item.key, first: indexes[0]!, last: indexes[indexes.length - 1]!, preview, pending, lane: 0 });
+      let first = -1;
+      let last = -1;
+      for (let d = 0; d < dayCount; d += 1) {
+        const day = days[d]!;
+        if (day >= item.start && day < item.end) {
+          if (first < 0) first = d;
+          last = d;
+        }
+      }
+      if (first >= 0) bars.push({ item, key: item.key, first, last, preview, pending, lane: 0 });
       continue;
     }
-    const wallStart = wallOf(item.start, offset);
-    const wallEnd = Math.max(wallOf(item.end, offset), wallStart + slotMinutes * MINUTE_MS);
-    days.forEach((day, dayIndex) => {
-      const base = day * DAY_MS;
+    for (let dayIndex = 0; dayIndex < dayCount; dayIndex += 1) {
+      const base = days[dayIndex]! * DAY_MS;
+      if (wallEnd <= base + rangeStartMs || wallStart >= base + rangeEndMs) continue;
       const startMinute = Math.max((wallStart - base) / MINUTE_MS, rangeStart);
       const endMinute = Math.min((wallEnd - base) / MINUTE_MS, rangeEnd);
-      if (endMinute <= startMinute) return;
+      if (endMinute <= startMinute) continue;
       segments.push({
         item, key: item.key, dayIndex, startMinute, endMinute, preview, pending,
-        continuesBefore: wallStart < base + rangeStart * MINUTE_MS,
-        continuesAfter: wallEnd > base + rangeEnd * MINUTE_MS,
+        continuesBefore: wallStart < base + rangeStartMs,
+        continuesAfter: wallEnd > base + rangeEndMs,
         column: 0, span: 1, columns: 1,
       });
-    });
+    }
   }
   const byDay = segmentsByDay(segments);
-  days.forEach((_, dayIndex) => {
-    const daySegments = byDay.get(dayIndex) ?? [];
+  for (let dayIndex = 0; dayIndex < dayCount; dayIndex += 1) {
+    const daySegments = byDay.get(dayIndex);
+    if (!daySegments || daySegments.length === 0) continue;
     const placed = layoutOverlaps(daySegments.map(segment => ({ start: segment.startMinute, end: segment.endMinute })));
-    daySegments.forEach((segment, index) => Object.assign(segment, placed[index]));
-  });
-  const lanes = packLanes(bars.map(bar => ({ start: bar.first, end: bar.last + 1 })));
-  bars.forEach((bar, index) => { bar.lane = lanes[index]!; });
+    for (let i = 0; i < daySegments.length; i += 1) Object.assign(daySegments[i]!, placed[i]);
+  }
+  if (bars.length > 0) {
+    const lanes = packLanes(bars.map(bar => ({ start: bar.first, end: bar.last + 1 })));
+    for (let i = 0; i < bars.length; i += 1) bars[i]!.lane = lanes[i]!;
+  }
   return { segments, bars, hidden: visible.length - kept.length, total: visible.length };
 }
 
-const SCHEDULER_TIME_FORMAT_CACHE_LIMIT = 2048;
+const SCHEDULER_TIME_FORMAT_CACHE_LIMIT = 4096;
 const schedulerTimeFormatCache = new Map<string, string>();
+let lastDateTimeFormatCtor: unknown = Intl.DateTimeFormat;
 let lastFormatRangeFn: unknown = Intl.DateTimeFormat.prototype.formatRange;
 
 /** Spoken and visible time text of an item, e.g. "Tuesday, March 3, 9:00 – 9:30 AM". */
@@ -320,14 +356,33 @@ export function formatSchedulerItemTime(
   locale: string,
   intlZone: string | undefined,
   slotMinutes: number,
+  offset?: ZoneOffset,
 ): string {
-  const formatRangeFn = Intl.DateTimeFormat.prototype.formatRange;
-  if (formatRangeFn !== lastFormatRangeFn) {
+  const ctor = Intl.DateTimeFormat;
+  const formatRangeFn = ctor.prototype.formatRange;
+  if (ctor !== lastDateTimeFormatCtor || formatRangeFn !== lastFormatRangeFn) {
     schedulerTimeFormatCache.clear();
+    lastDateTimeFormatCtor = ctor;
     lastFormatRangeFn = formatRangeFn;
   }
   const effectiveEnd = item.allDay ? item.end : Math.max(item.end, item.start + slotMinutes * MINUTE_MS);
-  const key = `${item.start}:${effectiveEnd}:${item.allDay ? 1 : 0}:${withDate ? 1 : 0}:${locale}:${intlZone ?? ''}`;
+  let key: string;
+  if (!item.allDay && !withDate && offset) {
+    const wallStart = wallOf(item.start, offset);
+    const wallEnd = wallOf(effectiveEnd, offset);
+    const startDay = Math.floor(wallStart / DAY_MS);
+    if (
+      startDay === Math.floor(wallEnd / DAY_MS) &&
+      wallEnd > wallStart &&
+      effectiveEnd - item.start === wallEnd - wallStart
+    ) {
+      key = `t:${wallStart - startDay * DAY_MS}:${wallEnd - startDay * DAY_MS}:${locale}`;
+    } else {
+      key = `${item.start}:${effectiveEnd}:0:0:${locale}:${intlZone ?? ''}`;
+    }
+  } else {
+    key = `${item.start}:${effectiveEnd}:${item.allDay ? 1 : 0}:${withDate ? 1 : 0}:${locale}:${intlZone ?? ''}`;
+  }
   const cached = schedulerTimeFormatCache.get(key);
   if (cached !== undefined) return cached;
 

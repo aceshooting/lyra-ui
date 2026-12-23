@@ -136,6 +136,19 @@ export class VirtualListScroll {
    * it, which over-renders slightly at the edges and never under-renders.
    */
   readScrollMetrics(): ScrollMetrics | null {
+    const external = this.externalScroller;
+    if (!external) {
+      const base = this.host.scrollContainer;
+      if (!base) return null;
+      const viewportHeight = base.clientHeight;
+      const rawScrollTop = this.logicalScroll(base.scrollTop, viewportHeight);
+      return {
+        scrollTop: Math.max(0, rawScrollTop),
+        rawScrollTop,
+        viewportHeight,
+        scrollDeltaScale: 1,
+      };
+    }
     const metrics = this.readPhysicalScrollMetrics();
     if (!metrics) return metrics;
     const rawScrollTop = this.logicalScroll(metrics.rawScrollTop, metrics.viewportHeight);

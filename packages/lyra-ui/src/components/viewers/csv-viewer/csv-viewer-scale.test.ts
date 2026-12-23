@@ -82,3 +82,35 @@ it('reuses the admitted column count when revealing a cell', async () => {
     expect(reductions).to.equal(0);
   } finally { rows.reduce = reduce; }
 });
+
+it('streams >10,000 body rows through a zero-copy indexed source without slicing the array', async () => {
+  const el = await fixture<LyraCsvViewer>(html`<lr-csv-viewer max-rows="20000" style="width:400px" max-height="240px"></lr-csv-viewer>`);
+  const rows: unknown[][] = [['Name', 'Score']];
+  for (let i = 0; i < 12_000; i += 1) rows.push([`Row ${i}`, i]);
+  let sliceCalls = 0;
+  const origSlice = rows.slice;
+  rows.slice = function (this: unknown[][], ...args: Parameters<typeof origSlice>) {
+    sliceCalls += 1;
+    return Reflect.apply(origSlice, this, args);
+  } as typeof rows.slice;
+  try {
+    (el as unknown as ViewerSeam).fetchState = { kind: 'loaded', rows };
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+      source?: { count: number; itemAt(index: number): unknown };
+      scrollToIndex(index: number, options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }): void;
+    };
+    await list.updateComplete;
+    expect(sliceCalls, 'large row grids bypass rows.slice(1)').to.equal(0);
+    expect(list.source?.count).to.equal(12_000);
+    list.scrollToIndex(11_500, { align: 'start', behavior: 'instant' });
+    await waitUntil(() => list.shadowRoot!.textContent?.includes('Row 11500'));
+    el.withoutHeaderRow = true;
+    await el.updateComplete;
+    await list.updateComplete;
+    expect(list.source?.count).to.equal(12_001);
+  } finally {
+    rows.slice = origSlice;
+  }
+});

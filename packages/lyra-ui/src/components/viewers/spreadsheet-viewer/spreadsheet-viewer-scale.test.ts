@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../../translations/de.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import type { LyraSpreadsheetViewer } from './spreadsheet-viewer.class.js';
 import '../../lr-spreadsheet-viewer.js';
@@ -89,4 +90,33 @@ it('resets the horizontal window when a sheet is mounted again', async () => {
   const header = el.shadowRoot!.querySelector('[part="header-row"]')!;
   expect(header.querySelector('[aria-colindex="1"]')).to.exist;
   expect(await el.scrollToAnchor({ kind: 'cell-range', sheet: 'Data', range: 'A3' })).to.equal(true);
+});
+
+it('streams >10,000-row sheets via indexed source and switches hoisted locale formatters across render and search', async () => {
+  const el = await fixture<LyraSpreadsheetViewer>(html`
+    <lr-spreadsheet-viewer max-rows="15000" lang="en-US" style="width:400px" max-height="240px"></lr-spreadsheet-viewer>
+  `);
+  const rows: unknown[][] = [['Value', 'Sci', 'Note']];
+  rows.push([1234.5, 1e-20, 'first']);
+  for (let i = 1; i < 10_500; i += 1) rows.push([i, i + 0.25, '']);
+  el.workbook = { sheets: [{ name: 'Big', rows }] };
+  await waitUntil(() => !!el.shadowRoot!.querySelector('lr-virtual-list'));
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+    updateComplete: Promise<boolean>;
+    source?: { count: number; itemAt(index: number): unknown; keyAt(index: number): number; indexOfKey(key: string | number): number };
+  };
+  await list.updateComplete;
+  expect(list.source?.count).to.equal(10_500);
+  expect(list.source?.keyAt(5)).to.equal(5);
+  expect(list.source?.indexOfKey(5)).to.equal(5);
+  expect(list.source?.indexOfKey('bad')).to.equal(-1);
+  expect(list.shadowRoot!.textContent).to.include('1234.5');
+  expect(await el.search('1234.5')).to.equal(1);
+
+  // Switching locale invalidates the 1-slot cached formatter cleanly for both render and search.
+  el.lang = 'de-DE';
+  await el.updateComplete;
+  await list.updateComplete;
+  expect(list.shadowRoot!.textContent).to.include('1234,5');
+  expect(await el.search('1234,5')).to.equal(1);
 });

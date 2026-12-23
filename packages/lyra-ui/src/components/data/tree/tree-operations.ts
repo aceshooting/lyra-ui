@@ -96,7 +96,7 @@ export function withHoistedTreeMotion(
   run: () => void,
 ): void {
   let reduced = batch.reduced;
-  if (!batch.systemReduced) {
+  if (!batch.systemReduced && !batch.bulkInstant) {
     let resolved: string | undefined;
     for (let current: Element | null = node; current && current !== batch.tree; current = composedParentElement(current)) {
       const value = current.getAttribute('data-lr-motion');
@@ -404,6 +404,48 @@ export function evaluatePointerTreeReorder(
   return { label: node.nodeLabel, index: location.index + 1, total: location.siblings.length };
 }
 
+/** Whether `candidate` is connected, navigable, and all of its composed `<lr-tree-item>` ancestors
+ *  inside `tree` are expanded and enabled, avoiding a full tree walk when verifying the active row. */
+export function isActiveTreeNodeReachable(
+  tree: Element,
+  candidate: LyraTreeItem | undefined,
+  activeId: string | null,
+  isNavigable: (node: LyraTreeItem) => boolean,
+): boolean {
+  if (!candidate || !candidate.isConnected || candidate.nodeId !== activeId || !isNavigable(candidate)) {
+    return false;
+  }
+  let depth = 0;
+  const itemTag = tag('tree-item');
+  for (let current = composedParentElement(candidate); current && current !== tree; current = composedParentElement(current)) {
+    if (current.localName === itemTag) {
+      const ancestor = current as LyraTreeItem;
+      depth += 1;
+      if (!ancestor.expanded || ancestor.isDisabled || depth > TREE_MAX_RENDER_DEPTH) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Whether a bulk collapse over `nodes` exceeds `threshold` expanded branches without custom inline
+ *  motion overrides, allowing immediate collapse without hundreds of concurrent hide animations. */
+export function shouldCollapseBulkInstant(
+  nodes: readonly LyraTreeItem[],
+  threshold: number,
+): boolean {
+  let expandedBranches = 0;
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index]!;
+    if (!node.isDisabled && node.expanded && node.hasChildren) {
+      if (node.hasAttribute('style') || node.hasAttribute('data-lr-motion')) return false;
+      expandedBranches += 1;
+    }
+  }
+  return expandedBranches > threshold;
+}
+
 /** Pushes owner context through the rendered item hierarchy in a single iterative walk. */
 export function applyTreeHierarchyContext(params: {
   readonly roots: readonly LyraTreeItem[];
@@ -418,6 +460,8 @@ export function applyTreeHierarchyContext(params: {
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly pointerReorderable: boolean;
+  readonly largeTree?: boolean;
+  readonly eagerIconBudget?: { remaining: number };
   readonly syncOwner: (closedBy?: HTMLElement) => void;
   readonly focusOwner: (item: HTMLElement) => void;
   readonly onActiveMatch: (node: LyraTreeItem) => void;
@@ -435,6 +479,8 @@ export function applyTreeHierarchyContext(params: {
     expandIcon,
     collapseIcon,
     pointerReorderable,
+    largeTree,
+    eagerIconBudget,
     syncOwner,
     focusOwner,
     onActiveMatch,
@@ -483,6 +529,8 @@ export function applyTreeHierarchyContext(params: {
       expandIcon,
       collapseIcon,
       pointerReorderable,
+      largeTree,
+      eagerIconBudget,
       syncOwner,
       focusOwner,
     });

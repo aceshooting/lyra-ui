@@ -5,7 +5,6 @@ import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/data-state-renderer.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -264,7 +263,7 @@ export const styles = css`
     min-inline-size: 0;
   }
   /* The tracks do not grow for an open filter, so it takes a line of its own inside the cell. */
-  :where([part~="header-cell"]:has([part="filter-panel"])) {
+  :where([part~="header-cell"][data-filter-open]) {
     flex-wrap: wrap;
   }
 
@@ -387,6 +386,10 @@ export const styles = css`
     block-size: 0;
   }
 
+  .virtual-pool-layer {
+    display: contents;
+  }
+
   .virtual-sizer {
     display: grid;
     grid-template-columns: var(--data-grid-columns);
@@ -434,6 +437,35 @@ export const styles = css`
     inline-size: max(100%, var(--data-grid-min-inline-size));
     block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
     contain: strict;
+  }
+
+  /* Absolute cell layout bypasses per-row CSS Grid track resolution on fixed-width fast-pool rows. */
+  [part~="row"][data-pool-abs] {
+    display: block;
+  }
+
+  [part~="row"][data-pool-abs] > [part~="cell"] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    min-block-size: 0;
+  }
+
+  [part~="row"][data-pool-abs][data-has-selection] > [part~="cell"]:not([data-selection-cell]) {
+    inset-inline-start: var(--lr-icon-button-size);
+  }
+
+  [part~="row"][data-pool-abs] > [part~="cell"][data-selection-cell] {
+    inline-size: var(--lr-icon-button-size);
+  }
+
+  /* Horizontally recycled fast-pool cells preserve the true trailing column divider regardless of DOM order. */
+  [part~="row"][data-pool-fast] > [part~="cell"]:last-child:not([data-last-col]) {
+    border-inline-end-width: var(--border-width, var(--_lr-data-grid-border-width));
+  }
+
+  [part~="row"][data-pool-fast] > [part~="cell"][data-last-col] {
+    border-inline-end-width: 0;
   }
 
   /* Each body-row state writes its fill to a private variable as well as painting it, so pinned
@@ -488,9 +520,16 @@ export const styles = css`
     contain: strict;
   }
 
+  [part~="row"][data-fixed-height] > [part~="cell"]:not([data-selection-cell]):not([data-pin]) {
+    display: block;
+    align-content: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   /* Open overlays inside a row or cell relax paint containment so popovers are not clipped. */
-  [part~="row"]:has([open]),
-  [part~="cell"]:has([open]) {
+  [part~="row"]:not([data-fixed-height]):has([open]),
+  [part~="row"]:not([data-fixed-height]) > [part~="cell"]:has([open]) {
     contain: layout style;
   }
 
@@ -822,9 +861,6 @@ export const styles = css`
       justify-content: center;
     }
   }
-
-  ${dataStateSurfaceStyles('error')}
-  ${dataStateRetryStyles}
 
   @media (prefers-reduced-motion: reduce) {
     button,

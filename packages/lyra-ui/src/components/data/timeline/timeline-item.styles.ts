@@ -6,6 +6,8 @@ export const styles = css`
   :host {
     ${blockHost}
     max-inline-size: var(--_lr-timeline-item-max-inline-size, 100%);
+    content-visibility: var(--_lr-timeline-item-cv, visible);
+    contain-intrinsic-block-size: auto var(--lr-size-4rem);
     --_lr-timeline-marker-color-default: var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet));
     --_lr-timeline-rail-width: var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium)));
     --_lr-timeline-rail-color: var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle)));
@@ -24,6 +26,11 @@ export const styles = css`
   }
 
   [part~='base'] {
+    /* Isolate shadow descendants from per-item time-axis placement custom properties so Blink's
+       matched-properties cache stays shared across thousands of items. */
+    --_lr-timeline-item-offset: initial;
+    --_lr-timeline-item-lane: initial;
+    --_lr-timeline-lane-indent: initial;
     /* flex normally; an alternating parent timeline switches it to three grid columns with the
        rail in the middle one. */
     display: var(--_lr-timeline-item-base-display, flex);

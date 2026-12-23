@@ -50,6 +50,7 @@ handler, with scripted, browser and server modes.
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
 **[Browse components](https://www.lyra-ui.com/components/)** ·
+**[Benchmarks](https://github.com/aceshooting/lyra-ui-benchmarks)** ·
 **[Build with AI agents](https://www.lyra-ui.com/guides/ai-agents/)**
 
 Source: [`packages/lyra-ui`](./packages/lyra-ui) ·
@@ -414,6 +415,7 @@ records per-tag results.
   component's canvas, source, and props/events/slots reference).
 - **Release history:** [package changelog](./packages/lyra-ui/CHANGELOG.md); older majors in the
   [archive](./docs/changelog/).
+- **Benchmarks:** [lyra-ui-benchmarks](https://github.com/aceshooting/lyra-ui-benchmarks) — open-source, reproducible Chromium CDP runtime and minified ESM bundle-size comparisons against 14 pinned UI, charting, data-grid, virtual-list, and graph libraries, plus 10k–100k stress harnesses.
 - **Release scope:** the [roadmap](./docs/roadmap.md).
 - **Live chat dashboards:** [Lyra Live quickstarts](./packages/lyra-live/README.md),
   [API](./packages/lyra-live/docs/api.md), [protocol](./packages/lyra-live/docs/protocol.md), and

@@ -78,3 +78,35 @@ it('virtualizes height-capped legacy XML beyond 250 rows and reveals off-screen 
   expect(small.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
   expect(small.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(101);
 });
+
+it('virtualizes legacy XML under CSS max-height, host height/max-height, and ancestor scroller, and searches mixed text', async () => {
+  const xml = `<root>${Array.from({ length: 400 }, (_, i) => (
+    i === 350
+      ? '<item id="mix-350" empty="">alpha<!-- sep -->beta café</item>'
+      : `<item id="n-${i}"><sub/>Row ${i}</item>`
+  )).join('')}</root>`;
+
+  for (const tpl of [
+    html`<lr-xml-viewer style="--lr-xml-viewer-max-height: 280px" .xml=${xml}></lr-xml-viewer>`,
+    html`<lr-xml-viewer style="height: 280px" .xml=${xml}></lr-xml-viewer>`,
+    html`<lr-xml-viewer style="max-height: 280px" .xml=${xml}></lr-xml-viewer>`,
+    html`<div style="height: 280px; overflow-y: auto"><lr-xml-viewer .xml=${xml}></lr-xml-viewer></div>`,
+  ]) {
+    const wrap = await fixture<HTMLElement>(tpl);
+    const el = (wrap.matches('lr-xml-viewer') ? wrap : wrap.querySelector('lr-xml-viewer')!) as LyraXmlViewer;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.be.lessThan(150);
+
+    expect(await el.search('alphabeta café')).to.equal(1);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.be.lessThan(150);
+    expect(el.shadowRoot!.querySelector('[part="node"][data-active-match]')?.textContent).to.include('mix-350');
+    wrap.remove();
+  }
+
+  const truncated = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="280px" max-rows="250" .xml=${xml}></lr-xml-viewer>`);
+  await truncated.updateComplete;
+  expect(truncated.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+  expect(truncated.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
+});

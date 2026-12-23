@@ -1497,3 +1497,33 @@ it('paints an explicit forced-colors panel border and foreground on lr-dialog an
     await setForcedColors('none');
   }
 });
+
+it('closes without data-closing under reduced motion, releasing scroll lock and preserving event order', async () => {
+  const root = document.documentElement;
+  const previousMotion = root.getAttribute('data-lr-motion');
+  root.setAttribute('data-lr-motion', 'reduce');
+  try {
+    const el = await fixture<LyraDialog>(html`
+      <lr-dialog label="Instant close"><p>Body</p></lr-dialog>
+    `);
+    const events: string[] = [];
+    for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide']) {
+      el.addEventListener(name, () => events.push(name));
+    }
+
+    await el.show();
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    expect(root.style.overflow).to.equal('hidden');
+
+    await el.hide();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('data-closing')).to.equal(false);
+    expect(root.style.overflow).to.equal('');
+    expect(events).to.deep.equal(['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide']);
+  } finally {
+    if (previousMotion === null) root.removeAttribute('data-lr-motion');
+    else root.setAttribute('data-lr-motion', previousMotion);
+  }
+});

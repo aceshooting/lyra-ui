@@ -294,13 +294,16 @@ it('preserves reference definitions matching Object.prototype keys during progre
   const expected = parseMarkdownDocument(options(full)).html;
 
   const value = session();
+  expect(value.hasDefinitions).to.equal(false);
   value.update(part1);
   drain(value);
   value.step(true, true);
+  expect(value.hasDefinitions).to.equal(true);
   value.resume();
   value.update(full);
   drain(value);
   value.step(true, true);
+  expect(value.hasDefinitions).to.equal(true);
 
   const rendered = value.blocks.map((block) => block.html).join('');
   expect(rendered).to.equal(expected);

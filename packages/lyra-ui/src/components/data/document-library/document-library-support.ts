@@ -109,16 +109,17 @@ function projectLibraryStringArray(value: unknown): readonly string[] | undefine
     if (!Array.isArray(value)) return undefined;
     const length = readOwnArrayLength(value);
     if (length === undefined) return undefined;
-    const tags: string[] = [];
-    for (let index = 0; index < Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES); index += 1) {
-      const entry = getOwnDataDescriptor(value, String(index));
+    const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES);
+    const tags: string[] = new Array(limit);
+    for (let index = 0; index < limit; index += 1) {
+      const entry = getOwnDataDescriptor(value, index);
       if (
         entry === MISSING_OWN_DATA_DESCRIPTOR ||
         entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
         typeof entry.value !== 'string'
       )
         return undefined;
-      tags.push(entry.value);
+      tags[index] = entry.value;
     }
     return Object.freeze(tags);
   } catch {
@@ -142,7 +143,21 @@ function projectLibraryDocument(candidate: unknown): LibraryDocument | undefined
     )
       return undefined;
     const id = getOwnDataDescriptor(candidate, 'id');
+    if (
+      id === MISSING_OWN_DATA_DESCRIPTOR ||
+      id === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof id.value !== 'string' ||
+      id.value.trim().length === 0
+    )
+      return undefined;
     const name = getOwnDataDescriptor(candidate, 'name');
+    if (
+      name === MISSING_OWN_DATA_DESCRIPTOR ||
+      name === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof name.value !== 'string'
+    )
+      return undefined;
+
     const mimeType = getOwnDataDescriptor(candidate, 'mimeType');
     const uri = getOwnDataDescriptor(candidate, 'uri');
     const version = getOwnDataDescriptor(candidate, 'version');
@@ -151,20 +166,13 @@ function projectLibraryDocument(candidate: unknown): LibraryDocument | undefined
     const updatedAt = getOwnDataDescriptor(candidate, 'updatedAt');
     const freshness = getOwnDataDescriptor(candidate, 'freshness');
     if (
-      id === MISSING_OWN_DATA_DESCRIPTOR ||
-      id === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      name === MISSING_OWN_DATA_DESCRIPTOR ||
-      name === UNSAFE_OWN_DATA_DESCRIPTOR ||
       mimeType === UNSAFE_OWN_DATA_DESCRIPTOR ||
       uri === UNSAFE_OWN_DATA_DESCRIPTOR ||
       version === UNSAFE_OWN_DATA_DESCRIPTOR ||
       tags === UNSAFE_OWN_DATA_DESCRIPTOR ||
       owner === UNSAFE_OWN_DATA_DESCRIPTOR ||
       updatedAt === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      freshness === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof id.value !== 'string' ||
-      id.value.trim().length === 0 ||
-      typeof name.value !== 'string'
+      freshness === UNSAFE_OWN_DATA_DESCRIPTOR
     )
       return undefined;
 
@@ -193,17 +201,25 @@ function projectLibraryDocument(candidate: unknown): LibraryDocument | undefined
       : projectLibraryDate(updatedAt.value);
     if (updatedAtValue === INVALID_DOCUMENT_DATE) return undefined;
 
-    return Object.freeze({
-      id: id.value,
-      name: name.value,
-      ...(mimeTypeValue === undefined ? {} : { mimeType: mimeTypeValue }),
-      ...(uriValue === undefined ? {} : { uri: uriValue }),
-      ...(versionValue === undefined ? {} : { version: versionValue }),
-      ...(tagValues === undefined ? {} : { tags: tagValues }),
-      ...(ownerValue === undefined ? {} : { owner: ownerValue }),
-      ...(updatedAtValue === undefined ? {} : { updatedAt: updatedAtValue }),
-      ...(freshnessValue === undefined ? {} : { freshness: freshnessValue }),
-    });
+    const doc: {
+      id: string;
+      name: string;
+      mimeType?: string;
+      uri?: string;
+      version?: string;
+      tags?: readonly string[];
+      owner?: string;
+      updatedAt?: Date | string;
+      freshness?: LibraryDocumentFreshness;
+    } = { id: id.value, name: name.value };
+    if (mimeTypeValue !== undefined) doc.mimeType = mimeTypeValue;
+    if (uriValue !== undefined) doc.uri = uriValue;
+    if (versionValue !== undefined) doc.version = versionValue;
+    if (tagValues !== undefined) doc.tags = tagValues;
+    if (ownerValue !== undefined) doc.owner = ownerValue;
+    if (updatedAtValue !== undefined) doc.updatedAt = updatedAtValue;
+    if (freshnessValue !== undefined) doc.freshness = freshnessValue;
+    return Object.freeze(doc);
   } catch {
     return undefined;
   }
@@ -303,7 +319,7 @@ export function snapshotLibraryDocuments(
     if (Array.isArray(documents)) length = readOwnArrayLength(documents) ?? 0;
     const limit = Math.min(length, documentLimit);
     for (let index = 0; index < limit; index += 1) {
-      const entry = getOwnDataDescriptor(documents as object, String(index));
+      const entry = getOwnDataDescriptor(documents as object, index);
       if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
       const document = projectLibraryDocument(entry.value);
       if (!document || seen.has(document.id)) continue;
@@ -325,7 +341,7 @@ export function snapshotLibraryIds(ids: unknown): readonly string[] {
   if (length === undefined) return Object.freeze(snapshot);
   const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES * 2);
   for (let index = 0; index < limit; index += 1) {
-    const entry = getOwnDataDescriptor(ids, String(index));
+    const entry = getOwnDataDescriptor(ids, index);
     if (
       entry === MISSING_OWN_DATA_DESCRIPTOR ||
       entry === UNSAFE_OWN_DATA_DESCRIPTOR ||

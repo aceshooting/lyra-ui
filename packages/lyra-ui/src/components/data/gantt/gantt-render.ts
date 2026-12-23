@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { bdi } from '../../../internal/bidi.js';
 import { DAY_MS } from '../../../internal/calendar-event-time.js';
@@ -116,17 +117,28 @@ export function normalizeGanttColumns(value: unknown): GanttColumn[] {
   return [columns[title]!, ...columns.filter((_, index) => index !== title)];
 }
 
+const dependencyListSepCache = new Map<string, string | null>();
+let lastListFormatCtor: unknown = Intl.ListFormat;
+
 /** Joins independent dependency clauses using locale-appropriate punctuation (preserving `; ` for
  *  Latin/comma-separated locales whose clauses already contain commas, while adopting native
  *  punctuation such as Arabic `؛ ` or CJK `；` for non-Latin locales). */
 function formatDependencyList(locale: string, items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
-  const listFormat = getListFormat(locale, { style: 'short', type: 'unit' });
-  const separator = listFormat.formatToParts(['a', 'b']).find(part => part.type === 'literal')?.value ?? ', ';
-  if (separator.includes('،')) return items.join('؛ ');
-  if (separator.includes('、') || separator.includes('，')) return items.join('；');
-  if (separator.trim() === ',') return items.join('; ');
-  return listFormat.format(items);
+  if (Intl.ListFormat !== lastListFormatCtor) {
+    lastListFormatCtor = Intl.ListFormat;
+    dependencyListSepCache.clear();
+  }
+  let cached = dependencyListSepCache.get(locale);
+  if (cached === undefined) {
+    const listFormat = getListFormat(locale, { style: 'short', type: 'unit' });
+    const separator = listFormat.formatToParts(['a', 'b']).find(part => part.type === 'literal')?.value ?? ', ';
+    cached = separator.includes('،') ? '؛ ' : separator.includes('、') || separator.includes('，') ? '；' : separator.trim() === ',' ? '; ' : null;
+    if (dependencyListSepCache.size >= 64) dependencyListSepCache.clear();
+    dependencyListSepCache.set(locale, cached);
+  }
+  if (cached !== null) return items.join(cached);
+  return getListFormat(locale, { style: 'short', type: 'unit' }).format(items);
 }
 
 export function formatGanttTaskLabel(
@@ -266,13 +278,11 @@ export function renderGanttBar(
     '--_lr-gantt-progress': String(placement.progress),
     '--_lr-gantt-lane': String(lane),
   };
-  const parts = [
-    node.milestone ? 'milestone' : 'bar',
-    summary ? 'bar-summary' : '',
-    node.critical ? 'bar-critical' : '',
-    pending || previewing ? 'bar-pending' : '',
-    selected ? 'bar-selected' : '',
-  ].filter(Boolean).join(' ');
+  let parts = node.milestone ? 'milestone' : 'bar';
+  if (summary) parts += ' bar-summary';
+  if (node.critical) parts += ' bar-critical';
+  if (pending || previewing) parts += ' bar-pending';
+  if (selected) parts += ' bar-selected';
   const handles = ctx.editable && !summary && !node.milestone;
   // hit-area-exempt: a bar's box is its time span; its handles carry the minimum hit area.
   return html`<div part=${parts} role="button" data-bar=${node.id} tabindex=${focusable ? '0' : '-1'}
@@ -424,15 +434,16 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
           <div part="table-header" role="none" data-probe="table">${columns.map((column, col) => html`<div role="columnheader" part="column-header" class=${col === 0 ? 'first' : nothing}
             >${col === 0 && !params.tasksView ? params.localize('ganttColumnResource') : column.label ?? params.localize(GANTT_FIELD_KEYS[column.field])}</div>`)}</div>
           <div role="columnheader" part="timescale"><span class="sr-only">${timescaleLabel}</span>
-            <div part="timescale-major" aria-hidden="true">${renderTicks(timeline, span, major, true, params.locale)}</div>
-            <div part="timescale-minor" aria-hidden="true">${renderTicks(timeline, span, minor, false, params.locale)}</div>
+            ${guard([timeline, span.from, span.to, params.scale, params.locale], () => html`<div part="timescale-major" aria-hidden="true">${renderTicks(timeline, span, major, true, params.locale)}</div>
+            <div part="timescale-minor" aria-hidden="true">${renderTicks(timeline, span, minor, false, params.locale)}</div>`)}
           </div>
         </div>
         <div part="rows" style=${styleMap({ '--_lr-gantt-count': String(totalRows) })}>
-          ${renderShading(timeline, span, params.locale, params.withoutNonWorkingDays)}
+          ${guard([timeline, span.from, span.to, params.locale, params.withoutNonWorkingDays], () => renderShading(timeline, span, params.locale, params.withoutNonWorkingDays))}
           ${now !== undefined && now >= origin && now < end ? html`<span part="today-marker" aria-hidden="true" style=${styleMap({ '--_lr-gantt-at': String(unitOffset(now, origin, params.scale)) })}></span>` : nothing}
-          ${params.tasksView && !params.withoutDependencies && rowWin.endExclusive > rowWin.start
-            ? renderDependencies(timeline, rowWin, params.taskRowsEntry, params.byTask, params.pending, params.preview) : nothing}
+          ${guard([timeline, rowWin.start, rowWin.endExclusive, params.taskRowsEntry, params.byTask, params.pending, params.preview, params.withoutDependencies, params.tasksView], () =>
+            params.tasksView && !params.withoutDependencies && rowWin.endExclusive > rowWin.start
+              ? renderDependencies(timeline, rowWin, params.taskRowsEntry, params.byTask, params.pending, params.preview) : nothing)}
           ${params.tasksView
             ? repeat(mounted, at => rowKey(rows[at]), at => params.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
             : repeat(mounted, at => rowKey(rows[at]), at => params.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}

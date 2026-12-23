@@ -3,11 +3,15 @@ import type { DataGridEditingController } from './data-grid-editing.js';
 import {
   columnId,
   columnValue,
+  createSearchHaystackLookup,
+  filterRowIndices,
   filterRows,
+  makePathReader,
   textFilterCorpus,
   pathValue,
+  searchRowIndices,
   searchRows,
-  searchHaystacks,
+  sortRowIndices,
   sortRows,
 } from './data-grid-processing.js';
 import type {
@@ -55,20 +59,27 @@ class OccurrenceDisplayRow<Row> implements DataDisplayRow<Row> {
   }
 }
 
-/** O(1) ReadonlyMap view over integer occurrence IDs without allocating string keys upfront. */
-class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
-  constructor(private readonly byId: Map<number, Row>) {}
+/** Compact O(1) lookup surface shared by `Map` and integer-backed occurrence maps. */
+interface KeyLookupMap<V> {
+  readonly size: number;
+  get(key: DataGridKey): V | undefined;
+  has(key: DataGridKey): boolean;
+}
 
-  replace(key: DataGridKey, row: Row): void {
+/** O(1) KeyLookupMap view over integer occurrence IDs without allocating string keys upfront. */
+class OccurrenceKeyMap<V> implements KeyLookupMap<V> {
+  constructor(private readonly byId: Map<number, V>) {}
+
+  replace(key: DataGridKey, value: V): void {
     const id = parseOccurrenceKey(key);
-    if (id !== undefined && this.byId.has(id)) this.byId.set(id, row);
+    if (id !== undefined && this.byId.has(id)) this.byId.set(id, value);
   }
 
   get size(): number {
     return this.byId.size;
   }
 
-  get(key: DataGridKey): Row | undefined {
+  get(key: DataGridKey): V | undefined {
     const id = parseOccurrenceKey(key);
     return id === undefined ? undefined : this.byId.get(id);
   }
@@ -77,37 +88,11 @@ class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
     const id = parseOccurrenceKey(key);
     return id !== undefined && this.byId.has(id);
   }
-
-  forEach(callbackfn: (value: Row, key: DataGridKey, map: ReadonlyMap<DataGridKey, Row>) => void, thisArg?: unknown): void {
-    for (const [id, row] of this.byId) {
-      callbackfn.call(thisArg, row, formatOccurrenceKey(id), this);
-    }
-  }
-
-  *entries(): MapIterator<[DataGridKey, Row]> {
-    for (const [id, row] of this.byId) {
-      yield [formatOccurrenceKey(id), row];
-    }
-  }
-
-  *keys(): MapIterator<DataGridKey> {
-    for (const id of this.byId.keys()) {
-      yield formatOccurrenceKey(id);
-    }
-  }
-
-  values(): MapIterator<Row> {
-    return this.byId.values();
-  }
-
-  [Symbol.iterator](): MapIterator<[DataGridKey, Row]> {
-    return this.entries();
-  }
 }
 
 /** O(1) display-key lookup for flat (non-grouped) grids without allocating `row:string:...` strings. */
 class FlatDisplayIndexLookup {
-  constructor(readonly byKey: ReadonlyMap<DataGridKey, number>) {}
+  constructor(readonly byKey: KeyLookupMap<number>) {}
 
   private decode(itemKey: string): DataGridKey | undefined {
     if (itemKey.startsWith('row:string:')) return itemKey.slice(11);
@@ -128,8 +113,16 @@ class FlatDisplayIndexLookup {
 
 interface SourceProjection<Row> {
   readonly rows: readonly Row[];
-  readonly byKey: ReadonlyMap<DataGridKey, Row>;
+  readonly byKey: KeyLookupMap<Row>;
   readonly truncated: boolean;
+}
+
+interface FlatPageSlice<Row> {
+  readonly source: readonly Row[];
+  readonly indices: Uint32Array | null;
+  readonly start: number;
+  readonly count: number;
+  readonly readKey: ((row: Row) => DataGridKey | undefined) | undefined;
 }
 
 function groupBuckets<Row>(rows: readonly Row[], column: DataGridColumn<Row>): Map<unknown, Row[]> {
@@ -230,6 +223,8 @@ export interface GridScroll {
   top: number;
   inlineOffset: number;
   height: number;
+  setSilent(name: 'bodyScrollTop' | 'bodyScrollInlineOffset' | 'viewportHeight', value: number): void;
+  notifyScroll(name: 'bodyScrollTop' | 'bodyScrollInlineOffset' | 'viewportHeight', previous: number): void;
 }
 
 export interface GridFocus<Row> {
@@ -253,6 +248,26 @@ export class DataGridProjection<Row> {
 
   readonly #rowOccurrenceIds = new WeakMap<object, number>();
   #nextRowOccurrenceId = 1;
+  #displayRowCacheKey: unknown;
+  #displayRowCache = new WeakMap<object, DataDisplayRow<Row>>();
+  #flatDisplayCache = new Map<number, DataDisplayRow<Row>>();
+  #flatDisplayCacheVer?: FlatPageSlice<Row>;
+  #patchedFlatRows?: Map<number, Row>;
+  #patchedFlatVer?: FlatPageSlice<Row>;
+
+  #makeRowKeyReader(): ((row: Row) => DataGridKey | undefined) | undefined {
+    const rowKey = this.host.rowKey;
+    if (!rowKey) return undefined;
+    const read = typeof rowKey === 'function' ? rowKey : makePathReader(rowKey);
+    return (row: Row) => {
+      try {
+        const candidate = read(row);
+        return isKey(candidate) ? candidate : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+  }
 
   #rowOccurrenceId(row: object): number {
     const current = this.#rowOccurrenceIds.get(row);
@@ -286,6 +301,12 @@ export class DataGridProjection<Row> {
 
   clearCaches(): void {
     this.pipelineMemo.clear();
+    this.#displayRowCache = new WeakMap<object, DataDisplayRow<Row>>();
+    this.#displayRowCacheKey = undefined;
+    this.#flatDisplayCache.clear();
+    this.#flatDisplayCacheVer = undefined;
+    this.#patchedFlatRows = undefined;
+    this.#patchedFlatVer = undefined;
   }
 
   memoize<Value>(key: string, inputs: readonly unknown[], compute: () => Value): Value {
@@ -327,16 +348,45 @@ export class DataGridProjection<Row> {
   }
 
   #computeSourceProjection(): SourceProjection<Row> {
-    const result: Row[] = [];
-    const visited = new Set<unknown>();
-    const hasRowKey = Boolean(this.host.rowKey);
-    const byKey = hasRowKey ? new Map<DataGridKey, Row>() : undefined;
-    const byOccurrence = hasRowKey ? undefined : new Map<number, Row>();
-    // Only descendants use the stack. This keeps depth-first pre-order without per-row traversal
-    // records for flat data.
     const roots = this.services.rawData;
     const limit = this.services.rowLimit;
-    const childCache = this.host.childRows ? this.#childCache() : undefined;
+    const readKey = this.#makeRowKeyReader();
+
+    // Fast path for flat datasets: avoids per-row stack checks and redundant rowKey path parsing.
+    if (!this.host.childRows) {
+      const count = Math.min(roots.length, limit);
+      const result: Row[] = [];
+      const visited = readKey ? new Set<unknown>() : undefined;
+      const byKey = readKey ? new Map<DataGridKey, Row>() : undefined;
+      const byOccurrence = readKey ? undefined : new Map<number, Row>();
+      for (let index = 0; index < count; index += 1) {
+        const row = roots[index]!;
+        if ((typeof row !== 'object' || row === null) && typeof row !== 'function') continue;
+        if (byKey && readKey) {
+          if (visited!.has(row)) continue;
+          visited!.add(row);
+          const rowKey = readKey(row);
+          if (rowKey === undefined || byKey.has(rowKey)) continue;
+          byKey.set(rowKey, row);
+        } else {
+          const occurrence = this.#rowOccurrenceId(row as object);
+          if (byOccurrence!.has(occurrence)) continue;
+          byOccurrence!.set(occurrence, row);
+        }
+        result.push(row);
+      }
+      return {
+        rows: Object.freeze(result),
+        byKey: byKey ?? new OccurrenceKeyMap(byOccurrence!),
+        truncated: this.dataAdmissionTruncated || roots.length > limit,
+      };
+    }
+
+    const result: Row[] = [];
+    const visited = new Set<unknown>();
+    const byKey = readKey ? new Map<DataGridKey, Row>() : undefined;
+    const byOccurrence = readKey ? undefined : new Map<number, Row>();
+    const childCache = this.#childCache();
     const stack: Array<{ readonly row: Row; readonly depth: number }> = [];
     let rootIndex = 0;
     let truncated = this.dataAdmissionTruncated;
@@ -350,8 +400,8 @@ export class DataGridProjection<Row> {
       if ((typeof row !== 'object' || row === null) && typeof row !== 'function') continue;
       if (visited.has(row)) continue;
       visited.add(row);
-      if (byKey) {
-        const rowKey = this.rowIdentity(row);
+      if (byKey && readKey) {
+        const rowKey = readKey(row);
         if (rowKey === undefined || byKey.has(rowKey)) continue;
         byKey.set(rowKey, row);
       } else {
@@ -360,7 +410,6 @@ export class DataGridProjection<Row> {
         byOccurrence!.set(occurrence, row);
       }
       result.push(row);
-      if (!childCache) continue;
       const children = this.childrenFor(row, childCache);
       if (children.length === 0) continue;
       if (depth >= DATA_GRID_TREE_DEPTH_LIMIT) {
@@ -406,7 +455,7 @@ export class DataGridProjection<Row> {
 
   canonicalMembers(
     rows: readonly Row[],
-    byIdentity: ReadonlyMap<DataGridKey, Row> = this.sourceProjection().byKey
+    byIdentity: KeyLookupMap<Row> = this.sourceProjection().byKey
   ): Row[] {
     const output: Row[] = [];
     const seen = new Set<DataGridKey>();
@@ -494,7 +543,95 @@ export class DataGridProjection<Row> {
     );
   }
 
-  get processedRows(): Row[] {
+  get isFlatDisplay(): boolean {
+    return !this.host.childRows && normalizedGroupBy(this.host.groupBy).length === 0;
+  }
+
+  get #isFlatClient(): boolean {
+    return !this.usesServerData && this.isFlatDisplay;
+  }
+
+  /** Compact `Uint32Array` index indirection for flat client sort/filter/search; `null` means identity order. */
+  flatProcessedIndices(): Uint32Array | null {
+    const rows = this.canonicalRootRows;
+    return this.memoize(
+      'processedIndices',
+      [
+        rows,
+        this.epoch,
+        this.host.columns,
+        this.host.filters,
+        this.host.searchTerm,
+        this.host.searchFn,
+        this.host.sort,
+        this.services.effectiveLocale,
+      ],
+      () => this.#computeFlatProcessedIndices(rows),
+    );
+  }
+
+  #computeFlatProcessedIndices(rows: readonly Row[]): Uint32Array | null {
+    let cur: Uint32Array | null = null;
+    if (this.host.sort.length > 0) {
+      cur = this.memoize(
+        'sortedIndices',
+        [rows, this.epoch, this.host.columns, this.host.sort, this.services.effectiveLocale],
+        () => sortRowIndices(rows, undefined, this.host.columns, this.host.sort, this.services.effectiveLocale),
+      );
+    }
+    if (this.host.filters.length === 0) {
+      this.pipelineMemo.delete('filterText');
+    } else {
+      cur = filterRowIndices(
+        rows,
+        cur ?? undefined,
+        this.host.columns,
+        this.host.filters,
+        this.services.effectiveLocale,
+        this.#filterText,
+      );
+    }
+    const trimmedSearch = this.host.searchTerm.trim();
+    if (!trimmedSearch) {
+      this.pipelineMemo.delete('searchHaystacks');
+      return cur;
+    }
+    const haystacks = !this.host.searchFn
+      ? this.memoize('searchHaystacks', [rows, this.epoch, this.host.columns, this.services.effectiveLocale], () =>
+          createSearchHaystackLookup(this.host.columns, this.services.effectiveLocale),
+        )
+      : undefined;
+    return searchRowIndices(
+      rows,
+      cur ?? undefined,
+      this.host.columns,
+      this.host.searchTerm,
+      this.services.effectiveLocale,
+      this.host.searchFn,
+      haystacks,
+    );
+  }
+
+  /** Number of rows after client sort/filter/search without materializing a `Row[]` copy in flat mode. */
+  get processedCount(): number {
+    if (this.#isFlatClient) {
+      const indices = this.flatProcessedIndices();
+      return indices ? indices.length : this.canonicalRootRows.length;
+    }
+    return this.processedRows.length;
+  }
+
+  get processedRows(): readonly Row[] {
+    if (this.#isFlatClient) {
+      const rows = this.canonicalRootRows;
+      const indices = this.flatProcessedIndices();
+      if (!indices) return rows;
+      return this.memoize('processedFlatRows', [rows, indices], () => {
+        const out = new Array<Row>(indices.length);
+        for (let i = 0; i < indices.length; i += 1) out[i] = rows[indices[i]!]!;
+        return out;
+      });
+    }
     const rows = this.canonicalRootRows;
     return this.memoize(
       'processed',
@@ -520,27 +657,20 @@ export class DataGridProjection<Row> {
       () => textFilterCorpus<Row>(this.services.effectiveLocale));
   }
 
-  #computeProcessedClientRows(rows: readonly Row[]): Row[] {
-    if (this.usesServerData) return [...rows];
-    const sorted = this.memoize('sorted', [rows, this.epoch, this.host.columns, this.host.sort, this.services.effectiveLocale],
-      () => sortRows(rows, this.host.columns, this.host.sort, this.services.effectiveLocale));
+  #computeProcessedClientRows(rows: readonly Row[]): readonly Row[] {
+    if (this.usesServerData) return rows;
+    const sorted = this.host.sort.length === 0
+      ? rows
+      : this.memoize('sorted', [rows, this.epoch, this.host.columns, this.host.sort, this.services.effectiveLocale],
+          () => sortRows(rows, this.host.columns, this.host.sort, this.services.effectiveLocale));
     if (this.host.childRows) return sorted.filter(row => this.#rowMatches(row) ||
       (this.host.filterFromLeafRows && this.#hasMatchingDescendant(row)));
-    let filtered: Row[];
-    if (this.host.filters.length === 0) {
-      this.pipelineMemo.delete('filterText');
-      filtered = sorted;
-    } else {
-      filtered = filterRows(sorted, this.host.columns, this.host.filters, this.services.effectiveLocale, this.#filterText);
-    }
-    const trimmedSearch = this.host.searchTerm.trim();
-    if (!trimmedSearch) {
-      this.pipelineMemo.delete('searchHaystacks');
-      return filtered;
-    }
-    const haystacks = !this.host.searchFn ? this.memoize('searchHaystacks', [rows, this.epoch, this.host.columns, this.services.effectiveLocale],
-      () => searchHaystacks(rows, this.host.columns, this.services.effectiveLocale)) : undefined;
-    return searchRows(filtered, this.host.columns, this.host.searchTerm, this.services.effectiveLocale, this.host.searchFn, haystacks);
+    // Grouped client mode reuses the flat index projection to avoid duplicating filter/search loops.
+    const indices = this.#computeFlatProcessedIndices(rows);
+    if (!indices) return rows;
+    const out = new Array<Row>(indices.length);
+    for (let i = 0; i < indices.length; i += 1) out[i] = rows[indices[i]!]!;
+    return out;
   }
 
   #childCache(): Map<Row, Row[]> {
@@ -596,7 +726,9 @@ export class DataGridProjection<Row> {
   }
 
   #computeVisibleRows(rows: readonly Row[]): readonly Row[] {
-    if (!this.host.paginate || this.usesServerData) return freezeSnapshot(rows);
+    if (!this.host.paginate || this.usesServerData) {
+      return rows === this.allSourceRows ? rows : freezeSnapshot(rows);
+    }
     const size = this.safePageSize;
     if (size === 0) return [];
     const start = this.safePage * size;
@@ -627,14 +759,14 @@ export class DataGridProjection<Row> {
     const matches = this.memoize('rowMatches', [source, this.host.columns, this.host.filters,
       this.host.searchTerm, this.host.searchFn, this.services.effectiveLocale], () => {
       const haystacks = !this.host.searchFn && this.host.searchTerm.trim() ? this.memoize('treeHaystacks',
-        [source, this.host.columns, this.services.effectiveLocale], () => searchHaystacks(source, this.host.columns, this.services.effectiveLocale)) : undefined;
+        [source, this.host.columns, this.services.effectiveLocale], () => createSearchHaystackLookup(this.host.columns, this.services.effectiveLocale)) : undefined;
       return new Set(searchRows(filterRows(source, this.host.columns, this.host.filters, this.services.effectiveLocale, this.#filterText),
         this.host.columns, this.host.searchTerm, this.services.effectiveLocale, this.host.searchFn, haystacks));
     });
     return matches.has(row);
   }
 
-  #processedChildrenFor(row: Row, byIdentity: ReadonlyMap<DataGridKey, Row>): Row[] {
+  #processedChildrenFor(row: Row, byIdentity: KeyLookupMap<Row>): Row[] {
     const cache = this.memoize('sortedChildren', [this.allSourceRows, this.host.columns, this.host.sort,
       this.services.effectiveLocale, this.usesServerData], () => new Map<Row, Row[]>());
     let children = cache.get(row);
@@ -733,7 +865,94 @@ export class DataGridProjection<Row> {
     if (fields.length && !this.usesServerData) this.appendGroups(rows, fields, 0, 'root', { keys });
   }
 
+  #flatPageSlice(): FlatPageSlice<Row> {
+    const source = this.canonicalRootRows;
+    const proc = this.usesServerData ? null : this.flatProcessedIndices();
+    const paginate = this.host.paginate && !this.usesServerData;
+    const pageSize = paginate ? this.safePageSize : 0;
+    const page = paginate ? this.safePage : 0;
+    const limit = this.services.rowLimit;
+    return this.memoize(
+      'flatPageSlice',
+      [source, proc, this.epoch, this.host.rowKey, paginate, pageSize, page, limit],
+      () => {
+        const readKey = this.host.rowKey ? this.#makeRowKeyReader() : undefined;
+        const total = proc ? proc.length : source.length;
+        if (!paginate) {
+          return { source, indices: proc, start: 0, count: Math.min(total, limit), readKey };
+        }
+        if (pageSize === 0) {
+          return { source, indices: null, start: 0, count: 0, readKey };
+        }
+        const start = page * pageSize;
+        const available = Math.max(0, Math.min(pageSize, total - start));
+        const count = Math.min(available, limit);
+        if (proc) {
+          return {
+            source,
+            indices: proc.subarray(start, start + count),
+            start: 0,
+            count,
+            readKey,
+          };
+        }
+        return { source, indices: null, start, count, readKey };
+      },
+    );
+  }
+
+  /** Opaque identity token for the current display projection without eagerly materializing rows. */
+  get displayVersion(): object {
+    return this.isFlatDisplay ? this.#flatPageSlice() : this.displayItems;
+  }
+
+  /** Number of visible display rows without allocating `DataDisplayRow` wrappers for flat grids. */
+  get displayCount(): number {
+    return this.isFlatDisplay ? this.#flatPageSlice().count : this.displayItems.length;
+  }
+
+  /** Materializes one display item on demand, caching only accessed rows in flat mode. */
+  displayItemAt(index: number): DisplayItem<Row> | undefined {
+    if (!this.isFlatDisplay) return this.displayItems[index];
+    const slice = this.#flatPageSlice();
+    if (index < 0 || index >= slice.count) return undefined;
+    if (this.#flatDisplayCacheVer !== slice) {
+      this.#flatDisplayCache.clear();
+      this.#flatDisplayCacheVer = slice;
+    }
+    let item = this.#flatDisplayCache.get(index);
+    if (item !== undefined) return item;
+    const patched = this.#patchedFlatVer === slice ? this.#patchedFlatRows?.get(index) : undefined;
+    const row = patched ?? slice.source[slice.indices ? slice.indices[index]! : slice.start + index]!;
+    if (typeof this.host.rowKey === 'function') {
+      if (this.#displayRowCacheKey !== this.host.rowKey) {
+        this.#displayRowCacheKey = this.host.rowKey;
+        this.#displayRowCache = new WeakMap<object, DataDisplayRow<Row>>();
+      }
+      const cache = this.#displayRowCache;
+      item = cache.get(row as object);
+      if (!item) {
+        item = { kind: 'row', row, key: slice.readKey!(row)!, depth: 0 };
+        cache.set(row as object, item);
+      }
+    } else if (slice.readKey) {
+      item = { kind: 'row', row, key: slice.readKey(row)!, depth: 0 };
+    } else {
+      item = new OccurrenceDisplayRow(row, this.#rowOccurrenceId(row as object), 0);
+    }
+    this.#flatDisplayCache.set(index, item);
+    return item;
+  }
+
   get displayItems(): DisplayItem<Row>[] {
+    if (this.isFlatDisplay) {
+      const slice = this.#flatPageSlice();
+      return this.memoize('display', [slice, this.epoch, this.host.rowKey], () => {
+        const flat = new Array<DisplayItem<Row>>(slice.count);
+        for (let index = 0; index < slice.count; index += 1) flat[index] = this.displayItemAt(index)!;
+        return flat;
+      });
+    }
     return this.memoize(
       'display',
       [
@@ -752,6 +971,26 @@ export class DataGridProjection<Row> {
   }
 
   get displayIndexes(): { get(key: string): number | undefined; has(key: string): boolean } {
+    if (this.isFlatDisplay) {
+      const slice = this.#flatPageSlice();
+      return this.memoize('displayIndexes', [slice, this.epoch], () => {
+        const { source, indices, start, count, readKey } = slice;
+        if (readKey) {
+          const byKey = new Map<DataGridKey, number>();
+          for (let index = 0; index < count; index += 1) {
+            const row = source[indices ? indices[index]! : start + index]!;
+            byKey.set(readKey(row)!, index);
+          }
+          return new FlatDisplayIndexLookup(byKey);
+        }
+        const byOccurrence = new Map<number, number>();
+        for (let index = 0; index < count; index += 1) {
+          const row = source[indices ? indices[index]! : start + index]!;
+          byOccurrence.set(this.#rowOccurrenceId(row as object), index);
+        }
+        return new FlatDisplayIndexLookup(new OccurrenceKeyMap(byOccurrence));
+      });
+    }
     const items = this.displayItems;
     return this.memoize('displayIndexes', [items], () => {
       let hasGroups = false;
@@ -770,7 +1009,7 @@ export class DataGridProjection<Row> {
   }
 
   /** O(1) key lookup for flat ungrouped pages, backed by the cached display index. */
-  flatPageKeyMap(): ReadonlyMap<DataGridKey, number> | undefined {
+  flatPageKeyMap(): KeyLookupMap<number> | undefined {
     if (this.host.childRows || normalizedGroupBy(this.host.groupBy).length > 0) return undefined;
     const lookup = this.displayIndexes;
     return lookup instanceof FlatDisplayIndexLookup ? lookup.byKey : undefined;
@@ -789,18 +1028,6 @@ export class DataGridProjection<Row> {
     const hasRowKey = Boolean(this.host.rowKey);
     const roots = this.pageRows;
     const limit = this.services.rowLimit;
-    if (!this.host.childRows) {
-      const count = Math.min(roots.length, limit);
-      for (let index = 0; index < count; index += 1) {
-        const row = roots[index]!;
-        result.push(
-          hasRowKey
-            ? { kind: 'row', row, key: this.keyForRow(row), depth: 0 }
-            : new OccurrenceDisplayRow(row, this.#rowOccurrenceId(row as object), 0),
-        );
-      }
-      return result;
-    }
     const { byKey } = this.sourceProjection();
     const visited = new Set<unknown>();
     // Page rows are read in order; only expanded descendants use the stack (same pre-order).
@@ -896,8 +1123,35 @@ export class DataGridProjection<Row> {
     }
     const position = this.displayIndexes.get(`row:${typeof key}:${String(key)}`) ?? -1;
     if (position >= 0) {
-      const item = this.displayItems[position];
-      if (item?.kind === 'row') item.row = nextRow;
+      if (this.isFlatDisplay) {
+        const slice = this.#flatPageSlice();
+        if (this.#patchedFlatVer !== slice) {
+          this.#patchedFlatRows = new Map<number, Row>();
+          this.#patchedFlatVer = slice;
+        }
+        this.#patchedFlatRows!.set(position, nextRow);
+        if (this.#flatDisplayCacheVer === slice) {
+          const cached = this.#flatDisplayCache.get(position);
+          if (cached) {
+            cached.row = nextRow;
+            this.#displayRowCache.set(nextRow as object, cached);
+          }
+        }
+        const displayMemo = this.pipelineMemo.get('display');
+        if (displayMemo) {
+          const item = (displayMemo.value as DisplayItem<Row>[])[position];
+          if (item?.kind === 'row') {
+            item.row = nextRow;
+            this.#displayRowCache.set(nextRow as object, item);
+          }
+        }
+      } else {
+        const item = this.displayItems[position];
+        if (item?.kind === 'row') {
+          item.row = nextRow;
+          this.#displayRowCache.set(nextRow as object, item);
+        }
+      }
     }
     return position;
   }

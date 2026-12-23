@@ -99,11 +99,12 @@ export function createPointBatch(data: AdmittedPointsData) {
       const paintColor = createPaintColors(style);
       const colors = geometry.getAttribute('pointColor') as InstancedBufferAttribute;
       const sizes = geometry.getAttribute('pointSize') as InstancedBufferAttribute;
-      for (let row = 0; row < count; row += 1) {
-        paintRow(row, style, state, paintColor);
-        if (!data.sizes) sizes.setX(row, style.pointSize);
+      for (let row = 0; row < count; row += 1) paintRow(row, style, state, paintColor);
+      markAttributeFull(colors);
+      if (!data.sizes) {
+        (sizes.array as Float32Array).fill(style.pointSize);
+        markAttributeFull(sizes);
       }
-      markAttributeFull(colors); if (!data.sizes) markAttributeFull(sizes);
     },
     paintState(style: ResolvedLyra3dStyle, state: Lyra3dState, rows: VisualStateRows) {
       const paintColor = createPaintColors(style);
@@ -190,10 +191,14 @@ function createLineBatchColumns(start: Float32Array, end: Float32Array) {
     fragmentShader: 'uniform vec3 tint; void main() { gl_FragColor = vec4(tint, 1.0);\n#include <colorspace_fragment>\n}' });
   const mesh = new Mesh(geometry, material); mesh.frustumCulled = false;
   const resources: LineBatchResources = { geometry, material, mesh, disposed: false };
+  let lastStyle: ResolvedLyra3dStyle | undefined, lastWidth = -1, lastHeight = -1, lastAxis: boolean | undefined;
   return {
     mesh, resources,
     update(style: ResolvedLyra3dStyle, width: number, height: number, axis = false) {
-      (material.uniforms['viewportSize']!.value as Vector2).set(Math.max(1, width), Math.max(1, height));
+      const safeW = Math.max(1, width), safeH = Math.max(1, height);
+      if (style === lastStyle && safeW === lastWidth && safeH === lastHeight && axis === lastAxis) return;
+      lastStyle = style; lastWidth = safeW; lastHeight = safeH; lastAxis = axis;
+      (material.uniforms['viewportSize']!.value as Vector2).set(safeW, safeH);
       material.uniforms['lineWidth']!.value = style.lineWidth;
       const value = style.forcedColors || axis ? style.foreground : style.muted;
       (material.uniforms['tint']!.value as Color).setRGB(value.r, value.g, value.b, SRGBColorSpace);

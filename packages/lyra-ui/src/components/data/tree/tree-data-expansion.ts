@@ -14,6 +14,11 @@ export class TreeDataExpansion {
 
   constructor(private readonly isActive: () => boolean) {}
 
+  /** Total normalized data entries tracked for the active tree. */
+  get size(): number {
+    return this.entries.size;
+  }
+
   replace(roots: readonly LyraTreeNodeData[]): void {
     const next = new Map<string, ExpansionEntry>();
     const stack = roots.map((item) => ({ item, depth: 0 })).reverse();

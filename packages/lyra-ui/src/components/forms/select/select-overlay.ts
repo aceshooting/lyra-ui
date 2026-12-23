@@ -1,5 +1,11 @@
+import { positionIndex } from '../../../internal/keyed-index.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import {
+  isCatalogOptionAvailableWithinOwner,
+  isCatalogOwnerInertOrHidden,
+  resolveListMove,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/list-navigation.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import {
@@ -78,18 +84,44 @@ export function revealSelectActiveOption(params: {
 export interface SelectKeyDownContext {
   readonly open: boolean;
   readonly multiple: boolean;
+  readonly virtualize: boolean;
   readonly hasVisibleSelection: boolean;
   readonly activeIndex: number;
+  readonly activeOption: LyraOption | undefined;
+  readonly owner: Element;
+  readonly listboxOptions: readonly LyraOption[];
   readonly onlyOption: LyraOption | undefined;
-  readonly navigable: LyraOption[];
+  readonly getNavigable: () => LyraOption[];
   readonly canEscapeClose: boolean;
   readonly acceptsTypeAhead: (event: KeyboardEvent) => boolean;
   readonly selectOption: (option: LyraOption) => void;
   readonly show: () => void;
   readonly hide: () => void;
   readonly setActiveIndex: (next: number, navigable: LyraOption[]) => void;
+  readonly setVirtualActive: (rawIndex: number, option: LyraOption | undefined) => void;
   readonly removeLastSelection: () => void;
   readonly typeAhead: (key: string) => void;
+}
+
+/** Resolves the next available virtualized option without scanning the full catalog. */
+function moveVirtualSelection(event: KeyboardEvent, ctx: SelectKeyDownContext): void {
+  const options = ctx.listboxOptions;
+  if (options.length === 0 || isCatalogOwnerInertOrHidden(ctx.owner)) {
+    ctx.setVirtualActive(-1, undefined);
+    return;
+  }
+  const current = ctx.activeOption ? (positionIndex(options).get(ctx.activeOption) ?? -1) : -1;
+  const nextRaw = resolveListMove(event, {
+    count: options.length,
+    current,
+    orientation: 'vertical',
+    wrap: false,
+    clamp: true,
+    backwardFromMissing: 'first',
+    isAvailable: (index) => isCatalogOptionAvailableWithinOwner(options[index]!, ctx.owner),
+  });
+  if (nextRaw === null) ctx.setVirtualActive(-1, undefined);
+  else ctx.setVirtualActive(nextRaw, options[nextRaw]);
 }
 
 /** Handles keyboard interaction on `<lr-select>`'s trigger button. */
@@ -98,9 +130,9 @@ export function handleSelectTriggerKeyDown(
   ctx: SelectKeyDownContext,
 ): void {
   if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
-  const move = (): number | null =>
+  const move = (navigable: LyraOption[]): number | null =>
     resolveListMove(event, {
-      count: ctx.navigable.length,
+      count: navigable.length,
       current: ctx.activeIndex,
       orientation: 'vertical',
       wrap: false,
@@ -120,13 +152,35 @@ export function handleSelectTriggerKeyDown(
         ctx.show();
         return;
       }
-      ctx.setActiveIndex(move() ?? -1, ctx.navigable);
+      if (ctx.virtualize) {
+        moveVirtualSelection(event, ctx);
+        return;
+      }
+      {
+        const navigable = ctx.getNavigable();
+        ctx.setActiveIndex(move(navigable) ?? -1, navigable);
+      }
       break;
     case 'Enter':
     case ' ':
       if (ctx.open) {
         event.preventDefault();
-        const active = ctx.navigable[ctx.activeIndex];
+        if (ctx.virtualize) {
+          const active = ctx.activeOption;
+          if (
+            active &&
+            positionIndex(ctx.listboxOptions).has(active) &&
+            !isCatalogOwnerInertOrHidden(ctx.owner) &&
+            isCatalogOptionAvailableWithinOwner(active, ctx.owner)
+          ) {
+            ctx.selectOption(active);
+          } else {
+            ctx.hide();
+          }
+          break;
+        }
+        const navigable = ctx.getNavigable();
+        const active = navigable[ctx.activeIndex];
         if (ctx.activeIndex >= 0 && active) ctx.selectOption(active);
         else ctx.hide();
       }
@@ -141,7 +195,12 @@ export function handleSelectTriggerKeyDown(
     case 'End':
       if (ctx.open) {
         event.preventDefault();
-        ctx.setActiveIndex(move() ?? -1, ctx.navigable);
+        if (ctx.virtualize) {
+          moveVirtualSelection(event, ctx);
+          return;
+        }
+        const navigable = ctx.getNavigable();
+        ctx.setActiveIndex(move(navigable) ?? -1, navigable);
       }
       break;
     case 'Backspace':

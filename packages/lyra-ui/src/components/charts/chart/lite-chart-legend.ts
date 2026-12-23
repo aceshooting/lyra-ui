@@ -122,16 +122,29 @@ function buildCartesianLegendGroups(
   model: LiteChartModel,
   legendIndexes: readonly number[],
   fallbackSeriesLabel: () => string,
+  needsTotals: boolean,
 ): CartesianLegendGroup[] {
   const groups: CartesianLegendGroup[] = [];
   const byGroupKey = new Map<string, CartesianLegendGroup>();
+  const stream = model.activeStream();
   for (const datasetIndex of legendIndexes) {
     if (model.boundOnly(datasetIndex) || model.seriesLegendOmitted(datasetIndex)) continue;
-    const series = model.datasets[datasetIndex]!;
+    const series = model.seriesMeta(datasetIndex)!;
     let sum = 0;
-    for (let i = 0; i < series.data.length; i += 1) {
-      const value = series.data[i];
-      if (typeof value === 'number' && Number.isFinite(value)) sum = finiteAdd(sum, value);
+    if (needsTotals) {
+      if (stream) {
+        const count = stream.count;
+        for (let i = 0; i < count; i += 1) {
+          const value = stream.valueAt(datasetIndex, i);
+          if (value !== null) sum = finiteAdd(sum, value);
+        }
+      } else {
+        const data = model.datasets[datasetIndex]!.data;
+        for (let i = 0; i < data.length; i += 1) {
+          const value = data[i];
+          if (typeof value === 'number' && Number.isFinite(value)) sum = finiteAdd(sum, value);
+        }
+      }
     }
     const groupKey = model.seriesLegendGroup(datasetIndex);
     if (groupKey !== undefined) {
@@ -174,8 +187,11 @@ export function renderLiteChartLegend(
     </div>`;
   }
   const hidden = model.seriesVisibility().hidden;
-  const groups = buildCartesianLegendGroups(model, legendIndexes, () => localize('chartSeriesLabel'));
-  const shares = normalizedShares(groups.map((group) => group.total));
+  const needsTotals =
+    legendDisplay !== 'label' &&
+    (legendDisplay !== 'auto' || host.formatter !== undefined || legendText !== undefined);
+  const groups = buildCartesianLegendGroups(model, legendIndexes, () => localize('chartSeriesLabel'), needsTotals);
+  const shares = needsTotals ? normalizedShares(groups.map((group) => group.total)) : [];
   const prepared = model.prepared;
   const bandItems: TemplateResult[] = [];
   if (
@@ -215,7 +231,7 @@ export function renderLiteChartLegend(
   return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
     ${groups.map((group, ordinal) => {
       const i = group.primaryIndex;
-      const s = model.datasets[i]!;
+      const s = model.seriesMeta(i)!;
       const visible = group.indexes.some((index) => !hidden.has(index));
       const color = model.colorFor(i, s);
       const dash = model.type === 'line' ? model.seriesDashPattern(i) : undefined;

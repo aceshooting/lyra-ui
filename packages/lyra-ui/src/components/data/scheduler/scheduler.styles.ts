@@ -164,8 +164,8 @@ export const styles = css`
     display: flex; flex-direction: column; align-items: stretch;
     inset-block-start: calc(var(--_lr-scheduler-at) * var(--_lr-scheduler-slot));
     block-size: max(calc(var(--_lr-scheduler-length) * var(--_lr-scheduler-slot) - var(--lr-border-width-thin)), var(--lr-size-1rem));
-    inset-inline-start: calc(var(--_lr-scheduler-column) / var(--_lr-scheduler-columns) * 100%);
-    inline-size: calc(var(--_lr-scheduler-span) / var(--_lr-scheduler-columns) * 100% - var(--lr-space-2xs));
+    inset-inline-start: calc(var(--_lr-scheduler-column, 0) / var(--_lr-scheduler-columns, 1) * 100%);
+    inline-size: calc(var(--_lr-scheduler-span, 1) / var(--_lr-scheduler-columns, 1) * 100% - var(--lr-space-2xs));
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     pointer-events: auto;
     line-height: var(--lr-line-height-compact);

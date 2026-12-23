@@ -158,11 +158,32 @@ function renderGroupFooter<T>(
 }
 
 function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderState<T>, derived: TableGridDerived<T>) {
-  // Hoist the locale number formatter once outside repeat() and compute row identities lazily only
-  // for rows that actually render an expand control or an inline editor.
+  // Hoist the locale number formatter and invariant per-column metadata once outside repeat() so
+  // large pages avoid repeating regex/attribute validation on every cell.
   const hasRowKey = Boolean(host.rowKey);
   const rowNumberFormat = !hasRowKey ? getNumberFormat(state.locale) : undefined;
   const multipleRows = state.renderedEntries.length > 1;
+  const hasHeat = derived.heatDomain !== null;
+  const hasBar = derived.barMaxima !== null;
+  const columnMeta = host.columns.map((col) => {
+    const trigger = normalizedEditTrigger(col.editTrigger);
+    const truncateBase = Boolean(col.truncate);
+    return {
+      col,
+      alwaysOn: trigger === 'always',
+      doubleClickEditable: trigger === 'double-click',
+      truncateBase,
+      truncateLimit: truncateBase ? sanitizeCssLength(col.maxWidth ?? col.width, 'height') : undefined,
+      hasCellStyle: typeof col.cellStyle === 'function',
+      hasCellTitle: typeof col.cellTitle === 'function',
+      sticky: stickyDirection(col.sticky) ?? nothing,
+      wrap: columnWrap(col.wrap) ?? nothing,
+      align: col.align ?? 'start',
+      priority: col.priority ?? nothing,
+      stackFull: state.stacked && host.stackLayout === 'wrap' && col.stackSpan === 'full',
+      stackLabel: state.stacked && col.stackLabel !== false,
+    };
+  });
   let cachedGroupFooterRoleDescription: string | undefined;
   const groupFooterRoleDescription = (): string =>
     (cachedGroupFooterRoleDescription ??= state.localize('tableRowTotal'));
@@ -211,19 +232,17 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
                       @click=${state.onExpandToggleClick}
                     ><span part="row-expand-icon" aria-hidden="true">${chevronIcon()}</span></button>`
                   : nothing}</td>`
-            : nothing}${host.columns.map((col, columnIndex) => {
-            const heatShare = state.view.heatShare(col, row, derived.heatDomain);
-            const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(readCellStyle(col, row)) : undefined;
-            const trigger = normalizedEditTrigger(col.editTrigger);
-            const alwaysOn = trigger === 'always';
-            const doubleClickEditable = trigger === 'double-click';
+            : nothing}${columnMeta.map((meta, columnIndex) => {
+            const { col, alwaysOn, doubleClickEditable } = meta;
+            const heatShare = hasHeat ? state.view.heatShare(col, row, derived.heatDomain) : null;
+            const cellStyle = meta.hasCellStyle ? sanitizeCellStyle(readCellStyle(col, row)) : undefined;
             const editing =
               alwaysOn ||
               (doubleClickEditable &&
                 state.editingCell?.rowKey === token &&
                 state.editingCell.columnKey === col.key);
-            const truncate = Boolean(col.truncate) && !editing;
-            const truncateLimit = truncate ? sanitizeCssLength(col.maxWidth ?? col.width, 'height') : undefined;
+            const truncate = meta.truncateBase && !editing;
+            const truncateLimit = truncate ? meta.truncateLimit : undefined;
             let resolvedStyle: Readonly<Record<string, string>> = EMPTY_CELL_STYLE;
             if (cellStyle !== undefined || heatShare !== null || truncateLimit !== undefined) {
               const merged: Record<string, string> = cellStyle ? { ...cellStyle } : {};
@@ -233,13 +252,13 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
               }
               resolvedStyle = merged;
             }
-            const cellTitle = editing ? undefined : col.cellTitle?.(row);
+            const cellTitle = editing || !meta.hasCellTitle ? undefined : col.cellTitle!(row);
             // Bind flush because cellStyle may preserve whitespace.
-            const label = state.stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
+            const label = meta.stackLabel ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
             const rawBody = editing
               ? state.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, multipleRows ? getRowName() : undefined)
               : renderCellContent(col, row);
-            const body = editing ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
+            const body = editing || !hasBar ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
             if (col.rowHeader === true) {
               return html`<th
               part="cell"
@@ -247,11 +266,11 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
               scope="row"
               data-row-header
               data-col-key=${col.key}
-              ?data-stack-full=${state.stacked && host.stackLayout === 'wrap' && col.stackSpan === 'full'}
-              data-align=${col.align ?? 'start'}
-              data-priority=${col.priority ?? nothing}
-              data-sticky=${stickyDirection(col.sticky) ?? nothing}
-              data-wrap=${columnWrap(col.wrap) ?? nothing}
+              ?data-stack-full=${meta.stackFull}
+              data-align=${meta.align}
+              data-priority=${meta.priority}
+              data-sticky=${meta.sticky}
+              data-wrap=${meta.wrap}
               ?data-truncate=${truncate}
               ?data-heat=${heatShare !== null}
               ?data-editable=${doubleClickEditable}
@@ -265,11 +284,11 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
               part="cell"
               role="gridcell"
               data-col-key=${col.key}
-              ?data-stack-full=${state.stacked && host.stackLayout === 'wrap' && col.stackSpan === 'full'}
-              data-align=${col.align ?? 'start'}
-              data-priority=${col.priority ?? nothing}
-              data-sticky=${stickyDirection(col.sticky) ?? nothing}
-              data-wrap=${columnWrap(col.wrap) ?? nothing}
+              ?data-stack-full=${meta.stackFull}
+              data-align=${meta.align}
+              data-priority=${meta.priority}
+              data-sticky=${meta.sticky}
+              data-wrap=${meta.wrap}
               ?data-truncate=${truncate}
               ?data-heat=${heatShare !== null}
               ?data-editable=${doubleClickEditable}

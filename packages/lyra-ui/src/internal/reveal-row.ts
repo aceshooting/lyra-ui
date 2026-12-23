@@ -1,5 +1,3 @@
-import { layoutScale } from './layout-scale.js';
-
 /** Scrolls only `container` so the band `[top, top + height)` is visible below a sticky `inset`. */
 export function revealRange(container: HTMLElement, top: number, height: number, inset = 0): void {
   const bottom = top + height;
@@ -24,11 +22,104 @@ export function revealRow(container: HTMLElement, row: HTMLElement, inset = 0): 
 /** Alignment of a revealed target inside its scrollport. */
 export type RevealAlignment = 'nearest' | 'center';
 
+/** Explicit scroll containers for `revealInOwnScroller`, bypassing ancestor `getComputedStyle` walks. */
+export interface KnownScrollers {
+  readonly horizontal?: HTMLElement | null;
+  readonly vertical?: HTMLElement | null;
+}
+
+/** Viewport constraint probe for viewers that virtualize whenever their block extent is bounded. */
+export interface BoundedViewport {
+  readonly bounded: boolean;
+  readonly hostHeightBounded: boolean;
+  readonly hostMaxBounded: boolean;
+  readonly scroller: Element | undefined;
+}
+
 const scrolls = (overflow: string): boolean => overflow === 'auto' || overflow === 'scroll';
+const AUTO_BLOCK_SIZE_RE = /^(?:auto|min-content|max-content|fit-content|initial|inherit|unset|revert)$/i;
+const MAX_SCROLLER_ANCESTOR_DEPTH = 16;
 
 interface OwnedScrollers {
   readonly horizontal: HTMLElement | null;
   readonly vertical: HTMLElement | null;
+}
+
+function positiveScale(visual: number, layout: number): number {
+  if (layout <= 0) return 1;
+  const ratio = visual / layout;
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+}
+
+/** Measures whether an empty host already has a non-zero content block size from external CSS or
+ *  flex/grid allocation before its shadow tree mounts. Call once before first render. */
+export function hasExternalHostBlockSize(host: HTMLElement): boolean {
+  if (!host.isConnected) return false;
+  const inlineSize = (host.style.height || host.style.blockSize).trim();
+  if (inlineSize) return false;
+  const clientHeight = host.clientHeight;
+  if (clientHeight <= 0) return false;
+  const style = host.ownerDocument.defaultView?.getComputedStyle(host);
+  if (!style) return false;
+  const padY = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+  return clientHeight - padY > 1;
+}
+
+/** Detects whether a viewer's block extent is bounded by its `max-height` property, a CSS custom
+ *  property, an explicit `[part="base"]` or host block constraint, or an overflowing ancestor
+ *  scroll container, returning the scroll element `<lr-virtual-list>` should track. */
+export function detectBoundedViewport(
+  host: HTMLElement,
+  base: HTMLElement | null,
+  hasMaxHeightProp: boolean,
+  maxHeightCssVar: string,
+  hostHadExternalBlockSize = false,
+): BoundedViewport {
+  if (hasMaxHeightProp) {
+    return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: base ?? undefined };
+  }
+  const doc = host.ownerDocument;
+  const view = doc?.defaultView;
+  if (!host.isConnected || !view) {
+    return { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
+  }
+  const hostStyle = view.getComputedStyle(host);
+  const cssVar = hostStyle.getPropertyValue(maxHeightCssVar).trim();
+  if (cssVar && cssVar !== 'none') {
+    return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: base ?? undefined };
+  }
+  if (
+    base &&
+    !base.classList.contains('host-height-bounded') &&
+    !base.classList.contains('host-max-bounded')
+  ) {
+    const baseMax = view.getComputedStyle(base).maxBlockSize;
+    if (baseMax && baseMax !== 'none') {
+      return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: base };
+    }
+  }
+  const inlineSize = (host.style.height || host.style.blockSize).trim();
+  const hasExplicitHeight = Boolean(inlineSize && !AUTO_BLOCK_SIZE_RE.test(inlineSize)) || hostHadExternalBlockSize;
+  const hasHostMax = Boolean(hostStyle.maxBlockSize && hostStyle.maxBlockSize !== 'none');
+  if (hasExplicitHeight || hasHostMax) {
+    if (scrolls(hostStyle.overflowY)) {
+      return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: host };
+    }
+    return {
+      bounded: true,
+      hostHeightBounded: hasExplicitHeight,
+      hostMaxBounded: !hasExplicitHeight && hasHostMax,
+      scroller: base ?? undefined,
+    };
+  }
+  let parent = host.parentElement;
+  for (let depth = 0; depth < MAX_SCROLLER_ANCESTOR_DEPTH && parent && parent !== doc.body && parent !== doc.documentElement; depth += 1) {
+    if (scrolls(view.getComputedStyle(parent).overflowY)) {
+      return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: parent };
+    }
+    parent = parent.parentElement;
+  }
+  return { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
 }
 
 /** Finds the nearest horizontal and vertical scrolling ancestors of `target` inside its own tree
@@ -53,6 +144,31 @@ function ownedScrollers(target: Element): OwnedScrollers {
   return { horizontal, vertical };
 }
 
+function resolveKnownScrollers(
+  target: Element,
+  knownScroller: HTMLElement | KnownScrollers | null | undefined,
+): OwnedScrollers | null {
+  if (!knownScroller) return null;
+  if ('nodeType' in knownScroller) {
+    if (!knownScroller.contains(target)) return null;
+    return {
+      horizontal: knownScroller.scrollWidth > knownScroller.clientWidth ? knownScroller : null,
+      vertical: knownScroller.scrollHeight > knownScroller.clientHeight ? knownScroller : null,
+    };
+  }
+  const h = knownScroller.horizontal && knownScroller.horizontal.contains(target)
+    ? knownScroller.horizontal
+    : null;
+  const v = knownScroller.vertical && knownScroller.vertical.contains(target)
+    ? knownScroller.vertical
+    : null;
+  if (!h && !v) return null;
+  return {
+    horizontal: h && h.scrollWidth > h.clientWidth ? h : null,
+    vertical: v && v.scrollHeight > v.clientHeight ? v : null,
+  };
+}
+
 /** Scroll offset that brings `[start, start + size)` (layout pixels from the scrollport's start
  *  edge) into a `view`-long scrollport currently at `current`. */
 function axisOffset(start: number, size: number, view: number, current: number, align: RevealAlignment): number {
@@ -68,21 +184,17 @@ function axisOffset(start: number, size: number, view: number, current: number, 
  * Geometry is measured in visual pixels and divided by each scrollport's own scale, so an ancestor
  * transform or zoom does not skew the offset. With no owned scrollport (an uncapped viewer), it
  * falls back to a `nearest` `scrollIntoView`, which leaves an already visible target in place.
- * When `knownScroller` is supplied and contains `target`, it is inspected directly, avoiding the
- * `getComputedStyle()` ancestor walk.
+ * When `knownScroller` (either a single element or separate `{ horizontal, vertical }` scrollers)
+ * is supplied and contains `target`, it is inspected directly, avoiding the `getComputedStyle()`
+ * ancestor walk.
  */
 export function revealInOwnScroller(
   target: Element,
   align: RevealAlignment = 'nearest',
   behavior: ScrollBehavior = 'auto',
-  knownScroller?: HTMLElement | null,
+  knownScroller?: HTMLElement | KnownScrollers | null,
 ): void {
-  const { horizontal, vertical } = knownScroller && knownScroller.contains(target)
-    ? {
-        horizontal: knownScroller.scrollWidth > knownScroller.clientWidth ? knownScroller : null,
-        vertical: knownScroller.scrollHeight > knownScroller.clientHeight ? knownScroller : null,
-      }
-    : ownedScrollers(target);
+  const { horizontal, vertical } = resolveKnownScrollers(target, knownScroller) ?? ownedScrollers(target);
   if (!horizontal && !vertical) {
     target.scrollIntoView?.({ behavior, block: 'nearest', inline: 'nearest' });
     return;
@@ -90,7 +202,8 @@ export function revealInOwnScroller(
   const rect = target.getBoundingClientRect();
   if (horizontal && horizontal === vertical) {
     const box = horizontal.getBoundingClientRect();
-    const { x: scaleX, y: scaleY } = layoutScale(horizontal);
+    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
+    const scaleY = horizontal.isConnected ? positiveScale(box.height, horizontal.offsetHeight) : 1;
     const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
       horizontal.clientWidth, horizontal.scrollLeft, align);
     const top = axisOffset((rect.top - box.top) / scaleY - horizontal.clientTop, rect.height / scaleY,
@@ -100,16 +213,46 @@ export function revealInOwnScroller(
   }
   if (horizontal) {
     const box = horizontal.getBoundingClientRect();
-    const { x: scaleX } = layoutScale(horizontal);
+    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
     const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
       horizontal.clientWidth, horizontal.scrollLeft, align);
     if (left !== horizontal.scrollLeft) horizontal.scrollTo({ left, behavior });
   }
   if (vertical) {
     const box = vertical.getBoundingClientRect();
-    const { y: scaleY } = layoutScale(vertical);
+    const scaleY = vertical.isConnected ? positiveScale(box.height, vertical.offsetHeight) : 1;
     const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
       vertical.clientHeight, vertical.scrollTop, align);
     if (top !== vertical.scrollTop) vertical.scrollTo({ top, behavior });
+  }
+}
+
+/**
+ * Reveals `target` inside known horizontal/vertical scroll containers by writing `scrollLeft` and
+ * `scrollTop` directly with zero `getComputedStyle()` ancestor walks and no outer-scroller movement.
+ */
+export function revealInKnownScrollers(
+  target: Element,
+  knownScroller: HTMLElement | KnownScrollers | null | undefined,
+  align: RevealAlignment = 'nearest',
+): void {
+  const resolved = resolveKnownScrollers(target, knownScroller);
+  if (!resolved) return;
+  const { horizontal, vertical } = resolved;
+  if (!horizontal && !vertical) return;
+  const rect = target.getBoundingClientRect();
+  if (horizontal) {
+    const box = horizontal.getBoundingClientRect();
+    const scaleX = horizontal.isConnected ? positiveScale(box.width, horizontal.offsetWidth) : 1;
+    const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
+      horizontal.clientWidth, horizontal.scrollLeft, align);
+    if (left !== horizontal.scrollLeft) horizontal.scrollLeft = left;
+  }
+  if (vertical) {
+    const box = vertical.getBoundingClientRect();
+    const scaleY = vertical.isConnected ? positiveScale(box.height, vertical.offsetHeight) : 1;
+    const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
+      vertical.clientHeight, vertical.scrollTop, align);
+    if (top !== vertical.scrollTop) vertical.scrollTop = top;
   }
 }

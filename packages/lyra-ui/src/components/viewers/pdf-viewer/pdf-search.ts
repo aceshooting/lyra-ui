@@ -354,7 +354,15 @@ export class PdfSearch {
 
   resetSearchState(): void {
     this.#generation++;
+    this.#matchPagesCache = undefined;
     this.state.reset();
+  }
+
+  clearResources(): void {
+    this.highlights.clear();
+    this.#layers.clear();
+    this.#layerRefs.clear();
+    this.#matchPagesCache = undefined;
   }
 
   private async focusSearchMatch(index: number): Promise<void> {
@@ -385,7 +393,12 @@ export class PdfSearch {
   clearSearchPaint(container?: HTMLElement): void {
     const containers: Iterable<HTMLElement> = container ? [container] : this.pages.layers.values();
     for (const target of containers) {
-      target.querySelectorAll('mark[part~="search-match"]').forEach((mark) => {
+      const marks = target.querySelectorAll('mark[part~="search-match"]');
+      if (marks.length === 0) {
+        if (container) this.text.markDirty(target);
+        continue;
+      }
+      marks.forEach((mark) => {
         unwrapTextMark(mark as HTMLElement);
       });
       this.text.markDirty(target);
@@ -494,6 +507,13 @@ export class PdfSearch {
 
   resolveMountedPageHighlights(): void {
     const candidates = prioritizedHighlightCandidates(this.host.highlights, this.host.activeHighlightId);
+    if (candidates.length === 0) {
+      for (const layer of this.#layers.values()) {
+        if (layer.items.length > 0) layer.items = [];
+      }
+      if (this.highlights.size > 0) this.highlights.clear();
+      return;
+    }
     const pages = [...this.pages.canvases.keys()]
       .filter((pageNumber) => this.pages.layers.has(pageNumber))
       .sort((left, right) => left - right);
@@ -505,7 +525,9 @@ export class PdfSearch {
       pages.sort((left, right) =>
         Number(right === activePage) - Number(left === activePage));
     }
-    for (const layer of this.#layers.values()) layer.items = [];
+    for (const layer of this.#layers.values()) {
+      if (layer.items.length > 0) layer.items = [];
+    }
     this.highlights.clear();
     const results = new Map<number, HighlightLayerItem[]>();
     for (const pageNumber of pages) results.set(pageNumber, []);
@@ -597,7 +619,7 @@ export class PdfSearch {
     for (const [pageNumber, pageItems] of results) {
       this.highlights.set(pageNumber, pageItems);
       const layer = this.#layers.get(pageNumber);
-      if (layer) layer.items = pageItems;
+      if (layer && (pageItems.length > 0 || layer.items.length > 0)) layer.items = pageItems;
     }
     const searchPage = this.#activeSearchPage();
     if (searchPage !== undefined && searchPaintPages.has(searchPage)) this.#repaintMountedSearchPages(searchPage);

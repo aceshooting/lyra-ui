@@ -34,17 +34,23 @@ function scan(parts: readonly OoxmlPart[], limits: Limits): Scan | null {
   let nodes = 0, characters = 0;
   const parents = new Map<OoxmlNode, OoxmlElement | null>();
   for (const part of parts) {
-    const stack: { node: OoxmlNode; parent: OoxmlElement | null; depth: number }[] = [{ node: part.root, parent: null, depth: 0 }];
-    while (stack.length) {
-      const { node, parent, depth } = stack.pop()!;
+    const nodeStack: OoxmlNode[] = [part.root];
+    const parentStack: (OoxmlElement | null)[] = [null];
+    const depthStack: number[] = [0];
+    while (nodeStack.length) {
+      const node = nodeStack.pop()!, parent = parentStack.pop()!, depth = depthStack.pop()!;
       if (++nodes > limits.nodes || depth > limits.depth || parents.has(node)) return null;
       parents.set(node, parent);
       if (node.kind === 'textValue') characters += node.value.length;
       else {
         // Queued frames count against the budget too, so the stack never outgrows it.
-        if (node.children.length > limits.nodes - nodes - stack.length || node.attributes.length > limits.nodes) return null;
+        if (node.children.length > limits.nodes - nodes - nodeStack.length || node.attributes.length > limits.nodes) return null;
         for (const a of node.attributes) characters += a.value.length;
-        for (let index = node.children.length - 1; index >= 0; index--) stack.push({ node: node.children[index]!, parent: node, depth: depth + 1 });
+        for (let index = node.children.length - 1; index >= 0; index--) {
+          nodeStack.push(node.children[index]!);
+          parentStack.push(node);
+          depthStack.push(depth + 1);
+        }
       }
       if (characters > limits.characters) return null;
     }
@@ -52,9 +58,12 @@ function scan(parts: readonly OoxmlPart[], limits: Limits): Scan | null {
   return { parents };
 }
 
+const simpleRunChildren = new Set(['t', 'delText', 'tab', 'br']);
+const simpleParagraphAnchors = new Set(['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd']);
+
 function simpleRun(node: OoxmlNode): boolean {
   return node.kind !== 'textValue' && element(node, 'r') && node.children.every(child => element(child, 'rPr') ||
-    (child.kind !== 'textValue' && ['t', 'delText', 'tab', 'br'].some(name => element(child, name)) && child.children.every(text => text.kind === 'textValue')));
+    (child.kind !== 'textValue' && child.namespaceUri === W && simpleRunChildren.has(child.localName) && child.children.every(text => text.kind === 'textValue')));
 }
 function simpleWrapper(node: OoxmlElement): boolean {
   return node.namespaceUri === W && (node.localName === 'ins' || node.localName === 'del') &&
@@ -67,7 +76,7 @@ function simpleBody(part: OoxmlPart): boolean {
   const body = bodies[0] as OoxmlElement;
   return body.children.some(node => element(node, 'p')) && body.children.every(node => element(node, 'sectPr') || (node.kind !== 'textValue' && element(node, 'p') && node.children.every(child =>
     element(child, 'pPr') || simpleRun(child) || (child.kind !== 'textValue' && simpleWrapper(child)) ||
-    ['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd'].some(name => element(child, name)) ||
+    (child.kind !== 'textValue' && child.namespaceUri === W && simpleParagraphAnchors.has(child.localName)) ||
     (child.kind !== 'textValue' && element(child, 'r') && child.children.every(value => element(value, 'rPr') || element(value, 'commentReference'))))));
 }
 
@@ -157,7 +166,12 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
 }
 
 /** Public Apache store readers own offsets; Lyra owns bounds and the supported review grammar. */
-export function deriveLyraReview(input: ReviewModelInput, deps: EigenpalReviewDependencies, requested: Partial<Record<keyof Limits, number>> = {}): LyraReviewDerivation {
+export function deriveLyraReview(
+  input: ReviewModelInput,
+  deps: EigenpalReviewDependencies,
+  requested: Partial<Record<keyof Limits, number>> = {},
+  computeTracking = true,
+): LyraReviewDerivation {
   const { collectReviewItems, collectRevisionSites } = deps;
   const limits = Object.fromEntries(Object.entries(REVIEW_MODEL_LIMITS).map(([key, ceiling]) => [key,
     Number.isSafeInteger(requested[key as keyof Limits]) ? Math.max(0, Math.min(ceiling, requested[key as keyof Limits]!)) : ceiling])) as unknown as Limits;
@@ -192,5 +206,5 @@ export function deriveLyraReview(input: ReviewModelInput, deps: EigenpalReviewDe
   const truncated = items.length > limits.items;
   const hasUnsupported = revisions.some(item => item.readOnly) || comments.some(item => item.orphaned);
   return Object.freeze({ items: Object.freeze(items.slice(0, limits.items)), truncated, hasUnsupported,
-    trackingSupported: !truncated && !hasUnsupported && stories.length === 1 && simpleBody(input.storyPart) });
+    trackingSupported: computeTracking && !truncated && !hasUnsupported && stories.length === 1 && simpleBody(input.storyPart) });
 }

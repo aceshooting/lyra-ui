@@ -107,3 +107,42 @@ it('keeps the first duplicate descriptor and panel projection while mirroring al
   expect(group.querySelectorAll('lr-tab[active]').length).to.equal(1);
   expect(group.querySelectorAll('lr-tab-panel[active]').length).to.equal(2);
 });
+
+it('skips tablist scrollWidth reads for empty groups and fill-body toggles', async () => {
+  const empty = await fixture<LyraTabGroup>(html`<lr-tab-group></lr-tab-group>`);
+  await empty.updateComplete;
+  const emptyList = empty.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+  const scrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+  let emptyReads = 0;
+  Object.defineProperty(emptyList, 'scrollWidth', {
+    configurable: true,
+    get() { emptyReads += 1; return scrollWidth.get!.call(this); },
+  });
+  try {
+    for (const attr of ['fill-body', 'fixed-scroll-controls', 'no-panels', 'no-scroll-controls'] as const) {
+      empty.toggleAttribute(attr);
+      await empty.updateComplete;
+    }
+    expect(emptyReads, 'empty tab-group never reads scrollWidth on attribute toggles').to.equal(0);
+  } finally {
+    Reflect.deleteProperty(emptyList, 'scrollWidth');
+  }
+
+  const { group } = await mount(4);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const list = group.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+  let fillBodyReads = 0;
+  Object.defineProperty(list, 'scrollWidth', {
+    configurable: true,
+    get() { fillBodyReads += 1; return scrollWidth.get!.call(this); },
+  });
+  try {
+    group.fillBody = true;
+    await group.updateComplete;
+    group.fillBody = false;
+    await group.updateComplete;
+    expect(fillBodyReads, 'fill-body toggles never re-measure tablist scrollWidth').to.equal(0);
+  } finally {
+    Reflect.deleteProperty(list, 'scrollWidth');
+  }
+});

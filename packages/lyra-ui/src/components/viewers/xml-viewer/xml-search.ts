@@ -1,5 +1,6 @@
 import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
+import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import {
   boundedViewerSearchQuery,
   VIEWER_PAINTED_HIGHLIGHT_LIMIT,
@@ -7,6 +8,55 @@ import {
   ViewerSearchWorkBudget,
 } from '../viewer-search-limits.js';
 import { resolvePath, sourcePathKey, type PathResolutionBudget } from './xml-document-parser.js';
+
+function isAsciiText(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) > 0x7f) return false;
+  }
+  return true;
+}
+
+function isAsciiLowerSafeLocale(locale: string): boolean {
+  const resolved = resolveIntlLocale(locale);
+  const primary = resolved.slice(0, 2).toLowerCase();
+  const third = resolved.charCodeAt(2);
+  return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
+}
+
+function budgetIncludesFast(
+  budget: ViewerSearchWorkBudget,
+  value: string,
+  needle: string,
+  locale: string,
+  asciiSafe: boolean,
+  cache?: Map<string, boolean>,
+): boolean {
+  if (asciiSafe) {
+    const len = value.length;
+    if (len === 0) {
+      budget.consume('');
+      return false;
+    }
+    if (budget.remainingWork >= len * 2) {
+      if (cache) {
+        const cached = cache.get(value);
+        if (cached !== undefined) {
+          budget.consume(value);
+          budget.consume(value);
+          return cached;
+        }
+      }
+      if (isAsciiText(value)) {
+        budget.consume(value);
+        budget.consume(value);
+        const hit = value.toLowerCase().includes(needle);
+        if (cache && cache.size < 4096) cache.set(value, hit);
+        return hit;
+      }
+    }
+  }
+  return budget.includes(value, needle, locale);
+}
 
 /** Composite key for `attrMatches`/`activeAttr` bookkeeping. */
 export function attrKey(pathKey: string, attrName: string): string {
@@ -52,6 +102,9 @@ export function computeXmlSearch(
   const query = boundedQuery.needle;
   if (!query && !tracksPaths && boundedQuery.accepted) return EMPTY_SEARCH;
   const budget = new ViewerSearchWorkBudget();
+  const asciiSafe = isAsciiLowerSafeLocale(locale);
+  const tagCache = asciiSafe ? new Map<string, boolean>() : undefined;
+  const attrNameCache = asciiSafe ? new Map<string, boolean>() : undefined;
   const matches = new Set<string>();
   const tagMatches = new Set<string>();
   const attrMatches = new Set<string>();
@@ -67,28 +120,49 @@ export function computeXmlSearch(
     if (tracksPaths) paths.add(pathKey);
     if (query && matchCountExact) {
       let hit = false;
-      if (budget.includes(el.tagName, query, locale)) {
+      if (budgetIncludesFast(budget, el.tagName, query, locale, asciiSafe, tagCache)) {
         tagMatches.add(pathKey);
         hit = true;
       }
-      for (const attr of el.attributes) {
-        if (
-          budget.includes(attr.name, query, locale)
-          || budget.includes(attr.value, query, locale)
-        ) {
-          attrMatches.add(attrKey(pathKey, attr.name));
+      const hasAttrs = el.hasAttributes();
+      const attrs = hasAttrs ? el.attributes : null;
+      if (attrs) {
+        for (let i = 0, len = attrs.length; i < len; i += 1) {
+          const attr = attrs[i]!;
+          if (
+            budgetIncludesFast(budget, attr.name, query, locale, asciiSafe, attrNameCache)
+            || budgetIncludesFast(budget, attr.value, query, locale, asciiSafe)
+          ) {
+            attrMatches.add(attrKey(pathKey, attr.name));
+            hit = true;
+          }
+          if (!budget.complete) break;
+        }
+      }
+      if (budget.complete) {
+        let firstText: string | undefined;
+        let extraTexts: string[] | undefined;
+        for (let child = el.firstChild; child; child = child.nextSibling) {
+          if (child.nodeType !== Node.TEXT_NODE) continue;
+          const data = (child as Text).data;
+          if (firstText === undefined) firstText = data;
+          else {
+            if (!extraTexts) extraTexts = [firstText];
+            extraTexts.push(data);
+          }
+        }
+        let textMatched = false;
+        if (firstText === undefined) {
+          budget.consume('');
+        } else if (extraTexts === undefined) {
+          textMatched = budgetIncludesFast(budget, firstText, query, locale, asciiSafe);
+        } else {
+          textMatched = budget.includesJoined(extraTexts, query, locale);
+        }
+        if (textMatched) {
+          textMatches.add(pathKey);
           hit = true;
         }
-        if (!budget.complete) break;
-      }
-      const ownTextParts = function* (): Generator<string> {
-        for (const child of el.childNodes) {
-          if (child.nodeType === Node.TEXT_NODE) yield (child as Text).data;
-        }
-      };
-      if (budget.complete && budget.includesJoined(ownTextParts(), query, locale)) {
-        textMatches.add(pathKey);
-        hit = true;
       }
       if (!budget.complete) matchCountExact = false;
       if (hit) {
@@ -96,8 +170,10 @@ export function computeXmlSearch(
           matchCountExact = false;
           tagMatches.delete(pathKey);
           textMatches.delete(pathKey);
-          for (const attr of el.attributes) {
-            attrMatches.delete(attrKey(pathKey, attr.name));
+          if (attrs) {
+            for (let i = 0, len = attrs.length; i < len; i += 1) {
+              attrMatches.delete(attrKey(pathKey, attrs[i]!.name));
+            }
           }
         } else {
           matches.add(pathKey);
@@ -111,13 +187,16 @@ export function computeXmlSearch(
         }
       }
     }
-    ancestors.push(pathKey);
-    const prefix = pathKey === '[]' ? '[' : `${pathKey.slice(0, -1)},`;
-    let index = 0;
-    for (let child = el.firstElementChild; child; child = child.nextElementSibling) {
-      walk(child, `${prefix}${index++}]`);
+    let child = el.firstElementChild;
+    if (child) {
+      ancestors.push(pathKey);
+      const prefix = pathKey === '[]' ? '[' : `${pathKey.slice(0, -1)},`;
+      let index = 0;
+      for (; child; child = child.nextElementSibling) {
+        walk(child, `${prefix}${index++}]`);
+      }
+      ancestors.pop();
     }
-    ancestors.pop();
   };
 
   if (doc.documentElement) walk(doc.documentElement, '[]');

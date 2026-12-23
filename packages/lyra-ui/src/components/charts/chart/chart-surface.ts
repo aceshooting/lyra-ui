@@ -5,6 +5,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { chartBandLowerValues, chartBandSwatchOpacity } from './chart-band.js';
 import { hasSlottedChartDataTable } from './chart-data-table.js';
+import { SR_ONLY_SAMPLED_ROW_CAP, subsampleRowIndexes } from './chart-table-sampling.js';
 import { forcedColorEncoding, forcedColorsActive, type ForcedColorEncodingName } from './chart-forced-colors.js';
 import { normalizeHiddenDatasets } from './chart-legend-visibility.js';
 import { type IsolatableMessage, isolatedMessage, type ChartTextDirection, isolateHtml } from './chart-bidi.js';
@@ -198,7 +199,7 @@ export class ChartSurface {
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody @click=${this.#onDataTableClick}>
           ${this.renderDataTableRows()}
         </tbody>
       </table>
@@ -208,6 +209,17 @@ export class ChartSurface {
   dataTableRows?: TemplateResult[];
   deferredTableRows?: TemplateResult[];
   cancelDeferredTable?: () => void;
+  #renderedTableDatums: ChartDatum[] = [];
+
+  readonly #onDataTableClick = (event: MouseEvent): void => {
+    const raw = event.target;
+    if (!raw || typeof (raw as Node).nodeType !== 'number' || (raw as Node).nodeType !== 1) return;
+    const button = (raw as Element).closest('[part="data-table-button"]');
+    const cellAttr = button?.getAttribute('data-cell');
+    if (cellAttr == null) return;
+    const detail = this.#renderedTableDatums[Number(cellAttr)];
+    if (detail) this.interaction.activateDatum(detail);
+  };
 
   streamingTableUpdate = false;
 
@@ -250,6 +262,9 @@ export class ChartSurface {
     const effective = model.effectiveData();
     const direction: ChartTextDirection = model.view.direction() === 'rtl' ? 'rtl' : 'ltr';
     const sample = model.dataTableSample(effective);
+    const renderedRows = !this.controls.visible() && !this.controls.unavailable()
+      ? subsampleRowIndexes(sample.semanticRows, SR_ONLY_SAMPLED_ROW_CAP)
+      : sample.semanticRows;
     const valuesBySeries = new Map(sample.semanticSeries.map((index) =>
       [index, chartDatasetValues(effective.datasets[index]!)] as const,
     ));
@@ -262,67 +277,60 @@ export class ChartSurface {
         effective.datasets.find((dataset) => chartDatasetAxis(dataset) === axis),
       ),
     ]));
-    return this.dataTableRows = sample.semanticRows.map(
-      (index) => html`
-      <tr>
-        <th scope="row">${isolateHtml(labelText(effective.labels[index]) ||
-          sample.semanticSeries
-            .map((datasetIndex) =>
-              normalizedChartPoint(valuesBySeries.get(datasetIndex)![index]),
-            )
-            .find((point): point is LyraChartPoint => point !== null)?.label ||
-          model.view.localize('chartPointLabel', undefined, {
-            n: text.formatSummaryValue(index + 1),
-          }), direction)}</th>
-        ${sample.semanticSeries.map((datasetIndex) => {
-          const dataset = effective.datasets[datasetIndex]!;
-          const datum = valuesBySeries.get(datasetIndex)![index];
-          const point = normalizedChartPoint(datum);
-          const value = point?.y ?? chartDatumNumericValue(datum);
-          if (value === undefined) {
-            return html`<td>${model.view.localize('noData')}</td>`;
-          }
-          const detail: ChartDatum = {
-            datasetIndex,
-            index,
-            label: point?.label ?? (labelText(effective.labels[index]) || undefined),
-            value: datum,
-          };
-          const axis = text.datasetValueAxis(dataset);
-          const identity: LyraChartFormatterMetadata = {
-            datasetIndex,
-            index,
-            label: detail.label,
-            seriesLabel: model.datasetLabel(dataset, datasetIndex),
-            ...(axis === undefined ? {} : { axis }),
-          };
-          const metadata = this.host.formatter ? text.withSliceShare(identity, effective) : identity;
-          return html`<td><button
-            part="data-table-button"
-            type="button"
-            tabindex=${this.controls.visible() ? '0' : '-1'}
-            @click=${() => this.interaction.activateDatum(detail)}
-          >${isolateHtml(text.bandRangeText(dataset, index, value,
-              (number, statistic) => text.formatTableValue(number, { ...metadata, statistic })) ??
-            (point
-            ? text.datumDisplayValue(datum, {
-                surface: 'table',
-                ...metadata,
-              })
-            : text.formatTableValue(value, metadata)), direction)}</button></td>`;
-        })}
-        ${stackAxes.map((axis) => {
-          const total = stackTotals.get(axis)?.[index];
-          return html`<td>${isolateHtml(total == null
-            ? model.view.localize('noData')
-            : text.formatTableValue(total, text.stackTotalMetadata({
-                index,
-                label: labelText(effective.labels[index]) || undefined,
-                axis: stackValueAxes.get(axis),
-              })), direction)}</td>`;
-        })}
-      </tr>
-      `
+    const tableDatums: ChartDatum[] = [];
+    this.#renderedTableDatums = tableDatums;
+    const visible = this.controls.visible();
+    return this.dataTableRows = renderedRows.map(
+      (index) => html`<tr><th scope="row">${isolateHtml(labelText(effective.labels[index]) ||
+        sample.semanticSeries
+          .map((datasetIndex) =>
+            normalizedChartPoint(valuesBySeries.get(datasetIndex)![index]),
+          )
+          .find((point): point is LyraChartPoint => point !== null)?.label ||
+        model.view.localize('chartPointLabel', undefined, {
+          n: text.formatSummaryValue(index + 1),
+        }), direction)}</th>${sample.semanticSeries.map((datasetIndex) => {
+        const dataset = effective.datasets[datasetIndex]!;
+        const datum = valuesBySeries.get(datasetIndex)![index];
+        const point = normalizedChartPoint(datum);
+        const value = point?.y ?? chartDatumNumericValue(datum);
+        if (value === undefined) {
+          return html`<td>${model.view.localize('noData')}</td>`;
+        }
+        const detail: ChartDatum = {
+          datasetIndex,
+          index,
+          label: point?.label ?? (labelText(effective.labels[index]) || undefined),
+          value: datum,
+        };
+        const cellId = tableDatums.push(detail) - 1;
+        const axis = text.datasetValueAxis(dataset);
+        const identity: LyraChartFormatterMetadata = {
+          datasetIndex,
+          index,
+          label: detail.label,
+          seriesLabel: model.datasetLabel(dataset, datasetIndex),
+          ...(axis === undefined ? {} : { axis }),
+        };
+        const metadata = this.host.formatter ? text.withSliceShare(identity, effective) : identity;
+        return html`<td><button part="data-table-button" type="button" tabindex=${visible ? '0' : '-1'} data-cell=${cellId}>${isolateHtml(text.bandRangeText(dataset, index, value,
+            (number, statistic) => text.formatTableValue(number, { ...metadata, statistic })) ??
+          (point
+          ? text.datumDisplayValue(datum, {
+              surface: 'table',
+              ...metadata,
+            })
+          : text.formatTableValue(value, metadata)), direction)}</button></td>`;
+      })}${stackAxes.map((axis) => {
+        const total = stackTotals.get(axis)?.[index];
+        return html`<td>${isolateHtml(total == null
+          ? model.view.localize('noData')
+          : text.formatTableValue(total, text.stackTotalMetadata({
+              index,
+              label: labelText(effective.labels[index]) || undefined,
+              axis: stackValueAxes.get(axis),
+            })), direction)}</td>`;
+      })}</tr>`
     );
   }
 
