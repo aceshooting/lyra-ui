@@ -2255,7 +2255,7 @@
       }
     },
     {
-      "module": "src/components/agent-tools/schema-viewer/schema-viewer.class.ts",
+      "module": "src/components/agent-tools/schema-viewer/schema-viewer-types.ts",
       "exportName": "JsonSchemaNode",
       "kind": "interface",
       "fingerprint": "1ad3c545d1dda1e224e7",

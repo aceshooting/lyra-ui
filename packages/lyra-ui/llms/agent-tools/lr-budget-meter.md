@@ -12,6 +12,20 @@ price usage or enforce a budget. Assign `used`, `limit`, `warningAt`, `unit`, an
 values are not plain attribute strings. A host `aria-label` names the group and its meter. Hiding the heading with `label=""` preserves
 the localized meter name. Percentages near zero or full capacity retain fractional precision.
 
+**At the limit:** by default usage at exactly the limit is not a state of its own (only the warning
+state can apply). Set `reached-at-limit` (`reachedAtLimit: boolean = false`) to show a reached state
+there instead: `[part="reached"]` with the localized `budgetMeterReached` text, `data-reached` on the
+host and fill, and a polite announcement when usage arrives at it from any other state. It replaces
+the warning state, and `exceeded` starts above the limit as before. While it is set, a difference
+that is only decimal rounding (`0.1 + 0.2` against `0.3`) counts as being at the limit; whole numbers
+are always compared exactly. `0` of a zero limit is reached. `--lr-budget-meter-reached-color`
+(default `var(--lr-color-warning)`) colors the reached fill and status label.
+
+**Bar only:** `without-percent` (`withoutPercent: boolean = false`) leaves out the visible percentage
+and `without-value` (`withoutValue: boolean = false`) the used-of-limit line. The `role="meter"`
+element keeps both: the used-of-limit text as `aria-valuetext`, and the hidden percentage as part of
+its accessible description.
+
 The default `frame="card"` draws an outer border. Use `frame="plain"` inside an existing
 card. Small sizes reduce padding from the default `size="m"`. The custom properties
 `--lr-budget-meter-border-color`, `--lr-budget-meter-radius` and `--lr-budget-meter-track-bg`
@@ -61,10 +75,11 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | `meter` | Budget meter (`role="meter"`), present for any finite nonnegative limit (including `0`). |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
-| `percent` | Localized percentage of the limit used, unclamped above 100%. |
-| `value` | Actual localized used and limit quantities. |
+| `percent` | Localized percentage of the limit used, unclamped above 100%. Absent with `without-percent`. |
+| `value` | Actual localized used and limit quantities. Absent with `without-value`. |
 | `unavailable` | State for a missing, negative, or nonfinite limit. |
 | `warning` | Localized warning state when usage reaches `warning-at` without exceeding `limit`. |
+| `reached` | Localized state at the limit, with `reached-at-limit`. |
 | `exceeded` | Localized over-budget state. |
 
 ```html

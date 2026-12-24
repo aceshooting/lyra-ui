@@ -1,0 +1,30 @@
+export interface JsonSchemaNode {
+  readonly $ref?: string;
+  readonly $defs?: Readonly<Record<string, JsonSchemaNode>>;
+  readonly definitions?: Readonly<Record<string, JsonSchemaNode>>;
+  readonly type?: string | readonly string[];
+  readonly title?: string;
+  readonly description?: string;
+  readonly properties?: Readonly<Record<string, JsonSchemaNode>>;
+  readonly patternProperties?: Readonly<Record<string, JsonSchemaNode>>;
+  readonly additionalProperties?: boolean | JsonSchemaNode;
+  readonly items?: JsonSchemaNode | readonly JsonSchemaNode[];
+  readonly required?: readonly string[];
+  readonly enum?: readonly unknown[];
+  readonly const?: unknown;
+  readonly default?: unknown;
+  readonly examples?: readonly unknown[];
+  readonly multipleOf?: number;
+  readonly exclusiveMinimum?: number | boolean;
+  readonly exclusiveMaximum?: number | boolean;
+  readonly uniqueItems?: boolean;
+  readonly deprecated?: boolean;
+  readonly oneOf?: readonly JsonSchemaNode[];
+  readonly anyOf?: readonly JsonSchemaNode[];
+  readonly allOf?: readonly JsonSchemaNode[];
+  readonly not?: JsonSchemaNode;
+  readonly if?: JsonSchemaNode;
+  readonly then?: JsonSchemaNode;
+  readonly else?: JsonSchemaNode;
+  readonly [key: string]: unknown;
+}

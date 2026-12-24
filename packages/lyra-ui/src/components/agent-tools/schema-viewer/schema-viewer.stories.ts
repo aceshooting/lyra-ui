@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import type { Meta, StoryObj } from '@storybook/web-components';
 import '../../lr-json-schema-viewer.js';
+import type { JsonSchemaNode } from './schema-viewer.class.js';
 
 const meta: Meta = {
   title: 'Agent Tools/Schema Viewer',
@@ -59,4 +60,24 @@ export const Narrow320: Story = {
       ></lr-json-schema-viewer>
     </div>
   `,
+};
+
+/** Nothing disappears silently: what the tree does not render is named where it was found. */
+export const NamesWhatIsNotShown: Story = {
+  render: () => html`<lr-json-schema-viewer
+    max-depth="1"
+    .schema=${{
+      type: 'object',
+      $comment: 'Reviewed by nobody yet',
+      required: ['command', 'confirm'],
+      properties: {
+        command: { type: 'string', title: 'Shell command', enum: 'any' },
+        payload: true,
+        legacy: false,
+        options: { type: 'object', properties: { force: { type: 'boolean' }, target: { type: 'string' } } },
+      },
+      unevaluatedProperties: false,
+    } as unknown as JsonSchemaNode}
+    .issues=${[{ path: '/properties/confirm', message: 'This property is not declared.', severity: 'warning' }]}
+  ></lr-json-schema-viewer>`,
 };

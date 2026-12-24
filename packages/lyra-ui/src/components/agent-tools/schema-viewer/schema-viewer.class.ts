@@ -1,4 +1,3 @@
-import { snapshotStructuredData, isSnapshotArrayIndex as isArrayIndex, type SnapshotStructure } from '../../../internal/structured-snapshot.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -16,44 +15,34 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { isolateText, ltrIsolate } from '../../../internal/bidi.js';
 import { styles } from './schema-viewer.styles.js';
+import {
+  ANY_SCHEMA,
+  MAX_SCHEMA_DEPTH,
+  isBooleanSchema,
+  snapshotSchema,
+} from './schema-viewer-snapshot.js';
+import { requiredList } from './schema-viewer-values.js';
+import type { JsonSchemaNode } from './schema-viewer-types.js';
+import {
+  collectOmittedKeywords,
+  constraintRows,
+  readKeyword,
+  resolveSchemaReference,
+  schemaChildren,
+  schemaTypeText,
+  selectionPathChain,
+  type SchemaChild,
+} from './schema-viewer-keywords.js';
 import { overallSemanticLabel } from '../semantic-owner.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_showMoreCollapsed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export interface JsonSchemaNode {
-  readonly $ref?: string;
-  readonly $defs?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly definitions?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly type?: string | readonly string[];
-  readonly title?: string;
-  readonly description?: string;
-  readonly properties?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly patternProperties?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly additionalProperties?: boolean | JsonSchemaNode;
-  readonly items?: JsonSchemaNode | readonly JsonSchemaNode[];
-  readonly required?: readonly string[];
-  readonly enum?: readonly unknown[];
-  readonly const?: unknown;
-  readonly default?: unknown;
-  readonly examples?: readonly unknown[];
-  readonly multipleOf?: number;
-  readonly exclusiveMinimum?: number | boolean;
-  readonly exclusiveMaximum?: number | boolean;
-  readonly uniqueItems?: boolean;
-  readonly deprecated?: boolean;
-  readonly oneOf?: readonly JsonSchemaNode[];
-  readonly anyOf?: readonly JsonSchemaNode[];
-  readonly allOf?: readonly JsonSchemaNode[];
-  readonly not?: JsonSchemaNode;
-  readonly if?: JsonSchemaNode;
-  readonly then?: JsonSchemaNode;
-  readonly else?: JsonSchemaNode;
-  readonly [key: string]: unknown;
-}
+export type { JsonSchemaNode } from './schema-viewer-types.js';
+
 export interface SchemaValidationIssue {
   path: string;
   message: string;
@@ -79,268 +68,10 @@ interface SchemaRenderBudget {
 
 const MAX_RENDERED_SCHEMA_NODES = 500;
 const MAX_RENDERED_SCHEMA_ISSUES = 500;
-const MAX_SCHEMA_DEPTH = 100;
-const MAX_REF_HOPS = 16;
-const MAX_OMITTED_KEYWORDS = 12;
-const MAX_CONSTRAINT_VALUES = 50;
-const MAX_CONSTRAINT_VALUE_CHARACTERS = 1_000;
-const MAX_CONSTRAINT_OBJECT_NODES = 50;
-/** Leading positions probed one by one before a mostly empty array is read through its own keys. */
-const MAX_CONSTRAINT_INDEX_PROBES = 1_000;
-
-const RECORD_SCHEMA_BRANCH_KEYS = new Set(['properties', 'patternProperties', '$defs', 'definitions']);
-const SINGLE_SCHEMA_BRANCH_KEYS = new Set(['items', 'additionalProperties', 'not', 'if', 'then', 'else']);
-const ARRAY_SCHEMA_BRANCH_KEYS = new Set(['allOf', 'anyOf', 'oneOf']);
-const HANDLED_SCHEMA_KEYWORDS = new Set([
-  '$schema', '$id', '$comment', '$ref', '$defs', 'definitions',
-  'type', 'title', 'description', 'required', 'deprecated',
-  'properties', 'patternProperties', 'additionalProperties', 'items',
-  'allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else',
-  'format', 'pattern', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
-  'multipleOf', 'minLength', 'maxLength', 'minItems', 'maxItems', 'uniqueItems',
-  'minProperties', 'maxProperties', 'enum', 'const', 'default', 'examples',
-]);
-
-function isPlainSchemaRecord(value: unknown): value is JsonSchemaNode {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function resolveLocalRefPointer(root: JsonSchemaNode, ref: string): JsonSchemaNode | undefined {
-  if (ref === '#') return root;
-  if (!ref.startsWith('#/') || ref.length > 4096) return undefined;
-  let target: unknown = root;
-  try {
-    for (const token of decodeURIComponent(ref.slice(2)).split('/')) {
-      const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
-      if (Array.isArray(target)) {
-        target = isArrayIndex(key) ? target[Number(key)] : undefined;
-        continue;
-      }
-      if (!isPlainSchemaRecord(target)) return undefined;
-      target = Object.hasOwn(target, key) ? target[key] : undefined;
-    }
-  } catch {
-    return undefined;
-  }
-  return isPlainSchemaRecord(target) ? target : undefined;
-}
-
-function resolveSchemaReference(
-  root: JsonSchemaNode | null,
-  schema: JsonSchemaNode,
-  ancestors: ReadonlySet<object>,
-): { target?: JsonSchemaNode; circular: boolean; visited: readonly JsonSchemaNode[] } {
-  if (!root || typeof schema.$ref !== 'string' || (schema.$ref !== '#' && !schema.$ref.startsWith('#/'))) {
-    return { circular: false, visited: [] };
-  }
-  const visited: JsonSchemaNode[] = [];
-  let current: JsonSchemaNode = schema;
-  while (
-    typeof current.$ref === 'string' &&
-    (current.$ref === '#' || current.$ref.startsWith('#/')) &&
-    visited.length < MAX_REF_HOPS
-  ) {
-    const next = resolveLocalRefPointer(root, current.$ref);
-    if (!next) return { target: visited.at(-1), circular: false, visited };
-    if (next === schema || ancestors.has(next) || visited.includes(next)) {
-      return { circular: true, visited };
-    }
-    visited.push(next);
-    current = next;
-  }
-  return { target: visited.at(-1), circular: false, visited };
-}
-
-function collectOmittedKeywords(schema: JsonSchemaNode): { keywords: string[]; overflow: number } {
-  const keywords: string[] = [];
-  let overflow = 0;
-  for (const key in schema) {
-    if (!Object.hasOwn(schema, key)) continue;
-    const value = schema[key];
-    if (value === undefined) continue;
-    let omitted = !HANDLED_SCHEMA_KEYWORDS.has(key);
-    if (!omitted) {
-      if (key === 'additionalProperties' && typeof value !== 'boolean' && !isPlainSchemaRecord(value)) {
-        omitted = true;
-      } else if ((key === 'not' || key === 'if' || key === 'then' || key === 'else') && !isPlainSchemaRecord(value)) {
-        omitted = true;
-      }
-    }
-    if (!omitted) continue;
-    if (keywords.length < MAX_OMITTED_KEYWORDS) keywords.push(key);
-    else overflow += 1;
-  }
-  return { keywords, overflow };
-}
-
-const requiredMembershipCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
-
-function requiredSetFor(requiredKeys: readonly unknown[]): ReadonlySet<string> {
-  let cached = requiredMembershipCache.get(requiredKeys);
-  if (!cached) {
-    const membership = new Set<string>();
-    for (const key of Object.keys(requiredKeys)) {
-      if (!isArrayIndex(key)) continue;
-      const entry = requiredKeys[Number(key)];
-      if (typeof entry === 'string') membership.add(entry);
-    }
-    cached = membership;
-    requiredMembershipCache.set(requiredKeys, cached);
-  }
-  return cached;
-}
-
-const presentIndexCache = new WeakMap<readonly unknown[], readonly number[]>();
-
-/**
- * The first present indices of a frozen snapshot array, one more than can be shown so a caller can
- * tell that it stopped early. A dense array fills the list from its leading positions without
- * listing its keys. A mostly empty one is then read through its own keys, which costs its entries
- * (bounded by the schema snapshot) rather than its length. Cached, because many nodes may share one
- * array and every selection renders them all again.
- */
-function presentIndices(items: readonly unknown[]): readonly number[] {
-  const cached = presentIndexCache.get(items);
-  if (cached) return cached;
-  const indices: number[] = [];
-  const probes = Math.min(items.length, MAX_CONSTRAINT_INDEX_PROBES);
-  for (let index = 0; index < probes && indices.length <= MAX_CONSTRAINT_VALUES; index++) {
-    if (Object.hasOwn(items, index)) indices.push(index);
-  }
-  if (items.length > probes && indices.length <= MAX_CONSTRAINT_VALUES) {
-    for (const key of Object.keys(items)) {
-      if (!isArrayIndex(key) || Number(key) < probes) continue;
-      indices.push(Number(key));
-      if (indices.length > MAX_CONSTRAINT_VALUES) break;
-    }
-  }
-  presentIndexCache.set(items, indices);
-  return indices;
-}
-
-/**
- * Formats the own entries of `items` in index order, skipping holes. `admit` gates each present
- * entry and never accepts more than `MAX_CONSTRAINT_VALUES`; the scan reports truncation when it
- * stops early.
- */
-function scanConstraintEntries(
-  items: readonly unknown[],
-  admit: (count: number) => boolean,
-  format: (value: unknown) => string
-): { values: string[]; truncated: boolean } {
-  const values: string[] = [];
-  for (const index of presentIndices(items)) {
-    if (!admit(values.length)) return { values, truncated: true };
-    values.push(format(items[index]));
-  }
-  return { values, truncated: false };
-}
-
-function formatConstraintList(items: readonly unknown[]): string {
-  const { values, truncated } = scanConstraintEntries(
-    items,
-    (count) => count < MAX_CONSTRAINT_VALUES,
-    constraintValue
-  );
-  return `[${values.join(', ')}${
-    truncated ? ', …' : ''
-  }]`;
-}
-
-function constraintValue(value: unknown): string {
-  const seen = new Set<object>();
-  let remaining = MAX_CONSTRAINT_OBJECT_NODES;
-  const visit = (candidate: unknown, depth: number): string => {
-    remaining--;
-    if (candidate === null) return 'null';
-    if (typeof candidate === 'string')
-      return JSON.stringify(
-        candidate.slice(0, MAX_CONSTRAINT_VALUE_CHARACTERS)
-      );
-    if (typeof candidate === 'number' || typeof candidate === 'boolean')
-      return String(candidate);
-    if (typeof candidate === 'bigint') return `${candidate.toString()}n`;
-    if (candidate === undefined) return 'undefined';
-    if (typeof candidate !== 'object') return String(candidate);
-    if (seen.has(candidate)) return '[Circular]';
-    if (depth >= 3) return Array.isArray(candidate) ? '[…]' : '{…}';
-    seen.add(candidate);
-    let result: string;
-    if (Array.isArray(candidate)) {
-      const { values, truncated } = scanConstraintEntries(
-        candidate as readonly unknown[],
-        (count) => count < MAX_CONSTRAINT_VALUES && remaining > 0,
-        (entry) => visit(entry, depth + 1)
-      );
-      result = `[${values.join(', ')}${
-        truncated ? (values.length > 0 ? ', …' : '…') : ''
-      }]`;
-    } else {
-      const record = candidate as Record<string, unknown>;
-      const entries: string[] = [];
-      let truncated = false;
-      for (const key in record) {
-        if (!Object.hasOwn(record, key)) continue;
-        if (entries.length >= MAX_CONSTRAINT_VALUES || remaining <= 0) {
-          truncated = true;
-          break;
-        }
-        entries.push(`${JSON.stringify(key)}: ${visit(record[key], depth + 1)}`);
-      }
-      result = `{${entries.join(', ')}${
-        truncated ? (entries.length > 0 ? ', …' : '…') : ''
-      }}`;
-    }
-    seen.delete(candidate);
-    return result.slice(0, MAX_CONSTRAINT_VALUE_CHARACTERS);
-  };
-  return visit(value, 0);
-}
-
-function isReadonlyArray<Value>(
-  value: Value | readonly Value[] | undefined
-): value is readonly Value[] {
-  return Array.isArray(value);
-}
-
-/** Structural maps and tuples are containers, while their children consume schema nodes.
- * Their depth follows schema nesting rather than counting the intervening map/array twice. */
-function schemaStructure(depth: number): SnapshotStructure {
-  return {
-    shape: 'record',
-    depth,
-    child: (key, value) => {
-      const structural =
-        RECORD_SCHEMA_BRANCH_KEYS.has(key) ||
-        ARRAY_SCHEMA_BRANCH_KEYS.has(key) ||
-        SINGLE_SCHEMA_BRANCH_KEYS.has(key);
-      if (structural && depth >= MAX_SCHEMA_DEPTH) return undefined;
-      if (RECORD_SCHEMA_BRANCH_KEYS.has(key)) return {
-        shape: 'record', depth: depth + 1, container: false,
-        child: () => schemaStructure(depth + 1),
-      };
-      let array = false;
-      try { array = Array.isArray(value); } catch { /* The walker rejects revoked proxies. */ }
-      if (ARRAY_SCHEMA_BRANCH_KEYS.has(key) || (key === 'items' && array)) return {
-        shape: 'array', depth: depth + 1, container: false,
-        child: (index) => isArrayIndex(index) ? schemaStructure(depth + 1) : { depth: depth + 1 },
-      };
-      if (SINGLE_SCHEMA_BRANCH_KEYS.has(key)) {
-        let isObj = false;
-        try { isObj = value !== null && typeof value === 'object' && !array; } catch { /* Reject revoked proxies. */ }
-        return isObj ? schemaStructure(depth + 1) : { depth: depth + 1 };
-      }
-      return { depth: depth + 1 };
-    },
-  };
-}
-
-function snapshotSchema(value: unknown): JsonSchemaNode | null {
-  const snapshot = snapshotStructuredData(value, {
-    profile: 'schema', structure: schemaStructure(0),
-  });
-  return (snapshot.value as JsonSchemaNode | undefined) ?? null;
-}
+/** Direct children named on a node at the depth ceiling. */
+const MAX_NAMED_HIDDEN_CHILDREN = 100;
+/** The resource-ceiling notices below the tree, in announcement order. */
+const NOTICE_PARTS = ['limit', 'issue-limit', 'incomplete'] as const;
 
 /**
  * `<lr-json-schema-viewer>` — a recursive, selectable JSON Schema inspector with required-state,
@@ -352,6 +83,10 @@ function snapshotSchema(value: unknown): JsonSchemaNode | null {
  * or unsafe branches are omitted while valid siblings remain. Create and reassign a new record or
  * array after changes; mutating the assigned value does not update the view.
  *
+ * Whatever part of a schema has no place in the tree is named instead of left out silently: see the
+ * `omitted-keywords`, `depth-limit`, `limit` and `incomplete` parts. The boolean sub-schemas `true`
+ * and `false` are nodes that accept any value or no value.
+ *
  * The tree is one tab stop; ArrowUp/ArrowDown and Home/End move between node triggers.
  *
  * @customElement lr-json-schema-viewer
@@ -362,14 +97,17 @@ function snapshotSchema(value: unknown): JsonSchemaNode | null {
  * @csspart node-selected - The selected schema node.
  * @csspart node-trigger - A schema-node activation button.
  * @csspart name - Property/branch name.
- * @csspart type - Schema type badge.
+ * @csspart type - Schema type badge, or what a `true` or `false` sub-schema accepts.
  * @csspart required - Required badge.
  * @csspart description - Caller-supplied schema description.
- * @csspart constraints - Recognized schema constraints.
+ * @csspart constraints - Recognized schema constraints, identity keywords (`title`, `$id`, `$schema`, `$comment`) and required names without a matching property.
  * @csspart omitted-keywords - Accessible notice listing keywords present on a node that are not rendered in the schema tree.
+ * @csspart depth-limit - Notice on a node at the depth ceiling that names its nested schemas, which are not rendered.
  * @csspart issue - One caller-supplied validation issue.
+ * @csspart issue-path - The path of an issue that belongs to no rendered node; these issues follow the tree.
  * @csspart limit - Resource-ceiling status shown when additional nodes are omitted.
  * @csspart issue-limit - Resource-ceiling status shown when additional validation issues are omitted.
+ * @csspart incomplete - Status shown when parts of the assigned schema were too large or unreadable and were left out.
  * @csspart empty - The empty state.
  * @cssprop [--lr-json-schema-viewer-selected-border-color=var(--lr-color-brand)] - Selected node branch.
  * @cssprop [--lr-json-schema-viewer-selected-bg=var(--lr-color-brand-quiet)] - Selected node trigger background and the base for its hover and press colors.
@@ -389,14 +127,18 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    schemaViewerAnyValue: LYRA_DEFAULT_schemaViewerAnyValue,
     schemaViewerCircular: LYRA_DEFAULT_schemaViewerCircular,
+    schemaViewerDepthLimit: LYRA_DEFAULT_schemaViewerDepthLimit,
     schemaViewerEmpty: LYRA_DEFAULT_schemaViewerEmpty,
+    schemaViewerIncomplete: LYRA_DEFAULT_schemaViewerIncomplete,
     schemaViewerIssueError: LYRA_DEFAULT_schemaViewerIssueError,
     schemaViewerIssueInfo: LYRA_DEFAULT_schemaViewerIssueInfo,
     schemaViewerIssueLimit: LYRA_DEFAULT_schemaViewerIssueLimit,
     schemaViewerIssueWarning: LYRA_DEFAULT_schemaViewerIssueWarning,
     schemaViewerLabel: LYRA_DEFAULT_schemaViewerLabel,
     schemaViewerLimit: LYRA_DEFAULT_schemaViewerLimit,
+    schemaViewerNoValue: LYRA_DEFAULT_schemaViewerNoValue,
     schemaViewerRequired: LYRA_DEFAULT_schemaViewerRequired,
     schemaViewerType: LYRA_DEFAULT_schemaViewerType,
     showMoreCollapsed: LYRA_DEFAULT_showMoreCollapsed,
@@ -417,23 +159,30 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     'lr-schema-select': Object.freeze(['schema']),
   });
   private schemaValue: JsonSchemaNode | null = null;
+  private schemaIncomplete = false;
   /** Last caller-assigned schema: a parent re-committing the same binding is not a change. */
   private lastSchemaInput: unknown = null;
   private focusStopPath: string | null = null;
 
   /** Clone-owned recursive schema snapshot. Reassign a new record after changing any branch.
-   *  Bounded and depth-clamped by {@link snapshotSchema}; a malformed branch is omitted
-   *  without discarding admitted siblings. A runtime non-array `required` keyword is absent. */
+   *  Bounded and depth-clamped; a malformed branch is omitted from the snapshot and named in the
+   *  view, without discarding admitted siblings. A non-array `required` lists no names. */
   @property({ attribute: false })
   get schema(): JsonSchemaNode | null {
     return this.schemaValue;
   }
   set schema(value: JsonSchemaNode | null) {
-    if (value === this.schemaValue || value === this.lastSchemaInput) return;
+    if (value === this.lastSchemaInput || (value !== null && value === this.schemaValue)) return;
     this.lastSchemaInput = value;
     const previous = this.schemaValue;
-    this.schemaValue = snapshotSchema(value);
+    const snapshot = snapshotSchema(value);
+    this.schemaValue = snapshot.schema;
     this.requestUpdate('schema', previous);
+    if (snapshot.incomplete !== this.schemaIncomplete) {
+      // An unusable schema can replace an empty one without changing the snapshot.
+      this.schemaIncomplete = snapshot.incomplete;
+      this.requestUpdate();
+    }
   }
   /** Validation issues rendered in an issues list; the rendered count is capped. */
   @property({ attribute: false }) issues: readonly SchemaValidationIssue[] = [];
@@ -447,8 +196,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
    *  unnamed; a host `aria-label` remains authoritative. */
   @property() label = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private previousNodeLimitText = '';
-  private previousIssueLimitText = '';
+  private previousNotices: readonly string[] = [];
   private suppressNextLimitAnnouncement = true;
   private focusWasInside = false;
 
@@ -488,21 +236,15 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
         this.renderRoot.querySelector<HTMLElement>('[part~="node-trigger"][tabindex="0"]')
       );
     }
-    const nodeText =
-      this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ??
-      '';
-    const issueText =
-      this.renderRoot
-        .querySelector('[part="issue-limit"]')
-        ?.textContent?.trim() ?? '';
+    const notices = NOTICE_PARTS.map(
+      (part) => this.renderRoot.querySelector(`[part="${part}"]`)?.textContent?.trim() ?? ''
+    );
     if (!this.suppressNextLimitAnnouncement) {
-      if (nodeText && nodeText !== this.previousNodeLimitText)
-        this.announcements.announcePolite(nodeText);
-      if (issueText && issueText !== this.previousIssueLimitText)
-        this.announcements.announcePolite(issueText);
+      notices.forEach((text, index) => {
+        if (text && text !== this.previousNotices[index]) this.announcements.announcePolite(text);
+      });
     }
-    this.previousNodeLimitText = nodeText;
-    this.previousIssueLimitText = issueText;
+    this.previousNotices = notices;
     this.suppressNextLimitAnnouncement = false;
   }
 
@@ -541,178 +283,6 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     target.focus();
   };
 
-  private pointerSegment(value: string): string {
-    return value.replace(/~/g, '~0').replace(/\//g, '~1');
-  }
-
-  private decodePointerSegment(segment: string): string {
-    return segment.replace(/~1/g, '/').replace(/~0/g, '~');
-  }
-
-  /**
-   * Walks `this.selectedPath`'s JSON Pointer segments through `this.schema`, following the same
-   * `properties`/`allOf`/`anyOf`/`oneOf`/`items` traversal `renderNode()`'s child collection uses
-   * and the same `maxDepth` bound, to resolve the full ancestor chain from the schema root down to
-   * the selected node. Returns every path along that chain (root first) when the selection
-   * resolves to a real, in-bounds node; an empty set when there is no selection, it doesn't
-   * resolve, or it lies past `maxDepth`.
-   */
-  private resolvedSelectionPathChain(): ReadonlySet<string> {
-    const selectedPath = this.selectedPath;
-    const root = this.schema;
-    if (selectedPath == null || !root || typeof root !== 'object') return new Set();
-    if (selectedPath === '') return new Set(['']);
-    if (!selectedPath.startsWith('/')) return new Set();
-
-    const segments = selectedPath.split('/').slice(1);
-    const maxDepth = finiteCount(this.maxDepth, 20, MAX_SCHEMA_DEPTH);
-    const chain = new Set<string>(['']);
-    const visited = new Set<object>([root]);
-    let node: JsonSchemaNode = root;
-    let path = '';
-    let depth = 0;
-    let index = 0;
-
-    while (index < segments.length) {
-      if (depth >= maxDepth) return new Set();
-      const { target: refTarget, circular: refCircular } = resolveSchemaReference(root, node, visited);
-      if (refCircular) return new Set();
-      const effective = refTarget ?? node;
-      const kind = segments[index];
-      let next: JsonSchemaNode | undefined;
-      let nextPath: string | undefined;
-      let consumed = 0;
-      if (kind === 'properties' || kind === 'patternProperties' || kind === '$defs' || kind === 'definitions') {
-        const keySegment = segments[index + 1];
-        if (keySegment !== undefined) {
-          const key = this.decodePointerSegment(keySegment);
-          const ownMap = node[kind];
-          const map = isPlainSchemaRecord(ownMap)
-            ? ownMap
-            : (kind !== '$defs' && kind !== 'definitions' && isPlainSchemaRecord(effective[kind]) ? effective[kind] : undefined);
-          const candidate = map && Object.hasOwn(map, key) ? map[key] : undefined;
-          if (isPlainSchemaRecord(candidate)) {
-            next = candidate;
-            nextPath = `${path}/${kind}/${keySegment}`;
-            consumed = 2;
-          }
-        }
-      } else if (kind === 'allOf' || kind === 'anyOf' || kind === 'oneOf') {
-        const idxSegment = segments[index + 1];
-        if (idxSegment !== undefined && isArrayIndex(idxSegment)) {
-          const list = Array.isArray(node[kind]) ? node[kind] : effective[kind];
-          const candidate = Array.isArray(list) ? list[Number(idxSegment)] : undefined;
-          if (isPlainSchemaRecord(candidate)) {
-            next = candidate;
-            nextPath = `${path}/${kind}/${idxSegment}`;
-            consumed = 2;
-          }
-        }
-      } else if (kind === 'items') {
-        const items = node.items !== undefined ? node.items : effective.items;
-        if (isReadonlyArray(items)) {
-          const idxSegment = segments[index + 1];
-          if (idxSegment !== undefined && isArrayIndex(idxSegment)) {
-            const candidate = items[Number(idxSegment)];
-            if (isPlainSchemaRecord(candidate)) {
-              next = candidate;
-              nextPath = `${path}/items/${idxSegment}`;
-              consumed = 2;
-            }
-          }
-        } else if (isPlainSchemaRecord(items)) {
-          next = items;
-          nextPath = `${path}/items`;
-          consumed = 1;
-        }
-      } else if (kind === 'additionalProperties' || kind === 'not' || kind === 'if' || kind === 'then' || kind === 'else') {
-        const branch = node[kind] !== undefined ? node[kind] : effective[kind];
-        if (isPlainSchemaRecord(branch)) {
-          next = branch;
-          nextPath = `${path}/${kind}`;
-          consumed = 1;
-        }
-      }
-      if (!next || nextPath === undefined || visited.has(next)) return new Set();
-      visited.add(next);
-      if (refTarget) visited.add(refTarget);
-      node = next;
-      path = nextPath;
-      chain.add(path);
-      depth += 1;
-      index += consumed;
-    }
-    // Every step appended exactly the segments it consumed, so `path` now spells the selection.
-    return chain;
-  }
-
-  private constraints(schema: JsonSchemaNode, resolved?: JsonSchemaNode): string[] {
-    const keys = [
-      'format',
-      'pattern',
-      'minimum',
-      'maximum',
-      'exclusiveMinimum',
-      'exclusiveMaximum',
-      'multipleOf',
-      'minLength',
-      'maxLength',
-      'minItems',
-      'maxItems',
-      'minProperties',
-      'maxProperties',
-    ];
-    const readKey = (key: string): unknown =>
-      Object.prototype.hasOwnProperty.call(schema, key) && schema[key] != null
-        ? schema[key]
-        : resolved && Object.prototype.hasOwnProperty.call(resolved, key)
-          ? resolved[key]
-          : undefined;
-    const rows = keys.flatMap((key) => {
-      const value = readKey(key);
-      return value == null ? [] : [`${key}: ${constraintValue(value)}`];
-    });
-    const uniqueItems = readKey('uniqueItems');
-    if (typeof uniqueItems === 'boolean') {
-      rows.push(`uniqueItems: ${String(uniqueItems)}`);
-    }
-    const deprecated = readKey('deprecated');
-    if (typeof deprecated === 'boolean') {
-      rows.push(`deprecated: ${String(deprecated)}`);
-    }
-    const additionalProperties = readKey('additionalProperties');
-    if (typeof additionalProperties === 'boolean') {
-      rows.push(`additionalProperties: ${String(additionalProperties)}`);
-    }
-    const enumValues = Array.isArray(schema.enum) ? schema.enum : resolved && Array.isArray(resolved.enum) ? resolved.enum : undefined;
-    if (enumValues) {
-      rows.push(`enum: ${formatConstraintList(enumValues)}`);
-    }
-    if (Object.prototype.hasOwnProperty.call(schema, 'const')) {
-      rows.push(`const: ${constraintValue(schema.const)}`);
-    } else if (resolved && Object.prototype.hasOwnProperty.call(resolved, 'const')) {
-      rows.push(`const: ${constraintValue(resolved.const)}`);
-    }
-    if (Object.prototype.hasOwnProperty.call(schema, 'default')) {
-      rows.push(`default: ${constraintValue(schema.default)}`);
-    } else if (resolved && Object.prototype.hasOwnProperty.call(resolved, 'default')) {
-      rows.push(`default: ${constraintValue(resolved.default)}`);
-    }
-    const examples = Array.isArray(schema.examples)
-      ? schema.examples
-      : resolved && Array.isArray(resolved.examples)
-        ? resolved.examples
-        : undefined;
-    if (examples) {
-      rows.push(`examples: ${formatConstraintList(examples)}`);
-    }
-    if (typeof schema.$ref === 'string' && schema.$ref)
-      rows.push(
-        `$ref: ${schema.$ref.slice(0, MAX_CONSTRAINT_VALUE_CHARACTERS)}`
-      );
-    return rows;
-  }
-
   private renderNode(
     name: string,
     schema: JsonSchemaNode,
@@ -721,7 +291,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     depth: number,
     ancestors: Set<object>,
     budget: SchemaRenderBudget,
-    issuesByPath: ReadonlyMap<string, readonly SchemaValidationIssue[]>
+    issuesByPath: Map<string, readonly SchemaValidationIssue[]>
   ): TemplateResult | typeof nothing {
     // Selected ancestors were already debited from the shared budget.
     const reserved = budget.reservedPaths.has(path);
@@ -733,190 +303,76 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       budget.remaining--;
     }
     const selected = path === this.selectedPath;
+    const issues = issuesByPath.get(path) ?? [];
+    // Issues still in the map after the walk belong to no rendered node.
+    issuesByPath.delete(path);
+    const requiredBadge = required
+      ? html`<lr-badge part="required" variant="danger"
+          >${this.localize('schemaViewerRequired')}</lr-badge
+        >`
+      : nothing;
     if (ancestors.has(schema)) {
       return html`<li part="node" style=${styleMap({ '--_lr-schema-depth': `${depth}` })}>
-        <p part="description">${this.localize('schemaViewerCircular')}</p>
+        <p part="description"><strong part="name">${isolateText(name, 'ltr')}</strong> ${requiredBadge} ${this.localize('schemaViewerCircular')}</p>
+        ${issues.map((issue) => this.renderIssue(issue))}
       </li>`;
     }
-    const nextAncestors = new Set(ancestors).add(schema);
-    const { target: refTarget, circular: refCircular, visited: refVisited } = resolveSchemaReference(
+    const own = isBooleanSchema(schema) ? ANY_SCHEMA : schema;
+    const nextAncestors = new Set(ancestors);
+    if (!isBooleanSchema(schema)) nextAncestors.add(schema);
+    const { target: refTarget, circular: refCircular, hops } = resolveSchemaReference(
       this.schema,
-      schema,
+      own,
       nextAncestors,
     );
-    for (const refNode of refVisited) nextAncestors.add(refNode);
-    const effective = refTarget ?? schema;
-    const rawType = schema.type ?? effective.type;
-    const type = isReadonlyArray(rawType)
-      ? rawType.filter((entry) => typeof entry === 'string').join(' | ')
-      : typeof rawType === 'string'
-        ? rawType
-        : schema.properties || effective.properties
-          ? 'object'
-          : '';
-    const constraints = this.constraints(schema, refTarget);
-    const description =
-      (typeof schema.description === 'string' && schema.description) ||
-      (refTarget && typeof refTarget.description === 'string' && refTarget.description) ||
-      '';
-    const omitted = collectOmittedKeywords(schema);
-    const issues = issuesByPath.get(path) ?? [];
-    const children: Array<{
-      name: string;
-      node: JsonSchemaNode;
-      path: string;
-      required: boolean;
-    }> = [];
+    for (const hop of hops) {
+      if (!isBooleanSchema(hop.schema)) nextAncestors.add(hop.schema);
+    }
+    const target = isBooleanSchema(refTarget) ? undefined : refTarget;
+    const typeText = schemaTypeText(own, target);
+    const booleanSchema = isBooleanSchema(schema) ? schema : typeText ? undefined : isBooleanSchema(refTarget) ? refTarget : undefined;
+    const type = booleanSchema
+      ? this.localize(booleanSchema === ANY_SCHEMA ? 'schemaViewerAnyValue' : 'schemaViewerNoValue')
+      : typeText
+        ? this.localize('schemaViewerType', undefined, { type: ltrIsolate(typeText) })
+        : '';
+    const maxDepth = this.effectiveMaxDepth;
+    const childrenShown = depth < maxDepth;
+    const constraints = constraintRows(own, target, {
+      titleIsName: depth === 0 && Boolean(own.title),
+      childrenShown,
+    });
+    const description = (readKeyword('description', own, target) as string | undefined) ?? '';
+    const omitted = collectOmittedKeywords(own, target, hops);
+    const requiredKeys = readKeyword('required', own, target) as readonly unknown[] | undefined;
+    const children: Array<SchemaChild & { readonly required: boolean }> = [];
+    const hiddenNames: string[] = [];
     // Keep scanning for the reserved child after the shared budget runs out.
     let pendingReservedChild = budget.reservedPaths.has(path) && path !== this.selectedPath;
     let unreservedChildren = 0;
-    const requiredKeys = Array.isArray(schema.required)
-      ? schema.required
-      : refTarget && Array.isArray(refTarget.required)
-        ? refTarget.required
-        : undefined;
-    let requiredMembership: ReadonlySet<string> | undefined;
-    const addChild = (child: {
-      name: string;
-      node: JsonSchemaNode;
-      path: string;
-      required: boolean;
-    }, requiredKey?: string): boolean => {
+    for (const child of schemaChildren(own, target, path)) {
+      if (!childrenShown) {
+        if (hiddenNames.length >= MAX_NAMED_HIDDEN_CHILDREN) {
+          hiddenNames.push('…');
+          break;
+        }
+        hiddenNames.push(child.name);
+        continue;
+      }
       if (pendingReservedChild && budget.reservedPaths.has(child.path)) {
         pendingReservedChild = false;
       } else if (unreservedChildren >= budget.remaining) {
         budget.truncated = true;
-        return pendingReservedChild;
+        if (pendingReservedChild) continue;
+        break;
       } else {
         unreservedChildren += 1;
       }
-      // Resolve membership only for admitted properties; index each frozen required array lazily once.
-      if (requiredKey !== undefined && requiredKeys) {
-        child.required = (requiredMembership ??= requiredSetFor(requiredKeys)).has(requiredKey);
-      }
-      children.push(child);
-      return true;
-    };
-    if (!refCircular && depth < finiteCount(this.maxDepth, 20, MAX_SCHEMA_DEPTH)) {
-      const properties = (isPlainSchemaRecord(schema.properties) ? schema.properties : isPlainSchemaRecord(effective.properties) ? effective.properties : {}) as Record<string, JsonSchemaNode>;
-      for (const key in properties) {
-        if (!Object.prototype.hasOwnProperty.call(properties, key)) continue;
-        const node = properties[key];
-        if (!isPlainSchemaRecord(node)) continue;
-        if (
-          !addChild({
-            name: key,
-            node,
-            path: `${path}/properties/${this.pointerSegment(key)}`,
-            required: false,
-          }, key)
-        )
-          break;
-      }
-      const patternProperties = (isPlainSchemaRecord(schema.patternProperties)
-        ? schema.patternProperties
-        : isPlainSchemaRecord(effective.patternProperties)
-          ? effective.patternProperties
-          : undefined) as Record<string, JsonSchemaNode> | undefined;
-      if (patternProperties) {
-        for (const key in patternProperties) {
-          if (!Object.prototype.hasOwnProperty.call(patternProperties, key)) continue;
-          const node = patternProperties[key];
-          if (!isPlainSchemaRecord(node)) continue;
-          if (
-            !addChild({
-              name: `patternProperties[${key}]`,
-              node,
-              path: `${path}/patternProperties/${this.pointerSegment(key)}`,
-              required: false,
-            })
-          )
-            break;
-        }
-      }
-      const additionalProperties = schema.additionalProperties !== undefined
-        ? schema.additionalProperties
-        : effective.additionalProperties;
-      if (isPlainSchemaRecord(additionalProperties)) {
-        addChild({
-          name: 'additionalProperties',
-          node: additionalProperties,
-          path: `${path}/additionalProperties`,
-          required: false,
-        });
-      }
-      for (const keyword of ['allOf', 'anyOf', 'oneOf'] as const) {
-        const nodes = (Array.isArray(schema[keyword]) ? schema[keyword] : Array.isArray(effective[keyword]) ? effective[keyword] : []) as readonly JsonSchemaNode[];
-        for (const key of Object.keys(nodes)) {
-          if (!isArrayIndex(key)) continue;
-          const index = Number(key);
-          const node = nodes[index];
-          if (!isPlainSchemaRecord(node)) continue;
-          if (
-            !addChild({
-              name: `${keyword}[${index}]`,
-              node,
-              path: `${path}/${keyword}/${index}`,
-              required: false,
-            })
-          )
-            break;
-        }
-      }
-      for (const keyword of ['not', 'if', 'then', 'else'] as const) {
-        const branch = schema[keyword] !== undefined ? schema[keyword] : effective[keyword];
-        if (isPlainSchemaRecord(branch)) {
-          addChild({
-            name: keyword,
-            node: branch,
-            path: `${path}/${keyword}`,
-            required: false,
-          });
-        }
-      }
-      const items = schema.items !== undefined ? schema.items : effective.items;
-      if (isReadonlyArray(items)) {
-        for (const key of Object.keys(items)) {
-          if (!isArrayIndex(key)) continue;
-          const index = Number(key);
-          const node = items[index];
-          if (!isPlainSchemaRecord(node)) continue;
-          if (
-            !addChild({
-              name: `items[${index}]`,
-              node,
-              path: `${path}/items/${index}`,
-              required: false,
-            })
-          )
-            break;
-        }
-      } else if (isPlainSchemaRecord(items)) {
-        addChild({
-          name: 'items',
-          node: items,
-          path: `${path}/items`,
-          required: false,
-        });
-      }
-      for (const defsKey of ['$defs', 'definitions'] as const) {
-        const defs = schema[defsKey];
-        if (!isPlainSchemaRecord(defs)) continue;
-        for (const key in defs) {
-          if (!Object.prototype.hasOwnProperty.call(defs, key)) continue;
-          const node = defs[key];
-          if (!isPlainSchemaRecord(node)) continue;
-          if (
-            !addChild({
-              name: `${defsKey}/${key}`,
-              node,
-              path: `${path}/${defsKey}/${this.pointerSegment(key)}`,
-              required: false,
-            })
-          )
-            break;
-        }
-      }
+      children.push({
+        ...child,
+        // Membership is only resolved for admitted properties, from one shared index.
+        required: child.property !== undefined && requiredKeys !== undefined && requiredList(requiredKeys).names.has(child.property),
+      });
     }
     // Rendered eagerly, before this node's template, so the shared budget is debited in document
     // order; `repeat()` would defer the child renders until commit.
@@ -938,16 +394,10 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
           <strong part="name">${isolateText(name, 'ltr')}</strong>
           ${type
             ? html`<lr-badge part="type" variant="neutral"
-                >${this.localize('schemaViewerType', undefined, {
-                  type: ltrIsolate(type),
-                })}</lr-badge
+                >${type}</lr-badge
               >`
             : nothing}
-          ${required
-            ? html`<lr-badge part="required" variant="danger"
-                >${this.localize('schemaViewerRequired')}</lr-badge
-              >`
-            : nothing}
+          ${requiredBadge}
         </button>
         ${description
           ? html`<p part="description">${description}</p>`
@@ -967,13 +417,13 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
                 })}`
               : nothing}</p>`
           : nothing}
-        ${issues.map(
-          (issue) =>
-            html`<p part="issue" data-severity=${issue.severity ?? 'error'}>
-              <span class="sr-only">${this.issueSeverityLabel(issue.severity)}</span>
-              ${issue.message}
-            </p>`
-        )}
+        ${hiddenNames.length > 0
+          ? html`<p part="depth-limit" role="note">${this.localize('schemaViewerDepthLimit', undefined, {
+              depth: getNumberFormat(this.effectiveLocale).format(maxDepth),
+              names: ltrIsolate(hiddenNames.join(', ')),
+            })}</p>`
+          : nothing}
+        ${issues.map((issue) => this.renderIssue(issue))}
         ${children.length
           ? html`<ul>
               ${repeat(renderedChildren, ([childPath]) => childPath, ([, template]) => template)}
@@ -981,6 +431,18 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
           : nothing}
       </li>
     `;
+  }
+
+  private get effectiveMaxDepth(): number {
+    return finiteCount(this.maxDepth, 20, MAX_SCHEMA_DEPTH);
+  }
+
+  private renderIssue(issue: SchemaValidationIssue, path?: string): TemplateResult {
+    return html`<p part="issue" data-severity=${issue.severity ?? 'error'}>
+      <span class="sr-only">${this.issueSeverityLabel(issue.severity)}</span>
+      ${path === undefined ? nothing : html`<code part="issue-path">${isolateText(path, 'ltr')}</code>`}
+      ${issue.message}
+    </p>`;
   }
 
   private issueSeverityLabel(severity: SchemaValidationIssue['severity']): string {
@@ -994,15 +456,19 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       this,
       normalizeLabel(this.label) ?? this.localize('schemaViewerLabel')
     );
+    const incomplete = this.schemaIncomplete
+      ? html`<p part="incomplete" role="note">${this.localize('schemaViewerIncomplete')}</p>`
+      : nothing;
     if (!this.schema || typeof this.schema !== 'object') {
       return html`<section part="base" aria-label=${label ?? nothing}>
         <lr-empty
           part="empty"
           heading=${this.localize('schemaViewerEmpty')}
         ></lr-empty>
+        ${incomplete}
       </section>`;
     }
-    const reservedPaths = this.resolvedSelectionPathChain();
+    const reservedPaths = selectionPathChain(this.schema, this.selectedPath, this.effectiveMaxDepth);
     const budget: SchemaRenderBudget = {
       remaining: Math.max(0, MAX_RENDERED_SCHEMA_NODES - reservedPaths.size),
       truncated: false,
@@ -1034,6 +500,8 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     return html`
       <section part="base" aria-label=${label ?? nothing}>
         <ul part="tree" @focusin=${this.onTreeFocusIn} @keydown=${this.onTreeKeyDown}>${tree}</ul>
+        ${Array.from(issuesByPath, ([path, pathIssues]) =>
+          pathIssues.map((issue) => this.renderIssue(issue, typeof path === 'string' ? path : undefined)))}
         ${budget.truncated
           ? html`<p part="limit" role="note">${this.localize('schemaViewerLimit', undefined, {
                 count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_NODES),
@@ -1044,6 +512,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
                 count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_ISSUES),
               })}</p>`
           : nothing}
+        ${incomplete}
       </section>
     `;
   }

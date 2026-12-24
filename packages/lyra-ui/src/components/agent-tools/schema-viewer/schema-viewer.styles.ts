@@ -46,6 +46,8 @@ export const styles = css`
   [part='name'] { min-inline-size: 0; overflow-wrap: break-word; }
   [part='description'], [part='issue'] { margin: var(--lr-space-2xs) var(--lr-space-xs); font-size: var(--lr-font-size-sm); overflow-wrap: break-word; }
   [part='description'] { color: var(--lr-color-text-quiet); }
+  [part='description'] > [part='name'] { color: var(--lr-color-text); }
+  [part='issue-path'] { font-family: var(--lr-font-mono); overflow-wrap: anywhere; }
   [part='issue'] {
     padding: var(--lr-space-xs);
     border-inline-start: var(--lr-border-width-thick) solid
@@ -64,7 +66,8 @@ export const styles = css`
   }
   [part='constraints'] { display: flex; flex-flow: row wrap; gap: var(--lr-space-xs); padding: var(--lr-space-xs); color: var(--lr-color-text-quiet); font-family: var(--lr-font-mono); font-size: var(--lr-font-size-xs); }
   [part='constraints'] > li { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
-  [part='omitted-keywords'] {
+  [part='omitted-keywords'],
+  [part='depth-limit'] {
     margin: var(--lr-space-2xs) var(--lr-space-xs);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
@@ -79,7 +82,8 @@ export const styles = css`
     }
   }
   [part='limit'],
-  [part='issue-limit'] {
+  [part='issue-limit'],
+  [part='incomplete'] {
     ${noticeText}
   }
 `;

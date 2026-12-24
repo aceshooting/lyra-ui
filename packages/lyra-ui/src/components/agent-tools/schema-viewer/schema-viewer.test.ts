@@ -1711,7 +1711,7 @@ describe('extended schema keywords, local $ref resolution, and omitted-keywords 
       },
       unevaluatedProperties: false,
     };
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 102; i += 1) {
       extraKeywords[`x-extra-${i}`] = i;
     }
     const el = await fixture<LyraJsonSchemaViewer>(html`

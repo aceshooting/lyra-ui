@@ -51,3 +51,15 @@ export const ByteQuantities: Story = {
 export const CompactFrame: Story = {
   render: () => html`<lr-budget-meter frame="plain" size="s" used="110" limit="100" unit="tokens"></lr-budget-meter>`,
 };
+
+/** At exactly the limit, `reached-at-limit` replaces the warning with its own state. */
+export const LimitReached: Story = {
+  render: () => html`<lr-budget-meter style="max-inline-size: 36rem" used="100000" limit="100000" unit="tokens"
+    warning-at="0.8" reached-at-limit></lr-budget-meter>`,
+};
+
+/** Only the heading and the bar are visible; assistive technology still gets both readings. */
+export const BarOnly: Story = {
+  render: () => html`<lr-budget-meter style="max-inline-size: 36rem" used="72000" limit="100000" unit="tokens"
+    without-percent without-value></lr-budget-meter>`,
+};
