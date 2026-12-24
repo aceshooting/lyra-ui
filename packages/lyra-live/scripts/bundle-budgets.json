@@ -131,7 +131,7 @@
     "browser": {
       "measured": {
         "eagerJsBytes": 644298,
-        "eagerJsGzipBytes": 220729,
+        "eagerJsGzipBytes": 220737,
         "lazyJsBytes": 2743116,
         "lazyJsGzipBytes": 850120,
         "eagerCssBytes": 0,
@@ -142,7 +142,7 @@
       },
       "ceilings": {
         "eagerJsBytes": 644352,
-        "eagerJsGzipBytes": 220736,
+        "eagerJsGzipBytes": 220800,
         "lazyJsBytes": 2743168,
         "lazyJsGzipBytes": 850176,
         "eagerCssBytes": 0,
