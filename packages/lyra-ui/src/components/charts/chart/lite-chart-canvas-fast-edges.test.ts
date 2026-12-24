@@ -485,6 +485,17 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     expect(activated).to.deep.equal([1]);
+
+    // A reversed axis mirrors the same coordinate around the plot.
+    el.dir = 'ltr';
+    el.reverseCategories = true;
+    await el.updateComplete;
+    const at = (key: string) => {
+      svg.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      return Number.parseFloat(crosshair.style.transform.slice('translate3d('.length));
+    };
+    expect(at('Home')).to.be.closeTo(xAt3, 1);
+    expect(at('End')).to.be.closeTo(xAt0, 1);
   });
 
   it('guards positionCrosshair, hoverAt, and handleKeyDown on empty ranges, hidden series, and composed/prevented events', async () => {

@@ -376,4 +376,31 @@ describe('lr-chart coalesced ring-buffer streaming', () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="center"]')).to.not.equal(null);
   });
+
+  it('streams unsampled rows into the live chart for every category axis and legend formatter', async () => {
+    const format = (value: unknown) => `${String(value)}u`;
+    const cases: [string, Partial<LyraChart>][] = [
+      ['line', {}],
+      ['line', { config: { options: { scales: { x: { type: 'category' } } } } as LyraChart['config'] }],
+      ['bar', { config: { options: { indexAxis: 'y' } } as LyraChart['config'] }],
+      ['radar', {}],
+      ['line', { formatter: () => 'formatted' }],
+      ['line', { valueFormatter: format }],
+      ['line', { y2ValueFormatter: format }],
+    ];
+    for (const [type, properties] of cases) {
+      const el = document.createElement('lr-chart') as LyraChart;
+      Object.assign(el, { type, withoutAnimation: true, sampling: 'none', labels: ['a', 'b', 'c'], datasets: [{ label: 'CPU', data: [1, 2, 3] }] }, properties);
+      const holder = await fixture<HTMLElement>(html`<div>${el}</div>`);
+      await waitUntil(() => el.chart !== undefined, `${type} did not initialize`, { timeout: 5000 });
+      await el.updateComplete;
+      el.appendData('d', [4], 3);
+      el.appendData('e', [5], 3);
+      await nextFrame();
+      await el.updateComplete;
+      expect(Array.from(el.chart!.data.datasets[0]!.data as number[]), type).to.deep.equal([3, 4, 5]);
+      expect(el.labels).to.deep.equal(['c', 'd', 'e']);
+      holder.remove();
+    }
+  });
 });

@@ -91,6 +91,10 @@ describe('graph viewport bitmap cache', () => {
     ctx.clearRect(0, 0, viewport.width, viewport.height);
     expect(cache.draw(ctx, camera, scene(500), viewport, { ...options, createSurface })).to.equal('direct');
     expect(red(ctx, 80, 80)).to.equal(true);
+    const offscreen = window.OffscreenCanvas;
+    Object.defineProperty(window, 'OffscreenCanvas', { configurable: true, writable: true, value: undefined });
+    try { expect(new ViewportBitmapCache().draw(ctx, camera, scene(500), viewport, options)).to.equal('direct'); }
+    finally { Object.defineProperty(window, 'OffscreenCanvas', { configurable: true, writable: true, value: offscreen }); }
   });
 });
 
@@ -122,5 +126,13 @@ describe('graph label grid', () => {
     const crowded = new LabelGrid([...labels, ...Array.from({ length: 500 }, (_, i) => ({ x: 1, y: 1, text: `c${i}` }))]);
     expect(visible(crowded, [0, 0, 130_000, 130_000], 2, 500).length).to.equal(400);
     expect(visible(grid, [-900, -900, -800, -800], 1)).to.deep.equal([]);
+  });
+
+  it('caps selected labels, tolerates an unusable zoom, and has nothing to show without labels', () => {
+    expect(visible(new LabelGrid([]), [0, 0, 100, 100], 1)).to.deep.equal([]);
+    const selected = new LabelGrid(spread(1_600, () => 1_000_000));
+    expect(visible(selected, [0, 0, 5_200, 5_200], 0.1).length).to.equal(256);
+    const few = new LabelGrid([{ x: 10, y: 10, text: 'only' }]);
+    expect(visible(few, [0, 0, 100, 100], Number.NaN)).to.deep.equal(['only']);
   });
 });

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { drawGraphScene, drawPickingScene, type CanvasScene } from './graph-canvas.js';
+import { drawGraphScene, drawPickingScene, SpatialPickGrid, type CanvasScene } from './graph-canvas.js';
 
 type Op = { name: string; args: unknown[]; state: { globalAlpha: number; lineWidth: number; fillStyle: string; strokeStyle: string } };
 
@@ -143,4 +143,28 @@ describe('drawPickingScene() camera scale fallback', () => {
     });
     expect(ops.find((op) => op.name === 'stroke')!.state.lineWidth).to.equal(13);
   });
+});
+
+it('paints a selected link in the selected color and culls links outside the viewport in either direction', () => {
+  const { ctx, ops } = recordingContext();
+  const link = { color: 'rgb(0, 128, 0)', width: 2 };
+  drawGraphScene(ctx, { x: 0, y: 0, k: 0 }, baseScene({
+    borderWidths: [1, 2, 5],
+    links: [
+      { ...link, x1: 90, y1: 90, x2: 10, y2: 10, selected: true },
+      { ...link, x1: 900, y1: 900, x2: 700, y2: 700 },
+    ],
+  }), { width: 200, height: 200 });
+  const strokes = ops.filter((op) => op.name === 'stroke');
+  expect(strokes.map((op) => [op.state.strokeStyle, op.state.lineWidth])).to.deep.equal([['#ff0000', 5]]);
+});
+
+it('picks from a grid without nodes, for links drawn in either direction, and across empty cells', () => {
+  const reversed = new SpatialPickGrid([], [{ x1: 90, y1: 80, x2: 10, y2: 20, halfW: 4 }, { x1: 10, y1: 20, x2: 90, y2: 80, halfW: 4 }], 1);
+  expect(reversed.queryNodes(50, 50, 10)).to.deep.equal([]);
+  expect(reversed.queryLinks(50, 50, 0)).to.deep.equal([1, 0]);
+  expect(reversed.queryLinks(5_000, 5_000, 600)).to.deep.equal([]);
+  const nodes = new SpatialPickGrid([{ x: 0, y: 0, r: 5 }, { x: 5_000, y: 5_000, r: 5 }], [], 2);
+  expect(nodes.queryNodes(0, 0, 800)).to.deep.equal([0]);
+  expect(nodes.queryNodes(2_500, 2_500, 800)).to.deep.equal([]);
 });

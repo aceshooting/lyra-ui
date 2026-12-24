@@ -34,4 +34,17 @@ describe('lr-path-strip hardening', () => {
     const scroller = el.shadowRoot!.querySelector('lr-scroller') as HTMLElement & { strings: Record<string, unknown> };
     expect(scroller.strings['noData']).to.equal('Keine Daten');
   });
+
+  it('moves focus once when arrow keys arrive faster than updates', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${[node('a'), node('b'), node('c')]}></lr-path-strip>`);
+    const nodes = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"]')];
+    await focusByKeyboard(nodes[0]!);
+    const press = () => nodes[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    const focused: (string | null)[] = [];
+    el.shadowRoot!.addEventListener('focusin', event => focused.push((event.target as Element).textContent!.trim()));
+    press();
+    press();
+    await waitUntil(() => el.shadowRoot!.activeElement === nodes[2], 'the last target takes focus');
+    expect(focused).to.deep.equal(['C']);
+  });
 });

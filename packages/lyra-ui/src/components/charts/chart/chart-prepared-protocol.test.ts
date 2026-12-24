@@ -137,3 +137,84 @@ describe('lr-lite-chart prepared table budget', () => {
     expect(element.shadowRoot!.textContent).to.include('601 displayed');
   });
 });
+
+describe('lr-chart prepared updates', () => {
+  type Points = { x: number; y: number | null; label?: string }[];
+  const stream = (shift: number, count = 1): LyraPreparedSeriesData => ({
+    ...series(), revision: `r${shift}`, series: Array.from({ length: count }, (_, index) => ({
+      id: `s${index}`, label: `Signal ${index}`, counts: { sourceCount: 4 + shift, validCount: 4 + shift, invalidCount: 0 },
+      xDomain: { min: 0, max: 3 + shift }, yDomain: { min: 0, max: 6 + shift },
+      samples: [0, 1, 3 + shift].map((x, at) => ({ x, y: x, sourceIndex: x, breakBefore: at !== 1 })),
+    })),
+  });
+  const mounted = async (syncGroup = ''): Promise<LyraChart> => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="line" without-animation sync-group=${syncGroup} .preparedData=${stream(0)}></lr-chart>`);
+    await waitUntil(() => el.chart !== undefined, 'chart did not initialize', { timeout: 5000 });
+    await el.updateComplete;
+    return el;
+  };
+  const points = (el: LyraChart, index = 0) => el.chart!.data.datasets[index]!.data as Points;
+  const text = (el: LyraChart) => el.shadowRoot!.querySelector('[part="description"]')!.textContent!;
+
+  it('updates compatible data in place, ignores a click callback of the replaced data and refreshes the text once settled', async () => {
+    const el = await mounted();
+    const peer = el.chart!;
+    const before = text(el);
+    const retired = peer.options['onClick'] as (event: unknown, elements: unknown, chart: unknown) => void;
+    const selected: unknown[] = [];
+    el.addEventListener('lr-source-point-select', event => selected.push((event as CustomEvent).detail));
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    expect(el.chart === peer).to.equal(true);
+    expect(points(el).map(({ x, y }) => [x, y])).to.deep.equal([[0, 0], [1, 1], [5, null], [5, 5]]);
+    expect(text(el)).to.equal(before);
+    const first = peer.options['onClick'] as typeof retired;
+    el.preparedData = stream(3);
+    await el.updateComplete;
+    first({ type: 'click', x: 0, y: 0 }, [], peer);
+    expect(selected).to.deep.equal([]);
+    await waitUntil(() => text(el) !== before, 'the description follows the settled data');
+    const table = el.shadowRoot!.querySelector('table')!.textContent!;
+    expect(table.includes('6')).to.equal(true);
+  });
+
+  it('keeps synchronized charts current when prepared data is replaced', async () => {
+    const el = await mounted('prepared-protocol-sync');
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    expect(points(el).at(-1)!.x).to.equal(5);
+  });
+
+  it('rebuilds for another series count or kind and reports data that stops being readable', async () => {
+    const el = await mounted();
+    el.preparedData = stream(1, 2);
+    await el.updateComplete;
+    expect(el.chart!.data.datasets.length).to.equal(2);
+    const unavailable = () => el.shadowRoot!.querySelector('[part="error"]') !== null;
+    const unreadable = new Proxy(stream(0), { getOwnPropertyDescriptor() { throw new TypeError('Unreadable'); } });
+    for (const rejected of [unreadable, { ...stream(0), series: [] }]) {
+      el.preparedData = rejected;
+      await el.updateComplete;
+      expect(unavailable()).to.equal(true);
+      el.preparedData = stream(0);
+      await waitUntil(() => !unavailable() && el.chart?.data.datasets.length === 1);
+      await el.updateComplete;
+    }
+    el.type = 'bar';
+    await el.updateComplete;
+    el.preparedData = categories();
+    await el.updateComplete;
+    expect(el.chart!.data.datasets[0]!.label).to.equal('Prepared values');
+    el.preparedData = null;
+    el.labels = ['A'];
+    el.datasets = [{ label: 'Own', data: [4] }];
+    await el.updateComplete;
+    expect(el.chart!.data.datasets[0]!.label).to.equal('Own');
+  });
+
+  it('refuses a snapshot of a chart outside the document', async () => {
+    const el = document.createElement('lr-chart') as LyraChart;
+    const reason = await el.snapshotPng().then(() => 'fulfilled', (error: DOMException) => error.name);
+    expect(reason).to.equal('InvalidStateError');
+  });
+});

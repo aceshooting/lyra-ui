@@ -175,6 +175,38 @@ describe('lr-lite-chart zoom window', () => {
       await waitUntil(() => sinkTexts().includes('Showing Fri to Mon 2'));
     });
 
+    it('follows the pointer and the arrows when categories are reversed', async () => {
+      const chart = await lineChart(html`<lr-lite-chart zoomable reverse-categories type="line" style="width:600px" height="16rem"
+        .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}></lr-lite-chart>`);
+      const [x0, y] = centerOfIndex(chart, 4);
+      const [x1] = centerOfIndex(chart, 2);
+      try {
+        await sendMouse({ type: 'move', position: [x0, y] });
+        await sendKeys({ down: 'Shift' });
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'move', position: [Math.round((x0 + x1) / 2), y] });
+        await sendMouse({ type: 'move', position: [x1, y] });
+        await sendMouse({ type: 'up' });
+      } finally {
+        await sendKeys({ up: 'Shift' });
+        await resetMouse();
+      }
+      await waitUntil(() => range(chart)?.startIndex === 4);
+      expect(range(chart)).to.deep.equal({ startIndex: 4, endIndex: 7 });
+      await chart.updateComplete;
+      await focusByKeyboard(root(chart).querySelector<SVGElement>('[part="point"][data-index="7"]')!);
+      await sendKeys({ press: 'ArrowLeft' });
+      await waitUntil(() => range(chart)?.startIndex === 5);
+      expect(range(chart)).to.deep.equal({ startIndex: 5, endIndex: 8 });
+      await waitUntil(() => root(chart).activeElement?.getAttribute('data-index') === '8');
+      await sendKeys({ press: 'Shift+End' });
+      await sendKeys({ press: 'Shift+End' });
+      await sendKeys({ press: 'Shift+ArrowRight' });
+      await waitUntil(() => sinkTexts().some(value => value.includes('Mon 2') && value.includes('Tue 2')));
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => range(chart)?.endIndex === 8 && range(chart)?.startIndex === 7);
+    });
+
     it('pans past the window edge with the arrows and Home/End from a focused mark', async () => {
       const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
         .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}></lr-lite-chart>`);

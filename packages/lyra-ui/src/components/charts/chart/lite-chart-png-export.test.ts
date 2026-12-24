@@ -92,6 +92,18 @@ describe('lr-lite-chart PNG export', () => {
     });
   }
 
+  it('measures the plot itself when a snapshot is requested before any resize observation', async () => {
+    const observer = window.ResizeObserver;
+    window.ResizeObserver = class { observe(): void {} unobserve(): void {} disconnect(): void {} };
+    try {
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" style="inline-size:320px"
+        .labels=${['A']} .datasets=${[{ label: 'Revenue', data: [7], color: 'rgb(225, 21, 64)' }]}></lr-lite-chart>`);
+      const image = await imagePixels(await el.snapshotPng());
+      expect(image.width).to.equal(Math.floor(plotSvg(el).getBoundingClientRect().width * (window.devicePixelRatio || 1)));
+      expect(contains(image, 225, 21, 64)).to.equal(true);
+    } finally { window.ResizeObserver = observer; }
+  });
+
   it('returns no stale PNG while an update is pending, then the new data and theme', async () => {
     const el = await chart();
     el.style.setProperty('--lr-chart-color-1', 'rgb(18, 89, 205)');

@@ -820,3 +820,14 @@ it('paints a distinct pressed background mix on the selected row button', async 
     await setReducedMotion('no-preference');
   }
 });
+
+it('forgets inner focus that a same-task DOM move dropped', async () => {
+  const el = await mount();
+  const target = await fixture<HTMLElement>(html`<div></div>`);
+  await focusByKeyboard(parts(el, 'row-button')[0]!);
+  expect(el.matches(':focus-within')).to.equal(true);
+  target.append(el);
+  await el.updateComplete;
+  expect(el.matches(':focus-within')).to.equal(false);
+  expect(buttonIds(el)).to.deep.equal(['row-0', 'row-1', 'row-2']);
+});

@@ -3,6 +3,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraGraph } from '../../lr-graph.js';
 void LyraGraph;
 import { stubIntersectionObserver } from '../../../../test/graph-test-support.js';
+import { nextFrame, twoFrames } from '../../../../test/frames.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 async function graphAtScale(renderer: 'canvas' | 'svg'): Promise<LyraGraph> {
@@ -137,4 +138,100 @@ it('retains context-free color resolutions across width changes', async () => {
   await graph.updateComplete;
   expect(entries.filter(([value]) => work.scene.resolvedCssColorCache.has(value)).length).to.equal(entries.length);
   expect(work.scene.resolvedCssColorCache.has('var(--responsive-color)')).to.equal(false);
+});
+
+it('pauses a large force layout while hidden, under reduced motion and on hover, and resumes it after each', async function () {
+  this.timeout(30_000);
+  const observer = stubIntersectionObserver();
+  const section = await fixture<HTMLElement>(html`<section></section>`);
+  try {
+    const graph = document.createElement('lr-graph') as LyraGraph;
+    graph.renderer = 'canvas';
+    graph.nodes = Array.from({ length: 1500 }, (_, i) => ({ id: `n${i}` }));
+    section.append(graph);
+    await waitUntil(() => graphWork(graph).simNodes.length === 1500, 'graph ready', { timeout: 10_000 });
+    const work = graphWork(graph);
+    const where = () => { const node = work.simNodes[7]!; return `${node.x},${node.y}`; };
+    const still = async (): Promise<void> => { const at = where(); await twoFrames(); await twoFrames(); expect(where()).to.equal(at); };
+    const moves = async (reason: string): Promise<void> => { const at = where(); await waitUntil(() => where() !== at, reason); };
+    const intersect = (isIntersecting: boolean) => {
+      const instance = observer.instances.find(entry => !entry.disconnected)! as unknown as IntersectionObserver & { callback: IntersectionObserverCallback };
+      instance.callback([{ isIntersecting, target: graph } as unknown as IntersectionObserverEntry], instance);
+    };
+
+    intersect(false);
+    graph.edgeDistance = 60;
+    await graph.updateComplete;
+    await still();
+    intersect(true);
+    await moves('visible again');
+
+    graph.edgeDistance = 80;
+    await graph.updateComplete;
+    section.setAttribute('data-lr-motion', 'reduce');
+    await twoFrames();
+    await still();
+    section.removeAttribute('data-lr-motion');
+    await moves('motion allowed again');
+
+    graph.width = Number(graph.width) + 40;
+    graph.chargeStrength = -50;
+    await graph.updateComplete;
+    await moves('new forces');
+    graph.chargeStrength = -80;
+    await graph.updateComplete;
+    section.append(graph);
+    await moves('reparented');
+
+    graph.chargeStrength = -60;
+    await graph.updateComplete;
+    const canvas = graph.shadowRoot!.querySelector('canvas')!;
+    const { left, top } = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, bubbles: true, clientX: left + 5, clientY: top + 5 }));
+    await moves('hover pause over');
+  } finally { observer.restore(); }
+});
+
+it('repaints a large canvas graph crisply once wheel zooming settles', async () => {
+  const graph = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" layout="preset" width="400" height="300"></lr-graph>`);
+  graph.nodes = Array.from({ length: 1200 }, (_, i) => ({ id: `n${i}`, x: (i % 40) * 10, y: Math.floor(i / 40) * 10 }));
+  await graph.updateComplete;
+  await waitUntil(() => graph.getNodeScreenPosition('n0') !== undefined, 'painted', { timeout: 10_000 });
+  await twoFrames();
+  const canvas = graph.shadowRoot!.querySelector('canvas')!;
+  const { left, top } = canvas.getBoundingClientRect();
+  const before = graph.getNodeScreenPosition('n1199')!;
+  const settings: Pick<WheelEventInit, 'bubbles' | 'cancelable' | 'clientX' | 'clientY'> = { bubbles: true, cancelable: true, clientX: left + 100, clientY: top + 100 };
+  const fill = CanvasRenderingContext2D.prototype.fill;
+  let direct = 0;
+  CanvasRenderingContext2D.prototype.fill = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+    if (this.canvas === canvas) direct += 1;
+    return (fill as (...values: unknown[]) => void).apply(this, args);
+  } as typeof fill;
+  try {
+    for (let i = 0; i < 3; i++) {
+      canvas.dispatchEvent(new WheelEvent('wheel', { ...settings, deltaY: -40 }));
+      await nextFrame();
+    }
+    await nextFrame();
+    const during = direct;
+    await waitUntil(() => direct > during, 'the settled view paints its marks directly');
+  } finally { CanvasRenderingContext2D.prototype.fill = fill; }
+  expect(graph.getNodeScreenPosition('n1199')!.x).to.be.greaterThan(before.x);
+});
+
+it('places preset nodes whose coordinates are missing or malformed on the ring', async () => {
+  const graph = await fixture<LyraGraph>(html`<lr-graph layout="preset" width="400" height="300"></lr-graph>`);
+  graph.nodes = [
+    { id: 'ok', x: 10, y: 20 },
+    { id: 'nested', position: { x: 30, y: 40 } },
+    { id: 'none', position: null },
+    { id: 'text', position: { x: '1', y: 2 } },
+  ] as unknown as LyraGraph['nodes'];
+  await graph.updateComplete;
+  await waitUntil(() => graphWork(graph).simNodes.length === 4, 'graph ready', { timeout: 10_000 });
+  const placed = graphWork(graph).simNodes.map(({ id, x, y }) => ({ id, x, y }));
+  expect(placed.slice(0, 2)).to.deep.equal([{ id: 'ok', x: 10, y: 20 }, { id: 'nested', x: 30, y: 40 }]);
+  const radius = placed.slice(2).map(({ x, y }) => Math.round(Math.hypot(x! - 200, y! - 150)));
+  expect(radius).to.deep.equal([105, 105]);
 });

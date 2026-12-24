@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { loadD3, loadD3Modules, type D3ZoomTransform } from './graph-loader.js';
+import { loadD3, loadD3Modules, loadD3PresetModules, type D3ZoomTransform } from './graph-loader.js';
 
 function createD3PeerApis() {
   const identity: D3ZoomTransform = {
@@ -167,4 +167,18 @@ describe('loadD3Modules (uncached, dependency-injectable)', () => {
       console.warn = originalWarn;
     }
   });
+});
+
+it('rejects preset-layout peers that omit a capability or fail to import', async () => {
+  const { zoom, selection } = createD3PeerApis();
+  expect(await loadD3PresetModules(async () => zoom, async () => selection) === null).to.equal(false);
+  const broken = [
+    { ...zoom, zoomTransform: undefined },
+    { ...zoom, zoomIdentity: { translate: () => ({}) } },
+    { ...zoom, zoomIdentity: undefined },
+  ];
+  for (const candidate of broken)
+    expect(await loadD3PresetModules(async () => candidate, async () => selection) === null).to.equal(true);
+  expect(await loadD3PresetModules(async () => zoom, async () => ({})) === null).to.equal(true);
+  expect(await loadD3PresetModules(() => Promise.reject(new Error('offline')), async () => selection) === null).to.equal(true);
 });

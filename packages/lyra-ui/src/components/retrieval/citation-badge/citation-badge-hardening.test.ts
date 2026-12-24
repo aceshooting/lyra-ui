@@ -28,4 +28,20 @@ describe('lr-citation-badge hardening', () => {
       await setForcedColors('none');
     }
   });
+
+  it('names an unknown status plainly and reports an empty source id once the attribute is removed', async () => {
+    const el = await fixture<LyraCitationBadge>(html`<lr-citation-badge source-id="s1" index="2"></lr-citation-badge>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const plain = base.getAttribute('aria-label');
+    el.setAttribute('status', 'toString');
+    el.removeAttribute('source-id');
+    await el.updateComplete;
+    expect(base.getAttribute('aria-label')).to.equal(plain);
+    const details: unknown[] = [];
+    for (const type of ['lr-citation-open', 'lr-citation-activate'] as const)
+      el.addEventListener(type, event => details.push((event as CustomEvent<{ sourceId: string }>).detail.sourceId));
+    base.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    el.click();
+    expect(details).to.deep.equal(['', '']);
+  });
 });

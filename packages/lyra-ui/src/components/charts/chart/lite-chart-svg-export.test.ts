@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
 
@@ -169,4 +169,18 @@ describe('lr-lite-chart standalone SVG export', () => {
       else Reflect.deleteProperty(window, 'XMLSerializer');
     }
   });
+});
+
+it('exports loose center text and separately styled children, without markup comments', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="doughnut" style="inline-size: 360px"
+    .labels=${['Pass', 'Fail']} .datasets=${[{ label: 'Checks', data: [8, 2] }]}></lr-lite-chart>`);
+  const center = document.createElement('div');
+  center.slot = 'center';
+  const child = document.createElement('div');
+  child.textContent = 'Passing';
+  center.append('80%', document.createComment('internal note'), child);
+  el.append(center);
+  await waitUntil(() => el.exportStandaloneSvg().includes('Passing'));
+  const parsed = new DOMParser().parseFromString(el.exportStandaloneSvg(), 'image/svg+xml');
+  expect([...parsed.querySelectorAll('[part="center"] text')].map((node) => node.textContent)).to.deep.equal(['80%', 'Passing']);
 });

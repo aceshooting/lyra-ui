@@ -511,3 +511,11 @@ describe('lr-lite-chart 50k streaming & DOM bounds integration', () => {
     expect(scatterActivated).to.deep.equal([1]);
   });
 });
+
+it('keeps a unit value axis while a stream holds no finite value', () => {
+  const buffer = new LiteChartStreamBuffer(4, ['a', 'b'], [{ label: 'S', data: [null, null] }]);
+  const geometry = { kind: 'line' as const, lo: 0, hi: 20, endIndex: 1, plotW: 200, slot: 100 };
+  const next = resolveStreamCanvasGeometry(geometry, buffer, [0], false);
+  expect(next.domainChanged).to.equal(true);
+  expect([next.geometry.lo, next.geometry.hi]).to.deep.equal([0, 1]);
+});

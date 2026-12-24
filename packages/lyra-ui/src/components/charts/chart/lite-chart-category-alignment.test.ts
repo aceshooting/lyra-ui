@@ -140,3 +140,13 @@ it('honors category-alignment="edge" on bar charts along with plot inline paddin
   const barStyle = getComputedStyle(mark(bar, 0));
   expect([barStyle.stroke, barStyle.strokeWidth]).to.deep.equal(['rgb(255, 255, 255)', '2px']);
 });
+
+it('centres a single edge-aligned bar in the plot', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div style="width:400px"><lr-lite-chart type="bar" without-value-axis
+    category-alignment="edge" .labels=${['Only']} .datasets=${[{ label: 'Load', data: [4] }]}></lr-lite-chart></div>`);
+  const bar = host.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  await waitUntil(() => !!mark(bar, 0));
+  await twoFrames();
+  const plot = bar.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+  expect(center(mark(bar, 0))).to.be.closeTo(plot.left + plot.width / 2, 8);
+});

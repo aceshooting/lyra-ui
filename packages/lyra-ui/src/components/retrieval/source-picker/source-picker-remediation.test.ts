@@ -272,3 +272,16 @@ describe('source-picker disclosure direction', () => {
     expect(getComputedStyle(glyph).transform).to.equal('none');
   });
 });
+
+it('leaves select-all unchecked and silent when no source can be selected', async () => {
+  const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${[{ id: 'f', label: 'Folder', children: [] }]}></lr-source-picker>`);
+  await el.updateComplete;
+  let changes = 0;
+  el.addEventListener('lr-selection-change', () => changes++);
+  const all = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean; updateComplete: Promise<unknown> }>('[part="select-all-control"]')!;
+  all.click();
+  await el.updateComplete;
+  await all.updateComplete;
+  expect(all.checked).to.equal(false);
+  expect(changes).to.equal(0);
+});

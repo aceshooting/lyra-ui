@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import { domainFraction, logarithmicTicks, logDomainFraction, niceDomain } from './lite-chart-scale.js';
 import '../../lr-lite-chart.js';
 
 it('preserves the order of distinct finite values across narrow and wide scientific domains', async () => {
@@ -36,4 +37,18 @@ it('preserves the order of distinct finite values across narrow and wide scienti
       expect(ys[1]).to.be.greaterThan(ys[2]!);
     },
   ), propertyRuns());
+});
+
+it('degrades to finite positions and ticks for unusable or subnormal domains', () => {
+  expect(logDomainFraction(5, 0, 10)).to.equal(0.5);
+  expect(logDomainFraction(5, Number.NaN, 10)).to.equal(0);
+  expect(domainFraction(Number.NaN, 0, 0)).to.equal(0);
+  expect(domainFraction(Number.NaN, -Number.MAX_VALUE, Number.MAX_VALUE)).to.equal(0);
+  const least = Number.MIN_VALUE;
+  for (const { lo, hi, ticks } of [niceDomain(0, least, false, 4), niceDomain(-Number.MAX_VALUE, Number.MAX_VALUE, false, 4)]) {
+    expect(ticks.length).to.be.greaterThan(1);
+    expect(ticks.every(tick => Number.isFinite(tick) && tick >= lo && tick <= hi)).to.equal(true);
+  }
+  expect(logarithmicTicks(least, 2 * least, 4)).to.deep.equal([least, 2 * least]);
+  expect(logarithmicTicks(1e300, 1e300 * (1 + Number.EPSILON), 4) === undefined).to.equal(true);
 });

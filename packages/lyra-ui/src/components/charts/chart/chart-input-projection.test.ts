@@ -1,7 +1,9 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import { admitChartArray, canonicalSeriesData, canonicalSeriesPoints, canonicalSeriesLower, appendChartSeries, projectChartSeries, copyChartArrayEntries, projectChartDataConfiguration, projectChartPlugins, projectHistogramCounts } from './chart-input-projection.js';
 import type { LyraChartSeries } from './chart.class.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { deepMerge } from './chart-config-merge.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 
 it('preserves the exposed histogram counts while retaining a detached numeric snapshot', () => {
@@ -75,4 +77,36 @@ it('admits only finite non-negative bar corner radii and keeps cyclic styles ali
   const styled = projectChartSeries({ label: 'B', data: [1, 2], color: ['red', 'blue'] })!;
   expect(appendChartSeries(styled, [1, 2, 3, 4], 2).color).to.deep.equal(['red', 'blue']);
   expect(appendChartSeries(styled, [1, 2, 3], 2).color).to.deep.equal(['blue', 'red']);
+});
+
+it('keeps the newest typed values of any realm and drops colors whose length cannot be read', async () => {
+  expectDevWarning('lr-chart-series-cap');
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other realm"></iframe>`);
+  const OtherRealm = (frame.contentWindow as Window & typeof globalThis).Float32Array;
+  const unreadable = new Proxy(['red'], { getOwnPropertyDescriptor() { throw new TypeError('Unavailable descriptor'); } });
+  const bounded = boundChartSeriesValues([
+    { data: Float64Array.of(1, 2, 3), colors: ['a', 'b', 'c'] },
+    { data: OtherRealm.of(4, 5, 6), colors: unreadable },
+    { data: Uint8Array.of(7, 8, 9) },
+  ], 1, { retain: 'newest', offset: 1 }) as { data: ArrayLike<number>; colors?: unknown[] }[];
+  expect(bounded.map(series => Array.from(series.data))).to.deep.equal([[2, 3], [5, 6], [7, 8, 9]]);
+  expect(bounded[0]!.colors).to.deep.equal(['b', 'c']);
+  expect(bounded[1]!.colors).to.deep.equal([]);
+});
+
+it('merges plain configuration records and treats unreadable or cyclic overrides as leaves', () => {
+  const base = JSON.parse('{"__proto__": {"polluted": true}, "kept": 1, "nested": {"a": 1}}') as Record<string, unknown>;
+  Object.defineProperty(base, 'hidden', { value: 1, enumerable: false });
+  const merged = deepMerge(base, { nested: { b: 2 } });
+  expect(Object.keys(merged)).to.deep.equal(['kept', 'nested']);
+  expect(merged['nested']).to.deep.equal({ a: 1, b: 2 });
+  const accessor = Object.defineProperty({ a: 1 }, 'computed', { enumerable: true, get: () => 2 });
+  expect(deepMerge(accessor as Record<string, unknown>, { b: 3 })).to.deep.equal({ a: 1, b: 3 });
+  const opaque = new Proxy({}, { ownKeys() { throw new TypeError('No keys'); } });
+  expect(deepMerge({ a: 1 }, opaque) === opaque).to.equal(true);
+  const cyclic: Record<string, unknown> = { a: 2 };
+  cyclic['self'] = cyclic;
+  const result = deepMerge<Record<string, unknown>>({ a: 1, self: {} }, cyclic);
+  expect(result['a']).to.equal(2);
+  expect(result['self'] === result).to.equal(true);
 });

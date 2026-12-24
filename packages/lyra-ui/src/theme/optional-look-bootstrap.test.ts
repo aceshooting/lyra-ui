@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { exportLyraStyle, getLyraStyle, importLyraStyle, lyraThemeBootstrap, selectLyraLook, selectLyraStyle, selectLyraStyleDefaults, setLyraStyle, startLyraStyle } from './theme.js';
+import { exportLyraStyle, getLyraStyle, importLyraStyle, lyraThemeBootstrap, selectLyraLook, selectLyraStyle, selectLyraStyleChange, selectLyraStyleDefaults, setLyraStyle, startLyraStyle } from './theme.js';
 
 const loaderUrl = new URL('./optional-look-bootstrap.mjs', import.meta.url);
 const looks = new URL('../looks/', import.meta.url).href;
@@ -473,6 +473,38 @@ it('emits non-empty changed fields from selectLyraStyle and selectLyraStyleDefau
     if (oldRecord === null) localStorage.removeItem('lyra-theme');
     else localStorage.setItem('lyra-theme', oldRecord);
     document.adoptedStyleSheets = previousSheets;
+    startLyraStyle();
+  }
+});
+
+it('reports a failed surface, density or accent as changed once choosing the same value again recovers it', async () => {
+  const doc = document as unknown as Record<symbol, (FixtureLoader & { failedFields?: Map<string, string> }) | undefined>;
+  const oldLoader = doc[loaderKey];
+  const oldRecord = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  const failedFields = new Map<string, string>();
+  doc[loaderKey] = {
+    failed: '',
+    pending: '',
+    failedFields,
+    ensure: async () => true,
+    ensureField: async field => { failedFields.delete(field); return true; },
+  };
+  const choice = {
+    choices: { surface: 'glass', density: 'compact', accent: 'emerald', accentName: 'emerald' },
+  } as const;
+  try {
+    await selectLyraStyleChange(choice);
+    expect((await selectLyraStyleChange(choice))?.changed ?? []).to.deep.equal([]);
+    failedFields.set('surface', 'glass').set('density', 'compact').set('accent', 'emerald');
+    const detail = await selectLyraStyleChange(choice);
+    expect([...detail!.changed].sort()).to.deep.equal(['accent', 'density', 'surface']);
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    if (oldRecord === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', oldRecord);
     startLyraStyle();
   }
 });

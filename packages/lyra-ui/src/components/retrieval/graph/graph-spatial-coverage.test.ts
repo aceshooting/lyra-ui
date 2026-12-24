@@ -518,3 +518,37 @@ it('buckets companion labels for a dense graph, preferring selected, focused and
   expect(['Node 99', 'Curved', 'Self', 'Dangling'].filter((text) => !drawn.includes(text))).to.deep.equal([]);
   expect(drawn.includes('n4')).to.equal(false);
 });
+
+it('caps the labels of a large dense graph per frame and dims the ones outside the emphasis', async () => {
+  const at = (row: number) => ({ x: (row % 30) * 26 - 377, y: Math.floor(row / 30) * 26 - 247, z: 0 });
+  const subject = setupMockWebgl({ onPositionOf: at });
+  const graph = subject.graph;
+  graph.style.cssText = 'display:block;inline-size:2400px;block-size:1600px';
+  graph.width = 2400;
+  graph.height = 1600;
+  graph.nodeLabels = 'always';
+  graph.camera = { ...baseCamera(), distance: 640 };
+  graph.edges = [];
+  graph.nodes = Array.from({ length: 600 }, (_, i) => ({ id: `n${i}`, position: at(i) }));
+  graph.selectedNodeIds = ['n599'];
+  graph.dimmedNodeIds = graph.nodes.slice(0, 300).map((node) => node.id);
+  const drawn = new Map<string, number>();
+  const prototype = CanvasRenderingContext2D.prototype;
+  const fill = prototype.fillText;
+  const clear = prototype.clearRect;
+  prototype.clearRect = function (this: CanvasRenderingContext2D, ...area: [number, number, number, number]) {
+    drawn.clear();
+    clear.apply(this, area);
+  };
+  prototype.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number) {
+    drawn.set(text, this.globalAlpha);
+    fill.call(this, text, x, y);
+  };
+  try {
+    await mountMockWebgl(subject);
+    await waitUntil(() => drawn.has('n599'), 'labels are drawn');
+  } finally { prototype.fillText = fill; prototype.clearRect = clear; }
+  expect(drawn.size).to.equal(256);
+  expect(drawn.get('n599')).to.equal(1);
+  expect([...drawn].some(([id, alpha]) => Number(id.slice(1)) < 300 && alpha < 1)).to.equal(true);
+});
