@@ -291,6 +291,13 @@ export const styles = css`
     border: 0;
     border-radius: 0;
   }
+  /* A host renderer's output stands in for the hidden code block, at the same distance from its neighbours. */
+  [data-lr-fence-output] {
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
+  }
+  [part~='code-block-frame']:where([data-lr-code-chrome]) > [data-lr-fence-output] {
+    margin-block-end: 0;
+  }
   [part~='code-block-header']:where([data-lr-code-chrome]) {
     display: flex;
     align-items: center;

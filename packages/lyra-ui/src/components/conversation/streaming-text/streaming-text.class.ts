@@ -54,7 +54,8 @@ export {
  * component's own `languages` through verbatim; plain-text mode
  * renders into a `white-space: pre-wrap` span instead. The rest of
  * `<lr-markdown>`'s configuration surface is forwarded verbatim too --
- * `tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`, `internalLinkPrefix`,
+ * `tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`,
+ * `fenceRenderers`, `internalLinkPrefix`,
  * `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, and
  * `maxHeight` -- each defaulting to exactly `<lr-markdown>`'s own default. The plain-text path
  * does not load optional peers. Markdown mode uses `<lr-markdown>`'s lazy

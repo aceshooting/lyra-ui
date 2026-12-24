@@ -1,3 +1,6 @@
+export type {
+  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
+} from './conversation/markdown/markdown-shared.js';
 // policy-allow(component-dependency: lr-icon): the composed <lr-icon-button> reaches this graph
 // through its LEAN registration entry, which deliberately registers only that tag. <lr-icon> is
 // reachable from lr-icon-button's class module only when its `icon`/`src` attribute is set, and

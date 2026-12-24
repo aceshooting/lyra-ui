@@ -1,4 +1,6 @@
 import type { MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import { isMarkdownFenceClosed } from './markdown-fence.js';
+import { MARKDOWN_FENCE_ATTRIBUTE, markdownFenceOutputFor } from './markdown-fence-controller.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { progressiveMarkdownBlocks, streamingTailText } from '../../../internal/markdown-streaming-tail.js';
@@ -383,6 +385,8 @@ export interface ParseMarkdownOptions {
   codeBlockIndexOffset?: number;
   rawContent?: string;
   tabSize?: number;
+  /** Marks a fence a host renderer claims: the returned id is stamped on its `<pre>`. */
+  claimFence?: (language: string, source: string, closed: boolean) => string | undefined;
   escapeHtmlOption: boolean;
   /** `htmlMode === 'trusted'` -- a deliberate, fully-documented opt-out of every safety net this
    *  parser applies, `link()`/`image()`'s scheme allowlist included. `sanitize` and `escape` both
@@ -567,6 +571,12 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
     records.push({ language: sanitizeCodeLanguageLabel(lang), source, ordinal });
     return `<div part='code-block-frame' data-lr-code-frame='${options.codeFrameNonce}:${index}'>${inner.replace(/\n$/, '')}</div>\n`;
   };
+  // Only the id reaches the markup, so host output never mixes with (or bypasses) the sanitized document.
+  const claimFence = (pre: string, token: { text: string; escaped: boolean; raw?: string }, lang: string): string => {
+    if (!options.claimFence || !lang || token.escaped || !token.raw) return pre;
+    const id = options.claimFence(lang, token.text.replace(/\n$/, ''), isMarkdownFenceClosed(token.raw));
+    return id === undefined ? pre : pre.replace(/^<pre(?=[\s>])/, `<pre ${MARKDOWN_FENCE_ATTRIBUTE}='${id}'`);
+  };
   const instance = new marked.Marked();
   if (mathOption) {
     instance.use({
@@ -658,7 +668,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
           if (admitted) {
             activeHighlightKeys.add(key);
             const cached = getCached(key);
-            if (cached !== undefined) return wrapCode(cached, token, lang);
+            if (cached !== undefined) return wrapCode(claimFence(cached, token, lang), token, lang);
             if (!failedHighlightKeys.has(key) && !currentPendingHighlightKeys.has(key)) {
               currentPendingHighlightKeys.add(key);
               currentPendingKeys.push({ key, lang, code: body });
@@ -666,7 +676,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
           }
         }
         const cls = lang ? ` class='language-${escapeHtml(lang)}'` : '';
-        return wrapCode(`<pre part='code-block' tabindex='0'><code${cls}>${text}</code></pre>\n`, token, lang);
+        return wrapCode(claimFence(`<pre part='code-block' tabindex='0'><code${cls}>${text}</code></pre>\n`, token, lang), token, lang);
       },
       codespan(token) {
         // Mirrors marked's own default codespan() renderer's escaping exactly (it does not
@@ -1165,7 +1175,7 @@ export function markdownNeedsReparse(changed: Map<PropertyKey, unknown>): boolea
     changed.has('math') ||
     changed.has('withoutSyntaxHighlighting') ||
     changed.has('languages') || changed.has('languageLoaders') ||
-    changed.has('codeBlockHeader') || changed.has('streamingRender')
+    changed.has('codeBlockHeader') || changed.has('streamingRender') || changed.has('fenceLanguages')
   );
 }
 
@@ -1202,6 +1212,9 @@ type MarkdownRenderOutcome =
     };
 
 export type { MarkdownHtmlMode, MarkdownStreamingRender };
+export type {
+  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
+} from '../../../internal/markdown-render-types.js';
 export function normalizeMarkdownStreamingRender(value: unknown): MarkdownStreamingRender {
   return value === 'progressive' ? 'progressive' : 'plain';
 }
@@ -1476,6 +1489,9 @@ export function applyMarkdownTextQuoteAnchor(
   const match = index.resolve(anchor);
   const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
   if (!range) return false;
+  // A fence shown through a host renderer hides its source; its output stands at the same place.
+  const output = markdownFenceOutputFor(range.startContainer);
+  if (output) range.setStart(output, 0);
   scrollToResolvedRange(root, range);
   return true;
 }

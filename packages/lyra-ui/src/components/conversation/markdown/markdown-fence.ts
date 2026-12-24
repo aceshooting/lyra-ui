@@ -19,6 +19,14 @@ export function isMarkdownFenceCloser(opening: MarkdownFenceLine, line: Markdown
   return line.char === opening.char && line.length >= opening.length && !/[^ \t]/.test(line.info);
 }
 
+/** Whether a parser's fence token, already free of list and quote markers, ends in its closing fence. */
+export function isMarkdownFenceClosed(raw: string): boolean {
+  const lines = raw.replace(/\n+$/, '').split('\n');
+  const opening = matchMarkdownFenceLine(lines[0]!);
+  const closing = lines.length > 1 ? matchMarkdownFenceLine(lines.at(-1)!) : null;
+  return Boolean(opening && closing && closing.indent <= 3 && isMarkdownFenceCloser(opening, closing));
+}
+
 /** Reads a completed top-level opener from normalized streaming source. */
 export function parseMarkdownFenceOpener(source: string): (MarkdownFenceLine & { end: number }) | null {
   if (!/^ {0,3}[`~]/.test(source)) return null;

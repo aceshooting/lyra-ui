@@ -29,6 +29,8 @@ import { MarkdownCodeHeaderController, renderMarkdownCodeHeader, type MarkdownCo
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { MarkdownFallbackCodeScanner } from './markdown-fallback-code.js';
 import { matchMarkdownFenceLine } from './markdown-fence.js';
+import { MarkdownFenceController } from './markdown-fence-controller.js';
+import type { MarkdownFenceRenderers } from '../../../internal/markdown-render-types.js';
 import type {
   LyraAnchor,
   LyraAnchorKind,
@@ -355,6 +357,21 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
    * height instead of growing the page. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
+  /** Renders fenced code blocks of the given languages your own way, for example
+   *  `{ mermaid: createDiagramFenceRenderer() }`. Keys match the fence's language as written, then in
+   *  lower case. Each renderer receives the untrusted `language` and `source`, whether the fence is
+   *  `closed`, and the `host` element. It returns a template or node, or `nothing`, `null` or
+   *  `undefined` to keep the ordinary code block; the code block also shows while a returned promise
+   *  is pending and when the renderer fails, which fires `lr-render-error`. It applies anywhere in the
+   *  document, lists and quotes included, to the first 200 matching fences. A fence still arriving in a
+   *  stream shows as code until it settles.
+   *
+   *  The output is your trusted code: it is not sanitized, so never insert `source` as HTML. It renders in
+   *  its own shadow root and is kept, not rebuilt, while other content changes. Define the map once:
+   *  a new function for a language runs again for every matching fence. Unset (the default), every fence
+   *  is a code block. */
+  @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
+
   /** Anchor kinds resolved by both concrete Markdown tags. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = [
     'fragment',
@@ -384,6 +401,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   @state() private progressiveRevision = 0;
   private progressiveChangedFrom = 0;
   @state() private isDarkTheme = false;
+  @state() private fenceLanguages = '';
 
   private readonly boundLocalize = this.localize.bind(this);
   private tableRegionLabel: string | undefined;
@@ -415,6 +433,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private progressiveInputGeneration = 0;
   private rememberedFocus?: { node: HTMLElement; index: number; selector: string };
   private readonly codeHeader: MarkdownCodeHeaderController;
+  private readonly fences: MarkdownFenceController;
   private codeBlocks: MarkdownCodeBlockRecord[] = [];
   private renderGeneration = 0;
 
@@ -438,6 +457,17 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       formatIndex: (index) => getNumberFormat(this.effectiveLocale).format(index),
       buildHeader: (frame, language) => renderMarkdownCodeHeader(frame, language),
       emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail) => this.emit(name, detail ?? null),
+    });
+    this.fences = new MarkdownFenceController(this, {
+      nonce: () => this.codeHeader.nonce,
+      getChangedRoots: () => this.changedMarkdownRoots(),
+      contentVersion: () => this.progressiveSession ? this.progressiveRevision : this.renderedHtml,
+      getContentRoot: () => this.contentRoot() as HTMLElement | null,
+      changed: (deferred) => {
+        if (this.textQuoteIndexCache) this.textQuoteIndexCache.mappingDirty = true;
+        if (deferred && this.isConnected) this.emit('lr-content-settled', null);
+      },
+      failed: (error) => this.reportRenderError(error),
     });
   }
 
@@ -548,6 +578,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.rememberedFocus = { node: active, index: [...this.renderRoot.querySelectorAll(selector)].indexOf(active), selector };
     }
     if (this.hasUpdated && changed.has('math')) this.mathFailureReported = false;
+    if (changed.has('fenceRenderers')) {
+      this.fences.setRenderers(this.fenceRenderers);
+      this.fenceLanguages = MarkdownFenceController.languages(this.fenceRenderers);
+    }
     if (!this.deps || !markdownNeedsReparse(changed)) return;
     const progressive = normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive';
     const configurationChanged = [...changed.keys()].some((key) =>
@@ -691,7 +725,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       const active = deepActiveElementIn(this.ownerDocument);
       if (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement) {
         const target = this.renderRoot.querySelectorAll<HTMLElement>(remembered.selector)[remembered.index];
-        if (target) target.focus({ preventScroll: true });
+        if (target) (target.hidden ? this.contentRoot() as HTMLElement : target).focus({ preventScroll: true });
         // A closing fence removes the open-fence preview one update before the settled block that
         // replaces it is committed; keep the target pending while the stream can still commit it.
         else if (this.streaming) this.rememberedFocus = remembered;
@@ -1056,8 +1090,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   private parseMarkdown(marked: MarkedModule, pendingKeys: PendingHighlight[], headingTreeOut: MarkdownHeadingItem[]): { html: string; hadMathFallback: boolean } {
     const source = this.content ?? '';
-    return parseMarkdownDocument(this.markdownParseOptions(marked,
+    this.fences.beginDocument();
+    const parsed = parseMarkdownDocument(this.markdownParseOptions(marked,
       normalizeMarkdownLeadingTabs(source, finiteInteger(this.tabSize, 4, 1, 32)), pendingKeys, headingTreeOut, undefined, this.codeBlocks, source));
+    this.fences.endDocument();
+    return parsed;
   }
 
   private markdownParseOptions(marked: MarkedModule, content: string, pendingKeys: PendingHighlight[], headingTreeOut: MarkdownHeadingItem[],
@@ -1077,6 +1114,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       highlightCodeOption: !this.withoutSyntaxHighlighting && !this.streaming,
       getCachedHighlight: (key) => this.getCachedHighlight(key), failedHighlightKeys: this.failedHighlightKeys,
       headingAnchorsOption: this.headingAnchors, mathOption: this.math,
+      claimFence: this.fenceLanguages ? (language, source, closed) => this.fences.claim(language, source, closed) : undefined,
       cachedKatex: this.math ? variant.katexState.getIfLoaded() : null,
     };
   }

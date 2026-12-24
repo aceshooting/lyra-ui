@@ -1986,6 +1986,7 @@
     "./components/viewers/csv-viewer/csv-viewer.class.js": "./dist/components/viewers/csv-viewer/csv-viewer.class.js",
     "./components/viewers/dataset-viewer/dataset-viewer-register.js": "./dist/components/viewers/dataset-viewer/dataset-viewer-register.js",
     "./components/viewers/dataset-viewer/dataset-viewer.class.js": "./dist/components/viewers/dataset-viewer/dataset-viewer.class.js",
+    "./components/viewers/diagram-viewer/diagram-fence.js": "./dist/components/viewers/diagram-viewer/diagram-fence.js",
     "./components/viewers/diagram-viewer/diagram-viewer.class.js": "./dist/components/viewers/diagram-viewer/diagram-viewer.class.js",
     "./components/viewers/document-compare/document-compare.class.js": "./dist/components/viewers/document-compare/document-compare.class.js",
     "./components/viewers/document-preview/document-preview.class.js": "./dist/components/viewers/document-preview/document-preview.class.js",

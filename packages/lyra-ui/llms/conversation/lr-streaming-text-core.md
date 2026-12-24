@@ -35,7 +35,8 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `withoutImages: boolean = false` (attribute `without-images`); `linkTarget: string | null = '_blank'`
 (attribute `link-target`, still guarded by the composed element's own
 `rel="noopener noreferrer"` whenever a `target` is emitted); `linkSchemes?: string` (attribute
-`link-schemes`); `internalLinkPrefix: string = ''`
+`link-schemes`); `fenceRenderers?: MarkdownFenceRenderers` (attribute: false);
+`internalLinkPrefix: string = ''`
 (attribute `internal-link-prefix`); `headingOffset: number = 0` (attribute `heading-offset`);
 `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute

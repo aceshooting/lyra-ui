@@ -57,6 +57,8 @@ block stays unhighlighted permanently. Each value is either an already-resolved 
 loader (`() => Promise<ShikiLanguageInput | { default: ShikiLanguageInput }>`, e.g.
 `() => import('@shikijs/langs/bash')`). Successful loads are shared per key. A later request retries
 a failed load; `headingAnchors: boolean = false` (attribute `heading-anchors`),
+`fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — the same per-language fence renderers
+as `<lr-markdown>`, the diagram helper included,
 `math: boolean = false`, `maxHeight: string = ''` (attribute `max-height`) — same CSS-length scroll
 cap on `[part="content"]` as `<lr-markdown>`'s own; plus the same inherited anchor-target properties as `<lr-markdown>`:
 `highlights: readonly LyraHighlight[] = []` (attribute: false), `activeHighlightId: string | null = null`

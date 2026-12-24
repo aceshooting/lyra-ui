@@ -8,7 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
-import type { MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
 import { styles } from './streaming-text.styles.js';
 import { IncrementalMarkdownDetector } from './markdown-detection.js';
@@ -135,6 +135,10 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
    *  destinations may become anchors (for example `link-schemes="https"`); a refused link renders
    *  as plain text. Unset keeps the standard allowlist. */
   @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+
+  /** Forwarded verbatim to the composed Markdown element's own `fenceRenderers` -- renders fenced code
+   *  blocks of the given languages, such as diagrams. Unset shows every fence as a code block. */
+  @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
 
   /** Forwarded verbatim to the composed Markdown element's own `internalLinkPrefix`. Empty (the
    *  default) matches the composed element's own default -- every link is treated as external. */
@@ -308,6 +312,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
       .withoutImages=${this.withoutImages}
       .linkTarget=${this.linkTarget}
       .linkSchemes=${this.linkSchemes}
+      .fenceRenderers=${this.fenceRenderers}
       .internalLinkPrefix=${this.internalLinkPrefix}
       .headingOffset=${this.headingOffset}
       .withoutSyntaxHighlighting=${this.withoutSyntaxHighlighting}

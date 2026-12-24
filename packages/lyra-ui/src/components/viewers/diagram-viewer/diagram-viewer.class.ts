@@ -2,7 +2,6 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { readCanvasRgba, resolveCanvasColor } from '../../../internal/canvas-color.js';
 import type {
   LyraClipboardWriteFailure,
   LyraClipboardWriteOutcome,
@@ -59,6 +58,7 @@ import {
   type LyraDiagramTheme,
   type LyraMermaidLike,
 } from './diagram-renderer.js';
+import { readDiagramTheme } from './diagram-theme.js';
 import { styles } from './diagram-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -111,13 +111,6 @@ export interface LyraDiagramViewerEventMap {
 
 function normalizeString(value: unknown): string {
   return typeof value === 'string' ? value : '';
-}
-
-function detectDarkMode(doc: Document, surface: string): 'light' | 'dark' {
-  const rgba = readCanvasRgba(doc, surface);
-  if (!rgba) return 'light';
-  const lum = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2];
-  return lum < 128 ? 'dark' : 'light';
 }
 
 function themeSignature(theme: LyraDiagramTheme): string {
@@ -351,39 +344,9 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     this.syncSlottedCode();
   };
 
-  private readLiveTheme(): LyraDiagramTheme {
-    const doc = this.ownerDocument;
-    const view = doc.defaultView;
-    const computed = view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(this) : null;
-    const surface = resolveCanvasColor(this, 'var(--lr-color-surface)', '#ffffff');
-    const surfaceRaised = resolveCanvasColor(this, 'var(--lr-color-surface-raised)', '#fafafa');
-    const text = resolveCanvasColor(this, 'var(--lr-color-text)', '#0a0a0a');
-    const textQuiet = resolveCanvasColor(this, 'var(--lr-color-text-quiet)', '#525252');
-    const border = resolveCanvasColor(this, 'var(--lr-color-border)', '#737373');
-    const brand = resolveCanvasColor(this, 'var(--lr-color-brand)', '#2563eb');
-    const brandQuiet = resolveCanvasColor(this, 'var(--lr-color-brand-quiet)', '#eff6ff');
-    const onBrand = resolveCanvasColor(this, 'var(--lr-color-on-brand)', '#ffffff');
-    const font = computed?.getPropertyValue('--lr-font').trim() || 'system-ui, sans-serif';
-    const fontMono = computed?.getPropertyValue('--lr-font-mono').trim() || 'ui-monospace, monospace';
-    const mode = detectDarkMode(doc, surface);
-    return Object.freeze({
-      mode,
-      surface,
-      surfaceRaised,
-      text,
-      textQuiet,
-      border,
-      brand,
-      brandQuiet,
-      onBrand,
-      font,
-      fontMono,
-    });
-  }
-
   private onThemeMutated(): void {
     if (!this.isConnected || !this.effectiveCode.trim()) return;
-    const nextSig = themeSignature(this.readLiveTheme());
+    const nextSig = themeSignature(readDiagramTheme(this));
     if (nextSig !== this.lastThemeSig) {
       this.scheduleAfterUpdate(() => {
         void this.renderDiagram();
@@ -521,7 +484,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     }
 
     const ownerDocument = this.ownerDocument;
-    const theme = this.readLiveTheme();
+    const theme = readDiagramTheme(this);
     this.lastThemeSig = themeSignature(theme);
     const direction = this.effectiveDirection;
     const locale = this.effectiveLocale;

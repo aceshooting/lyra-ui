@@ -52,6 +52,9 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
 - `linkSchemes?: string` (attribute `link-schemes`) — forwarded to the composed `<lr-markdown>`'s
   own `linkSchemes`; `link-schemes="https"` keeps only `https:` links in streamed model output and
   renders every other link as plain text.
+- `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded to the composed
+  `<lr-markdown>`'s own `fenceRenderers`; renders fenced blocks of chosen languages, such as Mermaid
+  diagrams, once they are complete.
 - `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`) — forwarded to the composed
   `<lr-markdown>`'s own `internalLinkPrefix`.
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
@@ -159,7 +162,7 @@ Rendering itself is never reimplemented here: Markdown mode composes `<lr-markdo
 forwarding this component's own `streaming` through as that component's `streaming` hint prop,
   `streamingRender`, `codeBlockHeader`, `languages` verbatim, and the rest of `<lr-markdown>`'s
   configuration surface verbatim too (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`,
-  `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
+  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
   see **Properties** above); plain-text mode
 renders into a `white-space: pre-wrap` span instead. The
 blinking cursor degrades

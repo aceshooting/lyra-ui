@@ -6,7 +6,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isolateText } from '../../../internal/bidi.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { reuseSnapshot, sameSnapshot } from '../../../internal/snapshot-reuse.js';
-import type { MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -373,6 +373,9 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   /** Narrows which link destinations in built-in Markdown parts become anchors (for example
    *  `link-schemes="https"`); a refused link renders as plain text. Unset keeps the standard allowlist. */
   @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+  /** `<lr-markdown>`'s `fenceRenderers`, forwarded to built-in text and reasoning Markdown parts:
+   *  renders fenced code blocks of the given languages, such as diagrams. Unset shows code blocks. */
+  @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
   /** CSS length past which each built-in Markdown part scrolls internally. Empty (the default) never caps. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
@@ -701,6 +704,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .withoutImages=${this.withoutImages}
       .linkTarget=${this.linkTarget}
       .linkSchemes=${this.linkSchemes}
+      .fenceRenderers=${this.fenceRenderers}
       .maxHeight=${this.maxHeight}
       .strings=${this.strings}
       @lr-error=${this.stopGenericError}></lr-markdown>`;

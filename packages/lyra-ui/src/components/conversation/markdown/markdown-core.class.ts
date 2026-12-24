@@ -40,6 +40,9 @@ export type MarkdownHeadingItem = SharedMarkdownHeadingItem;
 export type Marked = LyraMarkedParser;
 export type { MarkdownStreamingRenderMode };
 export type { MarkdownStreamingRender } from './markdown-shared.js';
+export type {
+  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
+} from '../../../internal/markdown-render-types.js';
 
 /** This variant's own `katex` resolution state, deliberately separate from `<lr-markdown>`'s --
  *  see `createMarkdownKatexState()` for why sharing one instance across the pair would change
@@ -160,7 +163,8 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  *   Ordinary external links navigate normally
  *   (in `link-target`) and never fire this event.
  * @event lr-render-error - Fired whenever rendering falls back to plain
- *   text, or `math` is set but the `katex` peer isn't installed. `detail: { error: unknown }`.
+ *   text, `math` is set but the `katex` peer isn't installed, or a fence renderer throws or rejects
+ *   (only that fence then shows its code block). `detail: { error: unknown }`.
  * @event lr-highlight-activate - A painted `text-quote` highlight was clicked.
  *   `detail: { highlightId }`.
  * @event lr-text-select - Fired on selection end inside the rendered content. `detail: { text,

@@ -92,6 +92,9 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/viewers/contact-viewer/contact-viewer-register.ts',
   'src/components/viewers/csv-viewer/csv-viewer-register.ts',
   'src/components/viewers/dataset-viewer/dataset-viewer-register.ts',
+  // Opt-in `fenceRenderers` entry for `<lr-markdown>`; it loads the diagram viewer on first use, so
+  // neither the Markdown nor the viewer entry may import it.
+  'src/components/viewers/diagram-viewer/diagram-fence.ts',
   'src/components/viewers/document-viewer/document-viewer-kinds.ts',
   'src/components/viewers/document-viewer/registry.ts',
   'src/components/viewers/docx-viewer/docx-viewer-register.ts',

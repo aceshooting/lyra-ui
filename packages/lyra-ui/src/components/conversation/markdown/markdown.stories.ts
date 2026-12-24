@@ -1,3 +1,5 @@
+import { createDiagramFenceRenderer } from '../../viewers/diagram-viewer/diagram-fence.js';
+import type { MarkdownFence } from '../../lr-markdown.js';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-markdown.js';
@@ -311,6 +313,14 @@ export const ProgressiveStreaming: Story = {
     <lr-markdown streaming streaming-render="progressive" code-block-header
       .content=${'# Settled heading\n\nA **rendered paragraph**.\n\n```js\nconst answer = 42;\n```\n\nCurrent tail'}></lr-markdown>
   </div>`,
+};
+
+const fenceRenderers = { mermaid: createDiagramFenceRenderer(), quote: ({ source }: MarkdownFence) => html`<em>${source}</em>` };
+
+export const FenceRenderers: Story = {
+  parameters: { docs: { description: { story: '`fenceRenderers` shows a `mermaid` fence inside a list as a diagram and a `quote` fence as a template. The last fence is not a supported diagram, so it stays a code block.' } } },
+  render: () => html`<lr-markdown code-block-header .fenceRenderers=${fenceRenderers}
+    .content=${'1. Review the flow:\n\n   ```mermaid\n   flowchart LR\n     A[Draft] --> B{Approved?}\n     B -->|Yes| C(Publish)\n   ```\n\n```quote\nRendered by the host\n```\n\n```mermaid\nnot a diagram\n```'}></lr-markdown>`,
 };
 
 export const CanonicalFormattingControls: Story = {
