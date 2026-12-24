@@ -30,6 +30,7 @@ describe('<lr-rich-text-editor> public API boundaries', () => {
     expect(el.selectionRect()).to.equal(null);
     expect(el.caretRect()).to.equal(null);
     expect(el.textBeforeCaret(5)).to.equal('');
+    expect(el.textAfterCaret(5)).to.equal('');
     expect(el.replaceBeforeCaret(1, 'x')).to.equal(false);
     expect(el.canApplyFormat('bold')).to.equal(false);
     expect(el.isFormatActive('bold')).to.equal(false);
@@ -63,6 +64,8 @@ describe('<lr-rich-text-editor> public API boundaries', () => {
     expect(el.caretRect()!.height).to.be.greaterThan(0);
     expect(el.replaceBeforeCaret(1.5, 'x')).to.equal(false);
     expect(el.replaceBeforeCaret(99, 'x')).to.equal(false);
+    expect(el.textAfterCaret(Number.NaN)).to.equal('');
+    for (const after of [0.5, -1, 99]) expect(el.replaceBeforeCaret(1, 'x', after), String(after)).to.equal(false);
     expect(el.replaceBeforeCaret(2, 'p!')).to.equal(true);
     expect(el.value).to.equal('<p>help!</p>');
   });

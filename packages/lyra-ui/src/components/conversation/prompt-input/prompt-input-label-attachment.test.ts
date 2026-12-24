@@ -10,6 +10,25 @@ import { type PromptInputEditingFacade } from '../../../../test/prompt-input-fix
 // Removed-attribute regression tests below deliberately author these; see the helper.
 expectStaleAttribute('lr-prompt-input', 'name');
 
+it("replaces the trigger as well when a suggestion asks for it", async () => {
+  const el = (await fixture(html`
+    <lr-prompt-input
+      .mentionItems=${[{ suggestionId: "input", label: "Input", insertText: "{{input}}", replaceTrigger: true }]}
+    ></lr-prompt-input>
+  `)) as LyraPromptInput;
+  const composer = el.shadowRoot!.querySelector("lr-chat-composer") as LyraChatComposer;
+  const popover = el.shadowRoot!.querySelector("lr-mention-popover") as LyraMentionPopover;
+  composer.value = "@";
+  await composer.updateComplete;
+  composer.setSelectionRange(1, 1);
+  composer.dispatchEvent(new CustomEvent("lr-input", { bubbles: true, composed: true, detail: { value: "@" } }));
+  await el.updateComplete;
+  await popover.updateComplete;
+  popover.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click();
+  await el.updateComplete;
+  expect(el.value).to.equal("{{input}} ");
+});
+
 it("preserves the filtered occurrence index when suggestion identifiers repeat", async () => {
   const el = (await fixture(html`
     <lr-prompt-input

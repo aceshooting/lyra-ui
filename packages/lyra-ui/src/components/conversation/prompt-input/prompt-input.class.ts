@@ -107,7 +107,7 @@ const EMPTY_PROJECTED_PROMPT_QUEUE: {
 });
 
 export interface LyraPromptSuggestion extends LyraMentionItem {
-  /** Inserted after the trigger. Defaults to `label`. */
+  /** Inserted after the trigger, or in its place with `replaceTrigger`. Defaults to `label`. */
   insertText?: string;
 }
 
@@ -899,7 +899,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       this.closeSuggestions();
       return;
     }
-    const inserted = `${active.trigger}${
+    const inserted = `${item.replaceTrigger === true ? '' : active.trigger}${
       item?.insertText ?? event.detail.label
     } `;
     this.value =

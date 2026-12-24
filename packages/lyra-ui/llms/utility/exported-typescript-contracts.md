@@ -158,6 +158,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly description?: string;
     readonly icon?: string;
     readonly disabled?: boolean;
+    readonly insertText?: string;
+    readonly replaceTrigger?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/utility/mention-popover/mention-popover.class.js`.
   `LyraMentionSelectDetail {

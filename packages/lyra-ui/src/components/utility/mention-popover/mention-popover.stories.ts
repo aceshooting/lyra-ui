@@ -236,6 +236,31 @@ export const SeveralTriggers: Story = {
   },
 };
 
+export const TemplateVariables: Story = {
+  parameters: { docs: { description: { story: 'With `requireMatches` the list stays closed while nothing matches, `escape` keeps `\\{{` as plain text, a closing token already after the caret is reused, and items insert their own `insertText`. The `/` items set `replaceTrigger`, so the command itself disappears.' } } },
+  render: () => {
+    let dispose: (() => void) | undefined;
+    return html`<div ${ref(wrapper => {
+      dispose?.();
+      if (!wrapper) return;
+      const field = wrapper.querySelector('textarea')!;
+      const popover = wrapper.querySelector('lr-mention-popover')!;
+      dispose = attachMentionTrigger(field, popover, [
+        { trigger: '{{', closing: '}}', escape: '\\', requireMatches: true, items: [
+          { suggestionId: 'input', label: 'Workflow input', insertText: 'input' },
+          { suggestionId: 'region', label: 'Region', insertText: 'region' },
+        ] },
+        { trigger: '/', wordStart: true, requireMatches: true, items: [
+          { suggestionId: 'signature', label: 'signature', insertText: 'Kind regards,', replaceTrigger: true },
+        ] },
+      ]);
+    })}>
+      <label>Type {{ for a variable or / for a snippet <textarea></textarea></label>
+      <lr-mention-popover></lr-mention-popover>
+    </div>`;
+  },
+};
+
 export const LinkedTextField: Story = {
   render: () => {
     let dispose: (() => void) | undefined;

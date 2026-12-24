@@ -57,6 +57,12 @@ export interface LyraMentionItem {
    * it. Omitted or `false` leaves the row fully actionable.
    */
   readonly disabled?: boolean;
+  /** Text `attachMentionTrigger` inserts instead of `label`; the list still shows and filters by
+   *  `label`. An empty string inserts nothing. */
+  readonly insertText?: string;
+  /** With `attachMentionTrigger` or `lr-prompt-input`, the inserted text also replaces the trigger, and the trigger's
+   *  `closing` text is left out. Omitted or `false` replaces only the typed query. */
+  readonly replaceTrigger?: boolean;
 }
 
 /** Predicate deciding whether `item` matches a (already-trimmed, locale-lowercased) `query`.
@@ -475,6 +481,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // First, so an `open` it sets here is handled by this same update.
+    mentionBindings.get(this)?.refresh();
     this._isFirstUpdate = !this.hasUpdated;
     // `listboxHidden` gates the settled-closed `[hidden]` attribute. Clearing it here, before
     // render, rather than from `updated()` avoids scheduling a second render and Lit's
@@ -1172,7 +1180,9 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       }),
       { cancelable: !!binding },
     );
-    if (binding === mentionBindings.get(this) && !selection.defaultPrevented) complete?.(item.label);
+    if (binding === mentionBindings.get(this) && !selection.defaultPrevented) {
+      complete?.(typeof item.insertText === 'string' ? item.insertText : item.label, item.replaceTrigger === true);
+    }
     if (!this.isConnected || !this.open) return;
     this._silentClose = true;
     this.open = false;

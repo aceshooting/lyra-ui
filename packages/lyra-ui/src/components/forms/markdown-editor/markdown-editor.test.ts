@@ -358,6 +358,30 @@ describe('<lr-markdown-editor>', () => {
     }
   });
 
+  it('completes a mention with its insert text, reuses the closing text and undoes it in one step', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-markdown-editor></lr-markdown-editor><lr-mention-popover></lr-mention-popover></div>`);
+    const el = host.querySelector<LyraMarkdownEditor>('lr-markdown-editor')!;
+    const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+    const dispose = attachMentionTrigger(el, popover, {
+      trigger: '{{', closing: '}}', items: [{ suggestionId: 'input', label: 'Workflow input', insertText: 'input' }],
+    });
+    try {
+      const ta = textarea(el);
+      await focusByKeyboard(ta);
+      await sendKeys({ type: '{{wor}}' });
+      ta.setSelectionRange(5, 5);
+      ta.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      await popover.updateComplete;
+      expect(popover.open).to.equal(true);
+      await sendKeys({ press: 'Enter' });
+      expect([el.value, ta.selectionStart]).to.deep.equal(['{{input}}', 9]);
+      expect(ta.ownerDocument.execCommand('undo')).to.equal(true);
+      expect(el.value).to.equal('{{wor}}');
+    } finally {
+      dispose();
+    }
+  });
+
   it('grows with the value in auto resize mode without counting the placeholder', async () => {
     const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor resize="auto" rows="2" placeholder=${'long placeholder '.repeat(40)}></lr-markdown-editor>`);
     const ta = textarea(el);

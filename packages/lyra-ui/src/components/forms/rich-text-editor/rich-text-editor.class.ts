@@ -228,10 +228,10 @@ function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.j
  * Composition: listen to `lr-selection-change`, position `<lr-selection-toolbar>` with
  * `selectionRect()`, and call `applyFormat()`. For mentions, pass the editor itself to
  * `attachMentionTrigger(editor, popover, { trigger: '@' })`: it implements the
- * `LyraMentionTextSurface` protocol (`textBeforeCaret()`, `caretRect()`, `replaceBeforeCaret()`), so
- * the popover opens at the caret, ArrowUp/ArrowDown move into its list, Enter or Tab inserts the
- * chosen label as plain text after the trigger, and Escape closes it, all without the editor's own
- * keys acting on the consumed keystroke.
+ * `LyraMentionTextSurface` protocol (`textBeforeCaret()`, `textAfterCaret()`, `caretRect()`,
+ * `replaceBeforeCaret()`), so the popover opens at the caret, ArrowUp/ArrowDown move into its list,
+ * Enter or Tab inserts the chosen label as plain text after the trigger, and Escape closes it, all
+ * without the editor's own keys acting on the consumed keystroke.
  *
  * Server rendering emits the label, hint, error and frame at `rows` with a busy, non-editable content
  * region; the value is rendered once the editor mounts on the client, because sanitizing needs a DOM.
@@ -690,10 +690,18 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     return this.engine?.caretRect() ?? null;
   }
 
-  /** Replaces the `length` characters before a collapsed caret with plain `text`; fires `input`. */
-  replaceBeforeCaret(length: number, text: string): boolean {
-    if (!this.engine || isLiveDisabled(this) || this.readonly || !Number.isSafeInteger(length)) return false;
-    return this.engine.replaceBeforeCaret(length, String(text));
+  /** Up to `max` characters of the current text block after a collapsed caret; `''` while a range
+   *  is selected. */
+  textAfterCaret(max: number): string {
+    return this.engine?.textAfterCaret(Number.isFinite(max) ? Math.trunc(max) : 0) ?? '';
+  }
+
+  /** Replaces the `length` characters before a collapsed caret, and `lengthAfter` characters after
+   *  it, with plain `text`; fires `input`. */
+  replaceBeforeCaret(length: number, text: string, lengthAfter = 0): boolean {
+    if (!this.engine || isLiveDisabled(this) || this.readonly) return false;
+    if (!Number.isSafeInteger(length) || !Number.isSafeInteger(lengthAfter)) return false;
+    return this.engine.replaceBeforeCaret(length, String(text), lengthAfter);
   }
 
   override click(): void {

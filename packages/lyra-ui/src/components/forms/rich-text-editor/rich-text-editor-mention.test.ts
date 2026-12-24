@@ -143,6 +143,41 @@ describe('<lr-rich-text-editor> with <lr-mention-popover>', () => {
     }
   });
 
+  it('waits for matches, honours an escape, reuses closing text and undoes a completion in one step', async () => {
+    const { el, popover } = await setup('<p>{{}}</p>');
+    const dispose = attachMentionTrigger(el, popover, [
+      { trigger: '{{', closing: '}}', escape: '\\', requireMatches: true, items: [] },
+      { trigger: '/', requireMatches: true, items: [{ suggestionId: 'sign', label: 'sign', insertText: 'Regards', replaceTrigger: true }] },
+    ]);
+    try {
+      el.focus();
+      await sendKeys({ press: 'End' });
+      await sendKeys({ press: 'ArrowLeft' });
+      await sendKeys({ press: 'ArrowLeft' });
+      await waitUntil(() => el.textAfterCaret(9) === '}}', 'the caret is inside the braces');
+      await waitUntil(() => el.textBeforeCaret(9) === '{{');
+      expect(popover.open).to.equal(false);
+      popover.items = [{ suggestionId: 'input', label: 'Workflow input', insertText: 'input' }];
+      await waitUntil(() => popover.open, 'opens once a candidate matches');
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => el.value === '<p>{{input}}</p>', 'the closing text is reused');
+      expect([el.textBeforeCaret(20), el.textAfterCaret(20)]).to.deep.equal(['{{input}}', '']);
+      el.undo();
+      expect(el.value).to.equal('<p>{{}}</p>');
+      el.redo();
+      await sendKeys({ press: 'End' });
+      await sendKeys({ type: ' /si' });
+      await waitUntil(() => popover.open, 'the command list opens');
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => el.value === '<p>{{input}} Regards</p>', 'the trigger is replaced too');
+      await sendKeys({ type: ' \\{{' });
+      await waitUntil(() => el.value.endsWith('\\{{</p>'));
+      expect(popover.open).to.equal(false);
+    } finally {
+      dispose();
+    }
+  });
+
   it('never opens while the editor is read-only', async () => {
     const { el, popover, dispose } = await setup('<p>See @A</p>');
     try {

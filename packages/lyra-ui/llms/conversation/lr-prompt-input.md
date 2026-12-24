@@ -76,7 +76,7 @@ the limit clears it. Initial mounting and reconnecting are quiet; later changed 
 politely announced.
 
 `LyraPromptSuggestion` extends `LyraMentionItem { suggestionId, label, description?, icon?, disabled? }`
-with optional `insertText` (defaults to `label`). The selected occurrence's original, pre-filter `index`
+with optional `insertText` (defaults to `label`) and `replaceTrigger` (the text also replaces `@` or `/`). The selected occurrence's original, pre-filter `index`
 is preserved in the event detail. `LyraPromptInputAttachment` replaces `DocumentRef.id` with
 `attachmentId` and adds `file?`, `bytes?`, `status?: 'pending' | 'uploading' | 'error' | 'success'`,
 and numeric `progress?`.

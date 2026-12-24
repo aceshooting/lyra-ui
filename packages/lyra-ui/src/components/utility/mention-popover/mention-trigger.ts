@@ -16,8 +16,15 @@ export interface LyraMentionTextSurface {
   textBeforeCaret(max: number): string;
   /** The caret's viewport rectangle, or `null` when there is none to measure. */
   caretRect(): DOMRect | null;
-  /** Replaces the `length` characters before the collapsed caret with plain `text`; returns whether it did. */
-  replaceBeforeCaret(length: number, text: string): boolean;
+  /**
+   * Replaces the `length` characters before the collapsed caret with plain `text`, leaving the caret
+   * after it; returns whether it did. `lengthAfter` characters after the caret are replaced too: it is
+   * above 0 only for a surface that implements `textAfterCaret()`.
+   */
+  replaceBeforeCaret(length: number, text: string, lengthAfter?: number): boolean;
+  /** Up to `max` characters of the current text block after a collapsed caret; `''` for a range.
+   *  Optional: with it, a completion reuses closing text that already follows the caret. */
+  textAfterCaret?(max: number): string;
 }
 
 export type LyraMentionField =
@@ -30,6 +37,8 @@ type SurfaceField = HTMLElement & LyraMentionTextSurface & { readonly value: str
 
 /** How far back a text surface is read for the trigger; a query longer than this never completes. */
 const SURFACE_LOOKBEHIND = 512;
+/** Read before that, so the wordStart and escape checks at its edge see the real preceding text. */
+const SURFACE_LEAD = 64;
 
 function isTextSurface(field: LyraMentionField): field is SurfaceField {
   if (field.localName === 'input' || field.localName === 'textarea' || 'input' in field) return false;
@@ -41,7 +50,8 @@ function isTextSurface(field: LyraMentionField): field is SurfaceField {
 export interface LyraMentionTriggerOptions {
   /** Opening token, retained when the chosen label replaces the typed query. */
   trigger: string;
-  /** Text appended after the chosen label. */
+  /** Text appended after the chosen label. When it already follows the caret, as in an editor that
+   *  closes brackets itself, it is reused instead of inserted twice. */
   closing?: string | undefined;
   /** Tokens that end a query. Defaults to a newline and the nonempty closing token. */
   terminators?: readonly string[] | undefined;
@@ -51,6 +61,17 @@ export interface LyraMentionTriggerOptions {
    * plain text inside links, paths and addresses.
    */
   wordStart?: boolean | undefined;
+  /**
+   * Text that, right before the trigger, makes it plain text: with `'\\'`, `\{{` never opens the list
+   * for `{{`. A doubled escape is a literal one, so the trigger after `\\` works again. The escape stays
+   * in the field.
+   */
+  escape?: string | undefined;
+  /**
+   * Keeps the list closed while no candidate matches the query, instead of showing the "no matches"
+   * message. It opens once a candidate matches, also when `popover.items` is assigned later.
+   */
+  requireMatches?: boolean | undefined;
   /**
    * Optional candidates, or a function asked for them each time this trigger opens the list. The
    * popover's items and filter can also be updated directly, for example once a request ends.
@@ -64,6 +85,8 @@ interface TriggerRule {
   readonly closing: string;
   readonly terminators: readonly string[];
   readonly wordStart: boolean;
+  readonly escape: string;
+  readonly requireMatches: boolean;
   readonly items: LyraMentionTriggerOptions['items'];
 }
 
@@ -80,7 +103,7 @@ const isList = (
 
 function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): readonly TriggerRule[] {
   return (isList(options) ? options : [options]).map((entry) => {
-    const { trigger, closing, terminators, wordStart, items } = entry ?? ({} as LyraMentionTriggerOptions);
+    const { trigger, closing, terminators, wordStart, escape, requireMatches, items } = entry ?? ({} as LyraMentionTriggerOptions);
     if (typeof trigger !== 'string' || trigger.length === 0) throw new TypeError('A mention trigger must contain text.');
     const safeClosing = typeof closing === 'string' ? closing : '';
     const rawTerminators = terminators === undefined
@@ -96,6 +119,8 @@ function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionT
       closing: safeClosing,
       terminators: safeTerminators,
       wordStart: Boolean(wordStart),
+      escape: typeof escape === 'string' ? escape : '',
+      requireMatches: Boolean(requireMatches),
       items,
     };
   });
@@ -104,6 +129,20 @@ function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionT
 /** What can stand right before a word: a space, an opening bracket or quote, or text and
  *  punctuation of a script written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Burmese). */
 const BEFORE_WORD = /[\s\p{Ps}\p{Pi}"'\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3001-\u303f\u30fc\uff01\uff0c\uff1a\uff1b\uff1f]$/u;
+
+/** Whether the trigger at `start` is, or overlaps, one that an odd run of its escape text precedes. */
+function isEscaped(prefix: string, start: number, rules: readonly TriggerRule[]): boolean {
+  return rules.some(({ trigger, escape }) => {
+    if (!escape) return false;
+    for (let at = start; at >= 0 && at > start - trigger.length; at--) {
+      if (!prefix.startsWith(trigger, at)) continue;
+      let escaped = false;
+      for (let left = at - escape.length; left >= 0 && prefix.startsWith(escape, left); left -= escape.length) escaped = !escaped;
+      if (escaped) return true;
+    }
+    return false;
+  });
+}
 
 /** The trigger that owns the text before the caret: the nearest one, or the longer of two ending together. */
 function matchTrigger(prefix: string, rules: readonly TriggerRule[], minStart = 0): TriggerMatch | undefined {
@@ -115,6 +154,7 @@ function matchTrigger(prefix: string, rules: readonly TriggerRule[], minStart = 
     if (best && (from < best.from || (from === best.from && rule.trigger.length <= best.rule.trigger.length))) continue;
     // Two code units cover any character, so a long text is never scanned for its last one.
     if (rule.wordStart && start > 0 && !BEFORE_WORD.test(prefix.slice(Math.max(0, start - 2), start))) continue;
+    if (isEscaped(prefix, start, rules)) continue;
     const query = prefix.slice(from);
     if (!rule.terminators.some(token => query.includes(token))) best = { rule, from, query };
   }
@@ -134,13 +174,45 @@ function candidateSource(popover: LyraMentionPopover): (rule: TriggerRule, openi
   };
 }
 
+/** What a trigger session keeps, whichever route its field takes. */
+interface TriggerSession {
+  readonly rule: TriggerRule;
+  readonly query: string;
+  /** Held closed by `requireMatches` until a candidate matches. */
+  waiting: boolean;
+}
+
+/** Whether a match opens the list anew. A session held closed stays the same one until its trigger is
+ *  typed again, so a candidate function is not asked at every keystroke. */
+function opensAnew(popover: LyraMentionPopover, session: TriggerSession | undefined, { rule, query }: TriggerMatch): boolean {
+  if (session?.rule !== rule) return true;
+  return session.waiting ? query === '' && session.query !== '' : !popover.open;
+}
+
+/** Opens the list for its session, or holds it closed while `requireMatches` finds no candidate. */
+function present(popover: LyraMentionPopover, session: TriggerSession): void {
+  session.waiting = session.rule.requireMatches && popover.filteredItems.length === 0;
+  popover.open = !session.waiting;
+}
+
+/** The edit that completes a session: the new text and how much it replaces around the query. */
+function completionEdit(rule: TriggerRule, text: string, replaceTrigger: boolean, following: string) {
+  return {
+    text: replaceTrigger ? text : text + rule.closing,
+    before: replaceTrigger ? rule.trigger.length : 0,
+    after: following.startsWith(rule.closing) ? rule.closing.length : 0,
+  };
+}
+
 /**
  * Connect a native or Lyra text field, or a {@link LyraMentionTextSurface} such as
  * `<lr-rich-text-editor>`, to a mention popover. Returns an idempotent disposer.
  * Pass a list of options to share one popover between several triggers, each with its own
  * candidates and closing text; the trigger nearest before the caret opens the list.
- * Completion edits the field at the caret, preserving the trigger and the text after the caret; a
- * text surface receives it as plain text through `replaceBeforeCaret()`.
+ * Completion replaces the typed query with the item's `insertText`, or its `label`, and adds the
+ * closing text unless it already follows the caret. The trigger stays unless the item sets
+ * `replaceTrigger`; other text is preserved. A text surface receives the edit as plain text through
+ * `replaceBeforeCaret()`.
  * Call preventDefault() on lr-mention-select to provide your own insertion.
  */
 export function attachMentionTrigger(
@@ -166,7 +238,7 @@ function attachNativeTrigger(
   const listeners = { signal: controller.signal };
   let composing = false;
   let inserting = false;
-  let session: { control: NativeField; value: string; from: number; to: number; rule: TriggerRule } | undefined;
+  let session: (TriggerSession & { control: NativeField; value: string; from: number; to: number }) | undefined;
   const offer = candidateSource(popover);
   const native = () => 'input' in field ? field.input : field;
   const ownsFocus = () => {
@@ -188,7 +260,7 @@ function attachNativeTrigger(
     const match = matchTrigger(control.value.slice(0, to), rules);
     if (!match) { close(); return; }
     const { rule, from, query } = match;
-    const opening = !popover.open || session?.rule !== rule;
+    const opening = opensAnew(popover, session, match);
     popover.anchor = control;
     popover.query = query;
     try {
@@ -197,36 +269,41 @@ function attachNativeTrigger(
       close();
       return;
     }
-    session = { control, value: control.value, from, to, rule };
-    popover.open = true;
+    session = { control, value: control.value, from, to, rule, query, waiting: false };
+    present(popover, session);
   };
   const sessionValid = () => {
     const control = native();
     return Boolean(
       session && control === session.control && field.isConnected && popover.isConnected &&
-      popover.open && popover.anchor === control && editable(control) && !composing &&
+      popover.anchor === control && editable(control) && !composing &&
       field.value === session.value && control.value === session.value && ownsFocus(),
     );
   };
-  const current = () =>
+  const live = () =>
     Boolean(
       session && sessionValid() &&
       session.control.selectionStart === session.to && session.control.selectionEnd === session.to,
     );
-  const complete = (label: string) => {
+  const current = () => popover.open && live();
+  const complete = (insert: string, replaceTrigger: boolean) => {
     if (!session || !current()) return;
     const expected = session;
-    const { control, from, to, rule } = expected;
-    const text = label + rule.closing;
+    const { control, rule } = expected;
+    const { text, before, after } = completionEdit(rule, insert, replaceTrigger, control.value.slice(expected.to));
+    const from = expected.from - before;
+    const to = expected.to + after;
     if (control.maxLength >= 0 && control.value.length - (to - from) + text.length > control.maxLength) return;
     inserting = true;
     try {
       control.focus({ preventScroll: true });
       // Refocusing a single-line input can select all or move the caret in some engines; re-verify
       // session identity, connection, editability, value and focus before restoring the range.
-      if (session !== expected || !sessionValid() || activeFocusFromHost(field) !== control) return;
+      if (session !== expected || !popover.open || !sessionValid() || activeFocusFromHost(field) !== control) return;
+      // Nothing to insert or remove: a `delete` command at a collapsed caret would erase a character.
+      if (!text && from === to) return;
       control.setSelectionRange(from, to);
-      if (!control.ownerDocument.execCommand?.('insertText', false, text)) {
+      if (!control.ownerDocument.execCommand?.(text ? 'insertText' : 'delete', false, text)) {
         control.setRangeText(text, from, to, 'end');
         dispatchNativeInputEvent(control, { data: text, inputType: 'insertReplacementText' });
       }
@@ -245,7 +322,10 @@ function attachNativeTrigger(
     prepare() {
       if (!current()) return undefined;
       const expected = session;
-      return label => { if (expected === session) complete(label); };
+      return (text, replaceTrigger) => { if (expected === session) complete(text, replaceTrigger); };
+    },
+    refresh() {
+      if (session?.rule.requireMatches && !inserting && (session.waiting || popover.open) && live()) present(popover, session);
     },
     dispose,
   });
@@ -286,7 +366,7 @@ function attachSurfaceTrigger(
   const listeners = { signal: controller.signal };
   let composing = false;
   let inserting = false;
-  let session: { prefix: string; query: string; value: string; rule: TriggerRule } | undefined;
+  let session: (TriggerSession & { prefix: string; value: string }) | undefined;
   const offer = candidateSource(popover);
   const focused = () => composedContains(field, activeFocusFromHost(field));
   const ownsFocus = () => {
@@ -301,13 +381,12 @@ function attachSurfaceTrigger(
   const sync = () => {
     if (inserting) return;
     if (composing || !field.isConnected || !popover.isConnected || !editable() || !focused()) { close(); return; }
-    // Read two extra leading code units so wordStart checks at the lookbehind boundary see the real preceding character.
-    const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND + 2);
+    const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND + SURFACE_LEAD);
     const minStart = Math.max(0, prefix.length - SURFACE_LOOKBEHIND);
     const match = matchTrigger(prefix, rules, minStart);
     if (!match) { close(); return; }
     const { rule, query } = match;
-    const opening = !popover.open || session?.rule !== rule;
+    const opening = opensAnew(popover, session, match);
     popover.anchor = field;
     popover.query = query;
     try {
@@ -316,22 +395,25 @@ function attachSurfaceTrigger(
       close();
       return;
     }
-    session = { prefix, query, value: field.value, rule };
-    popover.open = true;
+    session = { prefix, query, value: field.value, rule, waiting: false };
+    present(popover, session);
   };
-  const current = () =>
+  const live = () =>
     Boolean(
-      session && field.isConnected && popover.isConnected && popover.open && popover.anchor === field &&
+      session && field.isConnected && popover.isConnected && popover.anchor === field &&
       editable() && !composing && field.value === session.value && ownsFocus() &&
-      field.textBeforeCaret(SURFACE_LOOKBEHIND + 2) === session.prefix,
+      field.textBeforeCaret(SURFACE_LOOKBEHIND + SURFACE_LEAD) === session.prefix,
     );
-  const complete = (label: string) => {
+  const current = () => popover.open && live();
+  const complete = (insert: string, replaceTrigger: boolean) => {
     if (!session || !current()) return;
     const { query, rule } = session;
     inserting = true;
     let replaced = false;
     try {
-      replaced = field.replaceBeforeCaret(query.length, label + rule.closing);
+      const following = rule.closing ? field.textAfterCaret?.(rule.closing.length) ?? '' : '';
+      const { text, before, after } = completionEdit(rule, insert, replaceTrigger, following);
+      replaced = field.replaceBeforeCaret(query.length + before, text, after);
     } finally {
       inserting = false;
       session = undefined;
@@ -348,7 +430,10 @@ function attachSurfaceTrigger(
     prepare() {
       if (!current()) return undefined;
       const expected = session;
-      return label => { if (expected === session) complete(label); };
+      return (text, replaceTrigger) => { if (expected === session) complete(text, replaceTrigger); };
+    },
+    refresh() {
+      if (session?.rule.requireMatches && !inserting && (session.waiting || popover.open) && live()) present(popover, session);
     },
     dispose,
   });

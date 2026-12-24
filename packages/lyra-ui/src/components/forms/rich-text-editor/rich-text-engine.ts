@@ -93,7 +93,8 @@ export interface RichTextEngine {
   selectionRect(): DOMRect | null;
   textBeforeCaret(max: number): string;
   caretRect(): DOMRect | null;
-  replaceBeforeCaret(length: number, text: string): boolean;
+  textAfterCaret(max: number): string;
+  replaceBeforeCaret(length: number, text: string, lengthAfter?: number): boolean;
   /** Diff-syncs editable-element attributes without triggering a ProseMirror view prop refresh. */
   syncAttributes(): void;
   /** Re-reads settings that shape the view (editable, attributes, input rules). */
@@ -887,11 +888,21 @@ export function createRichTextEngine(
       const { head } = view.state.selection;
       return rectAround(head, head);
     },
-    replaceBeforeCaret(length, text) {
+    textAfterCaret(max) {
+      const { $from, empty } = view.state.selection;
+      if (!empty) return '';
+      return textBetween(view.state.doc, $from.pos, Math.min($from.end(), $from.pos + Math.max(0, max)));
+    },
+    replaceBeforeCaret(length, text, lengthAfter = 0) {
       return run((state, dispatch) => {
         const { $from, empty } = state.selection;
-        if (!empty || length < 0 || $from.pos - length < $from.start()) return false;
-        dispatch?.(state.tr.insertText(text, $from.pos - length, $from.pos));
+        const start = $from.pos - length;
+        const end = $from.pos + lengthAfter;
+        if (!empty || length < 0 || lengthAfter < 0 || start < $from.start() || end > $from.end()) return false;
+        const tr = state.tr.insertText(text, start, end);
+        // Mapping keeps a caret at the start of the replaced range before the new text.
+        if (lengthAfter > 0) tr.setSelection(kit.state.TextSelection.create(tr.doc, start + text.length));
+        dispatch?.(tr);
         return true;
       });
     },

@@ -349,6 +349,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly description?: string;
     readonly icon?: string;
     readonly disabled?: boolean;
+    readonly replaceTrigger?: boolean;
   }`
 
 - **`components-conversation-prompt-queue-prompt-queue-contracts`** — Supporting data types and helpers for this component family.
