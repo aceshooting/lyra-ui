@@ -118,3 +118,29 @@ export const Floating: Story = {
     </div>
   `,
 };
+
+const folder: readonly LyraTransfer[] = [
+  { id: 'scan', name: 'Scan 12.pdf', status: 'paused', statusText: 'Needs a type', statusVariant: 'warning',
+    bytesDone: 740_000, bytesTotal: 740_000, showProgress: false, allowedActions: ['cancel'] },
+  { id: 'tool', name: 'setup.exe', status: 'error', statusText: 'Wrong type', statusVariant: 'danger',
+    bytesDone: 0, bytesTotal: 9_000_000, showProgress: false, showMetrics: false, allowedActions: ['remove'],
+    actions: [{ id: 'help', label: 'Allowed types', iconName: 'external-link', iconOnly: true }] },
+  { id: 'cover', name: 'Cover photo.jpg', status: 'active', statusText: 'Checking', indeterminate: true,
+    bytesDone: 3_600_000, bytesTotal: 3_600_000, disabledActions: ['pause', 'cancel'] },
+];
+
+export const EmbeddedInForm: Story = {
+  render: () => html`
+    <form @submit=${(event: SubmitEvent) => event.preventDefault()}>
+      <lr-transfer-manager
+        embedded
+        .transfers=${folder}
+        @lr-transfer-cancel=${updateQueue}
+        @lr-transfer-clear=${updateQueue}
+      >
+        <label slot="content-scan">Document type <input name="scan-type" required /></label>
+      </lr-transfer-manager>
+      <button type="submit">Continue</button>
+    </form>
+  `,
+};

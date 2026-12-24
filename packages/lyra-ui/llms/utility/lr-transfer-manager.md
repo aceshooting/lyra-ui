@@ -17,6 +17,12 @@ is collapsed.
   eligibility from `status`; including `'remove'` also shows a per-row Remove button that emits
   `lr-transfer-clear` with `{ ids: [row.id] }`. Optional `actions` renders custom per-row buttons
   after built-in actions and reports clicks through `lr-transfer-action`.
+  Optional row presentation: `statusText` replaces the built-in status word (localize it yourself)
+  and `statusVariant` gives it a tone; `showProgress: false` and `showMetrics: false` leave out the
+  bar and the bytes, rate and remaining time; `indeterminate: true` shows a moving bar that keeps
+  "x of y" without a rate or remaining time, for example while the server checks a file after its
+  last byte. `disabledActions` keeps a built-in action visible but unusable, for example while its
+  request is pending: it stays focusable, and bulk actions skip the row for it.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
   fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
@@ -24,6 +30,17 @@ is collapsed.
 - `collapsed: boolean = false` (reflected) — hides the queue and bulk actions. The named
   disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known
   and at least one transfer is not failed or cancelled.
+- `embedded: boolean = false` (reflected) — shows the rows only, without header, summary, bulk
+  actions, empty message or frame, for use inside a form. `collapsed` has no effect meanwhile. Show
+  more and the limit notice stay.
+- `renderContent?: (transfer: LyraTransfer) => TemplateResult | string | typeof nothing | null |
+  undefined` (property only) — content under a row, rendered in the component. Return `nothing` for
+  a row without content. Use the `content-<id>` slot for controls that belong to your form.
+- `focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined` (property only) —
+  names the element that takes focus when the transfer holding it is removed. Return nothing for the
+  default described below.
+- `omittedCount: number` (read-only) — how many entries of the last assigned array were left out
+  beyond the first 10,000.
 
 Give each transfer its real byte total when known. An unknown total shows indeterminate progress
 and no estimated completion time. Active transfers calculate a smoothed rate and remaining time
@@ -32,7 +49,10 @@ updates stay visible without repeatedly interrupting the screen reader. Overall 
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
 Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
-itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. Throughput and remaining
+itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. A notice
+counts the entries beyond that, also while collapsed, and `omittedCount` reports them. `transfers`
+then returns only the admitted rows, so update your own array rather than the one read back. Put
+transfers that need a decision first, since only shown rows show their content. Throughput and remaining
 time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
 rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
 unchanged counters) at least that often.
@@ -40,18 +60,34 @@ unchanged counters) at least that often.
 The region is named by the localized `transferManagerLabel` ("Transfers"); a non-blank host
 `aria-label` takes precedence. A transfer entering `done` is announced politely and one entering
 `error` assertively through the shared light-DOM announcer, including a transfer that first
-appears already finished; the initial snapshot and counter updates are not announced.
+appears already finished; the initial snapshot and counter updates are not announced. The
+announcement uses `statusText` when the row has one, and a changed `statusText` on a done or failed
+row is announced again.
+
+When the transfer holding focus is removed, whether focus was on an action or in the row's own
+content, focus moves to the element named by `focusAfterRemoval`, else to the next row (the same
+action there, or the row itself), else to the previous row, else to the disclosure, or to the region
+when embedded. Focus that is already elsewhere stays there.
+
+**Slots:** `content-<id>` — dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive
+or rich content under that row, such as a form control that finishes the upload. It stays in your
+document, so it takes part in the surrounding form, and it replaces the row's `renderContent` output.
 
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
   readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string;
   readonly allowedActions?: readonly LyraTransferAllowedAction[];
-  readonly actions?: readonly LyraTransferCustomAction[] }`
+  readonly actions?: readonly LyraTransferCustomAction[]; readonly statusText?: string;
+  readonly statusVariant?: LyraVariant; readonly showProgress?: boolean; readonly showMetrics?: boolean;
+  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[] }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 - `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
 - `LyraTransferAllowedAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`
-- `LyraTransferCustomAction { readonly id: string; readonly label: string; readonly icon?: string; readonly disabled?: boolean }`
+- `LyraTransferCustomAction { readonly id: string; readonly label: string; readonly icon?: string;
+  readonly iconName?: string; readonly iconLibrary?: string; readonly iconOnly?: boolean; readonly disabled?: boolean }`
+  — `icon` is literal text such as an arrow; `iconName` renders a vector `<lr-icon>` instead, from
+  `iconLibrary` when given. `iconOnly` hides the label, which stays in the accessible name and the tooltip.
 - `LyraTransferCustomActionDetail { readonly transferId: string; readonly actionId: string }`
 - `LyraTransferPlacement = 'header' | 'floating'`
 
@@ -69,7 +105,8 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 `active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
-`bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
+`bulk-actions`, `limit`, `list`, `item`, `name`, `status`, `detail`, `content` (wrapper of the
+`renderContent` output), `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, `action-icon`, and `empty`.
 
 **CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
@@ -115,6 +152,28 @@ stacking layer of the floating manager when `placement="floating"`.
   controller.dispatchEvent(new CustomEvent('progress', {
     detail: { id: 'archive', bytesDone: 16_000_000, bytesTotal: 48_000_000 },
   }));
+</script>
+```
+
+Inside a form, one file refused for good and one waiting for a decision:
+
+```html
+<form>
+  <lr-transfer-manager id="uploads" embedded>
+    <label slot="content-scan">Document type <input name="scan-type" required></label>
+  </lr-transfer-manager>
+</form>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-transfer-manager.js';
+
+  document.querySelector('#uploads').transfers = [
+    { id: 'scan', name: 'Scan 12.pdf', status: 'paused', statusText: 'Needs a type', statusVariant: 'warning',
+      bytesDone: 740_000, bytesTotal: 740_000, showProgress: false, allowedActions: ['cancel'] },
+    { id: 'tool', name: 'setup.exe', status: 'error', statusText: 'Wrong type', statusVariant: 'danger',
+      bytesDone: 0, bytesTotal: 9_000_000, showProgress: false, showMetrics: false, allowedActions: ['remove'] },
+    { id: 'photo', name: 'Cover photo.jpg', status: 'active', statusText: 'Checking', indeterminate: true,
+      bytesDone: 3_600_000, bytesTotal: 3_600_000, disabledActions: ['pause', 'cancel'] },
+  ];
 </script>
 ```
 

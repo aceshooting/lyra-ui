@@ -1,23 +1,28 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { bdi } from '../../../internal/bidi.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { byteFormat, formatByteAmount, formatByteSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
 import {
-  canTransferRowAction, eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics,
+  canTransferRowAction, eligibleTransferIds, isTransferRowActionEnabled, normalizeTransfers, sampleTransfers, totalTransferMetrics,
   transferMetrics, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
   type TransferBulkAction, type TransferMetrics, type TransferSample,
 } from './transfer-manager-metrics.js';
 import { styles } from './transfer-manager.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_envListLimit } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_remove, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_transferManagerBytes, LYRA_DEFAULT_transferManagerCancelAll, LYRA_DEFAULT_transferManagerCancelled, LYRA_DEFAULT_transferManagerClearFinished, LYRA_DEFAULT_transferManagerCount, LYRA_DEFAULT_transferManagerEmpty, LYRA_DEFAULT_transferManagerEta, LYRA_DEFAULT_transferManagerItemAction, LYRA_DEFAULT_transferManagerLabel, LYRA_DEFAULT_transferManagerPauseAll, LYRA_DEFAULT_transferManagerPaused, LYRA_DEFAULT_transferManagerResume, LYRA_DEFAULT_transferManagerResumeAll, LYRA_DEFAULT_transferManagerRetryAll, LYRA_DEFAULT_transferManagerUnknownEta } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
@@ -52,6 +57,7 @@ const STATUS_LABEL = {
   queued: 'statusPending', active: 'statusRunning', paused: 'transferManagerPaused', done: 'statusSuccess',
   error: 'statusError', cancelled: 'transferManagerCancelled',
 } as const;
+const ENABLED_BUTTON = 'button:not(:disabled):not([aria-disabled="true"])';
 const PAGE_SIZE = 100;
 const placementConverter = literalSetConverter<LyraTransferPlacement>(['header', 'floating'], 'header');
 
@@ -62,9 +68,20 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * Throughput and remaining time expire after ten seconds without a new snapshot, so a stalled
  * connection reads as unknown rather than as its last speed; supply a fresh snapshot (even with
  * unchanged counters) at least that often while transfers are active. Completion and failure of
- * a transfer are announced to assistive technology; counter updates are not.
+ * a transfer are announced to assistive technology, with the row's own `statusText` when it has
+ * one; counter updates are not.
+ *
+ * The queue admits the first 10,000 entries. A notice shows how many more were left out, and
+ * `omittedCount` reports that number to the application.
+ *
+ * When the row holding focus is removed, focus moves to the target named by `focusAfterRemoval`,
+ * else to the next row (the same action there, or the row itself), else to the previous row, else to
+ * the disclosure or the region.
  *
  * @customElement lr-transfer-manager
+ * @slot content-<id> - Dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive or
+ *   rich content under that transfer's row, such as a form that finishes the upload. It replaces the
+ *   `renderContent` output of the same row and is shown while the row is.
  * @event lr-transfer-pause - Requests pausing queued or active transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-resume - Requests resuming paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-cancel - Requests cancelling queued, active or paused transfers. Detail contains eligible ids in input order.
@@ -83,6 +100,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @csspart name - The transfer name.
  * @csspart status - The localized transfer state.
  * @csspart detail - Optional plain-text transfer context.
+ * @csspart content - Wrapper of the `renderContent` output under one row.
  * @csspart metrics - The byte, rate and remaining-time values.
  * @csspart bytes - Transferred and known total bytes.
  * @csspart rate - The measured transfer rate.
@@ -91,6 +109,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @csspart item-actions - Available actions for one transfer.
  * @csspart action - A transfer action or the button revealing additional rows.
  * @csspart action-icon - Optional decorative leading icon inside a custom row action button.
+ * @csspart limit - The notice counting transfers left out beyond the admission limit.
  * @csspart empty - The empty queue message.
  * @cssprop [--lr-transfer-manager-z-index=var(--lr-layer-popover)] - Stacking layer of the floating manager (`placement="floating"`).
  * @status experimental
@@ -104,6 +123,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     cancel: LYRA_DEFAULT_cancel,
     collapse: LYRA_DEFAULT_collapse,
     connectorManagerStatusChanged: LYRA_DEFAULT_connectorManagerStatusChanged,
+    envListLimit: LYRA_DEFAULT_envListLimit,
     expand: LYRA_DEFAULT_expand,
     pause: LYRA_DEFAULT_pause,
     remove: LYRA_DEFAULT_remove,
@@ -159,9 +179,30 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   set transfers(value: readonly LyraTransfer[]) {
     const referenceable = value !== null && typeof value === 'object';
     if (value === this.rows || (referenceable && this.inputRef?.deref() === value)) return;
-    this.rows = normalizeTransfers(value);
+    this.omitted = 0;
+    this.rows = normalizeTransfers(value, count => { this.omitted = count; });
     this.inputRef = referenceable ? new WeakRef(value) : undefined;
   }
+
+  private omitted = 0;
+  /** How many entries of the last assigned `transfers` array lie beyond the first 10,000 and were
+   *  left out. Keep your own array as the source: `transfers` returns only the admitted rows. */
+  get omittedCount(): number { return this.omitted; }
+
+  /** Renders optional content under a row, for content that needs no light DOM. Form controls
+   *  belonging to a surrounding form go in the `content-<id>` slot instead. Called on every update
+   *  for each shown row; a nullish value or `nothing` renders no wrapper. */
+  @property({ attribute: false }) renderContent?: (
+    transfer: LyraTransfer
+  ) => TemplateResult | string | typeof nothing | null | undefined;
+
+  /** Names the element that takes focus when the transfer holding it is removed, called with that
+   *  transfer's id. Return nothing to keep the default, which is the next row. */
+  @property({ attribute: false }) focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined;
+
+  /** Show the rows only, without header, summary, bulk actions, empty message or frame, for use inside
+   *  a form or another surface that provides them. `collapsed` has no effect meanwhile. */
+  @property({ type: Boolean, reflect: true }) embedded = false;
 
   /** Hide the transfer list while keeping the summary and disclosure available. */
   @property({ type: Boolean, reflect: true }) collapsed = false;
@@ -185,40 +226,69 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private samples: ReadonlyMap<string, TransferSample> = new Map();
   private summary = totalTransferMetrics(this.rows, this.samples);
   private bulkActions: readonly TransferBulkAction[] = [];
+  private enabledBulkActions: ReadonlySet<TransferBulkAction> = new Set();
+  /** Whether any row action names an `lr-icon`, so its registration is needed. */
+  private namesIcons = false;
   @state() private rateStale = false;
   private staleTimer?: number;
   /** The window that scheduled `staleTimer`, so an adopted host clears it in the same realm. */
   private staleTimerHost?: Pick<Window, 'setTimeout' | 'clearTimeout'>;
-  /** Each live row's last seen status; undefined until the first observation after connecting. */
-  private statuses?: Map<string, string>;
+  /** Each live row as last seen; undefined until the first observation after connecting. */
+  private seen?: ReadonlyMap<string, LyraTransfer>;
+  private seenOmitted = 0;
   /** The first row index a "Show more" activation revealed, for focus repair. */
   private revealedFrom = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+
+  private readonly rowFocus: TransferRowFocusController;
 
   constructor() {
     super();
     repairControlFocusOnUpdate(this, control => {
       const id = control.dataset['transferId'];
       const disclosure = this.renderRoot.querySelector<HTMLButtonElement>('[part="disclosure"]');
-      if (!this.collapsed && id !== undefined) {
+      const firstAction = (row?: HTMLElement): HTMLButtonElement | null | undefined => row?.querySelector<HTMLButtonElement>(ENABLED_BUTTON);
+      if (!this.listHidden && id !== undefined) {
         const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(item => item.dataset['id'] === id);
-        return [row?.querySelector<HTMLButtonElement>('button:not(:disabled)'), disclosure];
+        // Focus leaving with its row is repaired by the row focus controller.
+        return row ? [firstAction(row), disclosure] : [];
       }
-      if (!this.collapsed && control.hasAttribute('data-more')) {
+      if (!this.listHidden && control.hasAttribute('data-more')) {
         const revealed = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].slice(this.revealedFrom);
-        return [...revealed.map(item => item.querySelector<HTMLButtonElement>('button:not(:disabled)')), disclosure];
+        const actions = revealed.map(firstAction);
+        const [first] = revealed;
+        return [...actions, first && !actions.some(Boolean) ? staticFocusTarget(first) : undefined, disclosure];
       }
-      if (!this.collapsed && control.dataset['action']) {
-        return [this.renderRoot.querySelector<HTMLButtonElement>('[part="bulk-actions"] button'), disclosure];
+      if (!this.listHidden && control.dataset['action']) {
+        return [this.renderRoot.querySelector<HTMLButtonElement>(`[part="bulk-actions"] ${ENABLED_BUTTON}`), disclosure ?? this.restingTarget];
       }
-      return [disclosure];
+      return [disclosure ?? this.restingTarget];
     });
+    this.rowFocus = new TransferRowFocusController(this, {
+      has: id => this.rows.some(row => row.id === id),
+      named: id => this.focusAfterRemoval?.(id),
+      resting: () => this.restingTarget,
+    });
+  }
+
+  /** Where focus rests when nothing nearer can take it: the disclosure, or the region without one. */
+  private get restingTarget(): HTMLElement | null {
+    const disclosure = this.renderRoot.querySelector<HTMLElement>('[part="disclosure"]');
+    if (disclosure) return disclosure;
+    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    return base && staticFocusTarget(base);
+  }
+
+  private get listHidden(): boolean { return this.collapsed && !this.embedded; }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) {
-      this.statuses = new Map(this.rows.map(row => [row.id, row.status]));
+      this.observeRows();
       this.sample();
       this.requestUpdate();
     }
@@ -227,7 +297,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.samples = new Map();
-    this.statuses = undefined;
+    this.seen = undefined;
     this.clearStaleTimer();
   }
 
@@ -243,32 +313,45 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       this.sample();
       this.visibleCount = Math.max(PAGE_SIZE, Math.min(this.visibleCount, this.rows.length));
     }
-    if (changed.has('collapsed') && this.collapsed) this.visibleCount = PAGE_SIZE;
+    if (this.listHidden && (changed.has('collapsed') || changed.has('embedded'))) this.visibleCount = PAGE_SIZE;
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.namesIcons) ensureLazyChildren(this, 'transfer-manager');
     if (!this.isConnected) return;
     // The first observation after connecting is silent, so mounting never announces. Afterwards a
     // row entering done or error is announced, including one that arrives already finished; the
     // map holds only live rows, so a cleared id that returns is announced again.
-    if (this.statuses === undefined) {
-      this.statuses = new Map(this.rows.map(row => [row.id, row.status]));
+    const previous = this.seen;
+    if (previous === undefined) {
+      this.observeRows();
       return;
     }
     if (!changed.has('transfers')) return;
-    const previous = this.statuses;
-    const next = new Map<string, string>();
     for (const row of this.rows) {
-      next.set(row.id, row.status);
-      if (previous.get(row.id) === row.status) continue;
+      const before = previous.get(row.id);
+      // A finished row whose own status text changes reads differently, so it is announced again.
+      if (before?.status === row.status && (row.statusText === undefined || before.statusText === row.statusText)) continue;
       const politeness = row.status === 'done' ? 'polite' : row.status === 'error' ? 'assertive' : undefined;
       if (!politeness) continue;
       this.announcements.announce(this.localize('connectorManagerStatusChanged', undefined, {
-        name: row.name, status: this.localize(STATUS_LABEL[row.status]),
+        name: row.name, status: row.statusText ?? this.localize(STATUS_LABEL[row.status]),
       }), politeness);
     }
-    this.statuses = next;
+    if (this.omitted > 0 && this.seenOmitted === 0) this.announcements.announcePolite(this.limitText());
+    this.observeRows();
+  }
+
+  private observeRows(): void {
+    this.seen = new Map(this.rows.map(row => [row.id, row]));
+    this.seenOmitted = this.omitted;
+  }
+
+  private limitText(): string {
+    return this.localize('envListLimit', undefined, {
+      count: this.formatLocaleNumber(this.rows.length), omitted: this.formatLocaleNumber(this.omitted),
+    });
   }
 
   private sample(): void {
@@ -284,6 +367,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }
     this.summary = totalTransferMetrics(this.rows, this.samples);
     this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferRowAction(row, action)));
+    this.enabledBulkActions = new Set(this.bulkActions.filter(action => this.rows.some(row => isTransferRowActionEnabled(row, action))));
+    this.namesIcons = this.rows.some(row => row.actions?.some(action => action.iconName !== undefined));
   }
 
   private requestAction(action: TransferBulkAction, id?: string): void {
@@ -292,7 +377,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       ids = eligibleTransferIds(this.rows, action);
     } else {
       const row = this.rows.find(item => item.id === id);
-      if (!row || !canTransferRowAction(row, action)) return;
+      if (!row || !isTransferRowActionEnabled(row, action)) return;
       ids = Object.freeze([id]);
     }
     if (!ids.length) return;
@@ -314,18 +399,26 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   private actionButton(action: TransferBulkAction, row?: LyraTransfer): TemplateResult {
     const label = row ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
+    // Not natively disabled: the action that was just activated keeps focus while its request is pending.
+    const disabled = row ? !isTransferRowActionEnabled(row, action) : !this.enabledBulkActions.has(action);
     return html`<button type="button" part="action" data-action=${action} data-transfer-id=${row?.id ?? nothing}
+      aria-disabled=${String(disabled)}
       aria-label=${row ? this.localize('transferManagerItemAction', undefined, { action: label, name: row.name }) : nothing}
       @click=${() => this.requestAction(action, row?.id)}>${label}</button>`;
   }
 
   private customActionButton(custom: LyraTransferCustomAction, row: LyraTransfer): TemplateResult {
+    const icon = custom.iconName
+      ? html`<lr-icon .strings=${this.strings} name=${custom.iconName} library=${ifDefined(custom.iconLibrary)}></lr-icon>`
+      : custom.icon;
+    const iconOnly = custom.iconOnly === true && icon !== undefined;
+    const name = this.localize('transferManagerItemAction', undefined, { action: custom.label, name: row.name });
     return html`<button type="button" part="action" data-custom-action=${custom.id} data-transfer-id=${row.id}
-      aria-label=${this.localize('transferManagerItemAction', undefined, { action: custom.label, name: row.name })}
+      aria-label=${name} title=${iconOnly ? name : nothing} ?data-icon-only=${iconOnly}
       ?disabled=${custom.disabled === true}
       @click=${() => this.requestCustomAction(row.id, custom.id)}>${
-      custom.icon ? html`<span part="action-icon" aria-hidden="true">${custom.icon}</span>` : nothing
-    }${custom.label}</button>`;
+      icon ? html`<span part="action-icon" aria-hidden="true">${icon}</span>` : nothing
+    }${iconOnly ? nothing : custom.label}</button>`;
   }
 
   private rowBuiltInActions(row: LyraTransfer): readonly TransferBulkAction[] {
@@ -367,19 +460,40 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   private renderRow(row: LyraTransfer, index: number): TemplateResult {
     const value = transferMetrics(row, this.samples.get(row.id));
+    const content = this.renderContent?.(row) ?? nothing;
     return html`<li part="item" data-id=${row.id} data-status=${row.status}
       aria-posinset=${index + 1} aria-setsize=${this.rows.length}
-    ><bdi part="name">${row.name}</bdi><span part="status">${this.localize(STATUS_LABEL[row.status])}</span>${
+    ><bdi part="name">${row.name}</bdi><span part="status" data-status-variant=${row.statusVariant ?? nothing}>${
+      row.statusText === undefined ? this.localize(STATUS_LABEL[row.status]) : bdi(row.statusText)
+    }</span>${
       row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing
-    }<progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>${
-      this.metrics(value)
+    }${row.showProgress === false ? nothing : html`<progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>`}${
+      row.showMetrics === false ? nothing : this.metrics(value)
     }<div part="item-actions">${repeat(this.rowBuiltInActions(row), action => action,
       action => this.actionButton(action, row))}${row.actions ? repeat(row.actions, custom => custom.id,
-      custom => this.customActionButton(custom, row)) : nothing}</div></li>`;
+      custom => this.customActionButton(custom, row)) : nothing}</div><slot name=${`content-${row.id}`}>${
+      content === nothing || content === '' ? nothing : html`<div part="content">${content}</div>`
+    }</slot></li>`;
+  }
+
+  private renderList(): TemplateResult {
+    const count = this.rows.length;
+    const more = Math.min(PAGE_SIZE, count - this.visibleCount);
+    return html`${count ? html`<ul part="list" role="list" @focusin=${this.rowFocus.onFocusin} @focusout=${this.rowFocus.onFocusout}>${
+      repeat(this.rows.slice(0, this.visibleCount), row => row.id, (row, index) => this.renderRow(row, index))
+    }</ul>` : this.embedded ? nothing : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
+      more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>${
+        this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
+      }</button>` : nothing
+    }`;
   }
 
   override render(): TemplateResult {
     const label = hostAriaLabel(this) ?? this.localize('transferManagerLabel');
+    const limit = this.omitted > 0 ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing;
+    if (this.embedded) {
+      return html`<section part="base" aria-label=${label}>${limit}<div part="panel">${this.renderList()}</div></section>`;
+    }
     const count = this.rows.length;
     const countLabel = this.localize('transferManagerCount', undefined, { count: this.formatLocaleNumber(count), pluralCount: count });
     // Failed and cancelled rows leave the aggregate, so a queue of only those has no percentage.
@@ -388,7 +502,6 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       // Round down so an unfinished queue never reads 100 %.
       : this.formatLocaleNumber(Math.floor(this.summary.progress) / 100, { style: 'percent', maximumFractionDigits: 0 });
     const action = this.collapsed ? this.localize('expand') : this.localize('collapse');
-    const more = Math.min(PAGE_SIZE, count - this.visibleCount);
     return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
       aria-controls="panel" aria-description=${action}
       @click=${() => { this.collapsed = !this.collapsed; }}
@@ -398,14 +511,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       percent === undefined ? nothing : html` <span>${percent}</span>`
     }</button></div><div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>${
       this.collapsed || !count ? nothing : this.metrics(this.summary)
-    }</div><div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${
+    }</div>${limit}<div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${
       repeat(this.bulkActions, action => action, action => this.actionButton(action))
-    }</div>${count ? html`<ul part="list" role="list">${repeat(this.rows.slice(0, this.visibleCount), row => row.id,
-      (row, index) => this.renderRow(row, index))}</ul>` : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
-      more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>${
-        this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
-      }</button>` : nothing
-    }`}</div></section>`;
+    }</div>${this.renderList()}`}</div></section>`;
   }
 }
 

@@ -1,6 +1,8 @@
 import { css } from 'lit';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { focusRingInwardMax } from '../../../internal/interactive-control.styles.js';
 import { blockHost, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -30,7 +32,12 @@ export const styles = css`
     overflow: auto;
     box-shadow: var(--lr-shadow-l);
   }
-  [part='header'], [part='summary'], [part='panel'] {
+  :host([embedded]) [part='base'] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  [part='header'], [part='summary'], [part='limit'], [part='panel'] {
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   [part='summary'], [part='metrics'] {
@@ -55,6 +62,15 @@ export const styles = css`
   [part='panel'] {
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
+  :host([embedded]) [part='panel'] {
+    padding: 0;
+    border-block-start: 0;
+  }
+  [part='limit'] {
+    margin: 0;
+    font-size: var(--lr-font-size-sm);
+  }
+  :host([embedded]) [part='limit'] { padding-inline: 0; }
   [part='list'] {
     list-style: none;
     padding: 0;
@@ -71,7 +87,13 @@ export const styles = css`
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
   [part='name'] { font-weight: var(--lr-font-weight-semibold); }
+  /* no-hover-state: a row or the region only receives focus from script after a removal; neither is a control. */
+  [part='item']:focus-visible, [part='base']:focus-visible { ${focusRingInwardMax} }
   [part='status'] { font-size: var(--lr-font-size-sm); }
+  [part='status'][data-status-variant='brand'] { color: var(--lr-color-brand); }
+  [part='status'][data-status-variant='success'] { color: var(--lr-color-success); }
+  [part='status'][data-status-variant='warning'] { color: var(--lr-color-warning); }
+  [part='status'][data-status-variant='danger'] { color: var(--lr-color-danger); }
   [part='detail'] {
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
@@ -79,8 +101,9 @@ export const styles = css`
   /* Keep <bdi> grid items aligned with the row's inline-start edge under RTL. */
   :host(:dir(ltr)) :is([part='name'], [part='detail']) { text-align: left; }
   :host(:dir(rtl)) :is([part='name'], [part='detail']) { text-align: right; }
-  [part='item'] [part='progress'], [part='detail'], [part='metrics'], [part='item-actions'] {
+  [part='item'] [part='progress'], [part='detail'], [part='metrics'], [part='item-actions'], [part='content'], ::slotted(*) {
     grid-column: 1 / -1;
+    min-inline-size: 0;
   }
   [part='bulk-actions'], [part='item-actions'] {
     display: flex;
@@ -99,6 +122,10 @@ export const styles = css`
   ${outlinedActionStyles('[part="disclosure"]', {
     extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold);',
   })}
+  [part='action'][data-icon-only] {
+    padding: 0;
+    ${iconCentring}
+  }
   [part='action-icon'] {
     display: inline-flex;
     align-items: center;

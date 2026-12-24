@@ -1,6 +1,7 @@
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectFrozenRows, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import { LYRA_VARIANT_VALUES, type LyraVariant } from '../../../internal/variants.js';
 
 export type LyraTransferStatus = 'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled';
 export type LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry';
@@ -11,7 +12,15 @@ export type TransferBulkAction = LyraTransferAction | 'clear';
 export interface LyraTransferCustomAction {
   readonly id: string;
   readonly label: string;
+  /** Decorative literal text such as an arrow or emoji; never parsed as markup. */
   readonly icon?: string;
+  /** Decorative `<lr-icon>` name for a vector icon. Wins over `icon`. */
+  readonly iconName?: string;
+  /** Registered `<lr-icon>` library resolving `iconName`. Omitted uses the default set. */
+  readonly iconLibrary?: string;
+  /** Show only the icon. `label` stays in the accessible name and tooltip, and is shown as text
+   *  when the action has neither `icon` nor `iconName`. */
+  readonly iconOnly?: boolean;
   readonly disabled?: boolean;
 }
 
@@ -28,11 +37,25 @@ export interface LyraTransfer {
   /** Optional plain-text context supplied by the application. */
   readonly detail?: string;
   readonly status: LyraTransferStatus;
+  /** Caller-localized text shown and announced instead of the built-in word for `status`. */
+  readonly statusText?: string;
+  /** Semantic tone of the status text. Omitted keeps the plain text color. */
+  readonly statusVariant?: LyraVariant;
   readonly bytesDone: number;
   readonly bytesTotal?: number;
+  /** Set `false` to leave out this row's progress bar. */
+  readonly showProgress?: boolean;
+  /** Set `false` to leave out this row's bytes, rate and remaining time. */
+  readonly showMetrics?: boolean;
+  /** Set `true` while no bytes move but work continues, such as a server check after the last byte:
+   *  the bar is indeterminate, the bytes stay, and the rate and remaining time are left out. */
+  readonly indeterminate?: boolean;
   /** Optional explicit allowlist of built-in actions for this row (and matching bulk actions).
    *  When omitted, eligibility is derived from `status`. */
   readonly allowedActions?: readonly LyraTransferAllowedAction[];
+  /** Built-in actions that stay visible but cannot be used, for example while a request is pending.
+   *  Bulk actions skip this row for them. An action the row does not offer is not added. */
+  readonly disabledActions?: readonly LyraTransferAllowedAction[];
   /** Optional custom per-row actions reported via `lr-transfer-action`. */
   readonly actions?: readonly LyraTransferCustomAction[];
 }
@@ -107,11 +130,16 @@ function projectCustomActions(value: unknown): readonly LyraTransferCustomAction
     if (typeof id !== 'string' || !id.trim() || typeof label !== 'string' || !label.trim() || seen.has(id)) continue;
     seen.add(id);
     const icon = readOwnDataValue(entry, 'icon');
+    const iconName = readOwnDataValue(entry, 'iconName');
+    const iconLibrary = readOwnDataValue(entry, 'iconLibrary');
     const disabled = readOwnDataValue(entry, 'disabled');
     projected.push(Object.freeze({
       id,
       label,
       ...(typeof icon === 'string' && icon.trim() ? { icon } : {}),
+      ...(typeof iconName === 'string' && iconName.trim() ? { iconName } : {}),
+      ...(typeof iconLibrary === 'string' && iconLibrary.trim() ? { iconLibrary } : {}),
+      ...(readOwnDataValue(entry, 'iconOnly') === true ? { iconOnly: true } : {}),
       ...(disabled === true ? { disabled: true } : {}),
     }));
   }
@@ -131,6 +159,10 @@ function projectTransfer(row: unknown): LyraTransfer | undefined {
   const total = readOwnDataValue(row, 'bytesTotal');
   const detail = readOwnDataValue(row, 'detail');
   const allowedActions = projectAllowedActions(readOwnDataValue(row, 'allowedActions'));
+  const disabledActions = projectAllowedActions(readOwnDataValue(row, 'disabledActions'));
+  const statusText = readOwnDataValue(row, 'statusText');
+  const variant = readOwnDataValue(row, 'statusVariant');
+  const statusVariant = LYRA_VARIANT_VALUES.find(value => value === variant);
   const actions = projectCustomActions(readOwnDataValue(row, 'actions'));
   const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
   const bytesDone = finiteCount(typeof done === 'number' ? done : 0, 0, bytesTotal);
@@ -138,13 +170,20 @@ function projectTransfer(row: unknown): LyraTransfer | undefined {
     id, name, status, bytesDone,
     ...(bytesTotal === undefined ? {} : { bytesTotal }),
     ...(typeof detail === 'string' ? { detail } : {}),
+    ...(typeof statusText === 'string' && statusText.trim() ? { statusText } : {}),
+    ...(statusVariant === undefined ? {} : { statusVariant }),
+    ...(readOwnDataValue(row, 'showProgress') === false ? { showProgress: false } : {}),
+    ...(readOwnDataValue(row, 'showMetrics') === false ? { showMetrics: false } : {}),
+    ...(readOwnDataValue(row, 'indeterminate') === true ? { indeterminate: true } : {}),
     ...(allowedActions === undefined ? {} : { allowedActions }),
+    ...(disabledActions === undefined ? {} : { disabledActions }),
     ...(actions === undefined ? {} : { actions }),
   });
 }
 
-/** Admit the first valid row per exact ID and retain a frozen copy of each row's data properties. */
-export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
+/** Admit the first valid row per exact ID and retain a frozen copy of each row's data properties.
+ *  `onOmitted` receives the number of source entries beyond the admission limit, when there are any. */
+export function normalizeTransfers(value: unknown, onOmitted?: (count: number) => void): readonly LyraTransfer[] {
   let indices: string[];
   try {
     if (!Array.isArray(value)) return emptyTransfers;
@@ -160,6 +199,7 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
   } catch {
     return emptyTransfers;
   }
+  if (indices.length > PUBLIC_COLLECTION_ENTRY_LIMIT) onOmitted?.(indices.length - PUBLIC_COLLECTION_ENTRY_LIMIT);
   return projectFrozenRows<LyraTransfer>(indices, key => projectTransfer(readOwnDataValue(value, key as string)),
     PUBLIC_COLLECTION_ENTRY_LIMIT, emptyTransfers, row => row.id);
 }
@@ -174,16 +214,21 @@ function canTransferAction(status: LyraTransferStatus, action: TransferBulkActio
   }
 }
 
+const rowActionName = (action: TransferBulkAction): LyraTransferAllowedAction => action === 'clear' ? 'remove' : action;
+
+/** Whether the row offers the action, enabled or not. */
 export function canTransferRowAction(row: LyraTransfer, action: TransferBulkAction): boolean {
-  if (row.allowedActions !== undefined) {
-    const mapped: LyraTransferAllowedAction = action === 'clear' ? 'remove' : action;
-    return row.allowedActions.includes(mapped);
-  }
+  if (row.allowedActions !== undefined) return row.allowedActions.includes(rowActionName(action));
   return canTransferAction(row.status, action);
 }
 
+/** Whether the row offers the action and the application has not disabled it. */
+export function isTransferRowActionEnabled(row: LyraTransfer, action: TransferBulkAction): boolean {
+  return canTransferRowAction(row, action) && !row.disabledActions?.includes(rowActionName(action));
+}
+
 export function eligibleTransferIds(transfers: readonly LyraTransfer[], action: TransferBulkAction): readonly string[] {
-  return Object.freeze(transfers.filter(row => canTransferRowAction(row, action)).map(row => row.id));
+  return Object.freeze(transfers.filter(row => isTransferRowActionEnabled(row, action)).map(row => row.id));
 }
 
 /** Sample only consecutive active intervals. Weight each observation by elapsed time so
@@ -225,11 +270,17 @@ function metrics(bytesDone: number, bytesTotal: number | undefined, bytesPerSeco
   return { bytesDone, bytesTotal, bytesPerSecond, progress, etaSeconds, active };
 }
 
+/** An indeterminate row works without moving bytes, so it has no rate or remaining time. */
+function isMoving(row: LyraTransfer): boolean {
+  return row.status === 'active' && !row.indeterminate;
+}
+
 export function transferMetrics(row: LyraTransfer, sample?: TransferSample): TransferMetrics {
-  const active = row.status === 'active';
+  const active = isMoving(row);
   const rate = active && sample?.status === 'active' ? sample.bytesPerSecond : undefined;
   const remaining = row.bytesTotal === undefined ? undefined : Math.max(0, row.bytesTotal - row.bytesDone);
-  return metrics(row.bytesDone, row.bytesTotal, rate, row.status === 'done', active, remaining);
+  const value = metrics(row.bytesDone, row.bytesTotal, rate, row.status === 'done', active, remaining);
+  return row.indeterminate ? { ...value, progress: undefined } : value;
 }
 
 /** Failed and cancelled rows leave the aggregate: they will not move further bytes unless retried.
@@ -251,11 +302,11 @@ export function totalTransferMetrics(
     bytesDone += row.bytesDone;
     bytesTotal = bytesTotal !== undefined && row.bytesTotal !== undefined ? bytesTotal + row.bytesTotal : undefined;
     if (row.status !== 'done') complete = false;
-    if (row.status === 'active' || row.status === 'queued') {
+    if (isMoving(row) || row.status === 'queued') {
       remaining = remaining !== undefined && row.bytesTotal !== undefined
         ? remaining + Math.max(0, row.bytesTotal - row.bytesDone) : undefined;
     }
-    if (row.status !== 'active') continue;
+    if (!isMoving(row)) continue;
     active = true;
     const sample = samples.get(row.id);
     if (sample?.bytesPerSecond !== undefined && sample.status === 'active') rate = (rate ?? 0) + sample.bytesPerSecond;
