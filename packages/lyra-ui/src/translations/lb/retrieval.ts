@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: '{shown} vun {total} Graph-Elementer ginn ugewisen.',
   graphLegendLabel: 'Legend vum Graph',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Méi weisen',
   embeddingExplorerSpatialBounds: '{minX} bis {maxX} horizontal; {minY} bis {maxY} vertikal',
   embeddingExplorerSpatialSummary: '{total} Punkten an der ganzer Quell ({global}). {matched} Punkten am Siichtberäich ({viewport}). Dichtberäicher zielen all Treffer; Punktiwwerlagerunge ginn net an dës Zuele mat agerechent.',
   embeddingExplorerSpatialBin: '{count} Punkten am Dichtberäich: {bounds}',

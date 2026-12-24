@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -33,17 +33,33 @@ region's accessible name; no visible heading, so an empty value falls back to th
 properties/patternProperties/additionalProperties/items, readonly required/enum/examples,
 `multipleOf`/`exclusiveMinimum`/`exclusiveMaximum`/`uniqueItems`/`deprecated`, composition and
 conditional branches (`oneOf`/`anyOf`/`allOf`/`not`/`if`/`then`/`else`), and const/default while
-preserving unknown schema keywords. Any unhandled or malformed keywords on a node are disclosed in
-`part="omitted-keywords"` rather than silently dropped. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
+preserving unknown schema keywords. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
 | 'info' }`. At runtime, a Swagger-style boolean or string `required` keyword is treated as no
-JSON-Schema required-property list instead of rejecting the entire tree.
+JSON-Schema required-property list, and named as an omitted keyword, instead of rejecting the entire tree.
+
+**What is not shown is named,** so the view can back a decision about a third-party tool:
+
+- `true` and `false` sub-schemas in `properties`, `patternProperties`, `items`, `$defs`/`definitions`,
+  `allOf`, `anyOf` and `oneOf` are nodes labelled "Any value allowed" and "No value allowed".
+  `lr-schema-select` reports them in their equivalent record form, `{}` and `{ not: {} }`.
+- `part="omitted-keywords"` names unknown keywords, standard keywords with an unusable value, single
+  unusable entries (`properties/name`), and keywords of a `$ref` target that the node overrides or
+  that sit on an intermediate reference (`#/$defs/name/keyword`). Standard keywords come first; after
+  100 names the rest is a count.
+- `title` below the root, `$id`, `$schema` and `$comment` are rows in `constraints`, as is
+  `required: [...]` for the required names that have no matching property below the node.
+- `part="depth-limit"` names the nested schemas of a node at the `max-depth` ceiling.
+- `part="incomplete"` states that parts of the assigned schema were too large or could not be read.
+- A displayed value cut at 1,000 characters ends in `…`; for a string it follows the closing quote.
+- An issue whose `path` matches no rendered node follows the tree, with its path in `part="issue-path"`.
 
 **Events:** `lr-schema-select` (`{ schemaPath, schema }`, with an RFC 6901-style JSON Pointer).
 
 **Keyboard:** the tree is one tab stop; ArrowUp/ArrowDown and Home/End move between node triggers.
 
 **CSS parts:** `base`, `tree`, `node`, `node-selected`, `node-trigger`, `name`, `type`, `required`,
-`description`, `constraints`, `omitted-keywords`, `issue`, `limit`, `issue-limit`, `empty`. `issue-limit` is the
+`description`, `constraints`, `omitted-keywords`, `depth-limit`, `issue`, `issue-path`, `limit`,
+`issue-limit`, `incomplete`, `empty`. `issue-limit` is the
 localized resource-ceiling status shown when caller-supplied validation issues exceed the rendered
 issue cap, and `omitted-keywords` lists any unrendered keywords present on a node.
 
@@ -64,7 +80,7 @@ Rendering is capped independently at 500 schema nodes and 500 validation issues;
 `issue-limit` show their respective truncation as ordinary, non-live status text. When `selectedPath`
 resolves beyond the 500-node ceiling, that node and its resolvable ancestor chain reserve positions
 inside the cap ahead of ordinary traversal order, so the controlled selection remains visible. Newly
-reaching or changing either ceiling after the initial baseline appends the localized message to the
+reaching or changing either ceiling, or assigning a schema that is only partly shown (`incomplete`), after the initial baseline appends the localized message to the
 shared polite light-DOM announcement sink; initial and reconnect renders stay silent. Issues are
 indexed by path once before recursive rendering instead of rescanning the full input for every node.
 Cycles stop at the repeated node rather than recursing. **Slots:** none. **Optional peer deps:** none.
@@ -77,6 +93,9 @@ import '@aceshooting/lyra-ui/components/lr-json-schema-viewer.js';
 
 - `part="limit"` — Resource-ceiling status shown when additional nodes are omitted.
 - `part="issue-limit"` — Resource-ceiling status shown when additional validation issues are omitted.
+- `part="depth-limit"` — Notice on a node at the depth ceiling, naming its nested schemas.
+- `part="incomplete"` — Status shown when parts of the schema were too large or unreadable.
+- `part="issue-path"` — Path of an issue that belongs to no rendered node.
 - `--lr-json-schema-viewer-selected-border-color` — Selected node branch. Default: `var(--lr-color-brand)`.
 - `--lr-json-schema-viewer-selected-bg` — Selected trigger fill and base color for its hover and press states. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-json-schema-viewer-error-border-color` — Error issue border. Default: `var(--lr-color-danger)`.

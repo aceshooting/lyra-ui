@@ -20219,6 +20219,16 @@
             "default": ""
           },
           {
+            "name": "reached-at-limit",
+            "property": "reachedAtLimit",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "size",
             "property": "size",
             "type": "LyraSize",
@@ -20255,6 +20265,26 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "without-percent",
+            "property": "withoutPercent",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-value",
+            "property": "withoutValue",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -20308,6 +20338,16 @@
             "default": ""
           },
           {
+            "name": "reachedAtLimit",
+            "attribute": "reached-at-limit",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "size",
             "attribute": "size",
             "type": "LyraSize",
@@ -20353,6 +20393,26 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutPercent",
+            "attribute": "without-percent",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutValue",
+            "attribute": "without-value",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -20380,6 +20440,10 @@
           },
           {
             "name": "percent",
+            "deprecated": null
+          },
+          {
+            "name": "reached",
             "deprecated": null
           },
           {
@@ -20419,6 +20483,12 @@
             "name": "--lr-budget-meter-radius",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-budget-meter-reached-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-warning)"
           },
           {
             "name": "--lr-budget-meter-track-bg",
@@ -59286,6 +59356,12 @@
             "default": "var(--lr-color-text)"
           },
           {
+            "name": "--lr-details-summary-flex",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "1 1 auto"
+          },
+          {
             "name": "--lr-details-summary-font-family",
             "deprecated": null,
             "hasDefault": true,
@@ -59314,6 +59390,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-details-summary-color)"
+          },
+          {
+            "name": "--lr-details-summary-margin-inline-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-details-summary-min-block-size",
@@ -80494,6 +80576,26 @@
             "default": false
           },
           {
+            "name": "cooperative-gestures",
+            "property": "cooperativeGestures",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "describe-predecessors",
+            "property": "describePredecessors",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "droppable",
             "property": "droppable",
             "type": "boolean",
@@ -80584,6 +80686,16 @@
             "default": "horizontal"
           },
           {
+            "name": "presentation",
+            "property": "presentation",
+            "type": "FlowPresentation",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "canvas"
+          },
+          {
             "name": "readonly",
             "property": "readonly",
             "type": "boolean",
@@ -80636,6 +80748,16 @@
             "default": false
           },
           {
+            "name": "cooperativeGestures",
+            "attribute": "cooperative-gestures",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "decorations",
             "attribute": null,
             "type": "FlowRunDecorations | null",
@@ -80643,6 +80765,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "describePredecessors",
+            "attribute": "describe-predecessors",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "droppable",
@@ -80761,6 +80893,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "horizontal"
+          },
+          {
+            "name": "presentation",
+            "attribute": "presentation",
+            "type": "FlowPresentation",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "canvas"
           },
           {
             "name": "readonly",
@@ -80957,6 +81099,18 @@
             "deprecated": null
           },
           {
+            "name": "list",
+            "deprecated": null
+          },
+          {
+            "name": "list-item",
+            "deprecated": null
+          },
+          {
+            "name": "list-relation",
+            "deprecated": null
+          },
+          {
             "name": "live-region",
             "deprecated": null
           },
@@ -81109,6 +81263,12 @@
             "default": "var(--lr-size-0-5rem)"
           },
           {
+            "name": "--lr-flow-canvas-list-breakpoint",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-30rem)"
+          },
+          {
             "name": "--lr-flow-canvas-march-duration",
             "deprecated": null,
             "hasDefault": true,
@@ -81188,7 +81348,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ zoom?: number | undefined }",
+                    "type": "FlowFocusNodeOptions",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -99251,6 +99411,10 @@
             "deprecated": null
           },
           {
+            "name": "depth-limit",
+            "deprecated": null
+          },
+          {
             "name": "description",
             "deprecated": null
           },
@@ -99259,11 +99423,19 @@
             "deprecated": null
           },
           {
+            "name": "incomplete",
+            "deprecated": null
+          },
+          {
             "name": "issue",
             "deprecated": null
           },
           {
             "name": "issue-limit",
+            "deprecated": null
+          },
+          {
+            "name": "issue-path",
             "deprecated": null
           },
           {
@@ -110329,6 +110501,16 @@
             "default": "10_000"
           },
           {
+            "name": "max-field-length",
+            "property": "maxFieldLength",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 2000
+          },
+          {
             "name": "regex",
             "property": "regex",
             "type": "boolean",
@@ -110367,6 +110549,36 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "without-copy",
+            "property": "withoutCopy",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-export",
+            "property": "withoutExport",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-toolbar",
+            "property": "withoutToolbar",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "wrap",
@@ -110448,6 +110660,16 @@
             "default": "10_000"
           },
           {
+            "name": "maxFieldLength",
+            "attribute": "max-field-length",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 2000
+          },
+          {
             "name": "regex",
             "attribute": "regex",
             "type": "boolean",
@@ -110486,6 +110708,36 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "withoutCopy",
+            "attribute": "without-copy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutExport",
+            "attribute": "without-export",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutToolbar",
+            "attribute": "without-toolbar",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "wrap",
@@ -110606,6 +110858,10 @@
             "deprecated": null
           },
           {
+            "name": "field-value-truncated",
+            "deprecated": null
+          },
+          {
             "name": "fields-table",
             "deprecated": null
           },
@@ -110723,6 +110979,10 @@
           },
           {
             "name": "next-match",
+            "deprecated": null
+          },
+          {
+            "name": "note",
             "deprecated": null
           },
           {
@@ -122232,6 +122492,16 @@
             "default": ""
           },
           {
+            "name": "feedback-comment-hint",
+            "property": "feedbackCommentHint",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "feedback-detail-for",
             "property": "feedbackDetailFor",
             "type": "MessageFeedbackDetailFor",
@@ -122242,6 +122512,45 @@
             "default": "down"
           },
           {
+            "name": "feedback-error-text",
+            "property": "feedbackErrorText",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "feedback-immediate-rating",
+            "property": "feedbackImmediateRating",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedback-keep-comment",
+            "property": "feedbackKeepComment",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedback-max-comment-length",
+            "property": "feedbackMaxCommentLength",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "feedback-rating",
             "property": "feedbackRating",
             "type": "MessageFeedbackValue",
@@ -122250,6 +122559,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "feedback-with-close",
+            "property": "feedbackWithClose",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedback-with-count",
+            "property": "feedbackWithCount",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "feedback-withdrawable",
@@ -122371,9 +122700,28 @@
             "default": ""
           },
           {
+            "name": "feedbackCommentHint",
+            "attribute": "feedback-comment-hint",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "feedbackDetail",
             "attribute": null,
             "type": "MessageFeedbackDetailConfiguration | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "feedbackDetailByRating",
+            "attribute": null,
+            "type": "MessageFeedbackDetailByRating | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -122388,6 +122736,45 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "down"
+          },
+          {
+            "name": "feedbackErrorText",
+            "attribute": "feedback-error-text",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "feedbackImmediateRating",
+            "attribute": "feedback-immediate-rating",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedbackKeepComment",
+            "attribute": "feedback-keep-comment",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedbackMaxCommentLength",
+            "attribute": "feedback-max-comment-length",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "feedbackPending",
@@ -122417,6 +122804,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "feedbackWithClose",
+            "attribute": "feedback-with-close",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "feedbackWithCount",
+            "attribute": "feedback-with-count",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "feedbackWithdrawable",
@@ -122733,6 +123140,26 @@
             "default": ""
           },
           {
+            "name": "immediate-rating",
+            "property": "immediateRating",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "keep-comment",
+            "property": "keepComment",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -122780,6 +123207,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "with-close",
+            "property": "withClose",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "with-count",
@@ -122863,6 +123300,15 @@
             "hasDefault": false
           },
           {
+            "name": "detailByRating",
+            "attribute": null,
+            "type": "MessageFeedbackDetailByRating | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "detailFor",
             "attribute": "detail-for",
             "type": "MessageFeedbackDetailFor",
@@ -122891,6 +123337,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "immediateRating",
+            "attribute": "immediate-rating",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "keepComment",
+            "attribute": "keep-comment",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -122950,6 +123416,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "withClose",
+            "attribute": "with-close",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "withCount",
@@ -123035,6 +123511,10 @@
         "parts": [
           {
             "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "close-button",
             "deprecated": null
           },
           {
@@ -123553,6 +124033,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "fenceRenderers",
+            "attribute": null,
+            "type": "MarkdownFenceRenderers | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "htmlMode",
@@ -134134,6 +134623,16 @@
             "default": ""
           },
           {
+            "name": "max-body-length",
+            "property": "maxBodyLength",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 16384
+          },
+          {
             "name": "max-bytes",
             "property": "maxBytes",
             "type": "number",
@@ -134142,6 +134641,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 26214400
+          },
+          {
+            "name": "max-response-bytes",
+            "property": "maxResponseBytes",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 65536
           },
           {
             "name": "src",
@@ -134195,6 +134704,16 @@
             "default": ""
           },
           {
+            "name": "maxBodyLength",
+            "attribute": "max-body-length",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 16384
+          },
+          {
             "name": "maxBytes",
             "attribute": "max-bytes",
             "type": "number",
@@ -134203,6 +134722,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 26214400
+          },
+          {
+            "name": "maxResponseBytes",
+            "attribute": "max-response-bytes",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 65536
           },
           {
             "name": "operationFetcher",
@@ -134272,11 +134801,31 @@
             "deprecated": null
           },
           {
+            "name": "headers",
+            "deprecated": null
+          },
+          {
             "name": "nav-item",
             "deprecated": null
           },
           {
+            "name": "nav-operation",
+            "deprecated": null
+          },
+          {
+            "name": "nav-toggle",
+            "deprecated": null
+          },
+          {
             "name": "navigation",
+            "deprecated": null
+          },
+          {
+            "name": "navigation-list",
+            "deprecated": null
+          },
+          {
+            "name": "navigation-toggle",
             "deprecated": null
           },
           {
@@ -134288,11 +134837,56 @@
             "deprecated": null
           },
           {
+            "name": "response",
+            "deprecated": null
+          },
+          {
+            "name": "response-headers",
+            "deprecated": null
+          },
+          {
+            "name": "response-note",
+            "deprecated": null
+          },
+          {
+            "name": "response-save",
+            "deprecated": null
+          },
+          {
+            "name": "schema-more",
+            "deprecated": null
+          },
+          {
+            "name": "security",
+            "deprecated": null
+          },
+          {
             "name": "spinner",
+            "deprecated": null
+          },
+          {
+            "name": "tag-description",
+            "deprecated": null
+          },
+          {
+            "name": "tag-link",
             "deprecated": null
           }
         ],
-        "cssProperties": [],
+        "cssProperties": [
+          {
+            "name": "--lr-openapi-viewer-navigation-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "100dvh"
+          },
+          {
+            "name": "--lr-openapi-viewer-scroll-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0px"
+          }
+        ],
         "cssStates": [],
         "methods": [],
         "staticProperties": [],
@@ -165446,6 +166040,13 @@
                     "type": "string",
                     "optional": false,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "lengthAfter",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": 0
                   }
                 ],
                 "returnType": "boolean"
@@ -165501,6 +166102,22 @@
                   }
                 ],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "textAfterCaret",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "max",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "string"
               }
             ]
           },
@@ -211957,7 +212574,9 @@
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
-        "direct": [],
+        "direct": [
+          "lr-icon"
+        ],
         "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
@@ -211967,6 +212586,16 @@
           {
             "name": "collapsed",
             "property": "collapsed",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "embedded",
+            "property": "embedded",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
@@ -212007,6 +212636,25 @@
             "default": false
           },
           {
+            "name": "embedded",
+            "attribute": "embedded",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "focusAfterRemoval",
+            "attribute": null,
+            "type": "(transferId: string) => HTMLElement | null | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -212015,6 +212663,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "omittedCount",
+            "attribute": null,
+            "type": "number",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "placement",
@@ -212027,6 +212684,15 @@
             "default": "header"
           },
           {
+            "name": "renderContent",
+            "attribute": null,
+            "type": "( transfer: LyraTransfer ) => TemplateResult | string | typeof nothing | null | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "transfers",
             "attribute": null,
             "type": "readonly LyraTransfer[]",
@@ -212036,7 +212702,12 @@
             "hasDefault": false
           }
         ],
-        "slots": [],
+        "slots": [
+          {
+            "name": "content-<id>",
+            "deprecated": null
+          }
+        ],
         "events": [
           {
             "name": "lr-transfer-action",
@@ -212097,6 +212768,10 @@
             "deprecated": null
           },
           {
+            "name": "content",
+            "deprecated": null
+          },
+          {
             "name": "detail",
             "deprecated": null
           },
@@ -212122,6 +212797,10 @@
           },
           {
             "name": "item-actions",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {

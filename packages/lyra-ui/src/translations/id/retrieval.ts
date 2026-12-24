@@ -19,7 +19,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Menampilkan {shown} dari {total} item grafik.',
   graphLegendLabel: 'Legenda grafik',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Tampilkan lebih banyak',
   embeddingExplorerSpatialBounds: '{minX} hingga {maxX} secara horizontal; {minY} hingga {maxY} secara vertikal',
   embeddingExplorerSpatialSummary: '{total} titik dalam seluruh sumber ({global}). {matched} titik dalam area pandang ({viewport}). Wilayah kepadatan menghitung semua kecocokan; lapisan titik tidak menambah hitungan ini.',
   embeddingExplorerSpatialBin: '{count} titik dalam wilayah kepadatan: {bounds}',

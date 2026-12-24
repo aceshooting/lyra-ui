@@ -185,6 +185,9 @@ uses for its own `[part="body"]`.
   language invokes its loader; concrete `languages` entries take priority on duplicate keys.
   Unset preserves concrete-grammar readback and the default loader. Assign a new map object after
   edits; changing either map invalidates pending highlights and isolates cached output.
+- `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — a map from fence language to a
+  function that renders that fence instead of the code block, in lists and quotes too. Unset (the
+  default) changes nothing. See **Rendering a fence yourself** below.
 - `headingAnchors: boolean = false` (attribute `heading-anchors`) — stamps a computed
   GitHub-slugger-style slug as `id` on every rendered heading.
 - `math: boolean = false` — renders `$inline$` and `$$block$$` TeX via the optional `katex` peer,
@@ -244,7 +247,8 @@ defers highlighting until completion; progressive streaming highlights settled b
   never fire this. If an intercepted link overlaps a painted highlight,
   `lr-highlight-activate` fires first for pointer and Enter activation.
 - `lr-render-error` (`detail: { error: unknown }`) — rendering fell back to plain text (see the
-  fallback matrix below), or `math` is set but the `katex` peer isn't installed. Listeners can
+  fallback matrix below), `math` is set but the `katex` peer isn't installed, or a fence renderer
+  threw or rejected (only that fence then shows its code block). Listeners can
   inspect the rendered fallback and assign new content or configuration to recover.
 - `lr-highlight-activate` (`detail: { highlightId: string }`) — a painted `text-quote` highlight was clicked
 - `lr-text-select` (`detail: { text: string; anchor: LyraAnchor | null; rects: DOMRect[] }`) — a text
@@ -448,6 +452,50 @@ optional peers are still resolving, the host carries `aria-busy="true"` (set/
 cleared in `updated()` based on whether the deps have loaded) and shows the same plain-text fallback
 rendering — there's no separate loading skeleton, since the un-rendered Markdown source is already
 legible text in the meantime.
+
+**Rendering a fence yourself.** `fenceRenderers` hands a fenced block to your code while the rest of
+the document, its lists and its streaming stay in one element. For diagrams, the opt-in helper on its
+own subpath shows a fence as an `<lr-diagram-viewer>`:
+
+```js
+import "@aceshooting/lyra-ui/components/lr-markdown.js";
+import { createDiagramFenceRenderer } from "@aceshooting/lyra-ui/components/viewers/diagram-viewer/diagram-fence.js";
+
+// Define the map once: a new function for a language runs again for every matching fence.
+const fenceRenderers = { mermaid: createDiagramFenceRenderer() };
+document.querySelector("lr-markdown").fenceRenderers = fenceRenderers;
+```
+
+`createDiagramFenceRenderer({ format?, label?, showToolbar? })` loads the viewer when the first closed
+fence appears. It checks the source before the viewer is shown, so a fence that is unclosed, empty, too
+large or not a supported diagram, or a missing `dompurify` peer, keeps the ordinary code block with no
+error banner. The viewer's toolbar copies the source. For full Mermaid syntax, register your `mermaid`
+module as described for `<lr-diagram-viewer>`.
+
+A renderer of your own is a `MarkdownFenceRenderer`:
+`(fence: MarkdownFence) => MarkdownFenceContent | PromiseLike<MarkdownFenceContent>`.
+
+- It receives `MarkdownFence { readonly language: string; readonly source: string; readonly closed: boolean; readonly host: HTMLElement }`.
+  `language` is the first word after the fence marker, as written; keys match it exactly, then in
+  lower case. `source` is the complete text, with leading tabs expanded as in the code block.
+  `closed` is `false` when the text ended before a closing fence, for example in an interrupted
+  reply. `host` is the Markdown element.
+- `MarkdownFenceContent` is a Lit template or a DOM node; `nothing`, `null` or `undefined` keeps the
+  code block. The code block also shows while a promise is pending, and when the renderer throws or
+  rejects, which fires `lr-render-error`.
+- Renderers are not called for a fence that is still arriving: plain streaming calls them when the
+  stream ends, progressive streaming when the block settles. A shown output keeps its element, state
+  and focus while other content changes; it is built again only when its own source changes.
+- `language` and `source` are untrusted document text, and your output is not sanitized. Bind them as
+  text or properties; never insert `source` as HTML. The document itself is sanitized as before.
+- The output renders in its own shadow root, so page and Markdown styles do not reach it. Use custom
+  elements, or put a `<style>` in the template. Inherited properties and `--lr-*` tokens apply.
+- The hidden code block stays in the document text: text quotes and highlights still resolve against
+  the source, not the output, and `scrollToAnchor()` scrolls to the output. A highlight inside a
+  replaced source is not painted. With `code-block-header`, the language and copy button stay above
+  the output.
+- The first 200 matching fences render; later ones, fences from a custom `code` renderer and
+  indented code stay code blocks. Server rendering never calls a renderer.
 
 **One tab width for every code surface.** `--lr-code-block-tab-size` is deliberately the same
 property name and default (`2`) that `<lr-code-block>` and `<lr-code-editor>` use, so a consumer sets

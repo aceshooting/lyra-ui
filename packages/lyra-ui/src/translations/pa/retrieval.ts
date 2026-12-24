@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: '{total} ਗ੍ਰਾਫ ਆਈਟਮਾਂ ਵਿੱਚੋਂ {shown} ਦਿਖਾ ਰਿਹਾ ਹੈ।',
   graphLegendLabel: 'ਗ੍ਰਾਫ ਲੈਜੈਂਡ',
   entityChipWithType: '{label}, {type}',
-  showMore: 'ਹੋਰ ਦਿਖਾਓ',
   embeddingExplorerSpatialBounds: 'ਲੇਟਵੇਂ ਤੌਰ \'ਤੇ {minX} ਤੋਂ {maxX}; ਖੜ੍ਹਵੇਂ ਤੌਰ \'ਤੇ {minY} ਤੋਂ {maxY}',
   embeddingExplorerSpatialSummary: 'ਪੂਰੇ ਸਰੋਤ ਵਿੱਚ {total} ਬਿੰਦੂ ({global})। ਦ੍ਰਿਸ਼ ਖੇਤਰ ਵਿੱਚ {matched} ਬਿੰਦੂ ({viewport})। ਘਣਤਾ ਖੇਤਰ ਸਾਰੇ ਮੇਲ ਗਿਣਦੇ ਹਨ; ਬਿੰਦੂ ਓਵਰਲੇ ਇਹਨਾਂ ਗਿਣਤੀਆਂ ਵਿੱਚ ਵਾਧਾ ਨਹੀਂ ਕਰਦੇ।',
   embeddingExplorerSpatialBin: 'ਘਣਤਾ ਖੇਤਰ ਵਿੱਚ {count} ਬਿੰਦੂ: {bounds}',

@@ -22,8 +22,7 @@ import {
 import { styles } from './transfer-manager.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_envListLimit } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_remove, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_envListLimit, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_remove, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_transferManagerBytes, LYRA_DEFAULT_transferManagerCancelAll, LYRA_DEFAULT_transferManagerCancelled, LYRA_DEFAULT_transferManagerClearFinished, LYRA_DEFAULT_transferManagerCount, LYRA_DEFAULT_transferManagerEmpty, LYRA_DEFAULT_transferManagerEta, LYRA_DEFAULT_transferManagerItemAction, LYRA_DEFAULT_transferManagerLabel, LYRA_DEFAULT_transferManagerPauseAll, LYRA_DEFAULT_transferManagerPaused, LYRA_DEFAULT_transferManagerResume, LYRA_DEFAULT_transferManagerResumeAll, LYRA_DEFAULT_transferManagerRetryAll, LYRA_DEFAULT_transferManagerUnknownEta } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 

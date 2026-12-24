@@ -22,7 +22,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Zobrazeno {shown} z {total} položek grafu.',
   graphLegendLabel: 'Legenda grafu',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Zobrazit více',
   embeddingExplorerSpatialBounds: '{minX} až {maxX} vodorovně; {minY} až {maxY} svisle',
   embeddingExplorerSpatialSummary: '{total} bodů v celém zdroji ({global}). {matched} bodů ve výřezu ({viewport}). Oblasti hustoty započítávají všechny shody; překryvné body se k těmto počtům nepřičítají.',
   embeddingExplorerSpatialBin: '{count} bodů v oblasti hustoty: {bounds}',

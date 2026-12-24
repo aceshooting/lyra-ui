@@ -21,7 +21,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Mostrando {shown} de {total} elementos del gráfico.',
   graphLegendLabel: 'Leyenda del grafo',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Mostrar más',
   embeddingExplorerSpatialBounds: 'de {minX} a {maxX} horizontalmente; de {minY} a {maxY} verticalmente',
   embeddingExplorerSpatialSummary: '{total} puntos en el origen completo ({global}). {matched} puntos en el área visible ({viewport}). Las regiones de densidad cuentan todas las coincidencias; las superposiciones de puntos no se suman a estos recuentos.',
   embeddingExplorerSpatialBin: '{count} puntos en la región de densidad: {bounds}',

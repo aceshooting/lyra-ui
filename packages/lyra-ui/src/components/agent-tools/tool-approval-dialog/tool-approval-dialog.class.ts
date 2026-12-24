@@ -37,8 +37,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_edit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_edit, LYRA_DEFAULT_invalidJson } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Retained name for the shared native `<textarea wrap>` vocabulary. */

@@ -21,7 +21,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Приказано ставки графа: {shown} од {total}.',
   graphLegendLabel: 'Легенда графа',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Прикажи више',
   embeddingExplorerSpatialBounds: 'од {minX} до {maxX} хоризонтално; од {minY} до {maxY} вертикално',
   embeddingExplorerSpatialSummary: 'Тачака у целом извору: {total} ({global}). Тачака у видљивој области: {matched} ({viewport}). Области густине броје сва подударања; преклопљене тачке се не урачунавају у ове бројеве.',
   embeddingExplorerSpatialBin: 'Тачака у области густине: {count}; {bounds}',

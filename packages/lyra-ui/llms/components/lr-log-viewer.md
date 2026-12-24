@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 74 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 76 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `viewport`: `--lr-log-viewer-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -17,7 +17,7 @@
 
 ## `lr-log-viewer`
 
-A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export.
+A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export. Rows are measured, so wrapped messages and opened details keep scrolling, jumps and following exact, and the first visible entry stays in place while entries are appended or evicted.
 
 **Properties:**
 
@@ -30,6 +30,10 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `showTimestamps: boolean = true` (attribute `show-timestamps`; displays locale-formatted timestamps)
 - `showSources: boolean = true` (attribute `show-sources`; displays entry source labels when present)
 - `maxEntries: number = 10000` (attribute `max-entries`; retention cap clamped to `1..10,000`)
+- `maxFieldLength: number = 2000` (attribute `max-field-length`; characters of one string value shown in the details, clamped to `1..100,000`; a longer value is cut and marked with `[part="field-value-truncated"]`; copy and export keep the whole value)
+- `withoutExport: boolean = false` (attribute `without-export`; leaves out the export control; `exportJsonl()` stays available to the application)
+- `withoutCopy: boolean = false` (attribute `without-copy`; leaves out the copy button of every entry)
+- `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `search` the application set)
 - `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
 - `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
 
@@ -41,18 +45,24 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `exportJsonl(): string` — returns newline-delimited JSON for all currently filtered entries.
 
 **Types & event payloads:**
-- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly fields?: Readonly<Record<string, unknown>> }`
+- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly note?: string; readonly fields?: Readonly<Record<string, unknown>> }`
 - `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
 - `LyraLogFollowChangeDetail { readonly following: boolean }`
 - `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
 - `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
 - `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
 
+**Entries without a level:** an entry whose `level` is missing or not one of the six levels is shown without a severity badge. Its `entry` in events and `entries`, its copied text and its JSONL line have no level either. No level filter counts it, and it is hidden while `levels` selects at least one level.
+
+**Notes:** `note` is a short remark about an entry, for example `2 fields withheld`. It appears in the row before the message, is part of the row's accessible name, and is included in the copied text and the JSONL line. Search does not match it.
+
+**Withheld data:** `without-export` and `without-copy` remove controls; they do not protect data. Text can still be selected in the browser, so remove protected fields from the entries on the server and say so in `note`.
+
 **Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-log-copy` (`detail: LyraLogCopyDetail`), and cancelable `lr-log-export` (`detail: LyraLogExportDetail`).
 
 **Slots:** `empty` — custom empty-state content.
 
-**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `fields-truncated`, `empty`, and `jump-to-latest`.
+**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `note`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `field-value-truncated`, `fields-truncated`, `empty`, and `jump-to-latest`.
 
 **Themeable custom properties:** `--lr-log-viewer-height` (default `var(--lr-size-24rem)`), `--lr-log-viewer-surface-color`, `--lr-log-viewer-toolbar-bg`, `--lr-log-viewer-border-color`, `--lr-log-viewer-radius`, `--lr-log-viewer-row-border-color`, `--lr-log-viewer-row-hover-bg`, `--lr-log-viewer-row-active-bg`, `--lr-log-viewer-row-selected-bg`, `--lr-log-viewer-warn-row-bg`, `--lr-log-viewer-error-row-bg`, `--lr-log-viewer-button-hover-bg`, `--lr-log-viewer-button-active-bg`, `--lr-log-viewer-toggle-active-bg`, `--lr-log-viewer-jump-bg`, `--lr-log-viewer-jump-hover-bg`, and `--lr-log-viewer-jump-active-bg`.
 
@@ -68,5 +78,17 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
     { level: 'info', source: 'worker', message: 'Job started', fields: { jobId: 'job_42' } },
     { level: 'error', source: 'worker', message: 'Timeout contacting upstream', fields: { retries: 3 } },
   ]);
+</script>
+```
+
+A read-only timeline for readers with different rights, exported by the server instead:
+
+```html
+<lr-log-viewer id="timeline" wrap without-export without-copy></lr-log-viewer>
+<script type="module">
+  document.getElementById('timeline').entries = [
+    { message: 'Job accepted', source: 'queue' },
+    { level: 'warn', message: 'Retrying upload', note: '2 fields withheld', fields: { attempt: 2 } },
+  ];
 </script>
 ```

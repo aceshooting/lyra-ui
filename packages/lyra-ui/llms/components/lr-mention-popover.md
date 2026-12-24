@@ -20,6 +20,7 @@ Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or 
 `attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
 terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
+escape?: string | undefined; requireMatches?: boolean | undefined;
 items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
@@ -33,7 +34,7 @@ const dispose = attachMentionTrigger(field, popover, {
 });
 ```
 
-Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. When the closing token already follows the caret, as in `[[Meet|]]`, it is reused instead of inserted twice; a part of it, such as a single `]`, stays as it is after the inserted token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
 
 Pass a list to share one popover between several triggers. The trigger nearest before the caret opens
 the list with its own candidates, terminators and closing text; of two that end together, such as `[`
@@ -54,11 +55,36 @@ so a later direct assignment to `popover.items` stays. An `items` function is ca
 trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
 it arrives.
 
+A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the list closed while no
+candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
+`popover.items` arrives later; Enter, Tab and Escape stay with the field meanwhile. `escape` names the
+text that turns a trigger into plain text: with `escape: '\\'`, `\{{` never opens the list, while a
+doubled `\\{{` is a literal backslash followed by a working trigger. The escape stays in the field for
+your parser to read.
+
+An item inserts its `label`. Set `insertText` to insert something else, and `replaceTrigger: true` to
+replace the trigger too, in which case the closing token is left out:
+
+```ts
+const dispose = attachMentionTrigger(field, popover, [
+  { trigger: '{{', closing: '}}', escape: '\\', requireMatches: true,
+    items: [{ suggestionId: 'input', label: 'Workflow input', insertText: 'input' }] },
+  { trigger: '/', wordStart: true, requireMatches: true,
+    items: [{ suggestionId: 'sign', label: 'signature', insertText: 'Kind regards,', replaceTrigger: true }] },
+]);
+```
+
+Choosing `Workflow input` after `{{wor` gives `{{input}}`; choosing `signature` after `/sig` gives
+`Kind regards,`. Each completion is one undo step. The detail of `lr-mention-select` is unchanged: read
+the item from `popover.items[event.detail.index]` when you insert the text yourself.
+
 A field without a native text control, such as `lr-rich-text-editor`, connects through
 `LyraMentionTextSurface { textBeforeCaret(max: number): string; caretRect(): DOMRect | null;
-replaceBeforeCaret(length: number, text: string): boolean }`: the binding reads the trigger and query
+replaceBeforeCaret(length: number, text: string, lengthAfter?: number): boolean;
+textAfterCaret?(max: number): string }`: the binding reads the trigger and query
 from the text before a collapsed caret, the popover positions at `caretRect()`, and the completion is
-inserted as plain text through `replaceBeforeCaret()`. Navigation keys move real focus into the list,
+inserted as plain text through `replaceBeforeCaret()`. A surface that implements the optional
+`textAfterCaret()` also lets the binding reuse a closing token after the caret, passed as `lengthAfter`. Navigation keys move real focus into the list,
 as for a textarea.
 
 The composing text control owns the insertion range. Recheck the live caret and query before applying a selected
@@ -158,7 +184,7 @@ preserving null readback; an explicitly empty query remains empty.
   disconnect/adoption, a newer transfer, or failed ownership resolves `false` without moving focus.
 
 **Exported types:** `LyraMentionItem { suggestionId: string; label: string; description?: string;
-icon?: string; disabled?: boolean }`; `LyraMentionFilter = (item: LyraMentionItem, query: string) => boolean`;
+icon?: string; disabled?: boolean; insertText?: string; replaceTrigger?: boolean }`; `LyraMentionFilter = (item: LyraMentionItem, query: string) => boolean`;
 `LyraMentionFocusOptions { ownsFocus?: () => boolean }`;
 `LyraMentionSelectDetail { suggestionId: string; index: number; label: string }`.
 

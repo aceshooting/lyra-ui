@@ -58,6 +58,15 @@ embedded control stays thumbs-only. `feedbackDetailFor: MessageFeedbackDetailFor
 `feedbackComment: string = ''` (attribute `feedback-comment`), and
 `feedbackWithdrawable: boolean = false` (attribute `feedback-withdrawable`, reflected) forward to
 `.detailFor`, `.reasonIds`, `.comment`, and `.withdrawable` on the embedded `lr-message-feedback`.
+The other options of that component are forwarded the same way:
+`feedbackDetailByRating?: MessageFeedbackDetailByRating` (attribute: false),
+`feedbackImmediateRating: boolean = false` (attribute `feedback-immediate-rating`, reflected),
+`feedbackKeepComment: boolean = false` (attribute `feedback-keep-comment`, reflected),
+`feedbackWithClose: boolean = false` (attribute `feedback-with-close`, reflected),
+`feedbackCommentHint: string | null = ''` (attribute `feedback-comment-hint`),
+`feedbackWithCount: boolean = false` (attribute `feedback-with-count`, reflected),
+`feedbackMaxCommentLength?: number` (attribute `feedback-max-comment-length`) and
+`feedbackErrorText: string | null = ''` (attribute `feedback-error-text`).
 `feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in
 feedback control awaits settlement; it has no `feedback-pending` attribute or change event.
 `revealOnInteraction: boolean = false` (reflected, attribute `reveal-on-interaction`) — hides
@@ -85,7 +94,8 @@ write fulfills (bubbles/composed already, not re-emitted). A failed write surfac
 `lr-error` (`detail: null`) plus `lr-copy-error` with frozen
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported' | 'denied' | 'failed'`.
 `lr-feedback-change`/`lr-feedback-submit-request`/`lr-feedback-withdraw-request` — bubble unchanged
-from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`,
+from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`
+(and `stage` on submits while `feedback-immediate-rating` is set),
 which is the value to pass to either settlement method. A colliding event from an
 arbitrary slotted child is contained at that slot boundary rather than being mistaken for a
 built-in action.

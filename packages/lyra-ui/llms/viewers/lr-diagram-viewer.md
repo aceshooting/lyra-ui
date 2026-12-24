@@ -63,7 +63,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 
 **Optional peer dependencies:** `dompurify` (required for sanitization; fails closed when absent). For full Mermaid syntax beyond built-in flowcharts and sequence diagrams, pass your own `mermaid` module to `registerDiagramRenderer('mermaid', createMermaidDiagramRenderer(mermaid))`.
 
-**Diagrams inside Markdown:** `createDiagramFenceRenderer(options?: DiagramFenceOptions): MarkdownFenceRenderer`, from `@aceshooting/lyra-ui/components/viewers/diagram-viewer/diagram-fence.js`, renders `mermaid` fences of `<lr-markdown>` in this viewer and keeps the code block when the source is not a supported diagram. `DiagramFenceOptions` is `{ format?: LyraDiagramFormat; label?: string; showToolbar?: boolean }`. See `llms/components/lr-markdown.md`.
+**Diagrams inside Markdown:** `createDiagramFenceRenderer(options?: DiagramFenceOptions): MarkdownFenceRenderer`, from `@aceshooting/lyra-ui/components/viewers/diagram-viewer/diagram-fence.js`, renders `mermaid` fences of `<lr-markdown>` in this viewer and keeps the code block when the source is not a supported diagram. Its options are `DiagramFenceOptions { readonly format?: LyraDiagramFormat | undefined; readonly label?: string | undefined; readonly showToolbar?: boolean | undefined }`. See `llms/components/lr-markdown.md`.
 
 **Exported TypeScript contracts:**
 

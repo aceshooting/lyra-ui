@@ -18766,8 +18766,8 @@ slotted item moves the tab stop with it. Links never navigate on click;
 cancelable `beforeinput` first; `link` without `href` opens the inline link editor; `table` accepts
 `operation`: `'insert' | 'add-row-before' | 'add-row-after' | 'delete-row' | 'add-column-before' | 'add-column-after' | 'delete-column' | 'toggle-header-row' | 'delete-table'`),
 `isFormatActive(action)`, `canApplyFormat(action, options?)`, `insertContent(content, { as?: 'text' | 'html' })`,
-`getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `caretRect()`,
-`replaceBeforeCaret(length, text)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
+`getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `textAfterCaret(max)`, `caretRect()`,
+`replaceBeforeCaret(length, text, lengthAfter?)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
 `reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`
 when it failed closed or the editor was disconnected first (reconnecting starts a new promise).
 
@@ -18812,10 +18812,11 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 
 **Composition.** Pair `lr-selection-change`, `selectionRect()` and `applyFormat()` with
 `<lr-selection-toolbar>` for a floating toolbar. For mentions, pass the editor itself to
-`attachMentionTrigger()`: it implements `LyraMentionTextSurface` (`textBeforeCaret(max)`, which is
-`''` while a range is selected, `caretRect()` and `replaceBeforeCaret(length, text)`), so
+`attachMentionTrigger()`: it implements `LyraMentionTextSurface` (`textBeforeCaret(max)` and
+`textAfterCaret(max)`, which are `''` while a range is selected, `caretRect()` and
+`replaceBeforeCaret(length, text, lengthAfter?)`), so
 `<lr-mention-popover>` opens at the caret, ArrowUp/ArrowDown move focus into its list, Enter or Tab
-inserts the chosen label after the trigger as plain text in one undoable edit, and Escape closes it.
+inserts the chosen label, or its `insertText`, after the trigger as plain text in one undoable edit, and Escape closes it.
 Those keys never reach the editor's own handlers while the popover consumes them. Server rendering
 emits the label, hint and frame with a busy, non-editable content region; the value renders once
 the editor mounts.
@@ -24226,7 +24227,20 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   cancels the active preview, rolls pan/node geometry back, clears transient state, and retires the
   window pointer listeners so a later release cannot commit. The legacy one-shot initial framing
   still applies to a `readonly` canvas, and waits until the canvas has a rendered size (a hidden tab or
-  closed dialog is framed when it is first shown).
+  closed dialog is framed when it is first shown). Selection, `lr-node-activate`/`lr-edge-activate`
+  and arrow-key navigation keep working, and the wheel and touch swipes scroll the page.
+- `cooperativeGestures: boolean = false` (attribute `cooperative-gestures`, reflected) — shares
+  scrolling with the page. The wheel zooms only while Ctrl or Meta is held; browsers that report a
+  trackpad pinch as Ctrl+wheel keep pinch zoom. A vertical touch swipe scrolls the page, and a
+  sideways one starts a pan. While `nodes-draggable` or `connectable` is set, nodes still take every
+  touch drag. Unset, every vertical wheel over an unlocked canvas zooms it.
+- `describePredecessors: boolean = false` (attribute `describe-predecessors`) — adds the nodes that
+  lead directly to a node to its accessible name, for example “Node Merge, after Extract and Check”.
+  Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
+  rest counted (“and 2 more”). Repeated edges, loops and missing nodes are ignored. Edge names and
+  selection announcements stay short.
+- `presentation: FlowPresentation = 'canvas'` (`'canvas' | 'auto' | 'list'`) — see
+  [list presentation](#list-presentation).
 - `selectedNodeIds: readonly string[] = []`, `selectedEdgeIds: readonly string[] = []` (attribute:
   false) — seed or replace selection. Each assignment snapshots at most the first 10,000 ids,
   omits blank/later duplicates first-wins, and, with `graphSource` unset, prunes identities absent
@@ -24247,15 +24261,41 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
 - `accessibleLabel: string | null = null` (attribute `aria-label`)
 - `viewport` (readonly getter) — a frozen `{ x, y, zoom }` snapshot
 
+<a id="list-presentation"></a>**List presentation:** for a small graph at a narrow width.
+`presentation="auto"` replaces the pan/zoom surface with a list while the canvas is narrower than
+`--lr-flow-canvas-list-breakpoint` (default `var(--lr-size-30rem)`); `presentation="list"` always
+does. The width is the canvas's own allocation, not the browser window's. The list needs no panning:
+
+- Nodes appear in downstream order, layer by layer, in one ordered list. A connector marks each new
+  layer, and every node shows what it follows (“After Extract and Check”), also as the description of
+  its control.
+- The same cards are used, authored or built in, with run decorations but without connection
+  handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
+  `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
+- Edges are not drawn or focusable, so edge labels and `lr-edge-activate` are not available. Nodes
+  cannot be dragged or connected.
+- The canvas takes the height of its list; an explicit outer `block-size` makes it scroll inside.
+  Overlay slots move above and below the list, and slotted `lr-flow-controls` and `lr-flow-minimap`
+  are hidden.
+- Every node is rendered, so keep it for small graphs. It does not apply while `graphSource` is set,
+  whose record navigator already is a list.
+
+```html
+<lr-flow-canvas readonly presentation="auto" cooperative-gestures describe-predecessors></lr-flow-canvas>
+```
+
 **Methods:** `setViewport({ x, y, zoom })`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
 `fit(options?: { padding?: number })` (frames legacy admitted nodes or source global world bounds),
-`focusNode(id, options?: { zoom? })` (pans/zooms to one currently known node and moves roving focus
-onto it), `toContentPoint(clientX, clientY)` (maps a
+`focusNode(id, options?: FlowFocusNodeOptions)` (pans/zooms to one currently known node and moves
+focus onto it; `{ zoom }` sets the zoom, and `{ reveal: true }` keeps the zoom, pans only when the node
+is outside the viewport and also works while `readonly`; the type is
+`FlowFocusNodeOptions { readonly zoom?: number | undefined; readonly reveal?: boolean | undefined }`), `toContentPoint(clientX, clientY)` (maps a
 pointer position to content coordinates, RTL-aware), `registerCompanion(cb: (snapshot:
 FlowStructureSnapshot) => void): () => void` — the subscription `lr-flow-minimap` uses to read
 live node/edge/viewport geometry without this canvas ever importing the minimap.
 `revealSourceKey(key: string): Promise<boolean>` provides the global record navigation described above.
-All viewport-mutating methods, including `focusNode()`, are inert while `readonly`; coordinate mapping
+All viewport-mutating methods, including `focusNode()` without `reveal`, are inert while `readonly`.
+To return focus to a step of a read-only graph, call `focusNode(id, { reveal: true })`. Coordinate mapping
 and companion subscription remain available because neither mutates viewport or edit state.
 Each companion observer receives its own deeply frozen `FlowStructureSnapshot`: readonly node and
 edge geometry/status arrays (shared between observers and reused, by identity, across
@@ -24282,7 +24322,8 @@ with a warning. Opposite-side companion slots share wrapping rails in narrow all
 authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
-`arrowhead`, `stub`
+`arrowhead`, `list`, `list-item` (carries `data-layer-start` when it opens a layer) and
+`list-relation` (the list presentation), `stub`
 (a dangling-edge stub line), `connection-line` (in-progress connect gesture), `node`, `empty`,
 `node-control` (the native per-node roving/activation control), `live-region`, `edge-list` (a
 visually hidden list only for dangling/unrenderable edges), `layout-limit` (a visible notice whose
@@ -24305,7 +24346,9 @@ identical repeated messages are appended as separate announcements.
 
 **Themeable custom properties:** `--lr-canvas-reserved-height` (default
 `var(--lr-size-24rem)`) controls the host's default block size and matches the pre-upgrade
-reservation stylesheet; an explicit outer `block-size` still wins. `--lr-flow-canvas-grid-size`
+reservation stylesheet; an explicit outer `block-size` still wins. `--lr-flow-canvas-list-breakpoint`
+(default `var(--lr-size-30rem)`) is the width below which `presentation="auto"` shows the list; it is
+read when the canvas is resized. `--lr-flow-canvas-grid-size`
 (default: the finite `grid` property, or `8px`; dotted background spacing) can be set on the canvas
 or a theme ancestor to override that property-derived fallback. Each edge tone colors its stroke
 and the arrowhead marker it references:
@@ -24627,6 +24670,8 @@ viewport-to-content ratio. The token inherits from ancestors; set it to `0` to o
 - Never resolves `nodes`/`edges` on its own — it subscribes to `registerCompanion()` and repaints
   from the complete admitted legacy geometry or the accepted source overview/world bounds the
   canvas last pushed. Source scenes remain bounded and never substitute for a global overview.
+- With `cooperative-gestures` on the canvas, a plain wheel over the minimap scrolls the page; it zooms
+  while Ctrl or Meta is held.
 - A readonly canvas snapshot makes the hit area unfocusable and inert: no pointer, click, wheel, or keyboard
   shortcut can mutate the canvas.
 - Dragging the viewport rectangle calls the canvas's `setViewport()` directly; there's no separate
@@ -28739,7 +28784,7 @@ its fill.
 
 ## `lr-log-viewer`
 
-A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export.
+A peer-free, virtualized structured log viewer for observability feeds, CI pipelines, and AI agent runtime logs. Supports windowed rendering for up to 10,000 retained entries, live-tail auto-scroll with automatic pause on scroll-up, severity filter pills with live counts, substring and ReDoS-safe regex search with match navigation, inline cycle-safe key/value field inspection, per-row clipboard copy, and JSONL export. Rows are measured, so wrapped messages and opened details keep scrolling, jumps and following exact, and the first visible entry stays in place while entries are appended or evicted.
 
 **Properties:**
 
@@ -28752,6 +28797,10 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `showTimestamps: boolean = true` (attribute `show-timestamps`; displays locale-formatted timestamps)
 - `showSources: boolean = true` (attribute `show-sources`; displays entry source labels when present)
 - `maxEntries: number = 10000` (attribute `max-entries`; retention cap clamped to `1..10,000`)
+- `maxFieldLength: number = 2000` (attribute `max-field-length`; characters of one string value shown in the details, clamped to `1..100,000`; a longer value is cut and marked with `[part="field-value-truncated"]`; copy and export keep the whole value)
+- `withoutExport: boolean = false` (attribute `without-export`; leaves out the export control; `exportJsonl()` stays available to the application)
+- `withoutCopy: boolean = false` (attribute `without-copy`; leaves out the copy button of every entry)
+- `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `search` the application set)
 - `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
 - `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
 
@@ -28763,18 +28812,24 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `exportJsonl(): string` — returns newline-delimited JSON for all currently filtered entries.
 
 **Types & event payloads:**
-- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly fields?: Readonly<Record<string, unknown>> }`
+- `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly note?: string; readonly fields?: Readonly<Record<string, unknown>> }`
 - `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
 - `LyraLogFollowChangeDetail { readonly following: boolean }`
 - `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
 - `LyraLogCopyDetail { readonly ok: boolean; readonly entry: LyraLogEntry; readonly text: string; readonly reason?: LyraCopyErrorReason }`
 - `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
 
+**Entries without a level:** an entry whose `level` is missing or not one of the six levels is shown without a severity badge. Its `entry` in events and `entries`, its copied text and its JSONL line have no level either. No level filter counts it, and it is hidden while `levels` selects at least one level.
+
+**Notes:** `note` is a short remark about an entry, for example `2 fields withheld`. It appears in the row before the message, is part of the row's accessible name, and is included in the copied text and the JSONL line. Search does not match it.
+
+**Withheld data:** `without-export` and `without-copy` remove controls; they do not protect data. Text can still be selected in the browser, so remove protected fields from the entries on the server and say so in `note`.
+
 **Events:** `lr-log-select` (`detail: LyraLogSelectDetail`), `lr-follow-change` (`detail: LyraLogFollowChangeDetail`), `lr-filter-change` (`detail: LyraLogFilterChangeDetail`), `lr-log-copy` (`detail: LyraLogCopyDetail`), and cancelable `lr-log-export` (`detail: LyraLogExportDetail`).
 
 **Slots:** `empty` — custom empty-state content.
 
-**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `fields-truncated`, `empty`, and `jump-to-latest`.
+**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `note`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `field-value-truncated`, `fields-truncated`, `empty`, and `jump-to-latest`.
 
 **Themeable custom properties:** `--lr-log-viewer-height` (default `var(--lr-size-24rem)`), `--lr-log-viewer-surface-color`, `--lr-log-viewer-toolbar-bg`, `--lr-log-viewer-border-color`, `--lr-log-viewer-radius`, `--lr-log-viewer-row-border-color`, `--lr-log-viewer-row-hover-bg`, `--lr-log-viewer-row-active-bg`, `--lr-log-viewer-row-selected-bg`, `--lr-log-viewer-warn-row-bg`, `--lr-log-viewer-error-row-bg`, `--lr-log-viewer-button-hover-bg`, `--lr-log-viewer-button-active-bg`, `--lr-log-viewer-toggle-active-bg`, `--lr-log-viewer-jump-bg`, `--lr-log-viewer-jump-hover-bg`, and `--lr-log-viewer-jump-active-bg`.
 
@@ -28790,6 +28845,18 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
     { level: 'info', source: 'worker', message: 'Job started', fields: { jobId: 'job_42' } },
     { level: 'error', source: 'worker', message: 'Timeout contacting upstream', fields: { retries: 3 } },
   ]);
+</script>
+```
+
+A read-only timeline for readers with different rights, exported by the server instead:
+
+```html
+<lr-log-viewer id="timeline" wrap without-export without-copy></lr-log-viewer>
+<script type="module">
+  document.getElementById('timeline').entries = [
+    { message: 'Job accepted', source: 'queue' },
+    { level: 'warn', message: 'Retrying upload', note: '2 fields withheld', fields: { attempt: 2 } },
+  ];
 </script>
 ```
 
@@ -34898,6 +34965,18 @@ content stays natural instead of automatically filling an ordinary block parent.
 parent, size the host explicitly, for example `<lr-details style="block-size: 100%" open>` inside
 a container with a definite block size. A pixel-sized host or a host stretched into a grid/flex
 allocation also fills its allocation, with the content scrollport below the summary.
+
+`--lr-details-summary-flex` (default `1 1 auto`) sets the summary's share of the header: `0 1 auto`
+sizes it to its content, so the empty header space no longer toggles the panel. Together with
+`--lr-details-summary-margin-inline-start: auto` (default `0`) the summary sits at the inline end,
+in left-to-right and right-to-left text alike:
+
+```html
+<lr-details
+  summary="More"
+  style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto"
+>Panel content</lr-details>
+```
 
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full
@@ -42589,6 +42668,7 @@ Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or 
 `attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
 terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
+escape?: string | undefined; requireMatches?: boolean | undefined;
 items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
@@ -42602,7 +42682,7 @@ const dispose = attachMentionTrigger(field, popover, {
 });
 ```
 
-Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. When the closing token already follows the caret, as in `[[Meet|]]`, it is reused instead of inserted twice; a part of it, such as a single `]`, stays as it is after the inserted token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
 
 Pass a list to share one popover between several triggers. The trigger nearest before the caret opens
 the list with its own candidates, terminators and closing text; of two that end together, such as `[`
@@ -42623,11 +42703,36 @@ so a later direct assignment to `popover.items` stays. An `items` function is ca
 trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
 it arrives.
 
+A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the list closed while no
+candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
+`popover.items` arrives later; Enter, Tab and Escape stay with the field meanwhile. `escape` names the
+text that turns a trigger into plain text: with `escape: '\\'`, `\{{` never opens the list, while a
+doubled `\\{{` is a literal backslash followed by a working trigger. The escape stays in the field for
+your parser to read.
+
+An item inserts its `label`. Set `insertText` to insert something else, and `replaceTrigger: true` to
+replace the trigger too, in which case the closing token is left out:
+
+```ts
+const dispose = attachMentionTrigger(field, popover, [
+  { trigger: '{{', closing: '}}', escape: '\\', requireMatches: true,
+    items: [{ suggestionId: 'input', label: 'Workflow input', insertText: 'input' }] },
+  { trigger: '/', wordStart: true, requireMatches: true,
+    items: [{ suggestionId: 'sign', label: 'signature', insertText: 'Kind regards,', replaceTrigger: true }] },
+]);
+```
+
+Choosing `Workflow input` after `{{wor` gives `{{input}}`; choosing `signature` after `/sig` gives
+`Kind regards,`. Each completion is one undo step. The detail of `lr-mention-select` is unchanged: read
+the item from `popover.items[event.detail.index]` when you insert the text yourself.
+
 A field without a native text control, such as `lr-rich-text-editor`, connects through
 `LyraMentionTextSurface { textBeforeCaret(max: number): string; caretRect(): DOMRect | null;
-replaceBeforeCaret(length: number, text: string): boolean }`: the binding reads the trigger and query
+replaceBeforeCaret(length: number, text: string, lengthAfter?: number): boolean;
+textAfterCaret?(max: number): string }`: the binding reads the trigger and query
 from the text before a collapsed caret, the popover positions at `caretRect()`, and the completion is
-inserted as plain text through `replaceBeforeCaret()`. Navigation keys move real focus into the list,
+inserted as plain text through `replaceBeforeCaret()`. A surface that implements the optional
+`textAfterCaret()` also lets the binding reuse a closing token after the caret, passed as `lengthAfter`. Navigation keys move real focus into the list,
 as for a textarea.
 
 The composing text control owns the insertion range. Recheck the live caret and query before applying a selected
@@ -42727,7 +42832,7 @@ preserving null readback; an explicitly empty query remains empty.
   disconnect/adoption, a newer transfer, or failed ownership resolves `false` without moving focus.
 
 **Exported types:** `LyraMentionItem { suggestionId: string; label: string; description?: string;
-icon?: string; disabled?: boolean }`; `LyraMentionFilter = (item: LyraMentionItem, query: string) => boolean`;
+icon?: string; disabled?: boolean; insertText?: string; replaceTrigger?: boolean }`; `LyraMentionFilter = (item: LyraMentionItem, query: string) => boolean`;
 `LyraMentionFocusOptions { ownsFocus?: () => boolean }`;
 `LyraMentionSelectDetail { suggestionId: string; index: number; label: string }`.
 
@@ -44337,6 +44442,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly description?: string;
     readonly icon?: string;
     readonly disabled?: boolean;
+    readonly insertText?: string;
+    readonly replaceTrigger?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/utility/mention-popover/mention-popover.class.js`.
   `LyraMentionSelectDetail {
@@ -44674,6 +44781,12 @@ is collapsed.
   eligibility from `status`; including `'remove'` also shows a per-row Remove button that emits
   `lr-transfer-clear` with `{ ids: [row.id] }`. Optional `actions` renders custom per-row buttons
   after built-in actions and reports clicks through `lr-transfer-action`.
+  Optional row presentation: `statusText` replaces the built-in status word (localize it yourself)
+  and `statusVariant` gives it a tone; `showProgress: false` and `showMetrics: false` leave out the
+  bar and the bytes, rate and remaining time; `indeterminate: true` shows a moving bar that keeps
+  "x of y" without a rate or remaining time, for example while the server checks a file after its
+  last byte. `disabledActions` keeps a built-in action visible but unusable, for example while its
+  request is pending: it stays focusable, and bulk actions skip the row for it.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
   fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
@@ -44681,6 +44794,17 @@ is collapsed.
 - `collapsed: boolean = false` (reflected) — hides the queue and bulk actions. The named
   disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known
   and at least one transfer is not failed or cancelled.
+- `embedded: boolean = false` (reflected) — shows the rows only, without header, summary, bulk
+  actions, empty message or frame, for use inside a form. `collapsed` has no effect meanwhile. Show
+  more and the limit notice stay.
+- `renderContent?: (transfer: LyraTransfer) => TemplateResult | string | typeof nothing | null |
+  undefined` (property only) — content under a row, rendered in the component. Return `nothing` for
+  a row without content. Use the `content-<id>` slot for controls that belong to your form.
+- `focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined` (property only) —
+  names the element that takes focus when the transfer holding it is removed. Return nothing for the
+  default described below.
+- `omittedCount: number` (read-only) — how many entries of the last assigned array were left out
+  beyond the first 10,000.
 
 Give each transfer its real byte total when known. An unknown total shows indeterminate progress
 and no estimated completion time. Active transfers calculate a smoothed rate and remaining time
@@ -44689,7 +44813,10 @@ updates stay visible without repeatedly interrupting the screen reader. Overall 
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
 Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
-itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. Throughput and remaining
+itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. A notice
+counts the entries beyond that, also while collapsed, and `omittedCount` reports them. `transfers`
+then returns only the admitted rows, so update your own array rather than the one read back. Put
+transfers that need a decision first, since only shown rows show their content. Throughput and remaining
 time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
 rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
 unchanged counters) at least that often.
@@ -44697,18 +44824,34 @@ unchanged counters) at least that often.
 The region is named by the localized `transferManagerLabel` ("Transfers"); a non-blank host
 `aria-label` takes precedence. A transfer entering `done` is announced politely and one entering
 `error` assertively through the shared light-DOM announcer, including a transfer that first
-appears already finished; the initial snapshot and counter updates are not announced.
+appears already finished; the initial snapshot and counter updates are not announced. The
+announcement uses `statusText` when the row has one, and a changed `statusText` on a done or failed
+row is announced again.
+
+When the transfer holding focus is removed, whether focus was on an action or in the row's own
+content, focus moves to the element named by `focusAfterRemoval`, else to the next row (the same
+action there, or the row itself), else to the previous row, else to the disclosure, or to the region
+when embedded. Focus that is already elsewhere stays there.
+
+**Slots:** `content-<id>` — dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive
+or rich content under that row, such as a form control that finishes the upload. It stays in your
+document, so it takes part in the surrounding form, and it replaces the row's `renderContent` output.
 
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
   readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string;
   readonly allowedActions?: readonly LyraTransferAllowedAction[];
-  readonly actions?: readonly LyraTransferCustomAction[] }`
+  readonly actions?: readonly LyraTransferCustomAction[]; readonly statusText?: string;
+  readonly statusVariant?: LyraVariant; readonly showProgress?: boolean; readonly showMetrics?: boolean;
+  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[] }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 - `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
 - `LyraTransferAllowedAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`
-- `LyraTransferCustomAction { readonly id: string; readonly label: string; readonly icon?: string; readonly disabled?: boolean }`
+- `LyraTransferCustomAction { readonly id: string; readonly label: string; readonly icon?: string;
+  readonly iconName?: string; readonly iconLibrary?: string; readonly iconOnly?: boolean; readonly disabled?: boolean }`
+  — `icon` is literal text such as an arrow; `iconName` renders a vector `<lr-icon>` instead, from
+  `iconLibrary` when given. `iconOnly` hides the label, which stays in the accessible name and the tooltip.
 - `LyraTransferCustomActionDetail { readonly transferId: string; readonly actionId: string }`
 - `LyraTransferPlacement = 'header' | 'floating'`
 
@@ -44726,7 +44869,8 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 `active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
-`bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
+`bulk-actions`, `limit`, `list`, `item`, `name`, `status`, `detail`, `content` (wrapper of the
+`renderContent` output), `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, `action-icon`, and `empty`.
 
 **CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
@@ -44772,6 +44916,28 @@ stacking layer of the floating manager when `placement="floating"`.
   controller.dispatchEvent(new CustomEvent('progress', {
     detail: { id: 'archive', bytesDone: 16_000_000, bytesTotal: 48_000_000 },
   }));
+</script>
+```
+
+Inside a form, one file refused for good and one waiting for a decision:
+
+```html
+<form>
+  <lr-transfer-manager id="uploads" embedded>
+    <label slot="content-scan">Document type <input name="scan-type" required></label>
+  </lr-transfer-manager>
+</form>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-transfer-manager.js';
+
+  document.querySelector('#uploads').transfers = [
+    { id: 'scan', name: 'Scan 12.pdf', status: 'paused', statusText: 'Needs a type', statusVariant: 'warning',
+      bytesDone: 740_000, bytesTotal: 740_000, showProgress: false, allowedActions: ['cancel'] },
+    { id: 'tool', name: 'setup.exe', status: 'error', statusText: 'Wrong type', statusVariant: 'danger',
+      bytesDone: 0, bytesTotal: 9_000_000, showProgress: false, showMetrics: false, allowedActions: ['remove'] },
+    { id: 'photo', name: 'Cover photo.jpg', status: 'active', statusText: 'Checking', indeterminate: true,
+      bytesDone: 3_600_000, bytesTotal: 3_600_000, disabledActions: ['pause', 'cancel'] },
+  ];
 </script>
 ```
 
@@ -57740,6 +57906,10 @@ search match), and `search-match-active` (the currently active search match, als
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree).
 
+A document of 64 or more top-level blocks loads and resizes faster with `max-height` set to a length
+such as `40rem` or `80dvh`: blocks outside the visible part then skip layout until they are needed.
+This does not apply to percentages, to `fill`, or to a cap set only through the custom property.
+
 **Themeable custom properties:** `--lr-docx-viewer-max-height` (default `none`) — maximum block size
 of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
 `--lr-docx-viewer-table-header-bg` (default `var(--lr-color-brand-quiet)`) retints a
@@ -61481,21 +61651,55 @@ Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor dr
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
+The `hashPrefix` property (`hash-prefix` attribute) namespaces operation and tag fragments. A `/` in
+it is kept, so it can be the route of a hash router: `hash-prefix="/reference"` gives
+`#/reference/GET%20%2Fbooks` for an operation and `#/reference/tag/Library` for a tag. Links written
+with the whole prefix percent-encoded (`#%2Freference/...`) still open. Closing the operation sets the
+fragment to the prefix alone. Opening a link, on load or later, expands its operation and scrolls to
+it, without animation under reduced motion. Tag headings are links only while a prefix is set.
 
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
-sidebar marking the active section), `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
+through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
+`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored). Experimental.
 
 **CSS parts:** `base` wraps the reference, `overview` wraps the optional `info.description` area,
 `description` is the lazily loaded sanitized `<lr-markdown-core>` rendering `info.description`,
-`navigation` and `nav-item` expose the opt-in tag sidebar (`with-navigation`), `content` wraps the
-main search and operations column, `error` shows the localized load error, `spinner` exposes the
-loading indicator, and `operation` contains the selected endpoint.
+`navigation` wraps the opt-in sidebar (`with-navigation`), `navigation-toggle` is its disclosure
+button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
+and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
+main search and operations column, `tag-link` is the link of a tag heading, `tag-description` holds
+the description of a tag, `error` shows the localized load error, `spinner` exposes the
+loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
+authorization line, `headers` the documented headers of a response, and `schema-more` is the button for the
+next part of a large schema. `response` holds a **Try it** result, with `response-note` (cut notice),
+`response-save` (download button) and `response-headers`.
+
+**CSS custom properties:** `--lr-openapi-viewer-scroll-offset` (default `0px`) is the space kept free
+above the sticky navigation and above an entry it jumps to; set it to the height of a fixed page
+header. `--lr-openapi-viewer-navigation-max-block-size` (default `100dvh`) limits the navigation list;
+set it when the viewer scrolls inside a shorter container.
+
+### Navigation
+
+With `with-navigation`, each tag lists its operations. The active tag is open; others open with their
+own button. The list stays in view while the page scrolls, scrolls by itself, and marks the tag and
+operation in view, whichever element scrolls. In a container narrower than 30rem it becomes one
+button that discloses the list and closes after a jump.
+
+### Authorization and descriptions
+
+An operation's own `security` replaces the document's; an empty array shows that no authorization is
+required. Several entries are listed as alternatives, and schemes of one entry are joined with `+`.
+Schemes resolve from `components.securitySchemes`. The viewer never collects or sends credentials.
+Descriptions of tags, operations, parameters, headers, bodies and responses that contain Markdown use the
+same sanitized `<lr-markdown-core>` as `info.description`; plain sentences stay plain paragraphs. The
+first 200 tags take Markdown.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
 embedded schema and code-block views, and `input` events from its search, parameter and body
@@ -61509,14 +61713,32 @@ A same-task DOM move keeps the loaded reference, search, expanded operation and 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
-readonly body: string; readonly signal: AbortSignal }`.
+readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
+readonly signal: AbortSignal }`.
+
+`body` is always the text of the body, including `application/x-www-form-urlencoded` fields. A
+`multipart/form-data` body or a chosen file arrives in `data` instead, with an empty `body`.
+`contentType` is the media type chosen in the form; it is absent when the document names none or only a
+wildcard. Send a `FormData` body without a `Content-Type` header of your own, so the browser adds the boundary:
+
+```js
+viewer.operationFetcher = ({ method, path, body, contentType, data, signal }) => fetch('/api' + path, {
+  method, signal, body: data ?? (body || undefined),
+  headers: contentType && !(data instanceof FormData) ? { 'Content-Type': contentType } : {},
+});
+```
+
+The form offers a choice for enum (up to 200 values) and boolean parameters and fields, starts from schema
+defaults, and prefills the body from the first example. Object and array fields take JSON; an array is
+sent as one part per item. An `encoding` content type makes a text field a typed part. Empty optional
+fields and `readOnly` properties are left out. A form shows up to 64 fields.
 
 Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
 entry points lazily when an operation is expanded (with cycle protection and bounded materialization);
 a pointer to an array stays a literal reference. External references remain text. When
 `info.description` is present, it renders safely in `[part="overview"]` via lazily registered
 `<lr-markdown-core>` (sanitized Markdown with plain-text fallback). `.strings` forwards to composed
-`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the text body accepts `maxBodyLength`. The viewer displays the HTTP status, up to 64 response headers and up to `maxResponseBytes` of response text, never as markup. Longer text is cut with a note. A binary, cut or attached answer can be downloaded while it is no larger than 25 MiB (or `maxResponseBytes`, when higher). A `text/event-stream` answer is shown as it arrives until the limit; **Cancel** stops it and keeps the text. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {
@@ -61548,7 +61770,7 @@ display limits below do not trigger this event.
 
 ### Display limits
 
-Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.
+Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. It also shows 32 headers per response, 16 security alternatives of 16 schemes with 64 scopes each, and up to 4,500 nodes of a schema, 450 at a time. Oversized or cyclic examples have no preview.
 
 ## `lr-diagram-viewer`
 
@@ -61614,6 +61836,8 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - Shared icon-button hooks: `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius`.
 
 **Optional peer dependencies:** `dompurify` (required for sanitization; fails closed when absent). For full Mermaid syntax beyond built-in flowcharts and sequence diagrams, pass your own `mermaid` module to `registerDiagramRenderer('mermaid', createMermaidDiagramRenderer(mermaid))`.
+
+**Diagrams inside Markdown:** `createDiagramFenceRenderer(options?: DiagramFenceOptions): MarkdownFenceRenderer`, from `@aceshooting/lyra-ui/components/viewers/diagram-viewer/diagram-fence.js`, renders `mermaid` fences of `<lr-markdown>` in this viewer and keeps the code block when the source is not a supported diagram. Its options are `DiagramFenceOptions { readonly format?: LyraDiagramFormat | undefined; readonly label?: string | undefined; readonly showToolbar?: boolean | undefined }`. See `llms/components/lr-markdown.md`.
 
 **Exported TypeScript contracts:**
 
@@ -61870,6 +62094,9 @@ uses for its own `[part="body"]`.
   language invokes its loader; concrete `languages` entries take priority on duplicate keys.
   Unset preserves concrete-grammar readback and the default loader. Assign a new map object after
   edits; changing either map invalidates pending highlights and isolates cached output.
+- `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — a map from fence language to a
+  function that renders that fence instead of the code block, in lists and quotes too. Unset (the
+  default) changes nothing. See **Rendering a fence yourself** below.
 - `headingAnchors: boolean = false` (attribute `heading-anchors`) — stamps a computed
   GitHub-slugger-style slug as `id` on every rendered heading.
 - `math: boolean = false` — renders `$inline$` and `$$block$$` TeX via the optional `katex` peer,
@@ -61929,7 +62156,8 @@ defers highlighting until completion; progressive streaming highlights settled b
   never fire this. If an intercepted link overlaps a painted highlight,
   `lr-highlight-activate` fires first for pointer and Enter activation.
 - `lr-render-error` (`detail: { error: unknown }`) — rendering fell back to plain text (see the
-  fallback matrix below), or `math` is set but the `katex` peer isn't installed. Listeners can
+  fallback matrix below), `math` is set but the `katex` peer isn't installed, or a fence renderer
+  threw or rejected (only that fence then shows its code block). Listeners can
   inspect the rendered fallback and assign new content or configuration to recover.
 - `lr-highlight-activate` (`detail: { highlightId: string }`) — a painted `text-quote` highlight was clicked
 - `lr-text-select` (`detail: { text: string; anchor: LyraAnchor | null; rects: DOMRect[] }`) — a text
@@ -62134,6 +62362,50 @@ cleared in `updated()` based on whether the deps have loaded) and shows the same
 rendering — there's no separate loading skeleton, since the un-rendered Markdown source is already
 legible text in the meantime.
 
+**Rendering a fence yourself.** `fenceRenderers` hands a fenced block to your code while the rest of
+the document, its lists and its streaming stay in one element. For diagrams, the opt-in helper on its
+own subpath shows a fence as an `<lr-diagram-viewer>`:
+
+```js
+import "@aceshooting/lyra-ui/components/lr-markdown.js";
+import { createDiagramFenceRenderer } from "@aceshooting/lyra-ui/components/viewers/diagram-viewer/diagram-fence.js";
+
+// Define the map once: a new function for a language runs again for every matching fence.
+const fenceRenderers = { mermaid: createDiagramFenceRenderer() };
+document.querySelector("lr-markdown").fenceRenderers = fenceRenderers;
+```
+
+`createDiagramFenceRenderer({ format?, label?, showToolbar? })` loads the viewer when the first closed
+fence appears. It checks the source before the viewer is shown, so a fence that is unclosed, empty, too
+large or not a supported diagram, or a missing `dompurify` peer, keeps the ordinary code block with no
+error banner. The viewer's toolbar copies the source. For full Mermaid syntax, register your `mermaid`
+module as described for `<lr-diagram-viewer>`.
+
+A renderer of your own is a `MarkdownFenceRenderer`:
+`(fence: MarkdownFence) => MarkdownFenceContent | PromiseLike<MarkdownFenceContent>`.
+
+- It receives `MarkdownFence { readonly language: string; readonly source: string; readonly closed: boolean; readonly host: HTMLElement }`.
+  `language` is the first word after the fence marker, as written; keys match it exactly, then in
+  lower case. `source` is the complete text, with leading tabs expanded as in the code block.
+  `closed` is `false` when the text ended before a closing fence, for example in an interrupted
+  reply. `host` is the Markdown element.
+- `MarkdownFenceContent` is a Lit template or a DOM node; `nothing`, `null` or `undefined` keeps the
+  code block. The code block also shows while a promise is pending, and when the renderer throws or
+  rejects, which fires `lr-render-error`.
+- Renderers are not called for a fence that is still arriving: plain streaming calls them when the
+  stream ends, progressive streaming when the block settles. A shown output keeps its element, state
+  and focus while other content changes; it is built again only when its own source changes.
+- `language` and `source` are untrusted document text, and your output is not sanitized. Bind them as
+  text or properties; never insert `source` as HTML. The document itself is sanitized as before.
+- The output renders in its own shadow root, so page and Markdown styles do not reach it. Use custom
+  elements, or put a `<style>` in the template. Inherited properties and `--lr-*` tokens apply.
+- The hidden code block stays in the document text: text quotes and highlights still resolve against
+  the source, not the output, and `scrollToAnchor()` scrolls to the output. A highlight inside a
+  replaced source is not painted. With `code-block-header`, the language and copy button stay above
+  the output.
+- The first 200 matching fences render; later ones, fences from a custom `code` renderer and
+  indented code stay code blocks. Server rendering never calls a renderer.
+
 **One tab width for every code surface.** `--lr-code-block-tab-size` is deliberately the same
 property name and default (`2`) that `<lr-code-block>` and `<lr-code-editor>` use, so a consumer sets
 tab width once for every code surface in the app. It is declared as a `var()` fallback **at the point
@@ -62246,6 +62518,8 @@ block stays unhighlighted permanently. Each value is either an already-resolved 
 loader (`() => Promise<ShikiLanguageInput | { default: ShikiLanguageInput }>`, e.g.
 `() => import('@shikijs/langs/bash')`). Successful loads are shared per key. A later request retries
 a failed load; `headingAnchors: boolean = false` (attribute `heading-anchors`),
+`fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — the same per-language fence renderers
+as `<lr-markdown>`, the diagram helper included,
 `math: boolean = false`, `maxHeight: string = ''` (attribute `max-height`) — same CSS-length scroll
 cap on `[part="content"]` as `<lr-markdown>`'s own; plus the same inherited anchor-target properties as `<lr-markdown>`:
 `highlights: readonly LyraHighlight[] = []` (attribute: false), `activeHighlightId: string | null = null`
@@ -63726,6 +64000,9 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
 - `linkSchemes?: string` (attribute `link-schemes`) — forwarded to the composed `<lr-markdown>`'s
   own `linkSchemes`; `link-schemes="https"` keeps only `https:` links in streamed model output and
   renders every other link as plain text.
+- `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded to the composed
+  `<lr-markdown>`'s own `fenceRenderers`; renders fenced blocks of chosen languages, such as Mermaid
+  diagrams, once they are complete.
 - `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`) — forwarded to the composed
   `<lr-markdown>`'s own `internalLinkPrefix`.
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
@@ -63833,7 +64110,7 @@ Rendering itself is never reimplemented here: Markdown mode composes `<lr-markdo
 forwarding this component's own `streaming` through as that component's `streaming` hint prop,
   `streamingRender`, `codeBlockHeader`, `languages` verbatim, and the rest of `<lr-markdown>`'s
   configuration surface verbatim too (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`,
-  `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
+  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
   see **Properties** above); plain-text mode
 renders into a `white-space: pre-wrap` span instead. The
 blinking cursor degrades
@@ -63897,7 +64174,8 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `withoutImages: boolean = false` (attribute `without-images`); `linkTarget: string | null = '_blank'`
 (attribute `link-target`, still guarded by the composed element's own
 `rel="noopener noreferrer"` whenever a `target` is emitted); `linkSchemes?: string` (attribute
-`link-schemes`); `internalLinkPrefix: string = ''`
+`link-schemes`); `fenceRenderers?: MarkdownFenceRenderers` (attribute: false);
+`internalLinkPrefix: string = ''`
 (attribute `internal-link-prefix`); `headingOffset: number = 0` (attribute `heading-offset`);
 `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute
@@ -64831,6 +65109,15 @@ embedded control stays thumbs-only. `feedbackDetailFor: MessageFeedbackDetailFor
 `feedbackComment: string = ''` (attribute `feedback-comment`), and
 `feedbackWithdrawable: boolean = false` (attribute `feedback-withdrawable`, reflected) forward to
 `.detailFor`, `.reasonIds`, `.comment`, and `.withdrawable` on the embedded `lr-message-feedback`.
+The other options of that component are forwarded the same way:
+`feedbackDetailByRating?: MessageFeedbackDetailByRating` (attribute: false),
+`feedbackImmediateRating: boolean = false` (attribute `feedback-immediate-rating`, reflected),
+`feedbackKeepComment: boolean = false` (attribute `feedback-keep-comment`, reflected),
+`feedbackWithClose: boolean = false` (attribute `feedback-with-close`, reflected),
+`feedbackCommentHint: string | null = ''` (attribute `feedback-comment-hint`),
+`feedbackWithCount: boolean = false` (attribute `feedback-with-count`, reflected),
+`feedbackMaxCommentLength?: number` (attribute `feedback-max-comment-length`) and
+`feedbackErrorText: string | null = ''` (attribute `feedback-error-text`).
 `feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in
 feedback control awaits settlement; it has no `feedback-pending` attribute or change event.
 `revealOnInteraction: boolean = false` (reflected, attribute `reveal-on-interaction`) — hides
@@ -64858,7 +65145,8 @@ write fulfills (bubbles/composed already, not re-emitted). A failed write surfac
 `lr-error` (`detail: null`) plus `lr-copy-error` with frozen
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported' | 'denied' | 'failed'`.
 `lr-feedback-change`/`lr-feedback-submit-request`/`lr-feedback-withdraw-request` — bubble unchanged
-from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`,
+from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`
+(and `stage` on submits while `feedback-immediate-rating` is set),
 which is the value to pass to either settlement method. A colliding event from an
 arbitrary slotted child is contained at that slot boundary rather than being mistaken for a
 built-in action.
@@ -64955,6 +65243,45 @@ feedback.detail = {
 };
 ```
 
+**Save now, complete later.** `immediateRating: boolean = false` (attribute `immediate-rating`,
+reflected) submits a new rating as soon as a thumb is pressed, also when that thumb opens a panel. The
+panel stays open, and its submit button sends the details as an update. While it is set, every
+`lr-feedback-submit-request` detail carries `stage: MessageFeedbackSubmitStage`:
+
+- `'rating'` — a thumb set, changed or cleared the rating. `reasonIds` and `comment` are always empty
+  here and say nothing about details saved earlier, so store only the rating.
+- `'details'` — the panel's submit button. The detail is the complete feedback.
+
+Each request has its own `submissionId`. If the host prevents a `'rating'` request, the panel opens
+busy; `finalizePendingSubmit(id)` leaves it open for the details, and `revertPendingSubmit(id)`
+restores the previous rating.
+
+```ts
+feedback.addEventListener('lr-feedback-submit-request', async (event) => {
+  const { stage, rating, reasonIds, comment, submissionId } = event.detail;
+  event.preventDefault();
+  try {
+    await save(stage === 'rating' ? { rating } : { rating, reasonIds, comment });
+    feedback.finalizePendingSubmit(submissionId);
+  } catch {
+    feedback.revertPendingSubmit(submissionId);
+  }
+});
+```
+
+`keepComment: boolean = false` (attribute `keep-comment`, reflected) keeps the comment draft when the
+user switches to the other rating, and the selected reasons whose id that rating also offers. A rating
+without a panel keeps the draft for later but submits it empty. Removing the rating still clears both.
+
+`detailByRating?: MessageFeedbackDetailByRating` (attribute: false) — `{ up?, down? }`, each a
+`MessageFeedbackDetailConfiguration`. A rating with an entry opens its panel with that entry, whatever
+`detailFor` selects apart from `'none'`; an empty entry keeps that rating thumbs-only. A rating
+without an entry uses `detail` and `detailFor`.
+
+`withClose: boolean = false` (attribute `with-close`, reflected) adds a localized Close button
+(`[part="close-button"]`) to the panel. Like Escape, it closes the panel without submitting, keeps the
+rating and the draft, and returns focus to the active thumb.
+
 `detailFor: 'none' | 'up' | 'down' | 'both' = 'down'` (attribute `detail-for`) selects which rating
 owns that one detail panel. `commentHint: string | null = ''` (attribute `comment-hint`) adds
 optional helper text below the comment textarea (overridden by the `comment-hint` slot).
@@ -64994,8 +65321,9 @@ invalidated; stale or mismatched settlements return `false`.
 
 **Events:** `lr-feedback-change` — `detail: { rating: 'up' | 'down' | null }`, fired when a thumb's
 provisional rating changes or clears. `lr-feedback-submit-request` — cancelable
-`detail: { rating: 'up' | 'down' | null; reasonIds: string[]; comment: string; submissionId: string }`, fired for every
-terminal thumbs-only choice/clear and by the detail panel's submit button. The pending transaction
+`detail: { rating: 'up' | 'down' | null; reasonIds: string[]; comment: string; stage?: 'rating' | 'details'; submissionId: string }`, fired for every
+terminal thumbs-only choice/clear and by the detail panel's submit button; `stage` is present only
+while `immediate-rating` is set. The pending transaction
 is installed before dispatch, so even a synchronous listener may finalize/revert it safely. The
 event detail is frozen.
 `preventDefault()` holds the panel/control in `pending` and delays
@@ -65019,7 +65347,8 @@ toolbar actions change availability or order.
 count beneath the comment textarea when `with-count` is set), `comment-error` (the localized
 oversized-comment error), `error` (inline error message from `error-text` or the `error` slot),
 `withdraw-button` (the panel's withdrawal button, rendered when `withdrawable` is set and a rating
-is active), and `submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
+is active), `close-button` (the panel's Close button, rendered when `with-close` is set), and
+`submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), matching the `lr-icon-button` actions beside them in
 `lr-message-actions`.
 
@@ -66811,6 +67140,8 @@ defaults: `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute 
 (attribute `max-height`). For model-authored messages set `without-images` (and narrow
 `link-schemes`) here instead of re-implementing text parts through `renderPart`:
 `<lr-message-parts without-images link-schemes="https"></lr-message-parts>`.
+`fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded the same way; renders fenced
+blocks of chosen languages, such as Mermaid diagrams (see `<lr-markdown>`).
 `maxRenderedParts: number = 0` (attribute `max-rendered-parts`) — `0` (the default) renders every
 part, unbounded; a positive value windows rendering to the newest N
 parts without touching the host's `parts` data. Citation ranks are unaffected by the window: they
@@ -67062,7 +67393,7 @@ the limit clears it. Initial mounting and reconnecting are quiet; later changed 
 politely announced.
 
 `LyraPromptSuggestion` extends `LyraMentionItem { suggestionId, label, description?, icon?, disabled? }`
-with optional `insertText` (defaults to `label`). The selected occurrence's original, pre-filter `index`
+with optional `insertText` (defaults to `label`) and `replaceTrigger` (the text also replaces `@` or `/`). The selected occurrence's original, pre-filter `index`
 is preserved in the event detail. `LyraPromptInputAttachment` replaces `DocumentRef.id` with
 `attachmentId` and adds `file?`, `bytes?`, `status?: 'pending' | 'uploading' | 'error' | 'success'`,
 and numeric `progress?`.
@@ -67662,6 +67993,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly commentMaxLength?: number;
   }`
   Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
+  `MessageFeedbackDetailByRating {
+    readonly up?: MessageFeedbackDetailConfiguration;
+    readonly down?: MessageFeedbackDetailConfiguration;
+  }`
+  Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
   `MessageFeedbackReason {
     readonly id: string;
     readonly label: string;
@@ -67671,6 +68007,7 @@ These named interfaces and helper signatures are available to typed integrations
     rating: MessageFeedbackValue;
     reasonIds: string[];
     comment: string;
+    readonly stage?: MessageFeedbackSubmitStage; // 'rating' | 'details'
     readonly submissionId: string;
   }`
   Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
@@ -67720,6 +68057,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly description?: string;
     readonly icon?: string;
     readonly disabled?: boolean;
+    readonly replaceTrigger?: boolean;
   }`
 
 - **`components-conversation-prompt-queue-prompt-queue-contracts`** — Supporting data types and helpers for this component family.
@@ -72350,17 +72688,33 @@ region's accessible name; no visible heading, so an empty value falls back to th
 properties/patternProperties/additionalProperties/items, readonly required/enum/examples,
 `multipleOf`/`exclusiveMinimum`/`exclusiveMaximum`/`uniqueItems`/`deprecated`, composition and
 conditional branches (`oneOf`/`anyOf`/`allOf`/`not`/`if`/`then`/`else`), and const/default while
-preserving unknown schema keywords. Any unhandled or malformed keywords on a node are disclosed in
-`part="omitted-keywords"` rather than silently dropped. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
+preserving unknown schema keywords. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
 | 'info' }`. At runtime, a Swagger-style boolean or string `required` keyword is treated as no
-JSON-Schema required-property list instead of rejecting the entire tree.
+JSON-Schema required-property list, and named as an omitted keyword, instead of rejecting the entire tree.
+
+**What is not shown is named,** so the view can back a decision about a third-party tool:
+
+- `true` and `false` sub-schemas in `properties`, `patternProperties`, `items`, `$defs`/`definitions`,
+  `allOf`, `anyOf` and `oneOf` are nodes labelled "Any value allowed" and "No value allowed".
+  `lr-schema-select` reports them in their equivalent record form, `{}` and `{ not: {} }`.
+- `part="omitted-keywords"` names unknown keywords, standard keywords with an unusable value, single
+  unusable entries (`properties/name`), and keywords of a `$ref` target that the node overrides or
+  that sit on an intermediate reference (`#/$defs/name/keyword`). Standard keywords come first; after
+  100 names the rest is a count.
+- `title` below the root, `$id`, `$schema` and `$comment` are rows in `constraints`, as is
+  `required: [...]` for the required names that have no matching property below the node.
+- `part="depth-limit"` names the nested schemas of a node at the `max-depth` ceiling.
+- `part="incomplete"` states that parts of the assigned schema were too large or could not be read.
+- A displayed value cut at 1,000 characters ends in `…`; for a string it follows the closing quote.
+- An issue whose `path` matches no rendered node follows the tree, with its path in `part="issue-path"`.
 
 **Events:** `lr-schema-select` (`{ schemaPath, schema }`, with an RFC 6901-style JSON Pointer).
 
 **Keyboard:** the tree is one tab stop; ArrowUp/ArrowDown and Home/End move between node triggers.
 
 **CSS parts:** `base`, `tree`, `node`, `node-selected`, `node-trigger`, `name`, `type`, `required`,
-`description`, `constraints`, `omitted-keywords`, `issue`, `limit`, `issue-limit`, `empty`. `issue-limit` is the
+`description`, `constraints`, `omitted-keywords`, `depth-limit`, `issue`, `issue-path`, `limit`,
+`issue-limit`, `incomplete`, `empty`. `issue-limit` is the
 localized resource-ceiling status shown when caller-supplied validation issues exceed the rendered
 issue cap, and `omitted-keywords` lists any unrendered keywords present on a node.
 
@@ -72381,7 +72735,7 @@ Rendering is capped independently at 500 schema nodes and 500 validation issues;
 `issue-limit` show their respective truncation as ordinary, non-live status text. When `selectedPath`
 resolves beyond the 500-node ceiling, that node and its resolvable ancestor chain reserve positions
 inside the cap ahead of ordinary traversal order, so the controlled selection remains visible. Newly
-reaching or changing either ceiling after the initial baseline appends the localized message to the
+reaching or changing either ceiling, or assigning a schema that is only partly shown (`incomplete`), after the initial baseline appends the localized message to the
 shared polite light-DOM announcement sink; initial and reconnect renders stay silent. Issues are
 indexed by path once before recursive rendering instead of rescanning the full input for every node.
 Cycles stop at the repeated node rather than recursing. **Slots:** none. **Optional peer deps:** none.
@@ -72394,6 +72748,9 @@ import '@aceshooting/lyra-ui/components/lr-json-schema-viewer.js';
 
 - `part="limit"` — Resource-ceiling status shown when additional nodes are omitted.
 - `part="issue-limit"` — Resource-ceiling status shown when additional validation issues are omitted.
+- `part="depth-limit"` — Notice on a node at the depth ceiling, naming its nested schemas.
+- `part="incomplete"` — Status shown when parts of the schema were too large or unreadable.
+- `part="issue-path"` — Path of an issue that belongs to no rendered node.
 - `--lr-json-schema-viewer-selected-border-color` — Selected node branch. Default: `var(--lr-color-brand)`.
 - `--lr-json-schema-viewer-selected-bg` — Selected trigger fill and base color for its hover and press states. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-json-schema-viewer-error-border-color` — Error issue border. Default: `var(--lr-color-danger)`.
@@ -73690,6 +74047,20 @@ price usage or enforce a budget. Assign `used`, `limit`, `warningAt`, `unit`, an
 values are not plain attribute strings. A host `aria-label` names the group and its meter. Hiding the heading with `label=""` preserves
 the localized meter name. Percentages near zero or full capacity retain fractional precision.
 
+**At the limit:** by default usage at exactly the limit is not a state of its own (only the warning
+state can apply). Set `reached-at-limit` (`reachedAtLimit: boolean = false`) to show a reached state
+there instead: `[part="reached"]` with the localized `budgetMeterReached` text, `data-reached` on the
+host and fill, and a polite announcement when usage arrives at it from any other state. It replaces
+the warning state, and `exceeded` starts above the limit as before. While it is set, a difference
+that is only decimal rounding (`0.1 + 0.2` against `0.3`) counts as being at the limit; whole numbers
+are always compared exactly. `0` of a zero limit is reached. `--lr-budget-meter-reached-color`
+(default `var(--lr-color-warning)`) colors the reached fill and status label.
+
+**Bar only:** `without-percent` (`withoutPercent: boolean = false`) leaves out the visible percentage
+and `without-value` (`withoutValue: boolean = false`) the used-of-limit line. The `role="meter"`
+element keeps both: the used-of-limit text as `aria-valuetext`, and the hidden percentage as part of
+its accessible description.
+
 The default `frame="card"` draws an outer border. Use `frame="plain"` inside an existing
 card. Small sizes reduce padding from the default `size="m"`. The custom properties
 `--lr-budget-meter-border-color`, `--lr-budget-meter-radius` and `--lr-budget-meter-track-bg`
@@ -73739,10 +74110,11 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | `meter` | Budget meter (`role="meter"`), present for any finite nonnegative limit (including `0`). |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
-| `percent` | Localized percentage of the limit used, unclamped above 100%. |
-| `value` | Actual localized used and limit quantities. |
+| `percent` | Localized percentage of the limit used, unclamped above 100%. Absent with `without-percent`. |
+| `value` | Actual localized used and limit quantities. Absent with `without-value`. |
 | `unavailable` | State for a missing, negative, or nonfinite limit. |
 | `warning` | Localized warning state when usage reaches `warning-at` without exceeding `limit`. |
+| `reached` | Localized state at the limit, with `reached-at-limit`. |
 | `exceeded` | Localized over-budget state. |
 
 ```html

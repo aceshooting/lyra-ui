@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `header`: `--lr-details-header-bg`, `--lr-details-header-border`, `--lr-details-header-border-block-end`, `--lr-details-header-border-block-start`, `--lr-details-header-border-inline-end`, `--lr-details-header-border-inline-start`; `header-actions`: `--lr-details-disabled-summary-display`, `--lr-details-header-actions-flex`, `--lr-details-header-actions-order`; `summary`: `--lr-details-disabled-summary-display`, `--lr-details-summary-bg`, `--lr-details-summary-font-family`
 - **Documented with** `lr-accordion`, `lr-accordion-item` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -255,6 +255,18 @@ content stays natural instead of automatically filling an ordinary block parent.
 parent, size the host explicitly, for example `<lr-details style="block-size: 100%" open>` inside
 a container with a definite block size. A pixel-sized host or a host stretched into a grid/flex
 allocation also fills its allocation, with the content scrollport below the summary.
+
+`--lr-details-summary-flex` (default `1 1 auto`) sets the summary's share of the header: `0 1 auto`
+sizes it to its content, so the empty header space no longer toggles the panel. Together with
+`--lr-details-summary-margin-inline-start: auto` (default `0`) the summary sits at the inline end,
+in left-to-right and right-to-left text alike:
+
+```html
+<lr-details
+  summary="More"
+  style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto"
+>Panel content</lr-details>
+```
 
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full

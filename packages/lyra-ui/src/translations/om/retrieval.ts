@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Wantoota giraafii {total} keessaa {shown} agarsiisa.',
   graphLegendLabel: 'Furtuu giraafii',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Dabalataan agarsiisi',
   embeddingExplorerSpatialBounds: 'dalgaan {minX} hanga {maxX}; olee {minY} hanga {maxY}',
   embeddingExplorerSpatialSummary: 'Madda guutuu keessatti tuqaalee {total} ({global}). Naannoo mulʼataa keessatti tuqaalee {matched} ({viewport}). Naannoowwan rukkinni itti agarsiifamu walsimannaa hunda lakkaaʼu; tuqaaleen irra buufaman lakkoofsota kana hin dabalan.',
   embeddingExplorerSpatialBin: 'Naannoo rukkinnaa keessatti tuqaalee {count}: {bounds}',

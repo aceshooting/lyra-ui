@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'نمایش {shown} از {total} مورد نمودار.',
   graphLegendLabel: 'راهنمای نمودار',
   entityChipWithType: '{label}، {type}',
-  showMore: 'نمایش بیشتر',
   embeddingExplorerSpatialBounds: '{minX} تا {maxX} افقی؛ {minY} تا {maxY} عمودی',
   embeddingExplorerSpatialSummary: '{total} نقطه در کل منبع ({global}). {matched} نقطه در محدودهٔ دید ({viewport}). ناحیه‌های تراکم همهٔ موارد مطابق را می‌شمارند؛ لایه‌های رویی نقطه‌ها به این تعدادها اضافه نمی‌شوند.',
   embeddingExplorerSpatialBin: '{count} نقطه در ناحیهٔ تراکم: {bounds}',

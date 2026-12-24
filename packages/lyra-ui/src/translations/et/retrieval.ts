@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Kuvatakse {shown} graafi üksust {total}-st.',
   graphLegendLabel: 'Graafi legend',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Näita rohkem',
   embeddingExplorerSpatialBounds: 'horisontaalselt {minX} kuni {maxX}; vertikaalselt {minY} kuni {maxY}',
   embeddingExplorerSpatialSummary: 'Kogu allikas on {total} punkti ({global}). Vaateaknas on {matched} punkti ({viewport}). Tiheduspiirkonnad loendavad kõiki vasteid; punktide kihid neid arve ei suurenda.',
   embeddingExplorerSpatialBin: 'Tiheduspiirkonnas {count} punkti: {bounds}',

@@ -458,7 +458,7 @@ module as described for `<lr-diagram-viewer>`.
 A renderer of your own is a `MarkdownFenceRenderer`:
 `(fence: MarkdownFence) => MarkdownFenceContent | PromiseLike<MarkdownFenceContent>`.
 
-- `MarkdownFence` is `{ language: string; source: string; closed: boolean; host: HTMLElement }`.
+- It receives `MarkdownFence { readonly language: string; readonly source: string; readonly closed: boolean; readonly host: HTMLElement }`.
   `language` is the first word after the fence marker, as written; keys match it exactly, then in
   lower case. `source` is the complete text, with leading tabs expanded as in the code block.
   `closed` is `false` when the text ended before a closing fence, for example in an interrupted

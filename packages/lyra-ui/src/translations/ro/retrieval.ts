@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Se afișează {shown} din {total} elemente de grafic.',
   graphLegendLabel: 'Legenda grafului',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Afișează mai multe',
   embeddingExplorerSpatialBounds: 'de la {minX} la {maxX} pe orizontală; de la {minY} la {maxY} pe verticală',
   embeddingExplorerSpatialSummary: '{total} puncte în sursa completă ({global}). {matched} puncte în zona de vizualizare ({viewport}). Regiunile de densitate numără toate potrivirile; suprapunerile de puncte nu măresc aceste numere.',
   embeddingExplorerSpatialBin: '{count} puncte în regiunea de densitate: {bounds}',

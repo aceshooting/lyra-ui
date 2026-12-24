@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Näytetään {shown}/{total} kaaviokohdetta.',
   graphLegendLabel: 'Graafin selite',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Näytä lisää',
   embeddingExplorerSpatialBounds: '{minX}–{maxX} vaakasuunnassa; {minY}–{maxY} pystysuunnassa',
   embeddingExplorerSpatialSummary: '{total} pistettä koko lähteessä ({global}). {matched} pistettä näkymäalueella ({viewport}). Tiheysalueet laskevat kaikki osumat; päälle piirretyt pisteet eivät kasvata näitä lukumääriä.',
   embeddingExplorerSpatialBin: '{count} pistettä tiheysalueella: {bounds}',

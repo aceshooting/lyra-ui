@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: '{total} میں سے {shown} گراف آئٹمز دکھا رہا ہے۔',
   graphLegendLabel: 'گراف کی علامات',
   entityChipWithType: '{label}، {type}',
-  showMore: 'مزید دکھائیں',
   embeddingExplorerSpatialBounds: 'افقی طور پر {minX} سے {maxX}؛ عمودی طور پر {minY} سے {maxY}',
   embeddingExplorerSpatialSummary: 'پورے ماخذ میں {total} نقاط ({global})۔ منظر کے حصے میں {matched} نقاط ({viewport})۔ کثافت کے علاقے تمام مطابقتوں کو شمار کرتے ہیں؛ نقاط کی اوورلے تہیں ان تعدادوں میں اضافہ نہیں کرتیں۔',
   embeddingExplorerSpatialBin: 'کثافت کے علاقے میں {count} نقاط: {bounds}',

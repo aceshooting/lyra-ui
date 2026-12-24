@@ -280,8 +280,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   /** Characters of one string value shown in the details (clamped to `1..100,000`). A longer value is
    *  cut and marked with the shown and the total length; copying and exporting keep it whole. */
-  @property({ converter: blankNumberConverter(2_000), attribute: 'max-field-length' })
-  maxFieldLength = 2_000;
+  @property({ converter: blankNumberConverter(2000), attribute: 'max-field-length' })
+  maxFieldLength = 2000;
 
   /** Leaves out the export control. `exportJsonl()` stays available to the application. */
   @property({ type: Boolean, attribute: 'without-export' }) withoutExport = false;

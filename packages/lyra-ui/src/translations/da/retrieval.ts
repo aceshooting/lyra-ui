@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Viser {shown} af {total} grafelementer.',
   graphLegendLabel: 'Grafforklaring',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Vis mere',
   embeddingExplorerSpatialBounds: '{minX} til {maxX} vandret; {minY} til {maxY} lodret',
   embeddingExplorerSpatialSummary: '{total} punkter i hele kilden ({global}). {matched} punkter i visningsområdet ({viewport}). Tæthedsområder tæller alle match; overlejrede punkter føjes ikke til disse antal.',
   embeddingExplorerSpatialBin: '{count} punkter i tæthedsområdet: {bounds}',

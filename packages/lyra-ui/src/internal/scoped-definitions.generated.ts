@@ -344,7 +344,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-trace-tree': ['lr-empty', 'lr-live-region', 'lr-trace-tree', 'lr-virtual-list'],
   'lr-transcript-feed': ['lr-transcript-feed'],
   'lr-transfer-list': ['lr-transfer-list'],
-  'lr-transfer-manager': ['lr-transfer-manager'],
+  'lr-transfer-manager': ['lr-icon', 'lr-transfer-manager'],
   'lr-tree': ['lr-empty', 'lr-live-region', 'lr-tree', 'lr-tree-item', 'lr-virtual-list'],
   'lr-tree-item': ['lr-tree-item'],
   'lr-tree-select': ['lr-tree-select'],

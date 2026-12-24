@@ -19,7 +19,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Nuduhake {shown} saka {total} item grafik.',
   graphLegendLabel: 'Katrangan graf',
   entityChipWithType: '{label} ({type})',
-  showMore: 'Tampilake luwih akeh',
   embeddingExplorerSpatialBounds: '{minX} nganti {maxX} kanthi horisontal; {minY} nganti {maxY} kanthi vertikal',
   embeddingExplorerSpatialSummary: '{total} titik ing kabeh sumber ({global}). {matched} titik ing area tampilan ({viewport}). Wilayah kapadhetan ngetung kabeh sing cocog; lapisan titik ora nambah cacah iki.',
   embeddingExplorerSpatialBin: '{count} titik ing wilayah kapadhetan: {bounds}',

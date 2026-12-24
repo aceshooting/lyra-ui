@@ -91,8 +91,8 @@ slotted item moves the tab stop with it. Links never navigate on click;
 cancelable `beforeinput` first; `link` without `href` opens the inline link editor; `table` accepts
 `operation`: `'insert' | 'add-row-before' | 'add-row-after' | 'delete-row' | 'add-column-before' | 'add-column-after' | 'delete-column' | 'toggle-header-row' | 'delete-table'`),
 `isFormatActive(action)`, `canApplyFormat(action, options?)`, `insertContent(content, { as?: 'text' | 'html' })`,
-`getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `caretRect()`,
-`replaceBeforeCaret(length, text)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
+`getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `textAfterCaret(max)`, `caretRect()`,
+`replaceBeforeCaret(length, text, lengthAfter?)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
 `reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`
 when it failed closed or the editor was disconnected first (reconnecting starts a new promise).
 
@@ -137,10 +137,11 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 
 **Composition.** Pair `lr-selection-change`, `selectionRect()` and `applyFormat()` with
 `<lr-selection-toolbar>` for a floating toolbar. For mentions, pass the editor itself to
-`attachMentionTrigger()`: it implements `LyraMentionTextSurface` (`textBeforeCaret(max)`, which is
-`''` while a range is selected, `caretRect()` and `replaceBeforeCaret(length, text)`), so
+`attachMentionTrigger()`: it implements `LyraMentionTextSurface` (`textBeforeCaret(max)` and
+`textAfterCaret(max)`, which are `''` while a range is selected, `caretRect()` and
+`replaceBeforeCaret(length, text, lengthAfter?)`), so
 `<lr-mention-popover>` opens at the caret, ArrowUp/ArrowDown move focus into its list, Enter or Tab
-inserts the chosen label after the trigger as plain text in one undoable edit, and Escape closes it.
+inserts the chosen label, or its `insertText`, after the trigger as plain text in one undoable edit, and Escape closes it.
 Those keys never reach the editor's own handlers while the popover consumes them. Server rendering
 emits the label, hint and frame with a busy, non-editable content region; the value renders once
 the editor mounts.

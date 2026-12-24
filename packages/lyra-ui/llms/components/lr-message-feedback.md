@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 13 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `comment`: `--lr-message-feedback-comment-hover-border-color`; `submit-button`: `--lr-message-feedback-submit-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -83,6 +83,45 @@ feedback.detail = {
 };
 ```
 
+**Save now, complete later.** `immediateRating: boolean = false` (attribute `immediate-rating`,
+reflected) submits a new rating as soon as a thumb is pressed, also when that thumb opens a panel. The
+panel stays open, and its submit button sends the details as an update. While it is set, every
+`lr-feedback-submit-request` detail carries `stage: MessageFeedbackSubmitStage`:
+
+- `'rating'` — a thumb set, changed or cleared the rating. `reasonIds` and `comment` are always empty
+  here and say nothing about details saved earlier, so store only the rating.
+- `'details'` — the panel's submit button. The detail is the complete feedback.
+
+Each request has its own `submissionId`. If the host prevents a `'rating'` request, the panel opens
+busy; `finalizePendingSubmit(id)` leaves it open for the details, and `revertPendingSubmit(id)`
+restores the previous rating.
+
+```ts
+feedback.addEventListener('lr-feedback-submit-request', async (event) => {
+  const { stage, rating, reasonIds, comment, submissionId } = event.detail;
+  event.preventDefault();
+  try {
+    await save(stage === 'rating' ? { rating } : { rating, reasonIds, comment });
+    feedback.finalizePendingSubmit(submissionId);
+  } catch {
+    feedback.revertPendingSubmit(submissionId);
+  }
+});
+```
+
+`keepComment: boolean = false` (attribute `keep-comment`, reflected) keeps the comment draft when the
+user switches to the other rating, and the selected reasons whose id that rating also offers. A rating
+without a panel keeps the draft for later but submits it empty. Removing the rating still clears both.
+
+`detailByRating?: MessageFeedbackDetailByRating` (attribute: false) — `{ up?, down? }`, each a
+`MessageFeedbackDetailConfiguration`. A rating with an entry opens its panel with that entry, whatever
+`detailFor` selects apart from `'none'`; an empty entry keeps that rating thumbs-only. A rating
+without an entry uses `detail` and `detailFor`.
+
+`withClose: boolean = false` (attribute `with-close`, reflected) adds a localized Close button
+(`[part="close-button"]`) to the panel. Like Escape, it closes the panel without submitting, keeps the
+rating and the draft, and returns focus to the active thumb.
+
 `detailFor: 'none' | 'up' | 'down' | 'both' = 'down'` (attribute `detail-for`) selects which rating
 owns that one detail panel. `commentHint: string | null = ''` (attribute `comment-hint`) adds
 optional helper text below the comment textarea (overridden by the `comment-hint` slot).
@@ -122,8 +161,9 @@ invalidated; stale or mismatched settlements return `false`.
 
 **Events:** `lr-feedback-change` — `detail: { rating: 'up' | 'down' | null }`, fired when a thumb's
 provisional rating changes or clears. `lr-feedback-submit-request` — cancelable
-`detail: { rating: 'up' | 'down' | null; reasonIds: string[]; comment: string; submissionId: string }`, fired for every
-terminal thumbs-only choice/clear and by the detail panel's submit button. The pending transaction
+`detail: { rating: 'up' | 'down' | null; reasonIds: string[]; comment: string; stage?: 'rating' | 'details'; submissionId: string }`, fired for every
+terminal thumbs-only choice/clear and by the detail panel's submit button; `stage` is present only
+while `immediate-rating` is set. The pending transaction
 is installed before dispatch, so even a synchronous listener may finalize/revert it safely. The
 event detail is frozen.
 `preventDefault()` holds the panel/control in `pending` and delays
@@ -147,7 +187,8 @@ toolbar actions change availability or order.
 count beneath the comment textarea when `with-count` is set), `comment-error` (the localized
 oversized-comment error), `error` (inline error message from `error-text` or the `error` slot),
 `withdraw-button` (the panel's withdrawal button, rendered when `withdrawable` is set and a rating
-is active), and `submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
+is active), `close-button` (the panel's Close button, rendered when `with-close` is set), and
+`submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), matching the `lr-icon-button` actions beside them in
 `lr-message-actions`.
 

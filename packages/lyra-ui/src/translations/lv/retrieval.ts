@@ -21,7 +21,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Tiek rādīti {shown} no {total} grafa vienumiem.',
   graphLegendLabel: 'Grafa leģenda',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Rādīt vairāk',
   embeddingExplorerSpatialBounds: 'horizontāli no {minX} līdz {maxX}; vertikāli no {minY} līdz {maxY}',
   embeddingExplorerSpatialSummary: 'Punkti pilnajā avotā: {total} ({global}). Punkti skatlaukā: {matched} ({viewport}). Blīvuma apgabali ietver visas atbilstības; punktu pārklājumi šiem skaitiem neko nepievieno.',
   embeddingExplorerSpatialBin: 'Punkti blīvuma apgabalā: {count}; {bounds}',

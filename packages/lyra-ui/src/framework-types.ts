@@ -2199,12 +2199,15 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'limit'
       | 'locale'
+      | 'reachedAtLimit'
       | 'size'
       | 'strings'
       | 'unit'
       | 'used'
       | 'valueFormatter'
-      | 'warningAt',
+      | 'warningAt'
+      | 'withoutPercent'
+      | 'withoutValue',
       {}
     >;
     events: {};
@@ -2213,12 +2216,16 @@ export interface LyraComponentTypeMap {
       | '--lr-budget-meter-exceeded-fill'
       | '--lr-budget-meter-fill'
       | '--lr-budget-meter-radius'
+      | '--lr-budget-meter-reached-color'
       | '--lr-budget-meter-track-bg'
       | '--lr-budget-meter-value-color'
       | '--lr-budget-meter-warning-color';
     attributeAliases: {
       'heading-level'?: LyraBudgetMeter['headingLevel'];
+      'reached-at-limit'?: LyraBudgetMeter['reachedAtLimit'];
       'warning-at'?: LyraBudgetMeter['warningAt'];
+      'without-percent'?: LyraBudgetMeter['withoutPercent'];
+      'without-value'?: LyraBudgetMeter['withoutValue'];
     };
   };
   'lr-button': {
@@ -5544,11 +5551,13 @@ export interface LyraComponentTypeMap {
       | '--lr-details-summary-active-bg'
       | '--lr-details-summary-bg'
       | '--lr-details-summary-color'
+      | '--lr-details-summary-flex'
       | '--lr-details-summary-font-family'
       | '--lr-details-summary-font-size'
       | '--lr-details-summary-font-weight'
       | '--lr-details-summary-hover-bg'
       | '--lr-details-summary-hover-color'
+      | '--lr-details-summary-margin-inline-start'
       | '--lr-details-summary-min-block-size'
       | '--lr-details-summary-padding-block'
       | '--lr-details-summary-padding-inline'
@@ -7525,7 +7534,9 @@ export interface LyraComponentTypeMap {
       LyraFlowCanvas,
       | 'accessibleLabel'
       | 'connectable'
+      | 'cooperativeGestures'
       | 'decorations'
+      | 'describePredecessors'
       | 'droppable'
       | 'edges'
       | 'graphSource'
@@ -7538,6 +7549,7 @@ export interface LyraComponentTypeMap {
       | 'nodes'
       | 'nodesDraggable'
       | 'orientation'
+      | 'presentation'
       | 'readonly'
       | 'selectedEdgeIds'
       | 'selectedNodeIds'
@@ -7566,6 +7578,7 @@ export interface LyraComponentTypeMap {
       | '--lr-flow-canvas-edge-success-color'
       | '--lr-flow-canvas-edge-warning-color'
       | '--lr-flow-canvas-grid-size'
+      | '--lr-flow-canvas-list-breakpoint'
       | '--lr-flow-canvas-march-duration'
       | '--lr-flow-canvas-node-connect-invalid-outline-color'
       | '--lr-flow-canvas-node-connect-target-outline-color'
@@ -7576,6 +7589,8 @@ export interface LyraComponentTypeMap {
       | '--lr-flow-canvas-node-selected-outline-color';
     attributeAliases: {
       'aria-label'?: LyraFlowCanvas['accessibleLabel'];
+      'cooperative-gestures'?: LyraFlowCanvas['cooperativeGestures'];
+      'describe-predecessors'?: LyraFlowCanvas['describePredecessors'];
       'layer-gap'?: LyraFlowCanvas['layerGap'];
       'max-zoom'?: LyraFlowCanvas['maxZoom'];
       'min-zoom'?: LyraFlowCanvas['minZoom'];
@@ -10294,11 +10309,15 @@ export interface LyraComponentTypeMap {
       | 'levels'
       | 'locale'
       | 'maxEntries'
+      | 'maxFieldLength'
       | 'regex'
       | 'search'
       | 'showSources'
       | 'showTimestamps'
       | 'strings'
+      | 'withoutCopy'
+      | 'withoutExport'
+      | 'withoutToolbar'
       | 'wrap',
       {}
     >;
@@ -10328,8 +10347,12 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'empty-label'?: LyraLogViewer['emptyLabel'];
       'max-entries'?: LyraLogViewer['maxEntries'];
+      'max-field-length'?: LyraLogViewer['maxFieldLength'];
       'show-sources'?: LyraLogViewer['showSources'];
       'show-timestamps'?: LyraLogViewer['showTimestamps'];
+      'without-copy'?: LyraLogViewer['withoutCopy'];
+      'without-export'?: LyraLogViewer['withoutExport'];
+      'without-toolbar'?: LyraLogViewer['withoutToolbar'];
     };
   };
   'lr-map': {
@@ -10759,6 +10782,7 @@ export interface LyraComponentTypeMap {
       | 'anchor'
       | 'codeBlockHeader'
       | 'content'
+      | 'fenceRenderers'
       | 'headingAnchors'
       | 'headingOffset'
       | 'highlights'
@@ -10884,6 +10908,7 @@ export interface LyraComponentTypeMap {
       | 'anchor'
       | 'codeBlockHeader'
       | 'content'
+      | 'fenceRenderers'
       | 'headingAnchors'
       | 'headingOffset'
       | 'highlights'
@@ -11425,10 +11450,18 @@ export interface LyraComponentTypeMap {
       | 'copyText'
       | 'disabled'
       | 'feedbackComment'
+      | 'feedbackCommentHint'
       | 'feedbackDetail'
+      | 'feedbackDetailByRating'
       | 'feedbackDetailFor'
+      | 'feedbackErrorText'
+      | 'feedbackImmediateRating'
+      | 'feedbackKeepComment'
+      | 'feedbackMaxCommentLength'
       | 'feedbackRating'
       | 'feedbackReasonIds'
+      | 'feedbackWithClose'
+      | 'feedbackWithCount'
       | 'feedbackWithdrawable'
       | 'label'
       | 'locale'
@@ -11453,8 +11486,15 @@ export interface LyraComponentTypeMap {
       'copy-label'?: LyraMessageActions['copyLabel'];
       'copy-text'?: LyraMessageActions['copyText'];
       'feedback-comment'?: LyraMessageActions['feedbackComment'];
+      'feedback-comment-hint'?: LyraMessageActions['feedbackCommentHint'];
       'feedback-detail-for'?: LyraMessageActions['feedbackDetailFor'];
+      'feedback-error-text'?: LyraMessageActions['feedbackErrorText'];
+      'feedback-immediate-rating'?: LyraMessageActions['feedbackImmediateRating'];
+      'feedback-keep-comment'?: LyraMessageActions['feedbackKeepComment'];
+      'feedback-max-comment-length'?: LyraMessageActions['feedbackMaxCommentLength'];
       'feedback-rating'?: LyraMessageActions['feedbackRating'];
+      'feedback-with-close'?: LyraMessageActions['feedbackWithClose'];
+      'feedback-with-count'?: LyraMessageActions['feedbackWithCount'];
       'feedback-withdrawable'?: LyraMessageActions['feedbackWithdrawable'];
       'reveal-on-interaction'?: LyraMessageActions['revealOnInteraction'];
       'success-label'?: LyraMessageActions['successLabel'];
@@ -11469,9 +11509,12 @@ export interface LyraComponentTypeMap {
       | 'comment'
       | 'commentHint'
       | 'detail'
+      | 'detailByRating'
       | 'detailFor'
       | 'disabled'
       | 'errorText'
+      | 'immediateRating'
+      | 'keepComment'
       | 'locale'
       | 'maxCommentLength'
       | 'pending'
@@ -11479,6 +11522,7 @@ export interface LyraComponentTypeMap {
       | 'reasonIds'
       | 'spellcheck'
       | 'strings'
+      | 'withClose'
       | 'withCount'
       | 'withdrawable'
       | 'wrap',
@@ -11517,7 +11561,10 @@ export interface LyraComponentTypeMap {
       'comment-hint'?: LyraMessageFeedback['commentHint'];
       'detail-for'?: LyraMessageFeedback['detailFor'];
       'error-text'?: LyraMessageFeedback['errorText'];
+      'immediate-rating'?: LyraMessageFeedback['immediateRating'];
+      'keep-comment'?: LyraMessageFeedback['keepComment'];
       'max-comment-length'?: LyraMessageFeedback['maxCommentLength'];
+      'with-close'?: LyraMessageFeedback['withClose'];
       'with-count'?: LyraMessageFeedback['withCount'];
     };
   };
@@ -11528,6 +11575,7 @@ export interface LyraComponentTypeMap {
       | 'codeBlockHeader'
       | 'contentMode'
       | 'disabled'
+      | 'fenceRenderers'
       | 'htmlMode'
       | 'label'
       | 'linkSchemes'
@@ -12471,7 +12519,9 @@ export interface LyraComponentTypeMap {
       | 'clients'
       | 'hashPrefix'
       | 'locale'
+      | 'maxBodyLength'
       | 'maxBytes'
+      | 'maxResponseBytes'
       | 'operationFetcher'
       | 'spec'
       | 'src'
@@ -12481,10 +12531,13 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraOpenapiViewerEventMap;
     eventNames:       | 'lr-error';
-    cssNames: never;
+    cssNames:       | '--lr-openapi-viewer-navigation-max-block-size'
+      | '--lr-openapi-viewer-scroll-offset';
     attributeAliases: {
       'hash-prefix'?: LyraOpenapiViewer['hashPrefix'];
+      'max-body-length'?: LyraOpenapiViewer['maxBodyLength'];
       'max-bytes'?: LyraOpenapiViewer['maxBytes'];
+      'max-response-bytes'?: LyraOpenapiViewer['maxResponseBytes'];
       'with-navigation'?: LyraOpenapiViewer['withNavigation'];
     };
   };
@@ -16876,6 +16929,7 @@ export interface LyraComponentTypeMap {
       | 'codeBlockHeader'
       | 'content'
       | 'contentMode'
+      | 'fenceRenderers'
       | 'headingAnchors'
       | 'headingOffset'
       | 'htmlMode'
@@ -16930,6 +16984,7 @@ export interface LyraComponentTypeMap {
       | 'codeBlockHeader'
       | 'content'
       | 'contentMode'
+      | 'fenceRenderers'
       | 'headingAnchors'
       | 'headingOffset'
       | 'htmlMode'
@@ -19413,8 +19468,11 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraTransferManager,
       | 'collapsed'
+      | 'embedded'
+      | 'focusAfterRemoval'
       | 'locale'
       | 'placement'
+      | 'renderContent'
       | 'strings'
       | 'transfers',
       {}

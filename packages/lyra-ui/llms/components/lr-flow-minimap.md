@@ -101,6 +101,8 @@ viewport-to-content ratio. The token inherits from ancestors; set it to `0` to o
 - Never resolves `nodes`/`edges` on its own — it subscribes to `registerCompanion()` and repaints
   from the complete admitted legacy geometry or the accepted source overview/world bounds the
   canvas last pushed. Source scenes remain bounded and never substitute for a global overview.
+- With `cooperative-gestures` on the canvas, a plain wheel over the minimap scrolls the page; it zooms
+  while Ctrl or Meta is held.
 - A readonly canvas snapshot makes the hit area unfocusable and inert: no pointer, click, wheel, or keyboard
   shortcut can mutate the canvas.
 - Dragging the viewport rectangle calls the canvas's `setViewport()` directly; there's no separate

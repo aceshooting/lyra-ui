@@ -20,7 +20,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Показани са {shown} от {total} елемента на графа.',
   graphLegendLabel: 'Легенда на графа',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Покажи още',
   embeddingExplorerSpatialBounds: 'от {minX} до {maxX} хоризонтално; от {minY} до {maxY} вертикално',
   embeddingExplorerSpatialSummary: '{total} точки в целия източник ({global}). {matched} точки в изгледа ({viewport}). Областите на плътност отчитат всички съвпадения; наслагванията на точки не се добавят към тези бройки.',
   embeddingExplorerSpatialBin: '{count} точки в областта на плътност: {bounds}',

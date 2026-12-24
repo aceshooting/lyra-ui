@@ -33,8 +33,8 @@ import { MAX_SCHEMA_PARTS, schemaPart } from './openapi-schema-pages.js';
 import { checkJsonFields, chosenMedia, formatHttpStatus, renderTryIt } from './openapi-try-it.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerBinaryResponse, LYRA_DEFAULT_openapiViewerNoSecurity, LYRA_DEFAULT_openapiViewerResponseTruncated, LYRA_DEFAULT_openapiViewerScopes, LYRA_DEFAULT_openapiViewerSecurityAny, LYRA_DEFAULT_openapiViewerTagOperations, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const OPENAPI_VIEWER_CHILDREN = {
@@ -101,14 +101,24 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     documentPreviewFailedToLoad: LYRA_DEFAULT_documentPreviewFailedToLoad,
     documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
+    download: LYRA_DEFAULT_download,
+    invalidJson: LYRA_DEFAULT_invalidJson,
     loading: LYRA_DEFAULT_loading,
     navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
+    openapiViewerBinaryResponse: LYRA_DEFAULT_openapiViewerBinaryResponse,
+    openapiViewerNoSecurity: LYRA_DEFAULT_openapiViewerNoSecurity,
+    openapiViewerResponseTruncated: LYRA_DEFAULT_openapiViewerResponseTruncated,
+    openapiViewerScopes: LYRA_DEFAULT_openapiViewerScopes,
+    openapiViewerSecurityAny: LYRA_DEFAULT_openapiViewerSecurityAny,
+    openapiViewerTagOperations: LYRA_DEFAULT_openapiViewerTagOperations,
     openapiViewerTryIt: LYRA_DEFAULT_openapiViewerTryIt,
     otherCategory: LYRA_DEFAULT_otherCategory,
     schemaViewerRequired: LYRA_DEFAULT_schemaViewerRequired,
     search: LYRA_DEFAULT_search,
+    showMore: LYRA_DEFAULT_showMore,
     statusError: LYRA_DEFAULT_statusError,
+    toolParamBooleanUnset: LYRA_DEFAULT_toolParamBooleanUnset,
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END

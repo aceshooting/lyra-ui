@@ -12,11 +12,11 @@ export type { LyraDiagramFormat } from './diagram-renderer.js';
 /** Options for `createDiagramFenceRenderer()`; each one sets the matching `<lr-diagram-viewer>` property. */
 export interface DiagramFenceOptions {
   /** Diagram format. Unset detects it from the source. */
-  readonly format?: LyraDiagramFormat;
+  readonly format?: LyraDiagramFormat | undefined;
   /** Accessible label of each diagram. Unset uses the viewer's own localized label. */
-  readonly label?: string;
+  readonly label?: string | undefined;
   /** Whether the viewer shows its zoom, source and copy toolbar (default `true`). */
-  readonly showToolbar?: boolean;
+  readonly showToolbar?: boolean | undefined;
 }
 
 /**

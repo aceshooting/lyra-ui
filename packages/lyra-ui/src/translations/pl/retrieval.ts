@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Wyświetlanie {shown} z {total} elementów wykresu.',
   graphLegendLabel: 'Legenda grafu',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Pokaż więcej',
   embeddingExplorerSpatialBounds: 'od {minX} do {maxX} w poziomie; od {minY} do {maxY} w pionie',
   embeddingExplorerSpatialSummary: '{total} punktów w pełnym źródle ({global}). {matched} punktów w obszarze widoku ({viewport}). Obszary gęstości zliczają wszystkie dopasowania; nakładki punktów nie zwiększają tych liczb.',
   embeddingExplorerSpatialBin: '{count} punktów w obszarze gęstości: {bounds}',

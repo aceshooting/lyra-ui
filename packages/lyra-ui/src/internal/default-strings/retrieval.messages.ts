@@ -41,7 +41,7 @@ export const retrieval = {
   flowNode: 'Node {label}',
   flowNodeAfter: '{label}, after {predecessors}',
   flowPredecessors: 'After {predecessors}',
-  flowPredecessorsMore: { one: '{count} more', other: '{count} more' },
+  flowPredecessorsMore: '{count} more',
   flowEdge: 'Edge from {source} to {target}',
   flowEdgeWithLabel: '{label}, edge from {source} to {target}',
   flowItemAnnouncement: '{item} ({index} of {total})',

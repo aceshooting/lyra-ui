@@ -2,12 +2,12 @@
   "locale": "bho",
   "direction": "ltr",
   "source": {
-    "keyCount": 2300,
-    "sha256": "sha256:6134dc5765e6d0726eabf4975f7af5cb71c291958ec95921939f6a9f3b041279"
+    "keyCount": 2315,
+    "sha256": "sha256:fcc8bf651edadc973b1ce99456441d42bd4015dee5b20d7c19402d54b4e2edf9"
   },
   "catalog": {
-    "keyCount": 2300,
-    "sha256": "sha256:8ccbd108775df49a7ece10b9abf9763b2fc93bbe3c080cd3cee2c170de5539fb"
+    "keyCount": 2315,
+    "sha256": "sha256:50901f7c5c11bbdf48e9207a659b42950a16816bf256b266f4797d02f49f5687"
   },
   "translator": {
     "status": "complete-original",

@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   legendTypeShown: '{label} dipaparkan',
   legendTypeHidden: '{label} disembunyikan',
   jumpToLatest: 'Pergi ke yang terkini',
+  toolParamBooleanUnset: 'Tidak ditetapkan',
   loadMore: 'Muatkan lagi',
   viewerSearchMatchCount: {
     other: '{count} padanan'
@@ -32,6 +33,7 @@ const strings: LyraLocaleStrings = {
   copied: 'Disalin!',
   expand: 'Kembangkan',
   collapse: 'Runtuhkan',
+  showMore: 'Papar lagi',
   showMoreCount: 'Papar {count} lagi',
   showLess: 'Papar kurang',
   retry: 'Cuba lagi',
@@ -139,6 +141,7 @@ const strings: LyraLocaleStrings = {
   handoffFromToAgent: 'Dipindahkan daripada {from} kepada {to}',
   thinking: 'Berfikir…',
   edit: 'Sunting',
+  invalidJson: 'JSON tidak sah.',
   fieldRequired: 'Medan ini wajib diisi.',
   unsupportedFieldType: 'Jenis medan "{type}" tidak disokong.',
   valueInvalid: 'Nilai tidak sah.',
@@ -177,6 +180,7 @@ const strings: LyraLocaleStrings = {
   gitStatusUntracked: 'Tidak dijejak',
   gitStatusConflicted: 'Bercanggah',
   gitStatusIgnored: 'Diabaikan',
+  envListLimit: 'Memaparkan {count} entri pertama; {omitted} lagi tidak dipaparkan.',
   envListValueHidden: 'Nilai disembunyikan',
   provenanceEntities: 'Entiti',
   flowItemAnnouncement: '{item} ({index} daripada {total})',

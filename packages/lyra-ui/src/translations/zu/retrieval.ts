@@ -17,7 +17,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'Ibonisa izinto zegrafu ezingu-{shown} kwangu-{total}.',
   graphLegendLabel: 'Ukhiye wegrafu',
   entityChipWithType: '{label}, {type}',
-  showMore: 'Bonisa okwengeziwe',
   embeddingExplorerSpatialBounds: '{minX} kuya ku-{maxX} ngokuvundlile; {minY} kuya ku-{maxY} ngokuma mpo',
   embeddingExplorerSpatialSummary: 'Amaphuzu angu-{total} emthonjeni ophelele ({global}). Amaphuzu angu-{matched} endaweni yokubuka ({viewport}). Izindawo zokuminyana zibala konke okufanayo; izendlalelo zamaphuzu azengezi kulezi zibalo.',
   embeddingExplorerSpatialBin: 'Amaphuzu angu-{count} endaweni yokuminyana: {bounds}',

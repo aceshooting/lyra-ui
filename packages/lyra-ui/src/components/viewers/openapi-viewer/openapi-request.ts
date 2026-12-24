@@ -23,7 +23,7 @@ export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Resp
 /** Longest parameter value sent. */
 export const MAX_PARAMETER_LENGTH = 2048;
 /** Default length of the text body, and the most `max-body-length` allows. */
-export const DEFAULT_MAX_BODY_LENGTH = 16_384;
+export const DEFAULT_MAX_BODY_LENGTH = 16384;
 export const MAX_BODY_LENGTH_CEILING = 1_048_576;
 const MAX_BODY_FIELDS = 64;
 const MAX_CHOICES = 200;

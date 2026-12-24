@@ -24,7 +24,6 @@ const strings: LyraLocaleStrings = {
   graphDataListLimit: 'عرض {shown} من {total} عنصر في الرسم البياني.',
   graphLegendLabel: 'وسيلة إيضاح الرسم البياني',
   entityChipWithType: '{label}، {type}',
-  showMore: 'عرض المزيد',
   embeddingExplorerSpatialBounds: 'من {minX} إلى {maxX} أفقيًا؛ من {minY} إلى {maxY} عموديًا',
   embeddingExplorerSpatialSummary: '{total} نقطة في المصدر الكامل ({global}). {matched} نقطة في نطاق العرض ({viewport}). تحسب مناطق الكثافة جميع النقاط المطابقة؛ ولا تضيف طبقات النقاط المتراكبة إلى هذه الأعداد.',
   embeddingExplorerSpatialBin: '{count} نقطة في منطقة الكثافة: {bounds}',
