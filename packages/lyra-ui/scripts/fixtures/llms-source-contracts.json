@@ -7251,9 +7251,12 @@
       "kind": "interface",
       "fingerprint": "d6225fc1d3a5e920d57c",
       "routes": [
+        "src/all.ts",
         "src/components/data/flow-canvas/flow-canvas.class.ts",
         "src/components/data/index.ts",
-        "src/components/lr-flow-canvas.ts"
+        "src/components/lr-flow-canvas.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
       ],
       "document": "llms/data.md",
       "family": "data",

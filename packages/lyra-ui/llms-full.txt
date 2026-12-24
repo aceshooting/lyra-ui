@@ -24280,9 +24280,8 @@ does. The width is the canvas's own allocation, not the browser window's. The li
 - Every node is rendered, so keep it for small graphs. It does not apply while `graphSource` is set,
   whose record navigator already is a list.
 
-```html
-<lr-flow-canvas readonly presentation="auto" cooperative-gestures describe-predecessors></lr-flow-canvas>
-```
+For a canvas inside a page, combine them:
+`<lr-flow-canvas readonly presentation="auto" cooperative-gestures describe-predecessors>`.
 
 **Methods:** `setViewport({ x, y, zoom })`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
 `fit(options?: { padding?: number })` (frames legacy admitted nodes or source global world bounds),

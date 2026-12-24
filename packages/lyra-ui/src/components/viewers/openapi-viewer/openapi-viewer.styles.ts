@@ -19,7 +19,7 @@ export const styles = css`
   }
   [part='navigation'] {
     position: sticky;
-    inset-block-start: var(--lr-openapi-viewer-scroll-offset, 0px);
+    inset-block-start: var(--lr-openapi-viewer-scroll-offset, 0);
     min-inline-size: 0;
   }
   [part='navigation-list'] {
@@ -54,7 +54,7 @@ export const styles = css`
   [part='nav-operation'] { inline-size: 100%; overflow-wrap: anywhere; }
   [part='navigation-toggle'] { display: none; inline-size: 100%; }
   .current { color: var(--lr-color-text-quiet); }
-  .entry { scroll-margin-block-start: var(--lr-openapi-viewer-scroll-offset, 0px); }
+  .entry { scroll-margin-block-start: var(--lr-openapi-viewer-scroll-offset, 0); }
   [part='tag-link'] { color: inherit; ${interactiveTransition} }
   [part='tag-link']:hover { color: var(--lr-color-brand); }
   [part='tag-link']:active { color: var(--lr-color-text-quiet); }

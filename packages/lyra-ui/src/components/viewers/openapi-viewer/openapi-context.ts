@@ -1,9 +1,15 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import type { LyraLocaleStrings, LyraMessageKey } from '../../../internal/localization.js';
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+
+/** Every text the render helpers of the viewer show. */
+export type OpenapiMessageKey =
+  | 'cancel' | 'download' | 'loading' | 'navigation' | 'openapiViewerBinaryResponse' | 'openapiViewerNoSecurity'
+  | 'openapiViewerResponseTruncated' | 'openapiViewerScopes' | 'openapiViewerSecurityAny' | 'openapiViewerTagOperations'
+  | 'openapiViewerTryIt' | 'otherCategory' | 'schemaViewerRequired' | 'showMore' | 'statusError' | 'toolParamBooleanUnset';
 
 /** What the render helpers of the viewer need from the element. */
 export interface OpenapiViewContext {
-  readonly localize: (key: LyraMessageKey, fallback?: string, values?: Record<string, string | number>) => string;
+  readonly localize: (key: OpenapiMessageKey, fallback?: string, values?: Record<string, string | number>) => string;
   readonly strings: LyraLocaleStrings;
   readonly locale: string | undefined;
 }

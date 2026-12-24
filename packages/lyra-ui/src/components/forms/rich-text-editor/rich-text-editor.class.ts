@@ -698,7 +698,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   /** Replaces the `length` characters before a collapsed caret, and `lengthAfter` characters after
    *  it, with plain `text`; fires `input`. */
-  replaceBeforeCaret(length: number, text: string, lengthAfter = 0): boolean {
+  replaceBeforeCaret(length: number, text: string, lengthAfter: number = 0): boolean {
     if (!this.engine || isLiveDisabled(this) || this.readonly) return false;
     if (!Number.isSafeInteger(length) || !Number.isSafeInteger(lengthAfter)) return false;
     return this.engine.replaceBeforeCaret(length, String(text), lengthAfter);

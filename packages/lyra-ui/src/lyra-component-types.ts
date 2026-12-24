@@ -65,7 +65,7 @@ export type {
 export type {
   FlowCanvasSource, FlowHandle, FlowNode, FlowEdge, FlowRunDecoration, FlowRunDecorations,
   FlowStructureNodeSnapshot, FlowStructureEdgeSnapshot, FlowViewportSnapshot, FlowStructureSnapshot,
-  FlowLayoutChangeDetail, LyraFlowCanvasEventMap,
+  FlowLayoutChangeDetail, FlowPresentation, FlowFocusNodeOptions, LyraFlowCanvasEventMap,
 } from './components/data/flow-canvas/flow-canvas.class.js';
 export type { LyraFlowControlsEventMap } from './components/data/flow-controls/flow-controls.class.js';
 export type { LyraFunnelStage } from './components/data/funnel/funnel.class.js';

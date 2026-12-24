@@ -166043,7 +166043,7 @@
                   },
                   {
                     "name": "lengthAfter",
-                    "type": "unknown",
+                    "type": "number",
                     "optional": false,
                     "hasDefault": true,
                     "default": 0

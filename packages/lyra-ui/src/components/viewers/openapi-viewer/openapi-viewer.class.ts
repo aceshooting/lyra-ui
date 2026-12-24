@@ -19,7 +19,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { createViewContext, renderProse, type OpenapiViewContext } from './openapi-context.js';
+import { createViewContext, renderProse, type OpenapiMessageKey, type OpenapiViewContext } from './openapi-context.js';
 import { renderOperationDetail, renderSamples, type SchemaParts } from './openapi-detail.js';
 import { OperationExecution } from './openapi-execution.js';
 import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
@@ -476,7 +476,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   private get context(): OpenapiViewContext {
     return createViewContext({
-      localize: (key, fallback, values) => this.localize(key, fallback, values),
+      localize: (key: OpenapiMessageKey, fallback, values) => this.localize(key, fallback, values),
       strings: this.strings,
       locale: this.effectiveLocale,
     });
