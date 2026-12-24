@@ -80,6 +80,7 @@ import { PdfFormsController, type LyraPdfFormFieldChangeDetail } from './pdf-for
 import { readPdfOutline, type PdfOutlineItem } from './pdf-outline.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
 import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, virtualListScrollContainer, type PdfLoadState, type PdfPages } from './pdf-page-renderer.js';
 import { PdfPageText } from './pdf-page-text.js';
 import { PdfSearch, type PdfSearchMatch } from './pdf-search.js';
@@ -1169,7 +1170,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   readonly #holdShownPage = (list?: Element): void => {
-    if (list) (list as LyraVirtualList).holdActiveItem = true;
+    if (list) requestActiveItemHold(list);
   };
 
   #scrollContainer(): HTMLElement | null {
@@ -1334,7 +1335,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       return;
     }
     // Neither the scroll that serves a jump nor pages that change height around it are the reader's.
-    if (this.page !== this.#knownPage || (event.currentTarget as LyraVirtualList).holdsActiveItem) {
+    if (this.page !== this.#knownPage || holdsActiveItem(event.currentTarget as Element)) {
       this.#firstVisiblePage = next;
       this.#jumpHeld = true;
       return;
