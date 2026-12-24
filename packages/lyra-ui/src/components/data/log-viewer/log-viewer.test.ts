@@ -387,7 +387,7 @@ describe('<lr-log-viewer>', () => {
 
     // Scrolling halfway down mounts entries around the middle.
     const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
-    viewport.scrollTop = 5000 * 36;
+    viewport.scrollTop = viewport.scrollHeight / 2;
     viewport.dispatchEvent(new Event('scroll'));
     await elementUpdated(el);
     const visibleIndices = Array.from(

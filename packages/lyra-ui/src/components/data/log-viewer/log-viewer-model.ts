@@ -24,9 +24,12 @@ export type LyraLogLevel = (typeof LOG_LEVELS)[number];
 export interface LyraLogEntry {
   readonly id?: string;
   readonly timestamp?: string | number | Date;
+  /** Severity. An entry without a recognized level is shown, copied and exported without one. */
   readonly level?: LyraLogLevel;
   readonly source?: string;
   readonly message: string;
+  /** Short remark shown in the row itself, such as `2 fields withheld`. */
+  readonly note?: string;
   readonly fields?: Readonly<Record<string, unknown>>;
 }
 
@@ -74,11 +77,12 @@ export interface NormalizedLogRecord {
   readonly key: string;
   readonly sequence: number;
   readonly entry: LyraLogEntry;
-  readonly level: LyraLogLevel;
+  readonly level: LyraLogLevel | undefined;
   readonly timestampMs: number | undefined;
   readonly rawTimestamp: string | undefined;
   readonly source: string | undefined;
   readonly message: string;
+  readonly note: string | undefined;
   readonly fields: Readonly<Record<string, unknown>> | undefined;
   readonly hasFields: boolean;
 }
@@ -116,6 +120,8 @@ interface LogFieldRow {
   readonly depth: number;
   readonly valueText: string;
   readonly valueKind: LogFieldValueKind;
+  /** Characters shown and present, when a string was cut. */
+  readonly cut?: { readonly shown: number; readonly total: number };
 }
 
 export interface ExtractedFieldTree {
@@ -132,7 +138,8 @@ export const MAX_MATCHES_PER_LINE = 64;
 const MAX_SEARCH_LINE_LENGTH = 4_096;
 const MAX_FIELD_DEPTH = 6;
 export const MAX_FIELD_ROWS = 200;
-const MAX_STRING_FIELD_LENGTH = 2_000;
+export const DEFAULT_MAX_FIELD_LENGTH = 2_000;
+export const MAX_FIELD_LENGTH = 100_000;
 const MAX_QUANTIFIER_BOUND = 100;
 const MAX_UNBOUNDED_QUANTIFIERS = 3;
 const MAX_JSON_DEPTH = 12;
@@ -166,6 +173,7 @@ export type LogViewerStringKey =
   | 'logViewerFieldKey'
   | 'logViewerFieldValue'
   | 'logViewerFieldsTruncated'
+  | 'logViewerValueTruncated'
   | 'logViewerCircular'
   | 'logViewerLimit'
   | 'logViewerEntryDetails'
@@ -217,11 +225,14 @@ export function normalizeLogEntry(raw: unknown, sequence: number): NormalizedLog
   const id = typeof rawId === 'string' && rawId.trim().length > 0 ? rawId : undefined;
 
   const rawLevel = readOwnDataValue(raw, 'level');
-  const level: LyraLogLevel =
-    typeof rawLevel === 'string' && LOG_LEVEL_SET.has(rawLevel) ? (rawLevel as LyraLogLevel) : 'info';
+  const level =
+    typeof rawLevel === 'string' && LOG_LEVEL_SET.has(rawLevel) ? (rawLevel as LyraLogLevel) : undefined;
 
   const rawSource = readOwnDataValue(raw, 'source');
   const source = typeof rawSource === 'string' && rawSource.length > 0 ? rawSource : undefined;
+
+  const rawNote = readOwnDataValue(raw, 'note');
+  const note = typeof rawNote === 'string' && rawNote.trim().length > 0 ? rawNote.trim() : undefined;
 
   const rawTs = readOwnDataValue(raw, 'timestamp');
   let timestampMs: number | undefined;
@@ -250,10 +261,12 @@ export function normalizeLogEntry(raw: unknown, sequence: number): NormalizedLog
       : undefined;
   const hasFields = fields !== undefined && hasOwnEnumerableDataProperty(fields);
 
-  const entryObj: Record<string, unknown> = { level, message: rawMessage };
+  const entryObj: Record<string, unknown> = { message: rawMessage };
+  if (level !== undefined) entryObj['level'] = level;
   if (id !== undefined) entryObj['id'] = id;
   if (timestampValue !== undefined) entryObj['timestamp'] = timestampValue;
   if (source !== undefined) entryObj['source'] = source;
+  if (note !== undefined) entryObj['note'] = note;
   if (fields !== undefined) entryObj['fields'] = fields;
   const entry = Object.freeze(entryObj) as unknown as LyraLogEntry;
 
@@ -266,6 +279,7 @@ export function normalizeLogEntry(raw: unknown, sequence: number): NormalizedLog
     rawTimestamp,
     source,
     message: rawMessage,
+    note,
     fields,
     hasFields,
   });
@@ -566,13 +580,14 @@ export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boo
   return bounded.toLowerCase().includes(matcher.literalLower);
 }
 
-/** Whether a normalized log record passes both level filtering and search query matching. */
+/** Whether a normalized log record passes both level filtering and search query matching. A record
+ *  without a level passes only while no level is selected. */
 export function matchesLogRecord(
   record: NormalizedLogRecord,
   activeLevels: ReadonlySet<LyraLogLevel>,
   matcher: CompiledLogMatcher,
 ): boolean {
-  if (activeLevels.size > 0 && !activeLevels.has(record.level)) return false;
+  if (activeLevels.size > 0 && (record.level === undefined || !activeLevels.has(record.level))) return false;
   if (!matcher.active) return true;
   if (matcher.testPattern) {
     const regex = matcher.testPattern;
@@ -624,15 +639,19 @@ export function formatLogTimestamp(
   return record.rawTimestamp ?? '';
 }
 
-function truncateString(text: string): string {
-  if (text.length <= MAX_STRING_FIELD_LENGTH) return text;
-  return `${text.slice(0, MAX_STRING_FIELD_LENGTH)}…`;
+function stringRow(value: string, maxLength: number): Pick<LogFieldRow, 'valueText' | 'valueKind' | 'cut'> {
+  if (value.length <= maxLength) return { valueText: value, valueKind: 'string' };
+  // Never cut between the two halves of a surrogate pair.
+  const last = value.charCodeAt(maxLength - 1);
+  const shown = maxLength > 1 && last >= 0xd800 && last <= 0xdbff ? maxLength - 1 : maxLength;
+  return { valueText: `${value.slice(0, shown)}…`, valueKind: 'string', cut: { shown, total: value.length } };
 }
 
 /** Extracts a flat, cycle-safe, depth-capped table of rows from an entry's `fields` object. */
 export function extractFieldRows(
   fields: Readonly<Record<string, unknown>> | undefined,
   circularLabel: string,
+  maxStringLength = DEFAULT_MAX_FIELD_LENGTH,
 ): ExtractedFieldTree {
   if (!fields) return { rows: [], truncated: false };
   const rows: LogFieldRow[] = [];
@@ -673,7 +692,7 @@ export function extractFieldRows(
       } else if (typeof value === 'bigint') {
         rows.push({ key: displayKey, path, depth, valueText: `${value}n`, valueKind: 'number' });
       } else if (typeof value === 'string') {
-        rows.push({ key: displayKey, path, depth, valueText: truncateString(value), valueKind: 'string' });
+        rows.push({ key: displayKey, path, depth, ...stringRow(value, maxStringLength) });
       } else if (typeof value === 'object') {
         const dateTime = getCollectionDateTime(value);
         if (dateTime !== undefined) {
@@ -780,9 +799,10 @@ function serializeRecordToJson(record: NormalizedLogRecord): string {
   } else if (record.rawTimestamp !== undefined) {
     payload['timestamp'] = record.rawTimestamp;
   }
-  payload['level'] = record.level;
+  if (record.level !== undefined) payload['level'] = record.level;
   if (record.source !== undefined) payload['source'] = record.source;
   payload['message'] = record.message;
+  if (record.note !== undefined) payload['note'] = record.note;
   if (record.fields !== undefined) {
     payload['fields'] = toJsonSafeValue(record.fields, ancestors, 0);
   }
@@ -804,9 +824,10 @@ export function formatLogEntryCopyText(record: NormalizedLogRecord, locale: stri
   const parts: string[] = [];
   const ts = formatLogTimestamp(record, locale);
   if (ts) parts.push(ts);
-  parts.push(record.level.toUpperCase());
+  if (record.level) parts.push(record.level.toUpperCase());
   if (record.source) parts.push(`[${record.source}]`);
   parts.push(record.message);
+  if (record.note) parts.push(`(${record.note})`);
   let text = parts.join(' ');
   if (record.hasFields && record.fields) {
     const ancestors = new WeakSet<object>();

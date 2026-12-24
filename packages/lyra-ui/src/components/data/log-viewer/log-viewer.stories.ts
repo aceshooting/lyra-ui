@@ -72,6 +72,37 @@ export const RegexSearchAndWrap: StoryObj = {
   `,
 };
 
+const WITHHELD_ENTRIES: readonly LyraLogEntry[] = [
+  { id: 'step-1', timestamp: '2026-01-15T10:00:00.012Z', source: 'queue', message: 'Job accepted' },
+  {
+    id: 'step-2',
+    timestamp: '2026-01-15T10:00:03.480Z',
+    level: 'warn',
+    source: 'upload',
+    message: 'Upload interrupted; the remaining parts are sent again after the connection is restored',
+    note: '2 fields withheld',
+    fields: { attempt: 2, response: 'Connection reset. '.repeat(20) },
+  },
+  { id: 'step-3', timestamp: '2026-01-15T10:00:09.115Z', source: 'queue', message: 'Job finished' },
+];
+
+/** A timeline for readers with different rights: withheld fields are noted, export and copy left out. */
+export const WithheldFields: StoryObj = {
+  render: () => html`
+    <lr-log-viewer
+      .entries=${WITHHELD_ENTRIES}
+      wrap
+      without-export
+      without-copy
+      max-field-length="120"
+    ></lr-log-viewer>
+  `,
+};
+
+export const WithoutToolbar: StoryObj = {
+  render: () => html`<lr-log-viewer .entries=${SAMPLE_ENTRIES} without-toolbar></lr-log-viewer>`,
+};
+
 export const Empty: StoryObj = {
   render: () => html`<lr-log-viewer empty-label="Waiting for log stream…"></lr-log-viewer>`,
 };

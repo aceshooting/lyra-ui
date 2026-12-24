@@ -28,6 +28,7 @@ export interface LogViewerToolbarContext {
   readonly regexError: boolean;
   readonly wrap: boolean;
   readonly follow: boolean;
+  readonly withoutExport: boolean;
   readonly activeLevels: ReadonlySet<LyraLogLevel>;
   readonly levelCounts: Readonly<Record<LyraLogLevel, number>>;
   readonly matchCount: number;
@@ -60,14 +61,18 @@ export interface LogViewerRowContext {
   readonly isActiveMatch: boolean;
   readonly showTimestamps: boolean;
   readonly showSources: boolean;
+  readonly withoutCopy: boolean;
+  readonly maxFieldLength: number;
   readonly matcher: CompiledLogMatcher;
   readonly locale: string;
   readonly timestampFormatter?: Intl.DateTimeFormat;
-  readonly levelLabel: string;
+  /** Localized severity, or `undefined` for an entry whose source gave none. */
+  readonly levelLabel: string | undefined;
   readonly copyState: 'success' | 'error' | null;
   readonly copyLabel: string;
   readonly detailId: string;
   readonly localize: (key: LogViewerStringKey, values?: Record<string, string | number>) => string;
+  readonly formatNumber: (value: number) => string;
 }
 
 export function localizedLevelLabel(
@@ -95,8 +100,9 @@ function levelFilterPart(level: LyraLogLevel, active: boolean): string {
   }
 }
 
-function entryLevelPart(level: LyraLogLevel): string {
+function entryLevelPart(level: LyraLogLevel | undefined): string {
   switch (level) {
+    case undefined: return 'entry';
     case 'trace': return 'entry entry-level-trace';
     case 'debug': return 'entry entry-level-debug';
     case 'info': return 'entry entry-level-info';
@@ -118,7 +124,7 @@ function badgeLevelPart(level: LyraLogLevel): string {
 }
 
 function buildRowPartNames(
-  level: LyraLogLevel,
+  level: LyraLogLevel | undefined,
   isSelected: boolean,
   isMatch: boolean,
   isActiveMatch: boolean,
@@ -126,6 +132,7 @@ function buildRowPartNames(
 ): string {
   const parts: string[] = ['row'];
   switch (level) {
+    case undefined: break;
     case 'trace': parts.push('row-level-trace'); break;
     case 'debug': parts.push('row-level-debug'); break;
     case 'info': parts.push('row-level-info'); break;
@@ -260,15 +267,19 @@ export function renderLogToolbar(ctx: LogViewerToolbarContext): TemplateResult {
           aria-pressed=${ctx.follow ? 'true' : 'false'}
           @click=${ctx.onFollowToggle}
         >${ctx.localize('logViewerFollow')}</button>
-        <button
-          part="export-button"
-          type="button"
-          ?disabled=${ctx.filteredCount === 0}
-          @click=${ctx.onExportClick}
-        >
-          <span class="action-icon" aria-hidden="true">${downloadIcon()}</span>
-          <span>${ctx.localize('logViewerExport')}</span>
-        </button>
+        ${ctx.withoutExport
+          ? nothing
+          : html`
+              <button
+                part="export-button"
+                type="button"
+                ?disabled=${ctx.filteredCount === 0}
+                @click=${ctx.onExportClick}
+              >
+                <span class="action-icon" aria-hidden="true">${downloadIcon()}</span>
+                <span>${ctx.localize('logViewerExport')}</span>
+              </button>
+            `}
       </div>
     </div>
   `;
@@ -287,10 +298,9 @@ export function renderRegexWarning(message: string): TemplateResult {
 /** Renders the structured key/value detail table for an expanded log row. */
 function renderFieldInspector(
   fields: Readonly<Record<string, unknown>>,
-  detailId: string,
-  localize: (key: LogViewerStringKey) => string,
+  { detailId, localize, formatNumber, maxFieldLength }: LogViewerRowContext,
 ): TemplateResult {
-  const { rows, truncated } = extractFieldRows(fields, localize('logViewerCircular'));
+  const { rows, truncated } = extractFieldRows(fields, localize('logViewerCircular'), maxFieldLength);
   return html`
     <div id=${detailId} part="detail" role="region" aria-label=${localize('logViewerEntryDetails')}>
       <table part="fields-table">
@@ -309,7 +319,12 @@ function renderFieldInspector(
                   part="field-key"
                   style=${styleMap({ '--_lr-log-field-depth': String(row.depth) })}
                 >${row.key}</th>
-                <td part="field-value" data-value-type=${row.valueKind} dir="auto">${row.valueText}</td>
+                <td part="field-value" data-value-type=${row.valueKind} dir="auto">${row.valueText}${row.cut
+                  ? html`<span part="field-value-truncated">${localize('logViewerValueTruncated', {
+                      shown: formatNumber(row.cut.shown),
+                      total: formatNumber(row.cut.total),
+                    })}</span>`
+                  : nothing}</td>
               </tr>
             `,
           )}
@@ -332,7 +347,7 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
       part=${entryLevelPart(level)}
       role="listitem"
       data-index=${index}
-      data-level=${level}
+      data-level=${ifDefined(level)}
     >
       <div part="row-header">
         <button
@@ -349,23 +364,28 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
           ${ctx.showTimestamps && timestamp
             ? html`<span part="timestamp">${timestamp}</span>`
             : nothing}
-          <span part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>
+          ${level ? html`<span part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>` : nothing}
           ${ctx.showSources && record.source
             ? html`<span part="source" dir="auto">${renderHighlightedText(record.source, ctx.matcher, isActiveMatch)}</span>`
             : nothing}
+          ${record.note ? html`<span part="note" dir="auto">${record.note}</span>` : nothing}
           <span part="message" dir="auto">${renderHighlightedText(record.message, ctx.matcher, isActiveMatch)}</span>
         </button>
-        <button
-          part="copy-button"
-          type="button"
-          tabindex=${isFocused ? '0' : '-1'}
-          data-row-index=${index}
-          aria-label=${ctx.copyLabel}
-          data-copy-state=${ifDefined(ctx.copyState ?? undefined)}
-        >${ctx.copyState === 'success' ? checkIcon() : copyIcon()}</button>
+        ${ctx.withoutCopy
+          ? nothing
+          : html`
+              <button
+                part="copy-button"
+                type="button"
+                tabindex=${isFocused ? '0' : '-1'}
+                data-row-index=${index}
+                aria-label=${ctx.copyLabel}
+                data-copy-state=${ifDefined(ctx.copyState ?? undefined)}
+              >${ctx.copyState === 'success' ? checkIcon() : copyIcon()}</button>
+            `}
       </div>
       ${record.hasFields && isExpanded && record.fields
-        ? renderFieldInspector(record.fields, ctx.detailId, ctx.localize)
+        ? renderFieldInspector(record.fields, ctx)
         : nothing}
     </div>
   `;

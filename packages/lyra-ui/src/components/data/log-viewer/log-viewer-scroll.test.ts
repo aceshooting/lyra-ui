@@ -1,0 +1,210 @@
+import { aTimeout, elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import type { LyraLogEntry, LyraLogViewer } from './log-viewer.class.js';
+import '../../lr-log-viewer.js';
+
+/** Every third message wraps over several lines in the 400px wide fixtures below. */
+const entries = (count: number, from = 0): LyraLogEntry[] =>
+  Array.from({ length: count }, (_, i) => ({
+    message: `Entry ${from + i} ${'word '.repeat((from + i) % 3 === 0 ? 60 : 1)}`,
+    fields: { text: 'value '.repeat(80), a: 1, b: 2, c: 3 },
+  }));
+
+async function mount(list: LyraLogEntry[], follow = false, maxEntries = 10_000): Promise<LyraLogViewer> {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div style="inline-size: 400px">
+      <lr-log-viewer wrap ?follow=${follow} .maxEntries=${maxEntries} .entries=${list}></lr-log-viewer>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraLogViewer>('lr-log-viewer')!;
+  await settled(el);
+  return el;
+}
+
+async function settled(el: LyraLogViewer): Promise<void> {
+  await elementUpdated(el);
+  await twoFrames();
+  await twoFrames();
+}
+
+const viewportOf = (el: LyraLogViewer): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+const rowOf = (el: LyraLogViewer, text: string): HTMLElement | undefined =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entry"]')].find((row) =>
+    row.querySelector('[part="message"]')!.textContent!.startsWith(`${text} `));
+/** Distance of an entry's top edge from the top edge of the viewport. */
+const topOf = (el: LyraLogViewer, text: string): number =>
+  rowOf(el, text)!.getBoundingClientRect().top - viewportOf(el).getBoundingClientRect().top;
+const tailDistance = (el: LyraLogViewer): number => {
+  const viewport = viewportOf(el);
+  return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+};
+const isShown = (el: LyraLogViewer, text: string): boolean => {
+  const row = rowOf(el, text);
+  if (!row) return false;
+  const box = row.getBoundingClientRect();
+  const view = viewportOf(el).getBoundingClientRect();
+  return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+};
+const firstShown = (el: LyraLogViewer): string => {
+  const view = viewportOf(el).getBoundingClientRect();
+  const row = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entry"]')].find((entry) =>
+    entry.getBoundingClientRect().bottom > view.top + 1)!;
+  return /^Entry \d+/.exec(row.querySelector('[part="message"]')!.textContent!)![0];
+};
+
+describe('<lr-log-viewer> measured rows', () => {
+  let loopErrors = 0;
+  const countLoops = (event: ErrorEvent): void => {
+    if (event.message.includes('ResizeObserver loop')) loopErrors += 1;
+  };
+  before(() => window.addEventListener('error', countLoops));
+  after(() => window.removeEventListener('error', countLoops));
+  afterEach(() => {
+    expect(loopErrors, 'ResizeObserver loop errors').to.equal(0);
+  });
+
+  it('fills the viewport with rows at every scroll position of a wrapped log', async () => {
+    const el = await mount(entries(600));
+    const viewport = viewportOf(el);
+    for (const share of [0.3, 0.9, 0.5, 0.1]) {
+      viewport.scrollTop = viewport.scrollHeight * share;
+      await settled(el);
+      const view = viewport.getBoundingClientRect();
+      const boxes = [...el.shadowRoot!.querySelectorAll('[part~="entry"]')].map((row) => row.getBoundingClientRect());
+      expect(boxes.some((box) => box.top <= view.top + 1 && box.bottom > view.top), `top at ${share}`).to.equal(true);
+      expect(boxes.some((box) => box.bottom >= view.bottom - 1 && box.top < view.bottom), `bottom at ${share}`).to.equal(true);
+    }
+  });
+
+  it('keeps the first visible entry in place while entries are appended, evicted and reassigned', async () => {
+    const el = await mount(entries(300), false, 300);
+    viewportOf(el).scrollTop = 6_000;
+    await settled(el);
+    const name = firstShown(el);
+    const before = topOf(el, name);
+    for (let step = 0; step < 5; step += 1) el.append(entries(4, 300 + step * 4));
+    await settled(el);
+    expect(topOf(el, name)).to.be.closeTo(before, 2);
+    el.entries = [...el.entries.slice(10), ...entries(10, 320)];
+    await settled(el);
+    expect(topOf(el, name)).to.be.closeTo(before, 2);
+    el.maxEntries = 280;
+    await settled(el);
+    expect(topOf(el, name)).to.be.closeTo(before, 2);
+  });
+
+  it('keeps focus, selection and tab stop on their entry while older entries are evicted', async () => {
+    const el = await mount(entries(20), false, 20);
+    const button = rowOf(el, 'Entry 4')!.querySelector<HTMLElement>('[part~="row"]')!;
+    await focusByKeyboard(button);
+    button.click();
+    await settled(el);
+    el.append(entries(3, 20));
+    await settled(el);
+    const row = rowOf(el, 'Entry 4')!.querySelector<HTMLElement>('[part~="row"]')!;
+    expect([row.tabIndex, row.part.contains('row-selected'), el.shadowRoot!.activeElement === row]).to.deep.equal([0, true, true]);
+    el.append(entries(4, 23));
+    await settled(el);
+    expect(el.shadowRoot!.querySelector('[part~="row-selected"]') === null).to.equal(true);
+  });
+
+  it('stays at the newest entry while following wrapped entries, a resize and a wrap change', async () => {
+    const el = await mount(entries(200), true);
+    expect(tailDistance(el)).to.be.lessThan(2);
+    el.append(entries(7, 200));
+    await settled(el);
+    expect(isShown(el, 'Entry 206')).to.equal(true);
+    expect(tailDistance(el)).to.be.lessThan(2);
+    el.parentElement!.style.inlineSize = '260px';
+    await settled(el);
+    expect(tailDistance(el)).to.be.lessThan(2);
+    el.style.setProperty('--lr-log-viewer-height', '200px');
+    await settled(el);
+    expect(tailDistance(el)).to.be.lessThan(2);
+    el.wrap = false;
+    await settled(el);
+    expect(tailDistance(el)).to.be.lessThan(2);
+    expect(el.follow).to.equal(true);
+  });
+
+  it('opens details where the reader clicked while following, and follows again with the next entry', async () => {
+    const el = await mount(entries(100), true);
+    const name = 'Entry 98';
+    const before = topOf(el, name);
+    rowOf(el, name)!.querySelector<HTMLElement>('[part~="row"]')!.click();
+    await settled(el);
+    expect(topOf(el, name)).to.be.closeTo(before, 2);
+    expect(el.follow).to.equal(true);
+    el.append(entries(1, 100));
+    await settled(el);
+    expect(tailDistance(el)).to.be.lessThan(2);
+  });
+
+  it('shows the whole target of a keyboard jump and of search stepping among unmeasured rows', async () => {
+    const el = await mount(entries(500));
+    const press = (text: string, key: string): void => {
+      rowOf(el, text)!.querySelector('[part~="row"]')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    press('Entry 0', 'End');
+    await settled(el);
+    expect(isShown(el, 'Entry 499')).to.equal(true);
+    press('Entry 499', 'PageUp');
+    await settled(el);
+    const paged = el.shadowRoot!.activeElement!.querySelector('[part="message"]')!.textContent!.split(' ', 2).join(' ');
+    expect(isShown(el, paged)).to.equal(true);
+    press(paged, 'Home');
+    await settled(el);
+    expect([isShown(el, 'Entry 0'), viewportOf(el).scrollTop]).to.deep.equal([true, 0]);
+
+    el.search = '9 ';
+    await settled(el);
+    for (let step = 0; step < 12; step += 1) el.shadowRoot!.querySelector<HTMLElement>('[part="next-match"]')!.click();
+    await settled(el);
+    expect(isShown(el, 'Entry 129')).to.equal(true);
+  });
+
+  it('keeps the entry being read in place when details above it close', async () => {
+    const el = await mount(entries(200));
+    for (const name of ['Entry 1', 'Entry 2']) {
+      rowOf(el, name)!.querySelector<HTMLElement>('[part~="row"]')!.click();
+      await settled(el);
+    }
+    viewportOf(el).scrollTop = 5_000;
+    await settled(el);
+    const name = firstShown(el);
+    const before = topOf(el, name);
+    el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // Escape first closes the focused entry, then every other one.
+    el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settled(el);
+    expect(el.shadowRoot!.querySelector('[part="detail"]') === null).to.equal(true);
+    expect(topOf(el, name)).to.be.closeTo(before, 2);
+  });
+
+  it('reaches the end with a smooth jump, although rows on the way change their height', async () => {
+    const el = await mount(entries(400), true);
+    const viewport = viewportOf(el);
+    viewport.scrollTop = 0;
+    await waitUntil(() => !el.follow, 'following pauses');
+    await settled(el);
+    el.shadowRoot!.querySelector<HTMLElement>('[part="jump-to-latest"]')!.click();
+    await waitUntil(() => tailDistance(el) < 2 && isShown(el, 'Entry 399'), 'the newest entry is shown', { timeout: 5_000 });
+    expect(el.follow).to.equal(true);
+  });
+
+  it('takes in 100,000 streamed entries, mounting few rows and holding the newest', async () => {
+    const el = await mount([], true);
+    for (let from = 0; from < 100_000; from += 5_000) {
+      el.append(Array.from({ length: 5_000 }, (_, i) => ({ message: `Entry ${from + i} streamed` })));
+      await elementUpdated(el);
+    }
+    await settled(el);
+    expect(el.entries.length).to.equal(10_000);
+    expect(el.shadowRoot!.querySelectorAll('[part~="entry"]').length).to.be.lessThan(60);
+    expect(isShown(el, 'Entry 99999')).to.equal(true);
+    // wait-reason: a layout that never settles would keep scheduling renders after the last append
+    await aTimeout(100);
+    expect(el.isUpdatePending).to.equal(false);
+  });
+});

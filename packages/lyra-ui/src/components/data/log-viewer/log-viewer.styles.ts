@@ -351,6 +351,8 @@ export const styles = css`
   [part='viewport'] {
     block-size: var(--lr-log-viewer-height, var(--lr-size-24rem));
     overflow: auto;
+    /* The component keeps the first visible row in place itself; two corrections would add up. */
+    overflow-anchor: none;
     min-inline-size: 0;
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-sm);
@@ -540,6 +542,25 @@ export const styles = css`
     white-space: nowrap;
   }
 
+  [part='note'] {
+    flex: 0 0 auto;
+    padding: 0 var(--lr-space-xs);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius-xs);
+    color: var(--lr-color-text);
+    font-family: var(--lr-font);
+    font-size: var(--lr-font-size-xs);
+    white-space: nowrap;
+  }
+
+  :host([wrap]) [part='note'] {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
   [part='message'] {
     flex: 1 1 auto;
     white-space: pre;
@@ -610,6 +631,13 @@ export const styles = css`
   [part='field-value'][data-value-type='circular'],
   [part='field-value'][data-value-type='truncated'] {
     color: var(--lr-color-text-quiet);
+    font-style: italic;
+  }
+
+  [part='field-value-truncated'] {
+    display: block;
+    color: var(--lr-color-text-quiet);
+    font-family: var(--lr-font);
     font-style: italic;
   }
 
@@ -690,6 +718,14 @@ export const styles = css`
 
     [part~='row'] {
       padding-inline: var(--lr-space-xs);
+    }
+
+    :host([wrap]) [part~='row']:has([part='note']) {
+      flex-wrap: wrap;
+    }
+
+    :host([wrap]) [part='note'] {
+      max-inline-size: 100%;
     }
   }
 

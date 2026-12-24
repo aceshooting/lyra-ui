@@ -301,6 +301,7 @@ export const presentation = {
   logViewerFieldKey: 'Field',
   logViewerFieldValue: 'Value',
   logViewerFieldsTruncated: 'Additional nested fields were omitted.',
+  logViewerValueTruncated: 'Shortened: {shown} of {total} characters shown.',
   logViewerCircular: 'Circular reference',
   logViewerLimit: 'Showing the newest {shown} of {total} log entries.',
   logViewerEntryDetails: 'Entry details',

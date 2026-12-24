@@ -16,7 +16,6 @@ import {
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
-import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import {
   isRepeatedActivationKey,
   resolveListMove,
@@ -25,13 +24,13 @@ import {
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
-import { rowWindow } from '../../../internal/row-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   DEFAULT_MAX_ENTRIES,
+  DEFAULT_MAX_FIELD_LENGTH,
   LOG_LEVELS,
+  MAX_FIELD_LENGTH,
   MAX_RETAINED_ENTRIES,
   SNAPSHOT_DEPTH_LIMIT,
   SNAPSHOT_NODE_CEILING,
@@ -59,10 +58,11 @@ import {
   renderLogToolbar,
   renderRegexWarning,
 } from './log-viewer-render.js';
+import { LogScrollController } from './log-viewer-scroll.js';
 import { styles } from './log-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_DEFAULT_logViewerDetailCollapsed, LYRA_DEFAULT_logViewerDetailExpanded, LYRA_DEFAULT_logViewerEmpty, LYRA_DEFAULT_logViewerEntries, LYRA_DEFAULT_logViewerEntryDetails, LYRA_DEFAULT_logViewerExport, LYRA_DEFAULT_logViewerFieldKey, LYRA_DEFAULT_logViewerFieldValue, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_logViewerFollow, LYRA_DEFAULT_logViewerFollowPaused, LYRA_DEFAULT_logViewerFollowResumed, LYRA_DEFAULT_logViewerLabel, LYRA_DEFAULT_logViewerLevelDebug, LYRA_DEFAULT_logViewerLevelError, LYRA_DEFAULT_logViewerLevelFatal, LYRA_DEFAULT_logViewerLevelFilters, LYRA_DEFAULT_logViewerLevelInfo, LYRA_DEFAULT_logViewerLevelTrace, LYRA_DEFAULT_logViewerLevelWarn, LYRA_DEFAULT_logViewerLimit, LYRA_DEFAULT_logViewerNextMatch, LYRA_DEFAULT_logViewerNoMatches, LYRA_DEFAULT_logViewerPreviousMatch, LYRA_DEFAULT_logViewerRegex, LYRA_DEFAULT_logViewerRegexInvalid, LYRA_DEFAULT_logViewerSearchPlaceholder, LYRA_DEFAULT_logViewerToolbar, LYRA_DEFAULT_logViewerWrap } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_DEFAULT_logViewerDetailCollapsed, LYRA_DEFAULT_logViewerDetailExpanded, LYRA_DEFAULT_logViewerEmpty, LYRA_DEFAULT_logViewerEntries, LYRA_DEFAULT_logViewerEntryDetails, LYRA_DEFAULT_logViewerExport, LYRA_DEFAULT_logViewerFieldKey, LYRA_DEFAULT_logViewerFieldValue, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_logViewerFollow, LYRA_DEFAULT_logViewerFollowPaused, LYRA_DEFAULT_logViewerFollowResumed, LYRA_DEFAULT_logViewerLabel, LYRA_DEFAULT_logViewerLevelDebug, LYRA_DEFAULT_logViewerLevelError, LYRA_DEFAULT_logViewerLevelFatal, LYRA_DEFAULT_logViewerLevelFilters, LYRA_DEFAULT_logViewerLevelInfo, LYRA_DEFAULT_logViewerLevelTrace, LYRA_DEFAULT_logViewerLevelWarn, LYRA_DEFAULT_logViewerLimit, LYRA_DEFAULT_logViewerNextMatch, LYRA_DEFAULT_logViewerNoMatches, LYRA_DEFAULT_logViewerPreviousMatch, LYRA_DEFAULT_logViewerRegex, LYRA_DEFAULT_logViewerRegexInvalid, LYRA_DEFAULT_logViewerSearchPlaceholder, LYRA_DEFAULT_logViewerToolbar, LYRA_DEFAULT_logViewerValueTruncated, LYRA_DEFAULT_logViewerWrap } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_jumpToLatest, LYRA_DEFAULT_search, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -77,12 +77,6 @@ export type {
   LyraLogSelectDetail,
   LyraLogViewerEventMap,
 } from './log-viewer-model.js';
-
-const BASE_ROW_HEIGHT_PX = 36;
-const DEFAULT_VIEWPORT_HEIGHT_PX = 384;
-const VIRTUAL_OVERSCAN = 8;
-const NEAR_TAIL_PX = 48;
-const SMOOTH_SCROLL_IDLE_FRAMES = 3;
 
 /**
  * `<lr-log-viewer>` — peer-free virtualized structured log viewer for observability, CI pipelines,
@@ -165,6 +159,7 @@ const SMOOTH_SCROLL_IDLE_FRAMES = 3;
  * @csspart level-error - Alias on an `error` severity badge.
  * @csspart level-fatal - Alias on a `fatal` severity badge.
  * @csspart source - Source label inside a log row.
+ * @csspart note - Short remark of an entry, shown in its row before the message.
  * @csspart message - Log message text inside a log row.
  * @csspart match - Highlighted `<mark>` span for a search match.
  * @csspart match-active - Alias on the first `<mark>` of the active search match row.
@@ -174,6 +169,7 @@ const SMOOTH_SCROLL_IDLE_FRAMES = 3;
  * @csspart field-row - One key/value row inside `fields-table`.
  * @csspart field-key - Field name header cell inside `fields-table`.
  * @csspart field-value - Field value cell inside `fields-table`.
+ * @csspart field-value-truncated - Notice inside `field-value` when a string was cut at `max-field-length`.
  * @csspart fields-truncated - Notice shown when nested fields hit depth or row limits.
  * @csspart empty - Empty-state container.
  * @csspart jump-to-latest - Floating button that resumes live-tail follow and scrolls to the newest log.
@@ -237,6 +233,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     logViewerRegexInvalid: LYRA_DEFAULT_logViewerRegexInvalid,
     logViewerSearchPlaceholder: LYRA_DEFAULT_logViewerSearchPlaceholder,
     logViewerToolbar: LYRA_DEFAULT_logViewerToolbar,
+    logViewerValueTruncated: LYRA_DEFAULT_logViewerValueTruncated,
     logViewerWrap: LYRA_DEFAULT_logViewerWrap,
     search: LYRA_DEFAULT_search,
     viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
@@ -281,6 +278,21 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ converter: blankNumberConverter(10_000), attribute: 'max-entries' })
   maxEntries = 10_000;
 
+  /** Characters of one string value shown in the details (clamped to `1..100,000`). A longer value is
+   *  cut and marked with the shown and the total length; copying and exporting keep it whole. */
+  @property({ converter: blankNumberConverter(2_000), attribute: 'max-field-length' })
+  maxFieldLength = 2_000;
+
+  /** Leaves out the export control. `exportJsonl()` stays available to the application. */
+  @property({ type: Boolean, attribute: 'without-export' }) withoutExport = false;
+
+  /** Leaves out the copy button of every entry. Selecting text in the browser stays possible. */
+  @property({ type: Boolean, attribute: 'without-copy' }) withoutCopy = false;
+
+  /** Leaves out the whole toolbar: search, level filters, wrap, follow and export. The matching
+   *  properties keep working, and Escape no longer clears a `search` set by the application. */
+  @property({ type: Boolean, attribute: 'without-toolbar' }) withoutToolbar = false;
+
   /** Accessible label for the outer log-viewer region; host `aria-label` takes precedence. */
   @property() label?: string;
 
@@ -300,27 +312,17 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private syncedRegex = false;
   private syncedLevelsRef: readonly LyraLogLevel[] = this.levels;
   private syncedFilterDataVersion = -1;
-  private lastWindowStart = 0;
-  private lastWindowEnd = 0;
   private totalDroppedCount = 0;
   private entriesReadbackCache?: readonly LyraLogEntry[];
   private lastEntriesSource?: WeakRef<object>;
   private readonly expandedKeys = new Set<string>();
   private copyGeneration = 0;
 
-  @state() private viewportScrollTop = 0;
-  @state() private viewportHeight = DEFAULT_VIEWPORT_HEIGHT_PX;
-  @state() private isAtBottom = true;
   @state() private followPaused = false;
   @state() private focusedIndex = 0;
   @state() private selectedIndex = -1;
   @state() private activeMatchIndex = -1;
   @state() private revision = 0;
-
-  private scrollingToLatest = false;
-  private programmaticScroll = false;
-  private resizeObserver?: ResizeObserver;
-  private observedViewport: HTMLElement | null = null;
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(
@@ -328,12 +330,17 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     () => this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
   );
   private readonly copyFeedback = new KeyedCopyFeedback(this);
-  private readonly scrollFrame = new OwnedFrame(this);
-  private readonly smoothScrollWatch = new OwnedFrame(this);
-  private readonly followTail = new FollowTailController(this, {
-    scroller: () => this.viewportElement,
-    shouldFollow: () => this.follow,
-    nearPx: NEAR_TAIL_PX,
+  private readonly scroller = new LogScrollController(this, {
+    viewport: () => this.viewportElement,
+    following: () => this.follow,
+    prefersReducedMotion: () => this.prefersReducedMotion,
+    isExpanded: (record) => this.expandedKeys.has(record.key),
+    onLeaveTail: () => {
+      this.follow = false;
+      this.followPaused = true;
+      this.emit('lr-follow-change', { following: false });
+      this.announcements.announcePolite(this.localize('logViewerFollowPaused'));
+    },
   });
 
   /** Log entries retained by the viewer. Assigning snapshots and freezes entries bounded by `maxEntries`. */
@@ -379,9 +386,16 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         const normalized = normalizeLogEntry(snapshot[index], this.nextSequence++);
         if (!normalized) continue;
         nextRecords.push(normalized);
-        nextCounts[normalized.level] += 1;
+        if (normalized.level) nextCounts[normalized.level] += 1;
       }
     }
+    const anchor = this.scroller.geometry.carryHeights(
+      this.records,
+      this.recordHead,
+      nextRecords,
+      this.scroller.capture(),
+      (record) => this.expandedKeys.has(record.key),
+    );
     this.records = nextRecords;
     this.recordHead = 0;
     this.levelCounts = nextCounts;
@@ -394,7 +408,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.rebuildFilterState();
     this.revision += 1;
     this.requestUpdate('entries');
-    if (this.follow) this.scheduleTailJump();
+    if (this.follow) this.scroller.pinToTail();
+    else if (anchor) this.scroller.restore(anchor);
   }
 
   private get effectiveMaxEntries(): number {
@@ -475,11 +490,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.totalDroppedCount += Math.max(0, truncation.source - truncation.retained);
     }
 
+    const willEvict = this.retainedCount + added.length > cap;
+    const anchor = willEvict && !this.follow ? this.scroller.capture() : undefined;
     let appendedMatches = 0;
     for (let index = 0; index < added.length; index += 1) {
       const record = added[index]!;
       this.records.push(record);
-      this.levelCounts[record.level] += 1;
+      if (record.level) this.levelCounts[record.level] += 1;
       if (matchesLogRecord(record, this.activeLevelsSet, this.matcher)) {
         this.filteredRecords.push(record);
         appendedMatches += 1;
@@ -493,13 +510,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.totalDroppedCount += evicted;
       this.evictFilteredRecords();
     }
+    this.syncRows();
     if (appendedMatches > 0 && this.matcher.active && this.activeMatchIndex < 0 && this.filteredCount > 0) {
       this.activeMatchIndex = 0;
     }
 
     this.clampRowPointers();
     this.revision += 1;
-    if (this.follow) this.scheduleTailJump();
+    if (this.follow) this.scroller.pinToTail();
+    else if (anchor) this.scroller.restore(anchor);
   }
 
   /** Clears all retained entries and resets selection, expansion, and scroll position. */
@@ -518,14 +537,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.focusedIndex = 0;
     this.selectedIndex = -1;
     this.activeMatchIndex = -1;
-    this.viewportScrollTop = 0;
-    this.isAtBottom = true;
     this.followPaused = false;
-    this.scrollingToLatest = false;
-    this.smoothScrollWatch.cancel();
-    this.followTail.cancel();
-    const viewport = this.viewportElement;
-    if (viewport) viewport.scrollTop = 0;
+    this.syncRows();
+    this.scroller.reset();
     this.revision += 1;
   }
 
@@ -533,9 +547,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   scrollToLatest(): void {
     this.follow = true;
     this.followPaused = false;
-    this.scrollingToLatest = false;
-    this.smoothScrollWatch.cancel();
-    this.scheduleTailJump();
+    this.scroller.pinToTail();
   }
 
   /** Serializes the currently filtered log entries into newline-delimited JSON (JSONL). */
@@ -544,19 +556,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     return exportRecordsToJsonl(slice);
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) this.observeViewport();
-  }
-
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.disconnectViewportObserver();
-    this.scrollFrame.cancel();
-    this.smoothScrollWatch.cancel();
-    this.followTail.cancel();
-    this.scrollingToLatest = false;
-    this.programmaticScroll = false;
     this.copyGeneration += 1;
   }
 
@@ -564,8 +565,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     super.adoptedCallback();
     this.hostDescription.adopted();
     this.announcements.adopted();
-    this.disconnectViewportObserver();
-    if (this.isConnected) this.observeViewport();
+    this.scroller.hostDisconnected();
+    this.scroller.hostConnected();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -577,7 +578,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       (changed.has('search') || changed.has('regex')) &&
       (search !== this.syncedSearch || this.regex !== this.syncedRegex);
 
+    if (changed.has('wrap') && this.hasUpdated) {
+      // Every row can change height, mounted or not.
+      const anchor = this.scroller.capture();
+      this.scroller.geometry.forgetAll();
+      this.scroller.restore(anchor);
+    }
+
     let evicted = 0;
+    const capAnchor = capChanged ? this.scroller.capture() : undefined;
     if (capChanged) {
       evicted = this.enforceRetentionCap(this.effectiveMaxEntries);
       if (evicted > 0) {
@@ -592,23 +601,19 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.applyFilterUpdate(nextLevels, nextMatcher, search, this.regex, this.levels);
     } else if (evicted > 0) {
       this.evictFilteredRecords();
+      this.syncRows();
       this.syncedFilterDataVersion = this.dataVersion;
       this.clampRowPointers();
+      this.scroller.restore(capAnchor);
     }
     if (changed.has('follow') && this.follow) {
       this.followPaused = false;
-      const estimatedTop = Math.max(
-        0,
-        this.filteredCount * BASE_ROW_HEIGHT_PX - this.viewportHeight,
-      );
-      this.viewportScrollTop = estimatedTop;
-      this.isAtBottom = true;
+      if (!this.scroller.smooth) this.scroller.pinToTail();
     }
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.observeViewport();
     const warningMessage = this.matcher.regexError ? this.localize('logViewerRegexInvalid') : '';
     this.announcements.transition(
       'regex-warning',
@@ -617,9 +622,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       'polite',
       true,
     );
-    if (changed.has('follow') && this.follow && !this.scrollingToLatest) {
-      this.scheduleTailDomScroll();
-    }
   }
 
   private enforceRetentionCap(cap: number): number {
@@ -627,7 +629,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (excess <= 0) return 0;
     for (let index = 0; index < excess; index += 1) {
       const dropped = this.records[this.recordHead + index]!;
-      this.levelCounts[dropped.level] = Math.max(0, this.levelCounts[dropped.level] - 1);
+      if (dropped.level) this.levelCounts[dropped.level] = Math.max(0, this.levelCounts[dropped.level] - 1);
       this.expandedKeys.delete(dropped.key);
     }
     this.recordHead += excess;
@@ -638,14 +640,20 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     return excess;
   }
 
+  /** Drops the evicted front of the filtered rows; focus, selection and match stay on their entries. */
   private evictFilteredRecords(): void {
+    let evicted = 0;
     const minSequence = this.records[this.recordHead]!.sequence;
     while (
       this.filteredHead < this.filteredRecords.length &&
       this.filteredRecords[this.filteredHead]!.sequence < minSequence
     ) {
       this.filteredHead += 1;
+      evicted += 1;
     }
+    this.focusedIndex = Math.max(0, this.focusedIndex - evicted);
+    this.selectedIndex = Math.max(-1, this.selectedIndex - evicted);
+    if (this.activeMatchIndex >= 0) this.activeMatchIndex = Math.max(0, this.activeMatchIndex - evicted);
     if (this.filteredHead >= this.filteredRecords.length) {
       this.filteredRecords = [];
       this.filteredHead = 0;
@@ -712,8 +720,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.filteredHead = 0;
   }
 
+  private syncRows(): void {
+    this.scroller.geometry.sync(this.filteredRecords, this.filteredHead);
+  }
+
   private rebuildFilterState(fromCurrentFiltered = false): void {
     this.rebuildFilteredOnly(fromCurrentFiltered);
+    this.syncRows();
     this.syncedFilterDataVersion = this.dataVersion;
     const count = this.filteredCount;
     if (!this.matcher.active || count === 0) {
@@ -739,161 +752,16 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     }
   }
 
-  private observeViewport(): void {
-    if (!this.isConnected) {
-      this.disconnectViewportObserver();
-      return;
-    }
-    const viewport = this.viewportElement;
-    if (viewport === this.observedViewport) return;
-    this.disconnectViewportObserver();
-    if (!viewport) return;
-    this.observedViewport = viewport;
-    const RO = this.ownerDocument?.defaultView?.ResizeObserver;
-    if (typeof RO === 'function') {
-      this.resizeObserver = new RO(() => {
-        const nextHeight = viewport.clientHeight;
-        if (nextHeight > 0 && nextHeight !== this.viewportHeight) {
-          this.viewportHeight = nextHeight;
-        }
-        this.syncOverflowMetrics();
-      });
-      this.resizeObserver.observe(viewport);
-    }
-  }
-
-  private disconnectViewportObserver(): void {
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.observedViewport = null;
-  }
-
-  private syncOverflowMetrics(): void {
-    const viewport = this.viewportElement;
-    if (!viewport) return;
-    const distance = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    const atBottom = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
-    if (atBottom !== this.isAtBottom) this.isAtBottom = atBottom;
-  }
-
-  private jumpToBottomImmediate(): void {
-    const count = this.filteredCount;
-    const targetTop = Math.max(0, count * BASE_ROW_HEIGHT_PX - this.viewportHeight);
-    this.viewportScrollTop = targetTop;
-    this.isAtBottom = true;
-    const viewport = this.viewportElement;
-    if (!viewport) return;
-    this.programmaticScroll = true;
-    viewport.scrollTop = Math.max(viewport.scrollHeight, targetTop);
-    this.scrollFrame.schedule(() => {
-      this.programmaticScroll = false;
-    });
-  }
-
-  private scheduleTailJump(): void {
-    const count = this.filteredCount;
-    const estimatedTop = Math.max(0, count * BASE_ROW_HEIGHT_PX - this.viewportHeight);
-    if (estimatedTop !== this.viewportScrollTop) this.viewportScrollTop = estimatedTop;
-    this.isAtBottom = true;
-    this.scheduleTailDomScroll();
-  }
-
-  private scheduleTailDomScroll(): void {
-    this.programmaticScroll = true;
-    this.followTail.scheduleScrollToTail();
-    this.scrollFrame.schedule(() => {
-      const viewport = this.viewportElement;
-      if (viewport && this.follow) {
-        if (viewport.scrollTop !== this.viewportScrollTop) {
-          this.viewportScrollTop = viewport.scrollTop;
-        }
-        this.isAtBottom = true;
-      }
-      this.programmaticScroll = false;
-    });
-  }
-
-  private readonly onViewportUserInterrupt = (): void => {
-    this.scrollingToLatest = false;
-    this.programmaticScroll = false;
-    this.smoothScrollWatch.cancel();
-    this.followTail.cancel();
-  };
-
-  private watchSmoothScrollSettlement(viewport: HTMLElement, lastTop: number, idleFrames: number): void {
-    this.smoothScrollWatch.schedule(() => {
-      if (!this.scrollingToLatest) return;
-      const currentTop = viewport.scrollTop;
-      const distance = viewport.scrollHeight - currentTop - viewport.clientHeight;
-      const atBottom = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
-      const nextIdle = Math.abs(currentTop - lastTop) < 1 ? idleFrames + 1 : 0;
-      if (atBottom || nextIdle >= SMOOTH_SCROLL_IDLE_FRAMES) {
-        this.scrollingToLatest = false;
-        return;
-      }
-      this.watchSmoothScrollSettlement(viewport, currentTop, nextIdle);
-    });
-  }
-
-  private readonly onViewportScroll = (event: Event): void => {
-    const viewport = event.currentTarget as HTMLElement;
-    const nextTop = viewport.scrollTop;
-    const nextHeight = viewport.clientHeight || this.viewportHeight;
-    const distance = viewport.scrollHeight - nextTop - nextHeight;
-    const atBottom = !Number.isFinite(distance) || distance <= NEAR_TAIL_PX;
-
-    if (atBottom && this.scrollingToLatest) {
-      this.scrollingToLatest = false;
-      this.smoothScrollWatch.cancel();
-    }
-
-    if (!this.programmaticScroll && !this.scrollingToLatest && this.follow && !atBottom) {
-      this.follow = false;
-      this.followPaused = true;
-      this.emit('lr-follow-change', { following: false });
-      this.announcements.announcePolite(this.localize('logViewerFollowPaused'));
-    }
-
-    this.isAtBottom = atBottom;
-    if (nextHeight > 0 && nextHeight !== this.viewportHeight) this.viewportHeight = nextHeight;
-
-    const nextSlice = rowWindow({
-      scrollTop: nextTop,
-      viewport: nextHeight,
-      rowSize: BASE_ROW_HEIGHT_PX,
-      count: this.filteredCount,
-      overscan: VIRTUAL_OVERSCAN,
-    });
-    if (this.lastWindowStart !== nextSlice.start || this.lastWindowEnd !== nextSlice.endExclusive) {
-      this.viewportScrollTop = nextTop;
-    }
-  };
-
   private readonly onJumpToLatestClick = (): void => {
     const wasFollowing = this.follow;
     this.follow = true;
     this.followPaused = false;
-    this.isAtBottom = true;
     if (!wasFollowing) {
       this.emit('lr-follow-change', { following: true });
       this.announcements.announcePolite(this.localize('logViewerFollowResumed'));
     }
-    const viewport = this.viewportElement;
-    if (viewport) {
-      const targetTop = Math.max(
-        viewport.scrollHeight,
-        this.filteredCount * BASE_ROW_HEIGHT_PX,
-      );
-      if (this.prefersReducedMotion || typeof viewport.scrollTo !== 'function') {
-        this.jumpToBottomImmediate();
-      } else {
-        this.scrollingToLatest = true;
-        viewport.scrollTo({ top: targetTop, behavior: 'smooth' });
-        this.viewportScrollTop = Math.max(0, targetTop - this.viewportHeight);
-        this.watchSmoothScrollSettlement(viewport, viewport.scrollTop, 0);
-      }
-      viewport.focus({ preventScroll: true });
-    }
+    this.scroller.scrollToTail();
+    this.viewportElement?.focus({ preventScroll: true });
   };
 
   private get effectiveSearch(): string {
@@ -1011,10 +879,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.announcements.announcePolite(
       this.localize(nextFollow ? 'logViewerFollowResumed' : 'logViewerFollowPaused'),
     );
-    if (nextFollow) this.scheduleTailJump();
   };
 
   private readonly onExportClick = (): void => {
+    if (this.withoutExport) return;
     const content = this.exportJsonl();
     const detail: LyraLogExportDetail = {
       format: 'jsonl',
@@ -1032,9 +900,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const path = event.composedPath();
     const inInput = path.some((node) => node instanceof HTMLElement && node.localName === 'input');
     if (event.key === '/' && !inInput) {
-      event.preventDefault();
       const input = this.renderRoot.querySelector<HTMLInputElement>('[part="search-input"]');
       if (input) {
+        event.preventDefault();
         input.focus();
         input.select();
       }
@@ -1049,12 +917,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       }
       if (this.expandedKeys.size > 0) {
         event.preventDefault();
+        const anchor = this.scroller.capture();
+        this.scroller.geometry.forget(this.records.filter((record) => this.expandedKeys.has(record.key)));
         this.expandedKeys.clear();
+        this.scroller.restore(anchor);
         this.revision += 1;
         this.announcements.announcePolite(this.localize('logViewerDetailCollapsed'));
         return;
       }
-      if (this.effectiveSearch.length > 0) {
+      if (!this.withoutToolbar && this.effectiveSearch.length > 0) {
         event.preventDefault();
         this.clearSearch();
       }
@@ -1067,6 +938,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (this.expandedKeys.has(record.key) === expanded) return;
     if (expanded) this.expandedKeys.add(record.key);
     else this.expandedKeys.delete(record.key);
+    // The opened row stays where the reader clicked it, even while following.
+    this.scroller.release();
     this.selectedIndex = index;
     this.focusedIndex = index;
     this.revision += 1;
@@ -1092,7 +965,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (shouldIgnoreNavigationKey(event)) return;
     const count = this.filteredCount;
 
-    const pageStep = Math.max(1, Math.floor(this.viewportHeight / BASE_ROW_HEIGHT_PX));
     let targetIndex: number | null = null;
 
     if (event.key === 'ArrowDown') {
@@ -1104,9 +976,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     } else if (event.key === 'End') {
       targetIndex = count - 1;
     } else if (event.key === 'PageDown') {
-      targetIndex = Math.min(count - 1, index + pageStep);
+      targetIndex = this.scroller.pageFrom(index, 1);
     } else if (event.key === 'PageUp') {
-      targetIndex = Math.max(0, index - pageStep);
+      targetIndex = this.scroller.pageFrom(index, -1);
     } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       const record = this.filteredAt(index);
       if (!record?.hasFields) return;
@@ -1176,28 +1048,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private scrollRowIntoView(index: number): void {
-    const viewport = this.viewportElement;
-    const rowTop = index * BASE_ROW_HEIGHT_PX;
-    const rowBottom = rowTop + BASE_ROW_HEIGHT_PX;
-    const currentTop = viewport ? viewport.scrollTop : this.viewportScrollTop;
-    const height = viewport?.clientHeight || this.viewportHeight;
-    let nextTop = currentTop;
-    if (rowTop < currentTop) {
-      nextTop = rowTop;
-    } else if (rowBottom > currentTop + height) {
-      nextTop = Math.max(0, rowBottom - height);
-    }
-    if (nextTop !== this.viewportScrollTop) this.viewportScrollTop = nextTop;
-    if (viewport && viewport.scrollTop !== nextTop) {
-      this.programmaticScroll = true;
-      viewport.scrollTop = nextTop;
-      this.scrollFrame.schedule(() => {
-        this.programmaticScroll = false;
-      });
-    }
+    const record = this.filteredAt(index);
+    if (record) this.scroller.reveal(index, record);
   }
 
   private async copyRecord(record: NormalizedLogRecord): Promise<void> {
+    if (this.withoutCopy) return;
     const generation = ++this.copyGeneration;
     const owner = this.ownerDocument?.defaultView;
     const text = formatLogEntryCopyText(record, this.effectiveLocale);
@@ -1250,30 +1106,24 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         : this.retainedCount > 0
           ? this.localize('logViewerNoMatches')
           : this.localize('logViewerEmpty');
-    const showJump = !this.follow && totalFiltered > 0 && (this.followPaused || !this.isAtBottom);
+    const showJump = !this.follow && totalFiltered > 0 && (this.followPaused || !this.scroller.atTail);
 
-    const slice = rowWindow({
-      scrollTop: this.viewportScrollTop,
-      viewport: this.viewportHeight,
-      rowSize: BASE_ROW_HEIGHT_PX,
-      count: totalFiltered,
-      overscan: VIRTUAL_OVERSCAN,
-      pinned: totalFiltered > 0 ? this.focusedIndex : undefined,
-    });
-    this.lastWindowStart = slice.start;
-    this.lastWindowEnd = slice.endExclusive;
+    const slice = this.scroller.window(totalFiltered > 0 ? this.focusedIndex : undefined);
+    const { geometry } = this.scroller;
     const pinnedBefore = slice.pinned !== undefined && slice.pinned < slice.start ? slice.pinned : undefined;
     const pinnedAfter =
       slice.pinned !== undefined && slice.pinned >= slice.endExclusive ? slice.pinned : undefined;
-    const topSpacerPx = Math.max(0, (slice.start - (pinnedBefore !== undefined ? 1 : 0)) * BASE_ROW_HEIGHT_PX);
+    const heightOf = (index: number | undefined): number => (index === undefined ? 0 : geometry.heightAt(index));
+    const topSpacerPx = Math.max(0, geometry.offsetOf(slice.start) - heightOf(pinnedBefore));
     const bottomSpacerPx = Math.max(
       0,
-      (totalFiltered - slice.endExclusive - (pinnedAfter !== undefined ? 1 : 0)) * BASE_ROW_HEIGHT_PX,
+      geometry.total - geometry.offsetOf(slice.endExclusive) - heightOf(pinnedAfter),
     );
 
     const locale = this.effectiveLocale;
     const timestampFormatter = this.showTimestamps && totalFiltered > 0 ? getLogTimestampFormatter(locale) : undefined;
     const levelLabels: Partial<Record<LyraLogLevel, string>> = {};
+    const maxFieldLength = finiteInteger(this.maxFieldLength, DEFAULT_MAX_FIELD_LENGTH, 1, MAX_FIELD_LENGTH);
     let defaultCopyLabel: string | undefined;
     const renderRowAt = (index: number): TemplateResult => {
       const record = this.filteredRecords[this.filteredHead + index]!;
@@ -1285,7 +1135,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           : copyState === 'error'
             ? this.localize('copyFailed')
             : (defaultCopyLabel ??= this.localize('logViewerCopyEntry'));
-      const levelLabel = (levelLabels[record.level] ??= localizedLevelLabel(record.level, this.localizeLogKey));
+      const { level } = record;
+      const levelLabel = level && (levelLabels[level] ??= localizedLevelLabel(level, this.localizeLogKey));
       return renderLogRow({
         record,
         index,
@@ -1296,6 +1147,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         isActiveMatch: this.matcher.active && index === this.activeMatchIndex,
         showTimestamps: this.showTimestamps,
         showSources: this.showSources,
+        withoutCopy: this.withoutCopy,
+        maxFieldLength,
         matcher: this.matcher,
         locale,
         timestampFormatter,
@@ -1304,6 +1157,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         copyLabel,
         detailId: `detail-${record.key}`,
         localize: this.localizeLogKey,
+        formatNumber: this.formatNumber,
       });
     };
 
@@ -1312,6 +1166,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     for (let offset = 0; offset < windowLength; offset += 1) {
       windowIndices[offset] = slice.start + offset;
     }
+    const mounted = [pinnedBefore, ...windowIndices, pinnedAfter].filter((index) => index !== undefined);
+    this.scroller.setRendered(mounted.map((index) => this.filteredAt(index)!));
     const windowRows = repeat(windowIndices, (index) => this.filteredRecords[this.filteredHead + index]!.key, renderRowAt);
 
     const searchText = this.effectiveSearch;
@@ -1320,12 +1176,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
     return html`
       <div part="base" role="region" aria-label=${regionLabel ?? ''} @keydown=${this.onBaseKeyDown}>
-        ${renderLogToolbar({
+        ${this.withoutToolbar ? nothing : renderLogToolbar({
           search: searchText,
           regex: this.regex,
           regexError: this.matcher.regexError,
           wrap: this.wrap,
           follow: this.follow,
+          withoutExport: this.withoutExport,
           activeLevels: this.activeLevelsSet,
           levelCounts: this.levelCounts,
           matchCount,
@@ -1353,10 +1210,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
           <div
             part="viewport"
             tabindex="-1"
-            @scroll=${this.onViewportScroll}
-            @wheel=${this.onViewportUserInterrupt}
-            @pointerdown=${this.onViewportUserInterrupt}
-            @touchstart=${this.onViewportUserInterrupt}
+            @scroll=${this.scroller.onScroll}
+            @wheel=${this.scroller.onUserInterrupt}
+            @pointerdown=${this.scroller.onUserInterrupt}
+            @touchstart=${this.scroller.onUserInterrupt}
           >
             ${totalFiltered === 0
               ? html`<div part="empty"><slot name="empty">${emptyText}</slot></div>`
