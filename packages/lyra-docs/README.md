@@ -302,7 +302,8 @@ The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, option
 `replaceImage(bytes, options)`, `outline()`, `selectionBlock(options)`, `inspectDocument()`, `review()`,
 `selectOutlineItem(id, options)`, `selectDiagnostic(id, options)`,
 `selectReviewItem(id, options)`, `readFragment(request)`,
-`selectFragmentBlock(id, options)`, `applyEdits(steps, options)`, `find(query, options)`,
+`selectFragmentBlock(id, options)`, `previewEdits(steps, options)`, `applyEdits(steps, options)`,
+`find(query, options)`,
 `selectMatch(id, options)`, `replaceMatch(id, text, options)`, `save(options)`, `exportBytes(options)`,
 `acknowledgeSaved(receipt)`, `openCommands()`, and `focusEditor()`. The editing and search
 methods use the same action, result, revision, and bounds contract described
@@ -836,6 +837,15 @@ if (slice.ok) {
   if (!result.ok) console.warn(`Step ${result.step ?? 'none'} refused: ${result.code}`);
 }
 ```
+
+`previewEdits(steps, { expectedRevision })` checks the same batch without changing the document,
+selection, dirty state or undo history. On the element and on the session it returns
+`{ ok: true, value }` with one entry in `value.changes` per affected target (`before`, `after`,
+`changed`), or the refusal `applyEdits()` would give. Three helpers from
+`@aceshooting/lyra-docs/docx` connect it to a person's decision:
+`docxPreviewToChangeReviewFiles(preview)` gives the `files` of `<lr-change-review>`,
+`docxPreviewToConfirmBarProposal(preview, steps)` the proposal for `<lr-confirm-bar>`, and
+`filterDocxBatchByReviewDecisions(preview, steps, decisions)` the steps left to apply.
 
 `readFragment(request)` returns `{ revision, start, blockCount, next, truncated, blocks }`
 for a contiguous slice of the body's top-level blocks. Start at a block index (`start`,
