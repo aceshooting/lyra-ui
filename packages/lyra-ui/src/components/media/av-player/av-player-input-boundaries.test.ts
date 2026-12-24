@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-av-player.js';
 import type { LyraAvCue } from '../../lr-av-player.js';
 
@@ -32,4 +32,46 @@ describe('lr-av-player input boundaries', () => {
     await el.updateComplete;
     expect(el.cues === owned).to.equal(true);
   });
+});
+
+it('shares admitted rate and peak lists and skips entries that cannot be read', async () => {
+  const el = await fixture<Player>(html`<lr-av-player kind="audio"></lr-av-player>`);
+  const partly = <T>(rows: T[]): T[] => new Proxy(rows, {
+    get(target, key, receiver) {
+      if (key === '1') throw new Error('hostile entry');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  el.rates = partly([1, 1.25, 2]);
+  el.peaks = partly([0.1, 0.2, 0.3]);
+  await el.updateComplete;
+  expect([[...el.rates], [...el.peaks]]).to.deep.equal([[1, 2], [0.1, 0.3]]);
+  const other = await fixture<Player>(html`<lr-av-player kind="audio" .rates=${el.rates} .peaks=${el.peaks}></lr-av-player>`);
+  expect(other.rates === el.rates && other.peaks === el.peaks, 'an admitted list is shared, not copied').to.equal(true);
+  const unmeasurable = new Proxy([0.4], {
+    get(target, key, receiver) {
+      if (key === 'length') throw new Error('hostile length');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  el.rates = unmeasurable;
+  el.peaks = unmeasurable;
+  await el.updateComplete;
+  expect([el.rates.length, el.peaks.length]).to.deep.equal([0, 0]);
+});
+
+it('draws the waveform where the visibility and size observers cannot be created', async () => {
+  const native = { IntersectionObserver: window.IntersectionObserver, ResizeObserver: window.ResizeObserver };
+  const refusing = class { constructor() { throw new Error('refused'); } };
+  Object.assign(window, { IntersectionObserver: refusing, ResizeObserver: refusing });
+  try {
+    const el = await fixture<Player>(html`<lr-av-player kind="audio" style="inline-size: 400px" src="data:audio/wav;base64," .peaks=${[0.2, 0.9, 0.4]}></lr-av-player>`);
+    await el.updateComplete;
+    const canvas = el.shadowRoot!.querySelector('canvas');
+    expect(canvas === null).to.equal(false);
+    await waitUntil(() => {
+      const { width, height } = canvas!;
+      return width > 0 && height > 0 && canvas!.getContext('2d')!.getImageData(0, 0, width, height).data.some((value) => value > 0);
+    }, 'the waveform is painted');
+  } finally { Object.assign(window, native); }
 });

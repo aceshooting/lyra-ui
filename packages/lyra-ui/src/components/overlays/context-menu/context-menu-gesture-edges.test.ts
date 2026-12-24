@@ -156,6 +156,22 @@ describe('lr-context-menu gesture and lifecycle edges', () => {
     touch('pointerup', area);
   });
 
+  it('clears a selection that starts in text of the region during a long-press', async () => {
+    const el = await basic();
+    const area = el.querySelector<HTMLElement>('#area')!;
+    const text = area.appendChild(document.createTextNode('Selected words'));
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    const shown = oneEvent(el, 'lr-after-show');
+    touch('pointerdown', area);
+    selection.setBaseAndExtent(text, 0, text, 8);
+    expect(selection.toString()).to.equal('Selected');
+    await shown;
+    expect(selection.rangeCount === 0 || selection.isCollapsed).to.equal(true);
+    touch('pointerup', area);
+    await el.hide({ focusTrigger: false });
+  });
+
   it('clears an element-anchored selection created during a long-press', async () => {
     const el = await basic();
     const area = el.querySelector<HTMLElement>('#area')!;

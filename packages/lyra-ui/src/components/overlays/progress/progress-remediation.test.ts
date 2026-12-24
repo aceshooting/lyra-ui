@@ -105,3 +105,13 @@ it('draws a single track edge under forced colors', async () => {
     await setForcedColors('none');
   }
 });
+
+it('paints an unknown variant as the default one', async () => {
+  const bar = await fixture<LyraProgressBar>(html`<lr-progress-bar value="40"></lr-progress-bar>`);
+  const ring = await fixture<LyraProgressRing>(html`<lr-progress-ring value="40"></lr-progress-ring>`);
+  for (const el of [bar, ring]) {
+    el.variant = 'bogus' as LyraProgressVariant;
+    await el.updateComplete;
+    expect(el.variant, el.localName).to.equal('brand');
+  }
+});

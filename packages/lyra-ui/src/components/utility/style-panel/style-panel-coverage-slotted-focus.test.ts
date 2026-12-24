@@ -39,3 +39,15 @@ describe('<lr-style-panel> focus() with application controls', () => {
     expect(panel.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.contain('mode');
   });
 });
+
+it('lands inside a slotted wrapper, past plain text and an inert application control', async () => {
+  const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode">
+    <span slot="language">Language:</span>
+    <span slot="language" inert><button type="button">Inert</button></span>
+    <span slot="language"><button type="button">Nested</button></span>
+  </lr-style-panel>`);
+  await settled(panel);
+  panel.focus();
+  expect(document.activeElement?.textContent).to.equal('Nested');
+  (document.activeElement as HTMLElement).blur();
+});

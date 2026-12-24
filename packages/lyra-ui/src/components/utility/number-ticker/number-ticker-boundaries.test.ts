@@ -80,3 +80,13 @@ describe('lr-number-ticker saturation upwards and locale changes mid-run', () =>
     expect(el.matches(':state(counting)')).to.equal(true);
   });
 });
+
+it('stays on a finite number while an overshooting easing passes both ends of the number range', async () => {
+  const shown: number[] = [];
+  const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager
+    .startValue=${-Number.MAX_VALUE} .value=${Number.MAX_VALUE} duration="400" easing="cubic-bezier(0.3, -4, 0.7, 5)"
+    .valueFormatter=${(value: number) => { shown.push(value); return String(value); }}></lr-number-ticker>`);
+  await waitUntil(() => shownText(el) === String(Number.MAX_VALUE) && !el.matches(':state(counting)'), 'settled', { timeout: 3000 });
+  expect(shown.every(Number.isFinite)).to.equal(true);
+  expect(shown.filter((value) => value === -Number.MAX_VALUE).length).to.be.greaterThan(0);
+});

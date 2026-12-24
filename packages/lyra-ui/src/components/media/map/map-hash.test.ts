@@ -185,3 +185,11 @@ describe('map hash boundaries', () => {
     expect(chooseMapInitialView({ fragment: null, hash: true, bounds: [[0, 0], [1, 1]] }).kind).to.equal('bounds');
   });
 });
+
+it('writes a tiny coordinate as a plain decimal that reads back', () => {
+  const tiny = { zoom: 5, center: [1.5e-7, -2e-8] as const };
+  const { fragment, status } = replaceMapHash('', true, tiny);
+  expect([status, fragment]).to.deep.equal(['written', '#map=5/-0.00000002/0.00000015']);
+  const read = readMapHash(fragment, true);
+  expect(read.status === 'camera' && read.camera.center).to.deep.equal([1.5e-7, -2e-8]);
+});

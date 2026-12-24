@@ -51,3 +51,17 @@ describe('map layers control input and lifecycle', () => {
     expect(changes.length).to.equal(1);
   });
 });
+
+it('offers nothing from a choice list whose length cannot be read and keeps a picker without readable values', () => {
+  const unreadable = <T>(rows: T[]): T[] => new Proxy(rows, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'length') throw new Error('hostile length');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  expect(project({ basemaps: unreadable([{ id: 'a', label: 'A' }]) })).to.equal(undefined);
+  const layers = project({ groups: [{ id: 'g', label: 'G', overlays: [{ id: 'o', label: 'O', visible: true,
+    picker: { multiple: true, values: unreadable(['x']), choices: [{ id: 'x', label: 'X' }] } }] }] })!;
+  const picker = layers.groups[0]!.overlays[0]!.picker!;
+  expect([picker.choices.map((choice) => choice.id), picker.values]).to.deep.equal([['x'], []]);
+});

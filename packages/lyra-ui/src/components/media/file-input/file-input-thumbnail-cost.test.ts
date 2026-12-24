@@ -68,3 +68,24 @@ it('renders at most 200 held file rows and counts the rest in a localized note',
   expect(control.shadowRoot!.querySelectorAll('[part="file"]').length).to.equal(2);
   expect(control.shadowRoot!.querySelector('[part="file-more"]') === null).to.equal(true);
 });
+
+it('creates no preview for files assigned while detached until it is connected again', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div><lr-file-input multiple label="Images"></lr-file-input></div>`);
+  const control = host.querySelector<LyraFileInput>('lr-file-input')!;
+  const image = (name: string): File => new File(['image'], name, { type: 'image/png' });
+  control.files = [image('first.png')];
+  await control.updateComplete;
+  control.remove();
+  const create = URL.createObjectURL;
+  let created = 0;
+  URL.createObjectURL = (blob: Parameters<typeof URL.createObjectURL>[0]): string => { created += 1; return create.call(URL, blob); };
+  try {
+    control.files = [image('second.png'), image('third.png')];
+    await control.updateComplete;
+    expect(created).to.equal(0);
+    host.append(control);
+    await control.updateComplete;
+    expect(created).to.equal(2);
+    expect(control.shadowRoot!.querySelectorAll('[part="file-image"]').length).to.equal(2);
+  } finally { URL.createObjectURL = create; }
+});

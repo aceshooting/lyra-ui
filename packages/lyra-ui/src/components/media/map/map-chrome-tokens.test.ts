@@ -385,3 +385,11 @@ describe('lr-map chrome, attribution, scale, and legend tokens', () => {
     await waitUntil(() => root.querySelector('[part="legend-stack"]') === null);
   });
 });
+
+it('stacks slotted sibling cards on their own while the map has no legend', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map style="inline-size:320px;block-size:240px"><div slot="legend-before">Summary card</div></lr-map>`);
+  const root = map.shadowRoot!;
+  await waitUntil(() => root.querySelector('[part="legend-stack"]') !== null, 'the sibling card is stacked');
+  expect(root.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(query(root, '[part="legend-stack"]').contains(root.querySelector('slot[name="legend-before"]'))).to.equal(true);
+});

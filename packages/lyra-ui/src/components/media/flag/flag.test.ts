@@ -5,6 +5,7 @@ import type { PropertyValues } from 'lit';
 import '../../lr-flag.js';
 import './flag-peer.js';
 import { registerLyraFlagPeer } from './flag-peer.js';
+import { setFlagUrlResolver } from './flag-url-resolver.js';
 import type { LyraFlag } from '../../lr-flag.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -607,4 +608,26 @@ it('scales rectangular and circular flags via --lr-flag-size independently of fo
   expect(sizedRect.getBoundingClientRect().width).to.be.closeTo(48, 1);
   expect(sizedCircle.getBoundingClientRect().height).to.be.closeTo(36, 1);
   expect(sizedCircle.getBoundingClientRect().width).to.be.closeTo(36, 1);
+});
+
+it('asks again for the oldest code once more codes are pending than the shared request table holds', async () => {
+  const calls: string[] = [];
+  const resolver = (code: string): Promise<string> => {
+    calls.push(code);
+    return new Promise(() => undefined);
+  };
+  setFlagUrlResolver(resolver);
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const codes = Array.from({ length: 257 }, (_, index) => letters[Math.floor(index / 26)]! + letters[index % 26]!);
+  try {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const flags = codes.map((code) => Object.assign(document.createElement('lr-flag'), { country: code }));
+    host.append(...flags);
+    await Promise.all(flags.map((flag) => flag.updateComplete));
+    await waitUntil(() => calls.length === codes.length, 'every code is requested once');
+    const repeat = Object.assign(document.createElement('lr-flag'), { country: codes[0]! });
+    host.append(repeat);
+    await waitUntil(() => calls.length === codes.length + 1, 'the oldest request was dropped from the table');
+    expect(calls.at(-1)).to.equal(codes[0]);
+  } finally { setFlagUrlResolver(registerLyraFlagPeer()); }
 });

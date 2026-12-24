@@ -577,3 +577,19 @@ describe('lr-transfer-manager', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+it('empties for a null queue, keeps its own rows on reassignment and re-reads nothing from the same input', async () => {
+  const el = await mount();
+  const input = [{ id: 'one', name: 'One.tif', status: 'queued', bytesDone: 0, bytesTotal: 10 }];
+  el.transfers = input as typeof el.transfers;
+  const own = el.transfers;
+  input[0]!.name = 'Changed.tif';
+  el.transfers = input as typeof el.transfers;
+  expect(el.transfers === own).to.equal(true);
+  el.transfers = own;
+  expect(el.transfers === own).to.equal(true);
+  el.transfers = null as never;
+  await el.updateComplete;
+  expect(el.transfers.length).to.equal(0);
+  expect(row(el, 'one') === null).to.equal(true);
+});

@@ -9,6 +9,12 @@ import type { ActionBarPlacement, LyraActionBar, LyraActionBarClearDetail } from
 import '../../lr-action-bar.js';
 import '../../lr-button.js';
 
+/** The toolbar fades in, and a contrast check that samples a partly transparent frame fails. */
+async function entranceSettled(el: LyraActionBar): Promise<void> {
+  const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+  await waitUntil(() => toolbar.getAnimations().length === 0, 'the entrance animation has finished');
+}
+
 function politeAnnouncements(doc: Document = document): string[] {
   const sink = doc.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
   if (!sink) return [];
@@ -78,6 +84,7 @@ describe('<lr-action-bar>', () => {
     expect(rect.width).to.be.at.least(36);
     expect(rect.height).to.be.at.least(36);
 
+    await entranceSettled(el);
     await expect(el).to.be.accessible();
   });
 
@@ -95,6 +102,7 @@ describe('<lr-action-bar>', () => {
     expect(endEl.hidden).to.equal(true);
     expect(countSlot.assignedElements().length).to.equal(1);
     expect(countSlot.assignedElements()[0]?.textContent?.trim()).to.equal('5 items picked');
+    await entranceSettled(el);
     await expect(el).to.be.accessible();
   });
 
@@ -729,6 +737,23 @@ describe('<lr-action-bar>', () => {
     const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
     expect(getComputedStyle(toolbar).borderTopStyle).to.equal('solid');
     expect(Number.parseFloat(getComputedStyle(toolbar).borderTopWidth)).to.be.at.least(1);
+    await entranceSettled(el);
     await expect(el).to.be.accessible();
   });
+});
+
+it('keeps one arrow-key tab stop where mutations cannot be observed', async () => {
+  const native = window.MutationObserver;
+  (window as { MutationObserver: unknown }).MutationObserver = undefined;
+  try {
+    const el = await fixture<LyraActionBar>(html`<lr-action-bar open count="2">
+      <button type="button">Archive</button><button type="button">Move</button>
+    </lr-action-bar>`);
+    const [archive, move] = [...el.querySelectorAll('button')];
+    await waitUntil(() => archive!.tabIndex === 0 && move!.tabIndex === -1, 'the first action holds the tab stop');
+    archive!.focus();
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => document.activeElement === move, 'the arrow key moves to the next action');
+    expect([archive!.tabIndex, move!.tabIndex]).to.deep.equal([-1, 0]);
+  } finally { window.MutationObserver = native; }
 });

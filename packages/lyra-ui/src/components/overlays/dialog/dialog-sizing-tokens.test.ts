@@ -84,6 +84,17 @@ describe('lr-dialog sizing tokens', () => {
       expect(radius).to.equal('0px');
     });
 
+    it('returns to the inset panel when the opt-in is removed on a narrow viewport', async () => {
+      await setViewport({ width: 360, height: 640 });
+      const el = await mount('fullscreen-narrow', '', TALL);
+      await waitUntil(() => el.hasAttribute('data-fullscreen'), 'the narrow layout applies');
+      el.fullscreenNarrow = false;
+      await el.updateComplete;
+      const applied = el.hasAttribute('data-fullscreen');
+      await close(el);
+      expect(applied).to.equal(false);
+    });
+
     it('follows a live viewport resize across the breakpoint and stops listening once removed', async () => {
       await setViewport({ width: 360, height: 640 });
       const el = await mount('fullscreen-narrow', '', TALL);

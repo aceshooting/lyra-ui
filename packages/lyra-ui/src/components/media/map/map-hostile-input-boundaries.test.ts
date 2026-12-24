@@ -203,4 +203,23 @@ describe('lr-map hostile and malformed input boundaries', () => {
       await waitUntil(() => error() === undefined, `${name} did not recover`);
     }
   });
+
+  it('draws a map whose data layers and basemap interactions cannot be inspected', async () => {
+    const revoked = (): never[] => { const list = Proxy.revocable<never[]>([], {}); list.revoke(); return list.proxy; };
+    const { el, engine } = await liveScriptedMap((map) => {
+      map.dataLayers = revoked();
+      map.interactiveBasemapLayers = revoked();
+    });
+    await loadStyle({ el, engine });
+    expect(el.map === (engine as unknown)).to.equal(true);
+    expect([el.dataLayers.length, el.interactiveBasemapLayers.length]).to.deep.equal([0, 0]);
+  });
+
+  it('keeps the default attribution for an undefined entry and survives a control record it cannot list', async () => {
+    const { el } = await liveScriptedMap((map) => { map.controls = { attribution: undefined }; });
+    expect(el.controls).to.deep.equal({ attribution: undefined });
+    el.controls = new Proxy({}, { ownKeys() { throw new Error('hostile keys'); } });
+    await el.updateComplete;
+    expect(el.map === undefined).to.equal(false);
+  });
 });

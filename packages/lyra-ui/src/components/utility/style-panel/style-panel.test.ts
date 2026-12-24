@@ -1399,3 +1399,19 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     expect(panel.layout).to.equal('panel');
   });
 });
+
+it('uses the default launcher order when none of the authored names is known', async () => {
+  const names = (el: HTMLElement): string[] => [...el.shadowRoot!.querySelectorAll('lr-icon-button')].map((button) => button.getAttribute('part') ?? '');
+  const plain = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher"></lr-style-panel>`);
+  const bogus = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" launcher-order="bogus unknown"></lr-style-panel>`);
+  expect(names(plain).length).to.be.greaterThan(0);
+  expect(names(bogus)).to.deep.equal(names(plain));
+});
+
+it('returns to the built-in looks when they are assigned after custom ones', async () => {
+  const el = await fixture<LyraStylePanel>(html`<lr-style-panel .looks=${[{ id: 'brand', name: 'Brand', optional: true, stylesheet: null }]}></lr-style-panel>`);
+  expect(el.looks.length).to.equal(1);
+  el.looks = LYRA_LOOKS;
+  await el.updateComplete;
+  expect(el.looks === LYRA_LOOKS).to.equal(true);
+});

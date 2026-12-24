@@ -320,3 +320,25 @@ it('applies --lr-media-card-cursor to enabled actions while preserving default p
   await styledCard.updateComplete;
   expect(getComputedStyle(styledCard.shadowRoot!.querySelector('[part="base"]')!).cursor).to.equal('not-allowed');
 });
+
+it('reports an unnamed image and downloads under no name when the file name is not text', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" .filename=${7 as never}></lr-media-card>`);
+  const anchor = el.shadowRoot!.querySelector('a')!;
+  expect(anchor.getAttribute('download')).to.equal('');
+  const details: unknown[] = [];
+  el.addEventListener('lr-media-download-request', (event) => { event.preventDefault(); details.push(event.detail.filename); });
+  anchor.click();
+  expect(details).to.deep.equal(['']);
+});
+
+it('reports the source as assigned when an image is opened before the change renders', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" mime-type="image/png" filename="a.png"></lr-media-card>`);
+  const details: unknown[] = [];
+  el.addEventListener('lr-media-open', (event) => { details.push(event.detail.src); });
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('button')!;
+  for (const src of [null, ' javascript:void 0 ']) {
+    el.src = src as string;
+    button.click();
+  }
+  expect(details).to.deep.equal(['', 'javascript:void 0']);
+});

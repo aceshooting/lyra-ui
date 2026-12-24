@@ -394,3 +394,12 @@ it('reports only the latest region when a second reveal supersedes the first', a
   expect(await current).to.equal(true);
   expect(found).to.deep.equal([true]);
 });
+
+it('skips a highlight record that throws or carries no usable id and draws the rest', async () => {
+  const rect = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
+  const hostile = { id: 'hostile', anchor: { kind: 'region', get rect(): never { throw new Error('hostile region'); } } };
+  const el = await viewer([region('first', rect), region('second', rect)]);
+  el.highlights = [hostile, null, region(' ', rect), region('kept', rect), region('kept', rect)] as unknown as LyraHighlight[];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="highlight"]').length).to.equal(1);
+});

@@ -3,6 +3,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-popover.js';
 import type { LyraPopover } from '../../lr-popover.js';
+import { waitForPendingContentUpdates } from './overlay-positioning.js';
 
 async function setup(topLayer = false) {
   const wrapper = await fixture<HTMLDivElement>(html`<div>
@@ -103,3 +104,19 @@ for (const topLayer of [false, true]) {
     expect(root.activeElement === inside).to.equal(true);
   });
 }
+
+it('waits for foreign content by its own promise, for a bounded number of passes and a bounded time', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div><x-foreign-content>Foreign</x-foreign-content></div>`);
+  const content = host.firstElementChild as HTMLElement & { updateComplete?: Promise<unknown> };
+  expect(waitForPendingContentUpdates(host) === null, 'settled content needs no wait').to.equal(true);
+
+  let reads = 0;
+  Object.defineProperty(content, 'updateComplete', { configurable: true, get: () => { reads += 1; return Promise.resolve(); } });
+  await waitForPendingContentUpdates(host)!.ready;
+  const bounded = reads;
+  expect(bounded, 'content that always reports work is read a few times').to.be.within(2, 12);
+
+  Object.defineProperty(content, 'updateComplete', { configurable: true, value: new Promise(() => undefined) });
+  await waitForPendingContentUpdates(host)!.ready;
+  expect(reads, 'content that never settles does not hold the overlay back').to.equal(bounded);
+});

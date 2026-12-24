@@ -1138,3 +1138,17 @@ it('animates its overlay paint through the shared interaction transition token',
   const overlay = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
   expect([getComputedStyle(overlay).transitionProperty, getComputedStyle(overlay).transitionDuration]).to.deep.equal(['opacity', '2s']);
 });
+
+it('keeps the admitted MIME lists when the same mutated arrays are assigned again', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone></lr-drop-zone>`);
+  const allowed = ['text/plain'], forbidden = ['text/csv'];
+  el.allowedMimeTypes = allowed;
+  el.forbiddenMimeTypes = forbidden;
+  allowed.push('image/png');
+  forbidden.push('image/gif');
+  el.allowedMimeTypes = allowed;
+  el.forbiddenMimeTypes = forbidden;
+  expect([[...el.allowedMimeTypes], [...el.forbiddenMimeTypes]]).to.deep.equal([['text/plain'], ['text/csv']]);
+  el.allowedMimeTypes = [...allowed];
+  expect([...el.allowedMimeTypes]).to.deep.equal(['text/plain', 'image/png']);
+});

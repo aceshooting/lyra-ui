@@ -535,3 +535,24 @@ describe('<lr-counter> hardening', () => {
     }
   });
 });
+
+it('keeps rendering the right unit labels after more locales than the label cache holds', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-counter']>(html`<lr-counter></lr-counter>`);
+  const read = (): string => el.shadowRoot!.textContent!.replace(/\s+/g, ' ').trim();
+  el.locale = 'en-US';
+  el.format = 'long';
+  await el.updateComplete;
+  const first = read();
+  expect(first).to.include('second');
+  for (const region of ['AU', 'BE', 'BW', 'BZ', 'CA', 'CH', 'CY', 'DE', 'DK', 'FI', 'GB', 'HK', 'IE', 'IN', 'JM', 'KE', 'MT', 'NG', 'NL', 'NZ', 'SE', 'SG', 'ZA']) {
+    for (const format of ['long', 'short', 'narrow'] as const) {
+      el.locale = `en-${region}`;
+      el.format = format;
+      await el.updateComplete;
+    }
+  }
+  el.locale = 'en-US';
+  el.format = 'long';
+  await el.updateComplete;
+  expect(read()).to.equal(first);
+});

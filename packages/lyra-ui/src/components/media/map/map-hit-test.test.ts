@@ -272,3 +272,18 @@ describe('map hit eligibility', () => {
     for (const service of [undefined, null, 'service']) expect(queryMapHit(service as never, { x: 1, y: 2 }, rules)).to.deep.equal({ status: 'query-error' });
   });
 });
+
+it('admits an already admitted rule set as is and rejects a query with rules that are not a list', () => {
+  const admitted = admitMapHitRules(rules);
+  expect(admitted.status).to.equal('ready');
+  if (admitted.status !== 'ready') return;
+  const again = admitMapHitRules(admitted.rules);
+  expect(again.status === 'ready' && again.rules === admitted.rules).to.equal(true);
+  const service = { queryRenderedFeatures: () => [] };
+  expect(queryMapHit(service as never, { x: 1, y: 2 }, 'rules' as never).status).to.equal('invalid');
+});
+
+it('reads an opacity curve between, on and past its stops', () => {
+  const curve = ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 1, 6, 0.5, 8, 0];
+  expect([3, 5, 6, 7, 9].map((zoom) => zoomPaintValue(curve, zoom))).to.deep.equal([0, 0.5, 1, 0.25, 0]);
+});

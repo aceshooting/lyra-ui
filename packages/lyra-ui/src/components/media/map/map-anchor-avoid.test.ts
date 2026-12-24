@@ -351,3 +351,26 @@ describe('MapAnchorAvoidance', () => {
     }
   });
 });
+
+it('measures gapped edges from edge rectangles and ignores inside-out or empty ones', async () => {
+  const element = await fixture<HTMLDivElement>(html`<div style="position:absolute;left:0;top:0;width:200px;height:100px"></div>`);
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  const avoidance = new MapAnchorAvoidance({ element, direction: () => 'ltr', changed: () => undefined, gap: () => 4 });
+  try {
+    avoidance.observeTargets([{ left: right, top, right: left, bottom }, { x: left, y: top, width: 0, height: 100 }]);
+    expect(avoidance.area).to.equal(undefined);
+    avoidance.observeTargets([
+      { left, top: bottom - 10, right, bottom },
+      { left, top, right: left + 12, bottom },
+      { left: right - 14, top, right, bottom },
+    ]);
+    expect(avoidance.area).to.deep.equal({ blockStart: 0, blockEnd: 14, inlineStart: 16, inlineEnd: 18 });
+  } finally { avoidance.disconnect(); }
+});
+
+it('returns an authored safe area whose keys cannot be listed unchanged', () => {
+  let reads = 0;
+  const authored = new Proxy({ blockStart: 4 }, { ownKeys: () => { reads += 1; throw new Error('hostile keys'); } });
+  expect(mergeSafeAreas(authored, { blockStart: 10 }) === authored).to.equal(true);
+  expect(reads).to.be.greaterThan(0);
+});

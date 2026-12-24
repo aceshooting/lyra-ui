@@ -47,3 +47,21 @@ it('leaves a placeholder it has no value for as written in an authored action la
   const labels = [...el.shadowRoot!.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'));
   expect(labels).to.include('Remove photo.png at {percent}');
 });
+
+it('names an image record that carries no bytes without giving it a thumbnail', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip></lr-attachment-chip>`);
+  (el as { file: unknown }).file = { name: 'record.png', type: 'image/png', size: 4 };
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).to.include('record.png');
+  expect(thumbnail(el) === null).to.equal(true);
+});
+
+it('does not schedule an update when its own size is assigned again', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip size="s" .file=${image('a.png')}></lr-attachment-chip>`);
+  el.size = 's';
+  expect(el.isUpdatePending).to.equal(false);
+  el.size = 'l';
+  expect(el.isUpdatePending).to.equal(true);
+  await el.updateComplete;
+  expect(el.size).to.equal('l');
+});

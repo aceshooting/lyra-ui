@@ -126,3 +126,70 @@ describe('dialog content boundary contracts', () => {
     }
   });
 });
+
+it('returns focus to a target assigned while the dialog is already open', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <button id="opener">Open</button><button id="later">Later</button>
+    <lr-dialog label="Retarget" style="--lr-duration-base: 0ms"><button>Inside</button></lr-dialog>
+  </div>`);
+  const el = wrapper.querySelector<LyraDialog>('lr-dialog')!;
+  const later = wrapper.querySelector<HTMLButtonElement>('#later')!;
+  await focusByKeyboard(wrapper.querySelector<HTMLButtonElement>('#opener')!);
+  await el.show();
+  el.returnFocusTo = later;
+  await el.updateComplete;
+  await el.hide();
+  await waitUntil(() => document.activeElement === later, 'focus returns to the newer target');
+  await el.show();
+  el.returnFocusTo = null;
+  await el.updateComplete;
+  await el.hide();
+  await waitUntil(() => document.activeElement === later, 'without a target, focus returns to where it was');
+});
+
+it('takes its name from a heading that replaces another child while open', async () => {
+  const el = await fixture<LyraDialog>(html`<lr-dialog style="--lr-duration-base: 0ms"><h2>First name</h2><p>Body</p></lr-dialog>`);
+  await el.show();
+  try {
+    await waitUntil(() => panelName(el) === 'First name', 'the first heading names the dialog');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Second name';
+    el.querySelector('h2')!.replaceWith(heading);
+    await waitUntil(() => panelName(el) === 'Second name', 'the replacement names the dialog');
+    heading.textContent = 'Third name';
+    await waitUntil(() => panelName(el) === 'Third name', 'the replacement is observed');
+  } finally { await el.hide(); }
+});
+
+it('observes content swapped in the same turn that reopens it', async () => {
+  const el = await fixture<LyraDialog>(html`<lr-dialog style="--lr-duration-base: 0ms"><p>Body</p></lr-dialog>`);
+  await el.show();
+  await el.hide();
+  for (const swap of ['replace', 'append'] as const) {
+    const heading = document.createElement('h2');
+    heading.textContent = `${swap} name`;
+    const shown = el.show();
+    if (swap === 'replace') el.querySelector('p')!.replaceWith(heading);
+    else el.append(heading);
+    await shown;
+    await waitUntil(() => panelName(el) === `${swap} name`, 'the swapped heading names the dialog');
+    heading.textContent = `${swap} renamed`;
+    await waitUntil(() => panelName(el) === `${swap} renamed`, 'the swapped heading is observed');
+    heading.replaceWith(document.createElement('p'));
+    await el.hide();
+  }
+});
+
+it('keeps its host description after a round trip through another document', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><p id="dialog-moved-hint">Read this first</p>
+    <lr-dialog label="Moved" aria-describedby="dialog-moved-hint" style="--lr-duration-base: 0ms">Body</lr-dialog><iframe></iframe></div>`);
+  const el = wrapper.querySelector<LyraDialog>('lr-dialog')!;
+  wrapper.querySelector('iframe')!.contentDocument!.body.append(el);
+  wrapper.append(el);
+  await el.updateComplete;
+  await el.show();
+  try {
+    const owner = el.shadowRoot!.querySelector('[role="dialog"]') as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+    await waitUntil(() => owner.ariaDescribedByElements?.[0]?.textContent === 'Read this first', 'the description still applies');
+  } finally { await el.hide(); }
+});

@@ -117,3 +117,21 @@ it('anchors slotted content, coalesces calls, and bounds nonfinite zoom and coor
   expect(el.zoom).to.equal(1);
   expect(Number.isFinite(viewport.scrollLeft)).to.equal(true);
 });
+
+it('centers the new scale when it is asked to in the same turn as a zoom, and drops an anchor for a replaced image', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom aria-label="Plan" style="inline-size: 200px; block-size: 160px">
+    <div style="inline-size: 600px; block-size: 400px"></div></lr-pan-zoom>`);
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  el.zoomTo(2);
+  el.centerView();
+  await el.updateComplete;
+  expect(viewport.scrollWidth).to.be.greaterThan(viewport.clientWidth);
+  expect(viewport.scrollLeft).to.be.closeTo((viewport.scrollWidth - viewport.clientWidth) / 2, 1);
+  expect(viewport.scrollTop).to.be.closeTo((viewport.scrollHeight - viewport.clientHeight) / 2, 1);
+  const before = [viewport.scrollLeft, viewport.scrollTop];
+  el.zoomTo(2, { x: 0, y: 0 });
+  el.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  await el.updateComplete;
+  expect(before.every((offset) => offset > 0)).to.equal(true);
+  expect(el.shadowRoot!.querySelector('img') === null).to.equal(false);
+});

@@ -919,3 +919,10 @@ describe('<lr-sheet>', () => {
     }
   });
 });
+
+it('treats a label that is not text as no label', async () => {
+  const el = await fixture<LyraSheet>(html`<lr-sheet label="Filters"></lr-sheet>`);
+  el.label = 7 as never;
+  await el.updateComplete;
+  expect(el.label).to.equal('');
+});

@@ -988,3 +988,11 @@ describe("relative paths of dropped folder files", () => {
     expect(el.files.length).to.equal(0);
   });
 });
+
+it('clears a custom error when the message is missing', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input label="File"></lr-file-input>`);
+  el.setCustomValidity('Pick another file');
+  expect(el.checkValidity()).to.equal(false);
+  el.setCustomValidity(undefined as never);
+  expect(el.checkValidity()).to.equal(true);
+});

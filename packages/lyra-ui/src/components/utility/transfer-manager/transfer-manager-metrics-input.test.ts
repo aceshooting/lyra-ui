@@ -66,3 +66,9 @@ it('sanitizes hostile allowedActions and actions arrays during transfer normaliz
   expect(rows[2]?.allowedActions).to.equal(undefined);
   expect(rows[2]?.actions).to.equal(undefined);
 });
+
+it('offers no custom action when none of the supplied ones is usable', () => {
+  const [row] = normalizeTransfers([{ id: 'a', name: 'A', status: 'active', actions: [null, { id: '' }, { label: 'No id' }] }]);
+  expect(row?.id).to.equal('a');
+  expect(row?.actions).to.equal(undefined);
+});

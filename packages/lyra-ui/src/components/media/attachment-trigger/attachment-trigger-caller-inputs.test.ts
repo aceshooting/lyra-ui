@@ -64,3 +64,18 @@ describe('lr-attachment-trigger caller inputs', () => {
     expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
   });
 });
+
+it('keeps its own capability list on reassignment and offers nothing from one it cannot read', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger
+    .capabilities=${['audio'] as const}></lr-attachment-trigger>`);
+  const owned = el.capabilities;
+  el.capabilities = owned;
+  await el.updateComplete;
+  expect(el.capabilities === owned).to.equal(true);
+  const revoked = Proxy.revocable<LyraAttachmentCapability[]>(['audio'], {});
+  revoked.revoke();
+  el.capabilities = revoked.proxy;
+  await el.updateComplete;
+  expect(el.capabilities.length).to.equal(0);
+  expect(triggerLabel(el)).to.equal(null);
+});

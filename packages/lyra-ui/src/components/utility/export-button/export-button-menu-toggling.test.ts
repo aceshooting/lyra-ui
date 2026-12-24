@@ -43,3 +43,12 @@ describe('lr-export-button menu toggling', () => {
     expect(el.hasAttribute('open')).to.equal(false);
   });
 });
+
+it('refuses to open a menu when there is only one format to choose', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv']}></lr-export-button>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-hide']) el.addEventListener(name, () => events.push(name));
+  el.open = true;
+  await el.updateComplete;
+  expect([el.open, events]).to.deep.equal([false, []]);
+});

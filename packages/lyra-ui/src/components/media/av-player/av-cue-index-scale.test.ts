@@ -59,7 +59,7 @@ it('retains at most two boundaries per cue and performs logarithmic lookup with 
 
 it('handles empty input, no-active spans and final infinite intervals', () => {
   const empty = new AvCueIndex([], 10);
-  expect([-1, 0, 10, 100].map(time => empty.at(time))).to.deep.equal([-1, -1, -1, -1]);
+  expect([-1, 0, 10, 100, Number.NaN].map(time => empty.at(time))).to.deep.equal([-1, -1, -1, -1, -1]);
   const answers = new AvCueIndex([{ cueId: 'a', start: 1, end: 2, text: '' }, { cueId: 'b', start: 4, text: '' }], 10);
   expect([0, 1, 2, 3, 4, 100, 0, 4].map(time => answers.at(time))).to.deep.equal([-1, 0, -1, -1, 1, 1, -1, 1]);
 });
