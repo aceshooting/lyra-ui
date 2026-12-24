@@ -77,6 +77,7 @@ Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte
 - [About Lyra and its packages](#about-lyra-and-its-packages)
 - [Highlights](#highlights)
 - [Upgrading](./packages/lyra-ui/README.md#upgrading)
+- [Benchmarks](#benchmarks)
 - [Principles & Guidelines](#principles--guidelines)
 - [Components](#components)
 - [Theming, internationalization & RTL](#theming-internationalization--rtl)
@@ -300,6 +301,27 @@ records open work, including [native document editing](./docs/roadmap/document-e
 The [upgrade guide](./packages/lyra-ui/README.md#upgrading) covers v28 onward and links to the
 applicable migration profiles. See the [package changelog](./packages/lyra-ui/CHANGELOG.md)
 and [archive](./docs/changelog) for the full release history.
+
+## Benchmarks
+
+Lyra UI 38.3.0 against pinned open-source libraries: median stress time over 9 runs, with main-thread
+CPU time in parentheses. Lower is better.
+
+| Workload | Lyra UI | Best other library |
+|---|---:|---:|
+| 500 live sparklines | **198 ms** (360) | uPlot 653 ms (320) |
+| Data grid, 50k rows × 20 columns | **548 ms** (411) | TanStack, headless: 583 ms (522) |
+| Data grid, 10k rows × 20 columns | 549 ms (336) | TanStack, headless: **512 ms** (406) |
+| Bar chart, 10k points | 110 ms (129) | uPlot 108 ms (83) |
+| Line chart, 50k points, streaming | 557 ms (205) | uPlot 557 ms (333) |
+| Virtual list, 100k rows | 576 ms (140) | TanStack, headless: 575 ms (133) |
+| Graph, 10k nodes and 20k edges, WebGL2 | 492 ms (230) | Sigma 492 ms (426) |
+| 500 buttons | 157 ms (238) | Shoelace **142 ms** (206) |
+| Five-component kit, gzip | 127 KiB | Shoelace **31 KiB** |
+
+Rows without a bold value are ties. Size is the trade-off: every component carries localization, theming
+and accessibility support. The [full results](https://github.com/aceshooting/lyra-ui-benchmarks/blob/main/RESULTS.md)
+list every library and run, including the tests Lyra loses.
 
 ## Principles & Guidelines
 
