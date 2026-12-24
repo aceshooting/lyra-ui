@@ -63,4 +63,15 @@ describe('lr-dashboard-grid cells that went stale', () => {
     await grid.updateComplete;
     expect(defaults().sort()).to.deep.equal(['cell-a', 'cell-b', 'cell-c']);
   });
+
+  it('leaves focus inside a cell the new layout keeps', async () => {
+    const grid = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid .layout=${layout('a', 'b')}>
+      <button cell-id="a">Inside a</button><button cell-id="b">Inside b</button></lr-dashboard-grid>`);
+    const [inside, other] = [...grid.querySelectorAll<HTMLButtonElement>('button')];
+    inside!.focus();
+    other!.remove();
+    grid.layout = layout('a');
+    await grid.updateComplete;
+    expect(document.activeElement === inside).to.equal(true);
+  });
 });

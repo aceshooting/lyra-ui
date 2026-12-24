@@ -601,8 +601,11 @@ it('contains chapter bases, forms, SVG/area links, and routes external chapter l
         + '<a id="internal" href="chapter2.xhtml#sec1" target="_blank" ping="https://tracker.example/">Internal</a>'
         + '<a id="proto-rel" href="//attacker.example/leak">ProtoRel</a>'
         + '<a id="js-link" href="javascript:alert(1)">JS</a>'
+        + '<a id="login" href="https://user:password@example.com/">Login</a><a id="mail" href="mailto:a@example.org">Mail</a>'
+        + '<a id="gone" href="https://example.org/gone">Gone</a>'
         + '<map name="m"><area id="area-ext" href="https://example.org/map" alt="Map"></map>'
         + '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        + '<a id="svg-rel" xlink:href="chapter2.xhtml"><rect width="5" height="5"/></a>'
         + '<a id="svg-ext" xlink:href="https://example.org/svg"><rect width="10" height="10"/></a></svg>'
         + '</body></html>',
       );
@@ -672,6 +675,32 @@ it('contains chapter bases, forms, SVG/area links, and routes external chapter l
     const countBeforeOff = activated.length;
     ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
     expect(activated.length).to.equal(countBeforeOff);
+
+    // Credentials, another scheme or a relative SVG target make no external destination.
+    for (const id of ['#login', '#mail', '#svg-rel']) {
+      const link = chapterDoc!.querySelector(id)!;
+      expect([link.hasAttribute('href'), link.hasAttribute('data-viewer-href')], id).to.deep.equal([false, false]);
+    }
+
+    // Links the chapter dropped stay inert, and so does a chapter whose frame epub.js removed.
+    chapterDoc!.querySelector('#gone')!.remove();
+    el.links = 'event';
+    await el.updateComplete;
+    for (const [target, event] of [
+      [ext, new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })],
+      [chapterDoc!.body, new MouseEvent('click', { bubbles: true, cancelable: true })],
+    ] as const) {
+      target.dispatchEvent(event);
+      expect(event.defaultPrevented).to.equal(false);
+    }
+    expect(activated.length).to.equal(countBeforeOff);
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(activated.length).to.equal(countBeforeOff + 1);
+    el.shadowRoot!.querySelector('[part="mount"] iframe')!.remove();
+    el.name = 'Renamed';
+    await el.updateComplete;
+    ext.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(activated.length).to.equal(countBeforeOff + 1);
   } finally {
     window.open = originalOpen;
     restore();

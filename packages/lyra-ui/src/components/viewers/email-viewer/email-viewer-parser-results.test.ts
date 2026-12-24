@@ -98,6 +98,35 @@ describe('lr-email-viewer parser results', () => {
     }
   });
 
+  it('shows a sender without an address and leaves out empty recipients and attachments', async () => {
+    const { el, restore } = await mountWith(
+      parserReturning({ text: 'Hi', from: { name: 'Ada' }, to: [{}, { address: 'grace@example.test' }], attachments: [{ filename: 'empty.bin' }] }),
+      '[part="body-text"]',
+    );
+    try {
+      expect(el.shadowRoot!.querySelector('[part="from"]')!.textContent!.trim()).to.equal('Ada');
+      expect(el.shadowRoot!.querySelector('[part="to"]')!.textContent!.trim()).to.equal('grace@example.test');
+      expect(el.shadowRoot!.querySelector('[part="attachments"]') === null).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('opens an attachment with its bytes', async () => {
+    const { el, restore } = await mountWith(
+      parserReturning({ text: 'Hi', attachments: [{ filename: 'note.txt', mimeType: 'text/plain', content: new TextEncoder().encode('note') }] }),
+      '[part="attachment-button"]',
+    );
+    try {
+      const opened = oneEvent(el, 'lr-attachment-open');
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="attachment-button"]')!.click();
+      const { attachment } = ((await opened) as CustomEvent<{ attachment: { content?: Blob } }>).detail;
+      expect(await attachment.content!.text()).to.equal('note');
+    } finally {
+      restore();
+    }
+  });
+
   it('discards a parse that settles after the viewer was disconnected', async () => {
     let settle!: (value: unknown) => void;
     let parseCalls = 0;

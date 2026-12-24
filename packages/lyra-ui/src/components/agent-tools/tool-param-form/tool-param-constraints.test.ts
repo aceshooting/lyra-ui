@@ -46,4 +46,27 @@ describe('tool param schema memoization', () => {
     expect(validToolParamConstraints(emptyEnum)).to.equal(false);
     expect(validToolParamConstraints(singleEnum)).to.equal(true);
   });
+
+  it('rejects overlong patterns, and still validates a pattern evicted from the compiled cache', () => {
+    const pattern = (source: string) => validToolParamConstraints({ type: 'string', pattern: source });
+    expect(pattern('a'.repeat(513))).to.equal(false);
+    for (let index = 0; index < 260; index += 1) expect(pattern(`^evict-${index}$`)).to.equal(true);
+    expect(toolParamConstraintFailure({ type: 'string', pattern: '^evict-0$' }, 'other')).to.not.equal(undefined);
+    expect(toolParamConstraintFailure({ type: 'string', pattern: '^evict-0$' }, 'evict-0')).to.equal(undefined);
+  });
+
+  it('rejects malformed object shapes, misplaced object keywords and duplicate choices', () => {
+    const verdict = (field: unknown) => validToolParamConstraints(field as ToolParamFormProperty);
+    expect([
+      verdict({}),
+      verdict({ type: 'string', properties: {} }),
+      verdict({ type: 'string', required: [] }),
+      verdict({ type: 'object' }),
+      verdict({ type: 'object', properties: {}, required: 'a' }),
+      verdict({ type: 'object', properties: {}, required: [1] }),
+      verdict({ type: 'array', items: { type: 'string', enum: ['a', 'a'] } }),
+    ]).to.deep.equal([false, false, false, false, false, false, false]);
+    expect(verdict({ type: 'object', properties: {}, required: ['a'] })).to.equal(true);
+    expect(verdict({ type: 'array', items: { type: 'string', enum: ['a', 'b'] } })).to.equal(true);
+  });
 });

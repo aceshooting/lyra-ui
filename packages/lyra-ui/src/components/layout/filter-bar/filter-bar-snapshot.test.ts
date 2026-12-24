@@ -42,4 +42,21 @@ describe('filter bar icon snapshots', () => {
     expect(snapshotFilterDefinitions({} as never)).to.deep.equal([]);
     expect([snapshotFilterFieldValue(proxy), snapshotFilterFieldValue(4), snapshotFilterFieldValue(true)]).to.deep.equal([undefined, undefined, true]);
   });
+
+  it('keeps holes as undefined and drops lists whose length cannot be read', () => {
+    const lengthless = new Proxy(['a'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'length') throw new Error('denied');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const sparse = new Array<unknown>(2);
+    sparse[1] = 'b';
+    const template = html`<i>${'a'}${'b'}</i>`;
+    expect([icon(lengthless), icon({ ...template, values: lengthless })]).to.deep.equal([undefined, undefined]);
+    expect([...(icon(sparse) as unknown[])]).to.deep.equal([undefined, 'b']);
+    expect([...(icon({ ...template, values: sparse }) as { values: unknown[] }).values]).to.deep.equal([undefined, 'b']);
+    const listener = () => 'x';
+    expect((icon(html`<i @click=${listener}></i>`) as { values: unknown[] }).values[0] === listener).to.equal(true);
+  });
 });

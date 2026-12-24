@@ -93,4 +93,19 @@ describe('tool redaction boundaries', () => {
     expect([...projected]).to.deep.equal([undefined, 'args.rows']);
     expect(redactField({ rows }, 'args', projected, HIDDEN)).to.equal(HIDDEN);
   });
+
+  it('reads a field that disappears while it is being copied as undefined', () => {
+    const vanishing = (key: string, reads: number) => {
+      let seen = 0;
+      return new Proxy<Payload>({ secret: 's', gone: 1 }, {
+        getOwnPropertyDescriptor(target, name) {
+          if (name === key && (seen += 1) > reads) return undefined;
+          return Reflect.getOwnPropertyDescriptor(target, name);
+        },
+      });
+    };
+    expect(redact(vanishing('gone', 1), 'args.secret')).to.deep.equal({ secret: HIDDEN, gone: undefined });
+    const phantom = new Proxy({}, { ownKeys: () => ['ghost'] });
+    expect(redact({ secret: 's', phantom }, 'args.secret')['phantom'] === phantom).to.equal(true);
+  });
 });

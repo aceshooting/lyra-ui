@@ -60,6 +60,22 @@ describe('lr-page reconnect while the mobile drawer is open', () => {
   });
 });
 
+it('drops a toggle left in the previous document when the open page is adopted', async () => {
+  const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px"><a slot="navigation" href="#a">A</a>
+    <button data-toggle-nav>Menu</button></lr-page>`);
+  const toggle = page.querySelector('button')!;
+  toggle.click();
+  await page.updateComplete;
+  expect(page.navOpen).to.equal(true);
+  document.body.append(toggle);
+  try {
+    document.implementation.createHTMLDocument('other').body.append(page);
+    page.hideNavigation();
+    await page.updateComplete;
+    expect([page.navOpen, document.activeElement === toggle]).to.deep.equal([false, false]);
+  } finally { toggle.remove(); }
+});
+
 describe('lr-page reflected attribute repair', () => {
   it('repairs invalid view and navigation-placement attributes even when they normalize to the current value', async () => {
     const page = await fixture<LyraPage>(html`<lr-page mobile-breakpoint="0px">Main</lr-page>`);

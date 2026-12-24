@@ -240,6 +240,15 @@ describe('lr-include', () => {
     expect(event.detail.reason).to.equal('network');
     expect(event.detail.error).to.be.instanceOf(Error);
     expect(el.textContent).to.equal('Fallback');
+
+    const original = window.fetch;
+    window.fetch = async () => response('<p>Fetched</p>');
+    try {
+      const fetched = oneEvent(el, 'lr-include-error');
+      el.src = '/sanitizer-throws.html';
+      expect((await fetched).detail.reason).to.equal('network');
+      expect(el.textContent).to.equal('Fallback');
+    } finally { window.fetch = original; }
   });});
 
 describe('lr-include reload, slot assignment and clone ids', () => {
@@ -265,4 +274,18 @@ describe('lr-include reload, slot assignment and clone ids', () => {
     await el.updateComplete;
     await aTimeout(10);
     expect(errors).to.deep.equal([]);
-  });});
+  });
+
+  it('reports an SVG nested past the passive-markup depth as too large', async () => {
+    const depth = 300;
+    const original = window.fetch;
+    window.fetch = async () => response(`<svg xmlns="http://www.w3.org/2000/svg">${'<g>'.repeat(depth)}${'</g>'.repeat(depth)}</svg>`);
+    try {
+      const el = await fixture<LyraInclude>(html`<lr-include>Fallback</lr-include>`);
+      const failed = oneEvent(el, 'lr-include-error');
+      el.src = '/deep.svg';
+      expect((await failed).detail.reason).to.equal('resource-too-large');
+      expect(el.textContent).to.equal('Fallback');
+    } finally { window.fetch = original; }
+  });
+});

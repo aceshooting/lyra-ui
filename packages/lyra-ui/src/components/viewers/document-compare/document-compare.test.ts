@@ -1033,6 +1033,12 @@ it('contains revoked and throwing proxies assigned to languages without failing 
   await el.updateComplete;
   expect(el.languages).to.equal(undefined);
 
+  for (const languages of [5, null, [jsGrammar]]) {
+    foreign.languages = languages;
+    await el.updateComplete;
+    expect(el.languages).to.equal(undefined);
+  }
+
   foreign.languages = throwingKeys;
   await el.updateComplete;
   expect(el.languages).to.equal(undefined);

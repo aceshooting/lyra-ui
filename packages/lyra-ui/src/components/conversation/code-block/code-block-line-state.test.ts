@@ -77,3 +77,16 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
     expect(rows[3]!.querySelector('button')?.getAttribute('aria-label')).to.equal('Line 4');
   });
 }
+
+it('marks and unmarks more than 200 highlighted lines at once', async () => {
+  const el = await fixture<LyraCodeBlock>('<lr-code-block line-numbers></lr-code-block>');
+  el.code = Array.from({ length: 260 }, (_, index) => `line ${index + 1}`).join('\n');
+  await el.updateComplete;
+  const marked = () => el.shadowRoot!.querySelectorAll('.line[role="mark"]').length;
+  el.highlightLines = '1-250';
+  await el.updateComplete;
+  expect(marked()).to.equal(250);
+  el.highlightLines = '260';
+  await el.updateComplete;
+  expect(marked()).to.equal(1);
+});

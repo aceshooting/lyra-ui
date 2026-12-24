@@ -97,3 +97,17 @@ it('passes through an error object that only inherits from Error', async () => {
   const inherited = Object.assign(Object.create(Error.prototype) as Error, { message: 'lookup failed' });
   expect((await reportedFor(inherited)) === inherited).to.equal(true);
 });
+it('puts a bound control without a value back to its default after an edit the state did not accept', async () => {
+  customElements.define('widget-bound-probe', probeClass());
+  const registry = createWidgetTypeRegistry([['bound', {
+    tag: 'widget-bound-probe', interaction: 'control', props: { label: 'string' }, bindings: { label: { event: 'probe-change' } },
+  }]]);
+  const el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer .registry=${registry} .bindingState=${{}}
+    .document=${createWidgetDocument({ type: 'bound', id: 'b', props: { label: { $bind: '/name' } } })}></lr-widget-renderer>`);
+  const probe = el.shadowRoot!.querySelector<Probe>('widget-bound-probe')!;
+  expect(probe.label).to.equal('Default');
+  probe.label = 'Edited';
+  probe.dispatchEvent(new CustomEvent('probe-change'));
+  await Promise.resolve();
+  expect(probe.label).to.equal('Default');
+});

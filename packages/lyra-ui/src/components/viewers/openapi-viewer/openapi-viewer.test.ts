@@ -285,6 +285,11 @@ describe('OpenAPI request execution', () => {
     };
     const withoutNav = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${multiTagSpec}></lr-openapi-viewer>`);
     expect(withoutNav.shadowRoot!.querySelector('[part="navigation"]') === null).to.equal(true);
+    withoutNav.withNavigation = true;
+    withoutNav.strings = { otherCategory: 'Untagged' };
+    withoutNav.spec = { ...multiTagSpec, paths: { '/ping': { get: { summary: 'Ping' } } } };
+    await withoutNav.updateComplete;
+    expect(withoutNav.shadowRoot!.querySelector('[part="nav-item"]')?.textContent?.trim()).to.equal('Untagged');
 
     const withNav = await fixture<LyraOpenapiViewer>(html`
       <lr-openapi-viewer with-navigation style="inline-size:320px" .spec=${multiTagSpec}></lr-openapi-viewer>

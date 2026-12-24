@@ -103,3 +103,13 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     });
   }
 }
+
+it('highlights every code block that arrives with the last chunk of a stream', async () => {
+  const element = await mount('lr-markdown', '# Stable\n\nIntro.\n\n');
+  element.withoutSyntaxHighlighting = false;
+  await element.updateComplete;
+  element.content += '```json\n{"a": 1}\n```\n\nBetween.\n\n```json\n{"b": 2}\n```\n\nEnd.\n';
+  await complete(element);
+  await waitUntil(() => content(element).querySelectorAll('pre.shiki').length === 2, 'both blocks highlighted', { timeout: 10_000 });
+  expect([...content(element).querySelectorAll('pre')].map((block) => block.textContent!.trim())).to.deep.equal(['{"a": 1}', '{"b": 2}']);
+});

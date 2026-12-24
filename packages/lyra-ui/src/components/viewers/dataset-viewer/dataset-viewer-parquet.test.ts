@@ -1172,4 +1172,24 @@ describe('lr-dataset-viewer parquet integration', () => {
       window.fetch = original;
     }
   });
+
+  it('replays a search made while a Parquet file loads', async () => {
+    const value = plainByteArray(['Alpha', 'Beta']);
+    const bytes = buildParquet([schemaRoot(1), schemaLeaf({ name: 'label', type: 6, rep: 0, convertedType: 0 })], [{
+      numRows: 2, columns: [{ name: 'label', type: 6, codec: 0, pages: [makeDataPageV1(value, value, 2, 0)], numValues: 2 }],
+    }]);
+    const viewer = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer name="letters.parquet"></lr-dataset-viewer>`);
+    const counts: number[] = [];
+    viewer.addEventListener('lr-search-change', (event) => { counts.push(event.detail.matchCount); });
+    const original = window.fetch;
+    let respond!: (response: Response) => void;
+    window.fetch = () => new Promise((resolve) => { respond = resolve; });
+    try {
+      viewer.src = 'https://example.test/download?id=1';
+      await waitUntil(() => respond !== undefined, 'request');
+      expect(await viewer.search('alpha')).to.equal(0);
+      respond(new Response(bytes));
+      await waitUntil(() => counts.at(-1) === 1, 'replayed search');
+    } finally { window.fetch = original; }
+  });
 });

@@ -253,4 +253,18 @@ describe('lr-tab-group overflow controller edge cases', () => {
       iframe.remove();
     }
   });
+
+  it('closes the open overflow menu when the group stops folding tabs', async () => {
+    const el = await createGroup({ overflow: 'menu', width: '240px' });
+    const more = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]')!;
+    await waitUntil(() => !more().hidden, 'overflow trigger');
+    more().click();
+    await waitUntil(() => more().getAttribute('aria-expanded') === 'true', 'open menu');
+    el.overflow = 'scroll';
+    await el.updateComplete;
+    await twoFrames();
+    el.overflow = 'menu';
+    await waitUntil(() => more()?.hidden === false, 'overflow trigger again');
+    expect(more().getAttribute('aria-expanded')).to.equal('false');
+  });
 });

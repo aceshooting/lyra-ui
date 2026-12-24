@@ -65,4 +65,17 @@ describe('lr-span-waterfall virtual rows', () => {
       window.scrollTo({ top: before, behavior: 'instant' });
     }
   });
+
+  it('drops a scroll still waiting for its frame when removed, and follows its scroll box again afterwards', async () => {
+    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .maxNodes=${5_000}
+      style="display: block; block-size: 240px; overflow: auto" .spans=${spans(1_200)}></lr-span-waterfall>`);
+    const parent = el.parentElement!;
+    el.dispatchEvent(new Event('scroll'));
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    el.scrollTop = el.scrollHeight;
+    await waitUntil(() => bar(el, 's1199') !== null, 'scrolling after the move did not mount the last row');
+    expect(rows(el)).to.be.lessThan(100);
+  });
 });

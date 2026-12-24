@@ -113,3 +113,20 @@ it('clears pending action focus transfer when disconnected during an update', as
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('connect');
 });
+
+it('forwards only plain named audio constraints and drops a record it cannot list', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-realtime-session']>(html`<lr-realtime-session></lr-realtime-session>`);
+  const capture = el.shadowRoot!.querySelector('lr-push-to-talk')!;
+  let reads = 0;
+  const mixed = Object.defineProperties({ echoCancellation: true, deviceId: 'other', [Symbol('hidden')]: 1 }, {
+    noiseSuppression: { enumerable: true, get: () => { reads += 1; return true; } },
+    autoGainControl: { enumerable: false, value: true },
+  });
+  el.captureOptions = { audioConstraints: mixed as never };
+  await el.updateComplete;
+  expect(capture.audioConstraints).to.deep.equal({ echoCancellation: true });
+  expect(reads).to.equal(0);
+  el.captureOptions = { audioConstraints: new Proxy({}, { ownKeys() { throw new Error('denied'); } }) };
+  await el.updateComplete;
+  expect(capture.audioConstraints).to.equal(undefined);
+});

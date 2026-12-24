@@ -225,4 +225,17 @@ describe('DOCX resource guard', () => {
     expectInvalid('<a><b attr="x"<c/></a>');
     expectInvalid('<a><α:1><β/></α:1></a>', 2);
   });
+
+  it('reads names, quotes and text split over chunks, and reports invalid UTF-8 as invalid XML', () => {
+    const inspect = (...chunks: (string | Uint8Array)[]) => {
+      const inspector = createDocxXmlDepthInspector(4);
+      for (const chunk of chunks) inspector.write(typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk);
+      inspector.close();
+    };
+    inspect('<r\u00e9 a="x', 'y" \u00e9="1">text only', ' more', '</r\u00e9\u00a0>');
+    inspect('<r\u00a0\u00e9="1"/>');
+    for (const chunks of [['</\u00a0r>'], ['<r></r \u00e9>'], ['<r>'], ['<r'], [new Uint8Array([0x3c, 0xff])]]) {
+      expect(() => inspect(...chunks), String(chunks[0])).to.throw(LyraResourceLimitError, 'invalid XML');
+    }
+  });
 });

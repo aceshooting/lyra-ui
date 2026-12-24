@@ -225,4 +225,22 @@ describe('OpenAPI reference browsing', () => {
     expect(form.textContent).not.to.include('Internal transport detail');
     expect(form.querySelectorAll('lr-code-block-core').length).to.equal(0);
   });
+
+  it('merges keywords beside a reference, keeps plain lists and ignores inherited keys', () => {
+    const doc = { A: { type: 'string', title: 'A' } };
+    const inherited = (own: object): object => Object.assign(Object.create({ stray: { $ref: '#/A' } }) as object, own);
+    expect(resolveNestedSchema(doc, inherited({ $ref: '#/A', title: 'Local' }))).to.deep.equal({ type: 'string', title: 'Local' });
+    const plain = { allOf: [{ type: 'string' }], properties: inherited({ a: { type: 'number' } }) };
+    expect(resolveNestedSchema(doc, plain) === plain).to.equal(true);
+    const mixed = resolveNestedSchema(doc, inherited({ properties: inherited({ a: { $ref: '#/A' } }) }));
+    expect(mixed).to.deep.equal({ properties: { a: { type: 'string', title: 'A' } } });
+    expect(resolveReference(doc, { $ref: `#/${'x'.repeat(5_000)}` })).to.have.property('$ref');
+  });
+
+  it('leaves references past the node budget literal', () => {
+    const doc = { A: { type: 'string' } };
+    const many = resolveNestedSchema(doc, { allOf: Array.from({ length: 600 }, () => ({ $ref: '#/A' })) }) as { allOf: object[] };
+    expect(many.allOf[0]).to.deep.equal({ type: 'string' });
+    expect(many.allOf[599]).to.deep.equal({ $ref: '#/A' });
+  });
 });

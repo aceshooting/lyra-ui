@@ -17,6 +17,8 @@ describe('<lr-app-rail-item disabled> disclosure', () => {
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await item.updateComplete;
     expect(item.expanded).to.equal(false);
+    item.addEventListener('lr-activate', () => events.push('lr-activate'));
+    item.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     expect(events).to.deep.equal([]);
     item.disabled = false;
     await item.updateComplete;

@@ -1010,3 +1010,16 @@ it('shows an example without its tool trace when the trace cannot be measured', 
   expect(row.querySelector('[part="tool-trace-section"]') === null).to.equal(true);
   expect(row.querySelector('[part="input"]') !== null).to.equal(true);
 });
+
+it('reads a plain status name, custom status flags and non-text content', async () => {
+  const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${[
+    { id: 'plain', status: 'done', input: { text: 5 }, output: { text: 'x = 1', format: 'code', language: 'python' }, toolTrace: [] },
+    { id: 'custom', status: { kind: 'paused', label: 'On hold', variant: 'warning', terminal: false, active: false }, input: { text: 'a' }, output: { text: 'b' } },
+  ] as unknown as EvalExampleResult[]}></lr-eval-run>`);
+  const rows = [...el.shadowRoot!.querySelectorAll('[part="example"]')];
+  expect(rows.length).to.equal(2);
+  expect(rows[1]!.textContent).to.contain('On hold');
+  const row = await expandExample(el);
+  expect(row.querySelector('[part="output"]') !== null).to.equal(true);
+  expect(row.querySelector('[part="tool-trace"]') === null).to.equal(true);
+});

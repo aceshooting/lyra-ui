@@ -490,3 +490,12 @@ it('classifies the same frames for LF, CRLF and CR input', () => {
     ]);
   }
 });
+
+it('drops an empty Python group, rejects a frame without a file and bounds multi-byte input', () => {
+  const python = ['Traceback (most recent call last):', '  File "a.py", line 1, in f'];
+  expect(parseStackTrace([python[0], ...python].join('\n'), [])).to.have.length(1);
+  const [v8] = parseStackTrace('Error: x\n    at lost (:1:2)\n    at kept (/a.js:3:4)', []);
+  expect(v8!.frames.map((frame) => frame.file)).to.deep.equal([undefined, '/a.js']);
+  const accented = parseStackTraceResult(`Error: ${'\u00e9'.repeat(STACK_TRACE_LIMITS.bytes / 2)}\u4e2d`);
+  expect(accented.truncated).to.equal(true);
+});
