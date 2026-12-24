@@ -310,6 +310,15 @@ describe('bindAccessibleTextObserver computed-style work', () => {
 });
 
 describe('composedAccessibilityText / composedAccessibilityTextResult', () => {
+  it('joins text that a template split into sibling nodes, and still separates everything else', async () => {
+    const host = await fixture(html`<p>${1}. ${'Core'}<b>new</b>${'left'}<i></i>${'right'}</p>`);
+    const nodes = [...host.childNodes];
+    expect(composedAccessibilityText(nodes)).to.match(/^1\. Core\s+new\s+left\s+right$/);
+    // A left-out element between two texts still separates them.
+    const texts = nodes.filter((node) => node.nodeType !== Node.ELEMENT_NODE);
+    expect(composedAccessibilityText(texts)).to.match(/^1\. Core\s+left\s+right$/);
+  });
+
   it('extracts a plain text node', () => {
     const node = document.createTextNode('Hello world');
     expect(composedAccessibilityText(node)).to.equal('Hello world');

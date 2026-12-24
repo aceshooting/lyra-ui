@@ -1219,6 +1219,15 @@ function normalizedTextOptions(
 }
 
 /**
+ * Whether two consecutive roots are one run of text that the DOM merely splits: a template engine
+ * renders `${number}. ${title}` as sibling text nodes with comment markers between them, and a
+ * separator there would put a space into the name that the page does not show.
+ */
+function continuesTextRun(previous: Node, next: Node): boolean {
+  return previous.nextSibling === next && previous.nodeType !== 1 && next.nodeType !== 1;
+}
+
+/**
  * Iteratively extracts a bounded accessible name/text projection through slots and open shadow
  * roots. The result reports every ceiling it reached so authoritative-name, announcement and
  * typeahead consumers can degrade deliberately instead of treating a silent prefix as complete.
@@ -1273,14 +1282,14 @@ export function composedAccessibilityTextResult(
   }
 
   const roots: Iterable<Node> = isNodeValue(input) ? [input] : input;
-  let rootCount = 0;
+  let previousRoot: Node | undefined;
   for (const root of roots) {
     if (!isNodeValue(root)) continue;
     if (context.workUnits >= context.maxNodes) {
       context.reasons.add('nodes');
       break;
     }
-    if (rootCount > 0) appendBoundedText(context, ' ');
+    if (previousRoot && !continuesTextRun(previousRoot, root)) appendBoundedText(context, ' ');
     if (context.reasons.has('characters')) break;
     const validated = resolved.skipRootAncestorValidation
       ? { available: true, inheritedTextVisible: true }
@@ -1304,7 +1313,7 @@ export function composedAccessibilityTextResult(
       ancestorState.available,
     );
     processAccessibilityTextWork(context);
-    rootCount += 1;
+    previousRoot = root;
     if (context.reasons.has('characters')) break;
     if (context.reasons.has('nodes') && context.workUnits >= context.maxNodes) break;
   }

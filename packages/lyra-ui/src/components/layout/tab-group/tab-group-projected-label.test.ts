@@ -33,6 +33,15 @@ it('keeps authored panel names that collide with descriptor staging names reacha
   }
 });
 
+it('names a tab without spaces where a template only splits its text', async () => {
+  const group = await fixture<LyraTabGroup>(html`<lr-tab-group>
+    <lr-tab panel="core">${1}. ${'Core'}</lr-tab>
+    <lr-tab-panel name="core">Core body</lr-tab-panel>
+  </lr-tab-group>`);
+  await group.updateComplete;
+  expect(names(group)).to.deep.equal(['1. Core']);
+});
+
 for (const rich of [false, true]) {
   it(`makes ${rich ? 'rich' : 'plain'} first-mount tabs available to show() after one updateComplete`, async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
