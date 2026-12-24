@@ -13383,8 +13383,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
-              "test": "defers Escape to a newer dialog opened on top, instead of closing its own popover first",
+              "file": "src/components/retrieval/citation-badge/citation-badge-hardening.test.ts",
+              "test": "names an unknown status plainly and reports an empty source id once the attribute is removed",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -24557,7 +24557,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -35863,7 +35864,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -45857,7 +45859,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -47366,7 +47369,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -49103,8 +49107,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/path-strip/path-strip.test.ts",
-              "test": "has one roving tab stop across every element, moving forward with ArrowRight in LTR",
+              "file": "src/components/retrieval/path-strip/path-strip-hardening.test.ts",
+              "test": "moves focus once when arrow keys arrive faster than updates",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -56201,7 +56205,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -69890,7 +69895,8 @@
           "src/components/forms/input/time-input-segmented-field.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
-          "src/components/forms/input/time-input.test.ts"
+          "src/components/forms/input/time-input.test.ts",
+          "src/components/forms/input/time-picker-grid.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
