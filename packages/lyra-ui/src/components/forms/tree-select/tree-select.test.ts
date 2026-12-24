@@ -35,6 +35,20 @@ const SAMPLE_NODES: readonly LyraTreeSelectNode[] = [
 ];
 
 describe('<lr-tree-select>', () => {
+  it('leaves focus and lifecycle events alone when it first renders closed', async () => {
+    const host = await fixture<HTMLElement>(html`<div><input /></div>`);
+    const input = host.querySelector('input')!;
+    input.focus();
+    let hidden = 0;
+    host.addEventListener('lr-after-hide', () => (hidden += 1));
+    const el = document.createElement('lr-tree-select') as LyraTreeSelect;
+    host.append(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement?.localName).to.equal('input');
+    expect(hidden).to.equal(0);
+  });
+
   it('renders accessible closed and open states with ARIA combobox and tree semantics', async () => {
     const el = await fixture<LyraTreeSelect>(html`
       <lr-tree-select

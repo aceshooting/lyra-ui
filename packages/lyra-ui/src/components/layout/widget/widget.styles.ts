@@ -305,7 +305,7 @@ export const styles = css`
     min-block-size: 0;
     overflow: auto;
   }
-  :host([fill-body]) [part="body"] {
+  :host([fill-body]) [part="body"]:not([hidden]) {
     display: flex;
     flex-direction: column;
     min-block-size: 0;

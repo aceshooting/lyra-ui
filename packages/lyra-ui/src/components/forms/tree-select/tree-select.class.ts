@@ -747,7 +747,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         void this.popupController.settle('lr-after-show', {
           waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
         });
-      } else {
+      } else if (!this._isFirstUpdate) {
         const shouldRestore = this.restoreFocusOnClose;
         this.restoreFocusOnClose = true;
         this.teardownPopup(shouldRestore);

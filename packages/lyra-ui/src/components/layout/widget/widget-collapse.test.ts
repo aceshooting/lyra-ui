@@ -384,3 +384,12 @@ it("mirrors the collapsed collapse-button chevron under RTL", async () => {
   ) as HTMLElement;
   expect(getComputedStyle(button).transform).to.contain("matrix(-1");
 });
+
+it('hides a collapsed body that fills its widget', async () => {
+  const el = await fixture<LyraWidget>(html`<lr-widget label="x" collapsible collapsed fill-body>content</lr-widget>`);
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(getComputedStyle(body).display).to.equal('none');
+  el.collapsed = false;
+  await el.updateComplete;
+  expect(getComputedStyle(body).display).to.equal('flex');
+});

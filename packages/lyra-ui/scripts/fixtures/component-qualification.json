@@ -49486,6 +49486,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-interaction-edges.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-link-inputs.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-page-jump.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-page-layout.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",

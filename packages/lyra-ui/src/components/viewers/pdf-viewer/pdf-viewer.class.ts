@@ -457,6 +457,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   readonly #pageViewerState = new PageViewerSnapshotController();
   @state() private scrollDrivenPage = false;
   #firstVisiblePage = 1;
+  /** The last `page` this viewer took in, from an update or from scrolling. Any other value is a jump. */
+  #knownPage = 1;
+  /** Set from a jump until the first range change that the list no longer holds the jump against. */
+  #jumpHeld = false;
   #viewportWasHidden = false;
   #pendingRevealPage: number | null = null;
   #revealGeneration = 0;
@@ -613,7 +617,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     super.willUpdate(changed);
     this.#focusedToolbarPart = captureFocusedButtonPart(this);
     if (changed.has('page')) this.page = this.#clampPage(this.page);
-    if (changed.has('page') && !changed.has('scrollDrivenPage')) this.scrollDrivenPage = false;
+    if (this.page !== this.#knownPage) this.scrollDrivenPage = false;
+    this.#knownPage = this.page;
+    if (!this.scrollDrivenPage && (changed.has('page') || changed.has('scrollDrivenPage'))) this.#jumpHeld = true;
     if (changed.has('zoom')) {
       this.zoom = finiteRange(this.zoom, 1, MIN_ZOOM, MAX_ZOOM);
       if (changed.get('zoom') !== undefined && this.zoom !== this.renderer.fittedZoom && !changed.has('fit')) {
@@ -1162,6 +1168,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return list;
   }
 
+  readonly #holdShownPage = (list?: Element): void => {
+    if (list) (list as LyraVirtualList).holdActiveItem = true;
+  };
+
   #scrollContainer(): HTMLElement | null {
     if (this.#scrollContainerCache?.isConnected) return this.#scrollContainerCache;
     const scroller = virtualListScrollContainer(this);
@@ -1323,11 +1333,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.#lastObservedVisibleStart = next;
       return;
     }
-    if (next === this.#firstVisiblePage) return;
+    // Neither the scroll that serves a jump nor pages that change height around it are the reader's.
+    if (this.page !== this.#knownPage || (event.currentTarget as LyraVirtualList).holdsActiveItem) {
+      this.#firstVisiblePage = next;
+      this.#jumpHeld = true;
+      return;
+    }
+    const released = this.#jumpHeld;
+    this.#jumpHeld = false;
+    if (!released && next === this.#firstVisiblePage) return;
     this.#firstVisiblePage = next;
-    if (next === this.page) return;
+    // A jump may stop with its page below the first visible one; it stays current while shown.
+    if (next === this.page || (released && this.page >= next && this.page <= end)) return;
     this.scrollDrivenPage = true;
-    this.page = next;
+    this.page = this.#knownPage = next;
   };
 
   #stopInternalEvent = (event: Event): void => {
@@ -1349,7 +1368,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           onNext: () => this.nextPage(),
           onZoomOut: () => this.zoomOut(),
           onZoomIn: () => this.zoomIn(),
-        })}${this.annotationsController.renderAnnotationToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active, annotation-layer:annotation-layer, annotation-highlight:annotation-highlight, annotation-ink:annotation-ink, annotation-rect:annotation-rect, annotation-note:annotation-note, annotation-signature:annotation-signature, annotation-active:annotation-active, annotation-targets:annotation-targets, annotation:annotation, annotation-surface:annotation-surface, annotation-draft:annotation-draft, annotation-marker:annotation-marker, form-layer:form-layer, form-field:form-field, form-field-text:form-field-text, form-field-checkbox:form-field-checkbox, form-field-radio:form-field-radio, form-field-choice:form-field-choice, form-field-signature:form-field-signature, form-limit:form-limit, link-layer:link-layer, pdf-link:pdf-link" .source=${this.#indexedPages(this.loadState.pageCount)} .renderItem=${this.#renderPageItem} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.#onVisibleRangeChanged} @lr-virtual-scroll=${this.#stopInternalEvent}></lr-virtual-list>`;
+        })}${this.annotationsController.renderAnnotationToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active, annotation-layer:annotation-layer, annotation-highlight:annotation-highlight, annotation-ink:annotation-ink, annotation-rect:annotation-rect, annotation-note:annotation-note, annotation-signature:annotation-signature, annotation-active:annotation-active, annotation-targets:annotation-targets, annotation:annotation, annotation-surface:annotation-surface, annotation-draft:annotation-draft, annotation-marker:annotation-marker, form-layer:form-layer, form-field:form-field, form-field-text:form-field-text, form-field-checkbox:form-field-checkbox, form-field-radio:form-field-radio, form-field-choice:form-field-choice, form-field-signature:form-field-signature, form-limit:form-limit, link-layer:link-layer, pdf-link:pdf-link" .source=${this.#indexedPages(this.loadState.pageCount)} .renderItem=${this.#renderPageItem} ${ref(this.#holdShownPage)} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.#onVisibleRangeChanged} @lr-virtual-scroll=${this.#stopInternalEvent}></lr-virtual-list>`;
       }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.loadState.message()}</div>`;

@@ -514,7 +514,17 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     keyFunction?: (item: T, index: number) => string | number;
     activeItemId?: VirtualListKey;
     lastMeasurementGeneration: number;
+    /** Where an unfinished smooth scroll is heading; undefined once the list stands at its row. */
+    destination?: number | undefined;
   };
+  /** @internal Keeps the active row in view through every later measurement, aligned to its start
+   *  when it does not fit, until the reader scrolls. Set by a composing viewer whose rows change
+   *  height long after they mount. */
+  holdActiveItem = false;
+  /** @internal Whether the active row is still held, so a range change is not the reader's. */
+  get holdsActiveItem(): boolean {
+    return this.holdActiveItem && this.pendingScrollCorrection?.activeItemId !== undefined;
+  }
   protected measurementGeneration = 0;
   readonly #smoothScrollWait = new OwnedTimeout(this);
   #isFirstUpdate = true;
@@ -1267,10 +1277,39 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #onUserScrollIntent = (event: Event): void => {
     if (event.type === 'keydown' && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
     this.#waitForSmoothScroll();
+    const held = this.holdsActiveItem;
     this.pendingScrollCorrection = undefined;
     this.compositionScrollTarget = undefined;
     this.scrollGeometry.clearRounding();
+    if (held) this.#reportRangeAfterHold();
   };
+
+  /** The holder ignored the ranges reported during the hold, so the current one is repeated. */
+  #reportRangeAfterHold(): void {
+    this.#lastEmittedStart = -1;
+    this.#lastEmittedEnd = -1;
+    this.#emitRangeChangeIfNeeded();
+  }
+
+  /** Ends the hold for a move this list did not start and no input event announced, such as a
+   *  scrollbar drag or a caller's own `scrollTop`. The list's own instant scrolls are already
+   *  recorded when their event arrives, and its smooth scroll only ever approaches its target. */
+  #releaseHoldAfterForeignMove(previous: number, current: number): void {
+    const pending = this.pendingScrollCorrection;
+    if (!pending || !this.holdsActiveItem) return;
+    if (pending.destination !== undefined) {
+      const extent = this.#measurements.offsetAt(this.#itemCount);
+      const goal = Math.min(pending.destination, Math.max(0, extent - this.viewportHeight));
+      const distance = Math.abs(current - goal);
+      if (distance <= Math.abs(previous - goal) + 1) {
+        if (distance <= 1) pending.destination = undefined;
+        return;
+      }
+      this.#smoothScrollWait.cancel();
+    }
+    this.pendingScrollCorrection = undefined;
+    this.#reportRangeAfterHold();
+  }
 
   #onScroll = (_e: Event): void => {
     if (this.#smoothScrollWait.pending) this.#waitForSmoothScroll();
@@ -1309,6 +1348,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       }
       this.#containerScrollTop = scrollTop;
       const moved = previousScrollTop !== scrollTop;
+      if (moved) this.#releaseHoldAfterForeignMove(previousScrollTop, scrollTop);
       if (moved || previousStickyLine !== this.#stickyLine) {
         this.#handleScrollPositionChange(moved);
       }
@@ -1332,8 +1372,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const index = this.#activeIndex;
     if (index < 0) return;
     const behavior = motionScrollBehavior(this);
-    if (!this.#performScrollTo(index, 'auto', behavior)) return;
+    const target = this.#performScrollTo(index, 'auto', behavior);
+    if (target === null && !this.holdActiveItem) return;
     this.beginPendingScrollCorrection(index, 'auto', this.activeItemId);
+    if (target !== null && behavior === 'smooth' && this.pendingScrollCorrection) {
+      this.pendingScrollCorrection.destination = target;
+    }
   }
 
   /** Scrolls row `index` into view with optional `align` (`'start' | 'end' | 'auto'`) and `behavior`. */
@@ -1350,7 +1394,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#setCompositionScrollTarget(clamped);
     const align = options?.align ?? 'auto';
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
-    if (this.#performScrollTo(clamped, align, behavior)) {
+    if (this.#performScrollTo(clamped, align, behavior) !== null) {
       this.beginPendingScrollCorrection(clamped, align);
     } else {
       this.pendingScrollCorrection = undefined;
@@ -1381,13 +1425,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     };
   }
 
+  /** Returns the offset it scrolled to, or `null` when the row needs no scroll. */
   #performScrollTo(
     index: number,
     align: 'start' | 'end' | 'auto',
     behavior: ScrollBehavior,
-  ): boolean {
+  ): number | null {
     const metrics = this.scrollGeometry.readScrollMetrics();
-    if (!metrics) return false;
+    if (!metrics) return null;
     const inset = this.#groups.hasStickyLayer
       ? this.stickyHeight + this.#groups.readStickyOffset()
       : 0;
@@ -1399,12 +1444,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (align === 'start') target = top - inset;
     else if (align === 'end') target = bottom - metrics.viewportHeight;
     else if (top - inset < viewTop) target = top - inset;
-    else if (bottom > viewBottom) target = bottom - metrics.viewportHeight;
-    if (target === null) return false;
+    else if (bottom > viewBottom) {
+      target = this.holdActiveItem ? top - inset : bottom - metrics.viewportHeight;
+    }
+    if (target === null) return null;
     if (behavior === 'smooth') this.#waitForSmoothScroll();
     else this.#smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);
-    return true;
+    return target;
   }
 
   #waitForSmoothScroll(): void {
@@ -1442,7 +1489,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#performScrollTo(index, pending.align, 'instant');
     pending.index = index;
     pending.lastMeasurementGeneration = this.measurementGeneration;
+    pending.destination = undefined;
     if (
+      !this.holdsActiveItem &&
       (this.#measurements.fixedRowHeight != null ||
         this.#measurements.measuredHeights.has(pending.identity)) &&
       !this.#groups.hasUnmeasuredGroupThrough(index)

@@ -653,7 +653,7 @@ describe("lr-pdf-viewer", () => {
     try {
       el.src = 'https://example.test/report.pdf';
       await waitFor(el, 'lr-virtual-list');
-      const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+      const list = el.shadowRoot!.querySelector('lr-virtual-list') as LyraVirtualList;
       const range = (start: number, end: number): void => {
         list.dispatchEvent(new CustomEvent('lr-visible-range-change', {
           detail: { start, end }, bubbles: true, composed: true,
@@ -666,6 +666,7 @@ describe("lr-pdf-viewer", () => {
       range(0, 2);
       await el.updateComplete;
       expect(el.page, 'an end-only measurement change must not undo navigation').to.equal(2);
+      list.scrollContainer!.dispatchEvent(new WheelEvent('wheel'));
       range(2, 3);
       await el.updateComplete;
       expect(el.page, 'crossing a page boundary still follows the scroll position').to.equal(3);

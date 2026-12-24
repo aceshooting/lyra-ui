@@ -227,17 +227,16 @@ describe('lr-pdf-viewer page layout across page refreshes', () => {
     await waitUntil(() => canvases().length > MAX_RENDERED_PDF_CANVASES && nonZeroCanvases().length > 0, 'more canvases mounted than pool limit');
     expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
 
-    // Move focus far down the deck: distant early pages evict to 0x0 while the shown page renders.
+    // Move focus far down the deck: distant early pages evict to 0x0 while pages near page 25 render.
     expect(await el.goToPage(25)).to.equal(true);
     await rendered(el);
     await twoFrames();
     const pageCanvases = (el as unknown as { pageCanvases: Map<number, HTMLCanvasElement> }).pageCanvases;
-    // A jump during the first height measurements may settle on a page before 25; the pool follows it.
-    const shownPageRendered = (): boolean => {
-      const shown = pageCanvases.get(el.page);
-      return el.page > MAX_RENDERED_PDF_CANVASES && Boolean(shown && shown.width > 0 && shown.height > 0);
-    };
-    await waitUntil(shownPageRendered, 'the shown page rendered', { timeout: 3000 });
+    await waitUntil(() => {
+      const target = pageCanvases.get(25);
+      return Boolean(target && target.width > 0 && target.height > 0);
+    }, 'target page 25 rendered');
+    expect(el.page).to.equal(25);
     expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
     const page1Canvas = pageCanvases.get(1);
     if (page1Canvas) {
@@ -250,7 +249,8 @@ describe('lr-pdf-viewer page layout across page refreshes', () => {
     await rendered(el);
     await twoFrames();
     expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
-    await waitUntil(() => (pageCanvases.get(el.page)?.width ?? 0) > 0, 'the shown page rendered after zooming', { timeout: 3000 });
+    await waitUntil(() => pageCanvases.get(25)!.width > 0, 'page 25 rendered after zooming');
+    expect(el.page).to.equal(25);
     expect(nonZeroCanvases().length).to.be.at.most(MAX_RENDERED_PDF_CANVASES);
 
     // Highlights clear fast-path and per-page annotation grouping stay consistent.
