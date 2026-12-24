@@ -155,7 +155,7 @@ const strings: LyraLocaleStrings = {
   edit: 'Editar',
   invalidJson: 'JSON no válido.',
   fieldRequired: 'Este campo es obligatorio.',
-  unsupportedFieldType: 'Tipo de campo no admitido: "{type}".',
+  unsupportedFieldType: 'Tipo de campo no admitido: “{type}”.',
   valueInvalid: 'El valor no es válido.',
   textareaCharacterCount: {
     one: '{count} carácter',
@@ -203,7 +203,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Entrante',
   neighborDirectionOut: 'Saliente',
   neighborDirectionBoth: 'Bidireccional',
-  ragEvalDashboardRunsLimit: 'Solo se muestran las primeras {count} ejecuciones de evaluación.',
+  ragEvalDashboardRunsLimit: 'Solo se muestran las {count} ejecuciones de evaluación más recientes.',
   promptStudioRoleSystem: 'Sistema',
   promptStudioRoleUser: 'Usuario',
   promptStudioRoleAssistant: 'Asistente',

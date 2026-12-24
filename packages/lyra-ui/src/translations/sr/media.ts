@@ -156,7 +156,7 @@ const strings: LyraLocaleStrings = {
   imageEditorToolRectDescription: 'Нацртајте обруб правоугаоника на слици.',
   imageEditorToolArrowDescription: 'Нацртајте стрелицу која показује где потез завршава.',
   imageEditorToolRedactDescription: 'Прекријте област непрозирним оквиром који се уграђује у извезену слику.',
-  imageEditorUndo: 'Поништи',
+  imageEditorUndo: 'Опозови',
   imageEditorRedo: 'Понови',
   imageEditorMarkupKeyboard: 'Притисните Enter да започнете облик на ознаци, тастере са стрелицама да померате ознаку, Shift и тастере са стрелицама да је померите даље, Enter да завршите или Escape да откажете.',
   imageEditorAnnotationCount: {

@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewGo: 'Go di review item',
   docxEditorReviewAccept: 'Accept am',
   docxEditorReviewReject: 'Reject am',
-  docxEditorReviewResolve: 'Resolve am',
+  docxEditorReviewResolve: 'Mark am as resolved',
   docxEditorReviewReopen: 'Open am again',
   docxEditorReviewRemove: 'Delete comment',
   docxEditorReviewTrackOn: 'Start to track changes',

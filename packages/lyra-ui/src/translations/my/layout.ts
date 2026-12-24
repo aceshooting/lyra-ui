@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'အစီအစဉ်ပြောင်းခြင်း ပယ်ဖျက်လိုက်သည်။',
   reorderItemMovedPosition: '{index} နေရာသို့ ရွှေ့လိုက်သည်',
   commandPaletteResultCount: {
-    other: '{count} အမိန့်များ',
+    other: 'အမိန့် {count} ခု',
   },
   tabCloseAction: '{label} ကို ပိတ်ရန်',
   tabGroupMore: 'နောက်ထပ်',

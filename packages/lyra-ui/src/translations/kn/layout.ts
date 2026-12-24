@@ -11,7 +11,7 @@ const strings: LyraLocaleStrings = {
   carouselSlide: 'ಸ್ಲೈಡ್',
   carouselSlidePosition: 'ಒಟ್ಟು {total}ರಲ್ಲಿ {index}ನೇ ಸ್ಲೈಡ್',
   carouselSlideAnnouncement: '{position}: {content}',
-  carouselSlideAnnouncementSeparator: '। ',
+  carouselSlideAnnouncementSeparator: '. ',
   carouselIndicators: 'ಕ್ಯಾರೌಸೆಲ್ ಸ್ಲೈಡ್‌ಗಳು',
   carouselGoTo: '{index}ನೇ ಸ್ಲೈಡ್‌ಗೆ ಹೋಗಿ',
   carouselPauseRotation: 'ತಿರುಗುವಿಕೆಯನ್ನು ವಿರಾಮಗೊಳಿಸಿ',
@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'ಸ್ಲೈಡ್‌ಗಳು',
   scrollPrevious: 'ಹಿಂದಕ್ಕೆ ಸ್ಕ್ರೋಲ್ ಮಾಡಿ',
   scrollNext: 'ಮುಂದಕ್ಕೆ ಸ್ಕ್ರೋಲ್ ಮಾಡಿ',
-  toggleNavigation: 'ನ್ಯಾವಿಗೇಶನ್ ಟಾಗಲ್ ಮಾಡಿ',
+  toggleNavigation: 'ನ್ಯಾವಿಗೇಶನ್ ತೋರಿಸಿ ಅಥವಾ ಮರೆಮಾಡಿ',
   resizeNavigation: 'ನ್ಯಾವಿಗೇಶನ್ ಗಾತ್ರ ಬದಲಿಸಿ',
   appRailPin: 'ನ್ಯಾವಿಗೇಶನ್ ಪಿನ್ ಮಾಡಿ',
   appRailItemToggle: '{label} ತೋರಿಸಿ ಅಥವಾ ಮರೆಮಾಡಿ',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'ಕಮಾಂಡ್‌ಗಳನ್ನು ಹುಡುಕಿ…',
   commandPaletteEmpty: 'ಹೊಂದಾಣಿಕೆಯ ಕಮಾಂಡ್‌ಗಳಿಲ್ಲ.',
   commandPaletteResults: 'ಕಮಾಂಡ್‌ಗಳು',
-  panelToggle: 'ಪ್ಯಾನೆಲ್ ಟಾಗಲ್ ಮಾಡಿ',
+  panelToggle: 'ಪ್ಯಾನೆಲ್ ತೋರಿಸಿ ಅಥವಾ ಮರೆಮಾಡಿ',
   dockPanelResize: 'ಪ್ಯಾನೆಲ್ ಗಾತ್ರ ಬದಲಿಸಿ',
   responsivePanel: 'ಪ್ಯಾನೆಲ್',
   breadcrumb: 'ಬ್ರೆಡ್‌ಕ್ರಂಬ್',
@@ -55,8 +55,8 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'ಮರುಕ್ರಮಗೊಳಿಸುವಿಕೆ ರದ್ದುಮಾಡಲಾಗಿದೆ.',
   reorderItemMovedPosition: '{index}ನೇ ಸ್ಥಾನಕ್ಕೆ ಸರಿಸಲಾಗಿದೆ',
   commandPaletteResultCount: {
-    one: '{count} ಆಜ್ಞೆ',
-    other: '{count} ಆಜ್ಞೆಗಳು',
+    one: '{count} ಕಮಾಂಡ್',
+    other: '{count} ಕಮಾಂಡ್‌ಗಳು',
   },
   tabCloseAction: '{label} ಮುಚ್ಚಿ',
   tabGroupMore: 'ಇನ್ನಷ್ಟು',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'ಲಭ್ಯವಿಲ್ಲ',
   stepperSteps: 'ಹಂತಗಳು',
   stepperStepPosition: 'ಹಂತ {current} / {total}',
-  commandPaletteInputLimit: 'ಇನ್‌ಪುಟ್ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಕೆಲವು ಅಂಶಗಳನ್ನು ಬಿಡಲಾಗಿದೆ: ಆಜ್ಞೆಗಳು.',
+  commandPaletteInputLimit: 'ಇನ್‌ಪುಟ್ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಕೆಲವು ಕಮಾಂಡ್‌ಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
 };
 
 registerLyraLocale('kn', strings);

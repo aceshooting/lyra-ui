@@ -6,7 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  viewerHighlightLabel: 'Подсветка',
+  viewerHighlightLabel: 'Выделение',
   imageComparerLabel: 'Сравнение изображений',
   zoomableFrameLabel: 'Масштабируемое содержимое',
   lightboxLabel: 'Просмотр изображений',

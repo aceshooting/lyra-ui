@@ -413,7 +413,7 @@ it('registers the complete Romanian catalog as a discoverable locale', () => {
 
 it('resolves Romanian messages and selects one/few/other catalog forms', async () => {
   const romanian = await localeHost('ro');
-  expect(resolveLyraString(romanian, 'close')).to.equal('Închide');
+  expect(resolveLyraString(romanian, 'close')).to.equal('Închideți');
   const matches = (count: number) =>
     resolveLyraString(romanian, 'viewerSearchMatchCount', undefined, undefined, { count });
 
@@ -479,7 +479,7 @@ it('routes every Traditional-script Chinese tag to zh-TW and every Simplified on
 it('selects a pluralized message from the script-matched Chinese catalog', async () => {
   const host = await localeHost('zh-HK');
   expect(resolveLyraString(host, 'viewerSearchMatchCount', undefined, undefined, { count: 2 })).to.equal(
-    '2個匹配項',
+    '2個相符項目',
   );
 });
 

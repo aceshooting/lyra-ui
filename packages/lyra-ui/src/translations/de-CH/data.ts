@@ -8,6 +8,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   timeStripSummary: 'Abschnitte: {count}. Achse: {min}–{max}.',
+  ganttZoomIn: 'Vergrössern',
+  ganttResizeTable: 'Grösse der Aufgabentabelle ändern',
   queryBuilderOperatorGreaterThan: 'Grösser als',
   queryBuilderOperatorGreaterThanOrEqual: 'Grösser oder gleich',
   flameGraphKeyboardHelp: 'Verwenden Sie die Pfeiltasten zum Navigieren zwischen Frames, die Eingabetaste zum Vergrössern und Escape zum Zurücksetzen des Zooms.',

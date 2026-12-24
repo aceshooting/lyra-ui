@@ -66,7 +66,7 @@ const strings: LyraLocaleStrings = {
   graphSourceIncidentEdges: 'Hrany incidentné s uzlom {label}',
   graphSourceDirection: 'Smer',
   graphSourceBothDirections: 'Oba smery',
-  graphSourceTotals: 'Graf obsahuje {nodes} a {edges}.',
+  graphSourceTotals: 'Obsah grafu: {nodes} a {edges}.',
   graphSourceCoverageComplete: 'Úplný graf: {nodes} a {edges}.',
   graphSourceCoverageNeighborhood: 'Okolie: zobrazené {nodes} a {edges}.',
   graphSourceCoverageAggregate: 'Súhrn: zobrazené {nodes} a {edges}.',
@@ -77,7 +77,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} uzlov',
   },
   graphSourceEdgeCount: {
-    one: '{count} hranu',
+    one: '{count} hrana',
     few: '{count} hrany',
     many: '{count} hrany',
     other: '{count} hrán',

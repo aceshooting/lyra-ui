@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Saapuvat',
   neighborDirectionOut: 'Lähtevät',
   neighborDirectionBoth: 'Kaksisuuntaiset',
-  ragEvalDashboardRunsLimit: 'Vain ensimmäiset {count} arviointiajoa näytetään.',
+  ragEvalDashboardRunsLimit: 'Vain viimeisimmät {count} arviointiajoa näytetään.',
   promptStudioRoleSystem: 'Järjestelmä',
   promptStudioRoleUser: 'Käyttäjä',
   promptStudioRoleAssistant: 'Avustaja',

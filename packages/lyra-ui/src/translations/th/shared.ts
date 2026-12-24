@@ -187,7 +187,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'ขาเข้า',
   neighborDirectionOut: 'ขาออก',
   neighborDirectionBoth: 'สองทิศทาง',
-  ragEvalDashboardRunsLimit: 'แสดงเฉพาะรอบการประเมิน {count} รอบแรก',
+  ragEvalDashboardRunsLimit: 'แสดงเฉพาะรอบการประเมินล่าสุด {count} รอบ',
   promptStudioRoleSystem: 'ระบบ',
   promptStudioRoleUser: 'ผู้ใช้',
   promptStudioRoleAssistant: 'ผู้ช่วย',
@@ -198,7 +198,7 @@ const strings: LyraLocaleStrings = {
   moveDown: 'ย้ายลง',
   reorderItemMoved: 'ย้ายไปยังตำแหน่ง {index} จาก {total} แล้ว',
   treeLimit: 'แสดงเฉพาะ {count} รายการแรกเท่านั้น',
-  treeSourceError: 'ไม่สามารถโหลดข้อมูลต้นไม้ได้',
+  treeSourceError: 'ไม่สามารถโหลดข้อมูลแผนผังต้นไม้ได้',
   treeSourceSummary: {
     other: 'แสดง {visible} จาก {total} โหนด',
   },

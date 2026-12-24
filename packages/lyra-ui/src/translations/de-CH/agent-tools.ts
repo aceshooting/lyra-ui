@@ -7,8 +7,11 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  terminalOutputTruncated: 'Ein Teil der Ausgabe wurde ausgelassen, weil er das Grössenlimit überschritten hat.',
+  schemaViewerIncomplete: 'Einige Teile dieses Schemas waren zu gross oder nicht lesbar und werden nicht angezeigt.',
   toolParamMissingProperty: 'Für den erforderlichen Schlüssel «{key}» gibt es keine passende Schema-Eigenschaft.',
   noMatchesQuery: 'Keine Tools passen zu «{query}».',
+  promptStudioLargeWorkspace: 'Dieser Arbeitsbereich enthält {count} Zeilen. Grosse Arbeitsbereiche können langsam reagieren.',
   toolTimelineInputLimit: 'Nur die neusten {count} von {total} Tool-Aufrufen werden beibehalten.',
 };
 

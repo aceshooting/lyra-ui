@@ -203,7 +203,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Entrada',
   neighborDirectionOut: 'Saída',
   neighborDirectionBoth: 'Bidirecional',
-  ragEvalDashboardRunsLimit: 'Somente as primeiras {count} execuções de avaliação são exibidas.',
+  ragEvalDashboardRunsLimit: 'Somente as {count} execuções de avaliação mais recentes são exibidas.',
   promptStudioRoleSystem: 'Sistema',
   promptStudioRoleUser: 'Usuário',
   promptStudioRoleAssistant: 'Assistente',
@@ -227,7 +227,7 @@ const strings: LyraLocaleStrings = {
   chartInputLimit: 'Alguns dados do gráfico foram omitidos porque um limite de entrada foi atingido. Forneça um conjunto de dados menor ou previamente agregado para representar os valores omitidos.',
   catalogPickerInputLimit: 'Algumas entradas do catálogo foram omitidas porque um limite de entrada foi atingido.',
   tagFacetLimit: {
-    one: '+{count} tags',
+    one: '+{count} tag',
     many: '+{count} tags',
     other: '+{count} tags',
   },

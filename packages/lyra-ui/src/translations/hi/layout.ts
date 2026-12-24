@@ -19,17 +19,17 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'स्लाइडें',
   scrollPrevious: 'पीछे स्क्रॉल करें',
   scrollNext: 'आगे स्क्रॉल करें',
-  toggleNavigation: 'नेविगेशन टॉगल करें',
+  toggleNavigation: 'नेविगेशन दिखाएँ या छिपाएँ',
   resizeNavigation: 'नेविगेशन का आकार बदलें',
   appRailPin: 'नेविगेशन पिन करें',
-  appRailItemToggle: '{label} दिखाएँ या छिपाएँ',
+  appRailItemToggle: '{label} को फैलाएँ या समेटें',
   appRailGroupToggle: 'नेविगेशन समूह',
   resizeValuePercent: '{value} प्रतिशत',
   commandPaletteLabel: 'कमांड पैलेट',
   commandPalettePlaceholder: 'कमांड खोजें…',
   commandPaletteEmpty: 'कोई मेल खाती कमांड नहीं।',
   commandPaletteResults: 'कमांड',
-  panelToggle: 'पैनल टॉगल करें',
+  panelToggle: 'पैनल फैलाएँ या समेटें',
   dockPanelResize: 'पैनल का आकार बदलें',
   responsivePanel: 'पैनल',
   breadcrumb: 'ब्रेडक्रंब',
@@ -56,7 +56,7 @@ const strings: LyraLocaleStrings = {
   reorderItemMovedPosition: 'स्थान {index} पर ले जाया गया',
   commandPaletteResultCount: {
     one: '{count} कमांड',
-    other: '{count} आदेश',
+    other: '{count} कमांड',
   },
   tabCloseAction: '{label} बंद करें',
   tabGroupMore: 'और',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'उपलब्ध नहीं',
   stepperSteps: 'चरण',
   stepperStepPosition: 'चरण {current} / {total}',
-  commandPaletteInputLimit: 'इनपुट सीमा पूरी होने के कारण कुछ सामग्री छोड़ दी गई है: कमांड।',
+  commandPaletteInputLimit: 'इनपुट सीमा पूरी होने के कारण कुछ कमांड छोड़ दी गई हैं।',
 };
 
 registerLyraLocale('hi', strings);

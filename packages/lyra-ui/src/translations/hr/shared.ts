@@ -203,7 +203,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Dolazno',
   neighborDirectionOut: 'Odlazno',
   neighborDirectionBoth: 'Dvosmjerno',
-  ragEvalDashboardRunsLimit: 'Prikazuje se samo prvih {count} evaluacijskih izvođenja.',
+  ragEvalDashboardRunsLimit: 'Prikazuje se samo najnovijih {count} evaluacijskih izvođenja.',
   promptStudioRoleSystem: 'Sustav',
   promptStudioRoleUser: 'Korisnik',
   promptStudioRoleAssistant: 'Asistent',

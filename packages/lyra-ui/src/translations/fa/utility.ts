@@ -60,7 +60,7 @@ const strings: LyraLocaleStrings = {
   iconSanitizerMissing: 'برای نمایش ایمن این نماد، باید بستهٔ اختیاری «dompurify» نصب باشد.',
   tourSkip: 'رد کردن',
   tourDone: 'انجام شد',
-  tourStepOf: 'مرحله {current} از {total}',
+  tourStepOf: 'مرحلهٔ {current} از {total}',
   mentionMoreResults: {
     one: '{count} پیشنهاد بیشتر',
     other: '{count} پیشنهاد بیشتر',
@@ -92,7 +92,7 @@ const strings: LyraLocaleStrings = {
   stylePanelModeSystem: 'سیستم',
   stylePanelLook: 'سبک',
   stylePanelSurface: 'سطح',
-  stylePanelSurfaceSolid: 'مات',
+  stylePanelSurfaceSolid: 'یکدست',
   stylePanelSurfaceGlass: 'شیشه‌ای',
   stylePanelSurfaceOpacity: 'کدورت شیشه',
   stylePanelDensity: 'تراکم',

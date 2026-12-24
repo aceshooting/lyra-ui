@@ -7,7 +7,10 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   wordCloudLegend: 'Word cloud colour key',
+  pivotTableEmpty: 'No data to summarise.',
+  pivotTableRecordLimit: 'Only the first {count} records are summarised.',
   heatmapDecorationLimit: 'Only the first {count} heatmap colours, legend stops, and annotations are shown.',
+  documentLibraryFreshnessAging: 'Ageing',
 };
 
 registerLyraLocaleDelta('en-GB', 'en', strings, { dir: 'ltr' });

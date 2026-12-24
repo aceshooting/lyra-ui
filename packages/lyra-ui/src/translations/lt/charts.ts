@@ -6,8 +6,8 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  histogramDistributionSummary: 'Galiojančių imčių visame skirstinyje: {validCount}; žemiau rodomų intervalų: {belowCount}, aukščiau: {aboveCount}; negaliojančių imčių: {invalidCount}.',
-  histogramDistributionRange: 'Stebėtas imčių intervalas: nuo {min} iki {max}.',
+  histogramDistributionSummary: 'Tinkamų reikšmių visame skirstinyje: {validCount}; žemiau rodomų intervalų: {belowCount}, aukščiau: {aboveCount}; netinkamų reikšmių: {invalidCount}.',
+  histogramDistributionRange: 'Stebėtų reikšmių intervalas: nuo {min} iki {max}.',
   chartAxisTotal: 'Iš viso: {axis}',
   chartPrimaryAxis: 'Pagrindinė ašis',
   chartSecondaryAxis: 'Antrinė ašis',
@@ -72,7 +72,7 @@ const strings: LyraLocaleStrings = {
   liteChartInputLimitLast: 'Dalis diagramos duomenų praleista, nes pasiekta įvesties riba. Praleisti ankstyviausi įrašai. Pateikite mažesnį arba iš anksto agreguotą duomenų rinkinį, kad būtų atvaizduotos praleistos reikšmės.',
   chartMissingLibrary: 'Kad galėtų atvaizduoti diagramas, šiam komponentui reikia įdiegti pasirenkamą paketą „chart.js“.',
   boxPlotMissingLibrary: 'Kad galėtų atvaizduoti stačiakampes diagramas, šiam komponentui reikia įdiegti pasirenkamą stačiakampių diagramų paketą.',
-  histogramInputLimit: 'Išsaugoma tik 10 000 naujausių imčių. Norėdami atvaizduoti didesnį skirstinį, pateikite lr-chart iš anksto suskirstytus kiekius.',
+  histogramInputLimit: 'Išsaugoma tik 10 000 naujausių reikšmių. Norėdami atvaizduoti didesnį skirstinį, pateikite lr-chart iš anksto suskirstytus kiekius.',
   chart3dLabel: 'Trimatė diagrama',
   chart3dEmpty: 'Matomų diagramos duomenų nėra.',
   chart3dRow: '{label}, eilutė {index} iš {total}',

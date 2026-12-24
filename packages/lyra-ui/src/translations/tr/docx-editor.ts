@@ -282,7 +282,7 @@ const strings: LyraLocaleStrings = {
   docxEditorMatchCase: 'Büyük/küçük harfe duyarlı',
   docxEditorWholeWord: 'Tam sözcükler',
   docxEditorFindCount: 'Eşleşmeler: {count}',
-  docxEditorFindSelectMatch: 'Değiştirmeden önce Önceki eşleşme veya Sonraki eşleşme\'yi seçin.',
+  docxEditorFindSelectMatch: 'Değiştirmeden önce “Önceki eşleşme” veya “Sonraki eşleşme” seçeneğini belirleyin.',
   docxEditorFindTruncated: 'Sonuçlar ilk 100 eşleşmeyle sınırlıdır.',
   docxEditorPrevious: 'Önceki eşleşme',
   docxEditorNext: 'Sonraki eşleşme',

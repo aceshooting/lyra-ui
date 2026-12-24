@@ -43,7 +43,7 @@ const strings: LyraLocaleStrings = {
   liveProvider: 'Mopesi ya service',
   liveModel: 'Modèle',
   liveEffort: 'Niveau ya kokanisa',
-  liveEffortDefault: 'Ya liboso',
+  liveEffortDefault: 'Ya momesano',
   liveEffortLow: 'Ya nse',
   liveEffortMedium: 'Ya katikati',
   liveEffortHigh: 'Ya likoló',

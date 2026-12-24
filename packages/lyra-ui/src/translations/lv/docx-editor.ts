@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewGo: 'Pāriet uz pārskatīšanas vienumu',
   docxEditorReviewAccept: 'Pieņemt',
   docxEditorReviewReject: 'Noraidīt',
-  docxEditorReviewResolve: 'Atrisināt',
+  docxEditorReviewResolve: 'Atzīmēt kā atrisinātu',
   docxEditorReviewReopen: 'Atvērt atkārtoti',
   docxEditorReviewRemove: 'Dzēst komentāru',
   docxEditorReviewTrackOn: 'Sākt reģistrēt izmaiņas',

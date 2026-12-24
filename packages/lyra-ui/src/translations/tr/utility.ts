@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   elementPickerPicked: 'Seçildi: {label}',
   elementPickerCancelled: 'Öğe seçimi iptal edildi',
   knownDateDay: 'Gün',
-  exportFormatMenuLabel: '{label} biçimi',
+  exportFormatMenuLabel: '{label}: biçim',
   mentionSuggestions: 'Öneriler',
   mentionResultCount: {
     one: '{count} öneri',
@@ -57,7 +57,7 @@ const strings: LyraLocaleStrings = {
   mentionResultPosition: '{total} öneri içinden {current}.',
   iconLoadError: 'Simge yüklenemedi.',
   iconTooLarge: 'Simge dosyası görüntülenemeyecek kadar büyük.',
-  iconSanitizerMissing: 'Bu simgeyi güvenle görüntülemek için isteğe bağlı "dompurify" paketi yüklenmelidir.',
+  iconSanitizerMissing: 'Bu simgeyi güvenle görüntülemek için isteğe bağlı “dompurify” paketi yüklenmelidir.',
   tourSkip: 'Atla',
   tourDone: 'Bitti',
   tourStepOf: '{total} adımdan {current}. adım',

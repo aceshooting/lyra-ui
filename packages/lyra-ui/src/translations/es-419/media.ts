@@ -7,15 +7,40 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  dropzoneReleaseToAdd: 'Suelte para agregar el archivo.',
+  attachmentAdd: 'Agregar un adjunto',
+  attachmentMenuCamera: 'Tomar una foto',
+  fileTypeVideo: 'Video',
+  fileInputAccepted: {
+    one: '{count} archivo agregado.',
+    many: '{count} de archivos agregados.',
+    other: '{count} archivos agregados.',
+  },
+  fileInputRejectedMaxTotalSize: '{filename}: agregar este archivo superaría el límite de tamaño total.',
+  mediaCardOpenVideoAttachment: 'Abrir el video adjunto',
+  mediaCardVideoAttachment: 'Video adjunto',
   videoPlayerLabel: 'Reproductor de video',
   videoPlaylistLabel: 'Lista de reproducción de video',
   videoPlaylistUntitled: 'Video {position}',
   qrCodeGenerationFailed: 'Este valor no se pudo codificar como código QR.',
   mapInitializationFailed: 'No se pudo inicializar el mapa.',
   imageViewerFailedToLoad: 'No se pudo cargar la imagen.',
-  imageEditorMarkupKeyboard: 'Presiona Enter para iniciar una forma en el marcador, las teclas de flecha para mover el marcador, Mayús más las teclas de flecha para moverlo más lejos, Enter para terminar o Escape para cancelar.',
+  imageEditorCropKeyboard: 'Use las teclas de flecha para mover el recorte. Mantenga presionada la tecla Mayús mientras usa las flechas para cambiar su tamaño.',
+  imageEditorExportError: 'No se pudo exportar la imagen.',
+  imageEditorMarkupKeyboard: 'Presione Enter para iniciar una forma en el marcador, las teclas de flecha para mover el marcador, Mayús más las teclas de flecha para moverlo más lejos, Enter para terminar o Escape para cancelar.',
   imageViewerAnnotationHint: 'Modo de anotación activado. Enter coloca una región, las flechas la mueven, Mayús más las flechas la redimensionan, Enter la guarda y Escape cancela.',
+  imageViewerAnnotationAdded: 'Región agregada.',
+  avPlayerLabel: 'Reproductor de audio y video',
   avPlayerFailedToLoad: 'No se pudo cargar el archivo multimedia.',
+  mapGeolocatePermissionDenied: 'Se denegó el acceso a la ubicación',
+  mapGeolocatePositionUnavailable: 'No se pudo determinar su ubicación',
+  mapGeolocateTimeout: 'Se agotó el tiempo de espera de la solicitud de ubicación',
+  mapGeolocateError: 'No se pudo mostrar su ubicación',
+  mapControlUnavailable: 'No se pudo cargar un control del mapa',
+  mapFeatureStateUnavailable: 'No se pudo actualizar el resaltado del elemento del mapa',
+  mapDrawAtCenter: 'Agregar un vértice en el centro del mapa',
+  mapDrawingTooFewVertices: 'Agregue al menos {count} vértices antes de finalizar',
+  mapDrawingEditInstructions: 'Use las teclas de flecha para mover este vértice; mantenga presionada Mayús para dar pasos más grandes. Re Pág y Av Pág seleccionan vértices. Inicio y Fin seleccionan el primer y el último vértice visibles.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

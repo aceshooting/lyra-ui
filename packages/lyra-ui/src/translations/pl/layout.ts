@@ -65,7 +65,7 @@ const strings: LyraLocaleStrings = {
   stepperStateError: 'Błąd',
   stepperStatePending: 'Nierozpoczęte',
   stepperStateLocked: 'Zablokowane',
-  stepperStateLoading: 'Ładowanie',
+  stepperStateLoading: 'Wczytywanie',
   stepperStateDisabled: 'Niedostępne',
   stepperSteps: 'Kroki',
   stepperStepPosition: 'Krok {current} z {total}',

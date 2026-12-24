@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'Reordenação cancelada.',
   reorderItemMovedPosition: 'Movido para a posição {index}',
   commandPaletteResultCount: {
-    one: 'comando {count}',
+    one: '{count} comando',
     many: '{count} comandos',
     other: '{count} comandos',
   },

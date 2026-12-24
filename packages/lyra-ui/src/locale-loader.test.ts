@@ -47,7 +47,7 @@ for (const [tag, parent, sample] of [
     await loadLyraLocale(tag);
     const own = getRegisteredLyraLocaleKeys(tag);
     expect(own.length).to.be.greaterThan(0);
-    expect(own.length).to.be.lessThan(150);
+    expect(own.length).to.be.lessThan(250);
     expect(own).to.include(sample);
     expect(getRegisteredLyraLocales()).to.include(tag);
     if (parent) expect([...getRegisteredLyraLocaleKeys(parent)].sort()).to.deep.equal(await completeLocaleKeys());

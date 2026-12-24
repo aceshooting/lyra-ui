@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Входящи',
   neighborDirectionOut: 'Изходящи',
   neighborDirectionBoth: 'Двупосочни',
-  ragEvalDashboardRunsLimit: 'Показват се само последните {count} изпълнения на оценка.',
+  ragEvalDashboardRunsLimit: 'Показват се само последните {count} изпълнения на оценяване.',
   promptStudioRoleSystem: 'Система',
   promptStudioRoleUser: 'Потребител',
   promptStudioRoleAssistant: 'Асистент',
@@ -216,7 +216,7 @@ const strings: LyraLocaleStrings = {
   sourceSelectionLoading: 'Зареждат се избраните елементи…',
   sourceSelectionFailed: 'Избраните елементи не можаха да се заредят.',
   chartInputLimit: 'Част от данните на диаграмата са пропуснати, защото е достигнато ограничение за входните данни. Предоставете по-малък или предварително агрегиран набор от данни, за да представите пропуснатите стойности.',
-  catalogPickerInputLimit: 'Някои записи от каталога са пропуснати, защото е достигнат лимит на входните данни.',
+  catalogPickerInputLimit: 'Някои записи от каталога са пропуснати, защото е достигнато ограничение за входните данни.',
   tagFacetLimit: {
     one: 'Още {count} етикет',
     other: 'Още {count} етикета',

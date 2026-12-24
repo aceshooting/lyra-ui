@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'Di slide dem',
   scrollPrevious: 'Scroll go back',
   scrollNext: 'Scroll go front',
-  toggleNavigation: 'Toggle di navigation',
+  toggleNavigation: 'Show or hide di navigation',
   resizeNavigation: 'Change navigation size',
   appRailPin: 'Pin di navigation',
   appRailItemToggle: 'Show or hide di {label}',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'Find command wey you wan use…',
   commandPaletteEmpty: 'No command match.',
   commandPaletteResults: 'Commands',
-  panelToggle: 'Toggle di panel',
+  panelToggle: 'Show or hide di panel',
   dockPanelResize: 'Change di panel size',
   responsivePanel: 'Panel',
   breadcrumb: 'Path wey show where you dey',
@@ -66,7 +66,7 @@ const strings: LyraLocaleStrings = {
   stepperStateLoading: 'E dey load',
   stepperStateDisabled: 'E no dey available',
   stepperSteps: 'Di steps dem',
-  stepperStepPosition: 'Step {current} for {total}',
+  stepperStepPosition: 'Step {current} out of {total}',
   commandPaletteInputLimit: 'Dem leave some command because input don reach im limit.',
 };
 

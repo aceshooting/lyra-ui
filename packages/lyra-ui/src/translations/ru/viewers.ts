@@ -172,7 +172,7 @@ const strings: LyraLocaleStrings = {
   },
   xmlViewerCopyDocument: 'Копировать XML в буфер обмена',
   xmlViewerCopyNode: 'Копировать {name}',
-  xmlViewerToggleNode: 'Переключить {name}',
+  xmlViewerToggleNode: 'Свернуть или развернуть {name}',
   geojsonViewLabel: 'Карта',
   geojsonViewInvalid: 'Этот файл не является корректным GeoJSON.',
   geojsonViewFeatureCount: {
@@ -202,7 +202,7 @@ const strings: LyraLocaleStrings = {
   modelViewerViewport: 'Интерактивная модель',
   diagramViewerLabel: 'Просмотр диаграмм',
   diagramViewerEmpty: 'Нет диаграммы для отображения.',
-  diagramViewerShowSource: 'Исходник',
+  diagramViewerShowSource: 'Исходный код',
   diagramViewerShowDiagram: 'Диаграмма',
   diagramViewerRenderError: 'Не удалось отобразить эту диаграмму.',
   diagramViewerSyntaxError: 'Не удалось разобрать синтаксис диаграммы.',

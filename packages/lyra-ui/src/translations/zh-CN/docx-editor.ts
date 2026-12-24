@@ -38,7 +38,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewInsert: '插入项目',
   docxEditorReviewDelete: '删除项目',
   docxEditorReviewUnknown: '不支持的审阅项目',
-  docxEditorReviewAuthor: '您的审阅者姓名',
+  docxEditorReviewAuthor: '你的审阅者姓名',
   docxEditorReviewAuthorHint: '输入要记录在新批注与跟踪修订中的姓名。',
   docxEditorReviewText: '批注文本',
   docxEditorReviewAdd: '在原先选择的内容上添加批注',

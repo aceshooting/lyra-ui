@@ -11,7 +11,7 @@ const strings: LyraLocaleStrings = {
   closeWithContext: 'बन्द गर्नुहोस्: {snippet}',
   closeWithTruncatedContext: 'बन्द गर्नुहोस्: {snippet}…',
   toastContentIncomplete: 'अपूर्ण सामग्रीसहितको सूचना',
-  toastOverflow: 'नदेखाइएका सूचनाहरू: {count}.',
+  toastOverflow: 'नदेखाइएका सूचनाहरू: {count}।',
   toastRegion: 'सूचनाहरू',
   notificationListEmpty: 'कुनै सूचना छैन।',
   notificationListUnread: 'नपढिएको',

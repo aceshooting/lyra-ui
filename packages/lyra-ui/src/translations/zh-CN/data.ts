@@ -359,7 +359,7 @@ const strings: LyraLocaleStrings = {
   dataGridRowLimit: {
     other: '仅显示前 {count} 行。',
   },
-  dataGridToggleRow: '切换第 {row} 行',
+  dataGridToggleRow: '展开或收起行：{row}',
   dataGridFilterColumn: '筛选{column}',
   dataGridSelectPage: '选择此页上的所有行',
   tableRowLimit: {

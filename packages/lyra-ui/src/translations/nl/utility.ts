@@ -7,7 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   copyJson: 'JSON naar klembord kopiëren',
-  circularReference: 'Cirkelverwijzing',
+  circularReference: 'Kringverwijzing',
   copyDiff: 'Verschil kopiëren',
   diffViewOldLabel: 'Origineel',
   diffViewNewLabel: 'Gewijzigd',
@@ -42,7 +42,7 @@ const strings: LyraLocaleStrings = {
   pollRefreshingAnnounce: 'Wordt nu vernieuwd.',
   randomContentPause: 'Rotatie pauzeren',
   randomContentResume: 'Rotatie hervatten',
-  randomContentNext: 'Toon een andere',
+  randomContentNext: 'Een andere tonen',
   exportButtonLabel: 'Exporteren',
   elementPickerActive: 'Elementkiezer aan. Wijs een element aan en klik om het te kiezen, of gebruik de pijltoetsen en druk op Enter. Druk op Escape om te annuleren.',
   elementPickerPicked: 'Gekozen: {label}',
@@ -63,7 +63,7 @@ const strings: LyraLocaleStrings = {
   tourStepOf: 'Stap {current} van {total}',
   mentionMoreResults: {
     one: 'Nog {count} suggestie',
-    other: '{count} meer suggesties',
+    other: 'Nog {count} suggesties',
   },
   mentionInputLimit: 'Alleen de eerste 10.000 kandidaten voor een vermelding zijn beschikbaar.',
   diffViewHighlightLimit: 'Lange code wordt zonder syntaxiskleuring getoond.',

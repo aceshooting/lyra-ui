@@ -95,14 +95,14 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'बातचीत की सीमा पूरी हो गई है। नई चैट शुरू करें।',
   liveErrorSearchLimit: 'इस जवाब के लिए खोजों की सीमा पूरी हो गई है।',
   liveErrorFailed: 'कुछ गड़बड़ी हुई। फिर आज़माएँ।',
-  liveErrorContextTooLarge: 'इस पेज ने प्रश्न के साथ बहुत अधिक डेटा भेजा।',
+  liveErrorContextTooLarge: 'इस पृष्ठ ने प्रश्न के साथ बहुत अधिक डेटा भेजा।',
   liveErrorConflict: 'यह बातचीत यहाँ सहेजी नहीं जा सकती।',
   liveReplyCut: 'जवाब लंबाई की सीमा तक पहुँच गया है।',
   liveReplyComplete: 'जवाब पूरा हुआ',
   liveReplyWithNotice: '{reply} {notice}',
-  liveApprovalTitle: 'टूल कॉल स्वीकृत करें',
+  liveApprovalTitle: 'टूल कॉल मंज़ूर करें',
   liveApprovalPrompt: '{tool} को चलाने की अनुमति दें?',
-  liveApprove: 'स्वीकृत करें',
+  liveApprove: 'मंज़ूर करें',
   liveDeny: 'अस्वीकार करें',
 };
 

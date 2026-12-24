@@ -22,7 +22,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'объект',
   jsonValue: 'значение',
   jsonCopyLabel: 'Копировать {label}',
-  jsonToggleLabel: 'Переключить {label}',
+  jsonToggleLabel: 'Свернуть или развернуть {label}',
   jsonItemCount: {
     one: '{count} элемент',
     few: '{count} элемента',

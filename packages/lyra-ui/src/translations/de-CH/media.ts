@@ -12,8 +12,16 @@ const strings: LyraLocaleStrings = {
   videoExitPictureInPicture: 'Bild-in-Bild schliessen',
   qrCodeMissingLibrary: 'Für diese Komponente muss das optionale Paket «qrcode» installiert sein, um QR-Codes zu erzeugen.',
   mapMissingLibrary: 'Für diese Komponente muss das optionale Paket «{package}» installiert sein, um die Karte darzustellen.',
+  mapCloseWithLabel: '{label} schliessen',
+  imageEditorCropScale: 'Grösse des Ausschnitts',
+  imageEditorCropKeyboard: 'Verschieben Sie den Ausschnitt mit den Pfeiltasten. Halten Sie die Umschalttaste gedrückt und verwenden Sie die Pfeiltasten, um die Grösse zu ändern.',
+  imageEditorMarkupKeyboard: 'Drücken Sie die Eingabetaste, um an der Markierung eine Form zu beginnen, die Pfeiltasten, um die Markierung zu bewegen, Umschalt plus Pfeiltasten, um sie weiter zu bewegen, die Eingabetaste zum Abschliessen oder Escape zum Abbrechen.',
   imageViewerFitActual: 'Originalgrösse',
   imageViewerAnnotationHint: 'Annotationsmodus aktiv. Mit der Eingabetaste einen Bereich setzen, dann mit den Pfeiltasten verschieben, mit Umschalt und Pfeiltasten die Grösse ändern, mit der Eingabetaste speichern oder mit Escape abbrechen.',
+  mapGeolocateOutOfBounds: 'Ihr Standort liegt ausserhalb der Kartengrenzen',
+  mapCompleteDrawing: 'Zeichnung abschliessen',
+  mapDrawingTooFewVertices: 'Fügen Sie vor dem Abschliessen mindestens {count} Stützpunkte hinzu',
+  mapDrawingEditInstructions: 'Verschieben Sie diesen Stützpunkt mit den Pfeiltasten; halten Sie für grössere Schritte die Umschalttaste gedrückt. Mit Bild auf und Bild ab wählen Sie Stützpunkte aus. Mit Pos1 und Ende wählen Sie den ersten und letzten sichtbaren Stützpunkt aus.',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

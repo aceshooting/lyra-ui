@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'સ્લાઇડ્સ',
   scrollPrevious: 'પાછળ સ્ક્રોલ કરો',
   scrollNext: 'આગળ સ્ક્રોલ કરો',
-  toggleNavigation: 'નેવિગેશન ટૉગલ કરો',
+  toggleNavigation: 'નેવિગેશન બતાવો અથવા છુપાવો',
   resizeNavigation: 'નેવિગેશનનું કદ બદલો',
   appRailPin: 'નેવિગેશન પિન કરો',
   appRailItemToggle: '{label} બતાવો અથવા છુપાવો',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'આદેશો શોધો…',
   commandPaletteEmpty: 'મેળ ખાતો કોઈ આદેશ નથી.',
   commandPaletteResults: 'આદેશો',
-  panelToggle: 'પૅનલ ટૉગલ કરો',
+  panelToggle: 'પૅનલ બતાવો અથવા છુપાવો',
   dockPanelResize: 'પૅનલનું કદ બદલો',
   responsivePanel: 'પૅનલ',
   breadcrumb: 'બ્રેડક્રમ્બ',
@@ -53,7 +53,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'શીર્ષક વિનાનું પગલું',
   reorderMovePending: 'ફરી ગોઠવવાનું બાકી છે.',
   reorderMoveCancelled: 'ફરી ગોઠવવાનું રદ થયું.',
-  reorderItemMovedPosition: '{index}મા સ્થાને ખસેડ્યું',
+  reorderItemMovedPosition: 'સ્થાન {index} પર ખસેડ્યું',
   commandPaletteResultCount: {
     one: '{count} આદેશ',
     other: '{count} આદેશો',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'ઉપલબ્ધ નથી',
   stepperSteps: 'પગલાં',
   stepperStepPosition: 'પગલું {current} / {total}',
-  commandPaletteInputLimit: 'ઇનપુટ મર્યાદા પહોંચી જવાથી કેટલીક વસ્તુઓ છોડી દેવાઈ છે: આદેશો.',
+  commandPaletteInputLimit: 'ઇનપુટ મર્યાદા પહોંચી જવાથી કેટલાક આદેશો છોડી દેવાયા છે.',
 };
 
 registerLyraLocale('gu', strings);

@@ -7,12 +7,18 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  graphCustomNodesError: 'No se pudieron mostrar los nodos 3D personalizados. Se muestran los nodos estándar.',
   mindMapExpanded: '{label} se expandió',
   mindMapCollapsed: '{label} se contrajo',
   chunkInspectorEmpty: 'No se recuperó ningún fragmento',
-  nodePaletteDragHint: 'Arrastrar al lienzo o presionar Enter para colocarlo',
+  nodePaletteDragHint: 'Arrastre al lienzo o presione Enter para colocarlo',
+  memoryPanelAdd: 'Agregar a la memoria a largo plazo',
+  memoryPanelAddWithContext: 'Agregar “{label}” a la memoria a largo plazo',
+  memoryPanelConfirmAddHeading: '¿Agregar esto a la memoria a largo plazo?',
   graphExplorerPinned: '{label} se ancló',
   graphExplorerUnpinned: '{label} se desancló',
+  knowledgeBaseCreateSource: 'Agregar una fuente',
+  knowledgeBaseEmptyDescription: 'Agregue una fuente para comenzar a indexar contenido.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

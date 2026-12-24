@@ -32,7 +32,7 @@ const strings: LyraLocaleStrings = {
   liveExamples: 'Ενδεικτικές ερωτήσεις',
   liveQuickTools: 'Γρήγορα εργαλεία',
   liveScriptedBack: 'Πίσω',
-  liveScriptedRestart: 'Ξεκινήστε από την αρχή',
+  liveScriptedRestart: 'Έναρξη από την αρχή',
   liveMode: 'Λειτουργία',
   liveSettings: 'Ρυθμίσεις',
   liveSettingsDone: 'Τέλος',

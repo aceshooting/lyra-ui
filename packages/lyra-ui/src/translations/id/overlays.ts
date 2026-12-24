@@ -23,7 +23,7 @@ const strings: LyraLocaleStrings = {
   kbdTabWord: 'Tab',
   kbdSpaceWord: 'Spasi',
   kbdDeleteVisual: 'Del',
-  kbdDeleteWord: 'Hapus',
+  kbdDeleteWord: 'Tombol Delete',
   kbdHomeWord: 'Home',
   kbdEndWord: 'End',
   kbdPageUpVisual: 'PgUp',

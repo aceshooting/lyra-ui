@@ -68,7 +68,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Nedostupno',
   stepperSteps: 'Koraci',
   stepperStepPosition: 'Korak {current} od {total}',
-  commandPaletteInputLimit: 'Zbog ograničenja ulaza izostavljene su neke stavke: naredbe.',
+  commandPaletteInputLimit: 'Neke su naredbe izostavljene jer je dosegnuto ograničenje ulaza.',
 };
 
 registerLyraLocale('hr', strings);

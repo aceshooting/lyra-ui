@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'സ്ലൈഡുകൾ',
   scrollPrevious: 'പിന്നോട്ട് സ്ക്രോൾ ചെയ്യുക',
   scrollNext: 'മുന്നോട്ട് സ്ക്രോൾ ചെയ്യുക',
-  toggleNavigation: 'നാവിഗേഷൻ ടോഗിൾ ചെയ്യുക',
+  toggleNavigation: 'നാവിഗേഷൻ കാണിക്കുകയോ മറയ്ക്കുകയോ ചെയ്യുക',
   resizeNavigation: 'നാവിഗേഷന്റെ വലുപ്പം മാറ്റുക',
   appRailPin: 'നാവിഗേഷൻ പിൻ ചെയ്യുക',
   appRailItemToggle: '{label} കാണിക്കുകയോ മറയ്ക്കുകയോ ചെയ്യുക',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'കമാൻഡുകൾ തിരയുക…',
   commandPaletteEmpty: 'പൊരുത്തപ്പെടുന്ന കമാൻഡുകളില്ല.',
   commandPaletteResults: 'കമാൻഡുകൾ',
-  panelToggle: 'പാനൽ ടോഗിൾ ചെയ്യുക',
+  panelToggle: 'പാനൽ കാണിക്കുകയോ മറയ്ക്കുകയോ ചെയ്യുക',
   dockPanelResize: 'പാനലിന്റെ വലുപ്പം മാറ്റുക',
   responsivePanel: 'പാനൽ',
   breadcrumb: 'ബ്രെഡ്ക്രംബ്',
@@ -44,7 +44,7 @@ const strings: LyraLocaleStrings = {
   dashboardGridLabel: 'ഡാഷ്ബോർഡ് ഗ്രിഡ്',
   dashboardCellCollisionRejected: 'മറ്റൊരു സെല്ലിനുമേൽ വരുന്നതിനാൽ {label} അവിടെ വയ്ക്കാനാവില്ല.',
   dashboardCellMoved: '{label} നിര {x}, വരി {y}ലേക്ക് മാറ്റി.',
-  dashboardCellResized: '{label}ന്റെ വീതി {w}യും ഉയരം {h}യും ആക്കി.',
+  dashboardCellResized: '{label} വലുപ്പം മാറ്റി: വീതി {w}, ഉയരം {h}.',
   filterBarReset: 'ഫിൽട്ടറുകൾ പുനഃസജ്ജമാക്കുക',
   filterBarActiveFilters: 'സജീവ ഫിൽട്ടറുകൾ',
   drilldownDocuments: 'രേഖകൾ',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'ലഭ്യമല്ല',
   stepperSteps: 'ഘട്ടങ്ങൾ',
   stepperStepPosition: 'ഘട്ടം {current} / {total}',
-  commandPaletteInputLimit: 'ഇൻപുട്ട് പരിധിയിലെത്തിയതിനാൽ ചില ഇനങ്ങൾ ഒഴിവാക്കി: കമാൻഡുകൾ.',
+  commandPaletteInputLimit: 'ഇൻപുട്ട് പരിധിയിലെത്തിയതിനാൽ ചില കമാൻഡുകൾ ഒഴിവാക്കി.',
 };
 
 registerLyraLocale('ml', strings);

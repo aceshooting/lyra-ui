@@ -100,9 +100,9 @@ const strings: LyraLocaleStrings = {
   liveReplyCut: '回覆已達長度上限。',
   liveReplyComplete: '回覆已完成',
   liveReplyWithNotice: '{reply} {notice}',
-  liveApprovalTitle: '批准工具呼叫',
+  liveApprovalTitle: '核准工具呼叫',
   liveApprovalPrompt: '允許執行 {tool} 嗎？',
-  liveApprove: '批准',
+  liveApprove: '核准',
   liveDeny: '拒絕',
 };
 

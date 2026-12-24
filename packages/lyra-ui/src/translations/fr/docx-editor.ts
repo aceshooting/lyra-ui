@@ -175,7 +175,7 @@ const strings: LyraLocaleStrings = {
   docxEditorAutomaticColor: 'Couleur automatique',
   docxEditorLink: 'Lien',
   docxEditorLinkUrl: 'URL du lien',
-  docxEditorLinkHint: 'Utilisez une URL https://, un lien mailto: ou une ancre #bookmark.',
+  docxEditorLinkHint: 'Utilisez une URL https://, un lien mailto: ou une ancre comme #signet.',
   docxEditorLinkText: 'Texte du lien (facultatif)',
   docxEditorApplyLink: 'Appliquer le lien',
   docxEditorRemoveLink: 'Supprimer le lien',

@@ -10,7 +10,7 @@ const strings: LyraLocaleStrings = {
   closeWithContext: 'Fechar: {snippet}',
   closeWithTruncatedContext: 'Fechar: {snippet}…',
   toastContentIncomplete: 'Notificação com conteúdo incompleto',
-  toastOverflow: 'Notificações não exibidas: {count}.',
+  toastOverflow: 'Notificações não apresentadas: {count}.',
   toastRegion: 'Notificações',
   notificationListEmpty: 'Nenhuma notificação.',
   notificationListUnread: 'Não lida',

@@ -177,7 +177,7 @@ const strings: LyraLocaleStrings = {
   avPlayerLabel: 'Audio-/Videoplayer',
   avPlayerFailedToLoad: 'Das Medium konnte nicht geladen werden.',
   avPlayerTranscript: 'Transkript',
-  avPlayerTimeline: 'Suchlauf',
+  avPlayerTimeline: 'Wiedergabeposition',
   avPlayerPlaybackRate: 'Wiedergabegeschwindigkeit',
   avPlayerRateOption: '{rate}×',
   avPlayerPosition: '{current} von {duration}',

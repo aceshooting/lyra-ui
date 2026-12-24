@@ -162,7 +162,7 @@ const strings: LyraLocaleStrings = {
   signaturePadInstructions: 'ポインターで描くか、スペースキーでペンを下ろす／上げる操作、矢印キーで移動できます。',
   signaturePadEmpty: '署名なし',
   signaturePadSigned: {
-    other: '署名済み、ストローク数: {count}',
+    other: '署名済み、ストローク数：{count}',
   },
   signaturePadPenDown: 'ペンを下ろしました',
   signaturePadPenUp: 'ペンを上げました',

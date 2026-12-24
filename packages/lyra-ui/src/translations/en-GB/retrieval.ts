@@ -7,6 +7,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   graphNodeFocused: 'Centred on {label}',
+  pathRelationForward: 'directed towards the next node',
+  pathRelationReverse: 'directed towards the previous node',
   neighborSourceChoose: 'Select an entity to view its neighbours.',
   neighborSourceError: 'The neighbours could not be loaded.',
   neighborSourceSummary: 'Showing {shown} of {total} neighbours.',

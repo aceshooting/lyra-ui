@@ -7,7 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   streamInterrupted: 'Stream unterbrochen',
-  streamResume: 'Weiter',
+  streamResume: 'Fortsetzen',
   genViewEmpty: 'Keine erzeugte Ansicht zum Anzeigen vorhanden.',
   genViewInvalid: 'Diese erzeugte Ansicht kann nicht angezeigt werden.',
   genViewLoading: 'Komponente wird geladen…',
@@ -140,7 +140,7 @@ const strings: LyraLocaleStrings = {
   messagePartRetry: 'Diesen Teil erneut versuchen',
   promptQueueLabel: 'Prompts in der Warteschlange',
   promptQueueEmpty: 'Keine Prompts in der Warteschlange',
-  promptQueueInputLimit: 'Einige Promptanfragen in der Warteschlange oder Anhänge wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
+  promptQueueInputLimit: 'Einige Prompts in der Warteschlange oder Anhänge wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
   promptQueueSendNow: 'Jetzt senden',
   promptQueueItemRemoved: 'Prompt aus der Warteschlange entfernt. {count} verbleibend',
   selectionToolbarLabel: 'Aktionen für die Auswahl',
@@ -209,7 +209,7 @@ const strings: LyraLocaleStrings = {
     one: '{count} Token',
     other: '{count} Token',
   },
-  threadListInputLimit: 'Einige Unterhaltungsverläufe wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
+  threadListInputLimit: 'Einige Unterhaltungen wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
   promptInputInputLimit: 'Einige Vorschläge oder Katalogeinträge wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
   transcriptFeedInputLimit: 'Nur die neuesten {count} von {total} Einträgen werden beibehalten.',
   transcriptFeedWindowNotice: 'Ausgeblendete frühere Untertitel: {count}.',
@@ -243,7 +243,7 @@ const strings: LyraLocaleStrings = {
   commentThreadCommentAdded: 'Kommentar gesendet.',
   commentThreadCommentEdited: 'Kommentar aktualisiert.',
   commentThreadCommentDeleted: 'Kommentar gelöscht.',
-  commentThreadInputLimit: 'Einige Kommentare wurden ausgelassen, da ein Eingabelimit erreicht wurde.',
+  commentThreadInputLimit: 'Einige Kommentare wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
 };
 
 registerLyraLocale('de', strings);

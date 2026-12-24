@@ -68,7 +68,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Indisponible',
   stepperSteps: 'Étapes',
   stepperStepPosition: 'Étape {current} sur {total}',
-  commandPaletteInputLimit: 'La limite d’entrée a été atteinte. Éléments omis : commandes.',
+  commandPaletteInputLimit: 'Certaines commandes ont été omises car une limite d’entrée a été atteinte.',
 };
 
 registerLyraLocale('fr', strings);

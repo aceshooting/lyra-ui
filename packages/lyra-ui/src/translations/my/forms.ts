@@ -115,7 +115,7 @@ const strings: LyraLocaleStrings = {
   colorPickerSaturationBrightnessValue: 'အရောင်ပြည့်ဝမှု {saturation}%, တောက်ပမှု {brightness}%',
   colorPickerHue: 'အရောင်အဆင်း',
   colorPickerHueValue: '{hue} ဒီဂရီ',
-  colorPickerOpacity: 'အလင်းဖောက်နိုင်မှု',
+  colorPickerOpacity: 'အလင်းမဖောက်နိုင်မှု',
   colorPickerOpacityValue: 'အလင်းမဖောက်နိုင်မှု {opacity}%',
   colorPickerValueField: 'အရောင်တန်ဖိုး',
   colorPickerToggleFormat: 'အရောင်ပုံစံ ပြောင်းရန်',
@@ -162,7 +162,7 @@ const strings: LyraLocaleStrings = {
   signaturePadInstructions: 'ညွှန်ပြကိရိယာဖြင့် ရေးဆွဲပါ၊ သို့မဟုတ် ဘောပင်ကို ချရန် သို့မဟုတ် မရန် Space ကိုနှိပ်ပြီး ရွှေ့ရန် မြှား ခလုတ်များကို နှိပ်ပါ။',
   signaturePadEmpty: 'လက်မှတ်မရှိပါ',
   signaturePadSigned: {
-    other: 'လက်မှတ်ထိုးပြီး၊ မျဉ်းအရေအတွက်- {count}',
+    other: 'လက်မှတ်ထိုးပြီး၊ မျဉ်းအရေအတွက်: {count}',
   },
   signaturePadPenDown: 'ဘောပင်ချထားသည်',
   signaturePadPenUp: 'ဘောပင်မထားသည်',

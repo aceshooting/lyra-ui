@@ -24,7 +24,7 @@ const strings: LyraLocaleStrings = {
   liveStepDone: 'اكتمل',
   liveStepError: 'فشل',
   liveToolSteps: 'الأدوات المستخدمة: {tools}',
-  liveMetrics: 'تم العرض في {ms} ms',
+  liveMetrics: 'تم العرض في {ms} مللي ثانية',
   liveDashboardReady: 'تم تحديث لوحة المعلومات: {title}',
   livePanelsUpdated: 'تم تحديث اللوحات',
   liveProvisional: 'مسودة: يراجع النموذج لوحة المعلومات هذه.',

@@ -9,12 +9,41 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   comboboxLoadError: 'No se pudieron cargar las opciones.',
   tokenInputRequired: 'Ingrese al menos un valor.',
+  tokenInputTooFew: {
+    one: 'Ingrese al menos {count} valor.',
+    many: 'Ingrese al menos {count} valores.',
+    other: 'Ingrese al menos {count} valores.',
+  },
+  tokenInputTooMany: {
+    one: 'Ingrese como máximo {count} valor.',
+    many: 'Ingrese como máximo {count} valores.',
+    other: 'Ingrese como máximo {count} valores.',
+  },
   timeInputInvalid: 'Ingrese una hora completa.',
   timeInputStepMessage: 'Ingrese una hora que coincida con el intervalo requerido.',
+  inputEmailMismatch: 'Ingrese una dirección de correo electrónico válida.',
+  inputUrlMismatch: 'Ingrese una URL válida.',
   otpInputIncomplete: 'Ingrese los {total} caracteres.',
+  richTextEditorLinkInvalid: 'Ingrese una dirección de enlace válida.',
   emojiPickerEmpty: 'No se encontraron emojis',
   emojiPickerLoadError: 'No se pudieron cargar los emojis.',
+  durationInputMinimum: 'Ingrese una duración de al menos {min}.',
+  durationInputMaximum: 'Ingrese una duración de como máximo {max}.',
+  durationInputStep: 'Ingrese una duración en incrementos de {step}.',
+  durationInputInvalid: 'Ingrese una duración en formato {format}.',
   signaturePadInstructions: 'Dibuje con un puntero, o presione la barra espaciadora para bajar o levantar el lápiz y las flechas para moverlo.',
+  signaturePadDrawingLimit: 'Se alcanzó el límite de dibujo.',
+  keyValueInputAdd: 'Agregar entrada',
+  keyValueInputTooMany: {
+    one: 'Ingrese como máximo {count} entrada.',
+    many: 'Ingrese como máximo {count} de entradas.',
+    other: 'Ingrese como máximo {count} entradas.',
+  },
+  keyValueInputEntriesPasted: {
+    one: 'Se agregó {count} entrada.',
+    many: 'Se agregaron {count} de entradas.',
+    other: 'Se agregaron {count} entradas.',
+  },
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

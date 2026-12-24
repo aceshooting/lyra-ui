@@ -38,7 +38,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewInsert: '插入項目',
   docxEditorReviewDelete: '刪除項目',
   docxEditorReviewUnknown: '不支援的校閱項目',
-  docxEditorReviewAuthor: '您的校閱者姓名',
+  docxEditorReviewAuthor: '你的校閱者姓名',
   docxEditorReviewAuthorHint: '輸入要記錄在新註解與追蹤修訂中的姓名。',
   docxEditorReviewText: '註解文字',
   docxEditorReviewAdd: '在原先選取的內容上新增註解',

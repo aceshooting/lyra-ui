@@ -287,7 +287,7 @@ const strings: LyraLocaleStrings = {
   docxEditorWholeWord: 'Pouze celá slova',
   docxEditorFindCount: 'Výsledky: {count}',
   docxEditorFindSelectMatch: 'Před nahrazením zvolte předchozí nebo další výsledek.',
-  docxEditorFindTruncated: 'Výsledky jsou omezeny na prvních 100 shod.',
+  docxEditorFindTruncated: 'Výsledky jsou omezeny na prvních 100 výskytů.',
   docxEditorPrevious: 'Předchozí výsledek',
   docxEditorNext: 'Další výsledek',
   docxEditorReplacement: 'Nahradit čím',

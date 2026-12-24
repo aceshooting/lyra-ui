@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   liteChartOverviewStart: 'Bidu tat-tieqa',
   liteChartOverviewEnd: 'Tmiem it-tieqa',
   liteChartOverviewWindow: 'Tieqa viżibbli',
-  liteChartZoomSampled: 'Iċ-ċart u t-tabella tad-data tagħha juru kampjun ta’ din il-firxa. Ikbar biex tara kull punt.',
+  liteChartZoomSampled: 'Iċ-ċart u t-tabella tad-data tagħha juru kampjun ta’ din il-firxa. Kabbar biex tara kull punt.',
   liteChartInputLimitFirst: 'Parti mid-data taċ-ċart tħalliet barra għax intlaħaq limitu tal-input. Tħallew barra l-aħħar entrati. Ipprovdi sett ta’ data iżgħar jew aggregat minn qabel biex tirrappreżenta l-valuri li tħallew barra.',
   liteChartInputLimitLast: 'Parti mid-data taċ-ċart tħalliet barra għax intlaħaq limitu tal-input. Tħallew barra l-entrati l-aktar bikrin. Ipprovdi sett ta’ data iżgħar jew aggregat minn qabel biex tirrappreżenta l-valuri li tħallew barra.',
   chartMissingLibrary: 'Dan il-komponent jeħtieġ il-pakkett fakultattiv "chart.js" installat biex juri ċ-ċarts.',

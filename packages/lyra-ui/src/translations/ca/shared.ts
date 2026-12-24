@@ -151,7 +151,7 @@ const strings: LyraLocaleStrings = {
   handoffLabel: 'Traspàs entre agents',
   handoffToAgent: 'Transferit a {agent}',
   handoffFromToAgent: 'Transferit de {from} a {to}',
-  thinking: 'Pensant…',
+  thinking: 'S’està pensant…',
   edit: 'Edita',
   invalidJson: 'JSON no vàlid.',
   fieldRequired: 'Aquest camp és obligatori.',

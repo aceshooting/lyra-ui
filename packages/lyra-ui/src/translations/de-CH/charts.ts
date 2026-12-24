@@ -7,8 +7,10 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  chartDataSampled: 'Das Diagramm und die generierte Datentabelle zeigen eine Stichprobe von bis zu 1’000 Datensätzen. Stellen Sie eine eigene Datentabelle bereit, um auf alle Diagrammdaten zuzugreifen.',
+  chartPlotSampled: 'Das Diagramm zeigt eine Stichprobe von bis zu 1’000 Datensätzen; die Datentabelle enthält alle Daten.',
   chartMissingLibrary: 'Für diese Komponente muss das optionale Paket «chart.js» installiert sein, um Diagramme darzustellen.',
-  histogramInputLimit: 'Nur die neuesten 10.000 Messwerte werden beibehalten. Übergeben Sie vorab in Klassen zusammengefasste Häufigkeiten an lr-chart, um eine grössere Verteilung darzustellen.',
+  histogramInputLimit: 'Nur die neuesten 10’000 Messwerte werden beibehalten. Übergeben Sie vorab in Klassen zusammengefasste Häufigkeiten an lr-chart, um eine grössere Verteilung darzustellen.',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

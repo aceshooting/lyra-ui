@@ -203,7 +203,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Entrante',
   neighborDirectionOut: 'Sortante',
   neighborDirectionBoth: 'Bidirectionnelle',
-  ragEvalDashboardRunsLimit: 'Seules les {count} premières exécutions d’évaluation sont affichées.',
+  ragEvalDashboardRunsLimit: 'Seules les {count} exécutions d’évaluation les plus récentes sont affichées.',
   promptStudioRoleSystem: 'Système',
   promptStudioRoleUser: 'Utilisateur',
   promptStudioRoleAssistant: 'Assistant',
@@ -216,7 +216,7 @@ const strings: LyraLocaleStrings = {
   treeLimit: 'Seuls les {count} premiers éléments sont affichés.',
   treeSourceError: 'Impossible de charger les données de l’arbre.',
   treeSourceSummary: {
-    one: '{visible} visibles sur {total} nœud.',
+    one: '{visible} visible sur {total} nœud.',
     many: '{visible} visibles sur {total} de nœuds.',
     other: '{visible} visibles sur {total} nœuds.',
   },

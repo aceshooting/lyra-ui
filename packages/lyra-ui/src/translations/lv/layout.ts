@@ -42,7 +42,7 @@ const strings: LyraLocaleStrings = {
   widgetExpandToFullscreenWithLabel: 'Izvērst {label} pilnekrāna režīmā',
   skipToContent: 'Pāriet uz saturu',
   dashboardGridLabel: 'Informācijas paneļa režģis',
-  dashboardCellCollisionRejected: '{label} nevar novietot šeit, jo tas pārklājas ar citu šūnu.',
+  dashboardCellCollisionRejected: '{label} nevar tur novietot, jo tas pārklājas ar citu šūnu.',
   dashboardCellMoved: '{label} pārvietots uz {x}. kolonnu, {y}. rindu.',
   dashboardCellResized: '{label} izmērs mainīts: platums {w}, augstums {h}.',
   filterBarReset: 'Atiestatīt filtrus',

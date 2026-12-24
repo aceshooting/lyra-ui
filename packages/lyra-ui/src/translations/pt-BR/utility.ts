@@ -21,7 +21,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'objeto',
   jsonValue: 'valor',
   jsonCopyLabel: 'Copiar {label}',
-  jsonToggleLabel: 'Alternar {label}',
+  jsonToggleLabel: 'Expandir ou recolher {label}',
   jsonItemCount: {
     one: '{count} item',
     many: '{count} itens',

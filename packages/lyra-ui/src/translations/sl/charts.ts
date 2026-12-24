@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   liteChartOverviewStart: 'Začetek okna',
   liteChartOverviewEnd: 'Konec okna',
   liteChartOverviewWindow: 'Vidno okno',
-  liteChartZoomSampled: 'Grafikon in njegova podatkovna tabela prikazujeta vzorec tega obsega. Povečajte, da vidite vsako točko.',
+  liteChartZoomSampled: 'Grafikon in njegova podatkovna tabela prikazujeta vzorec tega razpona. Povečajte, da vidite vsako točko.',
   liteChartInputLimitFirst: 'Nekateri podatki grafikona so bili izpuščeni, ker je bila dosežena omejitev vnosa. Izpuščeni so bili zadnji vnosi. Za prikaz izpuščenih vrednosti podajte manjši ali vnaprej združen nabor podatkov.',
   liteChartInputLimitLast: 'Nekateri podatki grafikona so bili izpuščeni, ker je bila dosežena omejitev vnosa. Izpuščeni so bili najzgodnejši vnosi. Za prikaz izpuščenih vrednosti podajte manjši ali vnaprej združen nabor podatkov.',
   chartMissingLibrary: 'Ta komponenta za izris grafikonov potrebuje nameščen izbirni paket »chart.js«.',

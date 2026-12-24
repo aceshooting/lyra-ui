@@ -14,8 +14,8 @@ const strings: LyraLocaleStrings = {
   carouselSlideAnnouncementSeparator: '. ',
   carouselIndicators: 'Διαφάνειες καρουζέλ',
   carouselGoTo: 'Μετάβαση στη διαφάνεια {index}',
-  carouselPauseRotation: 'Παύση περιστροφής',
-  carouselResumeRotation: 'Συνέχιση περιστροφής',
+  carouselPauseRotation: 'Παύση εναλλαγής',
+  carouselResumeRotation: 'Συνέχιση εναλλαγής',
   carouselViewport: 'Διαφάνειες',
   scrollPrevious: 'Κύλιση προς τα πίσω',
   scrollNext: 'Κύλιση προς τα εμπρός',
@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'Η αναδιάταξη ακυρώθηκε.',
   reorderItemMovedPosition: 'Μετακινήθηκε στη θέση {index}',
   commandPaletteResultCount: {
-    one: 'εντολή {count}',
+    one: '{count} εντολή',
     other: '{count} εντολές',
   },
   tabCloseAction: 'Κλείσιμο: {label}',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Μη διαθέσιμο',
   stepperSteps: 'Βήματα',
   stepperStepPosition: 'Βήμα {current} από {total}',
-  commandPaletteInputLimit: 'Λόγω ορίου εισόδου παραλείφθηκαν ορισμένα στοιχεία: εντολές.',
+  commandPaletteInputLimit: 'Ορισμένες εντολές παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εισόδου.',
 };
 
 registerLyraLocale('el', strings);

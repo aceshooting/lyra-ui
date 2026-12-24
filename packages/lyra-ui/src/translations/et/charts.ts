@@ -6,8 +6,8 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  histogramDistributionSummary: 'Täisjaotuses on {validCount} kehtivat valimit; {belowCount} jääb kuvatud vahemikest allapoole ja {aboveCount} ülespoole; {invalidCount} kehtetut valimit.',
-  histogramDistributionRange: 'Täheldatud valimivahemik: {min} kuni {max}.',
+  histogramDistributionSummary: 'Täisjaotuses on {validCount} kehtivat väärtust; {belowCount} jääb kuvatud vahemikest allapoole ja {aboveCount} ülespoole; {invalidCount} kehtetut väärtust.',
+  histogramDistributionRange: 'Täheldatud väärtuste vahemik: {min} kuni {max}.',
   chartAxisTotal: '{axis} kokku',
   chartPrimaryAxis: 'Põhitelg',
   chartSecondaryAxis: 'Lisatelg',
@@ -21,8 +21,8 @@ const strings: LyraLocaleStrings = {
   scatterPointSelected: 'Valitud',
   scatterPointPinned: 'Kinnitatud',
   chartSeriesNoData: '{label}: andmed puuduvad',
-  chartSummaryWithData: 'Diagramm ({type}). {summaries}.',
-  chartSummaryEmpty: 'Diagramm ({type}) ilma andmeteta.',
+  chartSummaryWithData: '{type}. {summaries}.',
+  chartSummaryEmpty: '{type} ilma andmeteta.',
   chartRenderUnavailable: 'Diagrammi joonistamine pole saadaval.',
   chartPreparedSummaryZoom: 'Suurendus kuvab ettevalmistatud kokkuvõtte; indekseeritud täpsustamine pole saadaval.',
   chartSpatialSummary: 'Kogu allikas: {count} punkti, x {minX} kuni {maxX}, y {minY} kuni {maxY}. Vaade: {matchedCount} punkti, x {viewMinX} kuni {viewMaxX}, y {viewMinY} kuni {viewMaxY}.',
@@ -72,7 +72,7 @@ const strings: LyraLocaleStrings = {
   liteChartInputLimitLast: 'Osa diagrammi andmeid jäeti välja, kuna sisendi piirang sai täis. Varaseimad kirjed jäeti välja. Väljajäetud väärtuste esitamiseks kasutage väiksemat või eelnevalt koondatud andmestikku.',
   chartMissingLibrary: 'Diagrammide joonistamiseks vajab see komponent valikulist paketti „chart.js”.',
   boxPlotMissingLibrary: 'Karpdiagrammide joonistamiseks vajab see komponent valikulist karpdiagrammi paketti.',
-  histogramInputLimit: 'Säilitatakse ainult 10 000 uusimat valimit. Suurema jaotuse esitamiseks andke lr-chart-ile eelnevalt vahemikeks jaotatud loendused.',
+  histogramInputLimit: 'Säilitatakse ainult 10 000 uusimat väärtust. Suurema jaotuse esitamiseks andke lr-chart-ile eelnevalt vahemikeks jaotatud loendused.',
   chart3dLabel: 'Kolmemõõtmeline diagramm',
   chart3dEmpty: 'Nähtavad diagrammiandmed puuduvad.',
   chart3dRow: '{label}, rida {index}/{total}',

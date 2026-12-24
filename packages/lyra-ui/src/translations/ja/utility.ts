@@ -58,7 +58,7 @@ const strings: LyraLocaleStrings = {
   tourDone: '完了',
   tourStepOf: '{total} ステップ中 {current} ステップ目',
   mentionMoreResults: {
-    other: 'さらに {count} 件の提案',
+    other: 'さらに {count} 件の候補',
   },
   mentionInputLimit: '最初の10,000件のメンション候補のみが利用できます。',
   diffViewHighlightLimit: '長いコードはシンタックスハイライトなしで表示されます。',
@@ -75,7 +75,7 @@ const strings: LyraLocaleStrings = {
   stylePanelElevationRaised: '浮き上がり',
   stylePanelElevationTonal: '色調',
   stylePanelTypography: '文字スタイル',
-  stylePanelChartPalette: 'グラフの配色',
+  stylePanelChartPalette: 'チャートの配色',
   stylePanelCustomAccent: 'カスタムアクセントカラー',
   stylePanelNoAccent: 'アクセントカラーなし',
   stylePanelAutomatic: '自動',

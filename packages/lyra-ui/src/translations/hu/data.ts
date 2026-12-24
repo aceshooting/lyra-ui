@@ -353,7 +353,7 @@ const strings: LyraLocaleStrings = {
   graphQueryNodeTypeLabel: 'Csomópont típusa',
   graphQueryBuilderLabel: 'Gráflekérdezés-szerkesztő',
   graphQueryStartLabel: 'Kiinduló entitás',
-  graphQueryEndLabel: 'Cél entitás',
+  graphQueryEndLabel: 'Célentitás',
   graphQueryMinHopsLabel: 'Lépések minimális száma',
   graphQueryMaxHopsLabel: 'Lépések maximális száma',
   graphQueryDirectionLabel: 'Irány',
@@ -460,7 +460,7 @@ const strings: LyraLocaleStrings = {
   flameGraphZoomedAnnouncement: 'Nagyítva erre: {name}, {value} ({share})',
   flameGraphZoomResetAnnouncement: 'Nagyítás visszaállítva erre: {name}',
   flameGraphKeyboardHelp: 'Használja a nyílbillentyűket a keretek közötti navigáláshoz, az Enter billentyűt a nagyításhoz és az Escape billentyűt a nagyítás visszaállításához.',
-  flameGraphTableLimit: 'A felső {shown} keret látható (összesen {total}).',
+  flameGraphTableLimit: 'Az első {shown} keret látható (összesen {total}).',
 };
 
 registerLyraLocale('hu', strings);

@@ -22,7 +22,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'objekt',
   jsonValue: 'hodnota',
   jsonCopyLabel: 'Kopírovat {label}',
-  jsonToggleLabel: 'Přepnout {label}',
+  jsonToggleLabel: 'Sbalit nebo rozbalit {label}',
   jsonItemCount: {
     few: '{count} položky',
     many: '{count} položky',
@@ -110,7 +110,7 @@ const strings: LyraLocaleStrings = {
   stylePanelDensityComfortable: 'Pohodlná',
   stylePanelDensityTouch: 'Dotyková',
   stylePanelAccent: 'Barva zvýraznění',
-  styleSelectedAccent: 'Vybraná zvýrazňující barva: {name}',
+  styleSelectedAccent: 'Vybraná barva zvýraznění: {name}',
   stylePanelReset: 'Obnovit výchozí nastavení',
   styleLookShadcn: 'shadcn',
   styleLookLyra: 'Lyra',

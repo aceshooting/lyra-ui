@@ -165,7 +165,7 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Kích thước thật',
   imageViewerAnnotate: 'Chú thích',
   imageViewerHighlightsLabel: 'Các vùng được đánh dấu',
-  imageViewerHighlightsLimited: 'Đang hiển thị {shown} trong tổng số {total} đoạn nổi bật.',
+  imageViewerHighlightsLimited: 'Đang hiển thị {shown} trong tổng số {total} vùng đánh dấu.',
   imageViewerUnlabeledHighlight: 'Vùng đánh dấu {index}',
   imageViewerAnnotationHint: 'Đã bật chế độ chú thích. Nhấn Enter để đặt vùng, dùng các phím mũi tên để di chuyển, Shift cùng phím mũi tên để đổi kích thước, Enter để lưu hoặc Escape để hủy.',
   imageViewerAnnotationBoxPosition: 'Vùng tại {x}%, {y}%, kích thước {width} × {height}%.',

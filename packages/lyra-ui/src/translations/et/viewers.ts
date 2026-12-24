@@ -168,7 +168,7 @@ const strings: LyraLocaleStrings = {
   },
   xmlViewerCopyDocument: 'Kopeeri XML lõikelauale',
   xmlViewerCopyNode: 'Kopeeri {name}',
-  xmlViewerToggleNode: 'Lülita sisse/välja: {name}',
+  xmlViewerToggleNode: 'Laienda või ahenda: {name}',
   geojsonViewLabel: 'Kaart',
   geojsonViewInvalid: 'See fail pole kehtiv GeoJSON.',
   geojsonViewFeatureCount: {

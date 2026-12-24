@@ -21,7 +21,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'објекат',
   jsonValue: 'вредност',
   jsonCopyLabel: 'Копирај {label}',
-  jsonToggleLabel: 'Укључи/искључи {label}',
+  jsonToggleLabel: 'Скупи или прошири {label}',
   jsonItemCount: {
     few: '{count} ставке',
     one: '{count} ставка',
@@ -51,7 +51,7 @@ const strings: LyraLocaleStrings = {
   elementPickerPicked: 'Изабрано: {label}',
   elementPickerCancelled: 'Избор елемента је отказан',
   knownDateDay: 'Дан',
-  exportFormatMenuLabel: 'Формат за {label}',
+  exportFormatMenuLabel: 'Формат: {label}',
   mentionSuggestions: 'Предлози',
   mentionResultCount: {
     few: '{count} предлога',
@@ -86,8 +86,8 @@ const strings: LyraLocaleStrings = {
   stylePanelElevationTonal: 'Тонско',
   stylePanelTypography: 'Типографија',
   stylePanelChartPalette: 'Палета графикона',
-  stylePanelCustomAccent: 'Прилагођена боја нагласка',
-  stylePanelNoAccent: 'Без боје нагласка',
+  stylePanelCustomAccent: 'Прилагођена боја истицања',
+  stylePanelNoAccent: 'Без боје истицања',
   stylePanelAutomatic: 'Аутоматски',
   stylePanelLookDefault: 'Подразумевано за стил',
   stylePanelLabel: 'Изглед',

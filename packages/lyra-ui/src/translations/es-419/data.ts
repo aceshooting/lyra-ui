@@ -8,11 +8,30 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   sequenceStripSourceKeyboardHelp: 'Use las flechas izquierda y derecha para inspeccionar los elementos adyacentes, Inicio y Fin para ir al primer y último elemento e Enter para activar el elemento inspeccionado.',
+  sequenceStripCellKeyboardHelp: 'Presione Enter o la barra espaciadora para activar este elemento.',
+  paginationInvalidPage: 'Ingrese una página del 1 al {max}.',
+  paginationInvalidPageUnknownTotal: 'Ingrese un número de página entero igual o mayor que 1.',
   heatmapSourceKeyboardHelp: 'Use las flechas para moverse entre celdas, Control+Inicio o Control+Fin para ir a la primera o última celda, Enter para activar una celda y Mayús+Enter para seleccionar su rango agregado.',
+  ganttPickedUp: '{title} seleccionado. Use las flechas izquierda y derecha para moverlo, Mayús con las flechas izquierda y derecha para cambiar su final, Mayús con las flechas arriba y abajo para cambiar su progreso, Espacio o Enter para soltarlo o Escape para cancelar.',
+  pivotTableBuilderHelp: 'Use las teclas de flecha para moverse entre los campos. Mantenga presionado Control o Comando y presione Arriba o Abajo para mover un campo a otra área, o Izquierda o Derecha para reordenarlo. Presione Suprimir para quitarlo.',
+  kanbanKeyboardHelp: 'Presione Espacio o Enter para tomar una tarjeta; después, use las flechas para moverla, Espacio o Enter para soltarla o Escape para cancelar.',
+  kanbanCardGrabbed: 'Se tomó {card} en {position}.',
+  kanbanCardMoved: 'Se movió {card} a {position}.',
+  kanbanMoveCancelled: 'Se devolvió {card} a {position}.',
+  kanbanMoveNotApplied: 'No se aplicó el movimiento de {card}.',
+  kanbanLimitReached: '{column} alcanzó su límite de {limit}.',
+  statTrendIncreased: 'aumentó {value}',
+  statTrendDecreased: 'disminuyó {value}',
   flowNodeMoved: '{label} se movió a {x}, {y}',
   flowConnectStarted: 'Conectando desde {label}. Las flechas eligen el destino, Enter conecta y Escape cancela.',
   flowConnectCommitted: '{source} se conectó con {target}',
   flowMinimapInstructions: 'Las flechas desplazan la vista. Más y menos aplican zoom. Enter o Inicio ajusta el flujo de trabajo.',
+  queryBuilderAddCondition: 'Agregar una condición',
+  queryBuilderConditionAdded: 'Condición {index} agregada',
+  documentLibraryCursorFailed: 'No se pudo cargar este lote de documentos.',
+  funnelDropoffIncreased: 'aumentó {value}',
+  funnelDropoffDecreased: 'disminuyó {value}',
+  flameGraphKeyboardHelp: 'Use las teclas de flecha para navegar por los marcos, Enter para acercar y Escape para restablecer el zoom.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

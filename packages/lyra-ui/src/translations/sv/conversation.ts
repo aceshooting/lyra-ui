@@ -225,7 +225,7 @@ const strings: LyraLocaleStrings = {
     one: 'Tråd löst ({count} kommentar)',
     other: 'Tråd löst ({count} kommentarer)',
   },
-  commentThreadResolve: 'Lös',
+  commentThreadResolve: 'Markera som löst',
   commentThreadReopen: 'Öppna igen',
   commentThreadResolvedAnnounce: 'Tråd löst.',
   commentThreadReopenedAnnounce: 'Tråd öppnad igen.',
@@ -243,7 +243,7 @@ const strings: LyraLocaleStrings = {
   commentThreadCommentAdded: 'Kommentar skickad.',
   commentThreadCommentEdited: 'Kommentar uppdaterad.',
   commentThreadCommentDeleted: 'Kommentar borttagen.',
-  commentThreadInputLimit: 'Vissa kommentarer utelämnades eftersom en inmatningsgräns nåddes.',
+  commentThreadInputLimit: 'Vissa kommentarer utelämnades eftersom en indatagräns nåddes.',
 };
 
 registerLyraLocale('sv', strings);

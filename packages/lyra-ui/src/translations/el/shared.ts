@@ -149,7 +149,7 @@ const strings: LyraLocaleStrings = {
   edit: 'Επεξεργασία',
   invalidJson: 'Μη έγκυρο JSON.',
   fieldRequired: 'Αυτό το πεδίο είναι υποχρεωτικό.',
-  unsupportedFieldType: 'Μη υποστηριζόμενος τύπος πεδίου "{type}".',
+  unsupportedFieldType: 'Μη υποστηριζόμενος τύπος πεδίου «{type}».',
   valueInvalid: 'Η τιμή δεν είναι έγκυρη.',
   textareaCharacterCount: {
     one: '{count} χαρακτήρας',
@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Εισερχόμενο',
   neighborDirectionOut: 'Εξερχόμενο',
   neighborDirectionBoth: 'Αμφίδρομο',
-  ragEvalDashboardRunsLimit: 'Εμφανίζονται μόνο οι πρώτες {count} εκτελέσεις αξιολόγησης.',
+  ragEvalDashboardRunsLimit: 'Εμφανίζονται μόνο οι {count} πιο πρόσφατες εκτελέσεις αξιολόγησης.',
   promptStudioRoleSystem: 'Σύστημα',
   promptStudioRoleUser: 'Χρήστης',
   promptStudioRoleAssistant: 'Βοηθός',

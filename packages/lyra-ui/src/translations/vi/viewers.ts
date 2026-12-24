@@ -145,7 +145,7 @@ const strings: LyraLocaleStrings = {
   pageRailPageHighlighted: {
     other: 'Trang {page}, {count} đoạn được đánh dấu',
   },
-  notebookViewerLabel: 'Trình xem sổ tay',
+  notebookViewerLabel: 'Trình xem sổ tay Jupyter',
   notebookViewerInvalid: 'Tệp này không phải sổ tay Jupyter hợp lệ.',
   notebookViewerUnsupportedVersion: 'Không hỗ trợ định dạng sổ tay {version}.',
   notebookViewerTooManyCells: 'Sổ tay này có quá nhiều ô để hiển thị.',
@@ -160,13 +160,13 @@ const strings: LyraLocaleStrings = {
   xmlViewerLabel: 'Trình xem XML',
   xmlViewerParseError: 'Không thể phân tích tài liệu này dưới dạng XML.',
   xmlViewerTooManyNodes: 'Tài liệu này có quá nhiều nút để hiển thị.',
-  xmlViewerLimit: 'Chỉ các nút {count} đầu tiên được hiển thị.',
+  xmlViewerLimit: 'Chỉ hiển thị {count} nút đầu tiên.',
   xmlViewerChildCount: {
     other: '{count} nút con',
   },
   xmlViewerCopyDocument: 'Sao chép XML vào bộ nhớ tạm',
   xmlViewerCopyNode: 'Sao chép {name}',
-  xmlViewerToggleNode: 'Bật/tắt {name}',
+  xmlViewerToggleNode: 'Mở rộng hoặc thu gọn {name}',
   geojsonViewLabel: 'Bản đồ',
   geojsonViewInvalid: 'Tệp này không phải GeoJSON hợp lệ.',
   geojsonViewFeatureCount: {

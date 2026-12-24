@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'Iskanje ukazov …',
   commandPaletteEmpty: 'Ni ustreznih ukazov.',
   commandPaletteResults: 'Ukazi',
-  panelToggle: 'Preklopi ploščo',
+  panelToggle: 'Preklopi podokno',
   dockPanelResize: 'Spremeni velikost podokna',
   responsivePanel: 'Podokno',
   breadcrumb: 'Drobtinice',

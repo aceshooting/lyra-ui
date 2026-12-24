@@ -221,7 +221,7 @@ const strings: LyraLocaleStrings = {
   mapCancelDrawing: 'Otkaži crtanje',
   mapDrawingVertices: 'Vrhovi: {count}',
   mapDrawingUnavailable: 'Crtež nije moguće ažurirati',
-  mapCopyCoordinates: 'Kopiraj geografsku širinu i dužinu',
+  mapCopyCoordinates: 'Kopiraj zemljopisnu širinu i dužinu',
   mapOpenInMaps: 'Otvori u kartama',
   mapDrawingInvalidCoordinate: 'Odaberite valjanu koordinatu na karti',
   mapDrawingDuplicateVertex: 'Odaberite drugi vrh',

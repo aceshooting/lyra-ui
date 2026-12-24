@@ -9,7 +9,7 @@ const strings: LyraLocaleStrings = {
   rating: 'Ocena',
   calloutAnnouncementWithContext: '{context}: {content}',
   closeWithContext: 'Zapri: {snippet}',
-  closeWithTruncatedContext: 'Zapri: {snippet}…',
+  closeWithTruncatedContext: 'Zapri: {snippet} …',
   toastContentIncomplete: 'Obvestilo z nepopolno vsebino',
   toastOverflow: 'Neprikazana obvestila: {count}.',
   toastRegion: 'Obvestila',

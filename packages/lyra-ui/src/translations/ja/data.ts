@@ -23,7 +23,7 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} 区間',
   },
-  timeStripSummary: 'セグメント: {count}。軸: {min}～{max}。',
+  timeStripSummary: 'セグメント：{count}。軸：{min}～{max}。',
   timeStripSegment: '{label}、{start}～{end}',
   timeStripStart: '開始',
   timeStripEnd: '終了',
@@ -271,7 +271,7 @@ const strings: LyraLocaleStrings = {
   flowStatusWithDetail: '{status}：{detail}',
   flowSourceRevealSourceNode: '{edge} のソースノード {node} に移動',
   flowSourceRevealTargetNode: '{edge} のターゲットノード {node} に移動',
-  flowSourceRecordMatches: '一致するレコード: {count}',
+  flowSourceRecordMatches: '一致するレコード：{count}',
   flowRunStatusLabel: '実行状況',
   flowRunSummary: {
     other: '{total} ステップ中 {done} ステップ完了',
@@ -361,7 +361,7 @@ const strings: LyraLocaleStrings = {
   dataGridRowLimit: {
     other: '最初の {count} 行のみが表示されます。',
   },
-  dataGridToggleRow: '{row} 行の表示を切り替える',
+  dataGridToggleRow: '行の表示を切り替える：{row}',
   dataGridFilterColumn: '{column} を絞り込む',
   dataGridSelectPage: 'このページのすべての行を選択',
   tableRowLimit: {
@@ -414,7 +414,7 @@ const strings: LyraLocaleStrings = {
   logViewerFieldKey: 'フィールド',
   logViewerFieldValue: '値',
   logViewerFieldsTruncated: '追加の入れ子フィールドは省略されました。',
-  logViewerValueTruncated: '短縮表示: {total} 文字中 {shown} 文字を表示しています。',
+  logViewerValueTruncated: '短縮表示：{total} 文字中 {shown} 文字を表示しています。',
   logViewerCircular: '循環参照',
   logViewerLimit: '全 {total} 件のログ項目のうち、最新の {shown} 件を表示しています。',
   logViewerEntryDetails: '項目の詳細',

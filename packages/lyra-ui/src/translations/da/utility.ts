@@ -20,7 +20,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'objekt',
   jsonValue: 'værdi',
   jsonCopyLabel: 'Kopiér {label}',
-  jsonToggleLabel: 'Skift {label}',
+  jsonToggleLabel: 'Udvid eller skjul {label}',
   jsonItemCount: {
     one: '{count} element',
     other: '{count} elementer',
@@ -75,7 +75,7 @@ const strings: LyraLocaleStrings = {
   stylePanelShape: 'Form',
   stylePanelShapeRounded: 'Afrundet',
   stylePanelShapeSquare: 'Firkantet',
-  stylePanelElevation: 'Højde',
+  stylePanelElevation: 'Hævning',
   stylePanelElevationFlat: 'Flad',
   stylePanelElevationRaised: 'Hævet',
   stylePanelElevationTonal: 'Tonal',

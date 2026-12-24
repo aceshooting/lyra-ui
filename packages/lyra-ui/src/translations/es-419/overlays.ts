@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   kbdEnterWord: 'Enter',
+  sheetSnapped: 'Se redimensionó el panel a {size}',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

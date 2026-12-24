@@ -14,7 +14,7 @@ const strings: LyraLocaleStrings = {
   chartPointLabel: 'Точка {n}',
   chartPointCoordinates: 'x: {x}, y: {y}',
   chartBubblePointCoordinates: 'x: {x}, y: {y}, радиус: {radius}',
-  chartBandRange: 'с {lower} по {upper}',
+  chartBandRange: 'от {lower} до {upper}',
   chartLabeledPoint: '{label} — {coordinates}',
   scatterColorScale: 'Цветовая шкала',
   scatterColorScaleRange: '{label}: от {min} до {max}',

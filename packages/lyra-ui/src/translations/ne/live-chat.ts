@@ -93,7 +93,7 @@ const strings: LyraLocaleStrings = {
   liveErrorTimeout: 'अनुरोध पूरा गर्न धेरै समय लाग्यो। फेरि प्रयास गर्नुहोस्।',
   liveErrorNetwork: 'नेटवर्क जडान असफल भयो। जडान जाँचेर फेरि प्रयास गर्नुहोस्।',
   liveErrorConversationFull: 'कुराकानीको सीमा पुगेको छ। नयाँ च्याट सुरु गर्नुहोस्।',
-  liveErrorSearchLimit: 'यो उत्तरका लागि खोजीको सीमा पुगेको छ।',
+  liveErrorSearchLimit: 'यो जवाफका लागि खोजीको सीमा पुगेको छ।',
   liveErrorFailed: 'केही गडबड भयो। फेरि प्रयास गर्नुहोस्।',
   liveErrorContextTooLarge: 'यो पृष्ठले प्रश्नसँगै धेरै डेटा पठायो।',
   liveErrorConflict: 'यो कुराकानी यहाँ सुरक्षित गर्न सकिँदैन।',

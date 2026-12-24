@@ -101,7 +101,7 @@ const strings: LyraLocaleStrings = {
   pdfViewerMissingLibrary: 'يحتاج هذا العارض إلى تثبيت الحزمة الاختيارية "pdfjs-dist" لعرض ملفات PDF.',
   pdfViewerPageOf: 'الصفحة {page} من {total}',
   pdfViewerPageFailed: 'تعذّر تحميل الصفحة {page}.',
-  pdfViewerPageHighlights: 'إبرازات الصفحة {page}',
+  pdfViewerPageHighlights: 'التمييزات في الصفحة {page}',
   pdfViewerZoomIn: 'تكبير',
   pdfViewerZoomOut: 'تصغير',
   pdfViewerPreviousPage: 'الصفحة السابقة',

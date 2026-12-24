@@ -60,7 +60,7 @@ const strings: LyraLocaleStrings = {
   liveProviderDataNotice: 'Les questions et les résultats des outils sont envoyés à {provider}.',
   liveStoredNotice: 'Ce site enregistre cette conversation.',
   liveNotSaved: 'Cette réponse n’a pas été enregistrée.',
-  liveUsage: 'Jetons en entrée : {input}, jetons en sortie : {output}',
+  liveUsage: 'Tokens en entrée : {input}, tokens en sortie : {output}',
   liveUsageBrowser: 'Décompte effectué par le navigateur',
   liveTurnsLeft: 'Questions restantes : {count}',
   liveUnauthorized: 'Connectez-vous pour poursuivre cette conversation.',

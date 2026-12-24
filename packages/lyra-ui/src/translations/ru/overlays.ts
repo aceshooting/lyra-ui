@@ -41,7 +41,7 @@ const strings: LyraLocaleStrings = {
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdShortcutSeparator: '+',
-  actionBarLabel: 'Действия с выбором',
+  actionBarLabel: 'Действия с выбранным',
   actionBarSelectedCount: 'Выбрано: {count}',
   actionBarClearSelection: 'Снять выделение',
   actionBarSelectionCleared: 'Выделение снято',

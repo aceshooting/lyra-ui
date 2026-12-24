@@ -33,7 +33,7 @@ const strings: LyraLocaleStrings = {
   jsonViewerLabel: 'JSON',
   pollPause: 'Szüneteltetés',
   pollResume: 'Folytatás',
-  pollRefresh: 'Frissíts most',
+  pollRefresh: 'Frissítés most',
   pollInactive: 'Inaktív',
   pollRefreshing: 'Frissítés…',
   pollPaused: 'Szüneteltetve',

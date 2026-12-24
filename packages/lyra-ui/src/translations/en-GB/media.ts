@@ -7,6 +7,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   mapInitializationFailed: 'The map could not be initialised.',
+  mapPickAtCenter: 'Pick at map centre',
+  mapDrawAtCenter: 'Add vertex at map centre',
 };
 
 registerLyraLocaleDelta('en-GB', 'en', strings, { dir: 'ltr' });

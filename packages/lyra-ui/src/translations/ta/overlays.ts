@@ -15,9 +15,9 @@ const strings: LyraLocaleStrings = {
   toastRegion: 'அறிவிப்புகள்',
   notificationListEmpty: 'அறிவிப்புகள் இல்லை.',
   notificationListUnread: 'படிக்காதது',
-  notificationListMarkRead: 'படித்ததாகக் குறிக்கவும்',
-  notificationListMarkReadFor: 'படித்ததாகக் குறிக்கவும்: {title}',
-  notificationListMarkAllRead: 'அனைத்தையும் படித்ததாகக் குறிக்கவும்',
+  notificationListMarkRead: 'படித்ததாகக் குறி',
+  notificationListMarkReadFor: 'படித்ததாகக் குறி: {title}',
+  notificationListMarkAllRead: 'அனைத்தையும் படித்ததாகக் குறி',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape விசை',
   kbdTabWord: 'Tab விசை',
@@ -47,7 +47,7 @@ const strings: LyraLocaleStrings = {
   actionBarSelectionCleared: 'தேர்வு அழிக்கப்பட்டது',
   sheetLabel: 'பலகை',
   sheetResizeHandle: 'பலகை அளவை மாற்று',
-  sheetSnapped: 'பலகையின் அளவு {size} ஆக மாற்றப்பட்டது',
+  sheetSnapped: 'பலகையின் அளவு {size}-ஆக மாற்றப்பட்டது',
 };
 
 registerLyraLocale('ta', strings);

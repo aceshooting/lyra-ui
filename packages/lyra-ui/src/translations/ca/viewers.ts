@@ -124,7 +124,7 @@ const strings: LyraLocaleStrings = {
   pdfViewerAnnotationsOnPage: 'Anotacions de la pàgina {page}',
   pdfViewerAnnotationName: '{kind} {index}, pàgina {page}',
   pdfViewerDrawingSurface: 'Superfície de dibuix, pàgina {page}',
-  pdfViewerDrawingInstructions: 'Les tecles de fletxa mouen el marcador, Retorn comença i acaba, Esc cancel·la.',
+  pdfViewerDrawingInstructions: 'Les tecles de fletxa mouen el marcador, Retorn comença i acaba, Escapada cancel·la.',
   pdfViewerAnnotationAdded: 'S’ha afegit l’anotació',
   pdfViewerAnnotationRemoved: 'S’ha eliminat l’anotació',
   pdfViewerAnnotationUpdated: 'S’ha actualitzat l’anotació',

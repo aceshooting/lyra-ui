@@ -15,9 +15,9 @@ const strings: LyraLocaleStrings = {
   toastRegion: 'התראות',
   notificationListEmpty: 'אין התראות.',
   notificationListUnread: 'לא נקראה',
-  notificationListMarkRead: 'סימון כנקראה',
-  notificationListMarkReadFor: 'סימון כנקראה: {title}',
-  notificationListMarkAllRead: 'סימון כל ההתראות כנקראו',
+  notificationListMarkRead: 'סמן כנקראה',
+  notificationListMarkReadFor: 'סמן כנקראה: {title}',
+  notificationListMarkAllRead: 'סמן את כל ההתראות כנקראו',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab',
@@ -46,7 +46,7 @@ const strings: LyraLocaleStrings = {
   actionBarClearSelection: 'נקה בחירה',
   actionBarSelectionCleared: 'הבחירה נוקתה',
   sheetLabel: 'חלונית',
-  sheetResizeHandle: 'שנה את גודל הלוח',
+  sheetResizeHandle: 'שנה את גודל החלונית',
   sheetSnapped: 'גודל החלונית השתנה ל-{size}',
 };
 

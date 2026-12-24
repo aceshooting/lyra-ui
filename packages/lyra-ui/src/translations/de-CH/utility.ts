@@ -10,6 +10,7 @@ const strings: LyraLocaleStrings = {
   diffViewTooLarge: 'Der Diff ist zu gross für die Anzeige.',
   iconTooLarge: 'Die Symboldatei ist zu gross für die Anzeige.',
   iconSanitizerMissing: 'Für dieses Symbol muss das optionale Paket «dompurify» installiert sein, damit sicher gerendert werden kann.',
+  mentionInputLimit: 'Nur die ersten 10’000 Vorschläge für Erwähnungen sind verfügbar.',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });

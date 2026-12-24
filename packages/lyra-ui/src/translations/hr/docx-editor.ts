@@ -217,7 +217,7 @@ const strings: LyraLocaleStrings = {
   docxEditorTableApplyBorders: 'Primijeni obrube',
   docxEditorPanelRefreshHint: 'Osvježite ovu ploču da biste pregledali trenutačni dokument.',
   docxEditorInsertTable: 'Umetni tablicu',
-  docxEditorTableRows: 'Reci',
+  docxEditorTableRows: 'Retci',
   docxEditorTableColumns: 'Stupci',
   docxEditorTableSizeHint: 'Unesite cijeli broj od 1 do 20 za svaku dimenziju.',
   docxEditorTableStale: 'Dokument ili odabir se promijenio. Zatvorite ovaj dijaloški okvir i ponovno odaberite mjesto umetanja tablice.',

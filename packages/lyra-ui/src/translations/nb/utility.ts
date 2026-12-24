@@ -75,7 +75,7 @@ const strings: LyraLocaleStrings = {
   stylePanelShape: 'Form',
   stylePanelShapeRounded: 'Avrundet',
   stylePanelShapeSquare: 'Firkantet',
-  stylePanelElevation: 'Høyde',
+  stylePanelElevation: 'Heving',
   stylePanelElevationFlat: 'Flat',
   stylePanelElevationRaised: 'Hevet',
   stylePanelElevationTonal: 'Tonal',

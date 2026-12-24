@@ -84,7 +84,7 @@ const strings: LyraLocaleStrings = {
   matchMismatch: 'Значения не совпадают.',
   phoneInputLabel: 'Телефон',
   phoneInputIncomplete: 'Номер телефона указан не полностью.',
-  otpInputIncomplete: 'Введите все {total} символов.',
+  otpInputIncomplete: 'Введите все символы ({total}).',
   otpInputLabel: 'Код подтверждения',
   numberInputIncrease: 'Увеличить',
   numberInputDecrease: 'Уменьшить',

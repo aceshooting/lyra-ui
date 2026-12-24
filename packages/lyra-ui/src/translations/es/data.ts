@@ -75,8 +75,8 @@ const strings: LyraLocaleStrings = {
   paginationJumpToPage: 'Ir a la página {page}',
   paginationPageSize: 'Elementos por página',
   paginationPageSizeOption: '{count} por página',
-  paginationInvalidPage: 'Introduce una página del 1 al {max}.',
-  paginationInvalidPageUnknownTotal: 'Introduce un número de página entero igual o mayor que 1.',
+  paginationInvalidPage: 'Introduzca una página del 1 al {max}.',
+  paginationInvalidPageUnknownTotal: 'Introduzca un número de página entero igual o mayor que 1.',
   paginationEmptySummary: '{total} {itemLabel}',
   paginationAppliedUnknownTotal: 'Página {page}',
   trendOf: {
@@ -251,7 +251,7 @@ const strings: LyraLocaleStrings = {
   envListCopy: 'Copiar {name}',
   flowCanvasLabel: 'Lienzo del flujo de trabajo',
   flowCanvasLayoutLimit: 'Se omitieron algunos detalles del orden de las aristas porque se alcanzó el límite de trabajo del diseño del flujo.',
-  flowCanvasInputLimit: 'Se alcanzó un límite de entrada y se omitieron algunos elementos: nodos, enlaces o datos de nodos del diagrama de flujo.',
+  flowCanvasInputLimit: 'Se alcanzó un límite de entrada y se omitieron algunos elementos: nodos, aristas o datos de nodos del diagrama de flujo.',
   flowCanvasSummary: 'Flujo de trabajo con {nodeCount} nodos y {edgeCount} aristas',
   flowNode: 'Nodo {label}',
   flowNodeAfter: '{label}, después de {predecessors}',
@@ -469,7 +469,7 @@ const strings: LyraLocaleStrings = {
   flameGraphFrameDiffAnnouncement: '{name}, {value} ({share}), propio {self}, diferencia {diff}, profundidad {depth}',
   flameGraphZoomedAnnouncement: 'Zoom aplicado a {name}, {value} ({share})',
   flameGraphZoomResetAnnouncement: 'Zoom restablecido a {name}',
-  flameGraphKeyboardHelp: 'Usa las teclas de flecha para navegar por los marcos, Intro para acercar y Escape para restablecer el zoom.',
+  flameGraphKeyboardHelp: 'Use las teclas de flecha para navegar por los marcos, Intro para acercar y Escape para restablecer el zoom.',
   flameGraphTableLimit: 'Se muestran los {shown} marcos principales de {total}.',
 };
 

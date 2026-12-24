@@ -91,7 +91,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonNotReady: 'افتح مستندًا أولًا.',
   docxEditorReasonReadOnly: 'هذا المستند للقراءة فقط.',
   docxEditorReasonBusy: 'انتظر انتهاء العملية الحالية على المستند.',
-  docxEditorReasonComposing: 'أنه إدخال النص أولًا.',
+  docxEditorReasonComposing: 'أنهِ إدخال النص أولًا.',
   docxEditorReasonSelection: 'اختر تحديدًا صالحًا في المستند.',
   docxEditorReasonStale: 'تغيّر المستند أو التحديد الأصلي. أعد فتح الأوامر.',
   docxEditorReasonUnsupported: 'غير متاح لهذا المستند أو التحديد.',

@@ -7,7 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   copyJson: 'Salin JSON ke papan klip',
-  circularReference: 'Rujukan berpusing',
+  circularReference: 'Rujukan berkitar',
   copyDiff: 'Salin diff',
   diffViewOldLabel: 'Asal',
   diffViewNewLabel: 'Diubah',
@@ -15,11 +15,11 @@ const strings: LyraLocaleStrings = {
     other: '{count} baris tidak berubah'
   },
   diffViewTooLarge: 'Diff terlalu besar untuk dipaparkan.',
-  jsonArray: 'array',
-  jsonObject: 'object',
+  jsonArray: 'tatasusunan',
+  jsonObject: 'objek',
   jsonValue: 'nilai',
   jsonCopyLabel: 'Salin {label}',
-  jsonToggleLabel: 'Togol {label}',
+  jsonToggleLabel: 'Kembangkan atau runtuhkan {label}',
   jsonItemCount: {
     other: '{count} item'
   },
@@ -39,7 +39,7 @@ const strings: LyraLocaleStrings = {
   pollRefreshingAnnounce: 'Sedang dimuat semula.',
   randomContentPause: 'Jeda putaran',
   randomContentResume: 'Sambung semula putaran',
-  randomContentNext: 'Tunjuk yang lain',
+  randomContentNext: 'Papar yang lain',
   exportButtonLabel: 'Eksport',
   elementPickerActive: 'Pemilih elemen dihidupkan. Tuding pada elemen dan klik untuk memilihnya, atau gunakan kekunci anak panah dan tekan Enter. Tekan Escape untuk membatalkan.',
   elementPickerPicked: 'Dipilih: {label}',
@@ -58,7 +58,7 @@ const strings: LyraLocaleStrings = {
   tourDone: 'Selesai',
   tourStepOf: 'Langkah {current} daripada {total}',
   mentionMoreResults: {
-    other: '{count} lagi cadangan',
+    other: '{count} cadangan lagi',
   },
   mentionInputLimit: 'Hanya 10,000 cadangan sebutan pertama tersedia.',
   diffViewHighlightLimit: 'Kod panjang dipaparkan tanpa penyerlahan sintaks.',
@@ -109,10 +109,10 @@ const strings: LyraLocaleStrings = {
   },
   transferManagerResume: 'Sambung semula',
   transferManagerPauseAll: 'Jeda semua',
-  transferManagerResumeAll: 'Sambung semua',
+  transferManagerResumeAll: 'Sambung semula semua',
   transferManagerCancelAll: 'Batalkan semua',
   transferManagerRetryAll: 'Cuba semula semua',
-  transferManagerClearFinished: 'Alih keluar pemindahan yang telah tamat',
+  transferManagerClearFinished: 'Buang pemindahan yang telah tamat',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} daripada {total}',
   transferManagerEta: 'Baki masa: {duration}',

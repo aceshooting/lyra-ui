@@ -193,7 +193,7 @@ const strings: LyraLocaleStrings = {
   attachmentMenuAudio: 'Nahrať zvuk',
   flagLoadError: 'Vlajka nie je k dispozícii',
   mapMarker: 'Značka na mape',
-  mapToggleAttribution: 'Prepnúť atribúciu',
+  mapToggleAttribution: 'Zobraziť alebo skryť zdroje mapy',
   mapFeedback: 'Spätná väzba k mape',
   mapGeolocateFindLocation: 'Nájsť moju polohu',
   mapGeolocateUnavailable: 'Poloha nie je k dispozícii',

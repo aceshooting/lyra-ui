@@ -121,7 +121,7 @@ const strings: LyraLocaleStrings = {
   },
   threadListEmpty: 'Még nincsenek beszélgetések',
   agentWorkspaceLabel: 'Ügynök munkaterülete',
-  agentWorkspaceInputLimit: '{collection}: Összesen {total} bejegyzésből csak {count} marad meg.',
+  agentWorkspaceInputLimit: '{collection}: összesen {total} bejegyzésből csak {count} marad meg.',
   agentWorkspaceConversation: 'Beszélgetés',
   agentWorkspaceDetails: 'Futtatás részletei',
   agentWorkspaceRun: 'Ügynökfuttatás',

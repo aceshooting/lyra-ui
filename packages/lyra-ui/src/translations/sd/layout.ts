@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'سلائيڊون',
   scrollPrevious: 'پوئتي اسڪرول ڪريو',
   scrollNext: 'اڳتي اسڪرول ڪريو',
-  toggleNavigation: 'نيويگيشن ٽوگل ڪريو',
+  toggleNavigation: 'رهنمائي ڏيکاريو يا لڪايو',
   resizeNavigation: 'رهنمائي جو ماپ بدلايو',
   appRailPin: 'رهنمائي پن ڪريو',
   appRailItemToggle: '{label} ڏيکاريو يا لڪايو',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'ڪمانڊ ڳوليو…',
   commandPaletteEmpty: 'ملندڙ ڪمانڊ نه آهن.',
   commandPaletteResults: 'ڪمانڊ',
-  panelToggle: 'پينل ٽوگل ڪريو',
+  panelToggle: 'پينل ڏيکاريو يا لڪايو',
   dockPanelResize: 'پينل جو ماپ بدلايو',
   responsivePanel: 'پينل',
   breadcrumb: 'رستي جي نشاندهي',
@@ -55,8 +55,8 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'ترتيب بدلائڻ منسوخ ٿيو.',
   reorderItemMovedPosition: 'جڳهه {index} تي منتقل ڪيو ويو',
   commandPaletteResultCount: {
-    one: '{count} حڪم',
-    other: '{count} حڪم',
+    one: '{count} ڪمانڊ',
+    other: '{count} ڪمانڊون',
   },
   tabCloseAction: '{label} بند ڪريو',
   tabGroupMore: 'وڌيڪ',
@@ -66,8 +66,8 @@ const strings: LyraLocaleStrings = {
   stepperStateLoading: 'لوڊ ٿي رهيو آهي',
   stepperStateDisabled: 'دستياب ناهي',
   stepperSteps: 'مرحلا',
-  stepperStepPosition: 'مرحلو {current} مان {total}',
-  commandPaletteInputLimit: 'ان پٽ جي حد پوري ٿيڻ سبب ڪجهه حڪم ڇڏيا ويا آهن.',
+  stepperStepPosition: '{total} مان مرحلو {current}',
+  commandPaletteInputLimit: 'ان پٽ جي حد پوري ٿيڻ سبب ڪجهه ڪمانڊون ڇڏيون ويون آهن.',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

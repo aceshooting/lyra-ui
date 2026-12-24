@@ -131,7 +131,7 @@ const strings: LyraLocaleStrings = {
   docxEditorColorBlue: 'Koʻk',
   docxEditorColorDarkBlue: 'Toʻq koʻk',
   docxEditorColorTeal: 'Koʻkimtir yashil',
-  docxEditorColorPurple: 'Qirmizi',
+  docxEditorColorPurple: 'Siyohrang',
   docxEditorColorPink: 'Pushti',
   docxEditorColorViolet: 'Binafsha',
   docxEditorColorDarkYellow: 'Toʻq sariq',

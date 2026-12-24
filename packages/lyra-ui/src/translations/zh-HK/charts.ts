@@ -7,7 +7,8 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-
+  chartMissingLibrary: '此組件需要安裝選用的 "chart.js" 套件才能繪製圖表。',
+  boxPlotMissingLibrary: '此組件需要安裝選用的盒鬚圖圖表套件才能繪製盒鬚圖。',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });

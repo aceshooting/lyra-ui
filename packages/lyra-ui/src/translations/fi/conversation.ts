@@ -225,7 +225,7 @@ const strings: LyraLocaleStrings = {
     one: 'Ketju ratkaistu ({count} kommentti)',
     other: 'Ketju ratkaistu ({count} kommenttia)',
   },
-  commentThreadResolve: 'Ratkaise',
+  commentThreadResolve: 'Merkitse ratkaistuksi',
   commentThreadReopen: 'Avaa uudelleen',
   commentThreadResolvedAnnounce: 'Ketju ratkaistu.',
   commentThreadReopenedAnnounce: 'Ketju avattu uudelleen.',

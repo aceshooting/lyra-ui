@@ -9,6 +9,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   attachmentMenuImage: '上傳相片',
   fileInputDefaultLabel: '將檔案拖放到此處，或點擊瀏覽',
+  qrCodeMissingLibrary: '此組件需要安裝選用的 "qrcode" 套件才能產生 QR Code。',
+  mapMissingLibrary: '此組件需要安裝選用的 "{package}" 套件才能繪製地圖。',
   mapActivate: '顯示互動地圖',
   mapSquareMeters: '{value}平方米',
 };

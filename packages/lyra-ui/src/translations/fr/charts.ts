@@ -70,7 +70,7 @@ const strings: LyraLocaleStrings = {
   liteChartZoomSampled: 'Le graphique et son tableau de données présentent un échantillon de cette plage. Zoomez pour voir chaque point.',
   liteChartInputLimitFirst: 'Certaines données du graphique ont été omises car une limite d’entrée a été atteinte. Les dernières entrées ont été omises. Fournissez un jeu de données plus petit ou préalablement agrégé pour représenter les valeurs omises.',
   liteChartInputLimitLast: 'Certaines données du graphique ont été omises car une limite d’entrée a été atteinte. Les entrées les plus anciennes ont été omises. Fournissez un jeu de données plus petit ou préalablement agrégé pour représenter les valeurs omises.',
-  chartMissingLibrary: 'Ce composant nécessite le paquet optionnel "chart.js" pour afficher les graphiques.',
+  chartMissingLibrary: 'Ce composant nécessite le paquet optionnel « chart.js » pour afficher les graphiques.',
   boxPlotMissingLibrary: 'Ce composant nécessite le paquet optionnel de boîtes à moustaches pour les afficher.',
   histogramInputLimit: 'Seuls les 10 000 échantillons les plus récents sont conservés. Fournissez à lr-chart des effectifs préalablement regroupés par classes pour représenter une distribution plus étendue.',
   chart3dLabel: 'Graphique 3D',

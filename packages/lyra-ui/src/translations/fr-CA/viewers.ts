@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   contactViewerEmailLabel: 'Courriel',
+  contactViewerAddressFormat: '{poBox}\n{extendedAddress}\n{streetAddress}\n{locality} {region} {postalCode}\n{country}',
   contactViewerTypeCell: 'Cellulaire',
   documentPreviewTypeEmail: 'courriel',
   emailViewerLabel: 'Visionneuse de courriels',

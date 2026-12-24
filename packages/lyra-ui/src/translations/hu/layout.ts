@@ -55,8 +55,8 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'Átrendezés megszakítva.',
   reorderItemMovedPosition: 'Áthelyezve, új pozíció: {index}',
   commandPaletteResultCount: {
-    one: '{count} parancsot',
-    other: '{count} parancsot',
+    one: '{count} parancs',
+    other: '{count} parancs',
   },
   tabCloseAction: 'Bezárás: {label}',
   tabGroupMore: 'Továbbiak',

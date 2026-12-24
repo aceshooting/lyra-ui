@@ -8,7 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   openCalendar: 'Naptár megnyitása',
   comboboxLoadError: 'Nem sikerült betölteni a lehetőségeket.',
-  comboboxRichContentUnavailable: 'A beállítások formázott tartalma nem érhető el. Egyszerű címkék jelennek meg.',
+  comboboxRichContentUnavailable: 'A lehetőségek formázott tartalma nem érhető el. Egyszerű címkék jelennek meg.',
   comboboxSelectedOverflow: '+{n} további',
   checkboxRequired: 'A folytatáshoz jelölje be ezt a négyzetet.',
   checkboxGroupRequired: 'Válasszon legalább egy lehetőséget.',

@@ -73,7 +73,7 @@ const strings: LyraLocaleStrings = {
   terminalLabel: 'Sortida del terminal',
   terminalDownload: 'Baixa el registre',
   terminalHighlightLine: 'Línia {line}',
-  terminalOutputTruncated: 'S\'ha omès part de la sortida perquè superava el límit de mida.',
+  terminalOutputTruncated: 'S’ha omès part de la sortida perquè superava el límit de mida.',
   schemaViewerIssueLimit: 'Només es mostren els primers {count} problemes de validació.',
   schemaViewerIssueError: 'Error:',
   schemaViewerIssueWarning: 'Advertència:',

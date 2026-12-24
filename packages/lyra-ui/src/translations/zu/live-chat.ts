@@ -24,7 +24,7 @@ const strings: LyraLocaleStrings = {
   liveStepDone: 'Iqediwe',
   liveStepError: 'Yehlulekile',
   liveToolSteps: 'Amathuluzi asetshenzisiwe: {tools}',
-  liveMetrics: 'Kuboniswe ngemizuzwana eyinkulungwane engu-{ms} ms',
+  liveMetrics: 'Kuboniswe ngo-{ms} ms',
   liveDashboardReady: 'Ideshibhodi ibuyekeziwe: {title}',
   livePanelsUpdated: 'Amaphaneli abuyekeziwe',
   liveProvisional: 'Okusalungiswa: imodeli isalungisa le deshibhodi.',

@@ -7,7 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   streamInterrupted: 'Flusso interrotto',
-  streamResume: 'Continua',
+  streamResume: 'Riprendi',
   genViewEmpty: 'Nessuna vista generata da visualizzare.',
   genViewInvalid: 'Questa vista generata non può essere visualizzata.',
   genViewLoading: 'Caricamento del componente…',
@@ -123,7 +123,7 @@ const strings: LyraLocaleStrings = {
   },
   threadListEmpty: 'Ancora nessuna conversazione',
   agentWorkspaceLabel: 'Area di lavoro dell’agente',
-  agentWorkspaceInputLimit: '{collection}: Vengono conservate solo {count} voci su {total}.',
+  agentWorkspaceInputLimit: '{collection}: vengono conservate solo {count} voci su {total}.',
   agentWorkspaceConversation: 'Conversazione',
   agentWorkspaceDetails: 'Dettagli esecuzione',
   agentWorkspaceRun: 'Esecuzione agente',
@@ -148,7 +148,7 @@ const strings: LyraLocaleStrings = {
   selectionToolbarLabel: 'Azioni sulla selezione',
   selectionAsk: 'Chiedi',
   selectionQuote: 'Cita',
-  selectionCite: 'Citazione',
+  selectionCite: 'Cita la fonte',
   promptInputLabel: 'Prompt IA',
   promptInputControls: 'Opzioni prompt',
   promptInputCollectionLimit: 'Parte dei dati del prompt è stata omessa perché è stato raggiunto un limite di input.',

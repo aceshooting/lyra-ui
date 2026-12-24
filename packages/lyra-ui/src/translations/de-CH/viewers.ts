@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   documentPreviewResourceTooLarge: 'Dieses Dokument ist zu gross für eine Vorschau.',
+  openapiViewerResponseTruncated: 'Die Antwort überschreitet die Grössenbegrenzung und wurde gekürzt.',
   documentViewerMissingSanitizer: 'Für diesen Betrachter muss das optionale Paket «dompurify» installiert sein, damit sicher gerendert werden kann.',
   docxViewerMissingConverter: 'Für diesen Betrachter muss das optionale Paket «mammoth» installiert sein, um dieses Dokument zu konvertieren.',
   datasetViewerMissingParser: 'Für diesen Betrachter muss das optionale Paket «papaparse» installiert sein, um diese Datei zu parsen.',

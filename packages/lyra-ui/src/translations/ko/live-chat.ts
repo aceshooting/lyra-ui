@@ -73,7 +73,7 @@ const strings: LyraLocaleStrings = {
   liveHistoryAll: '모든 대화',
   liveHistoryEmpty: '아직 저장된 대화가 없습니다.',
   liveHistoryDelete: '대화 삭제',
-  liveHistoryDeleteConfirm: '이 대화를 삭제할까요? 삭제하면 되돌릴 수 없습니다.',
+  liveHistoryDeleteConfirm: '이 대화를 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.',
   liveErrorAborted: '중지되었습니다.',
   liveErrorProviderAuth: '제공업체에서 API 키를 승인하지 않았습니다.',
   liveErrorProviderRateLimit: '제공업체에서 요청 수를 제한하고 있습니다. 잠시 후 다시 시도하세요.',

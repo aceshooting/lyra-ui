@@ -8,8 +8,8 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   rating: 'Ìṣàyẹ̀wò',
   calloutAnnouncementWithContext: '{context}: {content}',
-  closeWithContext: 'Pá: {snippet}',
-  closeWithTruncatedContext: 'Pá: {snippet}…',
+  closeWithContext: 'Pa dé: {snippet}',
+  closeWithTruncatedContext: 'Pa dé: {snippet}…',
   toastContentIncomplete: 'Ìfitónilétí tó ní àkóónú tí kò pé',
   toastOverflow: 'Àwọn ìfitónilétí tí a kò fi hàn: {count}.',
   toastRegion: 'Àwọn ìfitónilétí',

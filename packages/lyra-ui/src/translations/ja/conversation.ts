@@ -7,7 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   streamInterrupted: 'ストリームが中断されました',
-  streamResume: '続ける',
+  streamResume: '再開',
   genViewEmpty: '表示する生成済みビューはありません。',
   genViewInvalid: 'この生成済みビューは表示できません。',
   genViewLoading: 'コンポーネントを読み込み中…',
@@ -189,7 +189,7 @@ const strings: LyraLocaleStrings = {
   voicePickerPreviewFailed: '音声を試聴できません。',
   voicePickerStopPreview: '試聴を停止',
   realtimeSessionLabel: 'リアルタイムセッション',
-  realtimeSessionDisconnected: '切断',
+  realtimeSessionDisconnected: '切断済み',
   realtimeSessionConnecting: '接続中',
   realtimeSessionConnected: '接続済み',
   realtimeSessionReconnecting: '再接続中',

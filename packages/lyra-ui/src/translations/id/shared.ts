@@ -187,7 +187,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Masuk',
   neighborDirectionOut: 'Keluar',
   neighborDirectionBoth: 'Dua arah',
-  ragEvalDashboardRunsLimit: 'Hanya {count} proses evaluasi pertama yang ditampilkan.',
+  ragEvalDashboardRunsLimit: 'Hanya {count} proses evaluasi terbaru yang ditampilkan.',
   promptStudioRoleSystem: 'Sistem',
   promptStudioRoleUser: 'Pengguna',
   promptStudioRoleAssistant: 'Asisten',

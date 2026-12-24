@@ -21,7 +21,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: 'objekts',
   jsonValue: 'vērtība',
   jsonCopyLabel: 'Kopēt {label}',
-  jsonToggleLabel: 'Pārslēgt {label}',
+  jsonToggleLabel: 'Sakļaut vai izvērst {label}',
   jsonItemCount: {
     one: '{count} vienums',
     other: '{count} vienumi',
@@ -51,7 +51,7 @@ const strings: LyraLocaleStrings = {
   elementPickerPicked: 'Izvēlēts: {label}',
   elementPickerCancelled: 'Elementa izvēle atcelta',
   knownDateDay: 'Diena',
-  exportFormatMenuLabel: '{label} formāts',
+  exportFormatMenuLabel: '{label}: formāts',
   mentionSuggestions: 'Ieteikumi',
   mentionResultCount: {
     one: '{count} ieteikums',
@@ -124,7 +124,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Turpināt visus',
   transferManagerCancelAll: 'Atcelt visus',
   transferManagerRetryAll: 'Mēģināt visus vēlreiz',
-  transferManagerClearFinished: 'Noņemt beigušās pārsūtīšanas',
+  transferManagerClearFinished: 'Noņemt pabeigtos pārsūtījumus',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} no {total}',
   transferManagerEta: 'Atlicis: {duration}',

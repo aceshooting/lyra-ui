@@ -40,7 +40,7 @@ const strings: LyraLocaleStrings = {
   chartTypeLine: 'Viiva',
   chartTypeBar: 'Pylväs',
   chartTypeScatter: 'Hajonta',
-  chartTypePie: 'Piirakka',
+  chartTypePie: 'Ympyrä',
   chartTypeDoughnut: 'Rengas',
   chartTypeRadar: 'Tutka',
   chartTypePolarArea: 'Polaarialue',

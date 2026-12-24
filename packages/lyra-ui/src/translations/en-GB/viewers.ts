@@ -6,6 +6,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  openapiViewerNoSecurity: 'No authorisation required',
   contactViewerOrganization: 'Organisation: {value}',
 };
 

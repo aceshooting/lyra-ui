@@ -24,7 +24,7 @@ const strings: LyraLocaleStrings = {
   kbdSpaceWord: 'Leertaste',
   kbdDeleteVisual: 'Entf',
   kbdDeleteWord: 'Entfernen',
-  kbdHomeWord: 'Pos 1',
+  kbdHomeWord: 'Pos1',
   kbdEndWord: 'Ende',
   kbdPageUpVisual: 'Bild ↑',
   kbdPageUpWord: 'Bild auf',

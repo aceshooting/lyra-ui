@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Mai shigowa',
   neighborDirectionOut: 'Mai fita',
   neighborDirectionBoth: 'Ta ɓangarorin biyu',
-  ragEvalDashboardRunsLimit: 'Ana nuna gudanarwar kimantawa {count} na farko kawai.',
+  ragEvalDashboardRunsLimit: 'Ana nuna gudanarwar kimantawa {count} na baya-bayan nan kawai.',
   promptStudioRoleSystem: 'Tsari',
   promptStudioRoleUser: 'Mai amfani',
   promptStudioRoleAssistant: 'Mataimaki',
@@ -215,7 +215,7 @@ const strings: LyraLocaleStrings = {
   sourceSearchUnavailable: 'Babu bincike don wannan tushen bayanai.',
   sourceSelectionLoading: 'Ana loda abubuwan da aka zaɓa…',
   sourceSelectionFailed: 'Ba a iya loda abubuwan da aka zaɓa ba.',
-  chartInputLimit: 'An bar wasu bayanan zane saboda an kai iyakar shigarwa. Bayar da ƙaramin rukunin bayanai ko wanda aka taƙaita tun farko don nuna ƙimomin da aka bari.',
+  chartInputLimit: 'An bar wasu bayanan jadawali saboda an kai iyakar shigarwa. Bayar da ƙaramin rukunin bayanai ko wanda aka taƙaita tun farko don nuna ƙimomin da aka bari.',
   catalogPickerInputLimit: 'An bar wasu shigarwar kundin zaɓuɓɓuka saboda an kai iyakar shigarwa.',
   tagFacetLimit: {
     one: '+{count} ƙarin alamar rarrabawa',

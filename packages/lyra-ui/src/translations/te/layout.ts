@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'స్లైడ్‌లు',
   scrollPrevious: 'వెనక్కి స్క్రోల్ చేయండి',
   scrollNext: 'ముందుకు స్క్రోల్ చేయండి',
-  toggleNavigation: 'నావిగేషన్‌ను చూపించు/దాచు',
+  toggleNavigation: 'నావిగేషన్‌ను చూపించండి లేదా దాచండి',
   resizeNavigation: 'నావిగేషన్ పరిమాణాన్ని మార్చండి',
   appRailPin: 'నావిగేషన్‌ను పిన్ చేయండి',
   appRailItemToggle: '{label}ను చూపించండి లేదా దాచండి',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'కమాండ్‌లను వెతకండి…',
   commandPaletteEmpty: 'సరిపోలే కమాండ్‌లు లేవు.',
   commandPaletteResults: 'కమాండ్‌లు',
-  panelToggle: 'ప్యానెల్‌ను చూపించు/దాచు',
+  panelToggle: 'ప్యానెల్‌ను చూపించండి లేదా దాచండి',
   dockPanelResize: 'ప్యానెల్ పరిమాణాన్ని మార్చండి',
   responsivePanel: 'ప్యానెల్',
   breadcrumb: 'నావిగేషన్ మార్గం',
@@ -55,8 +55,8 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'క్రమాన్ని మార్చడం రద్దయింది.',
   reorderItemMovedPosition: '{index}వ స్థానానికి తరలించారు',
   commandPaletteResultCount: {
-    one: '{count} ఆదేశం',
-    other: '{count} ఆదేశాలు',
+    one: '{count} కమాండ్',
+    other: '{count} కమాండ్‌లు',
   },
   tabCloseAction: '{label}ను మూసివేయండి',
   tabGroupMore: 'మరిన్ని',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'అందుబాటులో లేదు',
   stepperSteps: 'దశలు',
   stepperStepPosition: 'దశ {current} / {total}',
-  commandPaletteInputLimit: 'ఇన్‌పుట్ పరిమితి చేరుకోవడంతో కొన్ని ఆదేశాలు వదిలివేయబడ్డాయి.',
+  commandPaletteInputLimit: 'ఇన్‌పుట్ పరిమితిని చేరుకున్నందున కొన్ని కమాండ్‌లు వదిలివేయబడ్డాయి.',
 };
 
 registerLyraLocale('te', strings);

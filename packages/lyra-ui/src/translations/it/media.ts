@@ -157,7 +157,7 @@ const strings: LyraLocaleStrings = {
   imageEditorToolArrowDescription: 'Disegna una freccia che indica dove termina il tratto.',
   imageEditorToolRedactDescription: 'Copri un\'area con un riquadro opaco che viene incorporato nell\'immagine esportata.',
   imageEditorUndo: 'Annulla',
-  imageEditorRedo: 'Ripeti',
+  imageEditorRedo: 'Ripristina',
   imageEditorMarkupKeyboard: 'Premi Invio per iniziare una forma sul marcatore, i tasti freccia per spostare il marcatore, Maiusc più i tasti freccia per spostarlo più lontano, Invio per terminare o Esc per annullare.',
   imageEditorAnnotationCount: {
     one: '{count} annotazione',

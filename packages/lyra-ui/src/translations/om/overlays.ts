@@ -43,7 +43,7 @@ const strings: LyraLocaleStrings = {
   kbdShortcutSeparator: '+',
   actionBarLabel: 'Tarkaanfiiwwan filannoo',
   actionBarSelectedCount: '{count} filataman',
-  actionBarClearSelection: 'Filannoo haqii',
+  actionBarClearSelection: 'Filannoo haqi',
   actionBarSelectionCleared: 'Filannoon haqameera',
   sheetLabel: 'Paanaalii',
   sheetResizeHandle: 'Hammamtaa paanaalii jijjiiri',

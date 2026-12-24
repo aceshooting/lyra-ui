@@ -302,7 +302,7 @@ const strings: LyraLocaleStrings = {
     other: 'Truncado — {count} tokens omitidos',
   },
   contextInspectorSegmentTokens: {
-    one: '{tokens} tokens',
+    one: '{tokens} token',
     many: '{tokens} tokens',
     other: '{tokens} tokens',
   },

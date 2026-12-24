@@ -14,7 +14,7 @@ const strings: LyraLocaleStrings = {
   carouselSlideAnnouncementSeparator: '. ',
   carouselIndicators: 'Diapositive del carosello',
   carouselGoTo: 'Vai alla diapositiva {index}',
-  carouselPauseRotation: 'Metti in pausa la rotazione',
+  carouselPauseRotation: 'Sospendi la rotazione',
   carouselResumeRotation: 'Riprendi la rotazione',
   carouselViewport: 'Diapositive',
   scrollPrevious: 'Scorri indietro',
@@ -55,7 +55,7 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'Riordinamento annullato.',
   reorderItemMovedPosition: 'Spostato in posizione {index}',
   commandPaletteResultCount: {
-    one: 'comando {count}',
+    one: '{count} comando',
     many: '{count} comandi',
     other: '{count} comandi',
   },

@@ -93,7 +93,7 @@ const strings: LyraLocaleStrings = {
   liveErrorTimeout: 'A solicitação demorou demais. Tente novamente.',
   liveErrorNetwork: 'Falha na conexão de rede. Verifique sua conexão e tente novamente.',
   liveErrorConversationFull: 'A conversa atingiu o limite. Inicie uma nova conversa.',
-  liveErrorSearchLimit: 'O limite de buscas para esta resposta foi atingido.',
+  liveErrorSearchLimit: 'O limite de pesquisas para esta resposta foi atingido.',
   liveErrorFailed: 'Algo deu errado. Tente novamente.',
   liveErrorContextTooLarge: 'Esta página enviou dados demais com a pergunta.',
   liveErrorConflict: 'Não é possível salvar esta conversa aqui.',

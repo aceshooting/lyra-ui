@@ -101,7 +101,7 @@ const strings: LyraLocaleStrings = {
   liveReplyComplete: 'Svaret er færdigt',
   liveReplyWithNotice: '{reply} {notice}',
   liveApprovalTitle: 'Godkend værktøjskald',
-  liveApprovalPrompt: 'Tillad, at {tool} kører?',
+  liveApprovalPrompt: 'Vil du tillade, at {tool} kører?',
   liveApprove: 'Godkend',
   liveDeny: 'Afvis',
 };

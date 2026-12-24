@@ -14,7 +14,7 @@ const strings: LyraLocaleStrings = {
   researchProgressStatusCompleted: 'Concluída',
   researchProgressStatusFailed: 'Falhou',
   researchProgressSources: { many: '{count} fontes', one: '{count} fonte', other: '{count} fontes' },
-  graphDataListLimit: 'Mostrando {shown} de {total} itens do gráfico.',
+  graphDataListLimit: 'Mostrando {shown} de {total} itens do grafo.',
   graphLegendLabel: 'Legenda do grafo',
   entityChipWithType: '{label}, {type}',
   embeddingExplorerSpatialBounds: '{minX} a {maxX} na horizontal; {minY} a {maxY} na vertical',
@@ -187,7 +187,7 @@ const strings: LyraLocaleStrings = {
   ragEvalDashboardLabel: 'Painel de avaliação de RAG',
   ragEvalDashboardEmpty: 'Nenhuma execução de avaliação disponível',
   ragEvalDashboardInputLimit: 'Apenas as {count} mais recentes de {total} execuções de avaliação são mantidas.',
-  ragEvalDashboardSlicesLimit: 'Exibindo {count} de {total} subconjuntos de dados de avaliação.',
+  ragEvalDashboardSlicesLimit: 'Exibindo {count} de {total} segmentos de avaliação.',
   ragEvalDashboardMetricsLimit: 'Somente as primeiras {count} métricas são exibidas.',
   ragEvalDashboardRuns: 'Execuções de avaliação',
   ragEvalDashboardSlices: 'Segmentos de avaliação',
@@ -263,9 +263,9 @@ const strings: LyraLocaleStrings = {
   valueTruncated: '…',
   retrievalTraceEvidenceToggle: 'Evidências de {label}',
   graphNodeLimit: 'Mostrando {shown} de {total} nós.',
-  graphEdgeLimit: 'Mostrando {shown} de {total} links.',
+  graphEdgeLimit: 'Mostrando {shown} de {total} ligações.',
   graphExplorerSearchLimit: 'Mostrando {shown} de {total} correspondências.',
-  retrievalResultsSelectRowOrdinal: 'Selecione o resultado {index} de {total}, {label}',
+  retrievalResultsSelectRowOrdinal: 'Selecionar o resultado {index} de {total}, {label}',
   retrievalResultsSelectionLimit: {
     many: 'Você pode selecionar no máximo {count} de resultados.',
     one: 'Você pode selecionar no máximo {count} resultado.',
@@ -273,7 +273,7 @@ const strings: LyraLocaleStrings = {
   },
   chunkInspectorOpenOrdinal: 'Resultado {index} de {total}',
   ragAnswerEmpty: 'Nenhuma resposta ainda',
-  retrievalTraceEmpty: 'Sem estágios de recuperação',
+  retrievalTraceEmpty: 'Sem etapas de recuperação',
   retrievalTraceLabel: 'Rastreamento da recuperação',
   sourcePickerMatches: {
     one: '{count} fonte correspondente',
@@ -283,7 +283,7 @@ const strings: LyraLocaleStrings = {
   sourcePickerLimit: 'Algumas fontes não são exibidas porque a lista é muito grande ou contém entradas inválidas.',
   sourcePickerReadonlyDescription: 'Somente leitura. A seleção não pode ser alterada.',
   provenancePanelLimit: 'Somente os primeiros {count} itens são mostrados.',
-  retrievalResultsInputLimit: 'São mantidos apenas os primeiros {count} de {total} resultados de busca.',
+  retrievalResultsInputLimit: 'São mantidos apenas os primeiros {count} de {total} resultados de pesquisa.',
   ingestionQueueInputLimit: 'São mantidos apenas os primeiros {count} de {total} itens da fila.',
 };
 

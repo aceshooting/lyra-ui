@@ -73,7 +73,7 @@ const strings: LyraLocaleStrings = {
   chartMissingLibrary: 'A diagramok megjelenítéséhez ennek az összetevőnek szüksége van az opcionális „chart.js” csomagra.',
   boxPlotMissingLibrary: 'A dobozdiagramok megjelenítéséhez ennek az összetevőnek szüksége van az opcionális dobozdiagram-csomagra.',
   histogramInputLimit: 'Csak a legújabb 10 000 minta marad meg. Nagyobb eloszlás megjelenítéséhez adjon át előzetesen osztályközökbe csoportosított darabszámokat az lr-chart számára.',
-  chart3dLabel: '3D diagram',
+  chart3dLabel: '3D-diagram',
   chart3dEmpty: 'Nincsenek látható diagramadatok.',
   chart3dRow: '{label}, {index}. sor összesen {total} sorból',
   chart3dInstructions: 'A nyílbillentyűkkel léphet a sorok között, a Home és az End az első és az utolsó sorra ugrik, a Page Up és a Page Down pedig lapoz. Sor kijelöléséhez nyomja meg az Enter vagy a szóköz billentyűt.',

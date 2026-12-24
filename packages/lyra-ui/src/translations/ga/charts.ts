@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   scatterColorScale: 'Scála dathanna',
   scatterColorScaleRange: '{label}: ó {min} go {max}',
   scatterPointSelected: 'Roghnaithe',
-  scatterPointPinned: 'Pionáilte',
+  scatterPointPinned: 'Pionnáilte',
   chartSeriesNoData: '{label}: gan sonraí',
   chartSummaryWithData: 'Cairt de chineál {type}. {summaries}.',
   chartSummaryEmpty: 'Cairt de chineál {type} gan sonraí.',

@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewGo: 'Gå til gjennomgangselement',
   docxEditorReviewAccept: 'Godta',
   docxEditorReviewReject: 'Avvis',
-  docxEditorReviewResolve: 'Løs',
+  docxEditorReviewResolve: 'Marker som løst',
   docxEditorReviewReopen: 'Åpne igjen',
   docxEditorReviewRemove: 'Slett kommentar',
   docxEditorReviewTrackOn: 'Start sporing av endringer',

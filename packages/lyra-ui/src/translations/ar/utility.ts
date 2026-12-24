@@ -78,7 +78,7 @@ const strings: LyraLocaleStrings = {
   tourDone: 'تم',
   tourStepOf: 'الخطوة {current} من {total}',
   mentionMoreResults: {
-    zero: '{count} اقتراحات إضافية',
+    zero: '{count} اقتراح إضافي',
     one: '{count} اقتراح إضافي',
     two: '{count} اقتراحان إضافيان',
     few: '{count} اقتراحات إضافية',
@@ -86,7 +86,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} اقتراح إضافي',
   },
   mentionInputLimit: 'لا تتوفر سوى أول 10,000 اقتراح للإشارة.',
-  diffViewHighlightLimit: 'يُعرض الكود الطويل دون تلوين الصياغة البرمجية.',
+  diffViewHighlightLimit: 'تُعرض الشيفرة الطويلة دون تلوين الصياغة البرمجية.',
   diffViewLabel: 'الفروق',
   stylePanelContrast: 'التباين',
   stylePanelContrastMore: 'تباين عالٍ',

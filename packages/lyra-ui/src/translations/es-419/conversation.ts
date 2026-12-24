@@ -7,8 +7,13 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  genViewLoadFailed: 'No se pudo cargar este componente.',
   chatFailedAnnounce: 'No se pudo enviar el mensaje.',
+  feedbackCommentLabel: 'Agregar un comentario',
+  feedbackCommentPlaceholder: 'Agregue más detalles (opcional)',
   streamStallAnnounce: 'La conexión se estancó.',
+  promptInputCollectionLimit: 'Se omitieron algunos datos del prompt porque se alcanzó un límite de entrada.',
+  usageBadgeCostLabel: 'Costo',
   pushToTalkHold: 'Mantener presionado para hablar',
   realtimeSessionConnectionFailed: 'La conexión en tiempo real falló.',
   streamStatusStalled: 'La conexión se estancó',

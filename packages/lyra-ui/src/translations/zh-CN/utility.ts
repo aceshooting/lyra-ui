@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   jsonObject: '对象',
   jsonValue: '值',
   jsonCopyLabel: '复制{label}',
-  jsonToggleLabel: '切换{label}',
+  jsonToggleLabel: '展开或收起{label}',
   jsonItemCount: {
     other: '{count}项',
   },

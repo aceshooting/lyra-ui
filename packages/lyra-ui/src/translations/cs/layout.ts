@@ -41,7 +41,7 @@ const strings: LyraLocaleStrings = {
   widgetExpandToFullscreen: 'Rozbalit na celou obrazovku',
   widgetExpandToFullscreenWithLabel: 'Rozbalit {label} na celou obrazovku',
   skipToContent: 'Přeskočit na obsah',
-  dashboardGridLabel: 'Mřížka řídicího panelu',
+  dashboardGridLabel: 'Mřížka přehledu',
   dashboardCellCollisionRejected: 'Položku {label} tam nelze umístit, protože se překrývá s jinou buňkou.',
   dashboardCellMoved: 'Položka {label} přesunuta do sloupce {x}, řádku {y}.',
   dashboardCellResized: 'Velikost položky {label} změněna na šířku {w}, výšku {h}.',
@@ -69,7 +69,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Nedostupné',
   stepperSteps: 'Kroky',
   stepperStepPosition: 'Krok {current} z {total}',
-  commandPaletteInputLimit: 'Kvůli dosažení limitu vstupu byly vynechány některé položky: příkazy.',
+  commandPaletteInputLimit: 'Některé příkazy byly vynechány kvůli dosažení limitu vstupu.',
 };
 
 registerLyraLocale('cs', strings);

@@ -48,7 +48,7 @@ const strings: LyraLocaleStrings = {
   docxEditorReviewGo: 'သုံးသပ်ချက်အရာသို့ သွားရန်',
   docxEditorReviewAccept: 'လက်ခံရန်',
   docxEditorReviewReject: 'ပယ်ချရန်',
-  docxEditorReviewResolve: 'ဖြေရှင်းရန်',
+  docxEditorReviewResolve: 'ဖြေရှင်းပြီးအဖြစ် မှတ်သားရန်',
   docxEditorReviewReopen: 'ပြန်ဖွင့်ရန်',
   docxEditorReviewRemove: 'မှတ်ချက်ကို ဖျက်ရန်',
   docxEditorReviewTrackOn: 'ပြောင်းလဲမှုများကို စတင်ခြေရာခံရန်',

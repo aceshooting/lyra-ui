@@ -12,6 +12,7 @@ const strings: LyraLocaleStrings = {
   anchorJumpedToPage: 'Se saltó a la página {page}.',
   anchorNotFound: 'No se encontró el pasaje en este documento.',
   treeNodeMoved: '{label} se movió a la posición {index} de {total}',
+  gitStatusAdded: 'Agregado',
   reorderItemMoved: 'Se movió a la posición {index} de {total}',
 };
 

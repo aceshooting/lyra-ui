@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'Слайдтар',
   scrollPrevious: 'Артқа айналдыру',
   scrollNext: 'Алға айналдыру',
-  toggleNavigation: 'Навигацияны ауыстыру',
+  toggleNavigation: 'Навигацияны көрсету немесе жасыру',
   resizeNavigation: 'Навигация өлшемін өзгерту',
   appRailPin: 'Навигацияны бекіту',
   appRailItemToggle: 'Көрсету немесе жасыру: {label}',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'Командаларды іздеу…',
   commandPaletteEmpty: 'Сәйкес командалар жоқ.',
   commandPaletteResults: 'Командалар',
-  panelToggle: 'Панельді ауыстыру',
+  panelToggle: 'Панельді көрсету немесе жасыру',
   dockPanelResize: 'Панель өлшемін өзгерту',
   responsivePanel: 'Панель',
   breadcrumb: 'Навигация тізбегі',
@@ -41,7 +41,7 @@ const strings: LyraLocaleStrings = {
   widgetExpandToFullscreen: 'Толық экранға жаю',
   widgetExpandToFullscreenWithLabel: '{label} элементін толық экранға жаю',
   skipToContent: 'Мазмұнға өту',
-  dashboardGridLabel: 'Бақылау тақтасының торы',
+  dashboardGridLabel: 'Деректер тақтасының торы',
   dashboardCellCollisionRejected: '{label} элементін ол жерге орналастыру мүмкін емес, себебі ол басқа ұяшықпен қабаттасады.',
   dashboardCellMoved: '{label} жылжытылды: баған {x}, жол {y}.',
   dashboardCellResized: '{label} өлшемі өзгертілді: ені {w}, биіктігі {h}.',
@@ -55,8 +55,8 @@ const strings: LyraLocaleStrings = {
   reorderMoveCancelled: 'Ретін өзгерту тоқтатылды.',
   reorderItemMovedPosition: 'Жаңа орны: {index}',
   commandPaletteResultCount: {
-    one: '{count} пәрмені',
-    other: '{count} пәрмендер',
+    one: '{count} команда',
+    other: '{count} команда',
   },
   tabCloseAction: 'Жабу: {label}',
   tabGroupMore: 'Тағы',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Қолжетімсіз',
   stepperSteps: 'Қадамдар',
   stepperStepPosition: '{current}-қадам, барлығы {total}',
-  commandPaletteInputLimit: 'Енгізу шегіне жеткендіктен, кейбір пәрмендер алынып тасталды.',
+  commandPaletteInputLimit: 'Енгізу шегіне жеткендіктен, кейбір командалар алынып тасталды.',
 };
 
 registerLyraLocale('kk', strings);

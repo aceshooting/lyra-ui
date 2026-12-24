@@ -19,7 +19,7 @@ const strings: LyraLocaleStrings = {
   carouselViewport: 'Folien',
   scrollPrevious: 'Zréckscrollen',
   scrollNext: 'Virscrollen',
-  toggleNavigation: 'Navigatioun ëmschalten',
+  toggleNavigation: 'Navigatioun weisen oder verstoppen',
   resizeNavigation: 'Gréisst vun der Navigatioun änneren',
   appRailPin: 'Navigatioun fixéieren',
   appRailItemToggle: '{label} op- oder zouklappen',
@@ -29,7 +29,7 @@ const strings: LyraLocaleStrings = {
   commandPalettePlaceholder: 'Kommandoe sichen…',
   commandPaletteEmpty: 'Keng passend Kommandoen.',
   commandPaletteResults: 'Kommandoen',
-  panelToggle: 'Beräich ëmschalten',
+  panelToggle: 'Beräich op- oder zouklappen',
   dockPanelResize: 'Gréisst vum Beräich änneren',
   responsivePanel: 'Beräich',
   breadcrumb: 'Navigatiounswee',
@@ -67,7 +67,7 @@ const strings: LyraLocaleStrings = {
   stepperStateDisabled: 'Net disponibel',
   stepperSteps: 'Schrëtt',
   stepperStepPosition: 'Schrëtt {current} vun {total}',
-  commandPaletteInputLimit: 'E puer Kommandoe goufen ausgelooss, well eng Agabelimit erreecht gouf.',
+  commandPaletteInputLimit: 'E puer Kommandoe goufen ausgelooss, well eng Agabelimitt erreecht gouf.',
 };
 
 registerLyraLocale('lb', strings);

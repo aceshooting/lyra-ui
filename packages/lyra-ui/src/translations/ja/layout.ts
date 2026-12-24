@@ -37,7 +37,7 @@ const strings: LyraLocaleStrings = {
   widgetFullscreenPanel: '全画面パネル',
   widgetViewGroup: 'パネルの表示',
   widgetExitFullscreen: '全画面表示を終了',
-  widgetExitFullscreenWithLabel: '全画面表示を終了: {label}',
+  widgetExitFullscreenWithLabel: '全画面表示を終了：{label}',
   widgetExpandToFullscreen: '全画面表示にする',
   widgetExpandToFullscreenWithLabel: '{label} を全画面表示にする',
   skipToContent: '本文へスキップ',

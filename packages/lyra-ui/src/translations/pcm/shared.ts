@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'E dey come in',
   neighborDirectionOut: 'E dey go out',
   neighborDirectionBoth: 'E dey go both ways',
-  ragEvalDashboardRunsLimit: 'Na only di first {count} evaluation runs dem show.',
+  ragEvalDashboardRunsLimit: 'Na only di newest {count} evaluation runs dem show.',
   promptStudioRoleSystem: 'System',
   promptStudioRoleUser: 'User',
   promptStudioRoleAssistant: 'Assistant',

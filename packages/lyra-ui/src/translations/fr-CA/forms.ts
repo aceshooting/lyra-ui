@@ -7,7 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-
+  inputEmailMismatch: 'Saisissez une adresse courriel valide.',
 };
 
 registerLyraLocaleDelta('fr-CA', 'fr', strings, { dir: 'ltr' });

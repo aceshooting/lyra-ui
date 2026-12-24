@@ -9,9 +9,14 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   toolParamMinimum: 'Ingrese un valor de al menos {value}.',
   toolParamMaximum: 'Ingrese un valor de como máximo {value}.',
-  changeReviewLimit: 'Solo se muestran los primeros {count} cambios.',
+  toolParamFormat: 'Ingrese un valor {format} válido.',
+  agentQuestionFormLoadFailed: 'No se pudo cargar este componente.',
+  toolTimelineLoadError: 'No se pudo cargar la vista de la herramienta.',
   mcpAppUnavailable: 'No se pudo cargar esta aplicación interactiva.',
+  cost: 'Costo',
+  evalDatasetAddExample: 'Agregar un ejemplo',
   promptStudioPreviewLimit: 'Vista previa no disponible: se superó el límite de expansión del texto.',
+  promptStudioAddMessage: 'Agregar un mensaje',
   contextInspectorTruncatedCount: {
     one: 'Truncado: se omitió {count} token',
     many: 'Truncado: se omitieron {count} tokens',
@@ -21,6 +26,7 @@ const strings: LyraLocaleStrings = {
   evaluationRunExampleCompletedAnnounce: '{label} finalizó',
   evaluationRunExampleFailedAnnounce: '{label} falló',
   evaluationRunExampleCancelledAnnounce: '{label} se canceló',
+  evaluationRunDetailsLoadError: 'No se pudieron cargar los detalles del ejemplo. Contraiga el ejemplo y vuelva a expandirlo para intentarlo de nuevo.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

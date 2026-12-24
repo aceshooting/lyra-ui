@@ -195,7 +195,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Eingehend',
   neighborDirectionOut: 'Ausgehend',
   neighborDirectionBoth: 'Bidirektional',
-  ragEvalDashboardRunsLimit: 'Nur die ersten {count} Evaluierungsläufe werden angezeigt.',
+  ragEvalDashboardRunsLimit: 'Nur die neuesten {count} Evaluierungsläufe werden angezeigt.',
   promptStudioRoleSystem: 'System',
   promptStudioRoleUser: 'Benutzer',
   promptStudioRoleAssistant: 'Assistent',

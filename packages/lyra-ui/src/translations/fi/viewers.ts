@@ -14,7 +14,7 @@ const strings: LyraLocaleStrings = {
   documentPreviewGenericError: 'Jokin meni vikaan.',
   ebookViewerLoadError: 'E-kirjan lataaminen epäonnistui.',
   ebookViewerLocationChanged: 'Siirryttiin uuteen kohtaan',
-  ebookViewerMissingLibrary: 'EPUB-esikatselu ei ole käytettävissä, koska tiedostoa epubjs ei ole asennettu.',
+  ebookViewerMissingLibrary: 'EPUB-esikatselu ei ole käytettävissä, koska epubjs ei ole asennettu.',
   ebookViewerRegionLabel: 'E-kirjan sisältö',
   ebookViewerPreviousChapter: 'Edellinen luku',
   ebookViewerNextChapter: 'Seuraava luku',

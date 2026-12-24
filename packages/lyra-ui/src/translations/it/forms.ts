@@ -93,7 +93,7 @@ const strings: LyraLocaleStrings = {
   markdownEditorBold: 'Grassetto',
   markdownEditorItalic: 'Corsivo',
   markdownEditorCode: 'Codice',
-  markdownEditorLink: 'Link',
+  markdownEditorLink: 'Collegamento',
   markdownEditorQuote: 'Citazione',
   markdownEditorBulletedList: 'Elenco puntato',
   markdownEditorNumberedList: 'Elenco numerato',

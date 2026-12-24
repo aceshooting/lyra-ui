@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   liveCanvas: '實時儀表板',
+  liveSend: '發送',
   liveExport: '匯出數據',
   liveChooseFollowUp: '選擇後續問題',
   liveKeyNeeded: '請在設定中加入 API 密鑰以開始使用。',
@@ -18,7 +19,8 @@ const strings: LyraLocaleStrings = {
   liveSaveKey: '儲存密鑰',
   liveRememberKey: '在這部裝置上記住密鑰',
   liveForgetKey: '忘記密鑰',
-  liveKeyNotice: '你的密鑰會保留在這個瀏覽器內，只會傳送給 {provider}。',
+  liveKeyNotice: '你的密鑰會保留在這個瀏覽器內，只會發送給 {provider}。',
+  liveProviderDataNotice: '問題和工具的執行結果會發送給 {provider}。',
   liveNotSaved: '這個回覆未儲存。',
   liveHistory: '歷史記錄',
   liveHistoryClose: '關閉歷史記錄',
@@ -26,8 +28,10 @@ const strings: LyraLocaleStrings = {
   liveErrorTooManyRounds: '這項請求需要太多步驟。請嘗試提出較簡單的問題。',
   liveErrorToolFailed: '產生回覆時，有個數據來源發生錯誤。',
   liveErrorForbidden: '你沒有權限存取這段對話。',
+  liveErrorTooLarge: '這段對話太大，無法發送。請開始新的對話。',
   liveErrorTimeout: '請求超時。請再試一次。',
   liveErrorNetwork: '網絡連線失敗。請檢查連線後再試一次。',
+  liveErrorContextTooLarge: '此頁面隨問題發送的數據過多。',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });

@@ -187,7 +187,7 @@ const strings: LyraLocaleStrings = {
   neighborDirectionIn: 'Hướng vào',
   neighborDirectionOut: 'Hướng ra',
   neighborDirectionBoth: 'Hai chiều',
-  ragEvalDashboardRunsLimit: 'Chỉ hiển thị {count} lượt đánh giá đầu tiên.',
+  ragEvalDashboardRunsLimit: 'Chỉ hiển thị {count} lượt đánh giá gần đây nhất.',
   promptStudioRoleSystem: 'Hệ thống',
   promptStudioRoleUser: 'Người dùng',
   promptStudioRoleAssistant: 'Trợ lý',

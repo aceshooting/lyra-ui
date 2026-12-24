@@ -200,7 +200,7 @@ const strings: LyraLocaleStrings = {
   flagLoadError: 'العلم غير متاح',
   mapMarker: 'علامة الخريطة',
   mapToggleAttribution: 'إظهار معلومات مصادر الخريطة أو إخفاؤها',
-  mapFeedback: 'ردود الفعل على الخريطة',
+  mapFeedback: 'ملاحظات على الخريطة',
   mapGeolocateFindLocation: 'تحديد موقعي',
   mapGeolocateUnavailable: 'الموقع غير متاح',
   mapGeolocatePermissionDenied: 'تم رفض الوصول إلى الموقع',

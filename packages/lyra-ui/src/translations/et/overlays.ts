@@ -13,7 +13,7 @@ const strings: LyraLocaleStrings = {
   toastContentIncomplete: 'Puuduliku sisuga teade',
   toastOverflow: 'Kuvamata teateid: {count}.',
   toastRegion: 'Teated',
-  notificationListEmpty: 'Teavitusi pole.',
+  notificationListEmpty: 'Teateid pole.',
   notificationListUnread: 'Lugemata',
   notificationListMarkRead: 'Märgi loetuks',
   notificationListMarkReadFor: 'Märgi loetuks: {title}',

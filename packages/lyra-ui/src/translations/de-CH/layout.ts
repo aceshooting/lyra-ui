@@ -10,6 +10,8 @@ const strings: LyraLocaleStrings = {
   resizeNavigation: 'Navigationsgrösse ändern',
   dockPanelResize: 'Bereichsgrösse ändern',
   widgetExpandToFullscreen: 'Auf Vollbild vergrössern',
+  widgetExpandToFullscreenWithLabel: '{label} auf Vollbild vergrössern',
+  tabCloseAction: '{label} schliessen',
 };
 
 registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });
