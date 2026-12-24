@@ -219,7 +219,7 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @cssprop [--lr-form-control-height] - Shared form-control height for pane search inputs.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Touch-pointer minimum font size for search inputs.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraTransferList extends FormAssociated(
   LyraTransferListBase,

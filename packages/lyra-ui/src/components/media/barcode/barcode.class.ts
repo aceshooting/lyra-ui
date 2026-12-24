@@ -116,7 +116,7 @@ function validColorOverride(value: unknown): string | undefined {
  * @cssprop [--lr-barcode-fill=var(--lr-color-text)] - Foreground color of bars and human-readable text.
  * @cssprop [--lr-barcode-bg=transparent] - Background color painted behind the SVG barcode.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

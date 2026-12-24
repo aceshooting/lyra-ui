@@ -119,7 +119,7 @@ function readBorderBlockSize(entry: ResizeObserverEntry): number | undefined {
  * @cssprop [--lr-masonry-transition-duration=var(--lr-duration-base)] - Reflow transform
  *   transition duration under `prefers-reduced-motion: no-preference`.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
   static override styles = [LyraElement.styles, styles];

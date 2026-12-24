@@ -203,7 +203,7 @@ test('gates actual archive bytes even when the dry-run estimate is below the dow
 test('only a companion that declares and explains its own packed ceiling leaves the download limit', async () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-gen'].maximum,
-    { packedBytes: 666_624, unpackedBytes: 2_651_648, fileCount: 311 });
+    { packedBytes: 668_096, unpackedBytes: 2_655_872, fileCount: 311 });
   assert.equal(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-gen', actualBudgets), DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   assert.ok(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-cdn', actualBudgets) > DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   const unexplained = structuredClone(actualBudgets);
@@ -761,7 +761,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 18_165_248, unpackedBytes: 67_995_520, fileCount: 2_862,
+    packedBytes: 18_165_440, unpackedBytes: 67_995_520, fileCount: 2_862,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));

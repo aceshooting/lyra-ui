@@ -155,7 +155,7 @@ function safeText(value: unknown): string {
  * @cssprop [--lr-sheet-close-hover-bg=var(--lr-color-brand-quiet)] - Close button hover background.
  * @cssprop [--lr-sheet-close-active-bg] - Close button pressed background.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

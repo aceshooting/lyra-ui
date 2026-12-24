@@ -86,11 +86,11 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-duration-input` · lr-duration-input.js · `experimental` since `35.0.0` · ~51 KiB gzip — Edits elapsed time in hours, minutes and optional seconds.
 - `lr-markdown-editor` · lr-markdown-editor.js · `experimental` since `36.2.0` · ~120 KiB gzip — a lightweight, form-associated Markdown editor between `<lr-textarea>` and a full document editor.
 - `lr-rich-text-editor` · lr-rich-text-editor.js · `experimental` since `37.0.0` · ~94 KiB gzip — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the rich counterpart of `<lr-textarea>` and...
-- `lr-tree-select` · lr-tree-select.js · `experimental` since `unreleased` · ~93 KiB gzip — a form-associated hierarchical tree selector supporting single and multiple selection, optional descendant/ancestor cascade with...
-- `lr-search-query-input` · lr-search-query-input.js · `experimental` since `unreleased` · ~92 KiB gzip — a form-associated tokenized facet search query bar supporting structured `facet:op:value` chips (such as `status:open`, `-level:debug`...
-- `lr-key-value-input` · lr-key-value-input.js · `experimental` since `unreleased` · ~66 KiB gzip — a form-associated editable key-value pair editor for environment variables, HTTP headers, MCP configuration, and metadata records.
-- `lr-transfer-list` · lr-transfer-list.js · `experimental` since `unreleased` · ~64 KiB gzip — a form-associated dual-pane shuttle transfer picker for assigning items between Available and Selected lists.
-- `lr-editable` · lr-editable.js · `experimental` since `unreleased` · ~54 KiB gzip — a form-associated inline display-to-edit text primitive for renaming titles, headings, labels, and table cells without heavy form chrome.
+- `lr-tree-select` · lr-tree-select.js · `experimental` since `38.3.0` · ~93 KiB gzip — a form-associated hierarchical tree selector supporting single and multiple selection, optional descendant/ancestor cascade with...
+- `lr-search-query-input` · lr-search-query-input.js · `experimental` since `38.3.0` · ~92 KiB gzip — a form-associated tokenized facet search query bar supporting structured `facet:op:value` chips (such as `status:open`, `-level:debug`...
+- `lr-key-value-input` · lr-key-value-input.js · `experimental` since `38.3.0` · ~66 KiB gzip — a form-associated editable key-value pair editor for environment variables, HTTP headers, MCP configuration, and metadata records.
+- `lr-transfer-list` · lr-transfer-list.js · `experimental` since `38.3.0` · ~64 KiB gzip — a form-associated dual-pane shuttle transfer picker for assigning items between Available and Selected lists.
+- `lr-editable` · lr-editable.js · `experimental` since `38.3.0` · ~54 KiB gzip — a form-associated inline display-to-edit text primitive for renaming titles, headings, labels, and table cells without heavy form chrome.
 
 ## Data display, dashboards & flow canvas — `components/data/` (45)
 
@@ -136,9 +136,9 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-kanban` · lr-kanban.js · `experimental` since `36.2.0` · ~48 KiB gzip — An accessible multi-column board of cards with optional swimlanes, work-in-progress limits, keyboard and pointer card movement, and...
 - `lr-scheduler` · lr-scheduler.js · `experimental` since `36.2.0` · ~62 KiB gzip — day, week and work-week time-grid views of the same events `lr-calendar` shows by month.
 - `lr-gantt` · lr-gantt.js · `experimental` since `37.0.0` · ~72 KiB gzip — a horizontal time chart of hierarchical tasks beside a task table, with a resource timeline view of the same records.
-- `lr-log-viewer` · lr-log-viewer.js · `experimental` since `unreleased` · ~58 KiB gzip — peer-free virtualized structured log viewer for observability, CI pipelines, and AI agent runtime logs.
-- `lr-waterfall-chart` · lr-waterfall-chart.js · `experimental` since `unreleased` · ~49 KiB gzip — peer-free inline SVG waterfall bridge chart for financial variance, budget attribution, and cumulative feature-contribution breakdowns.
-- `lr-flame-graph` · lr-flame-graph.js · `experimental` since `unreleased` · ~55 KiB gzip — a peer-free Canvas 2D and accessible overlay flame graph for CPU/latency profiling and recursive AI agent token, cost, or latency...
+- `lr-log-viewer` · lr-log-viewer.js · `experimental` since `38.3.0` · ~58 KiB gzip — peer-free virtualized structured log viewer for observability, CI pipelines, and AI agent runtime logs.
+- `lr-waterfall-chart` · lr-waterfall-chart.js · `experimental` since `38.3.0` · ~49 KiB gzip — peer-free inline SVG waterfall bridge chart for financial variance, budget attribution, and cumulative feature-contribution breakdowns.
+- `lr-flame-graph` · lr-flame-graph.js · `experimental` since `38.3.0` · ~55 KiB gzip — a peer-free Canvas 2D and accessible overlay flame graph for CPU/latency profiling and recursive AI agent token, cost, or latency...
 
 ## Layout, navigation & structure — `components/layout/` (43)
 
@@ -184,7 +184,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-navigation-menu` · lr-navigation-menu.js · `stable` since `21.0.0` · ~79 KiB gzip — a site-header navigation bar following the WAI-ARIA disclosure navigation pattern: a `nav` landmark holding a list of...
 - `lr-navigation-menu-item` · lr-navigation-menu-item.js · `stable` since `21.0.0` · ~65 KiB gzip — one entry of an `<lr-navigation-menu>` bar: a link, a disclosure trigger with a flyout panel, or a plain button.
 - `lr-section-nav` · lr-section-nav.js · `experimental` since `35.0.0` · ~33 KiB gzip — A sticky navigation landmark for sections in a same-root container.
-- `lr-masonry` · lr-masonry.js · `experimental` since `unreleased` · ~37 KiB gzip — a responsive variable-height masonry/waterfall layout container.
+- `lr-masonry` · lr-masonry.js · `experimental` since `38.3.0` · ~37 KiB gzip — a responsive variable-height masonry/waterfall layout container.
 
 ## Overlays, status & feedback — `components/overlays/` (26)
 
@@ -212,8 +212,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-rating` · lr-rating.js · `stable` since `4.0.0` · ~43 KiB gzip — a keyboard-accessible star rating control.
 - `lr-help` · lr-help.js · `experimental` since `32.0.0` · ~96 KiB gzip — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens an `<lr-popover>` holding the slotted explanation.
 - `lr-notification-list` · lr-notification-list.js · `experimental` since `35.0.0` · ~63 KiB gzip — Displays an inbox of controlled notification records in their supplied order.
-- `lr-action-bar` · lr-action-bar.js · `experimental` since `unreleased` · ~54 KiB gzip — a floating or sticky contextual bulk-action toolbar for multi-selection workflows (`"N selected"`, primary slotted actions, optional...
-- `lr-sheet` · lr-sheet.js · `experimental` since `unreleased` · ~55 KiB gzip — an interactive multi-detent sheet overlay anchored to any logical viewport edge (`bottom`, `top`, `start`, or `end`) with pointer/touch...
+- `lr-action-bar` · lr-action-bar.js · `experimental` since `38.3.0` · ~54 KiB gzip — a floating or sticky contextual bulk-action toolbar for multi-selection workflows (`"N selected"`, primary slotted actions, optional...
+- `lr-sheet` · lr-sheet.js · `experimental` since `38.3.0` · ~55 KiB gzip — an interactive multi-detent sheet overlay anchored to any logical viewport edge (`bottom`, `top`, `start`, or `end`) with pointer/touch...
 
 ## Utilities, formatting & observers — `components/utility/` (26)
 
@@ -272,7 +272,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-video-playlist` · lr-video-playlist.js · `experimental` since `8.0.0` · ~85 KiB gzip — a direct-child `<lr-video>` playlist with a navigable current-item list.
 - `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~93 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
 - `lr-audio-waveform` · lr-audio-waveform.js · `experimental` since `36.2.0` · ~56 KiB gzip — a compact player for one audio clip: its waveform, a play/pause button, seeking along the waveform, and an optional trim selection whose...
-- `lr-barcode` · lr-barcode.js · `experimental` since `unreleased` · ~37 KiB gzip — zero-dependency, pure-SVG 1D barcode generator, companion to `<lr-qr-code>`.
+- `lr-barcode` · lr-barcode.js · `experimental` since `38.3.0` · ~37 KiB gzip — zero-dependency, pure-SVG 1D barcode generator, companion to `<lr-qr-code>`.
 
 ## Charts — `components/charts/` (14)
 
@@ -318,7 +318,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-model-viewer` · lr-model-viewer.js · `stable` since `30.0.0` · ~52 KiB gzip — Bounded static 3D model and point-cloud viewer with a persistent text alternative.
 - `lr-docx-editor` · @aceshooting/lyra-docs/docx/editor · `experimental` since `0.1.0` — Experimental DOCX editing surface.
 - `lr-openapi-viewer` · lr-openapi-viewer.js · `experimental` since `35.0.0` · ~144 KiB gzip — OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
-- `lr-diagram-viewer` · lr-diagram-viewer.js · `experimental` since `unreleased` · ~57 KiB gzip — sanitized diagram viewer for Mermaid-style flowcharts and sequence diagrams with live light/dark/accent token sync, pan/zoom toolbar...
+- `lr-diagram-viewer` · lr-diagram-viewer.js · `experimental` since `38.3.0` · ~57 KiB gzip — sanitized diagram viewer for Mermaid-style flowcharts and sequence diagrams with live light/dark/accent token sync, pan/zoom toolbar...
 
 ## Conversation & chat UI — `components/conversation/` (35)
 
@@ -356,7 +356,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-prompt-queue` · lr-prompt-queue.js · `stable` since `7.0.0` · ~80 KiB gzip — a controlled queue of follow-up prompts that can be edited, reordered, removed, or sent immediately while another agent turn is active.
 - `lr-selection-toolbar` · lr-selection-toolbar.js · `stable` since `7.0.0` · ~76 KiB gzip — a nonmodal action toolbar positioned above selected text.
 - `lr-realtime-session` · lr-realtime-session.js · `stable` since `7.0.0` · ~70 KiB gzip — a provider-neutral voice-session shell composing connection status, live activity, transcript, native capture, mute, interruption, and...
-- `lr-comment-thread` · lr-comment-thread.js · `experimental` since `unreleased` · ~50 KiB gzip — a peer-free collaboration and review comment thread for pull requests, documents, tickets, and dashboards.
+- `lr-comment-thread` · lr-comment-thread.js · `experimental` since `38.3.0` · ~50 KiB gzip — a peer-free collaboration and review comment thread for pull requests, documents, tickets, and dashboards.
 
 ## Agent tooling, tool calls & evaluation — `components/agent-tools/` (43 + 3 companions)
 

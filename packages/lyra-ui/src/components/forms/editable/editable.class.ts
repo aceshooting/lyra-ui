@@ -197,7 +197,7 @@ class LyraEditableBase extends LyraElement<LyraEditableEventMap> {}
  * @cssstate user-valid - Matches while valid after user interaction or `reportValidity()`.
  * @cssstate user-invalid - Matches while invalid after user interaction or `reportValidity()`.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraEditable extends FormAssociated(LyraEditableBase) {
   // GENERATED DEFAULT-STRING SLICE: START

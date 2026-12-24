@@ -225,7 +225,7 @@ class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
  * @cssprop [--lr-tree-select-retry-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the lazy-load retry button.
  * @cssprop [--lr-tree-select-toggle-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of branch expand/collapse toggles.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -2,7 +2,7 @@
   "$comment": "Authoritative component, public-surface, and upstream mapping inventory. Refresh with generate-component-inventory.mjs using the pinned published manifests and artifact-bound black-box evidence; do not infer upstream behavior from implementation source.",
   "schemaVersion": 1,
   "pins": {
-    "lyraVersion": "38.2.0",
+    "lyraVersion": "38.3.0",
     "webawesome": {
       "version": "3.16.0",
       "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b"
@@ -2654,7 +2654,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -16594,7 +16594,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -41723,7 +41723,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -59444,7 +59444,7 @@
       ],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -70708,7 +70708,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -80031,7 +80031,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -100505,7 +100505,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -110256,7 +110256,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -118718,7 +118718,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -169234,7 +169234,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -174742,7 +174742,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -210853,7 +210853,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -213423,7 +213423,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -220059,7 +220059,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "38.3.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",

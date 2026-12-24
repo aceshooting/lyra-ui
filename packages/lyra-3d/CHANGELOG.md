@@ -1,5 +1,11 @@
 # @aceshooting/lyra-3d
 
+## 2.1.0
+
+### Minor Changes
+
+- f8866c7: Add the zero-Three.js raw WebGL2 `@aceshooting/lyra-3d/graph-gl2` graph engine and use it as the default `<lr-graph engine="webgl">` backend when custom node renderers and glow are not requested.
+
 ## 2.0.3
 
 ### Patch Changes

@@ -151,7 +151,7 @@ function insideComposite(element: Element, root: Element): boolean {
  * @cssprop --lr-icon-button-active-color - Pressed foreground color of `clear-button`.
  * @cssprop --lr-icon-button-radius - Corner radius of `clear-button`.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

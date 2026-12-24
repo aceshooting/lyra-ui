@@ -1,5 +1,11 @@
 # @aceshooting/lyra-map
 
+## 2.3.2
+
+### Patch Changes
+
+- 5f54ad8: Update the bundled `earcut` to 3.3.0 and `zustand` to 5.1.1.
+
 ## 2.3.1
 
 ### Patch Changes

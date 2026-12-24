@@ -146,7 +146,7 @@ function isModEnter(event: KeyboardEvent): boolean {
  * @cssprop --lr-icon-button-active-color - Pressed color of the cancel-reply icon button.
  * @cssprop --lr-icon-button-radius - Corner radius of the cancel-reply icon button.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

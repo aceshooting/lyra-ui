@@ -183,7 +183,7 @@ function themeSignature(theme: LyraDiagramTheme): string {
  * @cssprop --lr-icon-button-active-color - Pressed foreground color of toolbar icon buttons.
  * @cssprop --lr-icon-button-radius - Corner radius of toolbar icon buttons.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -100,7 +100,7 @@ const unitAttributeConverter = {
  * @cssprop [--lr-flame-graph-tooltip-bg=var(--lr-color-surface-overlay)] - Floating tooltip background color.
  * @cssprop [--lr-flame-graph-tooltip-color=var(--lr-color-text)] - Floating tooltip text color.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

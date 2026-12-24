@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- aaf702e: `<lr-live-chat>` starts lighter: the dashboard view, the default catalog and the tool step list load with the first question instead of with the page, and each control loads when it is first shown.
+
+  `browserTransport()` and `serverTransport()` accept `catalog` as a function that loads it (new type `LiveCatalogSource`), called with the first turn that needs it.
+- aaf702e: More reliable turns with every provider.
+
+  - Dashboards and tools work with Gemini 3 through its OpenAI-compatible address: the thought signature it attaches to a tool call is kept and sent back.
+  - Tool-call ids are unique within a conversation, and an id that the next provider would refuse is renamed. `createOpenAiCompatibleConnector()` accepts `strictCallIds` for servers that take only nine letters or digits, as Mistral does; it is on for the provider `mistral` and for `mistral.ai` addresses.
+  - A reply that reaches the output limit is kept and marked as cut (new string `liveReplyCut`); the turn ends with `stopReason: 'max-tokens'`. A reply cut before it had any text, or inside a tool call, still fails with `too-long`.
+  - `usage` and `costUsd` of a failed or stopped turn cover every model call it made, marked `estimated` when the last one did not finish. Connectors of your own should emit `usage` as soon as the provider reports the input tokens, and again when it grows: the last event counts.
+
+### Patch Changes
+
+- 35ab860: `<lr-live-chat>` calls the area beside the conversation "Live Dashboard" instead of "Data canvas", in all languages. The string key `liveCanvas` and the parts keep their names.
+- aaf702e: A provider that does not answer no longer holds up the page: the server waits at most 10 seconds for a model list, counts the provider as unavailable until then, and asks it again 10 seconds later.
+- 94cbac2: A conversation store that does not answer no longer holds up a reply or a history request. A call that takes too long now counts as failed:
+
+  - `store` and `transcripts` of `createLiveChatHandler()` have 10 seconds. The handler cannot cancel a call, so give your database calls a shorter limit. When the empty first save of a new conversation fails, the turn goes on under another conversation id, so that save cannot replace the finished conversation when it arrives late.
+  - An append to the `history` of `browserTransport()` has 30 seconds. The turn then ends with the status `history-failed`, and the next turn is stored again. `httpConversationStore().append()` aborts its request at that point and rejects.
+
 ## 0.2.0
 
 ### Minor Changes

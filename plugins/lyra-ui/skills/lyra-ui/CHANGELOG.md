@@ -1,5 +1,76 @@
 # Changelog
 
+## 38.3.0
+
+### Minor Changes
+
+- 35ab860: `lr-agent-workspace` loads its message, composer, empty-state and Markdown parts when it first renders. Importing the workspace therefore no longer registers `lr-chat-message`, `lr-chat-composer`, `lr-message-parts`, `lr-empty`, `lr-markdown` or `lr-markdown-core` at once: a page that also uses one of these tags in its own markup imports that tag's entry.
+- f50a3bb: `lr-document-viewer`: the new `suppress-download` attribute leaves out the viewer's download action, for pages where readers may view a document but not export it.
+- f8866c7: Add the zero-Three.js raw WebGL2 `@aceshooting/lyra-3d/graph-gl2` graph engine and use it as the default `<lr-graph engine="webgl">` backend when custom node renderers and glow are not requested.
+- 35ab860: Large data sets draw and update with less work, and several components load less code up front:
+
+  - `lr-chart` and `lr-lite-chart` update prepared series in place instead of rebuilding them, and dense line series draw through a canvas path.
+  - `lr-graph` loads its 2D canvas, SVG and 3D code only for the view in use. `focusNode()` and `fit()` called before that code has loaded still apply once it has. `edges` keeps up to 20,000 entries (was 10,000).
+  - `lr-tree`, `lr-file-tree`, `lr-json-viewer`, `lr-data-grid`, `lr-trace-tree`, `lr-span-waterfall` and `lr-task-list` read each source record fewer times.
+  - While a chart's data table is hidden, a chart with thousands of values gives assistive technology an evenly spread sample of 64 rows. Set `with-data-table` for the full table.
+  - `lr-tab-group` no longer keeps a stale scroll fade after folding tabs into its overflow menu.
+- f50a3bb: `attachMentionTrigger()` accepts a list of trigger options, so one `lr-mention-popover` can serve `/`, `@` and `{{` together. Each trigger has its own candidates, terminators and closing text, and the one nearest before the caret opens the list. The new `wordStart` option opens it only where the trigger starts a word, so links, paths and addresses stay plain text. `items` also accepts a function, called each time the trigger opens the list, for candidates that load on first use.
+- 35ab860: Viewers open more formats, also through `lr-document-viewer`:
+
+  - `lr-dataset-viewer`: Apache Parquet (uncompressed, Snappy and gzip pages), without a peer dependency.
+  - `lr-email-viewer`: Outlook `.msg`, without a peer dependency.
+  - `lr-image-viewer`: `.tiff` and `.tif`, with buttons to change page.
+  - `lr-spreadsheet-viewer`: `.xlsm`, `.xlsb` and `.ods`.
+
+  `lr-archive-viewer` and `lr-pptx-viewer` accept `max-bytes`, from 1 to 250 MiB (default 25 MiB), and `lr-pptx-viewer` decodes embedded media as slides are shown.
+- 35ab860: Three new components:
+
+  - `lr-barcode` draws Code 128, EAN-13, EAN-8, UPC-A, Code 39, ITF-14 and Codabar symbols as SVG, on the server too. A value the symbology cannot encode shows an error state instead of an unscannable code.
+  - `lr-sheet` is a sheet that slides from any edge and snaps to detents by drag, keyboard or `snapTo()`, modal or not.
+  - `lr-masonry` lays out items of different heights in balanced or sequential columns.
+- b608514: `<lr-table recycle-rows>` lets rows entering the page reuse the elements of rows leaving it, so sorting, filtering and paging large tables create far fewer elements. It is off by default; turn it on when custom cell templates bind all of their state.
+
+### Patch Changes
+
+- adf5318: Long and live charts use less processor time:
+
+  - `lr-lite-chart` no longer copies every retained point and label when `appendData()` adds one to a chart that is `zoomable` or shows an overview strip.
+  - `lr-lite-chart` lays its plot out once per update instead of twice when the first or last category label changes.
+- 45689f5: Smoother interaction with much content on the page:
+
+  - Panning or zooming `lr-flow-canvas` and dragging the divider of `lr-split-panel` no longer restyle everything inside them on every frame.
+  - Charts with calendar axes, calendars, date pickers and pivot tables that use a `time-zone` remember its offsets instead of asking the browser for each date again.
+- d06fbd5: `<lr-data-grid>` `selectedRows`, `copySelectedRows()` and `getColumnFacets()` now return the current rows after an `updateCells()` call that patched cells in place, instead of the rows from before the patch.
+- 45689f5: CSV and Excel exports write a `Date` as ISO 8601 text (`2026-12-22T09:30:00.000Z`) and an invalid one as an empty cell. `lr-export-button`, `lr-data-view` and the CSV helpers used the browser's long local text, which spreadsheets do not read as a date.
+- 1c75045: Large collections respond faster:
+
+  - `lr-data-grid` prepares only the rows on screen when an editable or custom-formatted grid is sorted, filtered or edited, and sorts by several plain columns in one fast pass per column.
+  - `lr-document-library` reuses the row elements of the page it replaces when a search, tag filter or sort brings in other documents.
+- 45689f5: `lr-gauge`: in the radial and ring shapes, a `label` of several words that is too long for one line ("Budget used", "On-time delivery") takes two lines instead of being cut, and the value moves up to make room. Each line is its own element with the `label` part. A label that still does not fit is shortened as before, with the full text in the tooltip.
+- 82c0f3a: `updateComplete` on `lr-graph` with a `graphSource` now also waits for the list pager when the view that contains it loads on demand.
+- 677fcf0: Large views do less work on each update:
+
+  - Panning `lr-map` with hundreds of markers no longer recalculates the style of every marker element at full cost. In a test with 500 markers this took about a tenth of the earlier CPU time.
+  - Elements inside a component are sized with `border-box` directly instead of inheriting it from their parent. An element that inherited `content-box` from a parent restyled through `::part()` now keeps `border-box`.
+  - Assigning a list that already holds the component's own entries, such as `feed.entries = [...feed.entries, next]`, copies only the new entries.
+  - A message added to a long conversation no longer searches the whole page for an open modal dialog.
+- 56b850a: - `lr-span-waterfall` and `lr-trace-tree` with over 1,000 rows no longer jump to the end in Chromium browsers when a scroll moves far through the list.
+  - `updateComplete` on `lr-data-grid` now also waits for the controls of the columns menu when the menu loads on demand.
+- 82c0f3a: Calling `playTrack()` on `lr-map` from the last progress event of a track now plays it again from the start. Before, the track jumped to its first point and stayed there.
+- 45689f5: `lr-openapi-viewer`: generated request samples keep path parameters as `{id}` instead of `%7Bid%7D`. The curl sample then carries `--globoff`, so curl does not expand the braces.
+- 2c48181: Labels of adjacent `lr-radio-button` elements stay on one line. Joining the buttons made the second and later ones one border width too narrow, so a short label could wrap and make its button taller.
+- 35ab860: `lr-spreadsheet-viewer` opens legacy `.xls` workbooks that carry an embedded theme package, and `.xlsb`/`.xlsx` workbooks with a Power Pivot data model or printer settings; both were refused as malformed archives. `lr-archive-viewer` lists ZIP files whose entry names use code page 437 instead of UTF-8. `lr-document-preview` lays out a text file above 256 KiB in blocks, so a file of several megabytes no longer freezes the page.
+- 1dd84d2: The `[lr-runtime-duplicate]` and `[lr-runtime-diagnostic-unavailable]` console warnings now appear only in development builds, like every other Lyra diagnostic. Production bundles no longer carry their code or text. Check for duplicate copies of the package with a development build.
+- b0c0811: An SVG `<slot>` element inside a component's light DOM no longer throws a `TypeError` when the component watches that content for its accessible name.
+- 35ab860: - `lr-span-waterfall` and `lr-task-list` compute the initial virtualized window accurately before the first scroll event, and `lr-transcript-feed` avoids a redundant follow-up render when updating entries.
+  - `lr-table` moves focus to its empty-state heading instead of dropping to `document.body` when `rows` empties while `[part='more-button']` owns focus.
+  - `lr-lite-chart` trims oversized per-point `colors` arrays in lockstep with capped typed series under `retain: 'oldest'`, keeps uniformly styled inline `slot="center"` phrasing on a single line during SVG/PNG export, and aligns Canvas 2D scatter keyboard crosshairs to each point's actual `x` value.
+  - `lr-dataset-viewer` parses Parquet `LogicalType.UUID` from Thrift field `14` (leaving 16-byte `JSON` values intact) and rejects negative `uncompressed_page_size` headers before accumulating the uncompressed-bytes limit.
+  - `lr-image-viewer` schedules TIFF loading after `updated()` so an unfetchable relative `.tif` URL never triggers a synchronous reactive state write during update.
+  - `lr-rich-text-editor` preserves the caret inside the active table cell after table insertion, row/column edits, and header toggles, and keeps selection inside the list after task/bullet/ordered list conversions.
+  - `lr-map` marks feature-state routing unavailable when route configuration fails so the localized feature-state error notice is preserved until a valid configuration restores it.
+  - `lr-kanban` defers ResizeObserver-driven windowed cell updates to the next animation frame so resizing windowed columns never triggers a synchronous `ResizeObserver` loop error.
+
 ## 38.2.0
 
 ### Minor Changes

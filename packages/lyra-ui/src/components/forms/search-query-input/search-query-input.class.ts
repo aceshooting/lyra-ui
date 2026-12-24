@@ -235,7 +235,7 @@ class LyraSearchQueryInputBase extends LyraElement<LyraSearchQueryInputEventMap>
  * @cssstate user-valid - Matches `valid` after user interaction or `reportValidity()`.
  * @cssstate user-invalid - Matches `invalid` after user interaction or `reportValidity()`.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBase) {
   // GENERATED DEFAULT-STRING SLICE: START

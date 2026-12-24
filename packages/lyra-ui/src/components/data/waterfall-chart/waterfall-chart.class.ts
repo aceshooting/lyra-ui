@@ -101,7 +101,7 @@ const MAX_VERTICAL_HEIGHT = 448;
  * @cssprop [--lr-waterfall-connector-color=var(--lr-color-border-strong)] - Stroke color for dashed bridge connectors.
  * @cssprop [--lr-waterfall-height=auto] - Optional explicit block size for the vertical SVG plot.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-flame-graph.js';` (stable tag alias; registers the tag)
 - **Class** `LyraFlameGraph`, also available unregistered from `@aceshooting/lyra-ui/components/data/flame-graph/flame-graph.class.js`
 - **Family** `components/data/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `unreleased` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

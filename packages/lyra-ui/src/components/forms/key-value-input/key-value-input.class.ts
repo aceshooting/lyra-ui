@@ -228,7 +228,7 @@ class LyraKeyValueInputBase extends LyraElement<LyraKeyValueInputEventMap> {}
  * @cssstate user-valid - Matches while valid after user interaction.
  * @cssstate user-invalid - Matches while invalid after user interaction.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   // GENERATED DEFAULT-STRING SLICE: START

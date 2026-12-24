@@ -195,7 +195,7 @@ const SMOOTH_SCROLL_IDLE_FRAMES = 3;
  * @cssprop [--lr-log-viewer-jump-hover-bg=color-mix(in oklab, var(--lr-log-viewer-jump-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] - Hover background of the jump-to-latest pill.
  * @cssprop [--lr-log-viewer-jump-active-bg=color-mix(in oklab, var(--lr-log-viewer-jump-hover-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the jump-to-latest pill.
  * @status experimental
- * @since unreleased
+ * @since 38.3.0
  */
 export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

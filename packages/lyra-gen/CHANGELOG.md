@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.5.0
+
+### Minor Changes
+
+- b7a55b1: Validation reports `chord` and `sankey` data that the charts cannot draw, with a repair hint, so a model can correct it instead of the reader seeing the chart's error state: a chord matrix that is not square and symmetric or repeats an entity id, and sankey links that form a loop.
+
+  A stored view with such data now fails strict validation (`props.invalid` at the matrix, entity or link); `recovery: 'isolate'` replaces only that chart.
+
+  Prompt change for catalogs with the `sankey` role (it invalidates cached prompts): its description says that flows never run in a loop.
+- b7a55b1: Saved dashboards survive a change of the catalog.
+
+  - `DashboardStore` accepts `migrateCatalog`, trusted host code that rewrites a definition written for another catalog id or version when it is opened, published, forked, exported or imported. Its result is validated like any definition, and stored revisions stay as they were written until the next save.
+  - `history()` lists every stored revision. One that the current catalog or policy no longer accepts carries a `problem` (new type `DashboardHistoryEntry`) with its stored definition; before, a single old revision made the whole call fail. Do not render an entry that has a `problem`.
+- b7a55b1: Exports show what the view shows.
+
+  - `exportLyraTemplate()` accepts views with `alert`, `panel`, `rating`, `entity-card`, `graph`, `markdown`, `stream-status`, `generation-metrics` and `number-input`, which it rejected because these roles always set some fixed properties. Those properties are written out too, so your mapping has to list them and your policy has to allow them.
+  - The printable document writes numbers and dates that have a format as they read on screen, in the given `locale` or else in English. CSV exports keep the raw values.
+- 35ab860: A role's `hostProperties` may name a property the role also generates: the host keeps it, and it leaves the generated schema. A catalog that spreads a packaged role and reserves a property therefore keeps working when a later version of that role starts to generate it. Required, bound and URL properties still cannot be reserved.
+- 930a7db: `<lr-gen-view>` with live data:
+
+  - A `repeat` that shows no items because its live data is not a list, holds more than 10,000 items or cannot be read reports it: one `lr-gen-error` with `rejected: false` and a `live.refused` warning that names the `repeat`. A query result or state value that is not a list is reported the same way. One that is above its limits is still a failed query or a rejected state, with `rejected: true`.
+  - A live value that is `undefined` counts as missing and gives no `live.refused` warning, like one that is absent or `null`. Neither does a value that only a cancelled `partial` preview read. A property with `liveReads` used to report both.
+  - While only `liveData` changes, a ready view stays `ready`, with `busy` false and `aria-busy="false"`. Before, each update reported `loading` for a moment. An update that fails still ends in `error`, and one that shows a component that has to load still reports `loading`.
+  - The built-in functions `sum`, `count` and `multiply` take up to 10,000 items, as many as a live value may hold, instead of 2,000. Prompts that describe the functions change, which invalidates cached prompts.
+
+  `period-picker` role: a picker with an authored `value` and a bound `period`, or an authored `period` and a bound `value`, shows the authored period from the start and again after a reset. Before, it was empty until the reader picked a period.
+- b7a55b1: `<lr-gen-view>` with much data:
+
+  - Nodes that ask the same data query with the same parameters share one request to the query provider. `nodeId` in the request names the node that asked first, and the request is aborted once no node uses it.
+  - A `repeat` keeps the rendered view within `maxComponents`: it shows its first item and as many more as the limit leaves room for. One `lr-gen-error` with `rejected: false` and a `limit.components` warning names the repeat. Before, a long list could render many times the limit.
+  - Previews of a long streamed view keep arriving at a steady pace instead of further and further apart.
+
 ## 2.4.2
 
 ### Patch Changes
