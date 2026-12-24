@@ -61,6 +61,19 @@ export const styles = css`
     touch-action: none;
     cursor: grab;
   }
+  [part='viewport'][hidden] {
+    display: none;
+  }
+  /* A locked canvas takes no gesture, so a finger on it scrolls the page. */
+  :host([readonly]) [part='viewport'] {
+    touch-action: auto;
+  }
+  :host([cooperative-gestures]:not([readonly])) [part='viewport'] {
+    touch-action: pan-y pinch-zoom;
+  }
+  :host([cooperative-gestures]) [part='viewport'][data-editing] [part='node'] {
+    touch-action: none;
+  }
   [part='viewport']:focus-visible {
     ${focusRingInset}
   }
@@ -270,10 +283,79 @@ export const styles = css`
   :host([orientation='horizontal']:dir(rtl)) [part='viewport'] {
     transform: scaleX(-1);
   }
-  :host([orientation='horizontal']:dir(rtl)) [part='node'] ::slotted(*),
-  :host([orientation='horizontal']:dir(rtl)) [part='node'] [data-flow-canvas-default-card],
+  :host([orientation='horizontal']:dir(rtl)) :where([part='viewport']) [part='node'] ::slotted(*),
+  :host([orientation='horizontal']:dir(rtl)) :where([part='viewport']) [part='node'] [data-flow-canvas-default-card],
   :host([orientation='horizontal']:dir(rtl)) [part='empty'] {
     transform: scaleX(-1);
+  }
+  /* The list presentation: plain page flow at its content height, in place of the clipped surface. */
+  :host([data-list-presentation]) {
+    block-size: auto;
+    overflow: auto;
+  }
+  [part='base'].list-mode {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-s);
+    block-size: auto;
+    padding: var(--lr-space-xs);
+  }
+  .list-mode > :is([part='overlay-rail'], .limits) {
+    position: static;
+    max-inline-size: 100%;
+  }
+  .list-mode > [part='overlay-rail'][data-edge='top'] {
+    order: -1;
+  }
+  /* Zoom controls and the overview act on the surface that is not shown. */
+  .list-mode ::slotted(:is(lr-flow-controls, lr-flow-minimap)) {
+    display: none;
+  }
+  [part='list'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  [part='list-item'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--lr-space-2xs);
+    position: relative;
+  }
+  /* A short connector separates layers; nodes of one layer stay close together. */
+  [part='list-item'][data-layer-start]:not(:first-child) {
+    padding-block-start: var(--lr-space-l);
+  }
+  [part='list-item'][data-layer-start]:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: var(--lr-space-m);
+    block-size: var(--lr-space-m);
+    border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-border-strong);
+  }
+  [part='list-relation'] {
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    overflow-wrap: anywhere;
+  }
+  [part='list'] [part='node'] {
+    position: relative;
+    will-change: auto;
+    cursor: pointer;
+  }
+  [part='list'] [part='node'][aria-disabled='true'] {
+    cursor: default;
+  }
+  [part='list'] [data-flow-canvas-default-card] {
+    display: block;
+  }
+  [part='list'] .portable-node-card {
+    display: flex;
   }
   /* MUST stay before the :hover/:active rules below: all three are (0,2,0), so whichever is
      declared last wins regardless of the states actually active. The static selected ring first

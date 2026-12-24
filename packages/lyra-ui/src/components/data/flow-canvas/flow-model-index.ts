@@ -4,6 +4,7 @@ import { FlowViewportIndex } from './flow-viewport-index.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { flowEdgeBounds, flowNodeBounds, type ResolvedFlowNode } from './flow-geometry.js';
+import type { FlowListEntry } from './flow-list.js';
 import type { FlowNode, FlowEdge } from './flow-types.js';
 import type { FlowViewport } from './flow-viewport.js';
 
@@ -50,6 +51,8 @@ interface ModelHost {
 interface ModelInputs {
   nodes(): readonly FlowNode[];
   edges(): readonly FlowEdge[];
+  /** The list order while the list presentation is shown; it has no edge controls. */
+  list(): readonly FlowListEntry[] | undefined;
   reserveNodes(ids: Set<string>): void;
 }
 
@@ -133,6 +136,18 @@ export class FlowModelIndex {
     return { x: finiteNumber(position.x, 0), y: finiteNumber(position.y, 0) };
   }
 
+  /** The distinct nodes with an edge into `id`, in edge order. */
+  predecessorsOf(id: string): FlowNode[] {
+    this.ensure();
+    const found = new Set<FlowNode>();
+    for (const edgeId of this.nodeIncidentEdges.get(id) ?? []) {
+      const edge = this.edgesById.get(edgeId);
+      const source = edge?.target === id && edge.source !== id ? this.nodesById.get(edge.source) : undefined;
+      if (source) found.add(source);
+    }
+    return [...found];
+  }
+
   /** Reject duplicates across handles in the same direction. Reverse edges remain valid. */
   isInvalidConnectTarget(state: { sourceId: string }, hoveredId: string): boolean {
     this.ensure();
@@ -154,6 +169,13 @@ export class FlowModelIndex {
   get roving() {
     if (this.rovingCache) return this.rovingCache;
     this.ensure();
+    const list = this.inputs.list();
+    if (list) {
+      const items: RovingItem[] = list.map(({ node }) => ({ kind: 'node', id: node.id, disabled: node.disabled === true }));
+      return this.rovingCache = {
+        items, nodeIndex: new Map(items.map(({ id }, i) => [id, i])), edgeIndex: new Map(),
+      };
+    }
     const horizontal = this.host.orientation === 'horizontal';
     const keyed = this.inputs.nodes().map(node => {
       const { x, y } = this.nodePosition(node);

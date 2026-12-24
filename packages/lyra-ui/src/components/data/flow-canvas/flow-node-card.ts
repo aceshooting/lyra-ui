@@ -25,14 +25,18 @@ export interface FlowNodeCardInput {
   readonly strings: LyraLocaleStrings;
   /** Whether `lr-flow-node` is defined in the owner document; otherwise native markup stands in. */
   readonly canRenderFlowNode: boolean;
+  /** Whether the card draws its connection handles; the list presentation has no edges to join. */
+  readonly handles: boolean;
 }
 
 export function renderFlowNodeCard(
-  { node, heading, orientation, selected, decoration, strings, canRenderFlowNode }: FlowNodeCardInput,
+  { node, heading, orientation, selected, decoration, strings, canRenderFlowNode, handles }: FlowNodeCardInput,
 ): TemplateResult {
   const description =
     typeof node.data?.['description'] === 'string' ? node.data['description'] : '';
   const typePart = nodeTypePart(node.type);
+  const inputs = handles ? node.inputs ?? DEFAULT_FLOW_INPUTS : [];
+  const outputs = handles ? node.outputs ?? DEFAULT_FLOW_OUTPUTS : [];
   return canRenderFlowNode
   ? html`<lr-flow-node
       part=${typePart ? `node-card ${typePart}` : 'node-card'}
@@ -50,8 +54,8 @@ export function renderFlowNodeCard(
       .statusVariant=${decoration?.statusVariant ?? ''}
       .statusLabel=${decoration?.statusLabel ?? ''}
       .selected=${selected}
-      .inputs=${node.inputs ?? DEFAULT_FLOW_INPUTS}
-      .outputs=${node.outputs ?? DEFAULT_FLOW_OUTPUTS}
+      .inputs=${inputs}
+      .outputs=${outputs}
     >${description ? html`<span>${description}</span>` : nothing}</lr-flow-node>`
   : html`<div
       part=${typePart
@@ -62,7 +66,7 @@ export function renderFlowNodeCard(
       data-node-type=${node.type ?? nothing}
     >
       <div class="portable-handles" data-kind="input">
-        ${(node.inputs ?? DEFAULT_FLOW_INPUTS).map(
+        ${inputs.map(
           (handle) => html`<span
             part="node-card-handle node-card-handle-input"
             data-handle-kind="input"
@@ -75,7 +79,7 @@ export function renderFlowNodeCard(
         ${description ? html`<span>${description}</span>` : nothing}
       </div>
       <div class="portable-handles" data-kind="output">
-        ${(node.outputs ?? DEFAULT_FLOW_OUTPUTS).map(
+        ${outputs.map(
           (handle) => html`<span
             part="node-card-handle node-card-handle-output"
             data-handle-kind="output"

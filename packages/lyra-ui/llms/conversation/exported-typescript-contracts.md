@@ -291,6 +291,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly commentMaxLength?: number;
   }`
   Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
+  `MessageFeedbackDetailByRating {
+    readonly up?: MessageFeedbackDetailConfiguration;
+    readonly down?: MessageFeedbackDetailConfiguration;
+  }`
+  Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.
   `MessageFeedbackReason {
     readonly id: string;
     readonly label: string;
@@ -300,6 +305,7 @@ These named interfaces and helper signatures are available to typed integrations
     rating: MessageFeedbackValue;
     reasonIds: string[];
     comment: string;
+    readonly stage?: MessageFeedbackSubmitStage; // 'rating' | 'details'
     readonly submissionId: string;
   }`
   Import: `@aceshooting/lyra-ui/components/conversation/message-feedback/message-feedback.class.js`.

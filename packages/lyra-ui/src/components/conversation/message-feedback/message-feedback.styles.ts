@@ -170,7 +170,7 @@ export const styles = css`
     justify-content: flex-end;
     gap: var(--lr-space-xs);
   }
-  ${outlinedActionStyles("[part='withdraw-button']", {
+  ${outlinedActionStyles(":is([part='withdraw-button'], [part='close-button'])", {
     padding: 'var(--lr-space-xs) var(--lr-space-m)',
     extra: 'box-sizing: border-box; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
   })}

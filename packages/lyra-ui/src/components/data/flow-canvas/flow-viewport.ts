@@ -43,6 +43,7 @@ export function isFromTopLayerSurface(e: Event, boundary: EventTarget | null | u
 interface ViewportHost extends HTMLElement {
   readonly orientation: LyraOrientation;
   readonly readonly: boolean;
+  readonly cooperativeGestures: boolean;
   zoomIn(): void;
   zoomOut(): void;
   resetZoom(): void;
@@ -127,6 +128,7 @@ export class FlowViewport {
   reveal(x: number, y: number): void {
     if (!this.surface) return;
     const width = this.surface.clientWidth, height = this.surface.clientHeight;
+    if (!width || !height) return;
     if (x * this.zoom + this.panX < 0 || x * this.zoom + this.panX > width ||
       y * this.zoom + this.panY < 0 || y * this.zoom + this.panY > height) {
       this.frame(width / 2 - x * this.zoom, height / 2 - y * this.zoom, this.zoom);
@@ -214,6 +216,8 @@ export class FlowViewport {
   #onWheel = (e: WheelEvent): void => {
     if (this.host.readonly || !this.surface) return;
     if (isFromTopLayerSurface(e, this.surface)) return;
+    // A trackpad pinch arrives as Ctrl+wheel, so it keeps zooming.
+    if (this.host.cooperativeGestures && !e.ctrlKey && !e.metaKey) return;
     // A horizontal swipe carries no zoom and stays with the page.
     const delta = wheelZoomDelta(e, this.surface.clientHeight);
     if (delta === 0) return;

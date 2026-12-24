@@ -390,3 +390,64 @@ export const SourceViewport: Story = {
     </lr-flow-canvas>`;
   },
 };
+
+const pipeline: readonly FlowNode[] = [
+  { id: 'extract', data: { label: 'Extract', description: 'Read the source files' } },
+  { id: 'check', data: { label: 'Check', description: 'Validate the schema' } },
+  { id: 'merge', data: { label: 'Merge', description: 'Join both results' } },
+  { id: 'publish', data: { label: 'Publish' } },
+];
+const pipelineEdges: readonly FlowEdge[] = [
+  { id: 'extract-merge', source: 'extract', target: 'merge' },
+  { id: 'check-merge', source: 'check', target: 'merge' },
+  { id: 'merge-publish', source: 'merge', target: 'publish' },
+];
+
+/** `cooperative-gestures` leaves a plain wheel and vertical swipes to the page; Ctrl or Cmd with the
+ *  wheel, or a trackpad pinch, zooms. */
+export const InsideAScrollingPage: Story = {
+  render: () => html`
+    <div style="block-size:20rem;overflow:auto;border:1px dashed var(--lr-color-border)">
+      <p>Scroll across the graph. Hold Ctrl or Cmd to zoom it.</p>
+      <lr-flow-canvas cooperative-gestures style="height:16rem" .nodes=${pipeline} .edges=${pipelineEdges}></lr-flow-canvas>
+      <p style="block-size:20rem">More of the page.</p>
+    </div>
+  `,
+};
+
+/** A read-only graph with step details: closing the details returns focus to the step through
+ *  `focusNode(id, { reveal: true })`. `describe-predecessors` names what each step follows. */
+export const ReadOnlyWithStepDetails: Story = {
+  render: () => {
+    const show = (event: CustomEvent<{ nodeId: string }>): void => {
+      const details = (event.currentTarget as HTMLElement).nextElementSibling as HTMLElement;
+      details.dataset['step'] = event.detail.nodeId;
+      details.hidden = false;
+      details.querySelector('span')!.textContent = `Details of ${event.detail.nodeId}`;
+      details.querySelector('button')!.focus();
+    };
+    const back = (event: Event): void => {
+      const details = (event.currentTarget as HTMLElement).parentElement!;
+      details.hidden = true;
+      (details.previousElementSibling as LyraFlowCanvas).focusNode(details.dataset['step']!, { reveal: true });
+    };
+    return html`<div>
+      <lr-flow-canvas readonly describe-predecessors style="height:18rem"
+        .nodes=${pipeline} .edges=${pipelineEdges} @lr-node-activate=${show}></lr-flow-canvas>
+      <div hidden><span></span> <button type="button" @click=${back}>Back to the step</button></div>
+    </div>`;
+  },
+};
+
+/** With `presentation="auto"` a small graph becomes a layered list below
+ *  `--lr-flow-canvas-list-breakpoint` (30rem). Drag the corner to change the width. */
+export const ListWhenNarrow: Story = {
+  render: () => html`
+    <div style="inline-size:20rem;max-inline-size:100%;overflow:hidden;resize:horizontal;border:1px dashed var(--lr-color-border)">
+      <lr-flow-canvas readonly presentation="auto" .nodes=${pipeline} .edges=${pipelineEdges}
+        .selectedNodeIds=${['merge']}
+        .decorations=${{ extract: { status: 'success' }, merge: { status: 'running', progress: 0.4 } }}>
+      </lr-flow-canvas>
+    </div>
+  `,
+};

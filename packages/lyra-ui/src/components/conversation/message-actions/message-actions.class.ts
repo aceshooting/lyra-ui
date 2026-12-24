@@ -2,6 +2,7 @@ export type {} from '../../utility/copy-button/copy-button.class.js';
 import type { LyraCopyButtonTooltip } from '../../utility/copy-button/copy-button.class.js';
 export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -49,6 +50,7 @@ import {
 } from '../../../internal/toolbar-actions.js';
 import type {
   LyraMessageFeedback,
+  MessageFeedbackDetailByRating,
   MessageFeedbackDetailConfiguration,
   MessageFeedbackDetailFor,
   MessageFeedbackSubmitDetail,
@@ -259,7 +261,8 @@ export interface LyraMessageActionsEventMap {
  *   `detail: { rating }`. A colliding event from a slotted custom child is contained at the slot
  *   boundary and remains observable directly on that child.
  * @event lr-feedback-submit-request - The built-in feedback control's terminal cancelable persistence
- *   request, including thumbs-only and detail-panel choices. Its frozen detail includes a nonblank
+ *   request, including thumbs-only and detail-panel choices. While `feedback-immediate-rating` is
+ *   set, `detail.stage` tells the early `'rating'` from the later `'details'`. Its frozen detail includes a nonblank
  *   `submissionId`; when prevented, pass that exact ID to `finalizePendingSubmit()` or
  *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
  * @event lr-feedback-withdraw-request - Bubbles unchanged from the embedded `lr-message-feedback`
@@ -295,6 +298,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'controls',
     'feedbackDetail',
+    'feedbackDetailByRating',
     'feedbackReasonIds',
   ]);
 
@@ -371,6 +375,42 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Enables explicit feedback withdrawal on the embedded `lr-message-feedback`; forwarded to `.withdrawable`. */
   @property({ type: Boolean, reflect: true, attribute: 'feedback-withdrawable' })
   feedbackWithdrawable = false;
+
+  /** Separate detail configurations for the two ratings, forwarded to the embedded
+   *  `lr-message-feedback` `.detailByRating`. */
+  @property({ attribute: false })
+  feedbackDetailByRating?: MessageFeedbackDetailByRating;
+
+  /** Submits a new rating at once and its details later; forwarded to the embedded
+   *  `lr-message-feedback` `.immediateRating`. */
+  @property({ type: Boolean, reflect: true, attribute: 'feedback-immediate-rating' })
+  feedbackImmediateRating = false;
+
+  /** Keeps the comment draft and the reasons that still apply when the rating changes; forwarded to
+   *  the embedded `lr-message-feedback` `.keepComment`. */
+  @property({ type: Boolean, reflect: true, attribute: 'feedback-keep-comment' })
+  feedbackKeepComment = false;
+
+  /** Adds a visible Close button to the embedded detail panel; forwarded to `.withClose`. */
+  @property({ type: Boolean, reflect: true, attribute: 'feedback-with-close' })
+  feedbackWithClose = false;
+
+  /** Helper text below the embedded comment field; forwarded to `.commentHint`. */
+  @property({ attribute: 'feedback-comment-hint' })
+  feedbackCommentHint: string | null = '';
+
+  /** Shows a live character count below the embedded comment field; forwarded to `.withCount`. */
+  @property({ type: Boolean, reflect: true, attribute: 'feedback-with-count' })
+  feedbackWithCount = false;
+
+  /** Raw UTF-16 character limit of the embedded comment field; forwarded to `.maxCommentLength`. */
+  // numeric-guard-exempt: pure pass-through to <lr-message-feedback>, which normalizes it.
+  @property({ attribute: 'feedback-max-comment-length', converter: blankNumberConverter(undefined) })
+  feedbackMaxCommentLength?: number;
+
+  /** Inline error message of the embedded feedback control; forwarded to `.errorText`. */
+  @property({ attribute: 'feedback-error-text' })
+  feedbackErrorText: string | null = '';
 
   /** Whether this component's current built-in feedback child is awaiting a persistence settle.
    *  This is a nonreflecting read-through; no `feedback-pending` attribute or change event exists. */
@@ -993,6 +1033,14 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           .reasonIds=${this.feedbackReasonIds}
           .comment=${this.feedbackComment}
           .withdrawable=${this.feedbackWithdrawable}
+          .detailByRating=${this.feedbackDetailByRating}
+          .immediateRating=${this.feedbackImmediateRating}
+          .keepComment=${this.feedbackKeepComment}
+          .withClose=${this.feedbackWithClose}
+          .commentHint=${this.feedbackCommentHint}
+          .withCount=${this.feedbackWithCount}
+          .maxCommentLength=${this.feedbackMaxCommentLength}
+          .errorText=${this.feedbackErrorText}
         ></lr-message-feedback>`;
     }
   }

@@ -36,6 +36,8 @@ interface AuthoredCardSlotLease {
 export interface FlowCardPush {
   readonly nodes: readonly FlowNode[];
   readonly nodesChanged: boolean;
+  /** Whether cards draw connection handles; `false` empties their inputs and outputs. */
+  readonly handles: boolean;
   readonly decorationsChanged: boolean;
   readonly decorationOf: (id: string) => Readonly<FlowRunDecoration> | undefined;
   /** The orientation to push, or `undefined` when it is unchanged. */
@@ -106,7 +108,7 @@ export class FlowAuthoredCards {
 
   /** Pushes changed node/selection/decoration state onto every currently leased direct card. A
    * card's property setter is consumer code, so one rejected projection cannot stop later cards. */
-  push({ nodes, nodesChanged, decorationsChanged, decorationOf, orientation, selectedNodeIds: selected }: FlowCardPush): void {
+  push({ nodes, nodesChanged, handles, decorationsChanged, decorationOf, orientation, selectedNodeIds: selected }: FlowCardPush): void {
     const cardsByNodeId = new Map<string, FlowNodeCardEl>();
     for (const child of Array.from(this.host.children)) {
       const nodeId = child.getAttribute('node-id');
@@ -121,8 +123,8 @@ export class FlowAuthoredCards {
       if (!card) continue;
       if (nodesChanged) {
         setCardProperties(card, {
-          inputs: node.inputs ?? DEFAULT_FLOW_INPUTS,
-          outputs: node.outputs ?? DEFAULT_FLOW_OUTPUTS,
+          inputs: handles ? node.inputs ?? DEFAULT_FLOW_INPUTS : [],
+          outputs: handles ? node.outputs ?? DEFAULT_FLOW_OUTPUTS : [],
           flowType: node.type ?? '',
         });
       }

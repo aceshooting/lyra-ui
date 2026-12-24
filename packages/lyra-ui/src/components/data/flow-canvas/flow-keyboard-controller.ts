@@ -47,11 +47,15 @@ export interface FlowKeyboardHooks {
   readonly formatLocaleNumber: LyraElement['formatLocaleNumber'];
   readonly emit: LyraElement['emit'];
   readonly hasSource: () => boolean;
+  /** The list presentation has no positions to nudge and no handles to connect. */
+  readonly listShown: () => boolean;
   readonly modelNodes: () => readonly FlowNode[];
   readonly modelEdges: () => readonly FlowEdge[];
   readonly safeGrid: () => number;
   readonly resolvedNode: (node: FlowNode) => ResolvedFlowNode;
   readonly nodeAccessibleText: (node: FlowNode) => string;
+  /** The name of a node's own control, with its predecessors when the canvas describes them. */
+  readonly nodeControlText: (node: FlowNode) => string;
   readonly edgeAccessibleText: (edge: FlowEdge) => string;
   readonly emitNodeMove: (nodeId: string, position: FlowPoint, previous: FlowPoint) => void;
   readonly getActiveItemIndex: () => number;
@@ -167,9 +171,10 @@ export class FlowKeyboardController {
   announceItem(index: number): void {
     const item = this.model.roving.items[index];
     if (!item) return;
+    const node = item.kind === 'node' ? this.model.nodeOf(item.id) : undefined;
     this.announcer.announce(
       this.hooks.localize('flowItemAnnouncement', undefined, {
-        item: this.#itemAccessibleText(item),
+        item: node ? this.hooks.nodeControlText(node) : this.#itemAccessibleText(item),
         index: this.hooks.formatLocaleNumber(index + 1),
         total: this.hooks.formatLocaleNumber(this.model.roving.items.length),
       }),
@@ -311,6 +316,7 @@ export class FlowKeyboardController {
     if (e.altKey || isHandledOrComposingKey(e)) return;
     if (
       !this.hooks.hasSource() &&
+      !this.hooks.listShown() &&
       !this.hooks.getKeyboardConnectSourceId() &&
       this.host.nodesDraggable &&
       !this.host.readonly &&
@@ -343,6 +349,7 @@ export class FlowKeyboardController {
     }
     if (
       !this.hooks.hasSource() &&
+      !this.hooks.listShown() &&
       this.host.connectable &&
       !this.host.readonly &&
       e.key === 'c' &&

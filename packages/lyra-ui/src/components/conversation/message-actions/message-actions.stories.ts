@@ -123,3 +123,20 @@ export const CopyTooltipAndLabels: Story = {
       success-label="Reply copied"></lr-message-actions>
   `,
 };
+
+/** The built-in feedback takes the options of `lr-message-feedback` with a `feedback-` prefix. */
+export const FeedbackSavedAtOnce: Story = {
+  render: () => html`
+    <lr-message-actions .controls=${['feedback']}
+      feedback-immediate-rating
+      feedback-keep-comment
+      feedback-with-close
+      feedback-with-count
+      feedback-max-comment-length="200"
+      feedback-comment-hint="Do not include personal data."
+      .feedbackDetailByRating=${{
+        up: { commentable: true },
+        down: { reasons: [{ id: 'wrong', label: 'Factually wrong' }], commentable: true },
+      }}></lr-message-actions>
+  `,
+};

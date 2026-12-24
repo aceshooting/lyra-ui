@@ -23,6 +23,14 @@ import type { FlowViewport, OwnedAnimationFrame } from './flow-viewport.js';
 
 const DEFAULT_FIT_PADDING = 24;
 
+export interface FlowFocusNodeOptions {
+  /** Zoom to center the node at. Ignored with `reveal` and in the list presentation. */
+  readonly zoom?: number | undefined;
+  /** Focuses the node the way the arrow keys do: zoom stays, and the viewport pans only when the
+   *  node lies outside it. Works while the canvas is `readonly`. */
+  readonly reveal?: boolean | undefined;
+}
+
 export interface FlowLayoutCoordinatorHost extends LyraElement {
   readonly orientation: LyraOrientation;
   readonly readonly: boolean;
@@ -30,6 +38,7 @@ export interface FlowLayoutCoordinatorHost extends LyraElement {
 
 export interface FlowLayoutCoordinatorHooks {
   readonly hasSource: () => boolean;
+  readonly listShown: () => boolean;
   readonly modelNodes: () => readonly FlowNode[];
   readonly modelEdges: () => readonly FlowEdge[];
   readonly zoomBounds: () => { min: number; max: number };
@@ -63,7 +72,8 @@ export class FlowLayoutCoordinator {
   readonly #fallbackSizes = new Map<Element, { width: number; height: number }>();
   #fallbackPassDepth = 0;
   #hasFitOnce = false;
-  #pendingFraming?: () => void;
+  /** A framing request that waits for a rendered viewport; `focus` ones also run in the list. */
+  #pendingFraming?: { readonly run: () => void; readonly focus: boolean };
   #hasConnectedLayoutBaseline = false;
   #layoutLimitAnnouncementPending = false;
   readonly #companionCallbacks = new Set<(snapshot: FlowStructureSnapshot) => void>();
@@ -134,8 +144,11 @@ export class FlowLayoutCoordinator {
     this.#pendingFraming = undefined;
   }
 
-  bindNodeWrapper(id: string, element: Element | undefined): void {
+  /** `released` is the element a removal belongs to: switching presentation can mount a node's new
+   *  wrapper before its old one is removed. */
+  bindNodeWrapper(id: string, element: Element | undefined, released?: Element): void {
     const previous = this.nodeWrappers.get(id);
+    if (!element && released && previous !== released) return;
     if (previous && previous !== element) {
       this.resizeObserver.unobserve(previous);
       this.observedNodeEls.delete(previous);
@@ -213,10 +226,13 @@ export class FlowLayoutCoordinator {
   }
 
   flushFraming(): void {
-    if (!this.#pendingFraming || !this.camera.sized || (this.hooks.hasSource() && !this.source.acceptedScene)) return;
-    const frame = this.#pendingFraming;
+    const pending = this.#pendingFraming;
+    if (!pending) return;
+    if (this.hooks.listShown()
+      ? !pending.focus
+      : !this.camera.sized || (this.hooks.hasSource() && !this.source.acceptedScene)) return;
     this.#pendingFraming = undefined;
-    frame();
+    pending.run();
   }
 
   flushLayoutAnnouncement(): void {
@@ -238,6 +254,8 @@ export class FlowLayoutCoordinator {
         this.scheduleCompanionNotify(false);
         continue;
       }
+      // List rows are not world cards; the canvas measures its own cards when it is shown again.
+      if (this.hooks.listShown()) continue;
       if ((entry.target as HTMLElement).checkVisibility?.({ contentVisibilityAuto: true }) === false) continue;
       const id = (entry.target as HTMLElement).dataset['nodeId'];
       if (!id) continue;
@@ -330,7 +348,7 @@ export class FlowLayoutCoordinator {
     this.layoutRaf = this.hooks.requestOwnerAnimationFrame(() => {
       this.layoutRaf = null;
       if (!this.host.isConnected) return;
-      this.measureNodeWrappers();
+      if (!this.hooks.listShown()) this.measureNodeWrappers();
       this.#runAutoLayoutIfNeeded();
       this.host.requestUpdate();
       this.flushFraming();
@@ -383,7 +401,7 @@ export class FlowLayoutCoordinator {
     if (this.host.readonly) return;
     this.#pendingFraming = undefined;
     if (!this.camera.sized) {
-      this.#pendingFraming = () => this.fit(options);
+      this.#pendingFraming = { run: () => this.fit(options), focus: false };
       return;
     }
     if (this.applyFit(options?.padding)) this.#hasFitOnce = true;
@@ -422,16 +440,22 @@ export class FlowLayoutCoordinator {
     });
   }
 
-  focusNode(id: string, options?: { zoom?: number | undefined }): void {
-    if (this.host.readonly) return;
-    this.#pendingFraming = undefined;
+  focusNode(id: string, options?: FlowFocusNodeOptions): void {
+    const reveal = options?.reveal === true;
+    if (this.host.readonly && !reveal) return;
+    if (!reveal) this.#pendingFraming = undefined;
+    const listShown = this.hooks.listShown();
     const rect = this.camera.measure();
-    if (!rect?.width || !rect.height) {
-      this.#pendingFraming = () => this.focusNode(id, options);
+    if (!listShown && (!rect?.width || !rect.height)) {
+      this.#pendingFraming = { run: () => this.focusNode(id, options), focus: true };
       return;
     }
     const node = this.model.nodeOf(id);
     if (!node) return;
+    if (reveal || listShown || !rect) {
+      this.hooks.onFocusNode(id);
+      return;
+    }
     this.#hasFitOnce = true;
     const resolved = this.hooks.resolvedNode(node);
     const viewW = rect.width;

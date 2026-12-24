@@ -19,12 +19,7 @@ import { thumbIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
 import { activeElementIn, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/overlay-stack.js';
-import {
-  getOwnDataDescriptor,
-  isObjectValue,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
+import { isObjectValue } from '../../../internal/data-descriptors.js';
 import {
   autocorrectConverter,
   blankNumberConverter,
@@ -40,6 +35,13 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import {
+  EMPTY_FEEDBACK_DETAIL_PROJECTION,
+  hasFeedbackDetailContent,
+  ownFeedbackDetail,
+  projectFeedbackDetail,
+  type FeedbackDetailProjection,
+} from './feedback-detail-projection.js';
 import { styles } from './message-feedback.styles.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
@@ -48,7 +50,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_feedbackCommentLabel, LYRA_DEFAULT_feedbackCommentPlaceholder, LYRA_DEFAULT_feedbackCommentTooLong, LYRA_DEFAULT_feedbackNegative, LYRA_DEFAULT_feedbackPositive, LYRA_DEFAULT_feedbackReasonsLabel, LYRA_DEFAULT_feedbackSingleReasonDescription, LYRA_DEFAULT_feedbackSubmit, LYRA_DEFAULT_feedbackSubmitted } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_remove, LYRA_DEFAULT_textareaCharacterCount, LYRA_DEFAULT_textareaCharactersRemaining, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_close, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_remove, LYRA_DEFAULT_textareaCharacterCount, LYRA_DEFAULT_textareaCharactersRemaining, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Feedback reason choices register their chips the first time they render.
@@ -84,6 +86,15 @@ export interface MessageFeedbackDetailConfiguration {
   readonly commentMaxLength?: number | undefined;
 }
 
+/** One detail configuration per rating. A rating without an entry uses the shared `detail`. */
+export interface MessageFeedbackDetailByRating {
+  readonly up?: MessageFeedbackDetailConfiguration | undefined;
+  readonly down?: MessageFeedbackDetailConfiguration | undefined;
+}
+
+/** What an `immediate-rating` submit request carries: the rating alone, or the later details. */
+export type MessageFeedbackSubmitStage = 'rating' | 'details';
+
 /** Native `<textarea wrap>` values accepted by the optional comment field. */
 export type MessageFeedbackWrap = LyraTextWrap;
 
@@ -91,6 +102,10 @@ export interface MessageFeedbackSubmitDetail {
   rating: MessageFeedbackValue;
   reasonIds: string[];
   comment: string;
+  /** Present only while `immediate-rating` is set. `rating` is sent as soon as a thumb changes the
+   *  rating: its `reasonIds` and `comment` are always empty and say nothing about details saved
+   *  earlier. `details` is sent by the panel's submit button and carries the complete feedback. */
+  readonly stage?: MessageFeedbackSubmitStage;
   /** Opaque, nonblank correlation identity for this one feedback persistence transaction. */
   readonly submissionId: string;
 }
@@ -111,91 +126,6 @@ export interface LyraMessageFeedbackEventMap {
   focus: FocusEvent;
 }
 
-const MAX_PROJECTED_FEEDBACK_REASONS = 10_000;
-
-interface FeedbackDetailProjection {
-  readonly reasons: readonly MessageFeedbackReason[];
-  readonly commentable: boolean;
-  readonly reasonSelection: MessageFeedbackReasonSelection;
-  readonly commentMaxLength: number | undefined;
-}
-
-const EMPTY_FEEDBACK_DETAIL_PROJECTION: FeedbackDetailProjection = Object.freeze({
-  reasons: Object.freeze([]),
-  commentable: false,
-  reasonSelection: 'multiple',
-  commentMaxLength: undefined,
-});
-
-/**
- * Admits only own-data reason fields and copies their later-used values once. The shared ownership
- * boundary protects the outer collection, but schema projection still must not re-read a retained
- * row: it may be an opaque object with accessor-backed fields after a caller bypasses TypeScript.
- */
-function projectFeedbackDetail(detail: unknown): FeedbackDetailProjection {
-  if (!isObjectValue(detail)) return EMPTY_FEEDBACK_DETAIL_PROJECTION;
-  const selectionDescriptor = getOwnDataDescriptor(detail, 'reasonSelection');
-  const limitDescriptor = getOwnDataDescriptor(detail, 'commentMaxLength');
-  const reasonSelection = selectionDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-    selectionDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR && selectionDescriptor.value === 'single'
-    ? 'single' : 'multiple';
-  const commentMaxLength = limitDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-    limitDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR ? normalizeLengthLimit(limitDescriptor.value) : undefined;
-  const reasonsDescriptor = getOwnDataDescriptor(detail, 'reasons');
-  const commentableDescriptor = getOwnDataDescriptor(detail, 'commentable');
-  const commentable =
-    commentableDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-    commentableDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
-    commentableDescriptor.value === true;
-  const reasonsValue =
-    reasonsDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-    reasonsDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
-      ? reasonsDescriptor.value
-      : undefined;
-  if (!isRuntimeArray(reasonsValue)) {
-    return Object.freeze({ reasons: Object.freeze([]), commentable, reasonSelection, commentMaxLength });
-  }
-  const lengthDescriptor = getOwnDataDescriptor(reasonsValue, 'length');
-  if (
-    lengthDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-    lengthDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    typeof lengthDescriptor.value !== 'number' ||
-    !Number.isSafeInteger(lengthDescriptor.value) ||
-    lengthDescriptor.value < 0
-  ) {
-    return Object.freeze({ reasons: Object.freeze([]), commentable, reasonSelection, commentMaxLength });
-  }
-  const reasons: MessageFeedbackReason[] = [];
-  const seen = new Set<string>();
-  const length = Math.min(lengthDescriptor.value, MAX_PROJECTED_FEEDBACK_REASONS);
-  for (let index = 0; index < length; index += 1) {
-    const rowDescriptor = getOwnDataDescriptor(reasonsValue, String(index));
-    if (
-      rowDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      rowDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      !isObjectValue(rowDescriptor.value)
-    )
-      continue;
-    const row = rowDescriptor.value;
-    const idDescriptor = getOwnDataDescriptor(row, 'id');
-    const labelDescriptor = getOwnDataDescriptor(row, 'label');
-    if (
-      idDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      labelDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      labelDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof idDescriptor.value !== 'string'
-    )
-      continue;
-    const id = idDescriptor.value;
-    const label = normalizeLabel(labelDescriptor.value);
-    if (!label || id.trim().length === 0 || seen.has(id)) continue;
-    seen.add(id);
-    reasons.push(Object.freeze({ id, label }));
-  }
-  return Object.freeze({ reasons: Object.freeze(reasons), commentable, reasonSelection, commentMaxLength });
-}
-
 type PendingSubmissionSettlement = 'finalize' | 'revert';
 
 interface PendingMessageFeedbackSubmission {
@@ -205,7 +135,10 @@ interface PendingMessageFeedbackSubmission {
   readonly lifecycleGeneration: number;
   readonly rating: MessageFeedbackValue;
   readonly detail: MessageFeedbackDetailConfiguration | undefined;
+  readonly detailByRating: MessageFeedbackDetailByRating | undefined;
   readonly detailFor: MessageFeedbackDetailFor;
+  /** The rating was sent ahead of its details, so success leaves the open panel in place. */
+  readonly keepsPanel: boolean;
   readonly previousRating: MessageFeedbackValue;
   readonly previousReasonIds: readonly string[];
   readonly previousCommentDraft: string;
@@ -230,13 +163,21 @@ interface PendingMessageFeedbackSubmission {
  * its native `spellcheck`, `autocapitalize`, `autocorrect`, and `wrap` properties forward from
  * this element; no textarea exists, and those values have no rendered target, otherwise.
  *
+ * With `immediate-rating`, pressing a thumb that opens a panel submits the rating at once
+ * (`stage: 'rating'`) and keeps the panel open; its submit button then sends the complete feedback
+ * as an update (`stage: 'details'`). `keep-comment` carries the comment draft, and the reasons the
+ * new rating also offers, over to the other thumb. `detailByRating` gives each rating its own
+ * reasons and comment policy, and `with-close` adds a visible button that closes the panel like
+ * Escape does, without submitting.
+ *
  * Asynchronous finalization or reversion preserves focus on an outside control. Settlement retains the existing thumb/submit fallback when focus remains within the feedback or was lost as its pending controls became disabled.
  *
  * @customElement lr-message-feedback
  * @event lr-feedback-change - `detail: { rating }`. Fires whenever thumb interaction changes the
  *   provisional rating, including clearing it to `null`.
  * @event lr-feedback-submit-request - Frozen `detail: { rating, reasonIds, comment, submissionId }`, fired
- *   immediately for a thumbs-only terminal choice or by the detail panel's submit button.
+ *   immediately for a thumbs-only terminal choice or by the detail panel's submit button. While
+ *   `immediate-rating` is set, `detail.stage` is also present: `'rating'` or `'details'`.
  *   `submissionId` is a nonblank, never-reused transaction identity. Cancelable:
  *   `preventDefault()` holds the panel in its reflected `pending` state until the host calls
  *   `finalizePendingSubmit(submissionId)` after persistence succeeds or
@@ -271,6 +212,8 @@ interface PendingMessageFeedbackSubmission {
  * @csspart comment-error - The localized oversized-comment error.
  * @csspart error - Inline error message from `error-text` or the `error` slot.
  * @csspart withdraw-button - The panel's withdrawal button, rendered when `withdrawable` is set and a rating is active.
+ * @csspart close-button - The panel's button that closes it without submitting, rendered when
+ *   `with-close` is set.
  * @csspart submit-button - The panel's submit button.
  *
  * @cssprop [--lr-message-feedback-up-active-color=var(--lr-color-success)] - Glyph color of the
@@ -316,6 +259,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    close: LYRA_DEFAULT_close,
     feedbackCommentLabel: LYRA_DEFAULT_feedbackCommentLabel,
     feedbackCommentPlaceholder: LYRA_DEFAULT_feedbackCommentPlaceholder,
     feedbackCommentTooLong: LYRA_DEFAULT_feedbackCommentTooLong,
@@ -344,7 +288,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['detail', 'reasonIds']);
+  protected static override readonly ownedCollectionProperties = Object.freeze(['detail', 'detailByRating', 'reasonIds']);
 
   static override styles = [LyraElement.styles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
@@ -384,6 +328,23 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   /** One clone-owned explicit detail configuration. Omit it for a thumbs-only control; reassign a
    *  new record after changing its reasons. */
   @property({ attribute: false }) detail?: MessageFeedbackDetailConfiguration;
+
+  /** Separate detail configurations for the two ratings. A rating with an entry here opens a panel
+   *  with that entry, whatever `detailFor` selects apart from `'none'`; an entry without reasons and
+   *  comment keeps that rating thumbs-only. A rating without an entry uses `detail` and `detailFor`. */
+  @property({ attribute: false }) detailByRating?: MessageFeedbackDetailByRating;
+
+  /** Submits a new rating at once instead of waiting for the panel's submit button, which then sends
+   *  the details as an update. `detail.stage` of `lr-feedback-submit-request` tells the two apart. */
+  @property({ type: Boolean, reflect: true, attribute: 'immediate-rating' }) immediateRating = false;
+
+  /** Keeps the comment draft when the user switches to the other rating, and the selected reasons
+   *  that rating also offers. Removing the rating still clears both. */
+  @property({ type: Boolean, reflect: true, attribute: 'keep-comment' }) keepComment = false;
+
+  /** Adds a visible, localized button that closes the detail panel without submitting and returns
+   *  focus to the active thumb. The rating and the draft stay, as with Escape. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-close' }) withClose = false;
 
   /** Which rating opens the configured detail panel. `'none'` explicitly makes even a populated
    *  configuration thumbs-only; `'up'`, `'down'` (default), and `'both'` select ownership. */
@@ -443,8 +404,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   @state() private commentDraft = '';
   @state() private commentLengthError = false;
   private reasonDraftDirty = false;
-  private detailProjectionSource: unknown = Symbol('unprojected-feedback-detail');
-  private detailProjection = EMPTY_FEEDBACK_DETAIL_PROJECTION;
+  private readonly detailProjections = new WeakMap<object, FeedbackDetailProjection>();
   private pendingInternalRating: { rating: MessageFeedbackValue } | undefined;
   private submissionSequence = 0;
   private submissionCount = 0;
@@ -532,21 +492,30 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     return this.currentDetailProjection.commentable;
   }
 
-  private get currentDetailProjection(): FeedbackDetailProjection {
-    const detail = this.detail;
-    if (detail !== this.detailProjectionSource) {
-      this.detailProjectionSource = detail;
-      this.detailProjection = projectFeedbackDetail(detail);
-    }
-    return this.detailProjection;
+  /** The record that configures `rating`: its own entry, else the shared `detail`. */
+  private detailSource(rating: MessageFeedbackRating = this.rating ?? 'down'): unknown {
+    return ownFeedbackDetail(this.detailByRating, rating) ?? this.detail;
   }
 
-  private get hasDetailContent(): boolean {
-    return this.detailReasons.length > 0 || this.detailCommentable;
+  private projectionOf(source: unknown): FeedbackDetailProjection {
+    if (!isObjectValue(source)) return EMPTY_FEEDBACK_DETAIL_PROJECTION;
+    let projection = this.detailProjections.get(source);
+    if (!projection) this.detailProjections.set(source, (projection = projectFeedbackDetail(source)));
+    return projection;
+  }
+
+  private get currentDetailProjection(): FeedbackDetailProjection {
+    return this.projectionOf(this.detailSource());
   }
 
   private detailApplies(direction: MessageFeedbackRating): boolean {
-    return this.detailFor === 'both' || this.detailFor === direction;
+    return this.detailFor === 'both' || this.detailFor === direction ||
+      (this.detailFor !== 'none' && ownFeedbackDetail(this.detailByRating, direction) !== undefined);
+  }
+
+  /** Whether `direction` opens a panel that has something to show. */
+  private expands(direction: MessageFeedbackRating): boolean {
+    return this.detailApplies(direction) && hasFeedbackDetailContent(this.projectionOf(this.detailSource(direction)));
   }
 
   override requestUpdate(
@@ -559,6 +528,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         ? this.rating
         : name === 'detail'
         ? this.detail
+        : name === 'detailByRating'
+        ? this.detailByRating
         : name === 'detailFor'
         ? this.detailFor
         : name === 'pending'
@@ -569,7 +540,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       name === 'rating' && this.pendingInternalRating?.rating === this.rating;
     if (
       changed &&
-      (name === 'rating' || name === 'detail' || name === 'detailFor' || name === 'pending') &&
+      (name === 'rating' || name === 'detail' || name === 'detailByRating' || name === 'detailFor' || name === 'pending') &&
       !(name === 'rating' && internalRatingWrite)
     ) {
       if (name === 'rating') this.pendingInternalRating = undefined;
@@ -641,7 +612,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (changed.has('comment')) {
       this.commentDraft = controlledComment;
     }
-    if (changed.has('detail')) {
+    if (changed.has('detail') || changed.has('detailByRating')) {
       if (!this.reasonDraftDirty && isRuntimeArray(this.reasonIds) && this.reasonIds.length > 0) {
         this.selectedReasonIds = this.normalizedControlledReasonIds();
       } else {
@@ -651,13 +622,13 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
           this.selectedReasonIds = this.selectedReasonIds.slice(-1);
         }
       }
-      if (!this.detailCommentable) this.commentDraft = '';
+      if (!this.detailCommentable && !this.keepComment) this.commentDraft = '';
     }
     if (!this.commentExceedsLimit) this.commentLengthError = false;
     if (!this.withCount || !this.panelOpen || !this.detailCommentable) {
       this.countAnnounceTimer.cancel();
     }
-    if (this.panelOpen && (!this.rating || !this.detailApplies(this.rating) || !this.hasDetailContent)) {
+    if (this.panelOpen && (!this.rating || !this.expands(this.rating))) {
       this.invalidatePendingSubmission();
       this.setPending(false);
       this.panelOpen = false;
@@ -718,7 +689,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         this.emit('lr-feedback-change', { rating: null });
         if (!this.feedbackIsCurrent(null)) return;
         this.requestSubmission(
-          { rating: null, reasonIds: [], comment: '' },
+          { rating: null, reasonIds: [], comment: '', ...this.submitStage('rating') },
           previousRating,
           true,
           previousReasonIds,
@@ -726,7 +697,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         );
         return;
       }
-      if (this.detailApplies(next) && this.hasDetailContent) {
+      if (this.expands(next)) {
         // Panel was closed (Escape, or a prior submit) without clearing `rating` -- re-open it
         // showing whatever draft survived. Nothing about `rating` changed, so no change event.
         this.panelOpen = true;
@@ -740,7 +711,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       this.emit('lr-feedback-change', { rating: null });
       if (!this.feedbackIsCurrent(null)) return;
       this.requestSubmission(
-        { rating: null, reasonIds: [], comment: '' },
+        { rating: null, reasonIds: [], comment: '', ...this.submitStage('rating') },
         previousRating,
         false,
         previousReasonIds,
@@ -748,21 +719,29 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       );
       return;
     }
-    this.reasonDraftDirty = false;
-    this.selectedReasonIds = [];
-    this.commentDraft = '';
+    if (!this.keepComment) {
+      this.reasonDraftDirty = false;
+      this.selectedReasonIds = [];
+      this.commentDraft = '';
+    }
     this.setRatingFromInteraction(next);
-    this.panelOpen = this.detailApplies(next) && this.hasDetailContent;
+    this.panelOpen = this.expands(next);
+    if (this.keepComment && this.panelOpen) this.reconcileReasons();
     this.emit('lr-feedback-change', { rating: next });
-    if (!this.panelOpen && this.feedbackIsCurrent(next)) {
+    if ((!this.panelOpen || this.immediateRating) && this.feedbackIsCurrent(next)) {
       this.requestSubmission(
-        { rating: next, reasonIds: [], comment: '' },
+        { rating: next, reasonIds: [], comment: '', ...this.submitStage('rating') },
         previousRating,
         previousPanelOpen,
         previousReasonIds,
         previousCommentDraft,
       );
     }
+  }
+
+  /** The `stage` field of a submit detail; absent unless `immediateRating` splits the submission. */
+  private submitStage(stage: MessageFeedbackSubmitStage): { stage?: MessageFeedbackSubmitStage } {
+    return this.immediateRating ? { stage } : {};
   }
 
   private focusActiveThumb(): void {
@@ -775,6 +754,10 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.focusActiveThumb();
   }
 
+  private onClose = (): void => {
+    if (!this.disabled && !this.pending) this.closePanel();
+  };
+
   private onPanelKeyDown = (e: KeyboardEvent): void => {
     if (this.disabled || this.pending || !this.panelOpen || e.key !== 'Escape' || shouldIgnoreNavigationKey(e)) return;
     e.stopPropagation();
@@ -785,11 +768,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     event.stopPropagation();
   };
 
-  private toggleReason(id: string, event: Event, detail: MessageFeedbackDetailConfiguration | undefined): void {
+  private toggleReason(id: string, event: Event, detail: unknown): void {
     const vetoed = event.defaultPrevented;
     event.stopPropagation();
     event.preventDefault();
-    if (this.disabled || this.pending || vetoed || detail !== this.detail || !this.panelOpen ||
+    if (this.disabled || this.pending || vetoed || detail !== this.detailSource() || !this.panelOpen ||
       !this.detailReasons.some(reason => reason.id === id)) {
       return;
     }
@@ -892,6 +875,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       transaction.lifecycleGeneration === this.lifecycleGeneration &&
       transaction.rating === this.rating &&
       transaction.detail === this.detail &&
+      transaction.detailByRating === this.detailByRating &&
       transaction.detailFor === this.detailFor
     ) {
       return true;
@@ -981,7 +965,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         this.scheduleSettlementFocus(transaction, 'thumb');
         return;
       }
-      this.panelOpen = false;
+      if (!transaction.keepsPanel) this.panelOpen = false;
       this.sink.announcePolite(this.localize('feedbackSubmitted'));
       this.scheduleSettlementFocus(transaction, 'thumb');
       return;
@@ -992,7 +976,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.panelOpen = transaction.panelWasOpen;
     this.scheduleSettlementFocus(
       transaction,
-      transaction.panelWasOpen ? 'submit' : 'thumb',
+      transaction.panelWasOpen && !transaction.keepsPanel ? 'submit' : 'thumb',
     );
   }
 
@@ -1029,7 +1013,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         lifecycleGeneration: this.lifecycleGeneration,
         rating: this.rating,
         detail: this.detail,
+        detailByRating: this.detailByRating,
         detailFor: this.detailFor,
+        keepsPanel: detail.stage === 'rating' && this.panelOpen,
         previousRating,
         previousReasonIds: [...previousReasonIds],
         previousCommentDraft,
@@ -1074,7 +1060,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         lifecycleGeneration: this.lifecycleGeneration,
         rating: activeRating,
         detail: this.detail,
+        detailByRating: this.detailByRating,
         detailFor: this.detailFor,
+        keepsPanel: false,
         previousRating: activeRating,
         previousReasonIds,
         previousCommentDraft,
@@ -1119,6 +1107,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         rating: this.rating,
         reasonIds,
         comment: this.detailCommentable ? this.commentDraft.trim() : '',
+        ...this.submitStage('details'),
       },
       this.rating,
       true,
@@ -1129,7 +1118,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   private renderThumb(direction: MessageFeedbackRating, hasError: boolean): TemplateResult {
     const pressed = this.rating === direction;
-    const canExpand = this.detailApplies(direction) && this.hasDetailContent;
+    const canExpand = this.expands(direction);
     return html`
       <button
         part=${direction === 'up' ? 'up-button' : 'down-button'}
@@ -1149,7 +1138,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   override render(): TemplateResult {
     const selectedReasons = new Set(this.selectedReasonIds);
-    const renderedDetail = this.detail;
+    const renderedDetail = this.detailSource();
+    const hasPanel = hasFeedbackDetailContent(this.projectionOf(this.detail)) || this.expands('up') || this.expands('down');
     const singleReason = this.currentDetailProjection.reasonSelection === 'single';
     const hasCommentHintSlot = this.slots.has('comment-hint');
     const hasCommentHint = hasCommentHintSlot || Boolean(normalizeLabel(this.commentHint));
@@ -1165,7 +1155,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     return html`
       <div part="base">
         <div part="thumbs">${this.renderThumb('up', hasError)}${this.renderThumb('down', hasError)}</div>
-        ${this.hasDetailContent
+        ${hasPanel
           ? html`
               <div
                 part="panel"
@@ -1239,6 +1229,16 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           @click=${this.onWithdraw}
                         >
                           ${this.localize('remove')}
+                        </button>`
+                      : nothing}
+                    ${this.withClose
+                      ? html`<button
+                          part="close-button"
+                          type="button"
+                          ?disabled=${this.disabled || this.pending}
+                          @click=${this.onClose}
+                        >
+                          ${this.localize('close')}
                         </button>`
                       : nothing}
                     <button

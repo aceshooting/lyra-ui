@@ -192,7 +192,7 @@ export interface FlowNodesRenderOptions {
   readonly strings: LyraLocaleStrings;
   readonly isCurrent: () => boolean;
   readonly nodeAccessibleText: (node: FlowNode) => string;
-  readonly bindNodeWrapper: (id: string, element: Element | undefined) => void;
+  readonly bindNodeWrapper: (id: string, element: Element | undefined, released?: Element) => void;
   readonly onNodeClick: (e: MouseEvent, node: FlowNode) => void;
   readonly onNodePointerDown: (e: PointerEvent, node: FlowNode) => void;
   readonly onNodeContentKeyDown: (e: KeyboardEvent, nodeId: string) => void;
@@ -203,9 +203,27 @@ export interface FlowNodesRenderOptions {
 
 /** Renders the culled HTML node wrappers, roving controls, and fallback cards. */
 export function renderFlowNodes(options: FlowNodesRenderOptions): TemplateResult {
+  const renderNode = flowNodeRenderer(options);
+  return html`${repeat(options.renderedNodes, (node) => node.id, (node) => renderNode(node))}`;
+}
+
+/** Tracks a node's wrapper with a stable ref, so presentation changes do not detach its observer. */
+function trackNodeWrapper(id: string, bind: FlowNodesRenderOptions['bindNodeWrapper']) {
+  let bound: Element | undefined;
+  return ref((element) => {
+    if (element) bind(id, (bound = element));
+    else bind(id, undefined, bound);
+  });
+}
+
+/** Returns the template for one node. `list` places it in flow, without handles; `describedBy` is
+ *  the id of the text that describes its control there. */
+export function flowNodeRenderer(
+  options: FlowNodesRenderOptions,
+  list = false,
+): (node: FlowNode, describedBy?: string) => unknown {
   const {
     host,
-    renderedNodes,
     resolvedById,
     nodeIndex,
     activeIndex,
@@ -231,75 +249,72 @@ export function renderFlowNodes(options: FlowNodesRenderOptions): TemplateResult
   // when the new document lacks the node definition, and the canonical tag for SSR.
   const canRenderFlowNode = !ownerRegistry || !!ownerRegistry.get(tag('flow-node'));
 
-  return html`${repeat(
-    renderedNodes,
-    (node) => node.id,
-    (node) => {
-      const nodeId = node.id;
-      const resolved = resolvedById.get(node.id)!;
-      const index = nodeIndex.get(node.id) ?? 0;
-      const active = activeIndex === index;
-      const selected = selectedNodes.has(node.id);
-      const heading = flowNodeHeading(node);
-      const decoration = flowDecorationOf(decorations, node.id);
-      // Keep the ref stable so presentation changes do not detach the wrapper's observer.
-      return guard(
-        [node, resolved, index, selected, decoration, orientation, connectTargetId === node.id, renderEpoch],
-        () => html`<div
-          part="node"
-          data-node-id=${node.id}
-          ${guard([nodeId], () => ref((element) => bindNodeWrapper(nodeId, element)))}
-          data-type=${node.type ?? nothing}
-          data-connect-target=${node.id === connectTargetId ? '' : nothing}
-          data-selected=${selected ? '' : nothing}
-          role="group"
+  return (node, describedBy) => {
+    const nodeId = node.id;
+    const resolved = list ? undefined : resolvedById.get(node.id)!;
+    const index = nodeIndex.get(node.id) ?? 0;
+    const active = activeIndex === index;
+    const selected = selectedNodes.has(node.id);
+    const heading = flowNodeHeading(node);
+    const decoration = flowDecorationOf(decorations, node.id);
+    return guard(
+      [node, resolved, index, selected, decoration, orientation, connectTargetId === node.id, renderEpoch, describedBy],
+      () => html`<div
+        part="node"
+        data-node-id=${node.id}
+        ${guard([nodeId], () => trackNodeWrapper(nodeId, bindNodeWrapper))}
+        data-type=${node.type ?? nothing}
+        data-connect-target=${node.id === connectTargetId ? '' : nothing}
+        data-selected=${selected ? '' : nothing}
+        role="group"
+        aria-label=${nodeAccessibleText(node)}
+        aria-disabled=${node.disabled ? 'true' : nothing}
+        style=${styleMap(resolved ? { transform: `translate(${resolved.x}px,${resolved.y}px)` } : {})}
+        @click=${(e: MouseEvent) => {
+          if (isCurrent()) onNodeClick(e, node);
+        }}
+        @pointerdown=${(e: PointerEvent) => {
+          if (isCurrent()) onNodePointerDown(e, node);
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (isCurrent()) onNodeContentKeyDown(e, node.id);
+        }}
+      >
+        <button
+          part="node-control"
+          class="sr-only"
+          type="button"
+          ?disabled=${node.disabled === true}
+          tabindex=${active ? '0' : '-1'}
           aria-label=${nodeAccessibleText(node)}
-          aria-disabled=${node.disabled ? 'true' : nothing}
-          style=${styleMap({ transform: `translate(${resolved.x}px,${resolved.y}px)` })}
+          aria-pressed=${selected ? 'true' : 'false'}
+          aria-describedby=${describedBy ?? nothing}
           @click=${(e: MouseEvent) => {
-            if (isCurrent()) onNodeClick(e, node);
+            e.stopPropagation();
+            if (isCurrent()) onNodeActivate(node, e.ctrlKey || e.metaKey);
           }}
-          @pointerdown=${(e: PointerEvent) => {
-            if (isCurrent()) onNodePointerDown(e, node);
+          @focus=${() => {
+            if (isCurrent()) onItemFocus(index);
           }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (isCurrent()) onNodeContentKeyDown(e, node.id);
-          }}
-        >
-          <button
-            part="node-control"
-            class="sr-only"
-            type="button"
-            ?disabled=${node.disabled === true}
-            tabindex=${active ? '0' : '-1'}
-            aria-label=${nodeAccessibleText(node)}
-            aria-pressed=${selected ? 'true' : 'false'}
-            @click=${(e: MouseEvent) => {
-              e.stopPropagation();
-              if (isCurrent()) onNodeActivate(node, e.ctrlKey || e.metaKey);
-            }}
-            @focus=${() => {
-              if (isCurrent()) onItemFocus(index);
-            }}
-            @keydown=${(e: KeyboardEvent) =>
-              isCurrent() &&
-              onItemKeyDown(e, index, (additive) => {
-                if (isCurrent()) onNodeActivate(node, additive);
-              })}
-          ></button>
-          <slot name=${`node-${node.id}`}>
-            ${renderFlowNodeCard({
-              node,
-              heading,
-              orientation,
-              selected,
-              decoration,
-              strings,
-              canRenderFlowNode,
+          @keydown=${(e: KeyboardEvent) =>
+            isCurrent() &&
+            onItemKeyDown(e, index, (additive) => {
+              if (isCurrent()) onNodeActivate(node, additive);
             })}
-          </slot>
-        </div>`,
-      );
-    },
-  )}`;
+        ></button>
+        <slot name=${`node-${node.id}`}>
+          ${renderFlowNodeCard({
+            node,
+            heading,
+            orientation,
+            selected,
+            decoration,
+            strings,
+            canRenderFlowNode,
+            handles: !list,
+          })}
+        </slot>
+      </div>`,
+    );
+  };
 }

@@ -206,7 +206,20 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   cancels the active preview, rolls pan/node geometry back, clears transient state, and retires the
   window pointer listeners so a later release cannot commit. The legacy one-shot initial framing
   still applies to a `readonly` canvas, and waits until the canvas has a rendered size (a hidden tab or
-  closed dialog is framed when it is first shown).
+  closed dialog is framed when it is first shown). Selection, `lr-node-activate`/`lr-edge-activate`
+  and arrow-key navigation keep working, and the wheel and touch swipes scroll the page.
+- `cooperativeGestures: boolean = false` (attribute `cooperative-gestures`, reflected) — shares
+  scrolling with the page. The wheel zooms only while Ctrl or Meta is held; browsers that report a
+  trackpad pinch as Ctrl+wheel keep pinch zoom. A vertical touch swipe scrolls the page, and a
+  sideways one starts a pan. While `nodes-draggable` or `connectable` is set, nodes still take every
+  touch drag. Unset, every vertical wheel over an unlocked canvas zooms it.
+- `describePredecessors: boolean = false` (attribute `describe-predecessors`) — adds the nodes that
+  lead directly to a node to its accessible name, for example “Node Merge, after Extract and Check”.
+  Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
+  rest counted (“and 2 more”). Repeated edges, loops and missing nodes are ignored. Edge names and
+  selection announcements stay short.
+- `presentation: FlowPresentation = 'canvas'` (`'canvas' | 'auto' | 'list'`) — see
+  [list presentation](#list-presentation).
 - `selectedNodeIds: readonly string[] = []`, `selectedEdgeIds: readonly string[] = []` (attribute:
   false) — seed or replace selection. Each assignment snapshots at most the first 10,000 ids,
   omits blank/later duplicates first-wins, and, with `graphSource` unset, prunes identities absent
@@ -227,15 +240,40 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
 - `accessibleLabel: string | null = null` (attribute `aria-label`)
 - `viewport` (readonly getter) — a frozen `{ x, y, zoom }` snapshot
 
+<a id="list-presentation"></a>**List presentation:** for a small graph at a narrow width.
+`presentation="auto"` replaces the pan/zoom surface with a list while the canvas is narrower than
+`--lr-flow-canvas-list-breakpoint` (default `var(--lr-size-30rem)`); `presentation="list"` always
+does. The width is the canvas's own allocation, not the browser window's. The list needs no panning:
+
+- Nodes appear in downstream order, layer by layer, in one ordered list. A connector marks each new
+  layer, and every node shows what it follows (“After Extract and Check”), also as the description of
+  its control.
+- The same cards are used, authored or built in, with run decorations but without connection
+  handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
+  `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
+- Edges are not drawn or focusable, so edge labels and `lr-edge-activate` are not available. Nodes
+  cannot be dragged or connected.
+- The canvas takes the height of its list; an explicit outer `block-size` makes it scroll inside.
+  Overlay slots move above and below the list, and slotted `lr-flow-controls` and `lr-flow-minimap`
+  are hidden.
+- Every node is rendered, so keep it for small graphs. It does not apply while `graphSource` is set,
+  whose record navigator already is a list.
+
+```html
+<lr-flow-canvas readonly presentation="auto" cooperative-gestures describe-predecessors></lr-flow-canvas>
+```
+
 **Methods:** `setViewport({ x, y, zoom })`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
 `fit(options?: { padding?: number })` (frames legacy admitted nodes or source global world bounds),
-`focusNode(id, options?: { zoom? })` (pans/zooms to one currently known node and moves roving focus
-onto it), `toContentPoint(clientX, clientY)` (maps a
+`focusNode(id, options?: FlowFocusNodeOptions)` (pans/zooms to one currently known node and moves
+focus onto it; `{ zoom }` sets the zoom, and `{ reveal: true }` keeps the zoom, pans only when the node
+is outside the viewport and also works while `readonly`), `toContentPoint(clientX, clientY)` (maps a
 pointer position to content coordinates, RTL-aware), `registerCompanion(cb: (snapshot:
 FlowStructureSnapshot) => void): () => void` — the subscription `lr-flow-minimap` uses to read
 live node/edge/viewport geometry without this canvas ever importing the minimap.
 `revealSourceKey(key: string): Promise<boolean>` provides the global record navigation described above.
-All viewport-mutating methods, including `focusNode()`, are inert while `readonly`; coordinate mapping
+All viewport-mutating methods, including `focusNode()` without `reveal`, are inert while `readonly`.
+To return focus to a step of a read-only graph, call `focusNode(id, { reveal: true })`. Coordinate mapping
 and companion subscription remain available because neither mutates viewport or edit state.
 Each companion observer receives its own deeply frozen `FlowStructureSnapshot`: readonly node and
 edge geometry/status arrays (shared between observers and reused, by identity, across
@@ -262,7 +300,8 @@ with a warning. Opposite-side companion slots share wrapping rails in narrow all
 authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
-`arrowhead`, `stub`
+`arrowhead`, `list`, `list-item` (carries `data-layer-start` when it opens a layer) and
+`list-relation` (the list presentation), `stub`
 (a dangling-edge stub line), `connection-line` (in-progress connect gesture), `node`, `empty`,
 `node-control` (the native per-node roving/activation control), `live-region`, `edge-list` (a
 visually hidden list only for dangling/unrenderable edges), `layout-limit` (a visible notice whose
@@ -285,7 +324,9 @@ identical repeated messages are appended as separate announcements.
 
 **Themeable custom properties:** `--lr-canvas-reserved-height` (default
 `var(--lr-size-24rem)`) controls the host's default block size and matches the pre-upgrade
-reservation stylesheet; an explicit outer `block-size` still wins. `--lr-flow-canvas-grid-size`
+reservation stylesheet; an explicit outer `block-size` still wins. `--lr-flow-canvas-list-breakpoint`
+(default `var(--lr-size-30rem)`) is the width below which `presentation="auto"` shows the list; it is
+read when the canvas is resized. `--lr-flow-canvas-grid-size`
 (default: the finite `grid` property, or `8px`; dotted background spacing) can be set on the canvas
 or a theme ancestor to override that property-derived fallback. Each edge tone colors its stroke
 and the arrowhead marker it references:

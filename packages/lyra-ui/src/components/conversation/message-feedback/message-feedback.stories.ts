@@ -132,3 +132,27 @@ export const SingleReasonWithBoundedComment: Story = {
     ></lr-message-feedback>
   `,
 };
+
+/** The rating is saved when a thumb is pressed; the panel then sends reasons and comment as an
+ *  update, and Close leaves it. Each rating asks its own questions, and the comment survives a
+ *  change of mind. */
+export const SaveNowCompleteLater: Story = {
+  render: () => html`
+    <div>
+      <lr-message-feedback
+        immediate-rating
+        keep-comment
+        with-close
+        .detailByRating=${{
+          up: { reasons: [{ id: 'accurate', label: 'Accurate' }, { id: 'clear', label: 'Clear' }], commentable: true },
+          down: { reasons: reasonsForStory, commentable: true },
+        }}
+        @lr-feedback-submit-request=${(event: CustomEvent<{ stage?: string; rating: string | null }>) => {
+          const output = (event.currentTarget as HTMLElement).nextElementSibling!;
+          output.textContent = `Saved ${event.detail.stage}: ${event.detail.rating ?? 'none'}`;
+        }}
+      ></lr-message-feedback>
+      <output></output>
+    </div>
+  `,
+};
