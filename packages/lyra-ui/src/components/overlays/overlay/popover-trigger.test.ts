@@ -513,9 +513,11 @@ describe('lr-popover trigger modes', () => {
 
   it('passes an accessibility audit while hover-opened with the bridge rendered', async () => {
     const el = await build('trigger="hover" hover-bridge', '<p>Details</p>');
+    const shown = oneEvent(el, 'lr-after-show');
     enter(triggerOf(el));
-    await waitUntil(() => el.open, 'hovering opens it');
-    await el.updateComplete;
+    // The popup fades in, and text measured halfway fails the contrast rule.
+    await shown;
+    expect(el.open).to.equal(true);
     await expect(el).to.be.accessible();
   });
 
