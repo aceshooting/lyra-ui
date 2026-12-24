@@ -372,7 +372,8 @@ export const styles = css`
   :host([row-wrap='nowrap']) [part='row'] {
     flex-wrap: var(--lr-stat-row-flex-wrap, nowrap);
   }
-  :host([row-wrap='nowrap']) [part='row']:has([part='row-value']:focus-visible) {
+  /* No :host() prefix: Firefox does not update a :has(:focus-visible) behind one. */
+  [part='row']:has([part='row-value']:focus-visible) {
     flex-wrap: wrap;
   }
   :host([row-wrap='nowrap']) [part='row-label'] {

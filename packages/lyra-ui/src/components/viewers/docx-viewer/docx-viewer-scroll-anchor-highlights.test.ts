@@ -988,7 +988,7 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
     }
   });
 
-  it('applies content-visibility on large documents and steps in-window search and active highlights in O(1)', async () => {
+  it('steps in-window search and active highlights of a large document without walking it again', async () => {
     const paragraphs = Array.from(
       { length: 75 },
       (_unused, index) => `<p>Section paragraph ${index} mentions needle once.</p>`,
@@ -997,16 +997,7 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
     const { el, restore } = await loadWithMarkup(markup);
     const originalCreateTreeWalker = document.createTreeWalker;
     try {
-      const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
-      expect(content.hasAttribute('data-large-document')).to.equal(true);
-      const firstParagraph = content.querySelector<HTMLElement>('p')!;
-      const table = content.querySelector<HTMLElement>('table')!;
-      const heading = content.querySelector<HTMLElement>('h2')!;
-      expect(getComputedStyle(firstParagraph).contentVisibility).to.equal('auto');
-      expect(getComputedStyle(table).contentVisibility).to.equal('auto');
-      expect(getComputedStyle(heading).contentVisibility).to.equal('visible');
-
-      // Fragment and text-quote anchors still work cleanly on large content-visibility documents.
+      // Fragment and text-quote anchors work on large documents.
       expect(await el.scrollToAnchor({ kind: 'fragment', id: 'data-table' })).to.equal(true);
       expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'Cell needle' })).to.equal(true);
 

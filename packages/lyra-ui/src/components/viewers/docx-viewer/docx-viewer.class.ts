@@ -94,7 +94,6 @@ export interface DocxHeadingItem {
 const MAX_DOCX_SEARCH_MATCHES = 1_000;
 const MAX_DOCX_PAINTED_SEARCH_MATCHES = 200;
 const MAX_DOCX_CONVERSION_MESSAGES = 100;
-const LARGE_DOCX_BLOCK_THRESHOLD = 64;
 const MAX_DOCX_PAINTED_HIGHLIGHTS = 100;
 
 interface NormalizedDocxConversion {
@@ -352,7 +351,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private paintedSearchWindowEnd = -1;
   private paintedSearchActiveMatchIndex = -1;
   private paintedSearchMatchesRef?: TextQuoteMatches;
-  private largeDocument = false;
   private detachedReloadPending = false;
 
   /** Bounded normalized corpus plus reusable occurrence cache for the current loaded document. */
@@ -406,7 +404,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.clearSearchPaint(false);
     this.searchState.reset();
     this.outlineReleased = true;
-    this.largeDocument = false;
     this.detachedReloadPending = this.lastLoadSrc !== '';
     this.lastLoadSrc = '';
     // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
@@ -432,7 +429,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     // The outline describes loaded content only: a loading, failed or cleared viewer has none.
     if (changed.has('fetchState') && this.fetchState.kind !== 'loaded') {
       this.headingTree = [];
-      this.largeDocument = false;
     }
     if (sourceChanged || changed.has('highlights')) {
       this.resetResolvedHighlightActions();
@@ -601,7 +597,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private stampHeadings(content: DocumentFragment): DocumentFragment {
     const slugger = new Slugger();
     const tree: DocxHeadingItem[] = [];
-    this.largeDocument = content.childElementCount >= LARGE_DOCX_BLOCK_THRESHOLD;
     const walker = this.ownerDocument.createTreeWalker(content, 0x1 /* NodeFilter.SHOW_ELEMENT */);
     let inspected = 0;
     let node: Node | null;
@@ -1000,7 +995,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         return html`
           <div
             part="content"
-            ?data-large-document=${this.largeDocument}
             role=${role ?? nothing}
             aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('docxViewerLabel')) ?? nothing}
             ${this.documentLinks.surface('output')}
