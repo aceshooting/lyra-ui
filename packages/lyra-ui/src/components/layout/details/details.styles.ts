@@ -78,7 +78,8 @@ export const styles = css`
   }
   .native-details {
     display: block;
-    flex: 1 1 auto;
+    flex: var(--lr-details-summary-flex, 1 1 auto);
+    margin-inline-start: var(--lr-details-summary-margin-inline-start, 0);
     min-inline-size: 0;
     max-inline-size: 100%;
   }

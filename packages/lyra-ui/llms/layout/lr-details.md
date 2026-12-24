@@ -238,6 +238,18 @@ parent, size the host explicitly, for example `<lr-details style="block-size: 10
 a container with a definite block size. A pixel-sized host or a host stretched into a grid/flex
 allocation also fills its allocation, with the content scrollport below the summary.
 
+`--lr-details-summary-flex` (default `1 1 auto`) sets the summary's share of the header: `0 1 auto`
+sizes it to its content, so the empty header space no longer toggles the panel. Together with
+`--lr-details-summary-margin-inline-start: auto` (default `0`) the summary sits at the inline end,
+in left-to-right and right-to-left text alike:
+
+```html
+<lr-details
+  summary="More"
+  style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto"
+>Panel content</lr-details>
+```
+
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full
 header width; populated actions retain their independent responsive layout.

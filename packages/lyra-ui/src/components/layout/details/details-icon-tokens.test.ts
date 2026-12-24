@@ -37,6 +37,21 @@ describe('lr-details icon tokens', () => {
     expect([rtlHeader.borderRightWidth, rtlHeader.borderLeftWidth]).to.deep.equal(['4px', '0px']);
   });
 
+  it('fills the header by default, and shrinks and aligns the summary through its tokens', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div style="inline-size: 400px">
+      <lr-details summary="More">Body</lr-details>
+      <lr-details summary="More" style="--lr-details-summary-flex: 0 1 auto">Body</lr-details>
+      <lr-details summary="More" style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto">Body</lr-details>
+      <lr-details dir="rtl" summary="More" style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto">Body</lr-details>
+    </div>`);
+    const gaps = Array.from(wrap.querySelectorAll('lr-details'), (el) => {
+      const header = el.shadowRoot!.querySelector('[part="header"]')!.getBoundingClientRect();
+      const summary = el.shadowRoot!.querySelector('[part="summary"]')!.getBoundingClientRect();
+      return [summary.left - header.left > 100, header.right - summary.right > 100];
+    });
+    expect(gaps).to.deep.equal([[false, false], [false, true], [true, false], [false, true]]);
+  });
+
   it('hides the disabled summary via --lr-details-disabled-summary-display and orders/grows header-actions', async () => {
     const el = await fixture<HTMLElement>(html`
       <lr-details open disabled summary="Locked" style="
