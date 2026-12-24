@@ -38,6 +38,8 @@ interface FlowCanvasLike extends HTMLElement {
    *  a readonly canvas stays locked even against a `FlowCanvasLike` implementation that (unlike
    *  `LyraFlowCanvas`) does not also guard those methods internally. */
   readonly readonly: boolean;
+  /** When `true`, a plain wheel belongs to the page, over the canvas and over this companion. */
+  readonly cooperativeGestures?: boolean;
 }
 
 interface CanvasInteraction {
@@ -506,6 +508,7 @@ export class LyraFlowMinimap extends LyraElement {
     const delta = wheelZoomDelta(e, (e.currentTarget as Element | null)?.clientHeight ?? 0);
     // A horizontal swipe carries no zoom and stays with the page.
     if (delta === 0) return;
+    if (action.canvas.cooperativeGestures && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     if (Math.sign(delta) !== Math.sign(this.wheelRemainder)) this.wheelRemainder = 0;
     this.wheelRemainder += delta;

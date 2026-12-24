@@ -230,8 +230,8 @@ export type {
   MessageActionControl, LyraMessageActionsEventMap,
 } from './components/conversation/message-actions/message-actions.class.js';
 export type {
-  MessageFeedbackDetailConfiguration, MessageFeedbackDetailFor, MessageFeedbackReason,
-  MessageFeedbackReasonSelection, MessageFeedbackRating, MessageFeedbackSubmitDetail,
+  MessageFeedbackDetailByRating, MessageFeedbackDetailConfiguration, MessageFeedbackDetailFor, MessageFeedbackReason,
+  MessageFeedbackReasonSelection, MessageFeedbackRating, MessageFeedbackSubmitDetail, MessageFeedbackSubmitStage,
   MessageFeedbackValue, MessageFeedbackWithdrawDetail, MessageFeedbackWrap, LyraMessageFeedbackEventMap,
 } from './components/conversation/message-feedback/message-feedback.class.js';
 export type {

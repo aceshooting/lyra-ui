@@ -337,6 +337,30 @@ it('wheeling over the map accumulates trackpad deltas into whole steps and leave
   expect(wrapper.viewport.zoom).to.be.closeTo(zoomBefore * 1.2, 1e-9);
 });
 
+it('leaves a plain wheel to the page when the canvas shares its gestures', async () => {
+  const wrapper = (await fixture(html`
+    <lr-flow-canvas cooperative-gestures style="width:400px;height:300px">
+      <lr-flow-minimap slot="bottom-end"></lr-flow-minimap>
+    </lr-flow-canvas>
+  `)) as LyraFlowCanvas;
+  wrapper.nodes = nodes;
+  await wrapper.updateComplete;
+  await new Promise((r) => requestAnimationFrame(r));
+  const minimap = wrapper.querySelector('lr-flow-minimap') as LyraFlowMinimap;
+  await minimap.updateComplete;
+  const map = minimap.shadowRoot!.querySelector('[part="map"]') as SVGSVGElement;
+  const zoomBefore = wrapper.viewport.zoom;
+
+  const plain = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 });
+  map.dispatchEvent(plain);
+  expect([plain.defaultPrevented, wrapper.viewport.zoom]).to.deep.equal([false, zoomBefore]);
+
+  const held = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, ctrlKey: true });
+  map.dispatchEvent(held);
+  expect(held.defaultPrevented).to.equal(true);
+  expect(wrapper.viewport.zoom).to.be.greaterThan(zoomBefore);
+});
+
 it('drops a partial wheel notch once the pointer leaves the minimap', async () => {
   const wrapper = (await fixture(html`
     <lr-flow-canvas style="width:400px;height:300px">

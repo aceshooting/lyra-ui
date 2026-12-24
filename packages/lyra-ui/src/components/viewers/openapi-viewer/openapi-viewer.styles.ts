@@ -104,8 +104,8 @@ export const styles = css`
   button:is([part='nav-item'], [part='nav-operation']):where([aria-current='true']):active:not(:disabled) {
     background: ${activeFill('var(--lr-color-brand-quiet)')};
   }
-  ${forcedColorsPart("button[part='nav-item'][aria-current='true']")}
-  ${forcedColorsPart("button[part='nav-operation'][aria-current='true']")}
+  /* As specific as the hover and press rules above, so the system highlight also wins over them. */
+  ${forcedColorsPart("button[part='nav-item'][aria-current='true']:not(:disabled), button[part='nav-operation'][aria-current='true']:not(:disabled)")}
   @container ${mediumContainerQuery} {
     :host([with-navigation]) [part='base'] {
       grid-template-columns: minmax(0, 1fr);
