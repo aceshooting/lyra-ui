@@ -436,6 +436,33 @@ export class ComboboxOptionCatalog {
     }
   }
 
+  readonly #created = new Set<LyraOption>();
+
+  /** Appends the option made for an accepted `lr-create`. */
+  appendCreated(option: LyraOption): void {
+    this.#created.add(option);
+    this.host.append(option);
+  }
+
+  /** Removes appended options whose value the application now lists itself, handing their place in
+   *  the selection to its option. Returns whether any was removed. */
+  #dropSupersededCreations(): boolean {
+    let dropped = false;
+    const options = this.#created.size ? this.bindings.options() : [];
+    for (const created of this.#created) {
+      if (!created.isConnected) this.#created.delete(created);
+      if (!options.includes(created)) continue;
+      const own = options.find((option) => option.value === created.value && !this.#created.has(option));
+      if (!own) continue;
+      this.#created.delete(created);
+      this.preferences = this.preferences.map((entry) => (entry === created ? own : entry));
+      if (this.singleOption === created) this.singleOption = own;
+      created.remove();
+      dropped = true;
+    }
+    return dropped;
+  }
+
   collectOptions = (e: Event): void => {
     this.collectOptionsFromSlot(e.target as HTMLSlotElement);
   };
@@ -452,6 +479,7 @@ export class ComboboxOptionCatalog {
   collectOptionsFromSlot(slot: HTMLSlotElement): void {
     const previous = new Set(this.bindings.options());
     this.bindings.readOptions(slot);
+    if (this.#dropSupersededCreations()) this.bindings.readOptions(slot);
     this.adornments.clear();
     this.bindings.normalizeActiveIndex();
     this.#applyPendingSelectedRows();
@@ -579,6 +607,7 @@ export class ComboboxOptionCatalog {
     queueMicrotask(() => {
       this.#optionRefreshPending = false;
       this.bindings.readOptions();
+      this.#dropSupersededCreations();
       this.#refreshOptionDefaults();
       this.reflectSelected();
       this.bindings.normalizeActiveIndex();

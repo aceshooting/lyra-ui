@@ -2,7 +2,7 @@
   "$comment": "Authoritative component, public-surface, and upstream mapping inventory. Refresh with generate-component-inventory.mjs using the pinned published manifests and artifact-bound black-box evidence; do not infer upstream behavior from implementation source.",
   "schemaVersion": 1,
   "pins": {
-    "lyraVersion": "38.3.0",
+    "lyraVersion": "38.4.0",
     "webawesome": {
       "version": "3.16.0",
       "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b"
@@ -9088,6 +9088,16 @@
             "hasDefault": false
           },
           {
+            "name": "stacked",
+            "property": "stacked",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "target",
             "property": "target",
             "type": "string",
@@ -9207,6 +9217,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "stacked",
+            "attribute": "stacked",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "target",
@@ -17024,6 +17044,154 @@
           "properties": [
             "value"
           ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-bottom-nav",
+      "family": "layout",
+      "classModule": "src/components/layout/bottom-nav/bottom-nav.class.ts",
+      "registrationModule": "src/components/lr-bottom-nav.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "38.4.0",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-app-rail-item"
+        ],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "inline",
+            "property": "inline",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "inline",
+            "attribute": "inline",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          }
+        ],
+        "slots": [
+          {
+            "name": "",
+            "deprecated": null
+          }
+        ],
+        "events": [],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-bottom-nav-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-bottom-nav-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
+          },
+          {
+            "name": "--lr-bottom-nav-z-index",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-layer-sticky)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
           "methods": []
         },
         "native": {
@@ -28364,6 +28532,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "--lr-chat-composer-textarea-padding-block",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           }
         ],
         "cssStates": [
@@ -81348,7 +81522,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "FlowFocusNodeOptions",
+                    "type": "{ zoom?: number | undefined; reveal?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -131960,8 +132134,10 @@
       },
       "dependencies": {
         "direct": [
+          "lr-avatar",
           "lr-badge",
           "lr-button",
+          "lr-icon",
           "lr-relative-time"
         ],
         "transitive": [],
@@ -131988,6 +132164,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "row-activation",
+            "property": "rowActivation",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-read-actions",
+            "property": "withoutReadActions",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -132021,6 +132217,16 @@
             "default": ""
           },
           {
+            "name": "rowActivation",
+            "attribute": "row-activation",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "unreadCount",
             "attribute": null,
             "type": "number",
@@ -132028,6 +132234,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutReadActions",
+            "attribute": "without-read-actions",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -132052,6 +132268,10 @@
         ],
         "parts": [
           {
+            "name": "avatar",
+            "deprecated": null
+          },
+          {
             "name": "base",
             "deprecated": null
           },
@@ -132069,6 +132289,10 @@
           },
           {
             "name": "item",
+            "deprecated": null
+          },
+          {
+            "name": "item-action",
             "deprecated": null
           },
           {
@@ -132096,7 +132320,14 @@
             "deprecated": null
           }
         ],
-        "cssProperties": [],
+        "cssProperties": [
+          {
+            "name": "--lr-avatar-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-2rem)"
+          }
+        ],
         "cssStates": [],
         "methods": [],
         "staticProperties": [],
@@ -202265,6 +202496,12 @@
             "name": "--gap",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-bottom-nav-block-footprint",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0px"
           },
           {
             "name": "--lr-toast-accent-color",

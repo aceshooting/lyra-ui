@@ -380,14 +380,14 @@ describe('graph component hardening', () => {
   it('announces columns that cannot render in the 2D view and does not stay busy', async () => {
     const graph = document.createElement('lr-graph') as LyraGraph;
     work(graph).loadLibrary = () => new Promise(() => undefined);
-    graph.strings = { largeDataInvalid: 'Columns blocked here' };
+    graph.strings = { largeDataInvalid: '{column} blocked here' };
     graph.graphColumns = { ids: ['a'], source: new Uint32Array(), target: new Uint32Array() };
-    const before = sinkTexts('assertive').filter(text => text === 'Columns blocked here').length;
+    const before = sinkTexts('assertive').filter(text => text === 'graphColumns blocked here').length;
     await fixture(graph);
     await graph.updateComplete;
-    expect(graph.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('Columns blocked here');
+    expect(graph.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('graphColumns blocked here');
     expect(graph.getAttribute('aria-busy')).to.equal('false');
-    await waitUntil(() => sinkTexts('assertive').filter(text => text === 'Columns blocked here').length === before + 1, 'blocked columns announced', { timeout: 1000 });
+    await waitUntil(() => sinkTexts('assertive').filter(text => text === 'graphColumns blocked here').length === before + 1, 'blocked columns announced', { timeout: 1000 });
   });
 
   it('re-resolves relative sizes after a reparent and an inherited font change', async () => {

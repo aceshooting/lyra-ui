@@ -180,6 +180,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop --lr-form-control-touch-font-size-min - Minimum font size of inner text inputs under touch density.
  * @cssprop [--lr-table-stack-breakpoint=var(--lr-size-36rem)] - Allocation below which `stack="auto"` stacks rows.
  * @cssprop [--lr-table-stack-label-inline-size=40%] - Inline size of a stacked cell's caption.
+ *   Cells sharing a line under `stack-layout="wrap"` default to the caption's own width.
  * @cssprop [--lr-table-cell-editor-border-color=var(--lr-color-border)] - Resting border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-focus-border-color=var(--lr-color-brand)] - Focus border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-radius=var(--lr-radius-xs)] - Corner radius of inline cell editors.

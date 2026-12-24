@@ -24,8 +24,9 @@ export const styles = css`
   ${formControlTextDirection}
   :host {
     display: block;
-    --_lr-markdown-editor-padding: var(--lr-form-control-padding-inline);
-    --_lr-markdown-editor-font-size: var(--lr-form-control-font-size);
+    /* This host carries no size ladder, so each default falls back to the ladder's m value. */
+    --_lr-markdown-editor-padding: var(--lr-form-control-padding-inline, var(--lr-space-m));
+    --_lr-markdown-editor-font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     --_lr-form-control-transition: var(--lr-form-control-transition, border-color var(--lr-transition-fast));
     /* The resting mode-button fill; hover and press mix from it. */
@@ -54,7 +55,7 @@ export const styles = css`
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-20rem);
     border: var(--lr-border-width-thin) solid var(--lr-markdown-editor-border-color, var(--lr-color-border));
-    border-radius: var(--lr-markdown-editor-radius, var(--lr-form-control-radius));
+    border-radius: var(--lr-markdown-editor-radius, var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius))));
     background: var(--lr-markdown-editor-fill, var(--lr-color-surface));
     color: var(--lr-color-text);
     overflow: hidden;
@@ -173,6 +174,7 @@ export const styles = css`
   [part='preview'] {
     min-inline-size: 0;
     overflow: auto;
+    font-size: var(--_lr-markdown-editor-font-size);
     padding: var(--lr-markdown-editor-preview-padding, var(--lr-markdown-editor-padding, var(--_lr-markdown-editor-padding)));
     background: var(--lr-markdown-editor-fill, var(--lr-color-surface));
   }

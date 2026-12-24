@@ -30,7 +30,7 @@ export const timeZonePickerStyles = css`
     padding: var(--lr-space-2xs);
     border: var(--lr-border-width-thin) solid
       var(--lr-time-zone-picker-compact-border-color, var(--lr-color-border));
-    border-radius: var(--lr-time-zone-picker-compact-radius, var(--lr-form-control-radius));
+    border-radius: var(--lr-time-zone-picker-compact-radius, var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius))));
     background: var(--lr-time-zone-picker-compact-bg, var(--lr-color-surface));
     color: var(--lr-time-zone-picker-compact-color, var(--lr-color-text));
     font: inherit;

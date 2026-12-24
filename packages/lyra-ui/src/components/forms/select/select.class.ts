@@ -5,7 +5,7 @@ import { foldSearchText } from '../../../internal/search-haystack.js';
 import { authoredDefaultOptions } from '../../../internal/option-selection.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
@@ -2633,26 +2633,19 @@ export class LyraSelect<
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const isSingleOption = Boolean(this.onlyOption);
-    const requiredTextId = `${this.triggerId}-required`;
+    const requiredCue = this.required && isSingleOption && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? `${this.triggerId}-required` : '';
     const describedBy = this.localDescriptionIds = [
-      this.required && isSingleOption ? requiredTextId : '',
-      this.multiple && hasValue ? this.valueTextId : '',
-      supporting.describedBy,
-    ]
-      .filter(Boolean)
-      .join(' ');
+      requiredTextId, this.multiple && hasValue ? this.valueTextId : '', supporting.describedBy,
+    ].filter(Boolean).join(' ');
 
     return html`
       <div part="form-control">
-        <label
-          part="form-control-label"
-          for=${this.triggerId}
-          ?hidden=${!hasLabel}
-        >
+        <label part="form-control-label" for=${this.triggerId} ?hidden=${!hasLabel}>
           <span part="label">${this.label}<slot name="label"></slot></span>
         </label>
-        ${this.required && isSingleOption
-          ? html`<span id=${requiredTextId} class="sr-only">${this.localize('fieldRequired')}</span>`
+        ${requiredTextId
+          ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
           : nothing}
         <div
           class="control"

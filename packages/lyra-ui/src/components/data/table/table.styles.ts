@@ -1021,6 +1021,7 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
   }
+  :host([stack-layout='wrap']) [part='base'][data-stacked] [part='header-cell'],
   :host([stack-layout='wrap']) [part='base'][data-stacked] [part='row'] > * {
     box-sizing: border-box;
     min-inline-size: 0;
@@ -1038,6 +1039,10 @@ export const styles = css`
     inline-size: var(--lr-table-stack-label-inline-size, 40%);
     padding-inline-end: var(--lr-space-s);
     vertical-align: top;
+  }
+  /* A wrapped cell is sized by its content, so a percentage caption would shrink below its text. */
+  :host([stack-layout='wrap']) [part='base'][data-stacked] [part='cell']:where(:not([data-stack-full])) [part='cell-label'] {
+    inline-size: var(--lr-table-stack-label-inline-size, auto);
   }
   /* A card has no horizontal scroll, so a nowrap column wraps while stacked. */
   [part='base'][data-stacked] [data-wrap='nowrap'] {

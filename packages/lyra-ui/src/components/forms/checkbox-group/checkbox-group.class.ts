@@ -2,7 +2,7 @@ import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-poli
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -95,11 +95,11 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * Long label/hint/error content and horizontal option labels remain contained in a 320px LTR or
  * RTL allocation; options wrap without shrinking their checkbox targets.
  * Its fieldset owns aggregate `aria-invalid` state and, while required, a localized hidden
- * requiredness description that composes with existing hint/error relationships without marking
- * every child checkbox required. A host `aria-describedby` is resolved onto that fieldset before
- * its own hint/error/required descriptions, preserving external guidance across the shadow
- * boundary. Host `aria-labelledby` is deliberately not projected: the native legend supplies the
- * group's visible label relationship.
+ * requiredness description that composes with existing hint/error relationships (unless the error
+ * text is the same sentence) without marking every child checkbox required. A host
+ * `aria-describedby` is resolved onto that fieldset before its own hint/error/required
+ * descriptions, preserving external guidance across the shadow boundary. Host `aria-labelledby` is
+ * deliberately not projected: the native legend supplies the group's visible label relationship.
  *
  * Deliberately no `readonly`: the native checkbox set has no read-only state either, so this control
  * offers `disabled` alone (which also leaves form submission). A read-only form view renders the
@@ -292,9 +292,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this,
     () => this.renderRoot.querySelector<HTMLElement>('fieldset'),
     () => {
-      const description = this.required
-        ? this.renderRoot.querySelector(`#${this.requiredDescriptionId}`)
-        : null;
+      const description = this.renderRoot.querySelector(`#${this.requiredDescriptionId}:not([hidden])`);
       return description ? [description] : [];
     },
   );
@@ -975,6 +973,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       errorText: this.errorText, withHint: this.withHint, helpText: this.helpText,
     });
     const describedBy = supporting.describedBy;
+    const requiredText = this.localize('checkboxGroupRequired');
     // Barred exactly like reflectValidityStates(): a disabled group keeps a retained custom error in
     // its validity, but neither data-invalid nor aria-invalid reports it.
     const invalid = supporting.hasError ||
@@ -1002,8 +1001,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
         id=${this.requiredDescriptionId}
         class="sr-only"
         data-required-description
-        ?hidden=${!this.required}
-      >${this.localize('checkboxGroupRequired')}</span>
+        ?hidden=${!describesUnexposedRequired(this.required && requiredText, this.errorText)}
+      >${requiredText}</span>
     </fieldset>`;
   }
 }

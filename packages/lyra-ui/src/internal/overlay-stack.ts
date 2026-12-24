@@ -4,7 +4,13 @@ import { getActiveNativeModal } from './native-modal-context.js';
 import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
 import { deepActiveElementIn } from './active-element.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
-import { scheduleDeferredFocusReturn, cancelDeferredFocusReturn, type DeferredFocusReturnPass } from './deferred-focus-return.js';
+import {
+  cancelDeferredFocusReturn,
+  closedOverlayTargetsFor,
+  recordClosedOverlayTargets,
+  scheduleDeferredFocusReturn,
+  type DeferredFocusReturnPass,
+} from './deferred-focus-return.js';
 import {
   collectComposedAutofocusElements,
   collectComposedFocusTargets,
@@ -117,7 +123,9 @@ interface OverlayDocumentState {
 }
 
 const states = new WeakMap<Document, OverlayDocumentState>();
-const hostEntries = new WeakMap<HTMLElement, OverlayEntry>();
+/** Each host's latest entry. It stays after deactivation so an opener inside a popup that already
+ *  closed still leads to that popup's return target. */
+const hostEntries = new WeakMap<Element, OverlayEntry>();
 
 function createInactiveOverlayHandle(): OverlayStackHandle {
   return {
@@ -643,11 +651,31 @@ function rebaseReturnTargets(entry: OverlayEntry): void {
   }
 }
 
+/** Remembers the overlays whose popup holds `opener`, so a row whose menu has closed (or that was
+ *  removed since) can hand the focus return to that menu's trigger. An overlay that is still open
+ *  is skipped at close time: focus then stays in it. */
+function recordOpenerOwners(opener: HTMLElement | null, host: HTMLElement): void {
+  if (!opener) return;
+  const owners: OverlayEntry[] = [];
+  for (let node = flattenedParentElement(opener); node; node = flattenedParentElement(node)) {
+    const owner = node === host ? undefined : hostEntries.get(node);
+    const panel = owner?.options.panel();
+    if (owner && panel && composedContains(panel, opener)) owners.push(owner);
+  }
+  recordClosedOverlayTargets(opener, owners.length === 0 ? undefined : () =>
+    owners.flatMap((owner) => (owner.active ? [] : resolveRestoreFocusTarget(owner) ?? [])));
+}
+
 function restoreEntryFocus(entry: OverlayEntry): void {
   const doc = entry.state.document;
   const active = deepActiveElement(doc);
   const target = resolveRestoreFocusTarget(entry);
   if (deepActiveElement(doc) !== active || tryFocus(target)) return;
+  // Focus the consumer already moved to an unrelated control is not pulled to a closed popup's trigger.
+  if (!active || active === doc.body || active === doc.documentElement || composedContains(entry.options.host, active)) {
+    const fallbacks = closedOverlayTargetsFor(target);
+    if (deepActiveElement(doc) !== active || fallbacks.some(tryFocus)) return;
+  }
   const next = entry.state.stack[entry.state.stack.length - 1];
   if (next) focusEntry(next, false);
 }
@@ -683,7 +711,6 @@ function deactivateActiveEntry(
   entry.manuallySuspended = false;
   entry.suspendGeneration++;
   entry.options.onDeactivate?.();
-  if (hostEntries.get(entry.options.host) === entry) hostEntries.delete(entry.options.host);
   if (!wasTopmost) return deferredResourceRelease;
   if (restoreFocus) {
     restoreEntryFocus(entry);
@@ -742,6 +769,11 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
   entry.options = options;
   entry.restoreFocusTo =
     options.restoreFocusTo !== undefined ? options.restoreFocusTo : (inheritedReturnTarget ?? captured);
+  // A surface that presented itself first already moved focus, so its recorded opener wins.
+  recordOpenerOwners(
+    typeof entry.restoreFocusTo === 'function' ? captured : validRestoreFocusElement(entry.restoreFocusTo, doc),
+    options.host,
+  );
   entry.active = true;
   entry.registered = false;
   entry.manuallySuspended = options.initiallySuspended === true;

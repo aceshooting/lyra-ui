@@ -139,8 +139,9 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * `lr-hide`, `lr-close` or `lr-after-hide`), again once the exit animation has finished and one
  * animation frame has passed. That second pass only acts while focus is still inside the dialog or
  * has fallen to `<body>` -- focus moved elsewhere in the meantime is never taken back -- and when
- * the opener still cannot take focus, focus is left where it is. A reopen, or a disconnect,
- * abandons it.
+ * the opener still cannot take focus, focus is left where it is. An opener inside a popup that has
+ * closed since, such as a dropdown's menu row, hands the return to that popup's own target (the
+ * dropdown trigger). A reopen, or a disconnect, abandons the second pass.
  * The panel resolves `dialog.show`/`dialog.hide` through the public animation registry; the
  * backdrop resolves `dialog.overlay.show`/`dialog.overlay.hide`. A per-element registration wins
  * over a page default, while keyframes-only overrides retain the dialog's token-derived timing.
@@ -671,21 +672,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         });
         if (releaseAfterDeactivate) this.leaveTopLayer();
         if (!keepPresentation) this.flushPendingScrollLockRelease();
-        // Keep the synchronous timing for an available target and retry after the close has settled
-        // only when synchronous focus return did not already land on the highest-priority target.
+        // Keep the synchronous timing for an available target and look again after the close has
+        // settled: a host reacting to the close can still disable or blur the target, which
+        // drops focus after it landed. That pass leaves focus alone when it is still on the target.
         const opener = this.focusReturnOpener;
         this.focusReturnOpener = null;
         this.callReturnFocusTo = undefined;
         if (returnsFocus && (opener || explicit) && this.isConnected) {
-          const directTarget = typeof explicit === 'function' ? null : (explicit ?? opener);
-          if (!directTarget || deepActiveElement(doc) !== directTarget) {
-            scheduleDeferredFocusReturn({
-              host: this,
-              candidates: () => [this.usableExplicitTarget(explicit), opener],
-              settled: this.hideSettled,
-              isCurrent: () => !this.open,
-            });
-          }
+          scheduleDeferredFocusReturn({
+            host: this,
+            candidates: () => [this.usableExplicitTarget(explicit), opener],
+            settled: this.hideSettled,
+            isCurrent: () => !this.open,
+          });
         }
       }
       this.hideSettled = undefined;

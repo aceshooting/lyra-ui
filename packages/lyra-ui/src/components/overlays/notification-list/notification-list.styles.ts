@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -46,6 +46,31 @@ export const styles = css`
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
 
+  /* Without avatars the wrapper leaves no box, so summary and actions are laid out by the row. */
+  .body {
+    display: contents;
+  }
+
+  [data-avatars] > [part~='item'] {
+    flex-wrap: nowrap;
+    gap: var(--lr-space-s);
+  }
+
+  [data-avatars] .body {
+    flex: 1 1 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+
+  [part='avatar'] {
+    flex: 0 0 auto;
+    inline-size: var(--lr-avatar-size, var(--lr-size-2rem));
+  }
+
   .summary {
     flex: 1 1 var(--lr-size-16rem);
     display: grid;
@@ -72,5 +97,73 @@ export const styles = css`
 
   [part='empty'] {
     padding: var(--lr-space-s) var(--lr-space-m);
+  }
+
+  :host([row-activation]) [part~='item'] {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    min-block-size: var(--lr-icon-button-size);
+    ${interactiveTransition}
+  }
+
+  :host([row-activation]) [part~='item']:last-child,
+  [part~='item']:last-child [part='item-action']::after {
+    border-end-start-radius: var(--lr-radius);
+    border-end-end-radius: var(--lr-radius);
+  }
+
+  /* no-transition-needed: the row paints the hover and press fill, and carries the transition. */
+  [part='item-action'] {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  /* The overlay is the row's click target; the read action, a later sibling on the same layer, sits above it. */
+  [part='item-action']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--lr-layer-content);
+  }
+
+  :host([row-activation]) .actions {
+    position: relative;
+    z-index: var(--lr-layer-content);
+  }
+
+  :host([row-activation]) :is([data-read-one], [data-read-all])::part(base) {
+    min-block-size: var(--lr-icon-button-size);
+  }
+
+  [part~='item']:has([part='item-action']:hover) {
+    background: ${hoverFill('var(--lr-color-surface)')};
+  }
+
+  [part~='item']:has([part='item-action']:active) {
+    background: ${activeFill('var(--lr-color-surface)')};
+  }
+
+  [part='item-action']:focus-visible {
+    outline: none;
+  }
+
+  [part='item-action']:focus-visible::after {
+    ${focusRingInset}
+  }
+
+  @media (forced-colors: active) {
+    [part~='item']:has([part='item-action']:is(:hover, :active):not(:focus-visible)) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 `;

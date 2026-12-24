@@ -226,6 +226,40 @@ describe('lr-table stack', () => {
 });
 
 describe('wrapped stacked table cells', () => {
+  it('moves a cell to the next line instead of breaking inside a caption word', async () => {
+    const wordLines = (label: HTMLElement): number[] => {
+      const text = document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode() as Text;
+      return Array.from(text.data.matchAll(/\S+/g), (word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size;
+      });
+    };
+    const el = await table('340px', 'always');
+    el.setAttribute('stack-layout', 'wrap');
+    const show = async (...cells: [string, string][]): Promise<HTMLElement[]> => {
+      el.columns = cells.map(([label, value]) => ({ key: label, label, cell: () => value }));
+      await el.updateComplete;
+      return Array.from(el.shadowRoot!.querySelector('[part="row"]')!.querySelectorAll<HTMLElement>('[part="cell"]'));
+    };
+    const caption = (cell: HTMLElement) => cell.querySelector<HTMLElement>('[part="cell-label"]')!;
+    const cells = await show(['State', 'On'], ['Advantages', 'Yes'], ['Codes', 'A1'], ['Joined', '2024']);
+    expect(cells.flatMap((cell) => wordLines(caption(cell)))).to.deep.equal([1, 1, 1, 1]);
+    const tops = cells.map((cell) => Math.round(cell.getBoundingClientRect().top));
+    expect(new Set(tops).size, 'short cells still share lines').to.be.within(2, 3);
+
+    el.parentElement!.style.inlineSize = '320px';
+    const [phrase, word] = await show(
+      ['Average response duration across every monitored production region', '12 ms'],
+      ['Unbroken'.repeat(12), '1'],
+    );
+    expect(wordLines(caption(phrase!)).every((lines) => lines === 1), 'breaks only between words').to.equal(true);
+    expect(wordLines(caption(word!))[0], 'a word wider than the row wraps').to.be.greaterThan(1);
+    expect(base(el).scrollWidth).to.be.at.most(base(el).clientWidth);
+    expect(el.getBoundingClientRect().width).to.be.at.most(320);
+  });
+
   it('keeps the title on its own line and wraps actions in reading order', async () => {
     for (const dir of ['ltr', 'rtl']) {
       const el = await table('320px', 'always');

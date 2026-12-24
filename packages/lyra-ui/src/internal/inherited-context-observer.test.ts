@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { aTimeout, expect } from '@open-wc/testing';
 import {
   beginInheritedContextUpdate,
   finishInheritedContextUpdate,
@@ -522,4 +522,82 @@ describe('reads outside an update', () => {
       container.remove();
     }
   });
+
+  for (const mounted of ['earlier', 'in the same task'] as const) {
+    for (const first of ['<html lang>', 'setLyraLocale()'] as const) {
+      it(`re-localizes a control mounted ${mounted} when ${first} changes first`, async () => {
+        await import('../components/lr-input.js');
+        const { getLyraLocale, registerLyraLocale, setLyraLocale } = await import('./localization-runtime.js');
+        const root = document.documentElement;
+        const previousLang = root.getAttribute('lang');
+        const previousLocale = getLyraLocale();
+        const box = document.createElement('div');
+        document.body.append(box);
+        // An observer already due delivers the change before the control's first render.
+        const pageObserver = new MutationObserver(() => {});
+        pageObserver.observe(root, { attributes: true });
+        try {
+          root.toggleAttribute('data-page-ready', true);
+          root.removeAttribute('lang');
+          setLyraLocale('');
+          registerLyraLocale('x-page-fr', { fieldRequired: 'Champ obligatoire' });
+          // Parsed markup reads its locale while it upgrades, before it connects.
+          box.innerHTML = '<lr-input label="Email" required></lr-input>';
+          const field = box.firstElementChild as HTMLElement & { validationMessage: string; effectiveLocale: string };
+          if (mounted === 'earlier') {
+            await aTimeout(20);
+            expect(field.validationMessage).to.equal('This field is required.');
+          }
+          const steps = [() => { root.lang = 'x-page-fr'; }, () => setLyraLocale('x-page-fr')];
+          for (const step of first === '<html lang>' ? steps : steps.reverse()) step();
+          // A read outside an update already sees the new locale; it must not hide the change.
+          expect(field.effectiveLocale).to.be.a('string');
+          await aTimeout(20);
+          expect(field.validationMessage).to.equal('Champ obligatoire');
+          expect(field.shadowRoot!.querySelector('[data-required-description]')!.textContent).to.equal('Champ obligatoire');
+        } finally {
+          pageObserver.disconnect();
+          root.removeAttribute('data-page-ready');
+          box.remove();
+          if (previousLang === null) root.removeAttribute('lang');
+          else root.lang = previousLang;
+          setLyraLocale(previousLocale);
+        }
+      });
+    }
+  }
+
+  for (const mounted of ['earlier', 'in the same task'] as const) {
+    it(`re-renders an element mounted ${mounted} when an ancestor dir changes before an outside read`, async () => {
+      const { LyraElement } = await import('./lyra-element.js');
+      class DirectionProbe extends LyraElement {
+        get current(): string { return this.effectiveDirection; }
+        // A form control reads its context this way, revalidating while parsed markup upgrades.
+        override attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
+          super.attributeChangedCallback(name, previous, value);
+          void this.effectiveDirection;
+        }
+        override render(): string { return this.effectiveDirection; }
+      }
+      if (!customElements.get('x-direction-probe')) customElements.define('x-direction-probe', DirectionProbe);
+      const box = document.createElement('div');
+      document.body.append(box);
+      const pageObserver = new MutationObserver(() => {});
+      pageObserver.observe(box, { attributes: true });
+      try {
+        box.toggleAttribute('data-page-ready', true);
+        box.innerHTML = '<x-direction-probe locale="en"></x-direction-probe>';
+        const probe = box.firstElementChild as DirectionProbe;
+        expect(probe.current).to.equal('ltr');
+        if (mounted === 'earlier') await aTimeout(20);
+        box.dir = 'rtl';
+        expect(probe.current).to.be.a('string');
+        await aTimeout(20);
+        expect(probe.shadowRoot!.textContent).to.equal('rtl');
+      } finally {
+        pageObserver.disconnect();
+        box.remove();
+      }
+    });
+  }
 });

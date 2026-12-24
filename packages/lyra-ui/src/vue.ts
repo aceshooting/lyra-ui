@@ -93,6 +93,8 @@ export type LyraBarListVueProps = LyraVueCustomElement<'lr-bar-list'>;
 
 export type LyraBarcodeVueProps = LyraVueCustomElement<'lr-barcode'>;
 
+export type LyraBottomNavVueProps = LyraVueCustomElement<'lr-bottom-nav'>;
+
 export type LyraBoxPlotVueProps = LyraVueCustomElement<'lr-box-plot'>;
 
 export type LyraBranchPickerVueProps = LyraVueCustomElement<'lr-branch-picker'>;
@@ -788,6 +790,7 @@ export interface LyraVueGlobalComponents {
   'lr-bar-chart': LyraBarChartVueProps;
   'lr-bar-list': LyraBarListVueProps;
   'lr-barcode': LyraBarcodeVueProps;
+  'lr-bottom-nav': LyraBottomNavVueProps;
   'lr-box-plot': LyraBoxPlotVueProps;
   'lr-branch-picker': LyraBranchPickerVueProps;
   'lr-breadcrumb': LyraBreadcrumbVueProps;

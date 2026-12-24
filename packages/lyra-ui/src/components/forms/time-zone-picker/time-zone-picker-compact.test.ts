@@ -65,6 +65,7 @@ describe('<lr-time-zone-picker> compact icon-only expandable display-input mode'
     `);
     await englishEl.updateComplete;
     expect(englishEl.shadowRoot!.querySelector('[part="compact-trigger"]')!.getAttribute('aria-label')).to.equal('Time zone');
+    expect(getComputedStyle(englishEl.shadowRoot!.querySelector('[part="compact-trigger"]')!).borderTopLeftRadius).to.equal('8px');
   });
 
   it('expands on click or keyboard activation, commits selection, and returns focus to compact-trigger', async () => {

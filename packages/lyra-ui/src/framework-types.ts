@@ -189,6 +189,7 @@ import type { LyraUnitCatalog, LyraUnitPicker, LyraUnitPickerEventMap } from './
 import type { LyraAppRailGroup, LyraAppRailGroupEventMap } from './components/layout/app-rail-group/app-rail-group.class.js';
 import type { LyraAppRailItem, LyraAppRailItemEventMap } from './components/layout/app-rail/app-rail-item.class.js';
 import type { LyraAppRail, LyraAppRailEventMap } from './components/layout/app-rail/app-rail.class.js';
+import type { LyraBottomNav } from './components/layout/bottom-nav/bottom-nav.class.js';
 import type { LyraBreadcrumbItem } from './components/layout/breadcrumb/breadcrumb-item.class.js';
 import type { LyraBreadcrumb } from './components/layout/breadcrumb/breadcrumb.class.js';
 import type { LyraButtonGroup } from './components/layout/button-group/button-group.class.js';
@@ -1097,6 +1098,7 @@ export interface LyraComponentTypeMap {
       | 'locale'
       | 'overlayMeta'
       | 'rel'
+      | 'stacked'
       | 'strings'
       | 'target'
       | 'togglePlacement'
@@ -1853,6 +1855,25 @@ export interface LyraComponentTypeMap {
       'bearer-bars'?: LyraBarcode['bearerBars'];
       'check-digit'?: LyraBarcode['checkDigit'];
       'display-value'?: LyraBarcode['displayValue'];
+    };
+  };
+  'lr-bottom-nav': {
+    element: LyraBottomNav;
+    properties: LyraElementProperties<
+      LyraBottomNav,
+      | 'accessibleLabel'
+      | 'inline'
+      | 'locale'
+      | 'strings',
+      {}
+    >;
+    events: {};
+    eventNames: never;
+    cssNames:       | '--lr-bottom-nav-bg'
+      | '--lr-bottom-nav-border-color'
+      | '--lr-bottom-nav-z-index';
+    attributeAliases: {
+      'aria-label'?: LyraBottomNav['accessibleLabel'];
     };
   };
   'lr-box-plot': {
@@ -2920,7 +2941,8 @@ export interface LyraComponentTypeMap {
       | '--lr-chat-composer-radius'
       | '--lr-chat-composer-send-glyph-offset-block'
       | '--lr-chat-composer-send-glyph-offset-inline'
-      | '--lr-chat-composer-shadow';
+      | '--lr-chat-composer-shadow'
+      | '--lr-chat-composer-textarea-padding-block';
     attributeAliases: {
       'actions-layout'?: LyraChatComposer['actionsLayout'];
       'aria-label'?: LyraChatComposer['accessibleLabel'];
@@ -12308,14 +12330,19 @@ export interface LyraComponentTypeMap {
       | 'items'
       | 'label'
       | 'locale'
-      | 'strings',
+      | 'rowActivation'
+      | 'strings'
+      | 'withoutReadActions',
       {}
     >;
     events: LyraNotificationListEventMap;
     eventNames:       | 'lr-notification-open'
       | 'lr-notification-read-request';
-    cssNames: never;
-    attributeAliases: {};
+    cssNames:       | '--lr-avatar-size';
+    attributeAliases: {
+      'row-activation'?: LyraNotificationList['rowActivation'];
+      'without-read-actions'?: LyraNotificationList['withoutReadActions'];
+    };
   };
   'lr-number-input': {
     element: LyraNumberInput;
@@ -18548,6 +18575,7 @@ export interface LyraComponentTypeMap {
     events: LyraToastEventMap;
     eventNames:       | 'lr-toast-overflow';
     cssNames:       | '--gap'
+      | '--lr-bottom-nav-block-footprint'
       | '--lr-toast-accent-color'
       | '--lr-toast-accent-width'
       | '--lr-toast-font-size'

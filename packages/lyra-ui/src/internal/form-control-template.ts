@@ -17,6 +17,28 @@ export function renderFormControlHintError(options: {
     >${options.hint}<slot name="hint"></slot>${options.helpTextSlot ? html`<slot name="help-text"></slot>` : nothing}</div>`;
 }
 
+/**
+ * Whether a control that exposes `aria-required` describes itself with its hidden "this field is required" sentence. A visible
+ * error replaces it: after a failed submit that error is usually the same sentence, which assistive
+ * technology would then announce twice.
+ */
+export function describesRequired(required: boolean, hasError: boolean): boolean {
+  return required && !hasError;
+}
+
+/**
+ * {@linkcode describesRequired} for a control whose role cannot carry `aria-required` (a button, a
+ * fieldset). There the sentence is the only sign of requiredness, so it gives way only to error
+ * text that says the same. Slotted error content is not compared: the description stays. Pass no
+ * `sentence` while the control is optional, so its message is not resolved for nothing.
+ */
+export function describesUnexposedRequired(
+  sentence: string | false,
+  errorText: string | null | undefined,
+): boolean {
+  return Boolean(sentence) && errorText?.trim() !== (sentence as string).trim();
+}
+
 /** What {@linkcode formControlSupportingState} reads from a control. */
 export interface FormControlSupportingInput {
   /** The control's `SlotPresenceController` (or any `has(name)` answer). */

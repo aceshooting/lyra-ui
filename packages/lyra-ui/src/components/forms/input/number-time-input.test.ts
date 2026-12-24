@@ -115,7 +115,7 @@ it('preserves native time semantics on native-time-input', async () => {
   await expect(el).to.be.accessible();
 });
 
-it('inherits author-first host descriptions and generated error, hint, and required descriptions without host labelledby', async () => {
+it('inherits author-first host descriptions and generated hint and required descriptions without host labelledby', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
     <div>
       <span id="shared-input-description-first">First external guidance</span>
@@ -124,14 +124,12 @@ it('inherits author-first host descriptions and generated error, hint, and requi
       <lr-number-input
         aria-describedby="shared-input-description-first shared-input-unresolved shared-input-description-second shared-input-description-first"
         aria-labelledby="shared-input-label"
-        error-text="Invalid number"
         hint="Enter a whole quantity"
         required
       ></lr-number-input>
       <lr-native-time-input
         aria-describedby="shared-input-description-first shared-input-unresolved shared-input-description-second shared-input-description-first"
         aria-labelledby="shared-input-label"
-        error-text="Invalid time"
         hint="Choose a staffed time"
         required
       ></lr-native-time-input>
@@ -140,12 +138,11 @@ it('inherits author-first host descriptions and generated error, hint, and requi
 
   for (const tagName of ['lr-number-input', 'lr-native-time-input']) {
     const native = wrapper.querySelector(tagName)!.shadowRoot!.querySelector('input') as HTMLInputElement;
-    const error = wrapper.querySelector(tagName)!.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
     const hint = wrapper.querySelector(tagName)!.shadowRoot!.querySelector<HTMLElement>('[part~="hint"]')!;
     const required = wrapper.querySelector(tagName)!.shadowRoot!
       .querySelector<HTMLElement>('[data-required-description]');
     expect(required !== null, tagName).to.equal(true);
-    const ownedIds = [error.id, hint.id, required?.id ?? 'missing-required-description'];
+    const ownedIds = [hint.id, required?.id ?? 'missing-required-description'];
     const expected = hasDescribedByElementReflection(native)
       ? ['shared-input-description-first', 'shared-input-description-second', ...ownedIds]
       : ownedIds;

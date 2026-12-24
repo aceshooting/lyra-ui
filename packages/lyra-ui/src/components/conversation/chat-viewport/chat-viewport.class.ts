@@ -4,6 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { tag } from '../../../internal/prefix.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -75,6 +76,17 @@ interface SettlingNodeEntry {
   empty?: number;
 }
 
+/** The message held in place while `follow` is released, and where it was last seen. */
+interface ReadingAnchor {
+  readonly message: HTMLElement;
+  /** Distance from the scroll container's top edge to the message's top edge. */
+  offset: number;
+  scrollTop: number;
+  contentHeight: number;
+  /** True while this component alone keeps the message in place (native anchoring is switched off). */
+  owned: boolean;
+}
+
 const isUnreadBoundaryNode = (node: Node): boolean =>
   isElementNode(node) && node.hasAttribute('data-lr-chat-viewport-unread-boundary');
 
@@ -102,6 +114,17 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  * PageUp/ArrowUp/Home/Shift+Space while the log region has focus) that leaves the view more than
  * `bottomThreshold` from the end -- a scroll caused by this component's own programmatic scrolling,
  * or by a layout shift, never releases it. Reaching the bottom again by any means re-engages `follow`.
+ *
+ * **First layout.** With `follow` engaged, a slotted transcript opens at its last message, or at the
+ * unread divider when `unreadStartIndex` is set. It stays at the divider while the messages present
+ * at that point get their final height, until the reader scrolls, a message is added or removed, or
+ * the host changes `unreadStartIndex`, `follow` or the scroll position through a method.
+ *
+ * **Reading position.** While `follow` is released, slotted content added or resized above the
+ * reader leaves the first visible message in place, also at the very start of the transcript. The
+ * browser's native scroll anchoring does this where it acts; the component does it where it does
+ * not: at scroll offset 0, and at any offset in a browser without working native anchoring.
+ *
  * The internal log defaults to `live="off"`, which avoids announcing every streaming token. Consumers
  * that append complete messages at an announcement-safe cadence can opt into `polite` or `assertive`;
  * each newly appended direct child's accessibility-exposed text is then announced through the
@@ -147,7 +170,7 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  *   assignments and calling `scrollToBottom()` are controlled input and do not echo an event,
  *   matching `lr-transcript-feed` and `lr-terminal`. Never fired for the initial mount state.
  * @event lr-reach-start - The view arrived within `bottomThreshold` of the start (load older
- *   history here). `detail: null`. Content prepended while it stays there does not repeat it.
+ *   history here). `detail: null`. Prepending history does not repeat it until the view arrives again.
  * @event lr-reach-end - The view arrived within `bottomThreshold` of the end. `detail: null`.
  * @csspart base - The positioning root.
  * @csspart scroll - The scroll container (`role="log"` and, in slotted mode, `tabindex="0"`). In
@@ -244,7 +267,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   @property({ converter: blankNumberConverter(24), attribute: 'bottom-threshold' }) bottomThreshold = 24;
 
   /** Index of the first unread item -- element-child index in slotted mode, `items` index in virtual
-   *  mode. Host-owned unread bookkeeping in, divider/pill count out. `null` disables both. */
+   *  mode. Host-owned unread bookkeeping in, divider/pill count out. `null` disables both. In slotted
+   *  mode the pill counts only the rows that are or contain an `<lr-chat-message>`, so date lines do
+   *  not count; without any such row it counts every element. */
   @property({ converter: blankNumberConverter(null), attribute: 'unread-start-index' }) unreadStartIndex: number | null = null;
 
   /** Accessible name for the log region. Omitting it localizes the default `chatViewportLabel`
@@ -287,9 +312,34 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private userFollowChange = false;
   /** Edges the last scroll was at; unset until a scroll or follow after (re)arming. */
   private reachedEdges?: { start: boolean; end: boolean };
+  /** True until the transcript's opening position is final: see `followLayout()`. */
+  private landing = true;
+  /** Set once the opening position was applied to measured messages. */
+  private landed = false;
+  /** Where the view was put at the unread divider while `landing`. */
+  private landingPosition?: { readonly top: number; readonly height: number };
+  /** Scroll height at the last scroll to the end. */
+  private followedHeight?: number;
+  private readingAnchor?: ReadingAnchor;
+  /** Set once native scroll anchoring is seen not to act here. Not read from `CSS.supports()`: an
+   *  engine can accept `overflow-anchor` without anchoring anything. */
+  private nativeAnchoringInert = false;
+  /** Scroll offset last written by `keepReadingPosition()`, until its scroll event arrives. */
+  private correctedTop?: number;
   private readonly contentResizeObserver = new OwnedResizeObserver(this, () => {
-    if (this.contentSizeMeasured) this.scheduleGrowthTick();
+    const first = !this.contentSizeMeasured;
     this.contentSizeMeasured = true;
+    if (!this.follow) this.keepReadingPosition();
+    if (!first) {
+      this.scheduleGrowthTick();
+      return;
+    }
+    // Messages already present at mount render after this component's own first update, so the
+    // mount scroll and divider measurement saw them without a height. This is their first layout.
+    this.updateUnreadDividerPosition();
+    // With nothing new to show, scrolling again would cancel a scroll the reader has already started.
+    const settled = this.effectiveUnreadStartIndex === null && this.followedHeight === this.scrollEl?.scrollHeight;
+    if (this.follow && !settled) this.followLayout();
   });
   private contentSizeMeasured = false;
   private readonly contentMutationObserver = new OwnedMutationObserver(this, records => {
@@ -324,7 +374,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     return this.live === 'polite' || this.live === 'assertive' ? this.live : undefined;
   }
   private readonly scrollResizeObserver = new OwnedResizeObserver(this, () => {
-    if (this.scrollSizeMeasured && this.follow) this.performScrollToEnd('auto');
+    if (this.scrollSizeMeasured && this.follow) this.followLayout();
     this.scrollSizeMeasured = true;
   });
   private scrollSizeMeasured = false;
@@ -433,7 +483,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // that already reflect their final state by the time an update is scheduled at all. The first
     // update is excluded because `renderRoot` has no [part="content"] to measure against yet;
     // firstUpdated() -> armObservers() takes that initial measurement instead.
-    if (this.hasUpdated && changed.has('unreadStartIndex')) this.updateUnreadDividerPosition();
+    if (this.hasUpdated && changed.has('unreadStartIndex')) {
+      if (this.landed) this.landing = false;
+      this.updateUnreadDividerPosition();
+    }
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -461,7 +514,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
           ? 'auto'
           : (this.pendingScrollBehavior ?? motionScrollBehavior(this));
         this.pendingScrollBehavior = undefined;
+        if (!wasMounting) this.landing = false;
         this.performScrollToEnd(behavior);
+      } else {
+        this.trackReadingAnchor();
       }
       if (!wasMounting && this.userFollowChange && changed.get('follow') !== this.follow) {
         this.emit('lr-follow-change', { following: this.follow });
@@ -491,6 +547,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   scrollToBottom(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
     this.clearKeyboardScrollIntent();
     this.clearUserIntent();
+    this.landing = false;
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
     if (this.follow) {
       this.performScrollToEnd(behavior);
@@ -522,13 +579,135 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (this.unreadDividerTop == null) return false;
     this.clearKeyboardScrollIntent();
     this.clearUserIntent();
+    // Requested before the first layout: apply it again once the messages have their height.
+    this.landing = !this.contentSizeMeasured;
     scrollEl.scrollTo({ top: this.unreadDividerTop, behavior });
     return true;
+  }
+
+  /** Positions a followed transcript after a layout change: at the end, or at the unread divider
+   *  until its opening position is final. */
+  private followLayout(): void {
+    const el = this.scrollEl;
+    if (this.landing && this.contentSizeMeasured && el && !this.listenedVirtualList && this.messageElements.length > 0) {
+      this.landed = true;
+      if (this.effectiveUnreadStartIndex === null) this.landing = false;
+      else if (this.unreadDividerTop !== null) {
+        this.setReadingAnchor(undefined);
+        el.scrollTo({ top: this.unreadDividerTop, behavior: 'auto' });
+        this.landingPosition = { top: el.scrollTop, height: el.scrollHeight };
+        this.reachedEdges = this.edgesOf(el);
+        return;
+      }
+    }
+    this.performScrollToEnd('auto');
+  }
+
+  private edgesOf(el: HTMLElement): { start: boolean; end: boolean } {
+    const threshold = this.effectiveBottomThreshold;
+    return {
+      start: el.scrollTop <= threshold,
+      end: el.scrollHeight - el.scrollTop - el.clientHeight <= threshold,
+    };
+  }
+
+  private setReadingAnchor(anchor: ReadingAnchor | undefined): void {
+    const owned = anchor?.owned === true;
+    if (owned !== (this.readingAnchor?.owned === true)) {
+      this.scrollEl?.style.setProperty('overflow-anchor', owned ? 'none' : '');
+    }
+    this.readingAnchor = anchor;
+    this.correctedTop = undefined;
+  }
+
+  /** Remembers the first visible message. Native scroll anchoring stays in charge of it except at
+   *  offset 0, where it never acts, and in an engine where it was seen not to act. */
+  private trackReadingAnchor(): void {
+    const el = this.scrollEl;
+    const content = this.contentEl;
+    if (!el || !content || this.listenedVirtualList) return;
+    const { scrollTop } = el;
+    const contentHeight = content.offsetHeight;
+    const anchor = this.readingAnchor;
+    if (anchor) {
+      const moved = scrollTop - anchor.scrollTop;
+      if (Math.abs(moved) < 1) return;
+      if (anchor.owned && contentHeight !== anchor.contentHeight) {
+        // Scrolled after a change that is not corrected yet: keep the message, follow the scroll.
+        anchor.offset -= moved;
+        anchor.scrollTop = scrollTop;
+        return;
+      }
+    }
+    const top = el.getBoundingClientRect().top;
+    const message = this.firstMessageBelow(top + 1);
+    this.setReadingAnchor(message && {
+      message,
+      offset: message.getBoundingClientRect().top - top,
+      scrollTop,
+      contentHeight,
+      owned: scrollTop < 1 || this.nativeAnchoringInert,
+    });
+  }
+
+  /** First rendered message whose bottom edge is below `edge`, by binary search. */
+  private firstMessageBelow(edge: number): HTMLElement | undefined {
+    const messages = this.messageElements;
+    let low = 0;
+    let high = messages.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      // A hidden or empty message has no usable position; judge by the next one that has.
+      let probe = middle;
+      let rect = messages[probe]!.getBoundingClientRect();
+      while (rect.height === 0 && probe + 1 < high) rect = messages[++probe]!.getBoundingClientRect();
+      if (rect.height > 0 && rect.bottom > edge) high = middle;
+      else low = probe + 1;
+    }
+    while (messages[low]?.getBoundingClientRect().height === 0) low++;
+    return messages[low];
+  }
+
+  /** Runs after layout and before paint: puts the remembered message back where the reader had it. */
+  private keepReadingPosition(): void {
+    const el = this.scrollEl;
+    const contentHeight = this.contentEl?.offsetHeight;
+    if (!el || !contentHeight) return;
+    const anchor = this.readingAnchor;
+    if (!anchor || !this.messageElements.includes(anchor.message)) {
+      this.setReadingAnchor(undefined);
+      this.trackReadingAnchor();
+      return;
+    }
+    const before = el.scrollTop;
+    const moved = before - anchor.scrollTop;
+    if (!anchor.owned && Math.abs(moved) >= 1) {
+      // Native anchoring already corrected this change, or the reader scrolled: start from here.
+      this.setReadingAnchor(undefined);
+      this.trackReadingAnchor();
+      return;
+    }
+    // A scroll whose event is still to come belongs to the reader or the host.
+    anchor.offset -= moved;
+    const delta = anchor.message.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.offset;
+    if (Math.abs(delta) >= 1) {
+      if (!anchor.owned) {
+        this.nativeAnchoringInert = true;
+        this.setReadingAnchor({ ...anchor, owned: true });
+        this.keepReadingPosition();
+        return;
+      }
+      el.scrollTo({ top: before + delta, behavior: 'instant' });
+      if (el.scrollTop !== before) this.correctedTop = el.scrollTop;
+    }
+    anchor.scrollTop = el.scrollTop;
+    anchor.contentHeight = contentHeight;
   }
 
   private performScrollToEnd(behavior: ScrollBehavior): void {
     // A followed end is not a reader's arrival.
     this.reachedEdges = { start: false, end: true };
+    this.setReadingAnchor(undefined);
     const resolved = motionScrollBehavior(this, behavior);
     const list = this.listenedVirtualList;
     if (list) {
@@ -538,7 +717,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     }
     const el = this.scrollEl;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: resolved });
+    this.followedHeight = el.scrollHeight;
+    el.scrollTo({ top: this.followedHeight, behavior: resolved });
   }
 
   private get totalCount(): number {
@@ -546,9 +726,19 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     return list ? virtualCount(list) : this.messageElements.length;
   }
 
+  /** Slotted rows that are, or wrap, no `<lr-chat-message>` (a date line, a tool call) are not
+   *  counted beside messages. A transcript built from other elements counts every row. */
   private get unreadCount(): number {
     const unreadStartIndex = this.effectiveUnreadStartIndex;
     if (unreadStartIndex == null) return 0;
+    if (!this.listenedVirtualList) {
+      const message = tag('chat-message');
+      const isMessage = (row: HTMLElement): boolean => row.localName === message || row.querySelector(message) !== null;
+      const rows = this.messageElements;
+      const unread = rows.slice(unreadStartIndex);
+      const messages = unread.filter(isMessage).length;
+      return messages > 0 || rows.some(isMessage) ? messages : unread.length;
+    }
     return Math.max(0, this.totalCount - unreadStartIndex);
   }
 
@@ -800,9 +990,22 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       keyboard.last = el.scrollTop;
       keyboard.moving(el.scrollTop);
     }
-    const distanceFromEnd = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const atBottom = distanceFromEnd <= this.effectiveBottomThreshold;
-    this.trackReachedEdges(el.scrollTop <= this.effectiveBottomThreshold, atBottom);
+    const edges = this.edgesOf(el);
+    const atBottom = edges.end;
+    const corrected = this.correctedTop !== undefined && Math.abs(el.scrollTop - this.correctedTop) < 1;
+    this.correctedTop = undefined;
+    if (corrected) {
+      // Keeping the reading position is not a reader's arrival and never re-engages `follow`.
+      this.reachedEdges = edges;
+      return;
+    }
+    // Before the reach events: a listener may prepend history synchronously.
+    this.trackReadingAnchor();
+    this.trackReachedEdges(edges.start, atBottom);
+    // Any move away from the divider the transcript opened at, without a layout change, is a reader's.
+    const landing = this.landing ? this.landingPosition : undefined;
+    const leftLanding = landing !== undefined && landing.height === el.scrollHeight && Math.abs(el.scrollTop - landing.top) >= 1;
+    if (leftLanding) this.landing = false;
     if (atBottom) {
       this.clearUserIntent();
       if (!this.follow) {
@@ -811,15 +1014,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       }
       return;
     }
-    const userCaused = this.consumeUserIntent() || keyboardCaused || this.scrollbarDragActive;
+    const userCaused = this.consumeUserIntent() || keyboardCaused || this.scrollbarDragActive || leftLanding;
     if (userCaused && this.follow) {
+      this.landing = false;
       this.clearKeyboardScrollIntent();
       this.userFollowChange = true;
       this.follow = false;
     }
   };
 
-  /** Emits on arrival only, so a prepend that cannot anchor the view never re-requests itself. */
+  /** Emits on arrival only, so a prepend at the start never re-requests itself. */
   private trackReachedEdges(start: boolean, end: boolean): void {
     const previous = this.reachedEdges;
     this.reachedEdges = { start, end };
@@ -852,7 +1056,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (this.growthFrame.pending) return;
     this.growthFrame.schedule(() => {
       this.updateUnreadDividerPosition();
-      if (this.follow) this.performScrollToEnd('auto');
+      if (this.follow) this.followLayout();
       this.requestUpdate();
     });
   }
@@ -901,7 +1105,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       }
       if (hasContentChange) break;
     }
-    if (hasContentChange) this.scheduleGrowthTick();
+    if (hasContentChange) {
+      if (this.landed) this.landing = false;
+      this.scheduleGrowthTick();
+    }
     const sink = this.announcementSink;
     if (!sink) return;
     for (const record of records) {
@@ -1109,6 +1316,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.scrollResizeObserver.clear();
     this.contentResizeObserver.clear();
     this.contentMutationObserver.clear();
+    if (this.landed) this.landing = false;
+    this.setReadingAnchor(undefined);
+    this.followedHeight = undefined;
     this.scrollSizeMeasured = false;
     this.contentSizeMeasured = false;
     this.listenedVirtualList?.removeEventListener('lr-virtual-scroll', this.onVirtualScroll);

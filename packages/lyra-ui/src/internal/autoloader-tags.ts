@@ -32,6 +32,7 @@ export const AUTOLOADER_TAGS = [
   'lr-bar-chart',
   'lr-bar-list',
   'lr-barcode',
+  'lr-bottom-nav',
   'lr-box-plot',
   'lr-branch-picker',
   'lr-breadcrumb',

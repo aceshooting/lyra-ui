@@ -1,7 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
-import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, disclosureChevron, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInsetFocus, forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { activeFill, disabledControl, disclosureChevron, focusRing, focusRingInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -368,6 +368,64 @@ export const styles = css`
   :host([icon-only]) [part="children"] {
     display: none;
   }
+  /* stacked: the icon above a one-line label. icon-only wins when both are set. */
+  :host([stacked]:not([icon-only])) .row {
+    position: relative;
+    flex: 1 1 auto;
+    align-items: stretch;
+  }
+  :host([stacked]:not([icon-only])) [part="base"] {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--lr-app-rail-item-gap, var(--lr-space-2xs));
+    min-block-size: max(
+      var(--lr-icon-button-size),
+      var(--lr-app-rail-item-min-block-size, var(--lr-size-3rem))
+    );
+    padding: var(--lr-app-rail-item-padding, var(--lr-space-2xs));
+    font-size: var(--lr-app-rail-item-font-size, var(--lr-font-size-xs));
+    text-align: center;
+  }
+  /* Neighbouring items and the screen edge leave no room for an outer ring. */
+  :host([stacked]:not([icon-only])) [part="base"]:focus-visible {
+    ${focusRingInset}
+  }
+  /* The icon takes its size from the font, so a glyph, an SVG and an icon element all follow it. */
+  :host([stacked]:not([icon-only])) [part="icon"] {
+    inline-size: auto;
+    min-inline-size: 0;
+    font-size: var(--lr-app-rail-item-icon-size, var(--lr-size-1-5rem));
+    line-height: var(--lr-line-height-none);
+  }
+  :host([stacked]:not([icon-only])) [part="label"] {
+    max-inline-size: 100%;
+  }
+  /* The badge starts over the icon's trailing half; a wide one moves back so it stays in the item. */
+  :host([stacked]:not([icon-only])) [part="meta"] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    font-size: var(--lr-app-rail-item-meta-font-size, var(--lr-font-size-xs));
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  :host([stacked]:not([icon-only])) [part="meta"]::before {
+    content: "";
+    flex: 0 1 calc(50% + var(--lr-size-0-25rem));
+  }
+  :host([stacked]:not([icon-only])) [part="meta"] ::slotted(*) {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+  }
+  :host([stacked]:not([icon-only])) [part="current-indicator"] {
+    inset-block: 0 auto;
+    inset-inline: 0;
+    inline-size: auto;
+    block-size: var(--lr-app-rail-item-current-indicator-width, var(--lr-size-2px));
+  }
+  :host([stacked]:not([icon-only])) :is([part="end"], [part="toggle"], [part="children"]) {
+    display: none;
+  }
   /* highlight="row": the row paints the hover, press and current fills, and the base stays clear
      so the fill reads as one continuous shape behind base, meta, end and the disclosure. Each
      control keeps its own focus ring. */
@@ -424,6 +482,7 @@ export const styles = css`
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:hover, ' +
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
   )}
+  ${forcedColorsInsetFocus(':host([stacked]:not([icon-only])) [part="base"][aria-current="page"]')}
   ${forcedColorsInteractiveOutline(
     ':host(:not([highlight="row"])) [part="row"] > [part="base"]:not([aria-current="page"], [aria-disabled="true"]), ' +
     ':host(:not([highlight="row"])) [part="row"] > [part="toggle"]:not(:disabled)',

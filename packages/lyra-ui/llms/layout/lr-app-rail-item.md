@@ -47,6 +47,14 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   `meta` at the tile's top inline-end corner in icon-only mode, without using extra rail
   width or intercepting pointer activation. Expanded meta stays inline. The same content
   describes the native link or button in both modes. End-slot placement is unchanged.
+- `stacked: boolean = false` (reflected) — presents the icon above a one-line label that truncates,
+  with `meta` as a badge at the icon's corner that also describes the native link or button. The
+  current indicator runs along the top edge. `end`, `children` and the disclosure are not shown.
+  `<lr-bottom-nav>` sets it on its items. No effect while `icon-only`. In this presentation
+  `--lr-app-rail-item-min-block-size` defaults to `var(--lr-size-3rem)`, `--lr-app-rail-item-padding`
+  and `--lr-app-rail-item-gap` to `var(--lr-space-2xs)`, `--lr-app-rail-item-font-size` and
+  `--lr-app-rail-item-meta-font-size` to `var(--lr-font-size-xs)`, and
+  `--lr-app-rail-item-icon-size` to `var(--lr-size-1-5rem)`, applied as the icon's font size.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
   The disclosure of an item with `children` is disabled too; set `expanded` to show or hide them.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;

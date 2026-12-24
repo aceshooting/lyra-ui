@@ -137,7 +137,7 @@ has one description path instead of being duplicated by a second live-region ann
 The group and every spinbutton expose explicit stateful `aria-invalid`: visible property/slotted
 error chrome makes it `"true"` immediately, as does intrinsic/custom invalidity after interaction;
 otherwise each owner explicitly exposes `"false"`.
-Every spinbutton renders explicit `aria-required="true"` or `"false"`. While required, the
+Every spinbutton renders explicit `aria-required="true"` or `"false"`. While required with no error shown, the
 segmented `role="group"` also acquires a localized visually-hidden requiredness description without
 overwriting its existing hint/error relationship; removing `required` releases only that text.
 

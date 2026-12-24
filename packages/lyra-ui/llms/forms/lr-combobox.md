@@ -161,7 +161,9 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `allowCreate: boolean = false` (attribute `allow-create`) — a nonmatching query renders a
   localized create row. Activating it emits cancelable `lr-create`. After listeners return, the
   combobox appends and selects the option if creation is still enabled, the field is editable,
-  and the request was accepted. This also applies in `multiple` mode.
+  and the request was accepted. This also applies in `multiple` mode. When the application later
+  slots its own option with the same value, for example after saving, the appended one is removed and
+  the selection keeps the value.
 - `allowCustomValue: boolean = false` (attribute `allow-custom-value`) — single-select only;
   commits arbitrary text on Enter without creating an option. A pick still commits the option's
   `value`; for a free-text field use `commit="text"`

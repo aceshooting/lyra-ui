@@ -109,8 +109,7 @@ describe('lr-time-input segmented field', () => {
     const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="form-control-label"]')!;
     const hint = el.shadowRoot!.querySelector<HTMLElement>('[part="hint"]')!;
     const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
-    const required = el.shadowRoot!.querySelector<HTMLElement>('[data-required-description]')!;
-    const ownedIds = [error.id, hint.id, required.id];
+    const ownedIds = [error.id, hint.id];
     const expected = hasDescribedByElementReflection(input)
       ? ['time-input-external-description', ...ownedIds]
       : ownedIds;

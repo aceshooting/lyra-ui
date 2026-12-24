@@ -1,3 +1,4 @@
+import { describesRequired } from '../../../internal/form-control-template.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
@@ -1459,7 +1460,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (hasHint) localDescribedBy = localDescribedBy ? `${localDescribedBy} input-hint` : 'input-hint';
     const extraDesc = this.additionalDescriptionId;
     if (extraDesc) localDescribedBy = localDescribedBy ? `${localDescribedBy} ${extraDesc}` : extraDesc;
-    if (this.required) localDescribedBy = localDescribedBy ? `${localDescribedBy} input-required` : 'input-required';
+    const hasRequiredDescription = describesRequired(this.required, hasError);
+    if (hasRequiredDescription) localDescribedBy = localDescribedBy ? `${localDescribedBy} input-required` : 'input-required';
     const valid = this.internals.validity.valid;
     const currentlyInvalid = !valid && !isBarredFromValidation(this, this.internals);
     const userInvalid = (this.lastUserInvalid = currentlyInvalid && this.hasInteracted);
@@ -1572,7 +1574,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
           >${this.errorText}<slot name="error"></slot></div
         ><div id="input-hint" part="hint form-control-help-text" ?hidden=${!hasHint}
           >${this.hint || this.helpText}<slot name="hint"></slot><slot name="help-text"></slot></div
-        >${this.required
+        >${hasRequiredDescription
           ? html`<span id="input-required" class="sr-only" data-required-description>${this.localize('fieldRequired')}</span>`
           : nothing}</div
       >${this.renderAfterControl()}`;

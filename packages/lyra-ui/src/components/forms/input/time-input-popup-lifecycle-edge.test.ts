@@ -389,12 +389,11 @@ describe('lr-time-input validity, value coercion, and slots', () => {
     expect(requiredStates()).to.deep.equal(requiredStates().map(() => 'true'));
   });
 
-  it('adds a localized group-level required description without replacing hint or error relationships', async () => {
+  it('adds a localized group-level required description that gives way to an error and keeps the hint', async () => {
     const el = await fixture<LyraTimeInput>(html`
       <lr-time-input
         required
         hint="Enter local time"
-        error-text="Time missing"
         .strings=${{ fieldRequired: 'Heure obligatoire.' }}
       ></lr-time-input>
     `);
@@ -405,14 +404,19 @@ describe('lr-time-input validity, value coercion, and slots', () => {
     expect(description.textContent?.trim()).to.equal('Heure obligatoire.');
     expect(ids).to.include(description.id);
     expect(ids).to.include(el.shadowRoot!.querySelector('[part="hint"]')!.id);
-    expect(ids).to.include(el.shadowRoot!.querySelector('[part="error"]')!.id);
 
+    el.errorText = 'Time missing';
+    await el.updateComplete;
+    const errorIds = group.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
+    expect(errorIds).not.to.include(description.id);
+    expect(errorIds).to.include(el.shadowRoot!.querySelector('[part="error"]')!.id);
+
+    el.errorText = '';
     el.required = false;
     await el.updateComplete;
     const optionalIds = group.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
     expect(optionalIds).not.to.include(description.id);
     expect(optionalIds).to.include(el.shadowRoot!.querySelector('[part="hint"]')!.id);
-    expect(optionalIds).to.include(el.shadowRoot!.querySelector('[part="error"]')!.id);
   });
 });
 

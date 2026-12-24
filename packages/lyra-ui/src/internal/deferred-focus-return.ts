@@ -26,6 +26,24 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
     : null;
 }
 
+const closedOverlayTargets = new WeakMap<HTMLElement, () => readonly HTMLElement[]>();
+
+/** Records how to find the return targets of the overlays whose popup held `opener`, or forgets
+ *  them. The overlay stack records this while the opener is still in place. */
+export function recordClosedOverlayTargets(
+  opener: HTMLElement,
+  resolve: (() => readonly HTMLElement[]) | undefined,
+): void {
+  if (resolve) closedOverlayTargets.set(opener, resolve);
+  else closedOverlayTargets.delete(opener);
+}
+
+/** Return targets of the overlays that held `opener` and have closed since, innermost first: the
+ *  dropdown trigger for a menu row that opened a dialog. Use them once `opener` cannot take focus. */
+export function closedOverlayTargetsFor(opener: HTMLElement | null | undefined): readonly HTMLElement[] {
+  return (opener && closedOverlayTargets.get(opener)?.()) ?? [];
+}
+
 /** The element that held focus outside `host` when it opened -- the component's return target --
  *  or `null` when focus was on nothing focusable or already inside `host`. */
 export function captureFocusReturnOpener(host: HTMLElement): HTMLElement | null {
@@ -47,7 +65,8 @@ export interface DeferredFocusReturnRequest {
   host: HTMLElement & { readonly updateComplete: Promise<unknown> };
   /** Return targets in priority order, resolved when the pass runs rather than when it is
    *  scheduled, so a target the host re-shows or re-creates in the meantime is seen. The first one
-   *  that can actually hold focus receives it. `<body>` and `<html>` are skipped: a component that
+   *  that can actually hold focus receives it; for lost focus, the return targets of the closed
+   *  overlays that held a candidate follow. `<body>` and `<html>` are skipped: a component that
    *  recorded one as its opener (nothing held focus when it opened) has no opener candidate. */
   candidates: () => readonly FocusReturnCandidate[];
   /** Whether focus sitting on `active` is stranded by the close (typically: inside the component or
@@ -126,7 +145,10 @@ class DeferredFocusReturn {
       if (!stranded) return;
       let candidates: readonly FocusReturnCandidate[];
       try {
-        candidates = request.candidates();
+        const own = request.candidates();
+        // Focus that landed on an unrelated control is not pulled to a closed overlay's trigger.
+        const lost = !active || active === doc.body || active === doc.documentElement || composedContains(host, active);
+        candidates = lost ? [...own, ...own.flatMap(closedOverlayTargetsFor)] : own;
       } catch {
         // A resolver must not throw out of a deferred frame callback.
         return;
@@ -136,6 +158,8 @@ class DeferredFocusReturn {
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) =>
         c !== doc.body && c !== doc.documentElement && (!c || c.ownerDocument === doc));
+      // Focus already sits on the preferred target: nothing to repair.
+      if (active && returnable.find(Boolean) === active) return;
       if (!focusFirstAvailable(returnable)) request.fallback?.();
     };
     void (async () => {

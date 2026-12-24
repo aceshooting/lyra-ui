@@ -66,6 +66,9 @@ region's distance from the viewport's block (top/bottom) and inline (start/end) 
 `--lr-safe-area-*` insets still win wherever they are larger. Each placement is its own region
 element, so scope either token to one region with a placement selector, for example
 `lr-toast[placement^='bottom'] { --lr-toast-inset-block: var(--lr-space-m); }`.
+`--lr-bottom-nav-block-footprint` (default `0px`) is added to the distance from the bottom edge. A
+fixed `<lr-bottom-nav>` publishes it on the document's root element, so bottom regions sit above the
+bar without any setup.
 The mapped `--gap` and `--width` names are compatibility aliases for those two Lyra-prefixed
 properties; an explicitly set Lyra-prefixed property continues to take precedence.
 Custom properties inherit into the items slotted inside the region, so every `<lr-toast-item>`

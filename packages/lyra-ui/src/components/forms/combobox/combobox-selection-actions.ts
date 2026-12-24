@@ -156,7 +156,7 @@ export class ComboboxSelectionActions {
     if (changed && !this.acceptsSelection(values, row, row && [row])) return false;
     if (createdOption) {
       if (!this.bindings.allowCreate()) return false;
-      this.host.append(createdOption);
+      this.bindings.catalog.appendCreated(createdOption);
     }
     this.bindings.setTouched(true);
     this.bindings.assignValue(values);
@@ -184,7 +184,7 @@ export class ComboboxSelectionActions {
       if (!this.acceptsSelection([value], row, [row])) return;
       if (createdOption) {
         if (!this.bindings.allowCreate()) return;
-        this.host.append(createdOption);
+        this.bindings.catalog.appendCreated(createdOption);
       }
       this.bindings.setTouched(true);
       catalog.setValue([], true);
@@ -223,7 +223,7 @@ export class ComboboxSelectionActions {
     if (changed && !this.acceptsSelection(values, row, occurrences)) return;
     if (createdOption) {
       if (!this.bindings.allowCreate()) return;
-      this.host.append(createdOption);
+      this.bindings.catalog.appendCreated(createdOption);
       if (occurrences) occurrences[occurrences.length - 1] = createdOption;
     }
     this.bindings.setTouched(true);

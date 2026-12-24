@@ -34,6 +34,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-bar-chart': () => import('../components/charts/chart/bar-chart.class.js').then((module) => module.LyraBarChart),
   'lr-bar-list': () => import('../components/data/bar-list/bar-list.class.js').then((module) => module.LyraBarList),
   'lr-barcode': () => import('../components/media/barcode/barcode.class.js').then((module) => module.LyraBarcode),
+  'lr-bottom-nav': () => import('../components/layout/bottom-nav/bottom-nav.class.js').then((module) => module.LyraBottomNav),
   'lr-box-plot': () => import('../components/charts/chart/box-plot.class.js').then((module) => module.LyraBoxPlot),
   'lr-branch-picker': () => import('../components/conversation/branch-picker/branch-picker.class.js').then((module) => module.LyraBranchPicker),
   'lr-breadcrumb': () => import('../components/layout/breadcrumb/breadcrumb.class.js').then((module) => module.LyraBreadcrumb),

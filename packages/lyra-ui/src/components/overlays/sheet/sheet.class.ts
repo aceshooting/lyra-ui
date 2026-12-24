@@ -606,6 +606,14 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       modal: this.modal,
       trapFocus: this.modal,
       lockScroll: this.modal,
+      // Covers an opener the host disables or hides while it reacts to the close.
+      deferredReturn: () => {
+        const opener = this.focusReturnOpener;
+        const settled = this.transitionCompletion?.opening === false ? this.transitionCompletion.promise : undefined;
+        return opener
+          ? { candidates: () => [opener], isCurrent: () => !this.open, ...(settled ? { settled } : {}) }
+          : undefined;
+      },
     });
   }
 

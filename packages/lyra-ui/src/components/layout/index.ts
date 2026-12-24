@@ -1,6 +1,7 @@
 export * from '../lr-app-rail-item.js';
 export * from '../lr-app-rail.js';
 export * from '../lr-app-rail-group.js';
+export * from '../lr-bottom-nav.js';
 export * from '../lr-breadcrumb-item.js';
 export * from '../lr-breadcrumb.js';
 export * from '../lr-button-group.js';

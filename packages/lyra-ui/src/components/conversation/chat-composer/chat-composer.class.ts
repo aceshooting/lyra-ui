@@ -216,6 +216,8 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   `frame="plain"` still zeroes it, same as the background/border-color/radius hooks above.
  * @cssprop [--lr-chat-composer-gap=var(--lr-space-xs)] - Gap between visible sections stacked
  *   inside `[part="base"]`, including the toolbar when placed above the draft.
+ * @cssprop [--lr-chat-composer-textarea-padding-block=var(--lr-space-xs)] - Space above and below the
+ *   draft text inside the textarea. Raise it for a taller one-line field on touch screens.
  * @cssprop [--lr-chat-composer-chips-gap=var(--lr-space-xs)] - CSS gap between attachment chips
  *   and between wrapped chip rows inside `[part="chips"]`. Toolbar items use `--lr-space-xs`.
  * @cssprop [--lr-chat-composer-focus-shadow=inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)] -
@@ -307,7 +309,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   private actionsLayoutValue: ChatComposerActionsLayout = 'inline';
   /** Arrangement of the `start`/`end` action slots relative to the textarea, on the shared
    *  literal-set pattern (`literalSetConverter`, matching `<lr-model-settings-panel>`'s `layout`).
-   *  `'inline'` (the default) keeps a single flex row. `'stacked'` arranges `start` above
+   *  `'inline'` (the default) keeps a single flex row: one line of text is centred on the
+   *  buttons, which stay at the block end once the text grows. `'stacked'` arranges `start` above
    *  `end` as a compact rail in one column, beside a `textarea` that spans both rows -- for a
    *  multi-row composer where the action buttons would otherwise stretch to the row's full
    *  cross-axis height. `'below'` puts the `textarea` on its own full-width line and `start` and
@@ -700,6 +703,9 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     const next = Math.min(Math.max(contentHeight, minHeight), maxHeight);
     ta.style.height = `${next}px`;
     ta.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+    // Half a line of slack absorbs scrollHeight's integer rounding.
+    const multiline = next > lineHeight * 1.5 + paddingBlock + borderBlock;
+    this.renderRoot.querySelector('[part="row"]')?.toggleAttribute('data-multiline', multiline);
     this.fittedTextarea = { value: ta.value, minRows, maxRows };
   }
 

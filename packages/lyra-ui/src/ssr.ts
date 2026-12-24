@@ -296,6 +296,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('mutation-observer')]: {
     observers: 'after-hydration', // reports MutationObserver records for its observed targets; there is nothing to report before an observer runs
   },
+  [tag('bottom-nav')]: {
+    layoutMeasurement: 'after-hydration', // publishes the measured height the fixed bar covers
+    observers: 'after-hydration', // a ResizeObserver tracks that height; slotted items are stacked on slotchange
+  },
   [tag('section-nav')]: {
     layoutMeasurement: 'after-hydration', // current location follows the rendered sections in their scrollport
     observers: 'after-hydration', // the client discovers headings and tracks changes to the content root

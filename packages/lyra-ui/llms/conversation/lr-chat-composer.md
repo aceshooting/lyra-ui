@@ -40,7 +40,8 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   _control fills itself_, and one property name cannot mean both. The focus affordance is swapped,
   not dropped — see **Known gotchas**
 - `actionsLayout: ChatComposerActionsLayout = 'inline'` (reflected, attribute `actions-layout`) —
-  `'inline' | 'stacked' | 'below'`. `'inline'` (the default) keeps a single flex row.
+  `'inline' | 'stacked' | 'below'`. `'inline'` (the default) keeps a single flex row: one line of
+  text is centred on the buttons, which stay at the block end once the text grows to several lines.
   `'stacked'` arranges the `start` and `end` action slots as a compact one-column rail (`start`
   above `end`) beside a `textarea` that spans both rows — for a multi-row composer (a taller
   `min-rows`) where stretching the action buttons across the row's full height would otherwise look
@@ -133,6 +134,9 @@ composer docked into a themed panel can match it. `--lr-chat-composer-padding` d
 `var(--lr-space-s)` and `frame="plain"` sets the padding to zero.
 `--lr-chat-composer-gap` (default `var(--lr-space-xs)`) spaces visible sections stacked inside
 `base`, including the toolbar when it sits above the draft.
+`--lr-chat-composer-textarea-padding-block` (default `var(--lr-space-xs)`) sets the space above and
+below the draft text. Raise it when a one-line field should be as tall as other touch targets, for
+example under `@media (pointer: coarse)`.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use

@@ -33,6 +33,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-badge',
   'lr-bar-list',
   'lr-barcode',
+  'lr-bottom-nav',
   'lr-branch-picker',
   'lr-breadcrumb',
   'lr-breadcrumb-item',

@@ -19,6 +19,14 @@ describe('lr-permission-rules', () => {
     expect(el.shadowRoot!.textContent).to.contain('accounts:read');
   });
 
+  it('gives the decision select the shared control padding, radius and minimum height', async () => {
+    const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}
+      style="--lr-icon-button-size: 24px"></lr-permission-rules>`);
+    const style = getComputedStyle(el.shadowRoot!.querySelector('[part="decision"]')!);
+    expect([style.paddingLeft, style.paddingRight, style.borderTopLeftRadius, style.minHeight])
+      .to.deep.equal(['12px', '12px', '8px', '36px']);
+  });
+
   it('emits a correlated controlled decision and restores the supplied value', async () => {
     const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
     const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="decision"]')!;

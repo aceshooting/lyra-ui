@@ -8,6 +8,7 @@ import { detectPlatform } from '../../../internal/platform.js';
 import { attachMentionTrigger, type LyraMentionPopover } from '../../lr-mention-popover.js';
 import type { LyraMarkdownEditor } from './markdown-editor.class.js';
 import '../../lr-markdown-editor.js';
+import '../../lr-textarea.js';
 
 const mod = detectPlatform() === 'mac' ? 'Meta' : 'Control';
 
@@ -389,6 +390,29 @@ describe('<lr-markdown-editor>', () => {
     el.value = Array.from({ length: 12 }, (_, index) => `line ${index}`).join('\n');
     await el.updateComplete;
     expect(ta.getBoundingClientRect().height).to.be.greaterThan(empty * 2);
+  });
+
+  it('shares the default padding, text size and radius of lr-textarea and keeps its padding tokens', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div style="font-size: 20px">
+      <lr-textarea label="Plain"></lr-textarea>
+      <lr-markdown-editor label="Source" mode="split" value="Text"></lr-markdown-editor>
+    </div>`);
+    const el = wrap.querySelector<LyraMarkdownEditor>('lr-markdown-editor')!;
+    await el.updateComplete;
+    const plain = getComputedStyle(wrap.querySelector('lr-textarea')!.shadowRoot!.querySelector('textarea')!);
+    const source = getComputedStyle(textarea(el));
+    const preview = getComputedStyle(part(el, 'preview')!);
+    expect(plain.paddingTop).to.equal('12px');
+    for (const pane of [source, preview]) {
+      for (const side of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'fontSize'] as const) {
+        expect(pane[side], side).to.equal(plain[side]);
+      }
+    }
+    expect(getComputedStyle(part(el, 'base')!).borderTopLeftRadius).to.equal(plain.borderTopLeftRadius);
+    el.style.setProperty('--lr-markdown-editor-padding', '5px');
+    expect([source.paddingLeft, preview.paddingLeft]).to.deep.equal(['5px', '5px']);
+    el.style.setProperty('--lr-markdown-editor-preview-padding', '7px');
+    expect([source.paddingLeft, preview.paddingLeft]).to.deep.equal(['5px', '7px']);
   });
 
   it('eases the frame border normally and drops the transition under reduced motion', async () => {

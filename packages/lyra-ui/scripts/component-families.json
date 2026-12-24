@@ -191,6 +191,7 @@
     "chart": "charts",
     "app-rail": "layout",
     "app-rail-group": "layout",
+    "bottom-nav": "layout",
     "breadcrumb": "layout",
     "button-group": "layout",
     "card": "layout",

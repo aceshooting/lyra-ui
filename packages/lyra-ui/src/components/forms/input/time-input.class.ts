@@ -1,7 +1,7 @@
 import { timeStepConverter } from '../../../internal/time-step.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
@@ -202,8 +202,8 @@ function containsElement(container: Element | null, value: unknown): value is El
  * focus, focus moves to the first surviving segment after the new pattern renders. Changes never
  * reclaim focus from another control.
  * The semantic group and every spinbutton expose explicit required/invalid states. Requiredness
- * also has one localized hidden group description that composes with the visible hint/error
- * relationship; visible error chrome wins `aria-invalid` immediately, while intrinsic/custom
+ * also has one localized hidden group description that composes with the visible hint and gives way
+ * to a visible error; visible error chrome wins `aria-invalid` immediately, while intrinsic/custom
  * invalidity is exposed only after interaction.
  * A host `aria-describedby` is resolved onto the semantic group before its own hint, error, and
  * required descriptions, so externally-owned guidance remains valid across the shadow boundary.
@@ -544,8 +544,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this,
     () => this.renderRoot.querySelector<HTMLElement>('[part~="input"]'),
     () => {
-      const description = this.renderRoot.querySelector<HTMLElement>(`#${this.requiredDescriptionId}`);
-      return this.required && description ? [description] : [];
+      const description = this.renderRoot.querySelector<HTMLElement>(`#${this.requiredDescriptionId}:not([hidden])`);
+      return description ? [description] : [];
     },
   );
   /** Clock seam for deterministic local-time tests. */
@@ -1707,7 +1707,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           id=${this.requiredDescriptionId}
           class="sr-only"
           data-required-description
-          ?hidden=${!this.required}
+          ?hidden=${!describesRequired(this.required, hasError)}
         >${this.localize('fieldRequired')}</span>
         <input
           class="sr-only"

@@ -31,6 +31,7 @@ import './components/lr-background-runs.js';
 import './components/lr-badge.js';
 import './components/lr-bar-list.js';
 import './components/lr-barcode.js';
+import './components/lr-bottom-nav.js';
 import './components/lr-branch-picker.js';
 import './components/lr-breadcrumb.js';
 import './components/lr-breadcrumb-item.js';

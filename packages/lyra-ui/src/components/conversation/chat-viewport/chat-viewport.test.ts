@@ -888,20 +888,7 @@ it("registers its wheel and touchmove intent listeners as passive", async () => 
   expect(passive).to.deep.equal({ wheel: true, touchmove: true });
 });
 
-async function engineAnchorsScroll(): Promise<boolean> {
-  const box = await fixture<HTMLElement>(
-    html`<div style="block-size:50px;overflow:auto"><div style="block-size:200px"></div></div>`
-  );
-  box.scrollTop = 100;
-  const inserted = document.createElement("div");
-  inserted.style.blockSize = "30px";
-  box.prepend(inserted);
-  await nextFrame();
-  return box.scrollTop > 100;
-}
-
-it("keeps the reading position when content above it grows while follow is released", async function () {
-  if (!(await engineAnchorsScroll())) this.skip();
+it("keeps the reading position when content above it grows while follow is released", async () => {
   const el = (await fixture(
     html`<lr-chat-viewport style="block-size:200px"
       >${Array.from({ length: 20 }, (_, i) => row(`m${i}`))}</lr-chat-viewport

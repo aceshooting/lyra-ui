@@ -680,7 +680,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.#graphColumnsAnnounced = value;
     this.scheduleAfterUpdate(() => {
       if (this.isConnected && this.graphColumns === value && this.#graphColumnsBlocked)
-        this.announcements.announceAssertive(this.localize('largeDataInvalid'));
+        this.announcements.announceAssertive(this.localize('largeDataInvalid', undefined, { column: 'graphColumns' }));
     }, 'graph-columns-error');
   }
   private _view: LyraGraphView = '2d';
@@ -1465,7 +1465,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   #renderGraph(): TemplateResult {
-    if (this.#graphColumnsBlocked) return html`<div part="base"><p part="error">${this.localize('largeDataInvalid')}</p></div>`;
+    if (this.#graphColumnsBlocked) return html`<div part="base"><p part="error">${this.localize('largeDataInvalid', undefined, { column: 'graphColumns' })}</p></div>`;
     const nodeLimit = this.catalog.sourceMode || this.graphColumns !== undefined ? undefined : this.#nodesState.truncation;
     const edgeLimit = this.catalog.sourceMode || this.graphColumns !== undefined ? undefined : this.#edgesState.truncation;
     const limitNotices = html`${this.view === '2d' && this.nodeRenderer != null ? html`<p part="custom-node-notice">${this.localize('graphCustomNodesUnavailable')}</p>` : nothing}${this.view === '2d' && this.glow === true ? html`<p part="glow-notice">${this.localize('graphGlowUnavailable')}</p>` : nothing}${nodeLimit ? html`<p part="limit" role="note">${this.localize('graphNodeLimit', undefined, {

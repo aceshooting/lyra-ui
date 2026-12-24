@@ -36,7 +36,7 @@ describe('lr-input', () => {
       expect(input.getAttribute('aria-describedby')).to.equal('input-error input-hint');
     });
 
-    it('projects resolved host descriptions before owned error, hint, and required descriptions without projecting labelledby', async () => {
+    it('projects resolved host descriptions before owned hint and required descriptions without projecting labelledby', async () => {
       const wrapper = await fixture<HTMLDivElement>(html`
         <div>
           <span id="input-external-first">First external description</span>
@@ -46,7 +46,6 @@ describe('lr-input', () => {
             aria-describedby="input-external-first input-unresolved input-external-second input-external-first"
             aria-labelledby="input-host-label"
             hint="Supporting text"
-            error-text="Invalid value"
             required
           ></lr-input>
         </div>
@@ -57,8 +56,8 @@ describe('lr-input', () => {
       expect(required !== null).to.equal(true);
       const requiredId = required?.id ?? 'missing-required-description';
       const expected = hasDescribedByElementReflection(input)
-        ? ['input-external-first', 'input-external-second', 'input-error', 'input-hint', requiredId]
-        : ['input-error', 'input-hint', requiredId];
+        ? ['input-external-first', 'input-external-second', 'input-hint', requiredId]
+        : ['input-hint', requiredId];
 
       expect(describedByIds(input)).to.deep.equal(expected);
       expect(input.getAttribute('aria-labelledby')).to.equal(null);

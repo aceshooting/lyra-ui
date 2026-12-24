@@ -82,17 +82,24 @@ export const styles = css`
 
   [part='row'] {
     display: flex;
-    align-items: flex-end;
+    /* One line of text is centred on the buttons, whichever of them is taller. */
+    align-items: center;
     gap: var(--lr-space-s);
+  }
+  /* Set by resizeTextarea() while the text area is taller than one line: the buttons stay at the end. */
+  [part='row'][data-multiline] {
+    align-items: flex-end;
   }
 
   [part='start'] {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    /* Matches the textarea's first-line box so a start icon button sits level with
-       placeholder/typed text at min-rows, not glued to the row's cross-axis edge. */
-    padding-block-end: var(--lr-space-xs);
+  }
+  /* Matches the textarea's end padding so a start icon button sits level with the last line of
+     text, not glued to the row's cross-axis edge. */
+  [part='row'][data-multiline] [part='start'] {
+    padding-block-end: var(--lr-chat-composer-textarea-padding-block, var(--lr-space-xs));
   }
   [part='start'][hidden] {
     display: none;
@@ -112,7 +119,7 @@ export const styles = css`
        resizeTextarea()) can read a real pixel value back out of getComputedStyle() -- the UA
        default of "normal" has no single resolved px figure to measure rows against. */
     line-height: var(--lr-line-height-normal);
-    padding-block: var(--lr-space-xs);
+    padding-block: var(--lr-chat-composer-textarea-padding-block, var(--lr-space-xs));
     overflow-x: hidden;
     overflow-y: hidden;
   }

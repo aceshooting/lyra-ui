@@ -102,6 +102,8 @@ export interface LyraToastEventMap {
  *   viewport's top and bottom edges. Each placement is its own region element, so
  *   `lr-toast[placement^='bottom']` scopes it to one region. The device safe-area insets still win
  *   wherever they are larger.
+ * @cssprop [--lr-bottom-nav-block-footprint=0px] - Height covered by a fixed `<lr-bottom-nav>`, which
+ *   publishes it on the document's root element. Added to the distance from the bottom edge.
  * @cssprop [--lr-toast-inset-inline=var(--lr-space-l)] - Distance between the region and the
  *   viewport's inline-start and inline-end edges, scoped per region the same way.
  * @cssprop [--lr-toast-gap=var(--lr-space-s)] - Gap between stacked items.

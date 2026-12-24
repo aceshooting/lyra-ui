@@ -248,8 +248,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `base` is narrower than `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved
   live in `em`, `rem` or `px`). Grid roles, sorting, selection, activation, editing, expansion and
   cell links still work. Sticky columns stop pinning. `--lr-table-stack-label-inline-size`
-  (default `40%`) sets caption width. The table caption spans the cards. Invalid values use `'never'`
-  and preserve the grid markup.
+  (default `40%`; in `wrap`, the caption's own width except for `stackSpan: 'full'`) sets caption
+  width. The table caption spans the cards. Invalid values use `'never'` and preserve the grid markup.
 - `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) controls the
   header strip above stacked cards. `'visible'` shows every header. `'sortable'` shows only sortable
   headers and omits the strip when there are none. `'hidden'` hides all headers. Hidden headers name

@@ -40,21 +40,25 @@ interface InheritedContextHost extends Element {
   requestUpdate(): unknown;
 }
 
+/** What a host last did with one inherited value. */
+interface ContextBaseline<T> {
+  /** Value the last committed render consumed. */
+  rendered?: T;
+  /** Oldest value read outside an update (a validation message, say) since the last render that
+   *  consumed one or the last delivered change. Separate from the rendered one, so such a read
+   *  cannot hide output that still shows the previous value. */
+  unrendered?: T;
+  /** First value the active update read. */
+  active?: T;
+}
+
 interface InheritedContextState {
   localeSensitive: boolean;
   directionSensitive: boolean;
-  lastLocale?: string;
-  lastDirection?: 'ltr' | 'rtl';
-  localeMutationSequence: number;
-  directionMutationSequence: number;
-  lastLocaleReadSequence: number;
-  lastDirectionReadSequence: number;
+  readonly locale: ContextBaseline<string>;
+  readonly direction: ContextBaseline<'ltr' | 'rtl'>;
   updateActive: boolean;
   activeUpdateRendered: boolean;
-  activeLocale?: string;
-  activeDirection?: 'ltr' | 'rtl';
-  activeLocaleReadSequence?: number;
-  activeDirectionReadSequence?: number;
 }
 
 interface RootObservation {
@@ -94,8 +98,6 @@ interface InheritedContextSubscription {
   recheckDirection: boolean;
   rebindLocale: boolean;
   rebindDirection: boolean;
-  pendingLocaleMutationSequence?: number;
-  pendingDirectionMutationSequence?: number;
   ownerLifecycle?: OwnerDocumentLifecycle;
 }
 
@@ -145,16 +147,10 @@ function queueSubscription(
 ): void {
   if (!subscription.active || !subscription.host.isConnected) return;
   if (locale && subscription.state.localeSensitive) {
-    subscription.state.localeMutationSequence += 1;
-    subscription.pendingLocaleMutationSequence =
-      subscription.state.localeMutationSequence;
     subscription.recheckLocale = true;
     subscription.rebindLocale ||= rebind;
   }
   if (direction && subscription.state.directionSensitive) {
-    subscription.state.directionMutationSequence += 1;
-    subscription.pendingDirectionMutationSequence =
-      subscription.state.directionMutationSequence;
     subscription.recheckDirection = true;
     subscription.rebindDirection ||= rebind;
   }
@@ -555,6 +551,15 @@ function activate(
   }
 }
 
+/** Compares with every value the host may still show: a render since the change can have used one
+ *  memoized before it. */
+function deliverContextValue<T>(baseline: ContextBaseline<T>, memoized: T | undefined, value: T): boolean {
+  const { rendered, unrendered } = baseline;
+  const previous = rendered ?? unrendered ?? memoized;
+  if (unrendered !== undefined) baseline.unrendered = value;
+  return (previous !== undefined && value !== previous) || (unrendered !== undefined && value !== unrendered);
+}
+
 function flushInheritedContextChanges(): void {
   flushQueued = false;
   const pending = [...pendingSubscriptions];
@@ -564,16 +569,10 @@ function flushInheritedContextChanges(): void {
     const checkDirection = subscription.recheckDirection;
     const rebindLocale = subscription.rebindLocale;
     const rebindDirection = subscription.rebindDirection;
-    const pendingLocaleMutationSequence =
-      subscription.pendingLocaleMutationSequence;
-    const pendingDirectionMutationSequence =
-      subscription.pendingDirectionMutationSequence;
     subscription.recheckLocale = false;
     subscription.recheckDirection = false;
     subscription.rebindLocale = false;
     subscription.rebindDirection = false;
-    subscription.pendingLocaleMutationSequence = undefined;
-    subscription.pendingDirectionMutationSequence = undefined;
     if (!subscription.active || !subscription.host.isConnected) continue;
 
     if (rebindLocale) rebind(subscription, 'locale');
@@ -583,39 +582,17 @@ function flushInheritedContextChanges(): void {
     const memoizedDirection = peekLyraDirection(subscription.host);
     invalidateLyraLocaleCache(subscription.host);
     let changed = false;
-    const localeAlreadyRendered =
-      pendingLocaleMutationSequence !== undefined &&
-      subscription.state.lastLocaleReadSequence >=
-        pendingLocaleMutationSequence;
-    const directionAlreadyRendered =
-      pendingDirectionMutationSequence !== undefined &&
-      subscription.state.lastDirectionReadSequence >=
-        pendingDirectionMutationSequence;
-    if (
-      checkLocale &&
-      pendingLocaleMutationSequence !== undefined &&
-      !localeAlreadyRendered
-    ) {
+    if (checkLocale) {
       try {
-        const previousLocale =
-          subscription.state.lastLocale ?? memoizedLocale;
-        const locale = resolveLyraLocale(subscription.host);
-        changed ||= previousLocale !== undefined && locale !== previousLocale;
+        changed = deliverContextValue(subscription.state.locale, memoizedLocale, resolveLyraLocale(subscription.host));
       } catch {
         // A hostile owner document must not turn observer delivery into an uncaught microtask.
       }
     }
-    if (
-      checkDirection &&
-      pendingDirectionMutationSequence !== undefined &&
-      !directionAlreadyRendered
-    ) {
+    if (checkDirection) {
       try {
-        const previousDirection =
-          subscription.state.lastDirection ?? memoizedDirection;
         const direction = resolveLyraDirection(subscription.host);
-        changed ||=
-          previousDirection !== undefined && direction !== previousDirection;
+        if (deliverContextValue(subscription.state.direction, memoizedDirection, direction)) changed = true;
       } catch {
         // Keep the previous rendered baseline so a later mutation can retry.
       }
@@ -638,10 +615,8 @@ export function observeInheritedContext(
   const state = hostStates.get(host) ?? {
     localeSensitive: false,
     directionSensitive: false,
-    localeMutationSequence: 0,
-    directionMutationSequence: 0,
-    lastLocaleReadSequence: 0,
-    lastDirectionReadSequence: 0,
+    locale: {},
+    direction: {},
     updateActive: false,
     activeUpdateRendered: false,
   };
@@ -690,6 +665,15 @@ function stopInheritedContextObservation(
     hostSubscriptions.delete(subscription.host);
 }
 
+function recordContextRead<T>(state: InheritedContextState, baseline: ContextBaseline<T>, value: T): void {
+  if (state.updateActive && (!state.activeUpdateRendered || baseline.active === undefined)) {
+    baseline.active = value;
+  } else {
+    // This read may already see a change the observer has not delivered yet, so keep the oldest one.
+    baseline.unrendered ??= value;
+  }
+}
+
 /** Records that a connected host's rendered output consumed inherited locale. */
 export function recordInheritedLocaleRead(
   host: Element,
@@ -698,23 +682,7 @@ export function recordInheritedLocaleRead(
   const subscription = hostSubscriptions.get(host);
   if (!subscription?.active || locale === undefined) return;
   activate(subscription, 'locale');
-  if (
-    subscription.state.updateActive &&
-    (!subscription.state.activeUpdateRendered ||
-      subscription.state.activeLocale === undefined)
-  ) {
-    subscription.state.activeLocale = locale;
-    subscription.state.activeLocaleReadSequence =
-      subscription.state.localeMutationSequence;
-  } else if (subscription.pendingLocaleMutationSequence === undefined) {
-    // A read outside an update is the newest baseline when no change awaits delivery; keeping the
-    // first one forever would let a later switch back to it go unnoticed.
-    subscription.state.lastLocale = locale;
-    subscription.state.lastLocaleReadSequence = subscription.state.localeMutationSequence;
-  } else {
-    // A change is pending: this read may already see it, so it must not hide it from delivery.
-    subscription.state.lastLocale ??= locale;
-  }
+  recordContextRead(subscription.state, subscription.state.locale, locale);
 }
 
 /** Records that a connected host's rendered output consumed inherited CSS direction. */
@@ -725,20 +693,7 @@ export function recordInheritedDirectionRead(
   const subscription = hostSubscriptions.get(host);
   if (!subscription?.active) return;
   activate(subscription, 'direction');
-  if (
-    subscription.state.updateActive &&
-    (!subscription.state.activeUpdateRendered ||
-      subscription.state.activeDirection === undefined)
-  ) {
-    subscription.state.activeDirection = direction;
-    subscription.state.activeDirectionReadSequence =
-      subscription.state.directionMutationSequence;
-  } else if (subscription.pendingDirectionMutationSequence === undefined) {
-    subscription.state.lastDirection = direction;
-    subscription.state.lastDirectionReadSequence = subscription.state.directionMutationSequence;
-  } else {
-    subscription.state.lastDirection ??= direction;
-  }
+  recordContextRead(subscription.state, subscription.state.direction, direction);
 }
 
 /** Begins one Lit update epoch so observer delivery can recognize context already rendered. */
@@ -747,10 +702,8 @@ export function beginInheritedContextUpdate(host: Element): void {
   if (!state || state.updateActive) return;
   state.updateActive = true;
   state.activeUpdateRendered = false;
-  state.activeLocale = undefined;
-  state.activeDirection = undefined;
-  state.activeLocaleReadSequence = undefined;
-  state.activeDirectionReadSequence = undefined;
+  state.locale.active = undefined;
+  state.direction.active = undefined;
 }
 
 /** Records that the active update reached Lit's DOM commit rather than being skipped. */
@@ -759,32 +712,24 @@ export function markInheritedContextUpdateRendered(host: Element): void {
   if (state?.updateActive) state.activeUpdateRendered = true;
 }
 
+function commitContextRead<T>(baseline: ContextBaseline<T>): void {
+  if (baseline.active === undefined) return;
+  baseline.rendered = baseline.active;
+  baseline.unrendered = undefined;
+}
+
 /** Commits or discards reads staged during one Lit update epoch. */
 export function finishInheritedContextUpdate(host: Element): void {
   const state = hostStates.get(host);
   if (!state?.updateActive) return;
   if (state.activeUpdateRendered) {
-    if (
-      state.activeLocale !== undefined &&
-      state.activeLocaleReadSequence !== undefined
-    ) {
-      state.lastLocale = state.activeLocale;
-      state.lastLocaleReadSequence = state.activeLocaleReadSequence;
-    }
-    if (
-      state.activeDirection !== undefined &&
-      state.activeDirectionReadSequence !== undefined
-    ) {
-      state.lastDirection = state.activeDirection;
-      state.lastDirectionReadSequence = state.activeDirectionReadSequence;
-    }
+    commitContextRead(state.locale);
+    commitContextRead(state.direction);
   }
   state.updateActive = false;
   state.activeUpdateRendered = false;
-  state.activeLocale = undefined;
-  state.activeDirection = undefined;
-  state.activeLocaleReadSequence = undefined;
-  state.activeDirectionReadSequence = undefined;
+  state.locale.active = undefined;
+  state.direction.active = undefined;
 }
 
 /**

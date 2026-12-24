@@ -55,10 +55,10 @@ export const styles = css`
     box-sizing: border-box;
     min-inline-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
-    min-block-size: max(var(--lr-icon-button-size), var(--lr-form-control-height));
-    padding-inline: var(--lr-form-control-padding-inline);
+    min-block-size: max(var(--lr-icon-button-size), var(--lr-form-control-height, var(--lr-theme-form-control-height-m, var(--lr-size-2-25rem))));
+    padding-inline: var(--lr-form-control-padding-inline, var(--lr-space-m));
     ${nativeControlSurface}
-    border-radius: var(--lr-form-control-radius);
+    border-radius: var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius)));
     color-scheme: inherit;
     ${interactiveTransition}
   }

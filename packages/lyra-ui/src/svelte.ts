@@ -100,6 +100,8 @@ export type LyraBarListSvelteProps = LyraSvelteElementProps<'lr-bar-list'>;
 
 export type LyraBarcodeSvelteProps = LyraSvelteElementProps<'lr-barcode'>;
 
+export type LyraBottomNavSvelteProps = LyraSvelteElementProps<'lr-bottom-nav'>;
+
 export type LyraBoxPlotSvelteProps = LyraSvelteElementProps<'lr-box-plot'>;
 
 export type LyraBranchPickerSvelteProps = LyraSvelteElementProps<'lr-branch-picker'>;
@@ -795,6 +797,7 @@ export interface LyraSvelteElements {
   'lr-bar-chart': LyraBarChartSvelteProps;
   'lr-bar-list': LyraBarListSvelteProps;
   'lr-barcode': LyraBarcodeSvelteProps;
+  'lr-bottom-nav': LyraBottomNavSvelteProps;
   'lr-box-plot': LyraBoxPlotSvelteProps;
   'lr-branch-picker': LyraBranchPickerSvelteProps;
   'lr-breadcrumb': LyraBreadcrumbSvelteProps;
@@ -1160,6 +1163,7 @@ export interface LyraElementTagNameMap {
   'lr-bar-chart': LyraComponentTypeMap['lr-bar-chart']['element'];
   'lr-bar-list': LyraComponentTypeMap['lr-bar-list']['element'];
   'lr-barcode': LyraComponentTypeMap['lr-barcode']['element'];
+  'lr-bottom-nav': LyraComponentTypeMap['lr-bottom-nav']['element'];
   'lr-box-plot': LyraComponentTypeMap['lr-box-plot']['element'];
   'lr-branch-picker': LyraComponentTypeMap['lr-branch-picker']['element'];
   'lr-breadcrumb': LyraComponentTypeMap['lr-breadcrumb']['element'];

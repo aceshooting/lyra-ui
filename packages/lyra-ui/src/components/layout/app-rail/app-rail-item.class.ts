@@ -102,6 +102,9 @@ export interface LyraAppRailItemEventMap {
  * group containing the current item, so none is invented here either -- a current descendant
  * stays perceivable only through its own `current` property, exactly as an unnested item would.
  *
+ * Inside an `<lr-bottom-nav>` the item is `stacked`: icon above label, with `meta` as a badge at the
+ * icon's corner.
+ *
  * @attribute icon-only - Presents the item as an icon tile with its label visually clipped and
  *   shown in a tooltip. The owning rail or parent item sets it; it is not reflected from a property.
  * @customElement lr-app-rail-item
@@ -304,6 +307,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** Places the `meta` slot at the icon tile's top inline-end corner in icon-only mode.
    * In either mode, populated meta describes the native link or button. */
   @property({ type: Boolean, attribute: 'overlay-meta', reflect: true }) overlayMeta = false;
+
+  /** Presents the icon above a one-line label, with the `meta` slot as a badge at the icon's corner
+   *  that describes the native link or button. The `end` and `children` content and the disclosure
+   *  are not shown. `<lr-bottom-nav>` sets this on its items. No effect while `icon-only`. */
+  @property({ type: Boolean, reflect: true }) stacked = false;
 
   /** Prevents activation while retaining the item in the rail. The disclosure of an item with
    *  `children` is disabled too, so set `expanded` to show or hide its nested items. */
@@ -789,7 +797,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     const label = hostAriaLabel(this);
     const href = safeLinkHref(this.href);
     const hasMeta = this.slots.has('meta');
-    const metaDescription = this.overlayMeta && hasMeta ? 'meta-description' : nothing;
+    const metaDescription = (this.overlayMeta || this.stacked) && hasMeta ? 'meta-description' : nothing;
     const content = html`
       ${this.current ? html`<span part="current-indicator" aria-hidden="true"></span>` : nothing}
       ${renderInertPresentation(

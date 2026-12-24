@@ -1,7 +1,7 @@
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
@@ -1464,9 +1464,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const userInvalid = hasCustomState(this.internals, 'user-invalid');
     const invalid = hasError || userInvalid;
     const describedBy = [supporting.describedBy, this.valueTextId].filter(Boolean).join(' ');
-    const requiredTextId = `${this.triggerId}-required`;
+    const requiredText = this.required && !this.inline && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredText, this.errorText) ? `${this.triggerId}-required` : '';
     const triggerDescribedBy = [
-      this.required && !this.inline ? requiredTextId : '',
+      requiredTextId,
       describedBy,
     ].filter(Boolean).join(' ');
     this.localDescriptionIds = this.inline ? describedBy : triggerDescribedBy;
@@ -1495,8 +1496,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
           @click=${this.onTriggerClick}
         ></button>
       </div>`}
-      ${this.required && !this.inline
-        ? html`<span id=${requiredTextId} class="sr-only">${this.localize('fieldRequired')}</span>`
+      ${requiredTextId
+        ? html`<span id=${requiredTextId} class="sr-only">${requiredText}</span>`
         : nothing}
       <span id=${this.valueTextId} class="sr-only"
         >${this.localize('colorPickerCurrentValue', undefined, {

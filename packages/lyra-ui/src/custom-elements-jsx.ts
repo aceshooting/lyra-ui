@@ -98,6 +98,8 @@ export type LyraBarListReactProps = LyraReactElementProps<'lr-bar-list'>;
 
 export type LyraBarcodeReactProps = LyraReactElementProps<'lr-barcode'>;
 
+export type LyraBottomNavReactProps = LyraReactElementProps<'lr-bottom-nav'>;
+
 export type LyraBoxPlotReactProps = LyraReactElementProps<'lr-box-plot'>;
 
 export type LyraBranchPickerReactProps = LyraReactElementProps<'lr-branch-picker'>;
@@ -793,6 +795,7 @@ export interface LyraReactIntrinsicElements {
   'lr-bar-chart': LyraBarChartReactProps;
   'lr-bar-list': LyraBarListReactProps;
   'lr-barcode': LyraBarcodeReactProps;
+  'lr-bottom-nav': LyraBottomNavReactProps;
   'lr-box-plot': LyraBoxPlotReactProps;
   'lr-branch-picker': LyraBranchPickerReactProps;
   'lr-breadcrumb': LyraBreadcrumbReactProps;

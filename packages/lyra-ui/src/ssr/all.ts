@@ -32,6 +32,7 @@ import '../components/lr-badge.js';
 import '../components/lr-bar-chart.js';
 import '../components/lr-bar-list.js';
 import '../components/lr-barcode.js';
+import '../components/lr-bottom-nav.js';
 import '../components/lr-box-plot.js';
 import '../components/lr-branch-picker.js';
 import '../components/lr-breadcrumb.js';

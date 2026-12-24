@@ -123,7 +123,7 @@ describe('lr-input native value views and identifiers', () => {
 
   it('never gives the native input an id that an internal description already uses', async () => {
     for (const id of ['input-hint', 'input-error', 'input-required']) {
-      const el = await fixture<LyraInput>(html`<lr-input id=${id} label="Name" hint="Help" error-text="Oops" required></lr-input>`);
+      const el = await fixture<LyraInput>(html`<lr-input id=${id} label="Name" hint="Help" required></lr-input>`);
       expect(el.input!.id, id).to.equal('input');
       expect(el.shadowRoot!.querySelectorAll(`#${id}`).length, id).to.equal(1);
       expect(el.shadowRoot!.querySelector('label')!.htmlFor, id).to.equal('input');
