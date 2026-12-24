@@ -94,6 +94,7 @@ export interface DocxHeadingItem {
 const MAX_DOCX_SEARCH_MATCHES = 1_000;
 const MAX_DOCX_PAINTED_SEARCH_MATCHES = 200;
 const MAX_DOCX_CONVERSION_MESSAGES = 100;
+const LARGE_DOCX_BLOCK_THRESHOLD = 64;
 const MAX_DOCX_PAINTED_HIGHLIGHTS = 100;
 
 interface NormalizedDocxConversion {
@@ -351,6 +352,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private paintedSearchWindowEnd = -1;
   private paintedSearchActiveMatchIndex = -1;
   private paintedSearchMatchesRef?: TextQuoteMatches;
+  private largeDocument = false;
   private detachedReloadPending = false;
 
   /** Bounded normalized corpus plus reusable occurrence cache for the current loaded document. */
@@ -372,7 +374,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.scrollRegionsTracked = true;
       trackScrollRegions(this, () => {
         const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-        return [el && { el, name: this.localize('scrollerLabel') }];
+        return [el && { el, name: this.localize('scrollerLabel'), content: !this.skipsOffscreenBlocks() }];
       });
     }
     this.announcements.connect();
@@ -404,6 +406,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.clearSearchPaint(false);
     this.searchState.reset();
     this.outlineReleased = true;
+    this.largeDocument = false;
     this.detachedReloadPending = this.lastLoadSrc !== '';
     this.lastLoadSrc = '';
     // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
@@ -429,6 +432,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     // The outline describes loaded content only: a loading, failed or cleared viewer has none.
     if (changed.has('fetchState') && this.fetchState.kind !== 'loaded') {
       this.headingTree = [];
+      this.largeDocument = false;
     }
     if (sourceChanged || changed.has('highlights')) {
       this.resetResolvedHighlightActions();
@@ -597,6 +601,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private stampHeadings(content: DocumentFragment): DocumentFragment {
     const slugger = new Slugger();
     const tree: DocxHeadingItem[] = [];
+    this.largeDocument = content.childElementCount >= LARGE_DOCX_BLOCK_THRESHOLD;
     const walker = this.ownerDocument.createTreeWalker(content, 0x1 /* NodeFilter.SHOW_ELEMENT */);
     let inspected = 0;
     let node: Node | null;
@@ -987,6 +992,17 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (marks.length > 0 || hadMarks) this.repaintHighlightsAfterSearchPaint();
   }
 
+  /**
+   * Off-screen blocks of a long document skip layout only while `max-height` bounds the body. An
+   * unbounded body would change its own height as blocks come into view, which Firefox reports as a
+   * ResizeObserver loop to everything that observes the viewer. A percentage may resolve to no bound.
+   */
+  private skipsOffscreenBlocks(): boolean {
+    if (!this.largeDocument || this.fill) return false;
+    const maxHeight = sanitizeCssLength(this.maxHeight);
+    return maxHeight !== undefined && /\d/u.test(maxHeight) && !maxHeight.includes('%');
+  }
+
   private renderBody(): TemplateResult {
     // Resolved in every state so a host-owned document role never outlives the loaded content.
     const role = viewerSemanticRole(this, this.fetchState.kind === 'loaded' ? 'document' : null);
@@ -995,6 +1011,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         return html`
           <div
             part="content"
+            ?data-large-document=${this.skipsOffscreenBlocks()}
             role=${role ?? nothing}
             aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('docxViewerLabel')) ?? nothing}
             ${this.documentLinks.surface('output')}

@@ -102,6 +102,10 @@ search match), and `search-match-active` (the currently active search match, als
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree).
 
+A document of 64 or more top-level blocks loads and resizes faster with `max-height` set to a length
+such as `40rem` or `80dvh`: blocks outside the visible part then skip layout until they are needed.
+This does not apply to percentages, to `fill`, or to a cap set only through the custom property.
+
 **Themeable custom properties:** `--lr-docx-viewer-max-height` (default `none`) — maximum block size
 of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
 `--lr-docx-viewer-table-header-bg` (default `var(--lr-color-brand-quiet)`) retints a

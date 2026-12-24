@@ -41,14 +41,16 @@ export type ScrollRegionHandle = (() => void) & { refresh(): void };
  * `tabindex`/`role`/`aria-label` is never overwritten. When the body stops overflowing while it
  * holds focus, its tab stop drops to `tabindex="-1"` so focus is not lost, and is removed once
  * focus leaves it (unless it overflows again). `role: false` keeps the element's own role (a landmark
- * such as `<aside>`). Call it only while `el`
+ * such as `<aside>`). `content: false` observes the element alone: for a body of capped height whose
+ * content changes its measured height while the browser lays it out (`content-visibility: auto`),
+ * where Firefox reports a ResizeObserver loop for every observed content box. Call it only while `el`
  * is connected: Lit also runs `updated()` on a detached host, so a host syncing from there checks
  * `isConnected` and re-syncs on reconnect (`ScrollRegionController` does both).
  */
 export function makeScrollRegionFocusable(
   el: HTMLElement,
   name: string | undefined,
-  options: { role?: boolean } = {},
+  options: { role?: boolean; content?: boolean } = {},
 ): ScrollRegionHandle {
   let withRole = options.role !== false;
   let label = normalizeLabel(name);
@@ -148,6 +150,10 @@ export function makeScrollRegionFocusable(
   };
   const observeContent = (forceSlots = false): void => {
     if (!observer) return;
+    if (options.content === false) {
+      observer.observe(el);
+      return;
+    }
     const children = el.children;
     const count = children.length;
     if (!forceSlots && !hasSlotChild && observed.size > 0 && childrenUnchanged()) return;
@@ -206,6 +212,8 @@ export interface ScrollRegionTarget {
   name?: string | undefined;
   /** `false` keeps the element's own role instead of adding `role="region"`. */
   role?: boolean;
+  /** `false` observes only the element's own size, not its content. */
+  content?: boolean;
 }
 
 /**
@@ -214,7 +222,7 @@ export interface ScrollRegionTarget {
  * on disconnect and re-attaches on reconnect. Nothing is attached while the host is detached.
  */
 export class ScrollRegionController implements ReactiveController {
-  private readonly regions = new Map<HTMLElement, { name: string | undefined; role: boolean; handle: ScrollRegionHandle }>();
+  private readonly regions = new Map<HTMLElement, { name: string | undefined; role: boolean; content: boolean; handle: ScrollRegionHandle }>();
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean },
@@ -246,9 +254,11 @@ export class ScrollRegionController implements ReactiveController {
       if (!target) continue;
       const { el, name } = target;
       const role = target.role !== false;
+      const content = target.content !== false;
       live.add(el);
       const existing = this.regions.get(el);
-      if (existing) {
+      if (existing && existing.content !== content) existing.handle();
+      else if (existing) {
         if (existing.name !== name || existing.role !== role) {
           existing.name = name;
           existing.role = role;
@@ -257,7 +267,7 @@ export class ScrollRegionController implements ReactiveController {
         existing.handle.refresh();
         continue;
       }
-      this.regions.set(el, { name, role, handle: makeScrollRegionFocusable(el, name, { role }) });
+      this.regions.set(el, { name, role, content, handle: makeScrollRegionFocusable(el, name, { role, content }) });
     }
     for (const [el, region] of this.regions) {
       if (live.has(el)) continue;

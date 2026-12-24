@@ -988,7 +988,7 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
     }
   });
 
-  it('steps in-window search and active highlights of a large document without walking it again', async () => {
+  it('skips offscreen blocks of a large document only while max-height bounds it, and steps in-window search and active highlights in O(1)', async () => {
     const paragraphs = Array.from(
       { length: 75 },
       (_unused, index) => `<p>Section paragraph ${index} mentions needle once.</p>`,
@@ -997,7 +997,25 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
     const { el, restore } = await loadWithMarkup(markup);
     const originalCreateTreeWalker = document.createTreeWalker;
     try {
-      // Fragment and text-quote anchors work on large documents.
+      const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+      const skips = async (maxHeight: string, fill = false): Promise<boolean> => {
+        el.maxHeight = maxHeight;
+        el.fill = fill;
+        await el.updateComplete;
+        return content.hasAttribute('data-large-document');
+      };
+      expect(await skips('')).to.equal(false);
+      expect(await skips('50%')).to.equal(false);
+      expect(await skips('20rem', true)).to.equal(false);
+      expect(await skips('20rem')).to.equal(true);
+      const firstParagraph = content.querySelector<HTMLElement>('p')!;
+      const table = content.querySelector<HTMLElement>('table')!;
+      const heading = content.querySelector<HTMLElement>('h2')!;
+      expect(getComputedStyle(firstParagraph).contentVisibility).to.equal('auto');
+      expect(getComputedStyle(table).contentVisibility).to.equal('auto');
+      expect(getComputedStyle(heading).contentVisibility).to.equal('visible');
+
+      // Fragment and text-quote anchors reach skipped blocks.
       expect(await el.scrollToAnchor({ kind: 'fragment', id: 'data-table' })).to.equal(true);
       expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'Cell needle' })).to.equal(true);
 
