@@ -89,6 +89,18 @@ describe('lr-graph disconnect leak plug, preset layout, and LabelGrid culling', 
     }
   });
 
+  it('zooms a preset layout out far enough to show its community outlines', async () => {
+    const span = async (communities: LyraGraph['communities']): Promise<number> => {
+      const el = await fixture<LyraGraph>(html`<lr-graph layout="preset" renderer="canvas" width="400" height="300" .communities=${communities}
+        .nodes=${[{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 900, y: 0 }, { id: 'c', x: 0, y: 700 }]}></lr-graph>`);
+      await waitUntil(() => el.getNodeScreenPosition('b') !== undefined, 'the preset layout is fitted', { timeout: 5000 });
+      return el.getNodeScreenPosition('b')!.x - el.getNodeScreenPosition('a')!.x;
+    };
+    const outlined = await span([{ id: 'team', label: 'Team', memberIds: ['a', 'b', 'c'] }]);
+    expect(outlined).to.be.greaterThan(0);
+    expect(outlined).to.be.lessThan(await span([]));
+  });
+
   it('layout="preset" uses authored finite x/y, ring-falls back missing coords, fits camera, and skips d3-force', async () => {
     let forceLoads = 0;
     const presetOnly = await loadD3PresetModules();

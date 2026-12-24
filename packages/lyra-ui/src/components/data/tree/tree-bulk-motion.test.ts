@@ -257,3 +257,17 @@ it('handles large attribute-only declarative trees without computed-style label 
   await tree.collapseAll();
   expect(roots.every((root) => !root.expanded)).to.equal(true);
 });
+
+it('expands a branch with its own reduced motion at once while its sibling still animates', async () => {
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Motion" data-lr-motion="system" style="--show-duration: 5000ms">
+    <lr-tree-item label="Still" data-lr-motion="reduce"><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+    <lr-tree-item label="Moving"><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+  </lr-tree>`);
+  await twoFrames();
+  const completed: string[] = [];
+  tree.addEventListener('lr-after-expand', (event) => completed.push((event.target as LyraTreeItem).label));
+  await tree.expandAll();
+  await twoFrames();
+  expect(completed).to.deep.equal(['Still']);
+  expect([...tree.children].every((branch) => (branch as LyraTreeItem).expanded)).to.equal(true);
+});
