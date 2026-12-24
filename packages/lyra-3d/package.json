@@ -114,7 +114,7 @@
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "imports": {
     "#graph-layout-signal-brand": {
