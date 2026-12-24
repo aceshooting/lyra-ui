@@ -94,7 +94,9 @@ describe('OpenAPI request execution', () => {
     host.operationFetcher = () => new Response('x'.repeat(65537));
     await host.updateComplete;
     form.requestSubmit();
-    await waitUntil(() => form.textContent!.includes('Error'));
+    await waitUntil(() => form.querySelector('[part="response-note"]') !== null);
+    expect(form.querySelector('lr-code-block-core')?.code.length).to.equal(65536);
+    expect(form.textContent).to.include('HTTP 200').and.not.include('Error');
   });
 
   it('keeps path parameters readable in every generated sample', async () => {

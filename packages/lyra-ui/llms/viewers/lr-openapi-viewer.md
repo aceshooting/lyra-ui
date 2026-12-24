@@ -3,21 +3,55 @@
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
+The `hashPrefix` property (`hash-prefix` attribute) namespaces operation and tag fragments. A `/` in
+it is kept, so it can be the route of a hash router: `hash-prefix="/reference"` gives
+`#/reference/GET%20%2Fbooks` for an operation and `#/reference/tag/Library` for a tag. Links written
+with the whole prefix percent-encoded (`#%2Freference/...`) still open. Closing the operation sets the
+fragment to the prefix alone. Opening a link, on load or later, expands its operation and scrolls to
+it, without animation under reduced motion. Tag headings are links only while a prefix is set.
 
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
-sidebar marking the active section), `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
+through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
+`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored). Experimental.
 
 **CSS parts:** `base` wraps the reference, `overview` wraps the optional `info.description` area,
 `description` is the lazily loaded sanitized `<lr-markdown-core>` rendering `info.description`,
-`navigation` and `nav-item` expose the opt-in tag sidebar (`with-navigation`), `content` wraps the
-main search and operations column, `error` shows the localized load error, `spinner` exposes the
-loading indicator, and `operation` contains the selected endpoint.
+`navigation` wraps the opt-in sidebar (`with-navigation`), `navigation-toggle` is its disclosure
+button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
+and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
+main search and operations column, `tag-link` is the link of a tag heading, `tag-description` holds
+the description of a tag, `error` shows the localized load error, `spinner` exposes the
+loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
+authorization line, `headers` the documented headers of a response, and `schema-more` is the button for the
+next part of a large schema. `response` holds a **Try it** result, with `response-note` (cut notice),
+`response-save` (download button) and `response-headers`.
+
+**CSS custom properties:** `--lr-openapi-viewer-scroll-offset` (default `0px`) is the space kept free
+above the sticky navigation and above an entry it jumps to; set it to the height of a fixed page
+header. `--lr-openapi-viewer-navigation-max-block-size` (default `100dvh`) limits the navigation list;
+set it when the viewer scrolls inside a shorter container.
+
+### Navigation
+
+With `with-navigation`, each tag lists its operations. The active tag is open; others open with their
+own button. The list stays in view while the page scrolls, scrolls by itself, and marks the tag and
+operation in view, whichever element scrolls. In a container narrower than 30rem it becomes one
+button that discloses the list and closes after a jump.
+
+### Authorization and descriptions
+
+An operation's own `security` replaces the document's; an empty array shows that no authorization is
+required. Several entries are listed as alternatives, and schemes of one entry are joined with `+`.
+Schemes resolve from `components.securitySchemes`. The viewer never collects or sends credentials.
+Descriptions of tags, operations, parameters, headers, bodies and responses that contain Markdown use the
+same sanitized `<lr-markdown-core>` as `info.description`; plain sentences stay plain paragraphs. The
+first 200 tags take Markdown.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
 embedded schema and code-block views, and `input` events from its search, parameter and body
@@ -31,14 +65,32 @@ A same-task DOM move keeps the loaded reference, search, expanded operation and 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
-readonly body: string; readonly signal: AbortSignal }`.
+readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
+readonly signal: AbortSignal }`.
+
+`body` is always the text of the body, including `application/x-www-form-urlencoded` fields. A
+`multipart/form-data` body or a chosen file arrives in `data` instead, with an empty `body`.
+`contentType` is the media type chosen in the form; it is absent when the document names none or only a
+wildcard. Send a `FormData` body without a `Content-Type` header of your own, so the browser adds the boundary:
+
+```js
+viewer.operationFetcher = ({ method, path, body, contentType, data, signal }) => fetch('/api' + path, {
+  method, signal, body: data ?? (body || undefined),
+  headers: contentType && !(data instanceof FormData) ? { 'Content-Type': contentType } : {},
+});
+```
+
+The form offers a choice for enum (up to 200 values) and boolean parameters and fields, starts from schema
+defaults, and prefills the body from the first example. Object and array fields take JSON; an array is
+sent as one part per item. An `encoding` content type makes a text field a typed part. Empty optional
+fields and `readOnly` properties are left out. A form shows up to 64 fields.
 
 Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
 entry points lazily when an operation is expanded (with cycle protection and bounded materialization);
 a pointer to an array stays a literal reference. External references remain text. When
 `info.description` is present, it renders safely in `[part="overview"]` via lazily registered
 `<lr-markdown-core>` (sanitized Markdown with plain-text fallback). `.strings` forwards to composed
-`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the text body accepts `maxBodyLength`. The viewer displays the HTTP status, up to 64 response headers and up to `maxResponseBytes` of response text, never as markup. Longer text is cut with a note. A binary, cut or attached answer can be downloaded while it is no larger than 25 MiB (or `maxResponseBytes`, when higher). A `text/event-stream` answer is shown as it arrives until the limit; **Cancel** stops it and keeps the text. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {
@@ -70,4 +122,4 @@ display limits below do not trigger this event.
 
 ### Display limits
 
-Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.
+Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. It also shows 32 headers per response, 16 security alternatives of 16 schemes with 64 scopes each, and up to 4,500 nodes of a schema, 450 at a time. Oversized or cyclic examples have no preview.

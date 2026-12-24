@@ -30,6 +30,37 @@ export const TryIt: StoryObj = {
   ></lr-openapi-viewer>`,
 };
 
+export const Navigation: StoryObj = {
+  render: () => html`<lr-openapi-viewer with-navigation hash-prefix="reference" .spec=${{
+    openapi: '3.1.0',
+    security: [{ token: [] }],
+    components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } },
+    tags: [{ name: 'Books', description: 'Titles in the **catalogue**.' }, { name: 'Members', description: 'People who borrow.' }],
+    paths: Object.fromEntries(['Books', 'Members'].flatMap(tag => Array.from({ length: 12 }, (_, index) => [
+      `/${tag.toLowerCase()}/${index}`,
+      { get: { tags: [tag], summary: `${tag} report ${index + 1}`, responses: { '200': { description: 'The report', headers: {
+        'X-Request-Id': { description: 'Identifies the request', schema: { type: 'string' } },
+      } } } } },
+    ]))),
+  }}></lr-openapi-viewer>`,
+};
+
+export const TryItUpload: StoryObj = {
+  render: () => html`<lr-openapi-viewer
+    .spec=${{ openapi: '3.1.0', paths: { '/covers': { post: {
+      summary: 'Upload a cover',
+      requestBody: { required: true, content: {
+        'multipart/form-data': { schema: { type: 'object', required: ['cover'], properties: {
+          cover: { type: 'string', format: 'binary' }, side: { type: 'string', enum: ['front', 'back'], default: 'front' },
+        } } },
+        'application/json': { example: { url: 'https://example.test/cover.png' } },
+      } },
+    } } } }}
+    .operationFetcher=${({ contentType }: { contentType?: string }) =>
+      new Response(`Received ${contentType ?? 'nothing'}`, { status: 201, headers: { 'X-Request-Id': 'demo' } })}
+  ></lr-openapi-viewer>`,
+};
+
 export const SourceLimit: StoryObj = {
   render: () => html`<lr-openapi-viewer
     src=${'data:application/json,' + encodeURIComponent(JSON.stringify({ openapi: '3.1.0', paths: {} }))}

@@ -163,7 +163,7 @@ describe('OpenAPI reference browsing', () => {
       const viewer = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer hash-prefix="reference" .spec=${books}></lr-openapi-viewer>`);
       expect(toggle(viewer).getAttribute('aria-expanded')).to.equal('true');
       toggle(viewer).click();
-      expect(location.hash).to.equal('');
+      expect(location.hash).to.equal('#reference');
       await viewer.updateComplete;
       let pending: OpenapiOperationRequest | undefined;
       viewer.operationFetcher = request => {

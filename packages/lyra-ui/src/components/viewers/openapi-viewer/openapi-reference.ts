@@ -66,11 +66,11 @@ const SCHEMA_SINGLE_KEYS = new Set(['additionalProperties', 'not', 'if', 'then',
 /**
  * Lazily resolves nested local JSON Pointer `$ref`s within an OpenAPI schema (called only when an
  * operation is expanded). Protects against reference cycles via ancestor tracking and bounds total
- * materialized objects so pathological graphs fail closed with literal `$ref`s.
+ * materialized objects (`maxNodes`) so pathological graphs fail closed with literal `$ref`s.
  */
-export function resolveNestedSchema(doc: Fields, value: unknown): unknown {
+export function resolveNestedSchema(doc: Fields, value: unknown, maxNodes = MAX_NESTED_SCHEMA_NODES): unknown {
   if (value === undefined || typeof value === 'boolean') return value;
-  const budget = { remaining: MAX_NESTED_SCHEMA_NODES };
+  const budget = { remaining: maxNodes };
 
   const visit = (candidate: unknown, depth: number, activeRefs: ReadonlySet<string>): unknown => {
     if (candidate === null || typeof candidate !== 'object' || depth > MAX_NESTED_SCHEMA_DEPTH || budget.remaining <= 0) {
@@ -162,12 +162,31 @@ export function resolveNestedSchema(doc: Fields, value: unknown): unknown {
   return visit(value, 0, new Set());
 }
 
-interface Operation {
+/** One method of one path, before its details are resolved. */
+export interface Operation {
   path: string;
   method: string;
   group: string;
   operation: Fields;
   parameters: readonly unknown[];
+}
+
+/** The fragment, selection and heading key of an operation. */
+export function operationKey(item: Pick<Operation, 'method' | 'path'>): string {
+  return item.method + ' ' + item.path;
+}
+
+/** Descriptions of the root `tags` entries; the first entry of a repeated name wins. */
+function tagDescriptions(value: unknown): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  for (const entry of Array.isArray(value) ? value.slice(0, 1000) : []) {
+    const tag = fields(entry);
+    const description = stringField(tag['description']).trim();
+    if (typeof tag['name'] === 'string' && description && !result.has(stringField(tag['name']))) {
+      result.set(stringField(tag['name']), description);
+    }
+  }
+  return result;
 }
 
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
@@ -191,7 +210,7 @@ export function readReference(input: unknown) {
       operations.push({ path, method: method.toUpperCase(), group, operation, parameters });
     }
   }
-  return { doc, operations };
+  return { doc, operations, tags: tagDescriptions(doc['tags']) };
 }
 
 /** Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */

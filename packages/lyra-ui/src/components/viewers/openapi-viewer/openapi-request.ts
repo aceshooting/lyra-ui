@@ -1,0 +1,270 @@
+import { fields, firstEntries, stringField, type Fields } from './openapi-reference.js';
+import type { ResolvedMedia, ResolvedOperationDetail, ResolvedParameter, ResolvedSchema } from './openapi-operation.js';
+
+/** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
+export interface OpenapiOperationRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly operationId: string;
+  readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
+  /** Text of the body: JSON, XML or other text as typed, or URL-encoded form fields. Empty when
+   *  the body is in `data`. */
+  readonly body: string;
+  /** Media type chosen for the body. Absent when the document names none, or only a wildcard. */
+  readonly contentType?: string;
+  /** The body when it is not text: `FormData` for `multipart/form-data`, or the chosen file. Let
+   *  the browser set the `Content-Type` header of a `FormData` body, which carries its boundary. */
+  readonly data?: FormData | Blob;
+  readonly signal: AbortSignal;
+}
+
+export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
+
+/** Longest parameter value sent. */
+export const MAX_PARAMETER_LENGTH = 2048;
+/** Default length of the text body, and the most `max-body-length` allows. */
+export const DEFAULT_MAX_BODY_LENGTH = 16_384;
+export const MAX_BODY_LENGTH_CEILING = 1_048_576;
+const MAX_BODY_FIELDS = 64;
+const MAX_CHOICES = 200;
+
+/** One control of the request form. `json` holds an object or array as JSON text. */
+export interface RequestField {
+  readonly name: string;
+  readonly required: boolean;
+  readonly kind: 'text' | 'choice' | 'json' | 'file' | 'files';
+  readonly choices: readonly string[];
+  readonly initial: string;
+  /** Media type of the part from the document's `encoding`, or accepted by a file control. */
+  readonly mediaType: string;
+}
+
+export type RequestBodyMode = 'text' | 'fields' | 'file';
+
+const record = (value: unknown): value is Fields => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const mediaEssence = (type: string): string => type.split(';', 1)[0]!.trim().toLowerCase();
+
+/** Merges `allOf` branches and unwraps a nullable `anyOf`/`oneOf`, which generators emit for fields. */
+function flatten(value: unknown, depth = 0): Fields {
+  const schema = fields(value);
+  if (depth > 4) return schema;
+  const branches = Array.isArray(schema['allOf']) ? schema['allOf'].slice(0, 32) : [];
+  for (const key of ['anyOf', 'oneOf'] as const) {
+    const options = Array.isArray(schema[key]) ? schema[key].slice(0, 32) : [];
+    const real = options.filter((option: unknown) => fields(option)['type'] !== 'null');
+    if (real.length === 1) branches.push(real[0]);
+  }
+  if (!branches.length) return schema;
+  const merged: Record<string, unknown> = {};
+  let properties: Fields = {};
+  const required: unknown[] = [];
+  for (const branch of [...branches.map((entry: unknown) => flatten(entry, depth + 1)), schema]) {
+    Object.assign(merged, branch);
+    properties = { ...properties, ...fields(branch['properties']) };
+    if (Array.isArray(branch['required'])) required.push(...(branch['required'] as unknown[]));
+  }
+  return { ...merged, properties, required };
+}
+
+function schemaType(schema: Fields): string {
+  const type = schema['type'];
+  if (Array.isArray(type)) return stringField(type.find((entry: unknown) => entry !== 'null'));
+  return stringField(type) || (Object.keys(fields(schema['properties'])).length ? 'object' : '');
+}
+
+/** Binary content: `format: binary` in 3.0, `contentMediaType` without an encoding in 3.1. */
+function isBinarySchema(schema: Fields): boolean {
+  const type = schemaType(schema);
+  return (type === 'string' && schema['format'] === 'binary')
+    || ((type === '' || type === 'string') && typeof schema['contentMediaType'] === 'string' && schema['contentEncoding'] === undefined);
+}
+
+/** Text for a control, or an empty string for a value that is absent or not serializable. */
+function valueText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value === undefined || value === null) return '';
+  try { return JSON.stringify(value) ?? ''; } catch { return ''; }
+}
+
+function choicesOf(schema: Fields): readonly string[] {
+  if (schemaType(schema) === 'boolean') return ['true', 'false'];
+  const values = schema['enum'];
+  if (!Array.isArray(values) || values.length > MAX_CHOICES) return [];
+  const texts = values.map(valueText).filter(text => text !== '' && text.length <= MAX_PARAMETER_LENGTH);
+  return [...new Set(texts)];
+}
+
+/** The control for one parameter: a choice for an enum or boolean, otherwise text. */
+export function parameterField(parameter: ResolvedParameter): RequestField {
+  const schema = flatten(parameter.schema.schema);
+  const choices = choicesOf(schema);
+  const value = schema['default'];
+  const text = typeof value === 'object' ? '' : valueText(value);
+  return {
+    name: parameter.name,
+    required: parameter.required,
+    kind: choices.length ? 'choice' : 'text',
+    choices,
+    initial: text.length <= MAX_PARAMETER_LENGTH && (!choices.length || choices.includes(text)) ? text : '',
+    mediaType: '',
+  };
+}
+
+function bodyField(name: string, value: unknown, required: boolean, example: unknown, encoding: Fields, limit: number): RequestField {
+  const schema = flatten(value);
+  const items = flatten(schema['items']);
+  const choices = choicesOf(schema);
+  const type = schemaType(schema);
+  const kind = isBinarySchema(schema) ? 'file'
+    : type === 'array' && isBinarySchema(items) ? 'files'
+      : choices.length ? 'choice'
+        : type === 'array' || type === 'object' ? 'json' : 'text';
+  const file = kind === 'file' || kind === 'files';
+  const source = example !== undefined ? example
+    : schema['default'] !== undefined ? schema['default'] : schema['example'];
+  const text = file ? '' : kind === 'json' && source !== undefined ? jsonText(source) : valueText(source);
+  return {
+    name, required, kind, choices,
+    initial: text.length <= limit && (kind !== 'choice' || choices.includes(text)) ? text : '',
+    mediaType: stringField(encoding['contentType'])
+      || (file ? stringField((kind === 'files' ? items : schema)['contentMediaType']) : ''),
+  };
+}
+
+function jsonText(value: unknown): string {
+  try { return JSON.stringify(value, null, 2) ?? ''; } catch { return ''; }
+}
+
+const FORM_TYPES = new Set(['multipart/form-data', 'application/x-www-form-urlencoded']);
+const BINARY_TYPE = /^(?:image|audio|video|font)\/(?!svg\+xml$)|^application\/(?:octet-stream|pdf|zip|gzip|x-[\w.-]*(?:zip|tar|compressed)|vnd\.(?:openxmlformats|ms-|oasis)[\w.-]*)$/;
+
+export const isBinaryMedia = (type: string): boolean => BINARY_TYPE.test(mediaEssence(type));
+
+/** How the body of one media type is entered. A form without described fields is typed as text. */
+export function bodyMode(media: ResolvedMedia | undefined): RequestBodyMode {
+  if (!media) return 'text';
+  const type = mediaEssence(media.type);
+  if (FORM_TYPES.has(type)) {
+    return Object.keys(fields(flatten(media.schema.schema)['properties'])).length ? 'fields' : 'text';
+  }
+  if (isBinarySchema(flatten(media.schema.schema))) return 'file';
+  return isBinaryMedia(type) ? 'file' : 'text';
+}
+
+/** The controls of a form body, in document order, without fields the server alone writes. */
+export function bodyFields(media: ResolvedMedia, limit: number): readonly RequestField[] {
+  const schema = flatten(media.schema.schema);
+  const required = new Set(Array.isArray(schema['required']) ? schema['required'] : []);
+  const example = fields(bodyExample(media));
+  return firstEntries(schema['properties'], MAX_BODY_FIELDS)
+    .filter(([name, value]) => name !== '' && fields(value)['readOnly'] !== true)
+    .map(([name, value]) => bodyField(
+      name, value, required.has(name), Object.hasOwn(example, name) ? example[name] : undefined,
+      Object.hasOwn(media.encoding, name) ? fields(media.encoding[name]) : {}, limit,
+    ));
+}
+
+function bodyExample(media: ResolvedMedia): unknown {
+  if (media.examples.length) return media.examples[0]!.value;
+  const schema: ResolvedSchema['schema'] = media.schema.schema;
+  if (!record(schema)) return undefined;
+  if (schema['example'] !== undefined) return schema['example'];
+  return Array.isArray(schema['examples']) ? schema['examples'][0] : schema['default'];
+}
+
+/** The text body to start from: the first example, unless it is longer than the field accepts. */
+export function bodyPrefill(media: ResolvedMedia | undefined, limit: number): string {
+  if (!media) return '';
+  const example = bodyExample(media);
+  if (example === undefined) return '';
+  // A string example of a non-JSON type is the document itself; for JSON it is a JSON string.
+  const text = typeof example === 'string' && !/[/+]json$/.test(mediaEssence(media.type)) ? example : jsonText(example);
+  return text.length <= limit ? text : '';
+}
+
+/** Whether `text` is acceptable for a `json` field; an empty optional field is left out. */
+export function isJsonField(text: string): boolean {
+  if (!text.trim()) return true;
+  try {
+    JSON.parse(text);
+    return true;
+  } catch { return false; }
+}
+
+type Realm = Window & typeof globalThis;
+
+function appendField(target: FormData | URLSearchParams, field: RequestField, text: string, view: Realm): void {
+  const add = (value: string): void => {
+    // A part of a declared type is a Blob, the only way FormData carries a type for a value.
+    if (field.mediaType && target instanceof view.FormData) target.append(field.name, new view.Blob([value], { type: field.mediaType }));
+    else target.append(field.name, value);
+  };
+  if (field.kind !== 'json') {
+    add(text);
+    return;
+  }
+  const value: unknown = JSON.parse(text);
+  // Array items are repeated under one name, the default for both form media types.
+  for (const entry of Array.isArray(value) && !field.mediaType ? value : [value]) add(valueText(entry));
+}
+
+interface RequestSource {
+  readonly method: string;
+  readonly path: string;
+  readonly operationId: string;
+  readonly detail: ResolvedOperationDetail;
+  readonly media: ResolvedMedia | undefined;
+  readonly maxBodyLength: number;
+  readonly signal: AbortSignal;
+}
+
+/** Parameters that can be sent: those with both a name and a location. */
+export function requestParameters(detail: ResolvedOperationDetail): readonly ResolvedParameter[] {
+  return detail.parameters.filter(parameter => parameter.name && parameter.location);
+}
+
+/** Builds the frozen request from the submitted form. Controls are named `p0`, `body` and `b0`. */
+export function buildRequest(form: FormData, source: RequestSource, view: Realm): OpenapiOperationRequest {
+  const { media, maxBodyLength } = source;
+  const text = (name: string, limit: number): string => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value.slice(0, limit) : '';
+  };
+  const files = (name: string): File[] =>
+    form.getAll(name).filter((value): value is File => typeof value !== 'string' && (value.name !== '' || value.size > 0));
+  const mode = source.detail.requestBody ? bodyMode(media) : 'text';
+  let body = '';
+  let data: FormData | Blob | undefined;
+  if (mode === 'text') body = text('body', maxBodyLength);
+  else if (mode === 'file') data = files('body')[0];
+  else if (media) {
+    const target = mediaEssence(media.type) === 'multipart/form-data' ? new view.FormData() : new view.URLSearchParams();
+    bodyFields(media, maxBodyLength).forEach((field, index) => {
+      if (field.kind === 'file' || field.kind === 'files') {
+        for (const file of files('b' + index)) {
+          if (target instanceof view.FormData) target.append(field.name, file, file.name);
+          else target.append(field.name, file.name);
+        }
+        return;
+      }
+      const value = text('b' + index, maxBodyLength);
+      // An empty optional field is left out rather than sent as an empty value.
+      if (value.trim() || (value && field.kind === 'text')) appendField(target, field, value, view);
+    });
+    if (target instanceof view.FormData) data = target;
+    else body = target.toString();
+  }
+  const chosen = media?.type ?? '';
+  const contentType = chosen.includes('*') ? (data instanceof view.Blob ? data.type : '') : chosen;
+  return Object.freeze({
+    method: source.method,
+    path: source.path,
+    operationId: source.operationId,
+    parameters: Object.freeze(requestParameters(source.detail).map(({ name, location }, index) =>
+      Object.freeze({ name, location, value: text('p' + index, MAX_PARAMETER_LENGTH) }))),
+    body,
+    ...(contentType ? { contentType } : {}),
+    ...(data ? { data } : {}),
+    signal: source.signal,
+  });
+}

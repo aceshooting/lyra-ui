@@ -4,19 +4,33 @@ import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, readResponseText, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
-import { discardBody, ViewerSourceController } from '../../../internal/viewer-source-controller.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
+import { ViewerSourceController } from '../../../internal/viewer-source-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { exampleCode, fields, firstEntries, readReference, resolveNestedSchema, resolveReference, stringField, type Fields } from './openapi-reference.js';
+import { fields, operationKey, readReference, stringField, type Operation } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { finiteInteger } from '../../../internal/numbers.js';
+import { motionScrollBehavior } from '../../../internal/motion.js';
 import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { styles } from './openapi-viewer.styles.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { createViewContext, renderProse, type OpenapiViewContext } from './openapi-context.js';
+import { renderOperationDetail, renderSamples, type SchemaParts } from './openapi-detail.js';
+import { OperationExecution } from './openapi-execution.js';
+import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
+import { OperationScrollSpy, renderNavigation, revealCurrentEntry, type OperationGroup } from './openapi-navigation.js';
+import { resolveOperationDetail, type ResolvedOperationDetail } from './openapi-operation.js';
+import {
+  buildRequest, DEFAULT_MAX_BODY_LENGTH, MAX_BODY_LENGTH_CEILING, type OpenapiOperationFetcher,
+} from './openapi-request.js';
+import { DEFAULT_MAX_RESPONSE_BYTES, MAX_RESPONSE_BYTES_CEILING, saveAnswer } from './openapi-response.js';
+import { MAX_SCHEMA_PARTS, schemaPart } from './openapi-schema-pages.js';
+import { checkJsonFields, chosenMedia, formatHttpStatus, renderTryIt } from './openapi-try-it.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -27,107 +41,52 @@ const OPENAPI_VIEWER_CHILDREN = {
   'markdown-core': () => import('../../lr-markdown-core.js'),
 };
 
-interface ResolvedMedia {
-  readonly type: string;
-  readonly schema: unknown;
-  readonly examples: readonly { readonly name: string; readonly code: string }[];
-}
-
-interface ResolvedContent {
-  readonly description: string;
-  readonly ref: string;
-  readonly media: readonly ResolvedMedia[];
-}
-
-interface ResolvedOperationDetail {
-  readonly description: string;
-  readonly parameters: readonly {
-    readonly field: Fields;
-    readonly schema: unknown;
-    readonly name: string;
-    readonly location: string;
-    readonly ref: string;
-    readonly required: boolean;
-    readonly description: string;
-  }[];
-  readonly parameterFields: readonly Fields[];
-  readonly requestBody?: ResolvedContent;
-  readonly requestBodyRequired: boolean;
-  readonly responses: readonly { readonly code: string; readonly content: ResolvedContent }[];
-  readonly authoredSamples: readonly { readonly lang: string; readonly source: string }[];
-}
-
-function resolveSchema(doc: Fields, value: unknown): unknown {
-  return resolveNestedSchema(doc, value);
-}
-
-function resolveExamples(doc: Fields, media: Fields): readonly { readonly name: string; readonly code: string }[] {
-  const values: [string, unknown][] = [];
-  if (media['example'] !== undefined) values.push(['example', media['example']]);
-  for (const [name, raw] of firstEntries(media['examples'], 4)) {
-    const item = resolveReference(doc, raw);
-    if (item['value'] !== undefined) values.push([name, item['value']]);
-  }
-  const resolved: { readonly name: string; readonly code: string }[] = [];
-  for (const [name, value] of values) {
-    const code = exampleCode(value);
-    if (code !== undefined) resolved.push({ name, code });
-  }
-  return resolved;
-}
-
-function resolveContent(doc: Fields, value: unknown): ResolvedContent {
-  const node = resolveReference(doc, value);
-  return {
-    description: stringField(node['description']),
-    ref: stringField(node['$ref']),
-    media: firstEntries(node['content'], 12).map(([type, rawMedia]) => {
-      const media = fields(rawMedia);
-      return {
-        type,
-        schema: resolveSchema(doc, media['schema']),
-        examples: resolveExamples(doc, media),
-      };
-    }),
-  };
-}
-
-
-/** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
-export interface OpenapiOperationRequest {
-  readonly method: string;
-  readonly path: string;
-  readonly operationId: string;
-  readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
-  readonly body: string;
-  readonly signal: AbortSignal;
-}
+export type { OpenapiOperationFetcher, OpenapiOperationRequest } from './openapi-request.js';
 
 // `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
   'lr-toggle', 'lr-line-activate', 'lr-text-select', 'lr-render-error', 'lr-content-settled', 'input'] as const;
+/** Tag descriptions shown as Markdown; the rest stay plain text, to bound the parsing on load. */
+const MAX_MARKDOWN_TAGS = 200;
 /** Sample languages retained from `clients`, and the longest language name accepted. */
 const MAX_CLIENTS = 8;
 const MAX_CLIENT_NAME_LENGTH = 64;
-
-export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
 
 export interface LyraOpenapiViewerEventMap {
   'lr-error': CustomEvent<{ readonly reason: 'size-limit' | 'load-error' }>;
 }
 
 /**
- * OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
+ * OpenAPI 3 JSON reference with searchable operations grouped by their first tag. An expanded
+ * operation shows its authorization, parameters, request body, responses with their headers, and
+ * samples; descriptions are sanitized Markdown.
  * @customElement lr-openapi-viewer
  * @csspart base - Reference browser.
  * @csspart overview - Document overview area rendering `info.description` when present.
  * @csspart description - Sanitized Markdown view of `info.description`.
  * @csspart navigation - Optional tag navigation sidebar rendered when `with-navigation` is set.
+ * @csspart navigation-toggle - Button that discloses the navigation list in a narrow container.
+ * @csspart navigation-list - Scrollable list of tags and operations inside `navigation`.
  * @csspart nav-item - Tag jump button inside `navigation`.
+ * @csspart nav-toggle - Button that shows or hides the operations of a tag inside `navigation`.
+ * @csspart nav-operation - Operation jump button inside `navigation`.
  * @csspart content - Main search and operation list column.
  * @csspart error - Localized load error message.
  * @csspart spinner - Loading state.
+ * @csspart tag-link - Link around a tag heading, rendered when `hash-prefix` is set.
+ * @csspart tag-description - Description of a tag above its operations.
  * @csspart operation - Selected operation details.
+ * @csspart security - Authorization an operation needs.
+ * @csspart headers - Documented headers of a response.
+ * @csspart schema-more - Button that shows the next part of a large schema.
+ * @csspart response - Result of an executed request.
+ * @csspart response-note - Notice that the result was cut at the size limit.
+ * @csspart response-save - Button that saves a binary, cut or attached result as a file.
+ * @csspart response-headers - Headers of the result.
+ * @cssprop [--lr-openapi-viewer-scroll-offset=0px] - Space kept free above the navigation and above
+ *   an entry it jumps to, for example the height of a fixed page header.
+ * @cssprop [--lr-openapi-viewer-navigation-max-block-size=100dvh] - Tallest the navigation list grows
+ *   before it scrolls, scroll offset included.
  * @event lr-error - Fired once after a source failure renders. detail.reason is size-limit for
  * a resource limit or load-error for other source failures. Bubbles, composed, not cancelable.
  * @status experimental
@@ -163,12 +122,21 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   // numeric-guard-exempt: resolveMaxResourceBytes clamps the byte budget before reading the response.
   @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' })
   maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
-  /** Opt-in URL fragment namespace for the expanded operation. */
+  /** Opt-in URL fragment namespace for the expanded operation and tag links. A `/` in it is kept, so
+   *  it can be a hash router's own route; closing the operation restores that route. */
   @property({ attribute: 'hash-prefix' }) hashPrefix = '';
-  /** Renders a tag navigation sidebar that jumps to each tag group and marks the active section. */
+  /** Renders a navigation sidebar of tags and their operations that marks the entry in view. In a
+   *  narrow container it becomes a disclosure. */
   @property({ type: Boolean, reflect: true, attribute: 'with-navigation' }) withNavigation = false;
   /** Opt-in request handler, called only when the user submits the selected operation. */
   @property({ attribute: false }) operationFetcher?: OpenapiOperationFetcher;
+  /** Most characters the text body of a request accepts: 16,384 by default, clamped to 1 through 1,048,576. */
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_BODY_LENGTH), attribute: 'max-body-length' })
+  maxBodyLength: number = DEFAULT_MAX_BODY_LENGTH;
+  /** Bytes of response text shown: 65,536 by default, clamped to 1 byte through 16 MiB. Longer text is
+   *  cut with a note and offered as a file. */
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_RESPONSE_BYTES), attribute: 'max-response-bytes' })
+  maxResponseBytes: number = DEFAULT_MAX_RESPONSE_BYTES;
   private _clients?: readonly string[];
   /** Sample languages. Authored x-codeSamples take precedence over HTTP, JavaScript and curl templates.
    *  The array is copied and frozen on assignment: at most 8 own string entries of up to 64
@@ -190,7 +158,15 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   @state() private status: 'empty' | 'loading' | 'ready' | 'error' = 'empty';
   @state() private filter = '';
   @state() private selected = '';
-  @state() private activeTag = '';
+  /** Tag in view or last jumped to; undefined follows the expanded operation. */
+  @state() private activeTag: string | undefined;
+  @state() private activeOperation = '';
+  /** Groups the user opened or closed in the navigation; the others follow the active tag. */
+  @state() private navigationGroups: ReadonlyMap<string, boolean> = new Map();
+  @state() private navigationOpen = false;
+  /** Extra parts shown per large schema of the expanded operation. */
+  @state() private schemaParts: ReadonlyMap<string, number> = new Map();
+  @state() private bodyType = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
     retainAcrossMove: () => true,
@@ -202,74 +178,164 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     onError: error => this.fail(isResourceLimitError(error)),
   });
 
-  @state() private outcome?: { pending?: boolean; failed?: boolean; text?: string; status?: number };
-  private execution?: AbortController;
-  /** Each execution and each source assignment gets its own announcement, even when repeated. */
-  private attempt = 0;
+  private readonly execution = new OperationExecution(() => { this.requestUpdate(); });
   private sourceEpoch = 0;
   private reportedEpoch = -1;
   private tooLarge = false;
   /** Set while keyboard focus sits on the execution controls, so it follows them as they change. */
   private actionFocus = false;
 
-  private cancelExecution(): void {
-    this.execution?.abort();
-    this.execution = undefined;
-    this.outcome = undefined;
-  }
-
   private eventsSealed = false;
   private readonly stopChildEvent = (event: Event): void => { event.stopPropagation(); };
 
   private hashWindow?: Window;
-  private readonly readHash = (): void => {
+  private pendingReveal: { readonly target: FragmentTarget; readonly settle: boolean } | undefined;
+  private stopSettling: (() => void) | undefined;
+  private readonly spy = new OperationScrollSpy(this, entry => {
+    const index = Number(entry.closest<HTMLElement>('.tag-section')?.dataset['tagIndex']);
+    this.activeTag = this.groups[index]?.[0];
+    this.activeOperation = (entry as HTMLElement).dataset['operation'] ?? '';
+  });
+
+  private readonly onHashChange = (): void => { this.readHash('scroll'); };
+
+  /** Follows the fragment. `keep` leaves the page where it is when the operation is already open,
+   *  as after a reconnect; `settle` is the first scroll once a document has loaded. */
+  private readHash(mode: 'keep' | 'settle' | 'scroll'): void {
     if (!this.hashPrefix || !this.hashWindow) return;
-    let selected = '';
-    try {
-      const prefix = '#' + encodeURIComponent(this.hashPrefix) + '/';
-      const hash = this.hashWindow.location.hash;
-      if (hash.startsWith(prefix)) selected = decodeURIComponent(hash.slice(prefix.length));
-    } catch { /* Invalid fragments select no operation. */ }
-    if (selected !== this.selected) this.cancelExecution();
-    this.selected = selected;
-  };
+    const target = readFragment(this.hashPrefix, this.hashWindow.location.hash);
+    const selected = target?.kind === 'operation' ? target.key : '';
+    if (selected !== this.selected) this.showOperation(selected);
+    else if (mode === 'keep') return;
+    if (!target) return;
+    // The linked entry must be on the page, whatever was searched for before.
+    this.filter = '';
+    this.activeTag = target.kind === 'tag' ? target.group : undefined;
+    this.activeOperation = selected;
+    this.pendingReveal = { target, settle: mode !== 'scroll' };
+    this.requestUpdate();
+  }
 
   private ownerView(): Window & typeof globalThis {
     return (this.ownerDocument.defaultView ?? globalThis) as Window & typeof globalThis;
   }
 
   private bindHashWindow(): void {
-    this.hashWindow?.removeEventListener('hashchange', this.readHash);
+    this.hashWindow?.removeEventListener('hashchange', this.onHashChange);
     // A global listener exists only while a fragment namespace is set.
     this.hashWindow = this.isConnected && this.hashPrefix ? (this.ownerDocument.defaultView ?? undefined) : undefined;
-    this.hashWindow?.addEventListener('hashchange', this.readHash);
-    this.readHash();
+    this.hashWindow?.addEventListener('hashchange', this.onHashChange);
+    this.readHash('keep');
   }
 
-  private select(key: string, group?: string): void {
-    this.cancelExecution();
+  /** Expands an operation, or none, dropping everything entered or shown for the previous one. */
+  private showOperation(key: string): void {
+    this.execution.cancel();
     this.selected = key;
-    if (key && group !== undefined) this.activeTag = group;
+    this.schemaParts = new Map();
+    this.bodyType = '';
+  }
+
+  /** Points the fragment at `target`, or back at the namespace itself. */
+  private writeHash(target: FragmentTarget | undefined): void {
     if (!this.hashPrefix || !this.hashWindow) return;
     try {
       const view = this.ownerView();
       const url = new view.URL(this.hashWindow.location.href);
-      url.hash = key ? encodeURIComponent(this.hashPrefix) + '/' + encodeURIComponent(key) : '';
+      url.hash = target ? targetFragment(this.hashPrefix, target) : fragmentPrefix(this.hashPrefix);
       this.hashWindow.history.replaceState(this.hashWindow.history.state, '', url.href);
     } catch { /* The embedding document may restrict history access. */ }
   }
 
-  private selectTag(group: string, index: number): void {
+  private select(key: string, group: string): void {
+    this.showOperation(key);
+    this.activeOperation = key;
+    if (key) this.activeTag = group;
+    this.writeHash(key ? { kind: 'operation', key } : undefined);
+  }
+
+  private goToTag(group: string): void {
     this.activeTag = group;
-    const section = this.renderRoot.querySelector<HTMLElement>(`[data-tag-index="${index}"]`);
-    section?.scrollIntoView?.({ block: 'start' });
+    this.activeOperation = '';
+    this.writeHash({ kind: 'tag', group });
+    this.revealFromNavigation({ kind: 'tag', group });
+  }
+
+  private goToOperation(key: string, group: string): void {
+    if (key !== this.selected) this.select(key, group);
+    else {
+      this.activeTag = group;
+      this.activeOperation = key;
+      this.writeHash({ kind: 'operation', key });
+    }
+    this.revealFromNavigation({ kind: 'operation', key });
+  }
+
+  private revealFromNavigation(target: FragmentTarget): void {
+    this.pendingReveal = { target, settle: false };
+    this.requestUpdate();
+    if (!this.navigationOpen) return;
+    // The disclosed list closes under the pressed entry, so focus returns to its button.
+    this.navigationOpen = false;
+    const toggle = this.renderRoot.querySelector<HTMLElement>('[part="navigation-toggle"]');
+    if (toggle?.getClientRects().length && shadowFocusTarget(this)?.closest('[part="navigation-list"]')) toggle.focus({ preventScroll: true });
+  }
+
+  private readonly onTagLink = (event: MouseEvent): void => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const index = Number((event.currentTarget as Element).closest<HTMLElement>('.tag-section')?.dataset['tagIndex']);
+    const group = this.groups[index]?.[0];
+    if (group !== undefined) this.goToTag(group);
+  };
+
+  private entryFor(target: FragmentTarget): Element | undefined {
+    const entries = [...this.renderRoot.querySelectorAll<HTMLElement>('.entry')];
+    if (target.kind === 'operation') return entries.find(entry => entry.dataset['operation'] === target.key);
+    const index = this.groups.findIndex(([group]) => group === target.group);
+    return entries.find(entry => entry.localName === 'h2' && entry.closest<HTMLElement>('.tag-section')?.dataset['tagIndex'] === String(index));
+  }
+
+  /** Scrolls to a linked entry once it is rendered. */
+  private revealPending(): void {
+    const pending = this.pendingReveal;
+    if (!pending || !this.reference) return;
+    this.pendingReveal = undefined;
+    this.stopSettling?.();
+    const entry = this.entryFor(pending.target);
+    if (!entry) return;
+    if (this.withNavigation) this.spy.pin(entry);
+    if (pending.settle) this.settleOn(entry);
+    else entry.scrollIntoView({ block: 'start', behavior: motionScrollBehavior(this) });
+  }
+
+  /** The first scroll after loading: lazily rendered descriptions above the entry can still move it,
+   *  so it is placed again after them unless the reader has started to scroll. */
+  private settleOn(entry: Element): void {
+    const place = (): void => { entry.scrollIntoView({ block: 'start', behavior: 'instant' }); };
+    place();
+    const view = this.ownerView();
+    const intents = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    const stop = (): void => {
+      for (const type of intents) view.removeEventListener(type, stop, true);
+      if (this.stopSettling === stop) this.stopSettling = undefined;
+    };
+    for (const type of intents) view.addEventListener(type, stop, { capture: true, passive: true });
+    this.stopSettling = stop;
+    void this.updateComplete.then(() => {
+      if (this.stopSettling !== stop) return;
+      stop();
+      if (entry.isConnected) place();
+    });
   }
 
   /** A same-task DOM move keeps the reference, selection and pending request; a genuine
    *  disconnect ends them. */
   private readonly detached = new DeferredTeardown(() => {
-    this.cancelExecution();
-    this.hashWindow?.removeEventListener('hashchange', this.readHash);
+    this.execution.cancel();
+    this.stopSettling?.();
+    this.spy.disconnect();
+    this.hashWindow?.removeEventListener('hashchange', this.onHashChange);
     this.hashWindow = undefined;
   });
 
@@ -282,7 +348,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     super.adoptedCallback();
     this.detached.flush();
     this.source.cancel();
-    this.cancelExecution();
+    this.execution.cancel();
+    this.spy.resume();
     this.announcements.adopted();
     this.bindHashWindow();
   }
@@ -295,6 +362,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.eventsSealed = true;
     }
     if (this.detached.cancel()) return;
+    this.spy.resume();
     this.bindHashWindow();
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
   }
@@ -307,18 +375,22 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     super.willUpdate(changed);
     // A defined spec takes precedence, so a src change alone is inert while it is set.
     const sourceChanged = changed.has('spec') || (this.spec === undefined && (changed.has('src') || changed.has('maxBytes')));
-    if (changed.has('operationFetcher') || sourceChanged) this.cancelExecution();
+    if (changed.has('operationFetcher') || sourceChanged) this.execution.cancel();
     if (changed.has('hashPrefix')) this.bindHashWindow();
     if (!sourceChanged) return;
     this.sourceEpoch++;
     this.searchText = new WeakMap();
     this.resolvedOperations = new WeakMap();
+    this.resolvedParts = new WeakMap();
+    this.navigationGroups = new Map();
     this.source.cancel();
     this.reference = undefined;
     this.filter = '';
-    this.selected = '';
-    this.activeTag = '';
-    this.readHash();
+    this.showOperation('');
+    this.activeTag = undefined;
+    this.pendingReveal = undefined;
+    this.activeOperation = '';
+    this.readHash('settle');
     if (this.spec !== undefined) this.accept(this.spec);
     else if (this.src) {
       this.status = 'loading';
@@ -340,8 +412,11 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.infoDescription) {
-      ensureLazyChildren(this, OPENAPI_VIEWER_CHILDREN);
+    if (this.reference) ensureLazyChildren(this, OPENAPI_VIEWER_CHILDREN);
+    this.spy.observe(this.withNavigation ? [...this.renderRoot.querySelectorAll('.entry')] : []);
+    this.revealPending();
+    if (this.withNavigation && ['activeTag', 'activeOperation'].some(name => (changed as ReadonlyMap<PropertyKey, unknown>).has(name))) {
+      revealCurrentEntry(this.renderRoot);
     }
     this.announcements.transition(
       'source',
@@ -353,11 +428,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.reportedEpoch = this.sourceEpoch;
       this.emit('lr-error', { reason: this.tooLarge ? 'size-limit' : 'load-error' });
     }
-    const outcome = this.outcome;
-    const attempt = this.attempt;
+    const { outcome, attempt } = this.execution;
     if (outcome?.pending) this.announcements.transition('execution', `loading:${attempt}`, this.localize('loading'), 'polite');
     else if (outcome?.failed) this.announcements.transition('execution', `error:${attempt}`, this.localize('statusError'), 'assertive');
-    else if (outcome?.status !== undefined) this.announcements.transition('execution', `complete:${attempt}`, `HTTP ${this.formatHttpStatus(outcome.status)}`, 'polite');
+    else if (outcome?.answer) this.announcements.transition('execution', `complete:${attempt}`, `HTTP ${formatHttpStatus(outcome.answer.status, this.effectiveLocale)}`, 'polite');
     else this.announcements.transition('execution', 'idle');
     this.keepActionFocus();
   }
@@ -366,7 +440,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
    *  whenever the focused control was disabled or removed under it. */
   private keepActionFocus(): void {
     if (!this.actionFocus) return;
-    const pending = this.outcome?.pending === true;
+    const pending = this.execution.outcome?.pending === true;
     if (!pending) this.actionFocus = false;
     const form = this.renderRoot.querySelector('form');
     const target = form?.querySelector<HTMLButtonElement>(pending ? 'button[data-action="cancel"]' : 'button[type="submit"]');
@@ -383,10 +457,6 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     return active !== null && form.contains(active);
   }
 
-  private formatHttpStatus(code: number): string {
-    return getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(code);
-  }
-
   private message(): string {
     if (this.status === 'error') return this.tooLarge
       ? this.localize('documentPreviewResourceTooLarge') : this.localize('documentPreviewFailedToLoad');
@@ -394,175 +464,108 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     return this.localize('noData');
   }
 
-  private renderSchema(value: unknown) {
-    if (value === undefined) return nothing;
-    if (typeof value === 'boolean') return html`<code>${String(value)}</code>`;
-    return html`<lr-json-schema-viewer .schema=${value as Fields} .strings=${this.strings}></lr-json-schema-viewer>`;
+  private get context(): OpenapiViewContext {
+    return createViewContext({
+      localize: (key, fallback, values) => this.localize(key, fallback, values),
+      strings: this.strings,
+      locale: this.effectiveLocale,
+    });
   }
 
-  private renderContent(content: ResolvedContent) {
-    return html`${content.description ? html`<p>${content.description}</p>` : nothing}${content.ref ? html`<p><code>${content.ref}</code></p>` : nothing}
-      ${content.media.map(media => html`
-        <div><code>${media.type}</code>${this.renderSchema(media.schema)}${media.examples.map(example => html`<p><code>${example.name}</code></p><lr-code-block-core language="json" .code=${example.code} .strings=${this.strings}></lr-code-block-core>`)}</div>`)}`;
-  }
-
-  private async submitOperation(event: SubmitEvent, method: string, path: string, operation: Fields, parameters: readonly Fields[]): Promise<void> {
+  private async submitOperation(event: SubmitEvent, item: Operation, detail: ResolvedOperationDetail): Promise<void> {
     event.preventDefault();
     const handler = this.operationFetcher;
-    if (!handler || this.execution || this.selected !== method + ' ' + path || !this.isConnected) return;
+    if (!handler || this.execution.running || this.selected !== operationKey(item) || !this.isConnected) return;
     const form = event.currentTarget as HTMLFormElement;
-    this.attempt++;
+    if (!checkJsonFields(form, this.localize('invalidJson'))) return;
     if (this.focusInForm(form)) this.actionFocus = true;
     const view = this.ownerView();
     const data = new view.FormData(form);
-    const spec = this.spec;
-    const src = this.src;
-    const controller = new view.AbortController();
-    const request = Object.freeze({
-      method, path, operationId: stringField(operation['operationId']),
-      parameters: Object.freeze(parameters.map((p, index) => Object.freeze({
-        name: stringField(p['name']), location: stringField(p['in']),
-        value: String(data.get('p' + index) ?? '').slice(0, 2048),
-      }))),
-      body: String(data.get('body') ?? '').slice(0, 16384),
-      signal: controller.signal,
-    });
-    this.execution = controller;
-    this.outcome = { pending: true };
-    const current = () =>
-      this.execution === controller
-      && this.operationFetcher === handler
-      && this.isConnected
-      && this.spec === spec
-      && (this.spec !== undefined || this.src === src);
-    let response: Response | undefined;
-    try {
-      response = await handler(request);
-      if (!current()) return;
-      const text = await readResponseText(response, 64 * 1024);
-      const status: unknown = response.status;
-      // Only an integer HTTP status can be shown; anything else is a failed execution.
-      if (!current()) return;
-      this.outcome = typeof status === 'number' && Number.isSafeInteger(status) && status >= 0 && status <= 999
-        ? { text, status }
-        : { failed: true };
-    } catch {
-      if (current()) this.outcome = { failed: true };
-    } finally {
-      discardBody(response);
-      if (this.execution === controller) this.execution = undefined;
-    }
+    const { spec, src } = this;
+    await this.execution.run(
+      handler,
+      signal => buildRequest(data, {
+        method: item.method, path: item.path, operationId: stringField(item.operation['operationId']),
+        detail, media: chosenMedia(detail, this.bodyType), maxBodyLength: this.bodyLimit, signal,
+      }, view),
+      new view.AbortController(),
+      finiteInteger(this.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES, 1, MAX_RESPONSE_BYTES_CEILING),
+      () => this.operationFetcher === handler && this.isConnected && this.spec === spec && (spec !== undefined || this.src === src),
+    );
   }
 
-  private executionForm(method: string, path: string, operation: Fields, resolved: ResolvedOperationDetail) {
+  private get bodyLimit(): number {
+    return finiteInteger(this.maxBodyLength, DEFAULT_MAX_BODY_LENGTH, 1, MAX_BODY_LENGTH_CEILING);
+  }
+
+  private executionForm(item: Operation, detail: ResolvedOperationDetail) {
     if (!this.operationFetcher) return nothing;
-    const inputs = resolved.parameterFields.filter(p => stringField(p['name']) && stringField(p['in']));
-    return html`<form @submit=${(event: SubmitEvent) => { void this.submitOperation(event, method, path, operation, inputs); }}>
-      ${inputs.map((p, index) => html`<label><code>${stringField(p['in'])} ${stringField(p['name'])}</code>
-        <input name=${'p' + index} maxlength="2048" spellcheck="false" autocorrect="off" autocapitalize="off" ?required=${p['required'] === true}></label>`)}
-      ${resolved.requestBody ? html`<label><code>requestBody</code>
-        <textarea name="body" maxlength="16384" spellcheck="false" autocorrect="off" autocapitalize="off" ?required=${resolved.requestBodyRequired}></textarea></label>` : nothing}
-      <button type="submit" ?disabled=${!!this.outcome?.pending}>${this.localize('openapiViewerTryIt')}</button>
-      ${this.outcome?.pending ? html`<button type="button" data-action="cancel" @click=${(event: Event) => {
+    return renderTryIt(this.context, {
+      detail,
+      mediaType: this.bodyType,
+      maxBodyLength: this.bodyLimit,
+      outcome: this.execution.outcome,
+      onSubmit: event => { void this.submitOperation(event, item, detail); },
+      onMediaType: type => { this.bodyType = type; },
+      onCancel: event => {
         if (this.focusInForm(event.currentTarget as Element)) this.actionFocus = true;
-        this.cancelExecution();
-      }}>${this.localize('cancel')}</button>` : nothing}
-      ${this.outcome?.pending ? this.localize('loading') : this.outcome?.failed ? this.localize('statusError') : nothing}
-      ${this.outcome?.status !== undefined ? html`<code>HTTP ${this.formatHttpStatus(this.outcome.status)}</code>
-        <lr-code-block-core .code=${this.outcome.text} .strings=${this.strings}></lr-code-block-core>` : nothing}
-    </form>`;
-  }
-
-  private samples(authored: readonly { readonly lang: string; readonly source: string }[], method: string, path: string) {
-    const view = this.ownerView();
-    const url = new view.URL('https://example.invalid');
-    url.pathname = path;
-    // The URL parser percent-encodes the braces of a path template; the reader fills `{id}` in.
-    const readable = (text: string) => text.replaceAll(/%7B([\w.~-]+)%7D/giu, '{$1}');
-    const target = readable(url.pathname);
-    const href = readable(url.href);
-    if (!this.clients) {
-      const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + target + ' HTTP/1.1' }];
-      return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source} .strings=${this.strings}></lr-code-block-core>`);
-    }
-    const clients: readonly unknown[] = this.clients.slice(0, 8);
-    return clients.map(lang => {
-      if (typeof lang !== 'string') return nothing;
-      const name = lang.toLowerCase();
-      let source = authored.find(sample => sample.lang.toLowerCase() === name)?.source;
-      if (!source && name === 'http') source = method + ' ' + target + ' HTTP/1.1';
-      if (!source && name === 'javascript') source = 'await fetch(' + JSON.stringify(href) + ', { method: ' + JSON.stringify(method) + ' });';
-      // curl expands braces itself unless told not to.
-      if (!source && name === 'curl') source = `curl --request ${method}${href.includes('{') ? ' --globoff' : ''} --url '${href.replaceAll("'", '%27')}'`;
-      return source ? html`<lr-code-block-core .language=${lang} .code=${source} .strings=${this.strings}></lr-code-block-core>` : nothing;
+        this.execution.stop();
+      },
+      onSave: answer => { saveAnswer(answer, this.ownerDocument); },
     });
   }
 
   private resolvedOperations = new WeakMap<object, ResolvedOperationDetail>();
 
-  private resolveOperationDetail(item: NonNullable<typeof this.reference>['operations'][number]): ResolvedOperationDetail {
-    const cached = this.resolvedOperations.get(item);
-    if (cached) return cached;
-    const doc = this.reference!.doc;
-    const operation = item.operation;
-    const own: unknown[] = Array.isArray(operation['parameters']) ? operation['parameters'] : [];
-    const parameters = new Map<string, Fields>();
-    for (const raw of [...item.parameters.slice(0, 64), ...own.slice(0, 64)]) {
-      const p = resolveReference(doc, raw);
-      parameters.set(JSON.stringify([p['in'], p['name'], p['$ref']].map(stringField)), p);
-    }
-    const parameterFields = [...parameters.values()];
-    const rawSamples = operation['x-codeSamples'];
-    const authoredSamples = Array.isArray(rawSamples)
-      ? rawSamples.slice(0, 32)
-          .map(entry => ({ lang: stringField(fields(entry)['lang']), source: stringField(fields(entry)['source']) }))
-          .filter(sample => sample.lang && sample.source)
-      : [];
-    const resolved: ResolvedOperationDetail = {
-      description: stringField(operation['description']),
-      parameters: parameterFields.map(field => ({
-        field,
-        schema: resolveSchema(doc, field['schema']),
-        name: stringField(field['name']),
-        location: stringField(field['in']),
-        ref: stringField(field['$ref']),
-        required: field['required'] === true,
-        description: stringField(field['description']),
-      })),
-      parameterFields,
-      requestBody: operation['requestBody'] ? resolveContent(doc, operation['requestBody']) : undefined,
-      requestBodyRequired: operation['requestBody']
-        ? resolveReference(doc, operation['requestBody'])['required'] === true
-        : false,
-      responses: firstEntries(operation['responses'], 32).map(([code, response]) => ({
-        code,
-        content: resolveContent(doc, response),
-      })),
-      authoredSamples,
-    };
-    this.resolvedOperations.set(item, resolved);
+  private operationDetail(item: Operation): ResolvedOperationDetail {
+    let resolved = this.resolvedOperations.get(item);
+    if (!resolved) this.resolvedOperations.set(item, resolved = resolveOperationDetail(this.reference!.doc, item));
     return resolved;
   }
 
-  private detail(item: NonNullable<typeof this.reference>['operations'][number]) {
-    const resolved = this.resolveOperationDetail(item);
+  /** Later parts of large schemas, resolved when asked for and kept until the source changes. */
+  private resolvedParts = new WeakMap<object, ReturnType<typeof schemaPart>[]>();
+
+  private readonly parts: SchemaParts = {
+    extra: (slot, schema) => {
+      const wanted = this.schemaParts.get(slot) ?? 0;
+      let known = this.resolvedParts.get(schema);
+      if (!known) this.resolvedParts.set(schema, known = []);
+      while (known.length < wanted) known.push(schemaPart(this.reference!.doc, schema.source, known.length + 1));
+      const shown = known.slice(0, wanted);
+      return {
+        schemas: shown.map(part => part.schema),
+        more: wanted < MAX_SCHEMA_PARTS - 1 && (shown.at(-1)?.more ?? schema.more),
+      };
+    },
+    showMore: (slot, event) => {
+      const button = event.currentTarget as HTMLElement;
+      const focused = shadowFocusTarget(this) === button;
+      this.schemaParts = new Map(this.schemaParts).set(slot, (this.schemaParts.get(slot) ?? 0) + 1);
+      // With the last part the button goes, so focus moves to what it revealed.
+      const container = button.parentElement;
+      void this.updateComplete.then(() => {
+        if (!focused || button.isConnected) return;
+        [...container?.querySelectorAll<HTMLElement>(':scope > .schema-part') ?? []].at(-1)?.focus({ preventScroll: true });
+      });
+    },
+  };
+
+  private detail(item: Operation) {
+    const detail = this.operationDetail(item);
+    const { context } = this;
     return html`<article part="operation">
-      ${resolved.description ? html`<p>${resolved.description}</p>` : nothing}
-      ${resolved.parameters.length ? html`<h3><code>parameters</code></h3>${resolved.parameters.map(p => html`
-        <p><code>${p.location} ${p.name || p.ref}</code>
-          ${p.required ? this.localize('schemaViewerRequired') : nothing} ${p.description}</p>
-        ${this.renderSchema(p.schema)}`)}` : nothing}
-      ${resolved.requestBody ? html`<h3><code>requestBody</code></h3>${this.renderContent(resolved.requestBody)}` : nothing}
-      ${resolved.responses.map(({ code, content }) => html`
-        <h3><code>responses / ${code}</code></h3>${this.renderContent(content)}`)}
-      ${this.samples(resolved.authoredSamples, item.method, item.path)}
-      ${keyed(item.operation, this.executionForm(item.method, item.path, item.operation, resolved))}
+      ${renderOperationDetail(context, this.parts, detail)}
+      ${renderSamples(context, {
+        authored: detail.authoredSamples, method: item.method, path: item.path, clients: this.clients, URL: this.ownerView().URL,
+      })}
+      ${keyed(item.operation, this.executionForm(item, detail))}
     </article>`;
   }
 
   private searchText = new WeakMap<object, { locale: string; text: string }>();
 
-  private operationSearchText(item: NonNullable<typeof this.reference>['operations'][number]): string {
+  private operationSearchText(item: Operation): string {
     const locale = resolveIntlLocale(this.effectiveLocale);
     const cached = this.searchText.get(item);
     if (cached?.locale === locale) return cached.text;
@@ -570,6 +573,55 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       .join(' ').toLocaleLowerCase(locale);
     this.searchText.set(item, { locale, text });
     return text;
+  }
+
+  /** Operations by tag as rendered: filtered by the search text. */
+  private groups: readonly OperationGroup[] = [];
+
+  private groupOperations(): readonly OperationGroup[] {
+    const query = this.filter.trim().toLocaleLowerCase(resolveIntlLocale(this.effectiveLocale));
+    const groups = new Map<string, Operation[]>();
+    for (const item of this.reference?.operations ?? []) {
+      if (query && !this.operationSearchText(item).includes(query)) continue;
+      const items = groups.get(item.group);
+      if (items) items.push(item);
+      else groups.set(item.group, [item]);
+    }
+    return [...groups];
+  }
+
+  private renderGroup([group, items]: OperationGroup, index: number) {
+    const { context } = this;
+    const label = group || this.localize('otherCategory');
+    const description = this.reference!.tags.get(group);
+    return html`<div class="tag-section" data-tag-index=${index}>
+      <h2 class="entry">${this.hashPrefix
+        ? html`<a part="tag-link" href=${'#' + targetFragment(this.hashPrefix, { kind: 'tag', group })} @click=${this.onTagLink}>${label}</a>`
+        : label}</h2>
+      ${description ? html`<div part="tag-description">${index < MAX_MARKDOWN_TAGS ? renderProse(context, description, 2) : html`<p>${description}</p>`}</div>` : nothing}
+      ${items.map(item => {
+        const key = operationKey(item);
+        const expanded = key === this.selected;
+        return html`<div class="entry" data-operation=${key}><button type="button" aria-expanded=${String(expanded)}
+          @click=${() => { this.select(expanded ? '' : key, group); }}><code>${key}</code> ${stringField(item.operation['summary'])}</button>
+          ${expanded ? this.detail(item) : nothing}</div>`;
+      })}
+    </div>`;
+  }
+
+  private navigation(activeTag: string) {
+    const expanded = (group: string): boolean => this.navigationGroups.get(group) ?? group === activeTag;
+    return renderNavigation(this.context, {
+      groups: this.groups,
+      activeTag,
+      activeOperation: this.activeOperation,
+      open: this.navigationOpen,
+      expanded,
+      onToggleList: () => { this.navigationOpen = !this.navigationOpen; },
+      onToggleGroup: group => { this.navigationGroups = new Map(this.navigationGroups).set(group, !expanded(group)); },
+      onTag: group => { this.goToTag(group); },
+      onOperation: (key, group) => { this.goToOperation(key, group); },
+    });
   }
 
   private get infoDescription(): string {
@@ -589,39 +641,13 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
         : this.status === 'error'
           ? html`<p part="error">${this.message()}</p>`
           : this.message()}</div>`;
-    const locale = resolveIntlLocale(this.effectiveLocale);
-    const query = this.filter.trim().toLocaleLowerCase(locale);
-    const groups = new Map<string, typeof this.reference.operations>();
-    for (const item of this.reference.operations) {
-      if (query && !this.operationSearchText(item).includes(query)) continue;
-      if (!groups.has(item.group)) groups.set(item.group, []);
-      groups.get(item.group)!.push(item);
-    }
-    const groupEntries = [...groups.entries()];
-    const selectedGroup = this.selected
-      ? this.reference.operations.find(item => item.method + ' ' + item.path === this.selected)?.group
-      : undefined;
-    const resolvedActiveTag =
-      groups.has(this.activeTag)
-        ? this.activeTag
-        : selectedGroup !== undefined && groups.has(selectedGroup)
-          ? selectedGroup
-          : groupEntries[0]?.[0] ?? '';
+    this.groups = this.groupOperations();
+    const shown = (group: string | undefined): group is string =>
+      group !== undefined && this.groups.some(([candidate]) => candidate === group);
+    const selectedGroup = this.reference.operations.find(item => operationKey(item) === this.selected)?.group;
+    const activeTag = [this.activeTag, selectedGroup].find(shown) ?? this.groups[0]?.[0] ?? '';
     return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
-      ${this.withNavigation && groupEntries.length > 0
-        ? html`<nav part="navigation" aria-label=${this.localize('navigation')}>
-            ${groupEntries.map(([group], index) => {
-              const tagLabel = group || this.localize('otherCategory');
-              const active = group === resolvedActiveTag;
-              return html`<button
-                type="button"
-                part="nav-item"
-                aria-current=${active ? 'true' : nothing}
-                @click=${() => this.selectTag(group, index)}
-              >${tagLabel}</button>`;
-            })}
-          </nav>`
-        : nothing}
+      ${this.withNavigation && this.groups.length > 0 ? this.navigation(activeTag) : nothing}
       <div part="content">
         ${infoDescription
           ? html`<div part="overview">
@@ -634,16 +660,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
           : nothing}
         <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
           @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
-        ${groupEntries.length ? groupEntries.map(([group, items], index) => html`<div class="tag-section" data-tag-index=${index}>
-          <h2>${group || this.localize('otherCategory')}</h2>
-          ${items.map(item => {
-            const key = item.method + ' ' + item.path;
-            const expanded = key === this.selected;
-            return html`<button type="button" aria-expanded=${String(expanded)}
-              @click=${() => { this.select(expanded ? '' : key, group); }}><code>${key}</code> ${stringField(item.operation['summary'])}</button>
-              ${expanded ? this.detail(item) : nothing}`;
-          })}
-        </div>`) : this.localize('viewerSearchNoMatches')}
+        ${this.groups.length ? this.groups.map((group, index) => this.renderGroup(group, index)) : this.localize('viewerSearchNoMatches')}
       </div>
     </section>`;
   }
