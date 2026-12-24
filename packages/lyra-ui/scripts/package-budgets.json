@@ -1,5 +1,5 @@
 {
-  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 32,486,336-byte archive and 32,521,454-byte estimate fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and seven files for the next component. Review only exceeded ceilings against fresh measurements.",
+  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 32,670,260-byte archive and 32,705,426-byte estimate fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and seven files for the next component. Review only exceeded ceilings against fresh measurements.",
   "baseline": {
     "packedBytes": 7829794,
     "unpackedBytes": 38510084,
@@ -9,7 +9,7 @@
   "unpackedBudgetPolicy": {
     "strategy": "measured-required-artifact-exception",
     "exceptionReason": "required-public-artifacts-exceed-25-percent-target",
-    "reviewedMeasurementBytes": 32521454,
+    "reviewedMeasurementBytes": 32705426,
     "headroomBytes": 36000,
     "targetAt25PercentBytes": 28882563
   },
@@ -21,14 +21,14 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 363,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 1032,
+    "measuredEntrypointRemainder": 1060,
     "nextComponentArtifactHeadroom": 7,
-    "entrypointHeadroom": 1039
+    "entrypointHeadroom": 1067
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 32557454,
-    "fileCount": 3902
+    "unpackedBytes": 32741426,
+    "fileCount": 3930
   },
   "companions": {
     "@aceshooting/lyra-flags": {
@@ -65,25 +65,25 @@
     },
     "@aceshooting/lyra-translations": {
       "maximum": {
-        "packedBytes": 2460096,
-        "unpackedBytes": 10630208,
+        "packedBytes": 2479104,
+        "unpackedBytes": 10701248,
         "fileCount": 1230
       },
-      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family and 143 promoted strings for the 11 new components across all 81 locales, measured 2,457,401 packed and 10,620,040 unpacked bytes in 1,230 files. Byte limits round up to 64-byte boundaries. The sheet, barcode, masonry and transfer list strings bring the archive to 2,460,059 packed and 10,630,157 unpacked bytes."
+      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family and 143 promoted strings for the 11 new components across all 81 locales, measured 2,457,401 packed and 10,620,040 unpacked bytes in 1,230 files. Byte limits round up to 64-byte boundaries. The sheet, barcode, masonry and transfer list strings bring the archive to 2,460,059 packed and 10,630,157 unpacked bytes. The OpenAPI, schema, transfer, flow, feedback and log strings bring it to 2,479,061 packed and 10,701,189 unpacked bytes."
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
         "packedBytes": 2140160,
-        "unpackedBytes": 11740992,
+        "unpackedBytes": 11786944,
         "fileCount": 10
       },
-      "$comment": "The editor data archive for 359 components measured 2,106,719 packed and 11,668,088 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary. The editor data for 362 components, including lr-sheet overlay tokens/hide contract and lr-masonry attribute types, brings the archive to 2,120,930 packed and 11,739,792 unpacked bytes. The table recycle-rows option brings it to 2,121,284 packed and 11,740,934 unpacked bytes."
+      "$comment": "The editor data archive for 359 components measured 2,106,719 packed and 11,668,088 unpacked bytes in 8 files. Unpacked ceiling rounds up to the next 64-byte boundary. The editor data for 362 components, including lr-sheet overlay tokens/hide contract and lr-masonry attribute types, brings the archive to 2,120,930 packed and 11,739,792 unpacked bytes. The table recycle-rows option brings it to 2,121,284 packed and 11,740,934 unpacked bytes. The options added to the OpenAPI viewer, flow canvas, transfer manager and feedback bring it to 2,130,697 packed and 11,786,938 unpacked bytes."
     },
     "@aceshooting/lyra-cdn": {
-      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes. The theme fix for components that move into a new parent brings it to 2,862 files at 18,115,424 packed and 62,816,596 unpacked bytes. Two-line gauge labels, ISO dates in exports and cheaper panning bring it to 2,862 files at 18,122,012 packed and 62,826,882 unpacked bytes. The Lyra Gen live data fixes it bundles bring it to 2,862 files at 18,122,414 packed and 62,828,132 unpacked bytes. The new components, document formats, large-data engines and correctness fixes (including deferred lr-kanban ResizeObserver updates) bring the archive to 18,164,619 packed and 63,976,958 unpacked bytes. Bounded chart, grid and document-list work brings it to 18,165,235 packed bytes. The 38.3.0 release notes and version strings bring it to 18,165,391 packed and 63,978,399 unpacked bytes. Steady PDF page jumps bring it to 18,166,361 packed bytes.",
+      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,112,403 packed and 62,810,186 unpacked bytes. The chart, data-grid, graph, form and message fixes bring it to 2,862 files at 18,111,986 packed and 62,816,301 unpacked bytes. The theme fix for components that move into a new parent brings it to 2,862 files at 18,115,424 packed and 62,816,596 unpacked bytes. Two-line gauge labels, ISO dates in exports and cheaper panning bring it to 2,862 files at 18,122,012 packed and 62,826,882 unpacked bytes. The Lyra Gen live data fixes it bundles bring it to 2,862 files at 18,122,414 packed and 62,828,132 unpacked bytes. The new components, document formats, large-data engines and correctness fixes (including deferred lr-kanban ResizeObserver updates) bring the archive to 18,164,619 packed and 63,976,958 unpacked bytes. Bounded chart, grid and document-list work brings it to 18,165,235 packed bytes. The 38.3.0 release notes and version strings bring it to 18,165,391 packed and 63,978,399 unpacked bytes. Steady PDF page jumps bring it to 18,166,361 packed bytes. The OpenAPI, flow, transfer, feedback, log and Markdown fence additions bring it to 18,192,154 packed and 64,028,187 unpacked bytes.",
       "exclusiveMaximumPackedBytes": 33554432,
       "maximum": {
-        "packedBytes": 18166400,
+        "packedBytes": 18192192,
         "unpackedBytes": 67995520,
         "fileCount": 2862
       }
