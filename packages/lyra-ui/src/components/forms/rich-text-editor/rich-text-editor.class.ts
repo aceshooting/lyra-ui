@@ -690,8 +690,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     return this.engine?.caretRect() ?? null;
   }
 
-  /** Up to `max` characters of the current text block after a collapsed caret; `''` while a range
-   *  is selected. */
+  /** Up to `max` characters of the text block after a collapsed caret; `''` while a range is selected. */
   textAfterCaret(max: number): string {
     return this.engine?.textAfterCaret(Number.isFinite(max) ? Math.trunc(max) : 0) ?? '';
   }

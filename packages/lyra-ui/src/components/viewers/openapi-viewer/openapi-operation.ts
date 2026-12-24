@@ -10,7 +10,7 @@ export interface ResolvedSchema {
   readonly more: boolean;
 }
 
-export interface ResolvedExample {
+interface ResolvedExample {
   readonly name: string;
   readonly code: string;
   readonly value: unknown;
@@ -47,7 +47,7 @@ export interface ResolvedParameter {
   readonly schema: ResolvedSchema;
 }
 
-export interface ResolvedScheme {
+interface ResolvedScheme {
   readonly name: string;
   readonly type: string;
   readonly scopes: readonly string[];

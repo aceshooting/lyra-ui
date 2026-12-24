@@ -15,7 +15,7 @@ export const ARRAY_SCHEMA_BRANCH_KEYS: ReadonlySet<string> = new Set(['allOf', '
 
 /** The record forms JSON Schema defines as equivalent to the boolean schemas `true` and `false`. */
 export const ANY_SCHEMA: JsonSchemaNode = Object.freeze({});
-export const NO_SCHEMA: JsonSchemaNode = Object.freeze({ not: Object.freeze({}) });
+const NO_SCHEMA: JsonSchemaNode = Object.freeze({ not: Object.freeze({}) });
 
 export function isPlainSchemaRecord(value: unknown): value is JsonSchemaNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

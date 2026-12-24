@@ -139,7 +139,7 @@ export interface SchemaChild {
   readonly property?: string;
 }
 
-export function pointerSegment(value: string): string {
+function pointerSegment(value: string): string {
   return value.replace(/~/g, '~0').replace(/\//g, '~1');
 }
 

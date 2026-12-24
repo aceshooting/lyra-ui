@@ -38,7 +38,7 @@ import { styles } from './flow-canvas.styles.js';
 import { FlowModelIndex, FlowSelection, type RovingItem } from './flow-model-index.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { FlowViewport, type OwnedAnimationFrame } from './flow-viewport.js';
-import { FlowLayoutCoordinator, type FlowFocusNodeOptions } from './flow-layout-coordinator.js';
+import { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
 import {
   FLOW_PRESENTATION,
   FlowAllocation,
@@ -66,7 +66,6 @@ import { LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_graphSourceAllRecords, 
 
 export * from './flow-types.js';
 export type { FlowPresentation } from './flow-list.js';
-export type { FlowFocusNodeOptions } from './flow-layout-coordinator.js';
 export type FlowCanvasSource = LyraGraphSource<FlowNode, FlowEdge>;
 
 const FLOW_EDGE_TONES: readonly LyraVariant[] = [
@@ -1104,7 +1103,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
    *  Ignored when no such node exists, and while `readonly` unless `reveal` is set: `reveal` keeps the
    *  zoom, pans only when the node is outside the viewport, and so also works on a read-only canvas.
    *  In the list presentation it focuses the node's list item. */
-  focusNode(id: string, options?: FlowFocusNodeOptions): void {
+  focusNode(id: string, options?: { zoom?: number | undefined; reveal?: boolean | undefined }): void {
     this.layout.focusNode(id, options);
   }
 

@@ -23,7 +23,7 @@ import type { FlowViewport, OwnedAnimationFrame } from './flow-viewport.js';
 
 const DEFAULT_FIT_PADDING = 24;
 
-export interface FlowFocusNodeOptions {
+interface FlowFocusNodeOptions {
   /** Zoom to center the node at. Ignored with `reveal` and in the list presentation. */
   readonly zoom?: number | undefined;
   /** Focuses the node the way the arrow keys do: zoom stays, and the viewport pans only when the

@@ -264,10 +264,9 @@ For a canvas inside a page, combine them:
 
 **Methods:** `setViewport({ x, y, zoom })`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
 `fit(options?: { padding?: number })` (frames legacy admitted nodes or source global world bounds),
-`focusNode(id, options?: FlowFocusNodeOptions)` (pans/zooms to one currently known node and moves
+`focusNode(id, options?: { zoom?: number; reveal?: boolean })` (pans/zooms to one currently known node and moves
 focus onto it; `{ zoom }` sets the zoom, and `{ reveal: true }` keeps the zoom, pans only when the node
-is outside the viewport and also works while `readonly`; the type is
-`FlowFocusNodeOptions { readonly zoom?: number | undefined; readonly reveal?: boolean | undefined }`), `toContentPoint(clientX, clientY)` (maps a
+is outside the viewport and also works while `readonly`), `toContentPoint(clientX, clientY)` (maps a
 pointer position to content coordinates, RTL-aware), `registerCompanion(cb: (snapshot:
 FlowStructureSnapshot) => void): () => void` — the subscription `lr-flow-minimap` uses to read
 live node/edge/viewport geometry without this canvas ever importing the minimap.

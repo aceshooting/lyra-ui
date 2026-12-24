@@ -28,7 +28,7 @@ function renderSchema(context: OpenapiViewContext, parts: SchemaParts, slot: str
 }
 
 /** One line for alternatives that need a single thing, otherwise a list to choose from. */
-export function renderSecurity(context: OpenapiViewContext, security: ResolvedOperationDetail['security']) {
+function renderSecurity(context: OpenapiViewContext, security: ResolvedOperationDetail['security']) {
   if (!security) return nothing;
   const alternative = (schemes: NonNullable<typeof security>[number]) => schemes.length
     ? schemes.map((scheme, index) => html`${index ? ' + ' : nothing}<code>${scheme.name}</code>${scheme.type
