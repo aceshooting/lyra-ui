@@ -18,14 +18,15 @@ export const mapDrawingUiStyles = css`
   [part='drawing-measurement'] {
     position: absolute; transform: translate(-50%, -50%); white-space: nowrap; unicode-bidi: plaintext;
     padding: 0 var(--lr-space-2xs); border-radius: var(--lr-radius-xs);
-    background: var(--lr-color-surface); color: var(--lr-color-text); font-size: var(--lr-font-size-sm);
+    /* map.styles.ts glassSurface owns resting and forced-colors backgrounds. */
+    color: var(--lr-color-text); font-size: var(--lr-font-size-sm);
     font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
     box-shadow: var(--lr-shadow-s);
   }
   [part='drawing-measurement'][data-kind='length'] { transform: translate(-50%, calc(var(--lr-space-s) + 50%)); }
   [part='drawing-measurement'][data-kind='area'] { font-weight: var(--lr-font-weight-semibold); }
-  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); color: var(--lr-color-text); font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
-  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); color: var(--lr-color-text); background: var(--lr-color-surface); padding: var(--lr-space-xs); overflow-wrap: anywhere; font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
+  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); color: var(--lr-color-text); font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
+  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); color: var(--lr-color-text); padding: var(--lr-space-xs); overflow-wrap: anywhere; font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums); }
   @media (forced-colors: active) {
     [part='drawing-vertex'] > span.drawing-vertex-dot {
       forced-color-adjust: none;

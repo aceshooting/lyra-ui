@@ -126,14 +126,14 @@ export function createMapSceneLineLayer(options: {
 
   const terrainChanged = () => { if (current() && phase === 'installed') notify(); };
   const lost = () => {
-    if (!current()) return;
+    if (!current() || contextLost) return;
     contextLost = true; restored = undefined; cancel();
     // The lost context took the installed layer with it.
     if (phase === 'installed') phase = 'pending';
     notify();
   };
   const contextRestored = () => {
-    if (!current()) return;
+    if (!current() || !contextLost) return;
     contextLost = false;
     let loaded: boolean | undefined;
     try { if (typeof map.isStyleLoaded === 'function') loaded = map.isStyleLoaded() === true; } catch { loaded = false; }
@@ -143,6 +143,8 @@ export function createMapSceneLineLayer(options: {
   const styleLoad = () => { if (!current() || !restored) return; restored = undefined; apply(); };
   try { Reflect.apply(map.on, map, ['terrain', terrainChanged]); } catch { /* Terrain is also read on every capture. */ }
   try { Reflect.apply(map.on, map, ['style.load', styleLoad]); } catch { /* The host's style readiness also reapplies. */ }
+  try { Reflect.apply(map.on, map, ['webglcontextlost', lost]); } catch { /* Canvas events also observe real context loss. */ }
+  try { Reflect.apply(map.on, map, ['webglcontextrestored', contextRestored]); } catch { /* Canvas events also observe restoration. */ }
   canvas?.addEventListener('webglcontextlost', lost);
   canvas?.addEventListener('webglcontextrestored', contextRestored);
 
@@ -176,6 +178,8 @@ export function createMapSceneLineLayer(options: {
       cancel(); disposed = true;
       try { map.off?.('terrain' as never, terrainChanged); } catch { /* The native map is being removed. */ }
       try { map.off?.('style.load' as never, styleLoad); } catch { /* The native map is being removed. */ }
+      try { map.off?.('webglcontextlost' as never, lost); } catch { /* The native map is being removed. */ }
+      try { map.off?.('webglcontextrestored' as never, contextRestored); } catch { /* The native map is being removed. */ }
       canvas?.removeEventListener('webglcontextlost', lost);
       canvas?.removeEventListener('webglcontextrestored', contextRestored);
       remove(); ids = undefined; request = undefined;

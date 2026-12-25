@@ -74,30 +74,6 @@ function cameraProfile(value, frame) {
   } catch { return undefined; }
 }
 
-/** Coalesces only the latest bridge-owned refusal; reporting cannot retain a historical input registry. */
-export function createSceneCompletionDiagnostics(report) {
-  if (typeof report !== 'function') fail();
-  let latest, revision = 0;
-  return Object.freeze({ unavailable(input, scopeGeneration) {
-    const operation = nextPaintSerial(revision);
-    if (operation === undefined) { revision = NaN; latest = undefined; return; }
-    revision = operation;
-    if (input === undefined) { latest = undefined; return; }
-    let record;
-    try {
-      const publicationToken = field(input, 'publicationToken');
-      if (!positive(scopeGeneration) || !object(publicationToken) || !Object.isFrozen(publicationToken) ||
-          Reflect.ownKeys(publicationToken).length !== 0 || !isPlainPrototype(Object.getPrototypeOf(publicationToken))) return;
-      if (latest?.input.deref() === input && latest.publicationToken === publicationToken && latest.scopeGeneration === scopeGeneration) return;
-      record = Object.freeze({ input: new WeakRef(input), publicationToken, scopeGeneration, code: 'completion-unavailable' });
-    } catch { return; }
-    if (revision !== operation) return;
-    // One weak input reference preserves exact identity without retaining the caller's graph.
-    latest = record;
-    try { report(input, record.code); } catch { /* A diagnostic cannot fail rendering. */ }
-  } });
-}
-
 /** Owns neutral receipts and demand; native resource and phase authentication remain private services. */
 export function createSceneCompletionOwner(host, services) {
   const capture = field(host, 'captureInput'), subscribe = field(host, 'subscribeInput');

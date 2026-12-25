@@ -227,3 +227,29 @@ test('vertex attribute snapshots accept typed arrays from another realm', async 
   assert.ok(item.gpu.draws.some(draw => hasUniform(draw, [4096, 4096, 132])));
   item.stop();
 });
+
+test('synthetic map context loss and restoration on worker restart releases live GPU handles and restores markers', async () => {
+  const item = fixture({ input: packet({ markers: [absolute()] }) });
+  item.start();
+  try {
+    await item.ready(); await item.frames();
+    assert.ok(ownedLive(item, 'Program').length > 0);
+    assert.ok(ownedLive(item, 'VertexArray').length > 0);
+    // WorkerPool.restart() fires synthetic webglcontextlost on the map without DOM canvas events
+    // and while gl.isContextLost() remains false.
+    item.nativeEvents.emit('webglcontextlost');
+    await item.ready();
+    for (const kind of ['Program', 'Shader', 'VertexArray', 'Buffer', 'Texture']) {
+      assert.equal(ownedLive(item, kind).length, 0, `${kind} handles must be deleted on synthetic worker restart`);
+    }
+    assert.equal(latest(item).state, 'unavailable');
+    assert.equal(latest(item).code, 'context-lost');
+    // Simulate MapLibre rebuilding the style without custom layers, then firing webglcontextrestored on map.
+    item.layers.clear();
+    item.gpu.draws.length = 0;
+    item.nativeEvents.emit('webglcontextrestored');
+    await item.ready(); await item.frames();
+    assert.equal(latest(item).state, 'installed');
+    assert.ok(item.gpu.draws.length > 0, 'markers must re-render after synthetic worker restart');
+  } finally { item.stop(); }
+});

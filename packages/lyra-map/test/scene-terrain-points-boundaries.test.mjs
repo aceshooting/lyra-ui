@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planSceneAllocations } from '../src/scene/resource-ledger.mjs';
+import { createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 import { createTerrainPointQueue } from '../src/scene/terrain-points.mjs';
 
 const sample = (x, y = 0.5) => ({ coordinate: [x, y], offsetMeters: 0 });
 function ledger({ failRelease = false } = {}) {
   const reservations = [];
   const reserve = request => {
-    const record = { bytes: planSceneAllocations(request, { bytes: Number.MAX_SAFE_INTEGER }).knownBytes, releases: 0 };
+    const l = createSceneResourceLedger({ bytes: Number.MAX_SAFE_INTEGER });
+    const lease = l.reserve(request);
+    const bytes = l.usage.knownBytes;
+    lease.release();
+    const record = { bytes, releases: 0 };
     reservations.push(record);
     return { release() { record.releases++; if (failRelease) throw new Error('release refused'); } };
   };

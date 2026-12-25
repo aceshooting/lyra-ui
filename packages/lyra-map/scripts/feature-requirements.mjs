@@ -63,21 +63,26 @@ export function snapshotFeatureRequirements(requirements) {
   const sources = sourceEntry ? sourceEntry.value : {};
   const layers = layerEntry ? layerEntry.value : [];
   const state = { version: 8, sources, layers };
+  const entryLimit = 10_000;
   // Explicit null/undefined stay in the snapshot: preparation reads undefined as omitted and refuses null.
   if (sources != null) {
     if (!object(sources) || Array.isArray(sources)) fail();
     state.sources = {};
+    let sourceCount = 0;
     for (const key of Reflect.ownKeys(sources)) {
       if (typeof key !== 'string') continue;
       const entry = field(sources, key, true);
-      if (entry) define(state.sources, key, metadata(entry.value, ['type']));
+      if (entry) {
+        if (++sourceCount > entryLimit) fail();
+        define(state.sources, key, metadata(entry.value, ['type']));
+      }
     }
   }
   if (layers != null) {
     if (!Array.isArray(layers)) fail();
     const length = field(layers, 'length').value;
     if (typeof length !== 'number' || !Number.isInteger(length) || length < 0 || length > 0xffff_ffff) fail();
-    state.layers = new Array(length);
+    state.layers = [];
     const present = new Set(), seen = new Set();
     let depth = 0;
     for (let current = layers; current !== null; current = Object.getPrototypeOf(current)) {
@@ -86,12 +91,15 @@ export function snapshotFeatureRequirements(requirements) {
       for (const key of Reflect.ownKeys(current)) {
         if (typeof key !== 'string') continue;
         const index = Number(key);
-        if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) present.add(index);
+        if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) {
+          present.add(index);
+          if (present.size > entryLimit) fail();
+        }
       }
     }
     for (const index of [...present].sort((a, b) => a - b)) {
       const entry = field(layers, String(index));
-      if (entry) state.layers[index] = metadata(entry.value, ['id', 'ref', 'type']);
+      if (entry) state.layers.push(metadata(entry.value, ['id', 'ref', 'type']));
     }
   }
   if (projectionEntry) state.projection = projectionEntry.value == null

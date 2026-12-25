@@ -44,6 +44,39 @@ assert.equal(typeof pmtiles.registerPmtilesProtocol, 'function');
 for (const name of ['createSceneBridge', 'withNativeTerrainHookScope', 'captureNativeTerrainAuthority', 'assertNativeTerrainAuthority', 'registerPmtilesProtocol', 'createPmtilesProtocolHandler', 'parsePmtilesUrl'])
   assert.ok(!Object.hasOwn(actual, name), `Unexpected default map export ${name}`);
 for (const file of ['scene.d.ts', 'scene-entry.d.ts']) await readFile(resolve(root, 'dist/types', file));
+// Verify scene declaration/runtime parity and lazy/tree-shaken chunk boundaries.
+const sceneTypes = await readFile(resolve(root, 'dist/types/scene.d.ts'), 'utf8');
+assert.ok(!/\bexport declare function\b/.test(sceneTypes), 'dist/types/scene.d.ts must not declare unexported runtime functions');
+const sceneEntryTypes = await readFile(resolve(root, 'dist/types/scene-entry.d.ts'), 'utf8');
+for (const [, fnName] of sceneEntryTypes.matchAll(/\bexport declare function (\w+)/g)) {
+  assert.equal(typeof scene[fnName], 'function', `dist/scene.mjs must export declared function ${fnName}`);
+}
+for (const module of provenance.modules) {
+  const code = await readFile(resolve(root, 'dist', module.file), 'utf8');
+  assert.ok(!code.includes('three-model') && !code.includes('targetMetadata'), `${module.file} must not ship dead three-model envelope code`);
+}
+const hookChunk = provenance.modules.find((module) => module.file.startsWith('modules/native-frame-hook-'));
+assert.ok(hookChunk && hookChunk.bytes < 1024 && hookChunk.imports.length === 0, 'native-frame-hook chunk must stay tiny and dependency-free');
+const modulesByFile = new Map(provenance.modules.map((module) => [module.file, module]));
+const staticGraph = (start) => {
+  const seen = new Set(), stack = [start];
+  while (stack.length) {
+    const file = stack.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const next of modulesByFile.get(file).imports) stack.push(next);
+  }
+  return seen;
+};
+const painterChunk = provenance.modules.find((module) => module.file.startsWith('modules/painter-'));
+const drawCustomChunk = provenance.modules.find((module) => module.file.startsWith('modules/draw_custom-'));
+const bridgeChunk = provenance.modules.find((module) => module.file.startsWith('modules/bridge-'));
+for (const chunk of [painterChunk, drawCustomChunk, bridgeChunk]) {
+  assert.ok(chunk);
+  const reached = [...staticGraph(chunk.file)];
+  assert.ok(!reached.some((file) => /\/(?:native-frame-authority|completion(?:-[\w-]+)?)-/.test(file)),
+    `${chunk.file} must not statically import native-frame-authority or completion modules`);
+}
 assert.ok((await readdir(resolve(root, 'dist'))).includes('map.css'));
 // The renderer also bundles dependencies that can change on a lockfile-only update.
 const notices = await readFile(resolve(root, 'THIRD_PARTY_NOTICES.md'), 'utf8');

@@ -18,6 +18,33 @@ test('marker only factory and ordinary native hooks remain completion dormant', 
   assert.equal(h.gpu.calls.filter(call => call[0] === 'fenceSync').length, 0); h.close();
 });
 
+test('completion port queues watches, subscribers and frame requests before lazy runtime loads and ignores calls after dispose', async () => {
+  const h = completionBridgeFixture();
+  h.mount();
+  assert.equal(h.bridge.completion.current({}, 'anchor', {}), false);
+  assert.equal(h.bridge.completion.projectTarget({}, 'anchor'), undefined);
+  assert.throws(() => h.bridge.completion.watchTarget(' '), TypeError);
+  assert.throws(() => h.bridge.completion.subscribeCompletedFrames(null), TypeError);
+  const cancelWatch = h.bridge.completion.watchTarget('cancelled');
+  cancelWatch(); cancelWatch();
+  const cancelSub = h.bridge.completion.subscribeCompletedFrames(() => {});
+  cancelSub(); cancelSub();
+  const releaseWatch = h.bridge.completion.watchTarget('anchor');
+  const seen = [];
+  const releaseSub = h.bridge.completion.subscribeCompletedFrames(frame => seen.push(frame));
+  h.bridge.completion.requestFrame();
+  await flushCompletion();
+  h.bridge.completion.requestFrame();
+  await h.render(); await h.settle();
+  assert.equal(seen.length, 1);
+  releaseWatch(); releaseWatch();
+  releaseSub(); releaseSub();
+  h.close();
+  h.bridge.completion.watchTarget('anchor')();
+  h.bridge.completion.subscribeCompletedFrames(() => {})();
+  h.bridge.completion.requestFrame();
+});
+
 test('completion opt in shares the owned marker renderer and activates only watched demand', async () => {
   const h = completionBridgeFixture(); await h.start(false);
   assert.equal(hasNativeFrameDemand(h.gl), false); assert.equal(queries(h), 0);

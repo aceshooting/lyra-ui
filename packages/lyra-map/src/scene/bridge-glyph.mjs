@@ -1,4 +1,3 @@
-import { readNativeFrameAuthority } from './native-frame-authority.mjs';
 import { isFiniteNumber } from './validation.mjs';
 
 const renderers = new WeakMap(), observationPlans = new WeakMap();
@@ -262,18 +261,18 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
   }
 
   const result = Object.freeze({
-    render(frame, markers, authority) {
+    render(frame, markers, authority, readAuthority) {
       if (active || closed) fail();
       active = true;
       let failed = false;
       try {
         lastPaint = undefined;
         let target, observationAuthority;
-        if (authority !== undefined) {
+        if (authority !== undefined && typeof readAuthority === 'function') {
           try {
-            readNativeFrameAuthority(authority, gl, 'render'); check();
+            readAuthority(authority, gl, 'render'); check();
             target = captureObservationTarget(frame);
-            readNativeFrameAuthority(authority, gl, 'render');
+            readAuthority(authority, gl, 'render');
             observationAuthority = authority;
           } catch { /* Completion admission cannot replace ordinary marker rendering. */ }
         }
@@ -282,8 +281,8 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
         withState('draw', () => draw(frame, draws));
         if (observationAuthority !== undefined) {
           try {
-            check(); readNativeFrameAuthority(observationAuthority, gl, 'render');
-            lastPaint = { frame, authority: observationAuthority, target, markerCount: markers.length,
+            check(); readAuthority(observationAuthority, gl, 'render');
+            lastPaint = { frame, authority: observationAuthority, readAuthority, target, markerCount: markers.length,
               markers: [...markers], draws, plans: new Map() };
           } catch { /* A revoked completion scope cannot revoke successful marker paint. */ }
         }
@@ -329,9 +328,9 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
   function observationCurrent(record) {
     if (closed || active || !lastPaint || record.paint !== lastPaint || record.authority !== lastPaint.authority) fail();
     if (gl.isContextLost()) fail();
-    readNativeFrameAuthority(record.authority, gl, 'render'); check();
+    record.paint.readAuthority(record.authority, gl, 'render'); check();
     if (closed || record.paint !== lastPaint || gl.isContextLost()) fail();
-    readNativeFrameAuthority(record.authority, gl, 'render');
+    record.paint.readAuthority(record.authority, gl, 'render');
   }
   function observationCall(record, name, args) {
     observationCurrent(record);

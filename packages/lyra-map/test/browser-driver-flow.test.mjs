@@ -64,8 +64,12 @@ function drive(scratch, env = {}) {
   });
 }
 
-/** The driver's own temporary directories left in the scratch temp directory (Node keeps a compile cache there too). */
-const leftovers = async (scratch) => (await readdir(scratch.temporary)).filter((name) => name.startsWith('lyra-map-browser-'));
+/** The driver's own temporary directories left in the package-local scratch directory. */
+const leftovers = async (scratch) => {
+  const dir = join(scratch.directory, '.scratch');
+  if (!(await exists(dir))) return [];
+  return (await readdir(dir)).filter((name) => name.startsWith('lyra-map-browser-'));
+};
 const runs = async (scratch) => (await exists(scratch.log) ? (await readFile(scratch.log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)) : []);
 
 test('the driver packs the package, bundles a consumer, hands the browser step its assets and removes them afterwards', async (context) => {
@@ -82,6 +86,7 @@ test('the driver packs the package, bundles a consumer, hands the browser step i
   }
   assert.deepEqual(run.receipt, { entries: [{ file: 'entry-1.mjs', facade: '\0modular-entry' }] });
   assert.equal(run.entry, 'export const marker = 1;');
+  assert.ok(run.assets.startsWith(join(scratch.directory, '.scratch')), 'assets live inside package-local .scratch, never os.tmpdir()');
   assert.equal(await exists(run.assets), false, 'the assets directory does not outlive the run');
   assert.deepEqual(await leftovers(scratch), [], 'no temporary directory is left behind');
   const build = JSON.parse(await readFile(join(scratch.directory, 'test-results/msedge-build.json'), 'utf8'));

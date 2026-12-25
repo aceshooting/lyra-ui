@@ -1,5 +1,5 @@
 import { drawSceneGlyphObservation, readSceneGlyphObservation } from './bridge-glyph.mjs';
-import { createSceneGlEnvelope } from './gl-state.mjs';
+import { createPointGlEnvelope } from './gl-state.mjs';
 import { readNativeFrameAuthority } from './native-frame-authority.mjs';
 import { isCompletionScopeAdmitted, isFiniteNumber } from './validation.mjs';
 
@@ -7,20 +7,6 @@ const fail = () => { throw new TypeError('Scene completion observation is unavai
 const finite = isFiniteNumber;
 const positive = value => finite(value) && value > 0;
 const tupleEqual = (left, right) => left?.length === right?.length && Array.from(left).every((value, index) => value === right[index]);
-
-/** CPU coordinate convention only; the observation shader selects the actual GPU depth cell. */
-export function mapSceneAnchorPixel(point, allocation) {
-  try {
-    const { width, height, backingWidth, backingHeight } = allocation;
-    if (!Array.isArray(point) || point.length !== 2 || !point.every(finite) || !positive(width) || !positive(height) ||
-        !Number.isSafeInteger(backingWidth) || backingWidth <= 0 || !Number.isSafeInteger(backingHeight) || backingHeight <= 0 ||
-        point[0] < 0 || point[0] >= width || point[1] < 0 || point[1] >= height) return undefined;
-    const x = Math.floor(point[0] * backingWidth / width);
-    const y = backingHeight - 1 - Math.floor(point[1] * backingHeight / height);
-    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || x >= backingWidth || y < 0 || y >= backingHeight) return undefined;
-    return Object.freeze([x, y]);
-  } catch { return undefined; }
-}
 
 function admitScope(facts, glyph) {
   if (!isCompletionScopeAdmitted(facts, { markerCount: glyph.markerCount, altitudeReference: glyph.altitudeReference })) fail();
@@ -71,7 +57,7 @@ export function createSceneCompletionObservation({ gl, isCurrent, requestAnimati
     return value;
   }
 
-  const envelope = createSceneGlEnvelope(gl, { profile: 'point', isCurrent() {
+  const envelope = createPointGlEnvelope(gl, { isCurrent() {
     try { if (!operation) return false; check(operation, 'render'); return true; }
     catch { return false; }
   } });

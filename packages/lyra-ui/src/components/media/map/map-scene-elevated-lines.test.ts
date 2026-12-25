@@ -310,4 +310,21 @@ describe('elevated scene line chunking, caching and clipping', () => {
       expectPainted(env.gl);
     } finally { layer.dispose(); env.close(); }
   });
+
+  it('disables depth buffer writes during blended ribbon passes', () => {
+    const env = environment();
+    env.gl.depthMask(true);
+    const masksDuringDraw: boolean[] = [];
+    const draw = env.gl.drawArrays;
+    env.gl.drawArrays = (...args) => {
+      masksDuringDraw.push(Boolean(env.gl.getParameter(env.gl.DEPTH_WRITEMASK)));
+      draw.apply(env.gl, args);
+    };
+    const layer = createElevatedSceneLineLayer('paths', [line('translucent', [0, 0, 0])]).create(env.context);
+    try {
+      layer.render(env.frame(1));
+      expect(masksDuringDraw.length).to.be.greaterThan(0);
+      expect(masksDuringDraw.every(value => value === false)).to.equal(true);
+    } finally { layer.dispose(); env.close(); }
+  });
 });

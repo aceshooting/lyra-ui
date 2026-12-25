@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
+import { join } from 'node:path';
+import test from 'node:test';
+import { completePlugin, src } from '../scripts/complete-transform.mjs';
+
+async function loadTransformed(relative, names, dependencies) {
+  const id = join(src, relative);
+  const original = await readFile(id, 'utf8');
+  const result = await completePlugin.transform(original, id);
+  const javascript = stripTypeScriptTypes(result?.code ?? original, { mode: 'transform' })
+    .replace(/^import[\s\S]*?;\n/gm, '')
+    .replaceAll('import.meta.url', "'https://app.example.com/map.mjs'")
+    .replace(/^export /gm, '');
+  return new Function(...Object.keys(dependencies), `${javascript}\nreturn {${names.join(',')}};`)(...Object.values(dependencies));
+}
+
+test('WorkerPool clears workersPromise on rejection with prewarm and terminates partial Safari workers', async () => {
+  let attempt = 0;
+  const created = [];
+  const { WorkerPool, PRELOAD_POOL_ID } = await loadTransformed('util/worker_pool.ts', ['WorkerPool', 'PRELOAD_POOL_ID'], {
+    Evented: class { fire() {} },
+    browser: { hardwareConcurrency: 4 },
+    isSafari: () => false,
+    warnOnce() {},
+    workerFactory: async () => {
+      attempt++;
+      if (attempt === 1) throw new Error('Missing worker URL');
+      if (attempt === 2) {
+        const w = { id: 'partial', terminated: false, terminate() { this.terminated = true; } };
+        created.push(w);
+        return w;
+      }
+      if (attempt === 3) throw new Error('Second worker failed');
+      const w = { id: `ok-${attempt}`, terminated: false, terminate() { this.terminated = true; } };
+      created.push(w);
+      return w;
+    }
+  });
+
+  const pool = new WorkerPool();
+  WorkerPool.workerCount = 1;
+  // Simulate prewarm() holding PRELOAD_POOL_ID while workerFactory() rejects.
+  await assert.rejects(pool.acquire(PRELOAD_POOL_ID), /Missing worker URL/);
+  assert.equal(pool.numActive(), 1);
+
+  // Multi-worker partial failure must terminate the already-created worker and reset workersPromise.
+  WorkerPool.workerCount = 2;
+  await assert.rejects(pool.acquire('map-1'), /Second worker failed/);
+  assert.equal(created[0].terminated, true, 'settled worker in partial failure must be terminated');
+
+  // Once worker URL is fixed, subsequent acquire succeeds without permanent pool poison.
+  const workers = await pool.acquire('map-2');
+  assert.equal(workers.length, 2);
+  assert.equal(workers[0].terminated, false);
+  assert.equal(workers[1].terminated, false);
+});
+
+test('createWorkerFromBlobUrl revokes the blob URL when terminate() runs before message or error', async () => {
+  const revoked = [];
+  let createdWorker;
+  class FakeWorker {
+    constructor(url) {
+      this.url = url;
+      this.listeners = new Map();
+      this.terminated = false;
+      createdWorker = this;
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type).add(fn);
+    }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  }
+  class FakeURL extends globalThis.URL {
+    static createObjectURL() { return 'blob:https://app.example.com/test-worker'; }
+    static revokeObjectURL(url) { revoked.push(url); }
+  }
+  const { workerFactory } = await loadTransformed('util/web_worker.ts', ['workerFactory'], {
+    packageJSON: { version: '6.22.0' },
+    config: { WORKER_URL: 'https://cdn.example.com/worker.mjs' },
+    createTrustedScriptURL: (url) => url,
+    Worker: FakeWorker,
+    Blob: globalThis.Blob,
+    URL: FakeURL,
+    globalThis: { origin: 'https://app.example.com', location: { href: 'https://app.example.com/' } },
+    fetch: async () => new Response('')
+  });
+  const worker = await workerFactory();
+  assert.equal(worker, createdWorker);
+  assert.deepEqual(revoked, []);
+  worker.terminate();
+  assert.equal(worker.terminated, true);
+  assert.deepEqual(revoked, ['blob:https://app.example.com/test-worker']);
+  // Idempotent on second terminate.
+  worker.terminate();
+  assert.deepEqual(revoked, ['blob:https://app.example.com/test-worker']);
+});
+
+test('Actor rejects and drains pending requests on worker error and remove() while cleaning abort listeners', async () => {
+  class FakeAbortError extends Error {
+    constructor(msg) { super(String(msg ?? 'aborted')); this.name = 'AbortError'; }
+  }
+  class FakeErrorEvent { constructor(error) { this.error = error; } }
+  const { Actor, createActors } = await loadTransformed('util/actor.ts', ['Actor', 'createActors'], {
+    ensureError: (e) => (e instanceof Error ? e : new Error(String(e))),
+    isWorker: () => false,
+    subscribe: (target, type, listener, opts) => {
+      target.addEventListener(type, listener, opts);
+      return { unsubscribe: () => target.removeEventListener(type, listener, opts) };
+    },
+    ErrorEvent: FakeErrorEvent,
+    AbortError: FakeAbortError,
+    serialize: (v) => v,
+    deserialize: (v) => v,
+    ThrottledInvoker: class { trigger() {} remove() {} },
+    location: { origin: 'https://app.example.com' },
+    self: {},
+    window: {}
+  });
+
+  function makeWorker() {
+    const target = new EventTarget();
+    target.postMessage = () => {};
+    return target;
+  }
+
+  // Case 1: worker error event rejects pending RPCs and cleans up AbortSignal listeners.
+  const worker1 = makeWorker();
+  const firedErrors = [];
+  const { actors: [actor1] } = createActors([worker1], 'map-1', { fire: (e) => firedErrors.push(e) });
+  const abort1 = new AbortController();
+  const pending1 = actor1.sendAsync({ type: 'PF', data: {} }, abort1);
+  assert.equal(getEventListeners(abort1.signal, 'abort').length, 1);
+  worker1.dispatchEvent(new Event('error'));
+  await assert.rejects(pending1, /Worker failed to load/);
+  assert.equal(getEventListeners(abort1.signal, 'abort').length, 0);
+  assert.equal(firedErrors.length, 1);
+  // Subsequent sendAsync on the failed actor also fails closed immediately instead of hanging.
+  await assert.rejects(actor1.sendAsync({ type: 'PF', data: {} }), /Worker failed to load/);
+
+  // Case 2: actor.remove() rejects pending RPCs with AbortError and cleans up AbortSignal listeners.
+  const worker2 = makeWorker();
+  const actor2 = new Actor(worker2, 'map-2');
+  const abort2 = new AbortController();
+  const pending2 = actor2.sendAsync({ type: 'PF', data: {} }, abort2);
+  assert.equal(getEventListeners(abort2.signal, 'abort').length, 1);
+  actor2.remove();
+  await assert.rejects(pending2, { name: 'AbortError' });
+  assert.equal(getEventListeners(abort2.signal, 'abort').length, 0);
+});

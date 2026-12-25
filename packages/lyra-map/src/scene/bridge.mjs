@@ -1,18 +1,15 @@
 import { captureSceneGlyphObservation, createSceneGlyphRenderer } from './bridge-glyph.mjs';
-import { readCompletionInput } from './completion-data.mjs';
-import { createSceneCompletionOwner } from './completion.mjs';
-import { createSceneCompletionObservation } from './completion-observation.mjs';
-import { captureNativeFrameAuthority, loseNativeFrameContext, readNativeFrameAuthority, registerNativeFrameDemand } from './native-frame-authority.mjs';
 import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
 import { geographicFromEnu, geographicToTile } from './geographic.mjs';
-import { createSceneGlEnvelope } from './gl-state.mjs';
+import { createPointGlEnvelope, createTerrainPointGlEnvelope, createTerrainReadbackGlEnvelope } from './gl-state.mjs';
 import { createLayerLifetime } from './lifetime.mjs';
-import { assertNativeTerrainAuthority, captureNativeTerrainAuthority } from './native-terrain-authority.mjs';
 import { projectionOriginFor } from './projection.mjs';
 import { createSceneResourceLedger } from './resource-ledger.mjs';
 import { createTerrainNativeBatch } from './terrain-native.mjs';
 import { createTerrainPointQueue } from './terrain-points.mjs';
-import { exactArray, isCompletionScopeAdmitted, isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
+import { exactArray, isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
+
+let cachedCompletionRuntime;
 
 const fail = () => { throw new TypeError('Scene bridge is unavailable.'); };
 /** Input over a documented count bound reports `limit` rather than a generic engine failure. */
@@ -83,16 +80,17 @@ export function createSceneBridge(map, host) {
   let pollingStyleReady = false;
   let active, operation, activeCallback, releaseInput, reconcileRevision = 0, installationRevision = 0, ownerSequence = 0, contextSequence = 0, terrainDemandSequence = 0;
   let viewRevision = 1, styleRevision = 1, stamp = Object.freeze({}), layout, zoom = 0, terrainSource;
-  let completion, completionDemand = false, completionGeneration = 1, releaseCompletionVisibility, watchVisibility;
+  let completionRuntime = completionHost ? cachedCompletionRuntime : undefined;
+  let completion, completionPort, completionDemand = false, completionGeneration = 1, releaseCompletionVisibility, watchVisibility;
   const installedRecords = completionHost ? new WeakMap() : undefined;
   const observationRecords = completionHost ? new WeakMap() : undefined;
   const completionResults = completionHost ? new WeakMap() : undefined;
   const completionOwnerToken = completionHost ? Object.freeze({}) : undefined;
 
   function completionInput() {
-    if (!completionHost || !baseCurrent()) return undefined;
+    if (!completionHost || !completionRuntime || !baseCurrent()) return undefined;
     const value = completionHost.captureInput(), renderInput = capture();
-    if (!baseCurrent() || !readCompletionInput(value, renderInput)) return undefined;
+    if (!baseCurrent() || !completionRuntime.readCompletionInput(value, renderInput)) return undefined;
     return completionHost.captureInput() === value && capture() === renderInput && baseCurrent() ? value : undefined;
   }
   function completionCurrent(owner, input) {
@@ -104,10 +102,10 @@ export function createSceneBridge(map, host) {
   function updateCompletionDemand(owner) {
     if (!owner) return;
     const gl = owner.context?.gl ?? owner.nativeGl;
-    const wanted = Boolean(completionDemand && !disposed && !contextLost && visible && !canvas.ownerDocument?.hidden &&
+    const wanted = Boolean(completionRuntime && completionDemand && !disposed && !contextLost && visible && !canvas.ownerDocument?.hidden &&
       !owner.retired && gl && !owner.context?.lost && owner.layer);
     if (!wanted && owner.releaseCompletion) { const release = owner.releaseCompletion; owner.releaseCompletion = undefined; release(); }
-    if (wanted && !owner.releaseCompletion) owner.releaseCompletion = registerNativeFrameDemand(gl, owner.layer, owner.layer.render);
+    if (wanted && !owner.releaseCompletion) owner.releaseCompletion = completionRuntime.registerNativeFrameDemand(gl, owner.layer, owner.layer.render);
     if (!wanted) owner.observation?.invalidate();
   }
   function invalidateCompletion(reason) {
@@ -118,16 +116,16 @@ export function createSceneBridge(map, host) {
     completion.invalidate(reason);
   }
   function observationAuthorityCurrent(record) {
-    if (!record || record.generation !== completionGeneration || !completionCurrent(record.owner, record.input)) return false;
-    try { readNativeFrameAuthority(record.authority, record.owner.context.gl, 'render'); }
+    if (!record || !completionRuntime || record.generation !== completionGeneration || !completionCurrent(record.owner, record.input)) return false;
+    try { completionRuntime.readNativeFrameAuthority(record.authority, record.owner.context.gl, 'render'); }
     catch {
-      try { readNativeFrameAuthority(record.authority, record.owner.context.gl, 'completed'); }
+      try { completionRuntime.readNativeFrameAuthority(record.authority, record.owner.context.gl, 'completed'); }
       catch { return false; }
     }
     if (record.generation !== completionGeneration || !completionCurrent(record.owner, record.input)) return false;
-    try { readNativeFrameAuthority(record.authority, record.owner.context.gl, 'render'); return true; }
+    try { completionRuntime.readNativeFrameAuthority(record.authority, record.owner.context.gl, 'render'); return true; }
     catch {
-      try { readNativeFrameAuthority(record.authority, record.owner.context.gl, 'completed'); return true; }
+      try { completionRuntime.readNativeFrameAuthority(record.authority, record.owner.context.gl, 'completed'); return true; }
       catch { return false; }
     }
   }
@@ -139,11 +137,12 @@ export function createSceneBridge(map, host) {
   }
   function observationFor(owner) {
     if (owner.observation) return owner.observation;
+    if (!completionRuntime) return undefined;
     const window = canvas.ownerDocument?.defaultView;
     if (!window || typeof window.requestAnimationFrame !== 'function' || typeof window.cancelAnimationFrame !== 'function' ||
         typeof window.performance?.now !== 'function') return undefined;
     const tickets = new WeakMap();
-    owner.observation = createSceneCompletionObservation({ gl: owner.context.gl,
+    owner.observation = completionRuntime.createSceneCompletionObservation({ gl: owner.context.gl,
       isCurrent: () => owner.observationGeneration === completionGeneration && completionCurrent(owner, owner.observationInput),
       requestAnimationFrame: callback => window.requestAnimationFrame(callback),
       cancelAnimationFrame: handle => window.cancelAnimationFrame(handle), now: () => window.performance.now(),
@@ -164,13 +163,13 @@ export function createSceneBridge(map, host) {
   }
   function completeMarkerPaint(owner, frame, authority) {
     const input = completionInput(), callback = activeCallback, generation = completionGeneration;
-    if (!input || !completionCurrent(owner, input)) return;
+    if (!input || !completionRuntime || !completionCurrent(owner, input)) return;
     let facts;
-    try { facts = readNativeFrameAuthority(authority, owner.context.gl, 'render'); }
+    try { facts = completionRuntime.readNativeFrameAuthority(authority, owner.context.gl, 'render'); }
     catch { return; }
     if (input.phase !== 'resolved' || input.members.length !== 1 || input.members[0].kind !== 'marker' ||
         owner.input.markers.length !== 1 || input.members[0].id !== owner.input.markers[0].id ||
-        !isCompletionScopeAdmitted(facts, { layerID, markerCount: owner.input.markers.length,
+        !completionRuntime.isCompletionScopeAdmitted(facts, { layerID, markerCount: owner.input.markers.length,
           altitudeReference: input.members[0].target?.position.altitudeReference })) return;
     const member = input.members[0], marker = owner.input.markers[0];
     const plan = captureSceneGlyphObservation(owner.glyph, frame, marker, authority);
@@ -308,17 +307,12 @@ export function createSceneBridge(map, host) {
     if (!local()) return false;
     if (token.dispose) return true;
     if (!current(token.owner) || !local()) return false;
-    if (token.authority?.status === 'refused') return false;
-    if (token.authority?.status === 'admitted') {
-      try { assertNativeTerrainAuthority(token.authority.authority, token.context.gl, token.callback.originalHook); }
-      catch { return false; }
-    }
     return local();
   }
   function withOperation(context, owner, kind, work, callback = activeCallback) {
     if (operation || context.lost || !retainedContexts.has(context)) fail();
     const dispose = kind.endsWith('dispose');
-    const token = { context, owner, dispose, callback, stamp, authority: kind === 'terrain' || kind === 'terrain-readback' ? callback?.authority : undefined };
+    const token = { context, owner, dispose, callback, stamp };
     operation = token;
     try {
       if (!operationCurrent(token)) fail();
@@ -331,9 +325,9 @@ export function createSceneBridge(map, host) {
     let context = contexts.get(gl);
     if (context && !context.lost) return context;
     context = { gl, epoch: ++contextSequence, lost: false, owners: new Set(), samplers: new Set() };
-    context.pointEnvelope = createSceneGlEnvelope(gl, { profile: 'point', isCurrent: () => operationCurrent(operation) });
-    context.terrainEnvelope = createSceneGlEnvelope(gl, { profile: 'terrain-point', epoch: context.epoch, isCurrent: () => operationCurrent(operation) });
-    context.readbackEnvelope = createSceneGlEnvelope(gl, { profile: 'terrain-readback', isCurrent: () => operationCurrent(operation) });
+    context.pointEnvelope = createPointGlEnvelope(gl, { isCurrent: () => operationCurrent(operation) });
+    context.terrainEnvelope = createTerrainPointGlEnvelope(gl, { epoch: context.epoch, isCurrent: () => operationCurrent(operation) });
+    context.readbackEnvelope = createTerrainReadbackGlEnvelope(gl, { isCurrent: () => operationCurrent(operation) });
     contexts.set(gl, context); retainedContexts.add(context);
     return context;
   }
@@ -351,7 +345,7 @@ export function createSceneBridge(map, host) {
     const isActive = active?.context === context;
     const first = isActive && !contextLost;
     const input = isActive ? active.input : undefined;
-    if (completion) { loseNativeFrameContext(context.gl); invalidateCompletion('context'); }
+    if (completionRuntime) { completionRuntime.loseNativeFrameContext(context.gl); invalidateCompletion('context'); }
     if (isActive) { contextLost = true; waitingStyleReady = false; wakeup = false; reconcileRevision++; }
     queueMicrotask(() => {
       if (active?.context === context) retire(active, 'context-lost');
@@ -532,15 +526,15 @@ export function createSceneBridge(map, host) {
         if (value !== owner || !current(owner) || !visible) return;
         if (owner.context.gl.isContextLost()) { observeContextLoss(owner.context); return; }
         let authority;
-        if (completionDemand && completion) {
-          const captured = captureNativeFrameAuthority(owner.context.gl, owner.layer, owner.layer.render, activeCallback?.originalArgs);
+        if (completionDemand && completion && completionRuntime) {
+          const captured = completionRuntime.captureNativeFrameAuthority(owner.context.gl, owner.layer, owner.layer.render, activeCallback?.originalArgs);
           if (captured.status === 'admitted') authority = captured.authority;
           if (owner.lastCompletionAuthority !== authority) {
             invalidateCompletion('paint');
             owner.lastCompletionAuthority = authority;
           }
         }
-        owner.glyph.render(frame, owner.input.markers, authority);
+        owner.glyph.render(frame, owner.input.markers, authority, completionRuntime?.readNativeFrameAuthority);
         if (authority) {
           try { completeMarkerPaint(owner, frame, authority); }
           catch { completion?.invalidate('observation'); }
@@ -597,7 +591,7 @@ export function createSceneBridge(map, host) {
             const handle = map.getLayer(layer.id);
             if (handle && handle === map.getLayer(layer.id) && current(owner)) {
               owner.installationHandle = handle;
-              if (completion && gl.canvas === canvas && current(owner)) {
+              if (completionHost && gl.canvas === canvas && current(owner)) {
                 owner.nativeGl = gl; updateCompletionDemand(owner);
               }
             }
@@ -628,10 +622,8 @@ export function createSceneBridge(map, host) {
         if (!current(owner) || !owner.input.allocation) fail();
         const input = owner.input, identity = owner.identity, revision = viewRevision;
         const originalHook = args.renderTerrainHeightMap;
-        const callback = { owner, identity, stamp, live: true, originalHook,
-          authority: captureNativeTerrainAuthority(owner.context.gl, originalHook) };
+        const callback = { owner, identity, stamp, live: true, originalHook };
         if (completionDemand) { callback.originalArgs = args; callback.rawTransition = undefined; }
-        if (callback.authority.status === 'refused') fail();
         activeCallback = callback; wakeup = false;
         const valid = () => callback.live && activeCallback === callback && !nativeSignal.aborted && current(owner) && owner.identity === identity && revision === viewRevision;
         let lease;
@@ -719,11 +711,28 @@ export function createSceneBridge(map, host) {
   function lost() {
     const first = !contextLost, input = active?.input;
     contextLost = true; waitingStyleReady = false; wakeup = false; reconcileRevision++;
-    for (const context of retainedContexts) { context.lost = true; if (completion) loseNativeFrameContext(context.gl); }
+    for (const context of retainedContexts) { context.lost = true; if (completionRuntime) completionRuntime.loseNativeFrameContext(context.gl); }
     invalidateCompletion('context');
     retire(active, 'context-lost');
     for (const owner of [...owners]) { owner.retired = true; cleanupOwner(owner); }
     for (const context of retainedContexts) for (const sampler of [...context.samplers]) retireSampler(sampler, true);
+    cleanupListeners();
+    if (first && !disposed && !signal.aborted) {
+      report('context-lost');
+      if (input) notifyState('unavailable', input, 'context-lost');
+    }
+  }
+  function lostFromMap() {
+    const first = !contextLost, input = active?.input;
+    contextLost = true; waitingStyleReady = false; wakeup = false; reconcileRevision++;
+    for (const context of retainedContexts) {
+      if (context.gl.isContextLost()) context.lost = true;
+      if (completionRuntime) completionRuntime.loseNativeFrameContext(context.gl);
+    }
+    invalidateCompletion('context');
+    retire(active, active?.context?.lost ? 'context-lost' : 'style');
+    for (const owner of [...owners]) { owner.retired = true; cleanupOwner(owner); }
+    for (const context of retainedContexts) for (const sampler of [...context.samplers]) retireSampler(sampler, context.lost);
     cleanupListeners();
     if (first && !disposed && !signal.aborted) {
       report('context-lost');
@@ -773,25 +782,15 @@ export function createSceneBridge(map, host) {
       } catch { report('engine'); }
       finally { pollingStyleReady = false; }
     });
+    listen('webglcontextlost', lostFromMap);
+    listen('webglcontextrestored', restored);
     if (completionHost) {
-      completion = createSceneCompletionOwner({
-        captureInput() { const value = completionInput(); if (!value) fail(); return value; },
-        subscribeInput: changed => completionHost.subscribeInput(changed),
-        claimPaintSerial: expected => completionHost.claimPaintSerial(expected),
-        captureCameraFacts: expected => completionHost.captureCameraFacts(expected)
-      }, {
-        isCurrent: () => baseCurrent() && visible && !canvas.ownerDocument?.hidden,
-        isInstalled: installedCurrent,
-        isObservationCurrent: (observation, input) => observation.input === input && observationAuthorityCurrent(observationRecords.get(observation)),
-        isResultCurrent: (issue, result) => completionResults.get(result) === issue,
-        requestFrame,
-        setDemand(value) { completionDemand = Boolean(value); updateCompletionDemand(active); },
-        retireIssue() { for (const owner of owners) owner.observation?.invalidate(); }
-      });
       let watched;
+      const pendingWatches = [], pendingSubscribers = [];
+      let pendingFrameRequest = false;
       const hidden = () => {
         watchVisibility();
-        completion.setVisible(visible && !canvas.ownerDocument?.hidden);
+        completion?.setVisible(visible && !canvas.ownerDocument?.hidden);
         invalidateCompletion('visibility'); updateCompletionDemand(active);
       };
       releaseCompletionVisibility = () => { const document = watched; watched = undefined; document?.removeEventListener('visibilitychange', hidden); };
@@ -804,6 +803,72 @@ export function createSceneBridge(map, host) {
       };
       watchVisibility();
       for (const name of ['data', 'dataloading', 'styledata', 'sourcedata']) listen(name, () => invalidateCompletion('content'));
+      const attachCompletion = runtime => {
+        if (disposed || signal.aborted || completion) return;
+        completionRuntime = runtime;
+        completion = runtime.createSceneCompletionOwner({
+          captureInput() { const value = completionInput(); if (!value) fail(); return value; },
+          subscribeInput: changed => completionHost.subscribeInput(changed),
+          claimPaintSerial: expected => completionHost.claimPaintSerial(expected),
+          captureCameraFacts: expected => completionHost.captureCameraFacts(expected)
+        }, {
+          isCurrent: () => baseCurrent() && visible && !canvas.ownerDocument?.hidden,
+          isInstalled: installedCurrent,
+          isObservationCurrent: (observation, input) => observation.input === input && observationAuthorityCurrent(observationRecords.get(observation)),
+          isResultCurrent: (issue, result) => completionResults.get(result) === issue,
+          requestFrame,
+          setDemand(value) { completionDemand = Boolean(value); updateCompletionDemand(active); },
+          retireIssue() { for (const owner of owners) owner.observation?.invalidate(); }
+        });
+        for (const entry of pendingSubscribers.splice(0)) {
+          if (entry.active) entry.release = completion.port.subscribeCompletedFrames(entry.callback);
+        }
+        for (const entry of pendingWatches.splice(0)) {
+          if (entry.active) entry.release = completion.port.watchTarget(entry.id);
+        }
+        completion.setVisible(visible && !canvas.ownerDocument?.hidden);
+        if (pendingFrameRequest) { pendingFrameRequest = false; completion.port.requestFrame(); }
+        updateCompletionDemand(active);
+      };
+      const noop = () => {};
+      completionPort = Object.freeze({
+        watchTarget(id) {
+          if (disposed) return noop;
+          if (completion) return completion.port.watchTarget(id);
+          if (typeof id !== 'string' || id.length > 1024 || !id.trim()) fail();
+          const entry = { id, active: true, release: undefined };
+          pendingWatches.push(entry);
+          return () => {
+            if (!entry.active) return;
+            entry.active = false;
+            entry.release?.();
+          };
+        },
+        subscribeCompletedFrames(callback) {
+          if (disposed) return noop;
+          if (completion) return completion.port.subscribeCompletedFrames(callback);
+          if (typeof callback !== 'function') fail();
+          const entry = { callback, active: true, release: undefined };
+          pendingSubscribers.push(entry);
+          return () => {
+            if (!entry.active) return;
+            entry.active = false;
+            entry.release?.();
+          };
+        },
+        current(frame, id, targetToken) { return completion ? completion.port.current(frame, id, targetToken) : false; },
+        projectTarget(frame, id) { return completion ? completion.port.projectTarget(frame, id) : undefined; },
+        requestFrame() {
+          if (disposed) return;
+          if (completion) completion.port.requestFrame();
+          else pendingFrameRequest = true;
+        }
+      });
+      if (cachedCompletionRuntime) attachCompletion(cachedCompletionRuntime);
+      else void import('./completion-runtime.mjs').then(runtime => {
+        cachedCompletionRuntime = runtime;
+        attachCompletion(runtime);
+      }, noop);
     }
     canvas.addEventListener('webglcontextlost', lost, true);
     canvas.addEventListener('webglcontextrestored', restored);
@@ -813,7 +878,7 @@ export function createSceneBridge(map, host) {
     if (disposed) { const release = releaseInput; releaseInput = undefined; release(); }
     else if (signal.aborted) dispose(); else schedule();
   } catch (error) { dispose(); throw error; }
-  return Object.freeze({ invalidateStyle, requestFrame, dispose, ...(completion ? { completion: completion.port } : {}),
+  return Object.freeze({ invalidateStyle, requestFrame, dispose, ...(completionPort ? { completion: completionPort } : {}),
     setVisible(value) {
       const previous = visible; visible = Boolean(value); active?.lifetime.setVisible(visible); watchVisibility?.();
       completion?.setVisible(visible && !canvas.ownerDocument?.hidden);

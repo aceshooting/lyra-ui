@@ -54,7 +54,7 @@ const [painterSource, customSource] = await Promise.all([
 ]);
 const nativeFramePlugin = createNativeFramePlugin(Object.freeze({
   enabled: nativeFrameSourcesMatch({ painter: painterSource, drawCustom: customSource }),
-  registryId: resolve(packageRoot, 'src/scene/native-frame-authority.mjs'), upstreamRoot
+  hookId: resolve(packageRoot, 'src/scene/native-frame-hook.mjs'), upstreamRoot
 }));
 
 await rm(outputRoot, { recursive: true, force: true });

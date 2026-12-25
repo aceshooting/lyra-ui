@@ -95,10 +95,8 @@ function rasterOperations(gl, state) {
  * Native resource mutation, map/style reentry and asynchronous GL work are excluded;
  * host notifications must be deferred until after the operation returns.
  */
-export function createSceneGlEnvelope(gl, options) {
-  if (options?.profile === 'three-model' || options?.profile === 'terrain-point') return createCompleteEnvelope(gl, options);
-  if (options?.profile === 'terrain-readback') return createReadbackEnvelope(gl, options);
-  if (options?.profile !== 'point' || typeof options.isCurrent !== 'function' ||
+export function createPointGlEnvelope(gl, options) {
+  if (typeof options?.isCurrent !== 'function' ||
       typeof gl?.isContextLost !== 'function' || typeof gl.bindVertexArray !== 'function' ||
       typeof gl.getQuery !== 'function') fail();
   const isCurrent = options.isCurrent;
@@ -167,8 +165,8 @@ export function createSceneGlEnvelope(gl, options) {
  * Restores only the pack-buffer binding. Fence polls, buffer readback and deletion of owned,
  * unbound handles touch no other context state, so they skip the complete inventory.
  */
-function createReadbackEnvelope(gl, options) {
-  const isCurrent = options.isCurrent;
+export function createTerrainReadbackGlEnvelope(gl, options) {
+  const isCurrent = options?.isCurrent;
   if (typeof isCurrent !== 'function' || typeof gl?.isContextLost !== 'function') fail();
   const { liveContext, invoke } = createContextGuard(gl, false);
   let disposed = false, running = false;
@@ -206,16 +204,215 @@ function copyTuple(value, length) {
   return Object.freeze(result);
 }
 
-/** Shared raw-state inventory with distinct model-target and numeric-terrain admission. */
-function createCompleteEnvelope(gl, options) {
-  const terrain = options.profile === 'terrain-point';
+function createGlColorReader(gl, liveContext) {
+  return function color(name) {
+    if (!(name in gl)) return Object.freeze({ present: false });
+    if (!liveContext()) fail();
+    const value = Reflect.get(gl, name, gl);
+    if (value !== 'srgb' && value !== 'display-p3') fail();
+    return Object.freeze({ present: true, value });
+  };
+}
+
+function readCompleteLimits(gl, invoke) {
+  const result = Object.create(null);
+  for (const name of ['MAX_DRAW_BUFFERS', 'MAX_COLOR_ATTACHMENTS', 'MAX_UNIFORM_BUFFER_BINDINGS', 'MAX_VERTEX_ATTRIBS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS']) {
+    const value = invoke('getParameter', gl[name]);
+    if (!positiveInteger(value)) fail();
+    result[name] = value;
+  }
+  return Object.freeze(result);
+}
+
+function captureCompleteState(gl, liveContext, invoke, counts, color, captureElementBuffers) {
+  const state = captureScalarState(gl, invoke, true);
+  assertBoundObjectsValid(state, invoke);
+  if (captureElementBuffers) {
+    const readElementBuffer = () => {
+      const buffer = invoke('getParameter', gl.ELEMENT_ARRAY_BUFFER_BINDING);
+      if (buffer !== null && !invoke('isBuffer', buffer)) fail();
+      return buffer;
+    };
+    const entry = readElementBuffer();
+    let defaultBuffer = entry;
+    if (state.VERTEX_ARRAY_BINDING !== null) {
+      try {
+        invoke('bindVertexArray', null);
+        defaultBuffer = readElementBuffer();
+      } finally {
+        if (liveContext()) invoke('bindVertexArray', state.VERTEX_ARRAY_BINDING);
+      }
+    }
+    state.elementBuffers = Object.freeze({ entry, defaultBuffer });
+  }
+  state.enabled = Object.freeze(capabilities.map(name => invoke('isEnabled', gl[name])));
+  state.RENDERBUFFER_BINDING = invoke('getParameter', gl.RENDERBUFFER_BINDING);
+  state.READ_BUFFER = invoke('getParameter', gl.READ_BUFFER);
+  const drawBufferCount = state.DRAW_FRAMEBUFFER_BINDING === null ? 1 : counts.MAX_DRAW_BUFFERS;
+  state.drawBuffers = Object.freeze(Array.from({ length: drawBufferCount }, (_, index) => invoke('getParameter', gl.DRAW_BUFFER0 + index)));
+  state.buffers = Object.freeze(bufferTargets.map(name => invoke('getParameter', gl[`${name}_BINDING`])));
+  state.ubos = Object.freeze(Array.from({ length: counts.MAX_UNIFORM_BUFFER_BINDINGS }, (_, index) => {
+    const buffer = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_BINDING, index);
+    const start = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_START, index), size = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_SIZE, index);
+    if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(size) || size < 0 || (buffer === null && (start !== 0 || size !== 0))) fail();
+    return Object.freeze({ buffer, start, size });
+  }));
+  state.attributes = Object.freeze(Array.from({ length: counts.MAX_VERTEX_ATTRIBS }, (_, index) => {
+    const value = invoke('getVertexAttrib', index, gl.CURRENT_VERTEX_ATTRIB);
+    const type = attributeMethods.get(typedArrayTag.call(value));
+    if (!type || value.length !== 4) fail();
+    return Object.freeze({ method: type, value: copyTuple(value, 4) });
+  }));
+  state.ACTIVE_TEXTURE = invoke('getParameter', gl.ACTIVE_TEXTURE);
+  const units = [];
+  try {
+    for (let index = 0; index < counts.MAX_COMBINED_TEXTURE_IMAGE_UNITS; index++) {
+      if (!liveContext()) fail();
+      invoke('activeTexture', gl.TEXTURE0 + index);
+      units.push(Object.freeze({ textures: Object.freeze(textureParameters.map(name => invoke('getParameter', gl[name]))),
+        sampler: invoke('getParameter', gl.SAMPLER_BINDING) }));
+    }
+  } finally {
+    if (liveContext()) invoke('activeTexture', state.ACTIVE_TEXTURE);
+  }
+  state.units = Object.freeze(units);
+  state.pixels = Object.freeze(pixelParameters.map(name => invoke('getParameter', gl[name])));
+  state.drawingColor = color('drawingBufferColorSpace');
+  state.unpackColor = color('unpackColorSpace');
+  return state;
+}
+
+function validateLegalBuffers(gl, state, limits) {
+  const draw = state.DRAW_FRAMEBUFFER_BINDING;
+  if (draw === null) {
+    if ((state.drawBuffers[0] !== gl.BACK && state.drawBuffers[0] !== gl.NONE) ||
+        state.drawBuffers.slice(1).some(value => value !== gl.NONE)) fail();
+  } else if (state.drawBuffers.some((value, index) => value !== gl.NONE && value !== gl.COLOR_ATTACHMENT0 + index)) fail();
+  const read = state.READ_BUFFER;
+  if (state.READ_FRAMEBUFFER_BINDING === null) {
+    if (read !== gl.BACK && read !== gl.NONE) fail();
+  } else if (read !== gl.NONE && (!Number.isSafeInteger(read) || read < gl.COLOR_ATTACHMENT0 || read >= gl.COLOR_ATTACHMENT0 + limits.MAX_COLOR_ATTACHMENTS)) fail();
+}
+
+function applyUploadBaseline(gl, invoke, state, disableScissor) {
+  invoke('bindBuffer', gl.PIXEL_PACK_BUFFER, null); invoke('bindBuffer', gl.PIXEL_UNPACK_BUFFER, null);
+  for (let index = 0; index < state.units.length; index++) invoke('bindSampler', index, null);
+  invoke('activeTexture', gl.TEXTURE0);
+  for (const name of pixelParameters) {
+    const value = name.endsWith('ALIGNMENT') ? 4 : name === 'UNPACK_COLORSPACE_CONVERSION_WEBGL' ? gl.NONE :
+      name === 'UNPACK_FLIP_Y_WEBGL' || name === 'UNPACK_PREMULTIPLY_ALPHA_WEBGL' ? false : 0;
+    invoke('pixelStorei', gl[name], value);
+  }
+  invoke('disable', gl.RASTERIZER_DISCARD);
+  if (disableScissor) invoke('disable', gl.SCISSOR_TEST);
+}
+
+function restoreCompleteState(gl, liveContext, state, color, restoreElementBuffers) {
+  let failed = false;
+  const attempt = work => {
+    if (!liveContext()) { failed = true; return false; }
+    try { work(); return true; } catch { failed = true; return false; }
+  };
+  const call = (name, ...args) => attempt(() => gl[name](...args));
+  const drawBound = call('bindFramebuffer', gl.DRAW_FRAMEBUFFER, state.DRAW_FRAMEBUFFER_BINDING);
+  const readBound = call('bindFramebuffer', gl.READ_FRAMEBUFFER, state.READ_FRAMEBUFFER_BINDING);
+  if (drawBound) call('drawBuffers', state.DRAW_FRAMEBUFFER_BINDING === null ? [state.drawBuffers[0]] : [...state.drawBuffers]);
+  if (readBound) call('readBuffer', state.READ_BUFFER);
+  call('bindRenderbuffer', gl.RENDERBUFFER, state.RENDERBUFFER_BINDING);
+  for (let index = 0; index < state.ubos.length; index++) {
+    const { buffer, start, size } = state.ubos[index];
+    if (buffer !== null && size > 0) call('bindBufferRange', gl.UNIFORM_BUFFER, index, buffer, start, size);
+    else call('bindBufferBase', gl.UNIFORM_BUFFER, index, buffer);
+  }
+  for (let index = 0; index < bufferTargets.length; index++) call('bindBuffer', gl[bufferTargets[index]], state.buffers[index]);
+  for (let index = 0; index < state.units.length; index++) {
+    const selected = call('activeTexture', gl.TEXTURE0 + index);
+    if (selected) for (let targetIndex = 0; targetIndex < textureTargets.length; targetIndex++) call('bindTexture', gl[textureTargets[targetIndex]], state.units[index].textures[targetIndex]);
+    call('bindSampler', index, state.units[index].sampler);
+  }
+  call('activeTexture', state.ACTIVE_TEXTURE);
+  for (let index = 0; index < state.attributes.length; index++) call(state.attributes[index].method, index, state.attributes[index].value);
+  if (restoreElementBuffers) {
+    if (call('bindVertexArray', null)) call('bindBuffer', gl.ELEMENT_ARRAY_BUFFER, state.elementBuffers.defaultBuffer);
+    if (state.VERTEX_ARRAY_BINDING !== null && call('bindVertexArray', state.VERTEX_ARRAY_BINDING)) {
+      call('bindBuffer', gl.ELEMENT_ARRAY_BUFFER, state.elementBuffers.entry);
+    }
+  } else call('bindVertexArray', state.VERTEX_ARRAY_BINDING);
+  call('bindBuffer', gl.ARRAY_BUFFER, state.ARRAY_BUFFER_BINDING);
+  for (const [method, ...args] of rasterOperations(gl, state)) call(method, ...args);
+  for (let index = 0; index < pixelParameters.length; index++) call('pixelStorei', gl[pixelParameters[index]], state.pixels[index]);
+  attempt(() => {
+    const actual = color('drawingBufferColorSpace');
+    if (actual.present !== state.drawingColor.present || actual.value !== state.drawingColor.value) fail();
+  });
+  attempt(() => {
+    const actual = color('unpackColorSpace');
+    if (actual.present !== state.unpackColor.present) fail();
+    if (actual.present && actual.value !== state.unpackColor.value) {
+      if (!Reflect.set(gl, 'unpackColorSpace', state.unpackColor.value, gl)) fail();
+    }
+  });
+  call('useProgram', state.CURRENT_PROGRAM);
+  return !failed;
+}
+
+/** Complete raw-state inventory for terrain point sampling. */
+export function createTerrainPointGlEnvelope(gl, options) {
   const epoch = ownField(options, 'epoch'), isCurrent = ownField(options, 'isCurrent');
-  const targetMetadata = terrain ? undefined : ownField(options, 'targetMetadata');
-  if (!positiveInteger(epoch) || typeof isCurrent !== 'function' || !terrain && typeof targetMetadata !== 'function' ||
+  if (!positiveInteger(epoch) || typeof isCurrent !== 'function' ||
       typeof gl?.isContextLost !== 'function' || typeof gl.getIndexedParameter !== 'function' ||
       typeof gl.bindVertexArray !== 'function' || typeof gl.getQuery !== 'function') fail();
   const guard = createContextGuard(gl, false);
   const { liveContext, invoke } = guard;
+  const color = createGlColorReader(gl, liveContext);
+  let disposed = false, active, limits;
+  const local = token => !disposed && !guard.lost && active === token;
+  const current = token => {
+    if (!local(token)) return false;
+    const admitted = isCurrent();
+    return local(token) && Boolean(admitted) && liveContext();
+  };
+  const check = token => { if (!current(token)) fail(); };
+  return Object.freeze({
+    run(work) {
+      if (disposed || guard.lost || active || typeof work !== 'function') fail();
+      const token = {}; active = token;
+      let state, result, failed = false;
+      try {
+        if (!liveContext()) fail();
+        check(token); assertPreflightClear(gl, invoke); check(token);
+        limits ??= readCompleteLimits(gl, invoke);
+        state = captureCompleteState(gl, liveContext, invoke, limits, color, true);
+        check(token);
+        validateLegalBuffers(gl, state, limits);
+        applyUploadBaseline(gl, invoke, state, true);
+        check(token);
+        result = work();
+        rejectThenable(result);
+        check(token);
+      } catch { failed = true; }
+      finally {
+        try { if (state && !restoreCompleteState(gl, liveContext, state, color, true)) failed = true; }
+        catch { failed = true; }
+        active = undefined;
+      }
+      if (failed) fail();
+      return result;
+    },
+    dispose() { disposed = true; }
+  });
+}
+
+/** Complete raw-state inventory with target admission for optional Three.js companion verification. */
+function createThreeModelGlEnvelope(gl, options) {
+  const epoch = ownField(options, 'epoch'), isCurrent = ownField(options, 'isCurrent');
+  const targetMetadata = ownField(options, 'targetMetadata');
+  if (!positiveInteger(epoch) || typeof isCurrent !== 'function' || typeof targetMetadata !== 'function' ||
+      typeof gl?.isContextLost !== 'function' || typeof gl.getIndexedParameter !== 'function' ||
+      typeof gl.bindVertexArray !== 'function' || typeof gl.getQuery !== 'function') fail();
+  const guard = createContextGuard(gl, false);
+  const { liveContext, invoke } = guard;
+  const color = createGlColorReader(gl, liveContext);
   let disposed = false, active, limits;
   const local = token => !disposed && !guard.lost && active === token;
   function current(token) {
@@ -224,98 +421,6 @@ function createCompleteEnvelope(gl, options) {
     return local(token) && Boolean(admitted) && liveContext();
   }
   function check(token) { if (!current(token)) fail(); }
-  function preflight(token) {
-    if (!liveContext()) fail();
-    check(token);
-    assertPreflightClear(gl, invoke);
-    check(token);
-  }
-  function readLimits() {
-    if (limits) return limits;
-    const result = Object.create(null);
-    for (const name of ['MAX_DRAW_BUFFERS', 'MAX_COLOR_ATTACHMENTS', 'MAX_UNIFORM_BUFFER_BINDINGS', 'MAX_VERTEX_ATTRIBS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS']) {
-      const value = invoke('getParameter', gl[name]);
-      if (!positiveInteger(value)) fail();
-      result[name] = value;
-    }
-    limits = Object.freeze(result);
-    return limits;
-  }
-  function color(name) {
-    if (!(name in gl)) return Object.freeze({ present: false });
-    if (!liveContext()) fail();
-    const value = Reflect.get(gl, name, gl);
-    if (value !== 'srgb' && value !== 'display-p3') fail();
-    return Object.freeze({ present: true, value });
-  }
-  function capture() {
-    const counts = readLimits(), state = captureScalarState(gl, invoke, true);
-    assertBoundObjectsValid(state, invoke);
-    if (terrain) {
-      const readElementBuffer = () => {
-        const buffer = invoke('getParameter', gl.ELEMENT_ARRAY_BUFFER_BINDING);
-        if (buffer !== null && !invoke('isBuffer', buffer)) fail();
-        return buffer;
-      };
-      const entry = readElementBuffer();
-      let defaultBuffer = entry;
-      if (state.VERTEX_ARRAY_BINDING !== null) {
-        try {
-          invoke('bindVertexArray', null);
-          defaultBuffer = readElementBuffer();
-        } finally {
-          if (liveContext()) invoke('bindVertexArray', state.VERTEX_ARRAY_BINDING);
-        }
-      }
-      state.elementBuffers = Object.freeze({ entry, defaultBuffer });
-    }
-    state.enabled = Object.freeze(capabilities.map(name => invoke('isEnabled', gl[name])));
-    state.RENDERBUFFER_BINDING = invoke('getParameter', gl.RENDERBUFFER_BINDING);
-    state.READ_BUFFER = invoke('getParameter', gl.READ_BUFFER);
-    const drawBufferCount = state.DRAW_FRAMEBUFFER_BINDING === null ? 1 : counts.MAX_DRAW_BUFFERS;
-    state.drawBuffers = Object.freeze(Array.from({ length: drawBufferCount }, (_, index) => invoke('getParameter', gl.DRAW_BUFFER0 + index)));
-    state.buffers = Object.freeze(bufferTargets.map(name => invoke('getParameter', gl[`${name}_BINDING`])));
-    state.ubos = Object.freeze(Array.from({ length: counts.MAX_UNIFORM_BUFFER_BINDINGS }, (_, index) => {
-      const buffer = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_BINDING, index);
-      const start = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_START, index), size = invoke('getIndexedParameter', gl.UNIFORM_BUFFER_SIZE, index);
-      if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(size) || size < 0 || (buffer === null && (start !== 0 || size !== 0))) fail();
-      return Object.freeze({ buffer, start, size });
-    }));
-    state.attributes = Object.freeze(Array.from({ length: counts.MAX_VERTEX_ATTRIBS }, (_, index) => {
-      const value = invoke('getVertexAttrib', index, gl.CURRENT_VERTEX_ATTRIB);
-      const type = attributeMethods.get(typedArrayTag.call(value));
-      if (!type || value.length !== 4) fail();
-      return Object.freeze({ method: type, value: copyTuple(value, 4) });
-    }));
-    state.ACTIVE_TEXTURE = invoke('getParameter', gl.ACTIVE_TEXTURE);
-    const units = [];
-    try {
-      for (let index = 0; index < counts.MAX_COMBINED_TEXTURE_IMAGE_UNITS; index++) {
-        if (!liveContext()) fail();
-        invoke('activeTexture', gl.TEXTURE0 + index);
-        units.push(Object.freeze({ textures: Object.freeze(textureParameters.map(name => invoke('getParameter', gl[name]))),
-          sampler: invoke('getParameter', gl.SAMPLER_BINDING) }));
-      }
-    } finally {
-      if (liveContext()) invoke('activeTexture', state.ACTIVE_TEXTURE);
-    }
-    state.units = Object.freeze(units);
-    state.pixels = Object.freeze(pixelParameters.map(name => invoke('getParameter', gl[name])));
-    state.drawingColor = color('drawingBufferColorSpace');
-    state.unpackColor = color('unpackColorSpace');
-    return state;
-  }
-  function legalBuffers(state) {
-    const draw = state.DRAW_FRAMEBUFFER_BINDING;
-    if (draw === null) {
-      if ((state.drawBuffers[0] !== gl.BACK && state.drawBuffers[0] !== gl.NONE) ||
-          state.drawBuffers.slice(1).some(value => value !== gl.NONE)) fail();
-    } else if (state.drawBuffers.some((value, index) => value !== gl.NONE && value !== gl.COLOR_ATTACHMENT0 + index)) fail();
-    const read = state.READ_BUFFER;
-    if (state.READ_FRAMEBUFFER_BINDING === null) {
-      if (read !== gl.BACK && read !== gl.NONE) fail();
-    } else if (read !== gl.NONE && (!Number.isSafeInteger(read) || read < gl.COLOR_ATTACHMENT0 || read >= gl.COLOR_ATTACHMENT0 + limits.MAX_COLOR_ATTACHMENTS)) fail();
-  }
   function target(token, state, operation) {
     const supplied = targetMetadata();
     check(token);
@@ -325,7 +430,7 @@ function createCompleteEnvelope(gl, options) {
         (outputPolicy !== 'default-srgb' && outputPolicy !== 'unsupported')) fail();
     if (outputPolicy === 'default-srgb' && (draw !== null || !state.drawingColor.present || state.drawingColor.value !== 'srgb')) fail();
     if (operation === 'frame' && outputPolicy !== 'default-srgb') fail();
-    legalBuffers(state);
+    validateLegalBuffers(gl, state, limits);
     const viewport = copyTuple(state.VIEWPORT, 4), scissor = copyTuple(state.SCISSOR_BOX, 4), depthRange = copyTuple(state.DEPTH_RANGE, 2);
     if (![...viewport, ...scissor].every(Number.isSafeInteger) || viewport[2] < 0 || viewport[3] < 0 || scissor[2] < 0 || scissor[3] < 0 ||
         depthRange.some(value => value < 0 || value > 1)) fail();
@@ -336,86 +441,29 @@ function createCompleteEnvelope(gl, options) {
       drawBuffers: Object.freeze(draw === null ? [state.drawBuffers[0]] : [...state.drawBuffers]),
       readBuffer: state.READ_BUFFER, depthRange, depthFunc: state.DEPTH_FUNC, outputPolicy });
   }
-  function uploadBaseline(state) {
-    invoke('bindBuffer', gl.PIXEL_PACK_BUFFER, null); invoke('bindBuffer', gl.PIXEL_UNPACK_BUFFER, null);
-    for (let index = 0; index < state.units.length; index++) invoke('bindSampler', index, null);
-    invoke('activeTexture', gl.TEXTURE0);
-    for (const name of pixelParameters) {
-      const value = name.endsWith('ALIGNMENT') ? 4 : name === 'UNPACK_COLORSPACE_CONVERSION_WEBGL' ? gl.NONE :
-        name === 'UNPACK_FLIP_Y_WEBGL' || name === 'UNPACK_PREMULTIPLY_ALPHA_WEBGL' ? false : 0;
-      invoke('pixelStorei', gl[name], value);
-    }
-    invoke('disable', gl.RASTERIZER_DISCARD);
-    if (terrain) invoke('disable', gl.SCISSOR_TEST);
-  }
-  function restore(state) {
-    let failed = false;
-    const attempt = work => {
-      if (!liveContext()) { failed = true; return false; }
-      try { work(); return true; } catch { failed = true; return false; }
-    };
-    const call = (name, ...args) => attempt(() => gl[name](...args));
-    const drawBound = call('bindFramebuffer', gl.DRAW_FRAMEBUFFER, state.DRAW_FRAMEBUFFER_BINDING);
-    const readBound = call('bindFramebuffer', gl.READ_FRAMEBUFFER, state.READ_FRAMEBUFFER_BINDING);
-    if (drawBound) call('drawBuffers', state.DRAW_FRAMEBUFFER_BINDING === null ? [state.drawBuffers[0]] : [...state.drawBuffers]);
-    if (readBound) call('readBuffer', state.READ_BUFFER);
-    call('bindRenderbuffer', gl.RENDERBUFFER, state.RENDERBUFFER_BINDING);
-    for (let index = 0; index < state.ubos.length; index++) {
-      const { buffer, start, size } = state.ubos[index];
-      if (buffer !== null && size > 0) call('bindBufferRange', gl.UNIFORM_BUFFER, index, buffer, start, size);
-      else call('bindBufferBase', gl.UNIFORM_BUFFER, index, buffer);
-    }
-    for (let index = 0; index < bufferTargets.length; index++) call('bindBuffer', gl[bufferTargets[index]], state.buffers[index]);
-    for (let index = 0; index < state.units.length; index++) {
-      const selected = call('activeTexture', gl.TEXTURE0 + index);
-      if (selected) for (let targetIndex = 0; targetIndex < textureTargets.length; targetIndex++) call('bindTexture', gl[textureTargets[targetIndex]], state.units[index].textures[targetIndex]);
-      call('bindSampler', index, state.units[index].sampler);
-    }
-    call('activeTexture', state.ACTIVE_TEXTURE);
-    for (let index = 0; index < state.attributes.length; index++) call(state.attributes[index].method, index, state.attributes[index].value);
-    if (terrain) {
-      if (call('bindVertexArray', null)) call('bindBuffer', gl.ELEMENT_ARRAY_BUFFER, state.elementBuffers.defaultBuffer);
-      if (state.VERTEX_ARRAY_BINDING !== null && call('bindVertexArray', state.VERTEX_ARRAY_BINDING)) {
-        call('bindBuffer', gl.ELEMENT_ARRAY_BUFFER, state.elementBuffers.entry);
-      }
-    } else call('bindVertexArray', state.VERTEX_ARRAY_BINDING);
-    call('bindBuffer', gl.ARRAY_BUFFER, state.ARRAY_BUFFER_BINDING);
-    for (const [method, ...args] of rasterOperations(gl, state)) call(method, ...args);
-    for (let index = 0; index < pixelParameters.length; index++) call('pixelStorei', gl[pixelParameters[index]], state.pixels[index]);
-    attempt(() => {
-      const actual = color('drawingBufferColorSpace');
-      if (actual.present !== state.drawingColor.present || actual.value !== state.drawingColor.value) fail();
-    });
-    attempt(() => {
-      const actual = color('unpackColorSpace');
-      if (actual.present !== state.unpackColor.present) fail();
-      if (actual.present && actual.value !== state.unpackColor.value) {
-        if (!Reflect.set(gl, 'unpackColorSpace', state.unpackColor.value, gl)) fail();
-      }
-    });
-    call('useProgram', state.CURRENT_PROGRAM);
-    return !failed;
-  }
   return Object.freeze({
     run(operation, work) {
-      if (terrain) { work = operation; operation = 'terrain'; }
-      if (disposed || guard.lost || active || !(terrain ? operation === 'terrain' : ['construct', 'frame', 'dispose'].includes(operation)) || typeof work !== 'function') fail();
+      if (disposed || guard.lost || active || !['construct', 'frame', 'dispose'].includes(operation) || typeof work !== 'function') fail();
       const token = {}; active = token;
       let state, result, failed = false;
       try {
-        preflight(token); state = capture(); check(token);
-        if (terrain) legalBuffers(state);
-        const paintTarget = terrain ? undefined : target(token, state, operation);
-        uploadBaseline(state); check(token);
+        if (!liveContext()) fail();
+        check(token); assertPreflightClear(gl, invoke); check(token);
+        limits ??= readCompleteLimits(gl, invoke);
+        state = captureCompleteState(gl, liveContext, invoke, limits, color, false);
+        check(token);
+        const paintTarget = target(token, state, operation);
+        applyUploadBaseline(gl, invoke, state, false);
+        check(token);
         const entry = Object.freeze({ epoch, target: paintTarget, isCurrent() {
           try { return current(token); } catch { return false; }
         } });
-        result = terrain ? work() : work(entry);
+        result = work(entry);
         rejectThenable(result);
         check(token);
       } catch { failed = true; }
       finally {
-        try { if (state && !restore(state)) failed = true; }
+        try { if (state && !restoreCompleteState(gl, liveContext, state, color, false)) failed = true; }
         catch { failed = true; }
         active = undefined;
       }
@@ -424,4 +472,13 @@ function createCompleteEnvelope(gl, options) {
     },
     dispose() { disposed = true; }
   });
+}
+
+/** Dispatches to the profile-specific GL state envelope; kept tree-shakeable for production scene bundles. */
+export function createSceneGlEnvelope(gl, options) {
+  if (options?.profile === 'three-model') return createThreeModelGlEnvelope(gl, options);
+  if (options?.profile === 'terrain-point') return createTerrainPointGlEnvelope(gl, options);
+  if (options?.profile === 'terrain-readback') return createTerrainReadbackGlEnvelope(gl, options);
+  if (options?.profile === 'point') return createPointGlEnvelope(gl, options);
+  fail();
 }

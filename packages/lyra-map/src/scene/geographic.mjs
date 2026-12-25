@@ -75,32 +75,3 @@ export function geographicFromEnu(value, point) {
     altitude: radius - EARTH_RADIUS_METERS
   });
 }
-
-/** Interpolates the shortest geographic segment; altitude remains linear meters. */
-export function interpolateGeographic(startValue, endValue, t, options) {
-  const start = position(startValue), end = position(endValue);
-  const authoredMode = options === undefined ? undefined : field(options, 'mode', true);
-  const mode = authoredMode === undefined ? 'great-circle' : authoredMode;
-  if (!finite(t) || t < 0 || t > 1 || (mode !== 'linear' && mode !== 'great-circle')) fail();
-  const altitude = start.altitude + (end.altitude - start.altitude) * t;
-  const delta = canonicalLongitude(end.lngLat[0] - start.lngLat[0]);
-  if (mode === 'linear') return position({
-    lngLat: [start.lngLat[0] + delta * t, start.lngLat[1] + (end.lngLat[1] - start.lngLat[1]) * t], altitude
-  });
-  const unit = ([longitude, latitude]) => {
-    const lng = longitude * radians, lat = latitude * radians;
-    return [Math.cos(lat) * Math.cos(lng), Math.cos(lat) * Math.sin(lng), Math.sin(lat)];
-  };
-  const a = unit(start.lngLat), b = unit(end.lngLat);
-  const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const sine = Math.hypot(...cross);
-  const cosine = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
-  if (cosine < 0 && sine < 1e-8) fail();
-  if (t === 0) return start;
-  if (t === 1) return end;
-  if (sine < 1e-12 && cosine > 0) return position({ lngLat: start.lngLat, altitude });
-  const angle = Math.atan2(sine, cosine);
-  const wa = Math.sin((1 - t) * angle) / sine, wb = Math.sin(t * angle) / sine;
-  const [x, y, z] = a.map((entry, index) => wa * entry + wb * b[index]);
-  return position({ lngLat: [Math.atan2(y, x) * degrees, Math.atan2(z, Math.hypot(x, y)) * degrees], altitude });
-}

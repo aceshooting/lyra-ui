@@ -16,8 +16,9 @@ async function loader(path, names, dependencies) {
   return new Function(...Object.keys(dependencies), javascript + '\nreturn {' + names.join(',') + '};')(...Object.values(dependencies));
 }
 
-async function tileLoader(data) {
+async function tileLoader(data, registeredProtocols = { custom: () => {} }) {
   return (await loader('source/load_tilejson.ts', ['loadTileJson'], {
+    config: { REGISTERED_PROTOCOLS: Object.assign(Object.create(null), registeredProtocols) },
     pick: (value, keys) => Object.fromEntries(keys.filter(key => key in value).map(key => [key, value[key]])),
     extend: Object.assign,
     getJSON: async () => ({ data: structuredClone(data) }),
@@ -53,7 +54,19 @@ const tileCases = [
   ['reversed latitude bounds', () => ({ ...tile(), bounds: [-180, 40, 180, -40] })],
   ['attribution type', () => ({ ...tile(), attribution: {} })],
   ['vector_layers shape', () => ({ ...tile(), vector_layers: {} })],
-  ['vector_layers id', () => ({ ...tile(), vector_layers: [{ id: 7 }] })]
+  ['vector_layers id', () => ({ ...tile(), vector_layers: [{ id: 7 }] })],
+  ['javascript tile URL', () => ({ ...tile(), tiles: ['javascript:alert(1)'] })],
+  ['vbscript tile URL', () => ({ ...tile(), tiles: ['vbscript:msgbox(1)'] })],
+  ['file tile URL', () => ({ ...tile(), tiles: ['file:///etc/passwd'] })],
+  ['data tile URL', () => ({ ...tile(), tiles: ['data:text/plain,evil'] })],
+  ['unregistered custom protocol tile URL', () => ({ ...tile(), tiles: ['unregistered://tiles/{z}/{x}/{y}'] })],
+  ['control char in tile URL', () => ({ ...tile(), tiles: ['java\tscript:alert(1)'] })],
+  ['excessive tiles array', () => ({ ...tile(), tiles: Array.from({ length: 65 }, (_, i) => `https://tiles.example.com/${i}/{z}/{x}/{y}.pbf`) })],
+  ['excessive vector_layers array', () => ({ ...tile(), vector_layers: Array.from({ length: 2049 }, (_, i) => ({ id: `l${i}` })) })],
+  ['maxzoom above 30', () => ({ ...tile(), maxzoom: 1e300 })],
+  ['minzoom above 30', () => ({ ...tile(), minzoom: 31, maxzoom: 31 })],
+  ['out-of-range longitude bounds', () => ({ ...tile(), bounds: [-1e9, -10, 1e9, 10] })],
+  ['out-of-range latitude bounds', () => ({ ...tile(), bounds: [-10, -91, 10, 91] })]
 ];
 for (const [name, value] of tileCases) {
   test('rejects TileJSON ' + name + ' before returning source metadata', async () => {
@@ -85,6 +98,26 @@ test('keeps raster and DEM encoding contracts distinct from vector metadata', as
   }
   const dem = await tileLoader({ ...tile(), encoding: 'mlt' });
   await assert.rejects(dem({ type: 'raster-dem', url: 'custom://metadata' }, requests, new AbortController()), /Invalid TileJSON encoding/);
+});
+
+test('allows inline base64 raster image data URLs on caller-supplied raster/DEM tiles while rejecting remote and SVG data URLs', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const loadInline = await tileLoader({});
+  const demResult = await loadInline({ type: 'raster-dem', tiles: [png], tileSize: 128, maxzoom: 0 }, requests, new AbortController());
+  assert.deepEqual(demResult.tiles, [png]);
+  await assert.rejects(
+    loadInline({ type: 'vector', tiles: [png] }, requests, new AbortController()),
+    /Invalid TileJSON tiles/
+  );
+  await assert.rejects(
+    loadInline({ type: 'raster-dem', tiles: ['data:image/svg+xml;base64,PHN2Zy8+'] }, requests, new AbortController()),
+    /Invalid TileJSON tiles/
+  );
+  const loadRemote = await tileLoader({ ...tile(), tiles: [png] });
+  await assert.rejects(
+    loadRemote({ type: 'raster-dem', url: 'custom://metadata' }, requests, new AbortController()),
+    /Invalid TileJSON tiles/
+  );
 });
 
 const icon = () => ({ x: 0, y: 0, width: 16, height: 16, pixelRatio: 1, sdf: false });
@@ -173,4 +206,43 @@ test('metadata transforms reject missing or duplicate pinned source anchors', as
     assert.throws(() => transformMetadata(original + original, path), /anchor changed/);
   }
   assert.equal(transformMetadata('unrelated', 'source/unrelated.ts'), undefined);
+});
+
+test('rejects oversized sprite metadata maps and stretch lists', async () => {
+  const manySprites = Object.fromEntries(Array.from({ length: 16385 }, (_, i) => [`s${i}`, icon()]));
+  await assert.rejects((await spriteLoader(manySprites)).load(), /Invalid sprite metadata/);
+  const manyStretch = { item: { ...icon(), width: 1024, stretchX: Array.from({ length: 65 }, (_, i) => [i * 2, i * 2 + 1]) } };
+  await assert.rejects((await spriteLoader(manyStretch)).load(), /Invalid sprite metadata/);
+});
+
+test('closes decoded sprite ImageBitmap on both success and validation failure', async () => {
+  const OriginalImageBitmap = globalThis.ImageBitmap;
+  class FakeImageBitmap {
+    constructor() { this.width = 64; this.height = 32; this.closed = 0; }
+    close() { this.closed++; }
+  }
+  globalThis.ImageBitmap = FakeImageBitmap;
+  try {
+    for (const [label, data, shouldFail] of [
+      ['valid sprite', { item: icon() }, false],
+      ['invalid sprite', { item: { ...icon(), width: 0 } }, true]
+    ]) {
+      const bitmap = new FakeImageBitmap();
+      const context = { canvas: { width: 64, height: 32 }, getImageData() { throw new Error('lazy'); } };
+      const result = await loader('style/load_sprite.ts', ['loadSprite'], {
+        getJSON: async () => ({ data }),
+        ImageRequest: { getImage: async () => ({ data: bitmap }) },
+        ResourceType: { SpriteJSON: 'SpriteJSON', SpriteImage: 'SpriteImage' },
+        browser: { getImageCanvasContext: () => context },
+        coerceSpriteToArray: value => [{ id: 'default', url: value }]
+      });
+      const pending = result.loadSprite('custom://sprites/sheet', requests, 1, new AbortController());
+      if (shouldFail) await assert.rejects(pending, /Invalid sprite metadata/);
+      else await pending;
+      assert.equal(bitmap.closed, 1, `ImageBitmap.close() must run on ${label}`);
+    }
+  } finally {
+    if (OriginalImageBitmap === undefined) delete globalThis.ImageBitmap;
+    else globalThis.ImageBitmap = OriginalImageBitmap;
+  }
 });

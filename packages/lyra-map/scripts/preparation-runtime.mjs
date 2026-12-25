@@ -13,10 +13,11 @@ export function createPreparationRuntime({
   validateStyleAndEmit,
   snapshotFeatureRequirements
 }) {
-  // Style JSON never nests this deeply; the bound keeps hostile input from exhausting the stack.
+  // Style JSON never nests this deeply; depth and total node bounds stop stack and DAG exhaustion.
   const styleDepthLimit = 256;
+  const styleNodeLimit = 100_000;
   /** Detaches plain style data without running caller accessors. */
-  function snapshotStyle(value, ancestors = new Set()) {
+  function snapshotStyle(value, ancestors = new Set(), budget = { count: 0 }) {
     if (!value || typeof value !== 'object') return value;
     const array = Array.isArray(value);
     if (!array) {
@@ -24,9 +25,11 @@ export function createPreparationRuntime({
       if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return value;
     }
     if (ancestors.has(value) || ancestors.size >= styleDepthLimit) throw new TypeError('Map style is cyclic or too deeply nested.');
+    if (++budget.count > styleNodeLimit) throw new TypeError('Map style exceeds size limit.');
     const read = descriptor => {
       if (!descriptor || !Object.hasOwn(descriptor, 'value')) throw new TypeError('Map style must contain only data properties.');
-      return snapshotStyle(descriptor.value, ancestors);
+      if (++budget.count > styleNodeLimit) throw new TypeError('Map style exceeds size limit.');
+      return snapshotStyle(descriptor.value, ancestors, budget);
     };
     ancestors.add(value);
     let result;

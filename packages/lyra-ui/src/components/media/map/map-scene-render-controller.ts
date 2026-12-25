@@ -56,6 +56,8 @@ interface ElevatedInstallation {
 }
 /** Native layer identifier of the built-in elevated line renderer. */
 export const SCENE_ELEVATED_LINE_LAYER = 'lr-scene-elevated-lines';
+/** Marker glyphs render above elevated lines; see `@aceshooting/lyra-map/scene`. */
+const MARKER_LAYER = /^scene-markers-\d+$/;
 
 const isLine = (row: { readonly kind: string }): row is SceneLineObject => row.kind === 'path' || row.kind === 'arc';
 function channel(value: number): number { return Math.round(Math.min(1, Math.max(0, value)) * 255); }
@@ -74,15 +76,15 @@ function combineLineOutcomes(flat: SceneDrawOutcome, elevated: SceneDrawOutcome)
 
 /**
  * The device pixel ratio the native canvas actually allocates. The engine may uniformly lower the
- * requested ratio so the canvas fits its maximum size; a backing store matching one such lower ratio
- * on both axes is accepted at that effective ratio. Anything else authorizes no allocation.
+ * requested ratio so the canvas fits its maximum size, or retain a higher backing store briefly
+ * after a display DPR drop before resizing; a uniform backing ratio on both axes is accepted.
  */
 function backingPixelRatio(width: number, height: number, backingWidth: number, backingHeight: number,
   requested: number): number | undefined {
   if (backingWidth === Math.round(width * requested) && backingHeight === Math.round(height * requested)) return requested;
-  // Every ratio that rounds to each backing dimension, intersected and capped at the request.
+  // Every ratio that rounds to each backing dimension, intersected across both axes.
   const low = Math.max((backingWidth - 0.5) / width, (backingHeight - 0.5) / height);
-  const high = Math.min((backingWidth + 0.5) / width, (backingHeight + 0.5) / height, requested);
+  const high = Math.min((backingWidth + 0.5) / width, (backingHeight + 0.5) / height);
   if (!(low < high) || high <= 0) return undefined;
   const direct = backingWidth / width;
   const ratio = direct >= low && direct < high ? direct : (low + high) / 2;
@@ -198,8 +200,13 @@ export function createMapSceneRenderController(options: {
     };
     let unclaimed: unknown;
     try {
+      const styleLayers = map.getStyle?.()?.layers;
+      const markerLayer = Array.isArray(styleLayers)
+        ? styleLayers.find(layer => typeof layer?.id === 'string' && MARKER_LAYER.test(layer.id))?.id
+        : undefined;
+      const before = markerLayer && map.getLayer(markerLayer) ? markerLayer : undefined;
       const handle: unknown = unclaimed = runtime.layers.createSceneLayer(map,
-        runtime.lines.createElevatedSceneLineLayer(SCENE_ELEVATED_LINE_LAYER, data), {
+        runtime.lines.createElevatedSceneLineLayer(SCENE_ELEVATED_LINE_LAYER, data, before), {
           signal: installation.controller.signal, reducedMotion: () => prefersReducedMotion(element),
           onState: (state, code) => {
             if (elevated !== installation || !current()) return;

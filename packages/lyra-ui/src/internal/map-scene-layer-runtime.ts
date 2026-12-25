@@ -42,5 +42,5 @@ export function resolveMapSceneLayerRuntime(namespace: unknown): MapSceneLayerRu
  * import or a module without `createSceneLayer` rejects and is retried by the next call.
  */
 export const loadMapSceneLayerRuntime = mapFeatureLoader(() =>
-  import('@aceshooting/lyra-map/scene').then(resolveMapSceneLayerRuntime),
+  import('@aceshooting/lyra-map/scene').then(({ createSceneLayer }) => resolveMapSceneLayerRuntime({ createSceneLayer })),
 );

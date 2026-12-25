@@ -143,3 +143,35 @@ test('skips every module that does not carry the bridge token before the handler
   assert.equal(pattern.test('export const unrelated = 1;'), false);
   assert.equal(pattern.test(`const text = '${workerBridgeToken}x';`), false);
 });
+
+test('isolates Vite 8 multi-environment state and skips worker chunk emission in SSR', () => {
+  const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
+  plugin.configResolved({ command: 'build' });
+  const clientEnv = { name: 'client', config: { consumer: 'client' } };
+  const ssrEnv = { name: 'ssr', config: { consumer: 'server' } };
+  const secondClientEnv = { name: 'embed', config: { consumer: 'client' } };
+  const emitted = [];
+  const clientCtx = { environment: clientEnv, emitFile(chunk) { emitted.push(['client', chunk]); return 'clientRef'; } };
+  const ssrCtx = { environment: ssrEnv, emitFile(chunk) { emitted.push(['ssr', chunk]); return 'ssrRef'; } };
+  const secondClientCtx = { environment: secondClientEnv, emitFile(chunk) { emitted.push(['embed', chunk]); return 'embedRef'; } };
+
+  plugin.buildStart.call(clientCtx);
+  plugin.buildStart.call(ssrCtx);
+  plugin.buildStart.call(secondClientCtx);
+
+  const clientResult = plugin.transform.handler.call(clientCtx, bridge);
+  const ssrResult = plugin.transform.handler.call(ssrCtx, bridge);
+  const secondClientResult = plugin.transform.handler.call(secondClientCtx, bridge);
+
+  assert.match(clientResult.code, /import\.meta\.ROLLUP_FILE_URL_clientRef/u);
+  assert.equal(ssrResult, undefined, 'SSR environment must not emit a browser worker chunk');
+  assert.match(secondClientResult.code, /import\.meta\.ROLLUP_FILE_URL_embedRef/u);
+  assert.deepEqual(emitted, [
+    ['client', { type: 'chunk', id: '/engine/worker.mjs', name: 'map-worker' }],
+    ['embed', { type: 'chunk', id: '/engine/worker.mjs', name: 'map-worker' }]
+  ]);
+
+  assert.doesNotThrow(() => plugin.generateBundle.call(clientCtx));
+  assert.doesNotThrow(() => plugin.generateBundle.call(ssrCtx));
+  assert.doesNotThrow(() => plugin.generateBundle.call(secondClientCtx));
+});

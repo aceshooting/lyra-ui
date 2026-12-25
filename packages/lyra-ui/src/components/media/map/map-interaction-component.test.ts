@@ -845,4 +845,30 @@ describe('lr-map interaction and retained state integration', () => {
     expect(entered).to.deep.equal([1, 3]);
   });
 
+  it('scales clientX/clientY and coordinate menu anchor under CSS transform scale ancestors', async () => {
+    const { element, peer, wrapper } = await mount(el => { el.coordinateMenu = true; });
+    wrapper.style.transform = 'scale(0.75)';
+    wrapper.style.transformOrigin = 'top left';
+    element.style.inlineSize = '400px';
+    element.style.blockSize = '300px';
+    await element.updateComplete;
+    const container = element.shadowRoot!.querySelector<HTMLElement>('[part="container"]')!;
+    container.append(peer.canvas);
+    const rect = container.getBoundingClientRect();
+    const scaleX = rect.width / container.offsetWidth;
+    const scaleY = rect.height / container.offsetHeight;
+    expect(scaleX).to.be.closeTo(0.75, 0.02);
+    const clicks = capture<{ point: readonly [number, number]; clientX: number; clientY: number }>(element, 'lr-map-click');
+    const menus = capture<{ point: readonly [number, number]; clientX: number; clientY: number }>(element, 'lr-map-contextmenu');
+    peer.fire('click', { point: { x: 200, y: 120 }, lngLat: { lng: 1, lat: 2 } });
+    peer.fire('contextmenu', { point: { x: 200, y: 120 }, lngLat: { lng: 1, lat: 2 } });
+    expect(clicks.length).to.equal(1);
+    expect(clicks[0]!.point).to.deep.equal([200, 120]);
+    expect(clicks[0]!.clientX).to.be.closeTo(rect.left + (container.clientLeft + 200) * scaleX, 0.5);
+    expect(clicks[0]!.clientY).to.be.closeTo(rect.top + (container.clientTop + 120) * scaleY, 0.5);
+    expect(menus.length).to.equal(1);
+    expect(menus[0]!.clientX).to.be.closeTo(rect.left + (container.clientLeft + 200) * scaleX, 0.5);
+    expect(menus[0]!.clientY).to.be.closeTo(rect.top + (container.clientTop + 120) * scaleY, 0.5);
+  });
+
 });

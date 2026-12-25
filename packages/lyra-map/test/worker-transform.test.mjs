@@ -41,6 +41,7 @@ function workerHarness(prepareStyleLayers) {
     'setLayers',
     'updateLayers',
     'removeMap',
+    'removeSource',
     'loadDEMTile',
     'removeDEMTile',
     'loadTile',
@@ -297,4 +298,114 @@ test('synchronous throws in layer-index handlers still fail dependent admissions
   failSet = false;
   await worker.send('setLayers', []);
   assert.equal(await worker.send('loadTile', { type: 'external' }), 'tile');
+});
+
+test('transient worker-source import failure does not poison unrelated sources or cleanup messages on the map', async () => {
+  const source = javascript(transformed.get('source/worker.ts'))
+    .replace(/^import[\s\S]*?;\n/gm, '')
+    .replace('export default class Worker', 'class Worker')
+    .replace(
+      /import\(['"]\.\/geojson_worker_source\.ts['"]\)\.then\([\s\S]*?GeoJSONWorkerSource\)/,
+      'loadGeojson()'
+    )
+    .replace(
+      /import\(['"]\.\/vector_tile_worker_source\.ts['"]\)\.then\([\s\S]*?VectorTileWorkerSource\)/,
+      'loadVector()'
+    );
+  assert.equal(source.includes('geojson_worker_source'), false);
+  assert.equal(source.includes('vector_tile_worker_source'), false);
+  const names = [
+    'importScript', 'setReferrer', 'syncRTLPluginState', 'ping',
+    'setLayers', 'updateLayers', 'removeMap', 'removeSource', 'setImages',
+    'loadDEMTile', 'removeDEMTile', 'loadTile', 'reloadTile', 'abortTile', 'removeTile',
+    'loadData', 'getClusterExpansionZoom', 'getClusterChildren', 'getClusterLeaves'
+  ];
+  const messageTypes = Object.fromEntries(names.map((name) => [name, name]));
+  let failGeojson = true;
+  const Worker = new Function('prepareStyleLayers', 'MessageType', 'isWorker', 'self', 'loadGeojson', 'loadVector', `${source}\nreturn Worker;`)(
+    async () => {},
+    messageTypes,
+    () => false,
+    {},
+    async () => {
+      if (failGeojson) throw new Error('transient geojson chunk failure');
+      return class GeoJSONStub {};
+    },
+    async () => class VectorStub {}
+  );
+  const handlers = new Map();
+  const worker = Object.assign(Object.create(Worker.prototype), {
+    featureAdmissions: new Map(),
+    actor: { registerMessageHandler(type, handler) { handlers.set(type, handler); } }
+  });
+  worker.register = (type, handler) => worker._registerFeatureHandler(type, handler);
+  worker.send = (type, params, controller = new AbortController()) => handlers.get(type)('map', params, controller);
+  worker.register('loadTile', (_mapId, params) => `tile:${params.type}`);
+  worker.register('abortTile', (_mapId, params) => `abort:${params.type}`);
+  worker.register('removeSource', (_mapId, params) => `removed:${params.source}`);
+  worker.register('setImages', () => 'images-ok');
+
+  await assert.rejects(worker.send('loadTile', { type: 'geojson' }), /transient geojson chunk failure/);
+  // Cleanup and unrelated healthy sources must NOT be poisoned by the transient geojson failure.
+  assert.equal(await worker.send('abortTile', { type: 'vector' }), 'abort:vector');
+  assert.equal(await worker.send('removeSource', { source: 'geo' }), 'removed:geo');
+  assert.equal(await worker.send('setImages', []), 'images-ok');
+  assert.equal(await worker.send('loadTile', { type: 'vector' }), 'tile:vector');
+  // Once the transient import recovers, retrying geojson succeeds too.
+  failGeojson = false;
+  assert.equal(await worker.send('loadTile', { type: 'geojson' }), 'tile:geojson');
+});
+
+test('cleanup messages still execute when a prior setLayers failed', async () => {
+  const worker = workerHarness(async () => { throw new Error('layers broken'); });
+  worker.register('setLayers', async () => {});
+  worker.register('abortTile', async () => 'aborted');
+  worker.register('removeTile', async () => 'removed-tile');
+  worker.register('removeSource', async () => 'removed-source');
+  await assert.rejects(worker.send('setLayers', []), /layers broken/);
+  assert.equal(await worker.send('abortTile', { type: 'external' }), 'aborted');
+  assert.equal(await worker.send('removeTile', { type: 'external' }), 'removed-tile');
+  assert.equal(await worker.send('removeSource', { source: 's' }), 'removed-source');
+});
+
+test('worker maps use null prototypes to avoid Object.prototype collisions and __proto__ mutation', () => {
+  const source = javascript(transformed.get('source/worker.ts'))
+    .replace(/^import[\s\S]*?;\n/gm, '')
+    .replace('export default class Worker', 'class Worker');
+  const names = [
+    'prepareFeatures', 'importScript', 'setReferrer', 'syncRTLPluginState', 'ping',
+    'setLayers', 'updateLayers', 'updateGlobalState', 'removeMap', 'removeSource', 'setImages',
+    'loadDEMTile', 'removeDEMTile', 'loadTile', 'reloadTile', 'abortTile', 'removeTile',
+    'loadData', 'getClusterExpansionZoom', 'getClusterChildren', 'getClusterLeaves'
+  ];
+  const messageTypes = Object.fromEntries(names.map((name) => [name, name]));
+  const handlers = new Map();
+  class FakeActor {
+    registerMessageHandler(type, handler) { handlers.set(type, handler); }
+    sendAsync() { return Promise.resolve(); }
+  }
+  const Worker = new Function(
+    'Actor', 'StyleLayerIndex', 'setProjectionHandler', 'rtlWorkerPlugin', 'addProtocol', 'removeProtocol',
+    'makeRequest', 'prepareStyleLayers', 'MessageType', 'isWorker', 'self',
+    `${source}\nreturn Worker;`
+  )(
+    FakeActor, class { replace() {} update() {} }, () => {}, { setMethods() {} }, () => {}, () => {},
+    () => {}, async () => {}, messageTypes, () => false, {}
+  );
+  const scope = {};
+  const instance = new Worker(scope);
+  for (const field of ['layerIndexes', 'availableImages', 'workerSources', 'demWorkerSources', 'externalWorkerSourceTypes']) {
+    assert.equal(Object.getPrototypeOf(instance[field]), null, `${field} must have null prototype`);
+  }
+  const globalState = instance._getGlobalState('map-1');
+  assert.equal(Object.getPrototypeOf(globalState), null, 'globalState must have null prototype');
+  const hostile = JSON.parse('{"__proto__":{"polluted":1},"theme":"dark"}');
+  return handlers.get('updateGlobalState')('map-1', hostile).then(() => {
+    assert.equal(({}).polluted, undefined);
+    assert.equal(Object.getPrototypeOf(globalState), null);
+    assert.deepEqual(globalState.__proto__, { polluted: 1 });
+    assert.equal(globalState.theme, 'dark');
+    // Calling removeSource with 'toString' must not hit Object.prototype.toString.
+    return handlers.get('removeSource')('map-1', { type: 'toString', source: 'valueOf' });
+  });
 });

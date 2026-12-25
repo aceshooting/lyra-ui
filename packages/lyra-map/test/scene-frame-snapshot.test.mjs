@@ -37,10 +37,10 @@ test('captured numeric projection remains usable after the native callback lease
   f.source.fallbackMatrix.fill(0); f.input.width = 500;
   lease.close(); await Promise.resolve();
   const compiled = projection.compileProjectionSnapshot(structuredClone(snapshot));
-  const result = projection.evaluateSceneProjection(at(), compiled);
-  assert.equal(result.status, 'projected');
+  const result = projection.projectScenePosition(at(), compiled.snapshot);
+  assert.equal(result.status, 'visibility-pending');
   assert.deepEqual(result.clip, [0, 0, 0, 1]);
-  assert.deepEqual(result.tilePosition, [4096, 4096, 0]);
+  assert.deepEqual(result.point, [100, 50]);
   assert.equal(f.calls(), 1);
   assert.throws(() => lease.frame.geographic.captureProjection(origin));
 });
@@ -149,7 +149,7 @@ test('stale and foreign origins reject before native capture, including cache hi
     if (change === 'layout') f.setLayout({ revision: 2, tileZoom: 1, centerLongitude: 0 });
     assert.throws(() => lease.frame.geographic.captureProjection(origin));
     assert.equal(f.calls(), 1);
-    assert.equal(projection.evaluateSceneProjection(at(), projection.compileProjectionSnapshot(historical)).status, 'projected');
+    assert.equal(projection.projectScenePosition(at(), projection.compileProjectionSnapshot(historical).snapshot).status, 'visibility-pending');
     lease.close();
   }
   const f = fixture(), other = fixture(), lease = createGeographicFrameLease(f.input);
@@ -176,7 +176,7 @@ test('encoding cannot bypass the raw evaluator nearest-world-copy policy', () =>
   assert.equal(origin.tile.wrap, 0);
   const lease = createGeographicFrameLease(f.input);
   const snapshot = lease.frame.geographic.captureProjection(origin);
-  assert.equal(projection.evaluateSceneProjection(point, projection.compileProjectionSnapshot(snapshot)).status, 'origin-needed');
+  assert.throws(() => projection.projectScenePosition(point, projection.compileProjectionSnapshot(snapshot).snapshot), TypeError);
   assert.throws(() => lease.frame.geographic.encode(point, origin));
   assert.doesNotThrow(() => lease.frame.geographic.encode(point, f.services.frameFor(at(-1))));
   lease.close();

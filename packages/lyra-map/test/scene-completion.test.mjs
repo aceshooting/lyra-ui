@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { nextPaintSerial } from '../src/scene/completion-data.mjs';
-import { createSceneCompletionDiagnostics } from '../src/scene/completion.mjs';
 import { completionOwnerFixture } from './fixtures/scene-completion-owner.mjs';
 import { completionInput, member, token } from './fixtures/scene-completion-data.mjs';
 
@@ -68,34 +66,6 @@ test('whole installation cannot replace missing native phase or visibility scope
     const h = watched(); assert.equal(h.issue(change), undefined);
     assert.equal(h.calls.claims.length, 0); assert.equal(h.frames.length, 0); h.close();
   }
-  const input = completionInput(), replacement = completionInput(), reported = [];
-  const diagnostics = createSceneCompletionDiagnostics((value, code) => reported.push({ value, code }));
-  assert.ok(Object.isFrozen(diagnostics)); assert.deepEqual(Object.keys(diagnostics), ['unavailable']);
-  diagnostics.unavailable(input, 1); diagnostics.unavailable(input, 1);
-  assert.deepEqual(reported, [{ value: input, code: 'completion-unavailable' }]);
-  diagnostics.unavailable(replacement, 1); diagnostics.unavailable(replacement, 2); diagnostics.unavailable(replacement, 2);
-  assert.deepEqual(reported.map(value => value.value), [input, replacement, replacement]);
-  assert.ok(reported.every(value => value.code === 'completion-unavailable'));
-  const nestedReports = []; let nested;
-  nested = createSceneCompletionDiagnostics(value => {
-    nestedReports.push(value);
-    if (value === input && nestedReports.length === 1) nested.unavailable(replacement, 2);
-  });
-  nested.unavailable(input, 1); nested.unavailable(replacement, 2);
-  assert.deepEqual(nestedReports, [input, replacement]);
-  const originalConsole = { error: console.error, warn: console.warn, log: console.log };
-  let consoleCalls = 0, reentrantCalls = 0, reentrant;
-  try {
-    console.error = console.warn = console.log = () => { consoleCalls++; };
-    reentrant = createSceneCompletionDiagnostics(value => {
-      reentrantCalls++;
-      if (reentrantCalls < 5) reentrant.unavailable(value, 1);
-      throw new Error('diagnostic reporter unavailable');
-    });
-    assert.doesNotThrow(() => reentrant.unavailable(input, 1));
-    assert.doesNotThrow(() => reentrant.unavailable(input, 1));
-    assert.equal(reentrantCalls, 1); assert.equal(consoleCalls, 0);
-  } finally { Object.assign(console, originalConsole); }
 });
 
 test('foreign context input and cloned observation authority cannot authorize an issue', () => {
@@ -216,11 +186,4 @@ test('hidden expired and disposed owners suppress work and retire pending native
 test('unavailable same issue camera facts remain absent instead of guessing control eligibility', () => {
   const h = watched(); h.hooks.camera = () => undefined;
   const frame = h.paint(); assert.ok(frame); assert.equal(frame.cameraProfile, undefined); h.close();
-});
-
-test('diagnostics accept a publication token frozen in another realm', () => {
-  const reports = [], diagnostics = createSceneCompletionDiagnostics((input, code) => reports.push([input, code]));
-  const input = { publicationToken: runInNewContext('Object.freeze({})') };
-  diagnostics.unavailable(input, 1); assert.deepEqual(reports, [[input, 'completion-unavailable']]);
-  diagnostics.unavailable({ publicationToken: Object.freeze(new (class Token {})()) }, 1); assert.equal(reports.length, 1);
 });

@@ -69,9 +69,9 @@ export interface SceneBridgeNativeMap {
   getBearing(): number;
   getTerrain(): { readonly source: string } | null;
   getProjection(): unknown;
-  on(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render',
+  on(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render' | 'webglcontextlost' | 'webglcontextrestored',
     listener: (event: { readonly sourceId?: string }) => void): unknown;
-  off(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render',
+  off(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render' | 'webglcontextlost' | 'webglcontextrestored',
     listener: (event: { readonly sourceId?: string }) => void): unknown;
   prepareFeatures?(requirements: MapFeatureRequirements, options?: MapFeaturePreparationOptions): Promise<void>;
 }

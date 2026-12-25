@@ -110,8 +110,13 @@ const anchors = [
   ['tile/tile.ts', 'bucket instanceof SymbolBucket'],
   ['style/style.ts', "import {PauseablePlacement} from './pauseable_placement.ts';"],
   ['style/style.ts', 'this.crossTileSymbolIndex = new CrossTileSymbolIndex();'],
-  ['style/style.ts', '_remove(mapRemoved: boolean = true): void {'],
+  ['style/style.ts', 'private _detach(): void {'],
   ['ui/map.ts', 'remove(): void {'],
+  ['ui/map.ts', '_contextLost = (event: WebGLContextEvent): void => {'],
+  ['util/worker_pool.ts', 'const workersPromise = this.workersPromise = Promise.all(promises);'],
+  ['util/actor.ts', 'this.target.postMessage(messageToPost, {transfer: buffers});'],
+  ['source/geojson_source.ts', 'this.actorPromise.then(actor => actor.sendAsync({type: MessageType.removeSource, data: {type: this.type, source: this.id}}));'],
+  ['tile/tile_manager.ts', '    _unloadTile(tile: Tile): void {\n        if (this._source.unloadTile)\n            this._source.unloadTile(tile);\n    }\n\n    _abortTile(tile: Tile): void {\n        if (this._source.abortTile)\n            this._source.abortTile(tile);'],
   ['ui/map.ts', "import {Terrain} from '../render/terrain.ts';"],
   ['ui/map.ts', 'new Terrain('],
   ['ui/map.ts', 'this.style.placement.variableOffsets'],
@@ -243,4 +248,90 @@ test('a style diff commits its URL only when that diff was admitted', async () =
   gates[0](); await first; assert.equal(map._styleUrl, 'committed');
   gates[1](); await second; assert.equal(map._styleUrl, 'latest', 'a diff without changes is still the current style');
   assert.equal(map._localIdeographFontFamily, 'latest');
+});
+
+test('Style.destroy() and Map._contextLost abort in-flight modular preparations, mutations and replacements', async () => {
+  const rewritten = await drive();
+  const styleCode = rewritten.get('style/style.ts').code;
+  const mapCode = rewritten.get('ui/map.ts').code;
+
+  // Extract _detach() and destroy() from style.ts and run destroy() directly.
+  const detachStart = styleCode.indexOf('private _detach(): void {');
+  const detachEnd = styleCode.indexOf('\n    }\n', detachStart) + 6;
+  const destroyStart = styleCode.indexOf('    destroy(): void {');
+  const destroyEnd = styleCode.indexOf('\n    }\n', destroyStart) + 6;
+  const StyleHarness = new Function(
+    'rtlMainThreadPluginFactory', 'RTLPluginLoadedEventName', 'MessageType',
+    `return ${strip(`(class { ${styleCode.slice(detachStart, detachEnd)} ${styleCode.slice(destroyStart, destroyEnd)} })`)}`
+  )(() => ({ off() {} }), 'rtl', { getGlyphs: 'g', getImages: 'i', getDashes: 'd' });
+
+  const prep = new AbortController();
+  const featPrep = new AbortController();
+  const style = Object.assign(new StyleHarness(), {
+    _modularGeneration: 1,
+    _modularPreparation: prep,
+    _modularFeaturePreparations: new Set([featPrep]),
+    _layers: Object.create(null),
+    tileManagers: Object.create(null),
+    imageManager: { setEventedParent() {}, destroy() {} },
+    patternAtlas: { destroy() {} },
+    glyphManager: { destroy() {} },
+    setEventedParent() {},
+    _setInitialValues() {},
+    dispatcher: { unregisterMessageHandler() {}, remove() {} }
+  });
+  style.destroy();
+  assert.equal(prep.signal.aborted, true, 'Style.destroy() must abort _modularPreparation');
+  assert.equal(featPrep.signal.aborted, true, 'Style.destroy() must abort all _modularFeaturePreparations');
+  assert.equal(style._modularGeneration, 2, 'Style.destroy() must advance _modularGeneration');
+
+  // Extract _contextLost from map.ts and verify _modularMutation and _modularReplacement abort.
+  const lostStart = mapCode.indexOf('_contextLost = (event: WebGLContextEvent): void => {');
+  const lostEnd = mapCode.indexOf('\n    };', lostStart) + 7;
+  const MapHarness = new Function(
+    'MapContextEvent',
+    `return ${strip(`(class { ${mapCode.slice(lostStart, lostEnd)} })`)}`
+  )(class { constructor(type, data) { this.type = type; this.data = data; } });
+  const mutation = new AbortController();
+  const replacement = new AbortController();
+  const map = Object.assign(new MapHarness(), {
+    _modularMutation: mutation,
+    _modularReplacement: replacement,
+    painter: { destroy() {} },
+    style: null,
+    fire() {}
+  });
+  map._contextLost({ preventDefault() {} });
+  assert.equal(mutation.signal.aborted, true, 'Map._contextLost must abort _modularMutation');
+  assert.equal(replacement.signal.aborted, true, 'Map._contextLost must abort _modularReplacement');
+  assert.equal(map._modularMutation, undefined);
+  assert.equal(map._modularReplacement, undefined);
+});
+
+test('Style internal layer and global-state dictionaries use null prototypes against Object.prototype collisions', async () => {
+  const rewritten = await drive();
+  const styleCode = rewritten.get('style/style.ts').code;
+  const initStart = styleCode.indexOf('private _setInitialValues() {');
+  const initEnd = styleCode.indexOf('\n    }\n', initStart) + 6;
+  const moveStart = styleCode.indexOf('    moveLayer(id: string, before?: string): void {');
+  const moveEnd = styleCode.indexOf('\n    }\n', moveStart) + 6;
+  const StyleDicts = new Function(
+    'ZoomHistory', 'ErrorEvent', 'runtimeFeatures',
+    `return ${strip(`(class { ${styleCode.slice(initStart, initEnd)} ${styleCode.slice(moveStart, moveEnd)} })`)}`
+  )(class {}, class { constructor(error) { this.error = error; } }, {});
+
+  const errors = [];
+  const style = Object.assign(new StyleDicts(), {
+    _checkLoaded() {},
+    fire(event) { errors.push(event); }
+  });
+  style._setInitialValues();
+  assert.equal(Object.getPrototypeOf(style._layers), null, 'style._layers must have null prototype');
+  assert.equal(Object.getPrototypeOf(style._globalState), null, 'style._globalState must have null prototype');
+  assert.equal(style._layers['toString'], undefined);
+  style._order = ['real-layer'];
+  style._layers['real-layer'] = { id: 'real-layer' };
+  style.moveLayer('toString', 'real-layer');
+  assert.deepEqual(style._order, ['real-layer'], 'moveLayer("toString") must not splice an unrelated layer');
+  assert.equal(errors.length, 1);
 });

@@ -31,7 +31,7 @@ export const mapScenePanelStyles = css`
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-button);
-    background: var(--lr-color-surface);
+    /* map.styles.ts glassSurface owns resting, hover, active and forced-colors backgrounds. */
     color: var(--lr-color-text);
     font: inherit;
     text-align: start;

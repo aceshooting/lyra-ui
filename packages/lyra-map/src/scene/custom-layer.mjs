@@ -96,13 +96,14 @@ export function createSceneLayer(map, layer, host) {
     return finite(height) ? { status: 'resolved', height } : { status: 'terrain-pending' };
   }
   const live = () => !disposed && !lost && !signal.aborted;
-  /** The engine clamps its backing store under its maximum canvas size, lowering the effective ratio. */
+  /** The engine may clamp or lag its backing store relative to the reported pixel ratio; match both directions. */
   function allocation() {
     const reported = typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : 1;
     const requested = finite(reported) && reported > 0 ? reported : 1;
     const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
     if (finite(cssWidth) && cssWidth > 0 && finite(cssHeight) && cssHeight > 0 &&
-        (canvas.width < Math.floor(cssWidth * requested) || canvas.height < Math.floor(cssHeight * requested))) {
+        (Math.abs(canvas.width - Math.round(cssWidth * requested)) > 1 ||
+         Math.abs(canvas.height - Math.round(cssHeight * requested)) > 1)) {
       return { width: cssWidth, height: cssHeight, ratio: Math.min(canvas.width / cssWidth, canvas.height / cssHeight) };
     }
     return { width: canvas.width / requested, height: canvas.height / requested, ratio: requested };
@@ -176,6 +177,17 @@ export function createSceneLayer(map, layer, host) {
     viewRevision++;
     try { readView(); } catch { notify('unavailable', 'engine'); }
   }
+  function sourceData(event) {
+    if (!live()) return;
+    let terrainSource;
+    try { terrainSource = map.getTerrain?.()?.source; } catch { terrainSource = undefined; }
+    if (typeof terrainSource === 'string' && event?.sourceId === terrainSource) {
+      viewChanged();
+      if (visible) {
+        try { map.triggerRepaint(); } catch { notify('unavailable', 'engine'); }
+      }
+    }
+  }
   function styleReady() {
     if (disposed || signal.aborted || !awaitingStyle) return;
     // A style that loads during context loss is current; restoration then remounts.
@@ -192,6 +204,13 @@ export function createSceneLayer(map, layer, host) {
   function contextLost() {
     if (!live()) return;
     lost = true; retire('context-lost'); notify('unavailable', 'context-lost');
+  }
+  function mapContextLost() {
+    if (!live()) return;
+    lost = true;
+    // Synthetic map context loss on worker restart leaves WebGL2 live; let lifetime check gl.isContextLost().
+    retire('style');
+    notify('unavailable', 'context-lost');
   }
   function contextRestored() {
     if (disposed || signal.aborted || !lost) return;
@@ -211,8 +230,11 @@ export function createSceneLayer(map, layer, host) {
   const listen = (name, listener) => { listeners.push([name, listener]); map.on(name, listener); };
   try {
     for (const name of viewEvents) listen(name, viewChanged);
+    listen('sourcedata', sourceData);
     listen('style.load', styleReady);
     listen('render', rendered);
+    listen('webglcontextlost', mapContextLost);
+    listen('webglcontextrestored', contextRestored);
     canvas.addEventListener('webglcontextlost', contextLost, true);
     canvas.addEventListener('webglcontextrestored', contextRestored);
     signal.addEventListener('abort', dispose, { once: true });

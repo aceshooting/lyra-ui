@@ -7,10 +7,21 @@ export function lyraMapWorkerPlugin({
   workerEntry = new URL('./worker.mjs', import.meta.url),
   packageName = '@aceshooting/lyra-map'
 } = {}) {
-  let reference,
-    hits = 0,
-    command;
+  const defaultEnv = {};
+  const states = new WeakMap();
+  let command;
   const workerPath = workerEntry instanceof URL ? fileURLToPath(workerEntry) : resolve(workerEntry);
+  const stateFor = (ctx) => {
+    const key = ctx?.environment ?? defaultEnv;
+    let state = states.get(key);
+    if (!state) {
+      state = { reference: undefined, hits: 0 };
+      states.set(key, state);
+    }
+    return state;
+  };
+  const isServer = (ctx, options) =>
+    Boolean(options?.ssr || ctx?.environment?.config?.consumer === 'server' || ctx?.environment?.name === 'ssr');
   return {
     name: 'modular-worker-same-consumer-graph',
     // A shared renderer/worker chunk must not acquire document-only Vite preload helpers.
@@ -20,7 +31,9 @@ export function lyraMapWorkerPlugin({
       return { build: { modulePreload: false }, optimizeDeps: { exclude: packageName ? [packageName] : [] } };
     },
     buildStart() {
-      reference = undefined; hits = 0;
+      const state = stateFor(this);
+      state.reference = undefined;
+      state.hits = 0;
     },
     configResolved(config) {
       command = config.command;
@@ -32,7 +45,8 @@ export function lyraMapWorkerPlugin({
       if (!server.config.server.fs.allow.includes(directory)) server.config.server.fs.allow.push(directory);
     },
     // Vite 8 (Rolldown) skips modules the filter rejects before calling the handler.
-    transform: { filter: { code: { include: bridgeQuoted } }, handler(code) {
+    transform: { filter: { code: { include: bridgeQuoted } }, handler(code, _id, options) {
+      if (isServer(this, options)) return;
       const pattern = new RegExp(bridgeQuoted.source, 'g');
       if (!pattern.test(code)) return;
       if (command === 'serve') {
@@ -44,18 +58,20 @@ export function lyraMapWorkerPlugin({
           map: null
         };
       }
-      if (!reference) reference = this.emitFile({ type: 'chunk', id: workerPath, name: 'map-worker' });
-      hits++;
+      const state = stateFor(this);
+      if (!state.reference) state.reference = this.emitFile({ type: 'chunk', id: workerPath, name: 'map-worker' });
+      state.hits++;
       pattern.lastIndex = 0;
       return {
         // A replacement function: the emitted reference id can contain `$` sequences that a replacement
         // string would expand (for example `$1` into the captured quote).
-        code: code.replace(pattern, () => `new URL(import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url).href`),
+        code: code.replace(pattern, () => `new URL(import.meta.ROLLUP_FILE_URL_${state.reference}, import.meta.url).href`),
         map: null
       };
     } },
     generateBundle() {
-      if (hits > 1) throw new Error(`Expected at most one modular worker URL bridge, found ${hits}`);
+      const state = stateFor(this);
+      if (state.hits > 1) throw new Error(`Expected at most one modular worker URL bridge, found ${state.hits}`);
     }
   };
 }

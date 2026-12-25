@@ -3,7 +3,10 @@ import { hasNativeFrameDemand, beginNativeFrame, enterNativeCustomRender, leaveN
 import { createSceneCompletionGl } from './scene-completion-gl.mjs';
 import { cameraFacts, completionInput, freeze } from './scene-completion-data.mjs';
 
-export const flushCompletion = async () => { for (let index = 0; index < 24; index++) await Promise.resolve(); };
+export const flushCompletion = async () => {
+  await new Promise(resolve => setImmediate(resolve));
+  for (let index = 0; index < 24; index++) await Promise.resolve();
+};
 const events = () => {
   const callbacks = new Map();
   return { add(name, callback) { if (!callbacks.has(name)) callbacks.set(name, new Set()); callbacks.get(name).add(callback); },
@@ -57,6 +60,7 @@ export function completionBridgeFixture(options = {}) {
   };
   const item = { gpu, gl, raf, map, host, completion, layers, frames, states, errors, hooks, calls, args, controller, nativeEvents, documentEvents,
     get input() { return input; }, get bridge() { return bridge; },
+    mount() { bridge = createSceneBridge(map, host); return bridge; },
     async start(watch = 'anchor') { bridge = createSceneBridge(map, host);
       if (bridge.completion) { bridge.completion.subscribeCompletedFrames(frame => frames.push(frame)); if (watch) bridge.completion.watchTarget(watch); }
       await flushCompletion(); return bridge; },

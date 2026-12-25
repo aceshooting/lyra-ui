@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as fc from 'fast-check';
-import { planSceneAllocations, createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
+import { createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
+function measure(resources, options) {
+  const ledger = createSceneResourceLedger(options);
+  const lease = ledger.reserve(resources);
+  const usage = ledger.usage;
+  lease.release();
+  return usage;
+}
 
 test('NPOT texture payload arithmetic agrees with an independent bigint level oracle', () => {
   fc.assert(fc.property(fc.integer({ min: 1, max: 257 }), fc.integer({ min: 1, max: 257 }),
@@ -17,10 +24,10 @@ test('NPOT texture payload arithmetic agrees with an independent bigint level or
       }
       const expected = Number(pixels * BigInt(layers) * BigInt(faces) * BigInt(bytesPerPixel));
       const resource = { kind: 'texture', key: 'texture', pool: 'gpu-texture', width, height, layers, faces, bytesPerPixel, mipLevels: levels };
-      const plan = planSceneAllocations([resource, { ...resource }], { bytes: expected });
+      const plan = measure([resource, { ...resource }], { bytes: expected });
       assert.equal(plan.knownBytes, expected);
       assert.equal(plan.pools['gpu-texture'], expected);
-      assert.throws(() => planSceneAllocations([resource], { bytes: expected - 1 }));
+      assert.throws(() => measure([resource], { bytes: expected - 1 }));
     }), runs);
 });
 
@@ -33,7 +40,7 @@ test('permuted alias reservations and releases preserve exact union pool usage',
     const reservations = resources.map(resource => ledger.reserve([resource]));
     const aliases = resources.map(resource => ledger.reserve([{ ...resource }]));
     assert.equal(ledger.usage.knownBytes, cap);
-    assert.deepEqual(planSceneAllocations([...resources].reverse(), { bytes: cap }), planSceneAllocations(resources, { bytes: cap }));
+    assert.deepEqual(measure([...resources].reverse(), { bytes: cap }), measure(resources, { bytes: cap }));
     let expected = cap;
     const order = rows.map((row, index) => ({ ...row, index })).sort((a, b) => a.order - b.order || a.index - b.index);
     for (const row of order) {

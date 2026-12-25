@@ -222,8 +222,8 @@ export function writeElevatedLineVertices(line: ElevatedSceneLine, samples: Elev
 }
 
 /** A custom 3D layer drawing elevated scene paths and arcs at their authored altitude. */
-export function createElevatedSceneLineLayer(id: string, lines: readonly ElevatedSceneLine[]): LyraMapCustomLayer {
-  return Object.freeze({ id, label: 'Scene paths and arcs', create(context: LyraMapCustomLayerContext) {
+export function createElevatedSceneLineLayer(id: string, lines: readonly ElevatedSceneLine[], before?: string): LyraMapCustomLayer {
+  return Object.freeze({ id, label: 'Scene paths and arcs', ...(before ? { before } : {}), create(context: LyraMapCustomLayerContext) {
     const { gl } = context;
     const programs = new Map<string, Program>(), buffers = new Map<string, LineBuffer>();
     let disposed = false;
@@ -328,6 +328,7 @@ export function createElevatedSceneLineLayer(id: string, lines: readonly Elevate
         const viewport = [frame.width * frame.pixelRatio, frame.height * frame.pixelRatio] as const;
         gl.disable(gl.CULL_FACE);
         gl.enable(gl.BLEND);
+        gl.depthMask(false);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         for (const line of lines) {
           if (line.coordinates.length < 2 || line.rgba[3] === 0) continue;

@@ -67,26 +67,6 @@ function declarations(resources) {
   return result;
 }
 
-function summarize(entries, cap) {
-  const totals = Object.fromEntries(pools.map(pool => [pool, 0]));
-  let knownBytes = 0;
-  const allocations = [];
-  const ordered = [...entries.values()].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-  for (const entry of ordered) {
-    knownBytes = add(knownBytes, entry.bytes);
-    if (knownBytes > cap) fail();
-    totals[entry.pool] = add(totals[entry.pool], entry.bytes);
-    allocations.push(Object.freeze({ key: entry.key, pool: entry.pool, bytes: entry.bytes }));
-  }
-  return Object.freeze({ knownBytes, pools: Object.freeze(totals), allocations: Object.freeze(allocations) });
-}
-
-/** Plans the conservative live union of declared payload storage, excluding native image/driver overhead. */
-export function planSceneAllocations(resources, options) {
-  const cap = ceiling(options);
-  return summarize(declarations(resources), cap);
-}
-
 /** Reserves declared identities until their actual owner releases them; no future release is assumed. */
 export function createSceneResourceLedger(options) {
   const cap = ceiling(options);

@@ -88,6 +88,37 @@ test('an unused renderer loader needs no worker plugin and emits no asset warnin
   }
 });
 
+test('importing only createSceneLayer from @aceshooting/lyra-map/scene tree-shakes bridge, glyph, gl-state and completion', async () => {
+  const consumerRoot = await mkdtemp(join(tmpdir(), 'lyra-map-scene-layer-consumer-'));
+  try {
+    const scope = join(consumerRoot, 'node_modules/@aceshooting');
+    await mkdir(scope, { recursive: true });
+    await symlink(built.directory, join(scope, 'lyra-map'), 'dir');
+    await writeFile(join(consumerRoot, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+    await writeFile(join(consumerRoot, 'entry.js'),
+      "export const loadLayer = () => import('@aceshooting/lyra-map/scene').then(({ createSceneLayer }) => createSceneLayer);\n");
+    const consumer = await buildVite({
+      configFile: false, root: consumerRoot, logLevel: 'silent',
+      build: {
+        write: false,
+        minify: false,
+        rolldownOptions: {
+          input: join(consumerRoot, 'entry.js'),
+          preserveEntrySignatures: 'strict',
+        },
+      },
+    });
+    assert.ok(!Array.isArray(consumer) && consumer.output);
+    const allCode = consumer.output.filter(item => item.type === 'chunk').map(chunk => chunk.code).join('\n');
+    assert.match(allCode, /createSceneLayer/u);
+    for (const forbidden of ['createSceneBridge', 'createSceneGlyphRenderer', 'createTerrainNativeBatch', 'createSceneCompletionOwner', 'three-model']) {
+      assert.equal(allCode.includes(forbidden), false, `scene layer bundle must tree-shake ${forbidden}`);
+    }
+  } finally {
+    await rm(consumerRoot, { recursive: true, force: true });
+  }
+});
+
 test('each control has a granular entry and a declaration that reuses the root types', async () => {
   const files = new Set(provenance.modules.map((module) => module.file));
   assert.deepEqual((await readdir(join(built.directory, 'dist/controls'))).sort(),

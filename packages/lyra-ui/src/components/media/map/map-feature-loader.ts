@@ -33,4 +33,6 @@ export function resolveMapSceneBridge(namespace: unknown): MapSceneBridgeRuntime
   return runtime;
 }
 /** Optional geographic scene renderer from the modular companion. */
-export const loadMapSceneBridge = /* @__PURE__ */ mapFeatureLoader(() => import('@aceshooting/lyra-map/scene').then(resolveMapSceneBridge));
+export const loadMapSceneBridge = /* @__PURE__ */ mapFeatureLoader(() =>
+  import('@aceshooting/lyra-map/scene').then(({ createSceneBridge }) => resolveMapSceneBridge({ createSceneBridge })),
+);

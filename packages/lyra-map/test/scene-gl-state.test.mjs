@@ -342,4 +342,5 @@ test('the point envelope owns CPU bookkeeping only and rejects asynchronous oper
   guard.dispose(); guard.dispose();
   assert.deepEqual(item.snapshot(), before);
   assert.throws(() => createSceneGlEnvelope(item.gl, { profile: 'three-model', isCurrent: () => true }), TypeError);
+  assert.throws(() => createSceneGlEnvelope(item.gl, { profile: 'unknown', isCurrent: () => true }), TypeError);
 });

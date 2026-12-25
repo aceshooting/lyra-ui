@@ -20,18 +20,22 @@ export default {
     // preparation code serialized into the build cannot resolve; it too runs only in the ordinary suite.
     // The native-frame build probe imports the same built entries in-process, so it is excluded for the
     // same reason.
-    testFiles: ['packages/lyra-map/test/!(check-package|scene-package-exports|scene-native-frame-build).test.mjs'],
+    testFiles: ['packages/lyra-map/test/!(check-package|scene-package|scene-package-exports|scene-native-frame-build).test.mjs'],
     nodeArgs: ['--test-reporter=tap'],
     forceBail: true,
   },
   mutate: [
     'packages/lyra-map/src/vite.mjs',
+    'packages/lyra-map/src/pmtiles.mjs',
+    'packages/lyra-map/src/scene/*.mjs',
+    '!packages/lyra-map/src/scene/index.mjs',
     'packages/lyra-map/scripts/prepared-mutations.mjs',
     'packages/lyra-map/scripts/feature-requirements.mjs',
     'packages/lyra-map/scripts/preparation-runtime.mjs',
     'packages/lyra-map/scripts/code-serialization.mjs',
     'packages/lyra-map/scripts/metadata-transform.mjs',
     'packages/lyra-map/scripts/sprite-key-transform.mjs',
+    'packages/lyra-map/scripts/transform-utils.mjs',
   ],
   coverageAnalysis: 'perTest',
   reporters: ['clear-text', 'json', 'html'],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as fc from 'fast-check';
-import { projectionOriginFor, compileProjectionSnapshot, evaluateSceneProjection } from '../src/scene/projection.mjs';
+import { projectionOriginFor, compileProjectionSnapshot, projectScenePosition } from '../src/scene/projection.mjs';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -16,11 +16,10 @@ function source() {
 test('equatorial Mercator raw coordinates agree with longitude fraction and preserve meter altitude', () => {
   fc.assert(fc.property(fc.integer({ min: -170, max: 170 }), fc.integer({ min: -1000, max: 100000 }), (longitude, altitude) => {
     const input = source(), before = structuredClone(input), compiled = compileProjectionSnapshot(input);
-    const result = evaluateSceneProjection({ lngLat: [longitude, 0], altitude }, compiled);
-    assert.equal(result.status, 'projected');
+    const result = projectScenePosition({ lngLat: [longitude, 0], altitude }, compiled.snapshot);
     assert.ok(Math.abs(result.clip[0] - (longitude / 360 + 0.5)) < 1e-7);
     assert.deepEqual(result.clip.slice(1), [0.5, altitude, 1]);
-    assert.equal(result.horizonOccluded, false); assert.deepEqual(input, before);
+    assert.deepEqual(input, before);
   }), runs);
 });
 
@@ -44,13 +43,12 @@ test('nearest origin wrap minimizes distance among neighboring world copies with
 
 test('finite translation matrices move raw homogeneous positions by their independent translation vector', () => {
   fc.assert(fc.property(fc.tuple(...Array.from({ length: 4 }, () => fc.integer({ min: -1000, max: 1000 }))), values => {
-    const baseline = evaluateSceneProjection({ lngLat: [0, 0], altitude: 7 }, compileProjectionSnapshot(source()));
+    const baseline = projectScenePosition({ lngLat: [0, 0], altitude: 7 }, compileProjectionSnapshot(source()).snapshot);
     const input = source();
     for (let index = 0; index < 4; index++) {
       input.mainMatrix[12 + index] += values[index]; input.fallbackMatrix[12 + index] += values[index];
     }
-    const result = evaluateSceneProjection({ lngLat: [0, 0], altitude: 7 }, compileProjectionSnapshot(input));
-    assert.equal(result.status, 'projected');
+    const result = projectScenePosition({ lngLat: [0, 0], altitude: 7 }, compileProjectionSnapshot(input).snapshot);
     assert.deepEqual(result.clip, baseline.clip.map((value, index) => value + values[index]));
   }), runs);
 });

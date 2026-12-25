@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planSceneAllocations } from '../src/scene/resource-ledger.mjs';
+import { createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 import { createTerrainNativeBatch } from '../src/scene/terrain-native.mjs';
+
+function measure(request) {
+  const ledger = createSceneResourceLedger({ bytes: Number.MAX_SAFE_INTEGER });
+  const lease = ledger.reserve(request);
+  const usage = ledger.usage;
+  lease.release();
+  return usage;
+}
 
 function setup(options = {}) {
   const calls = [], deleted = new Set(), reservations = [], completions = []; let guarded = false, current = true, lost = false, signaled = false, elapsed = 0, sequence = 0;
@@ -53,7 +61,7 @@ function setup(options = {}) {
   gl.deleteSync = value => { if (!value) return; check('deleteSync'); options.onDelete?.('Sync', value); assert.ok(!deleted.has(value)); deleted.add(value); };
   gl.clientWaitSync = (_fence, flags, timeout) => { check('clientWaitSync'); assert.equal(flags, 0); assert.equal(timeout, 0); return signaled ? gl.CONDITION_SATISFIED : gl.TIMEOUT_EXPIRED; };
   gl.getBufferSubData = (_target, _offset, target) => { check('getBufferSubData'); assert.ok(signaled, 'read only after signaled fence'); for (let i = 0; i < target.length; i += 4) { target[i] = options.readHeight?.() ?? 0; target[i + 3] = 1; } options.onRead?.(); };
-  const reserve = request => { const plan = planSceneAllocations(request, { bytes: Number.MAX_SAFE_INTEGER }); const record = { resources: request, bytes: plan.knownBytes, texturePixels: request.filter(value => value.kind === 'texture').reduce((sum, value) => sum + value.width * value.height * value.layers * value.faces, 0), released: false }; reservations.push(record); calls.push('reserve'); options.onReserve?.(); return { release() { assert.equal(record.released, false);
+  const reserve = request => { const plan = measure(request); const record = { resources: request, bytes: plan.knownBytes, texturePixels: request.filter(value => value.kind === 'texture').reduce((sum, value) => sum + value.width * value.height * value.layers * value.faces, 0), released: false }; reservations.push(record); calls.push('reserve'); options.onReserve?.(); return { release() { assert.equal(record.released, false);
     assert.ok(lost || ![...attachments.values()].some(value => value?.kind === 'Texture'), 'known owned attachments retain their payload lease'); record.released = true; calls.push('release'); options.onRelease?.(); } }; };
   const withState = (work, kind) => { assert.equal(guarded, false); assert.equal(lost, false); const savedDraw = drawFramebuffer, savedRead = readFramebuffer; guarded = true; calls.push('guard-enter'); try { options.onGuard?.(kind); return work(); } finally { calls.push(lost ? 'guard-lost' : 'guard-restore'); if (!lost) { drawFramebuffer = savedDraw; readFramebuffer = savedRead; } guarded = false; options.onAfterGuard?.(); } };
   const native = { renderTerrainHeightMap(value) { check('native-height'); assert.equal(value.width, 1); assert.equal(value.height, 1); assert.ok(value.bounds.every(Number.isFinite)); assert.ok(value.bounds[0] < value.bounds[2] && value.bounds[1] < value.bounds[3]); scratch = value.texture; gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, nativeFramebuffer);

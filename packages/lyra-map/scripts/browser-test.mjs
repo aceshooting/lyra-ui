@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
@@ -20,7 +19,9 @@ const font = await selectTestFont(
   process.env.MAP_TEST_FONT ? [process.env.MAP_TEST_FONT] : (fontResult?.stdout ?? '').trim().split('\n')
 );
 await mkdir(resolve(root, 'test-results'), { recursive: true });
-const scratch = await mkdtemp(resolve(tmpdir(), 'lyra-map-browser-'));
+const scratchRoot = resolve(root, '.scratch');
+await mkdir(scratchRoot, { recursive: true });
+const scratch = await mkdtemp(resolve(scratchRoot, 'lyra-map-browser-'));
 const entry = resolve(scratch, 'entry.mjs');
 function command(binary, args, cwd = scratch) {
   const result = spawnSync(binary, args, {

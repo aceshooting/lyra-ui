@@ -567,3 +567,51 @@ test('layers without prerender read layout and reduced motion only once per rend
     else globalThis.matchMedia = original;
   }
 });
+
+test('synthetic map context loss and restoration on worker restart disposes live GPU resources and remounts', async () => {
+  const item = fixture();
+  await flush(); item.render(); await flush();
+  assert.equal(item.instances.length, 1);
+  // WorkerPool.restart() fires synthetic events on the map while gl.isContextLost() remains false.
+  item.fire('webglcontextlost');
+  assert.equal(item.instances[0].disposed, 1);
+  assert.equal(item.instances[0].contextLostAtDispose, false);
+  assert.equal(item.states.at(-1), 'unavailable/context-lost');
+  // Simulate MapLibre style rebuild dropping custom layers.
+  item.layers.clear();
+  item.fire('webglcontextrestored');
+  await flush();
+  item.render(); await flush();
+  assert.equal(item.instances.length, 2);
+  assert.equal(item.states.at(-1), 'ready');
+  item.handle.dispose();
+});
+
+test('a DPR drop before resize reports the CSS box and effective backing ratio instead of doubling CSS size', async () => {
+  const item = fixture();
+  item.map.getPixelRatio = () => 1;
+  Object.assign(item.map.getCanvas(), { width: 800, height: 600, clientWidth: 400, clientHeight: 300 });
+  await flush(); item.render(); await flush();
+  const [frame] = item.instances[0].frames;
+  assert.deepEqual([frame.width, frame.height, frame.pixelRatio], [400, 300, 2]);
+  item.handle.dispose();
+});
+
+test('sourcedata on the active terrain source advances frame.revision and requests a repaint', async () => {
+  const item = fixture();
+  item.setTerrain({ source: 'dem-source' });
+  await flush(); item.render(); await flush();
+  const initialRevision = item.instances[0].frames.at(-1).revision;
+  const repaintsBefore = item.calls.repaint;
+  // Unrelated source updates must not invalidate terrain heights.
+  item.fire('sourcedata', { sourceId: 'other-source' });
+  item.render(); await flush();
+  assert.equal(item.instances[0].frames.at(-1).revision, initialRevision);
+  assert.equal(item.calls.repaint, repaintsBefore);
+  // Active terrain source update must advance frame.revision and trigger a repaint.
+  item.fire('sourcedata', { sourceId: 'dem-source' });
+  assert.equal(item.calls.repaint, repaintsBefore + 1);
+  item.render(); await flush();
+  assert.ok(item.instances[0].frames.at(-1).revision > initialRevision);
+  item.handle.dispose();
+});

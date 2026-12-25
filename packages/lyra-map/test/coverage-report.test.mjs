@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { LYRA_MAP_COVERAGE_FLOOR, assertCoverageTarget, originalOf, reportCoverage, sourceInventory } from '../scripts/report-coverage.mjs';
+import { LYRA_MAP_BRANCH_FLOOR, LYRA_MAP_COVERAGE_FLOOR, assertBranchFloor, assertCoverageTarget, originalOf, reportCoverage, sourceInventory } from '../scripts/report-coverage.mjs';
 import { STAGED_RECORD_EXTENSION, createScratchPackage } from '../scripts/scratch-package.mjs';
 
 // The text reporter prints its table to the test output; the artifact reporters are enough here.
@@ -122,6 +122,9 @@ test('merges every process, credits staged copies and enrolls unloaded modules a
   assert.deepEqual([metadata.unitStatus, metadata.pipelineStatus, metadata.browserStatus], [0, 0, 0]);
   assert.equal(metadata.measuredScripts, 3);
   assert.equal(metadata.coverageFloor, LYRA_MAP_COVERAGE_FLOOR);
+  assert.equal(metadata.branchFloor, LYRA_MAP_BRANCH_FLOOR);
+  assert.equal(metadata.branchFloorMet, false);
+  assert.match(metadata.scope, /PMTiles adapter.*scene runtime/u);
   assert.deepEqual(metadata.included, ['src/vite.mjs', 'scripts/loaded-later.mjs', 'scripts/tool.mjs']);
   assert.deepEqual(metadata.unloaded, ['scripts/loaded-later.mjs']);
   assert.deepEqual(metadata.fullMetricEnumeration, { statements: true, lines: true, branches: false, functions: false });
@@ -217,6 +220,20 @@ function measurement() {
 
 test('the coverage target accepts the floor and imposes none on branches or functions', () => {
   assert.doesNotThrow(() => assertCoverageTarget(measurement()));
+});
+
+test('the diagnostic branch floor validates branch counts and enumeration', () => {
+  const passing = {
+    complete: true,
+    fullMetricEnumeration: { lines: true, statements: true, branches: true },
+    total: { branches: { covered: LYRA_MAP_BRANCH_FLOOR, total: 100 } },
+  };
+  assert.doesNotThrow(() => assertBranchFloor(passing));
+  const below = { ...passing, total: { branches: { covered: LYRA_MAP_BRANCH_FLOOR - 1, total: 100 } } };
+  assert.throws(() => assertBranchFloor(below), new RegExp(`branches coverage .*% is below ${LYRA_MAP_BRANCH_FLOOR}%`, 'u'));
+  assert.throws(() => assertBranchFloor({ ...passing, complete: false }), /Incomplete test runs/u);
+  assert.throws(() => assertBranchFloor({ ...passing, fullMetricEnumeration: { branches: false } }), /Incomplete branches source census/u);
+  assert.throws(() => assertBranchFloor({ ...passing, total: { branches: { covered: 0, total: 0 } } }), /Invalid branches coverage counts/u);
 });
 
 test('the coverage target checks exact counts rather than supplied percentages', () => {

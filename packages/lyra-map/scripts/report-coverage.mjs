@@ -9,6 +9,9 @@ import { STAGED_RECORD_EXTENSION } from './scratch-package.mjs';
 /** Line and statement floor for a complete run (unit tests, build, checks and the browser driver). */
 export const LYRA_MAP_COVERAGE_FLOOR = 100;
 
+/** Diagnostic V8 branch floor recorded alongside coverage metadata. */
+export const LYRA_MAP_BRANCH_FLOOR = 85;
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const REPORTERS = ['json', 'json-summary', 'lcovonly', 'html', 'text'];
@@ -36,8 +39,22 @@ export function assertCoverageTarget(metadata) {
   }
 }
 
+/** Checks the V8 branch floor against a complete census with full branch enumeration. */
+export function assertBranchFloor(metadata) {
+  assert.equal(metadata.complete, true, 'Incomplete test runs cannot satisfy the branch floor');
+  assert.equal(metadata.fullMetricEnumeration?.branches, true, 'Incomplete branches source census');
+  const counts = metadata.total?.branches;
+  assert.ok(counts && Number.isSafeInteger(counts.total) && counts.total > 0 &&
+    Number.isSafeInteger(counts.covered) && counts.covered >= 0 && counts.covered <= counts.total,
+  'Invalid branches coverage counts');
+  const percentage = counts.covered / counts.total * 100;
+  assert.ok(percentage >= LYRA_MAP_BRANCH_FLOOR,
+    `branches coverage ${percentage.toFixed(3)}% is below ${LYRA_MAP_BRANCH_FLOOR}%`);
+}
+
 /**
- * The package's own original modules: the Vite plugin and the build, transform and check scripts.
+ * The package's own original modules: the Vite plugin, PMTiles adapter, testing helpers,
+ * scene runtime, and the build, transform and check scripts.
  * The renderer in `dist` is generated from the pinned upstream source and is never part of the
  * census. Declarations and the coverage harness itself are listed as excluded.
  */
@@ -156,18 +173,24 @@ export async function reportCoverage({ base = root, unitStatus = 0, pipelineStat
   await mkdir(output, { recursive: true });
   const context = libReport.createContext({ dir: output, coverageMap: map });
   for (const reporter of reporters) reports.create(reporter).execute(context);
+  const total = map.getCoverageSummary().toJSON();
+  const branchTotal = total.branches;
+  const branchFloorMet = unloaded.length === 0 && Boolean(branchTotal && branchTotal.total > 0 &&
+    (branchTotal.covered / branchTotal.total * 100) >= LYRA_MAP_BRANCH_FLOOR);
   const metadata = {
     generatedAt: new Date().toISOString(),
     complete: unitStatus === 0 && pipelineStatus === 0 && browserStatus === 0,
     coverageFloor: LYRA_MAP_COVERAGE_FLOOR,
+    branchFloor: LYRA_MAP_BRANCH_FLOOR,
+    branchFloorMet,
     unitStatus, pipelineStatus, browserStatus: browserStatus ?? null, measuredScripts,
     method: 'Native V8 coverage of every Node process the unit tests, the build, the package checks and the browser driver start, merged with v8-to-istanbul. Statements are V8 line counters; branches and functions are V8 observed ranges, not Istanbul AST instrumentation.',
-    scope: 'The generated renderer in dist is built from the pinned upstream source and is not measured; the census is the Vite plugin and the build, transform and check scripts.',
+    scope: 'The generated renderer in dist is built from the pinned upstream source and is not measured; the census covers the package source modules (Vite plugin, PMTiles adapter, testing helpers, scene runtime) and the build, transform and check scripts.',
     missingModuleNote: 'Unloaded modules contribute zero statements and lines. V8 cannot enumerate their function or branch ranges before execution.',
     included: inventory.included.map((entry) => relative(base, entry.source).replaceAll(sep, '/')),
     excluded: inventory.excluded, unloaded,
     fullMetricEnumeration: { statements: true, lines: true, branches: unloaded.length === 0, functions: unloaded.length === 0 },
-    total: map.getCoverageSummary().toJSON(),
+    total,
   };
   if (unloaded.length) console.error(`Coverage includes ${unloaded.length} unloaded module(s) at zero lines. Function and branch percentages describe loaded modules only; consult coverage-metadata.json.`);
   await writeFile(resolve(output, 'coverage-metadata.json'), `${JSON.stringify(metadata, null, 2)}\n`);

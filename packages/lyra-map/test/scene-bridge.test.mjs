@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSceneBridge } from '../src/scene/bridge.mjs';
 import * as sceneEntry from '../src/scene/index.mjs';
-import { withNativeTerrainHookScope } from '../src/scene/native-terrain-authority.mjs';
 
 import { marker, packet, absolute, deferred, fixture, ownedLive, callsNamed, hasUniform, sampleCalls, stateValue, latest, refusalCount, sanitized } from './scene-bridge-fixture.mjs';
 
@@ -613,41 +612,6 @@ test('a native callback racing a queued input replacement defers to reconciliati
   item.gpu.draws.length = 0; await item.frames(1);
   assert.ok(item.gpu.draws.length > 0); assert.ok(item.gpu.draws.every(draw => hasUniform(draw, [0.8, 0.3, 0.1, 0.25])));
   assert.equal(item.calls.add.length, 1); item.stop();
-});
-
-test('terrain sampling inside an exact native hook scope keeps its admitted authority', async () => {
-  const item = fixture(); item.gpu.setCoverage(125, 1); item.start(); await item.ready();
-  const scoped = async () => {
-    for (const method of ['prerender', 'render']) {
-      for (const { layer } of [...item.layers.values()]) {
-        withNativeTerrainHookScope(item.gl, item.args.renderTerrainHeightMap, () => layer[method](item.gl, item.args));
-      }
-      await item.ready();
-    }
-  };
-  for (let index = 0; index < 4; index++) await scoped();
-  assert.equal(sampleCalls(item), 1); assert.ok(item.gpu.draws.some(draw => hasUniform(draw, [4096, 4096, 132])));
-  sanitized(item); item.stop();
-});
-
-test('a nested native scope revoking the terrain hook authority refuses that sample without drawing', async () => {
-  const item = fixture(); item.gpu.setCoverage(125, 1); item.start(); await item.ready();
-  const hook = item.args.renderTerrainHeightMap;
-  // A re-entrant native paint opens its own scope, revoking the outer callback's terrain authority.
-  item.args.renderTerrainHeightMap = function (target) {
-    withNativeTerrainHookScope(item.gl, undefined, () => undefined);
-    return hook.call(this, target);
-  };
-  const scoped = async () => {
-    for (const method of ['prerender', 'render']) {
-      for (const { layer } of [...item.layers.values()]) {
-        withNativeTerrainHookScope(item.gl, item.args.renderTerrainHeightMap, () => layer[method](item.gl, item.args));
-      }
-      await item.ready();
-    }
-  };
-  for (let index = 0; index < 3; index++) await scoped();
-  assert.equal(item.gpu.draws.length, 0); sanitized(item); item.stop();
 });
 
 test('native loss observed at terrain batch admission cancels the batch and waits for restoration', async () => {

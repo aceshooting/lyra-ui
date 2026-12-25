@@ -283,3 +283,38 @@ it('draws, waits for the style after a restored context, and disposes while nati
   layer.dispose();
   expect(test.sources.size).to.equal(0); expect(test.layers.size).to.equal(0);
 });
+
+it('recovers from synthetic map webglcontextlost and webglcontextrestored on worker restart', () => {
+  const test = lineLayerHarness();
+  const listeners = new Map<string, Set<() => void>>();
+  test.map.on = ((type: string, listener: () => void) => {
+    const set = listeners.get(type) ?? new Set();
+    set.add(listener);
+    listeners.set(type, set);
+    return test.map;
+  }) as typeof test.map.on;
+  test.map.off = ((type: string, listener: () => void) => {
+    listeners.get(type)?.delete(listener);
+    return test.map;
+  }) as typeof test.map.off;
+  const emit = (type: string) => { for (const fn of [...listeners.get(type) ?? []]) fn(); };
+  let styleLoaded = true;
+  test.map.isStyleLoaded = () => styleLoaded;
+  const layer = createMapSceneLineLayer(test.options);
+  try {
+    layer.update(request(1));
+    expect(layer.capture().outcome.state).to.equal('drawn');
+    styleLoaded = false;
+    emit('webglcontextlost');
+    test.sources.clear(); test.layers.clear();
+    expect(layer.capture().outcome).to.deep.equal({ state: 'failed', code: 'context-lost' });
+    emit('webglcontextrestored');
+    expect(layer.capture().outcome).to.deep.equal({ state: 'pending' });
+    styleLoaded = true;
+    emit('style.load');
+    expect(layer.capture().outcome.state).to.equal('drawn');
+    expect(test.sources.size).to.equal(1);
+    expect(test.layers.size).to.equal(1);
+  } finally { layer.dispose(); }
+  expect([...listeners.values()].every(set => set.size === 0)).to.equal(true);
+});

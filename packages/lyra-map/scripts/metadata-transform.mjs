@@ -2,16 +2,50 @@ import { replaceExact } from './transform-utils.mjs';
 
 /** Adds metadata validation to the pinned resource loaders before their results reach rendering. */
 const tileValidation = `
+const _lyraTileControlPattern = /[\\u0000-\\u001f\\u007f]/u;
+const _lyraTileSchemePattern = /^([a-z][a-z0-9+.-]*):/iu;
+const _lyraBlockedTileSchemes = new Set(['javascript', 'vbscript', 'file', 'data', 'blob', 'about', 'mailto', 'tel', 'sms', 'ws', 'wss', 'ftp']);
+const _lyraInlineRasterDataPattern = /^data:image\\/(png|jpeg|webp|avif);base64,[A-Za-z0-9+/=]+$/iu;
 function _lyraMetadataObject(value) {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-function _lyraValidateTileMetadata(value, type, layers) {
+function _lyraValidTileUrl(url, allowInlineRasterData) {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!trimmed || _lyraTileControlPattern.test(url) || trimmed.includes('\\\\')) return false;
+    if (allowInlineRasterData && _lyraInlineRasterDataPattern.test(trimmed)) return trimmed.length <= 2 * 1024 * 1024;
+    if (trimmed.length > 8192) return false;
+    const probe = trimmed.replace(/\\{[^}]*\\}/g, '0');
+    const schemeMatch = _lyraTileSchemePattern.exec(trimmed);
+    if (schemeMatch) {
+        const scheme = schemeMatch[1].toLowerCase();
+        if (_lyraBlockedTileSchemes.has(scheme)) return false;
+        if (scheme === 'http' || scheme === 'https') {
+            if (!/^https?:\\/\\//iu.test(trimmed)) return false;
+            try {
+                const parsed = new URL(probe);
+                return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.username === '' && parsed.password === '';
+            } catch {
+                return false;
+            }
+        }
+        return trimmed.slice(scheme.length).startsWith('://') && Object.hasOwn(config.REGISTERED_PROTOCOLS, scheme);
+    }
+    try {
+        const parsed = new URL(probe, 'https://lyra.invalid/');
+        return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.username === '' && parsed.password === '';
+    } catch {
+        return false;
+    }
+}
+function _lyraValidateTileMetadata(value, type, layers, inlineTiles) {
     const fail = field => { throw new Error('Invalid TileJSON ' + field); };
-    if (!Array.isArray(value.tiles) || value.tiles.length === 0 ||
-        Array.from(value.tiles).some(url => typeof url !== 'string' || !url.trim())) fail('tiles');
+    const allowInlineRasterData = inlineTiles && (type === 'raster' || type === 'raster-dem');
+    if (!Array.isArray(value.tiles) || value.tiles.length === 0 || value.tiles.length > 64 ||
+        Array.from(value.tiles).some(url => !_lyraValidTileUrl(url, allowInlineRasterData))) fail('tiles');
     for (const field of ['minzoom', 'maxzoom', 'tileSize']) {
         if (value[field] !== undefined && (typeof value[field] !== 'number' || !Number.isFinite(value[field]) ||
-            (field !== 'tileSize' && value[field] < 0))) fail(field);
+            (field !== 'tileSize' && (value[field] < 0 || value[field] > 30)))) fail(field);
     }
     if (value.tileSize !== undefined && (value.tileSize <= 0 || (type === 'vector' && value.tileSize !== 512))) fail('tileSize');
     if ((value.minzoom ?? 0) > (value.maxzoom ?? 22)) fail('zoom range');
@@ -22,8 +56,12 @@ function _lyraValidateTileMetadata(value, type, layers) {
     }
     if (value.attribution !== undefined && typeof value.attribution !== 'string') fail('attribution');
     if (value.bounds !== undefined && (!Array.isArray(value.bounds) || value.bounds.length !== 4 ||
-        Array.from(value.bounds).some(number => typeof number !== 'number' || !Number.isFinite(number)) || value.bounds[1] > value.bounds[3])) fail('bounds');
-    if (layers !== undefined && (!Array.isArray(layers) || Array.from(layers).some(layer => !_lyraMetadataObject(layer) || typeof layer.id !== 'string'))) fail('vector_layers');
+        Array.from(value.bounds).some(number => typeof number !== 'number' || !Number.isFinite(number)) ||
+        value.bounds[0] < -180 || value.bounds[0] > 180 || value.bounds[2] < -180 || value.bounds[2] > 180 ||
+        value.bounds[1] < -90 || value.bounds[1] > 90 || value.bounds[3] < -90 || value.bounds[3] > 90 ||
+        value.bounds[1] > value.bounds[3])) fail('bounds');
+    if (layers !== undefined && (!Array.isArray(layers) || layers.length > 2048 ||
+        Array.from(layers).some(layer => !_lyraMetadataObject(layer) || typeof layer.id !== 'string'))) fail('vector_layers');
 }
 `;
 
@@ -43,7 +81,7 @@ function _lyraValidateSpriteEntry(value, width, height, id) {
     for (const [field, size] of [['stretchX', value.width], ['stretchY', value.height]]) {
         const stretches = value[field];
         if (stretches === undefined) continue;
-        if (!Array.isArray(stretches)) fail(field);
+        if (!Array.isArray(stretches) || stretches.length > 64) fail(field);
         let last = 0;
         for (const pair of stretches) {
             if (!Array.isArray(pair) || pair.length !== 2 || Array.from(pair).some(number => typeof number !== 'number' || !Number.isFinite(number)) ||
@@ -71,22 +109,30 @@ export function transformMetadata(code, relativePath) {
   };
   if (relativePath === 'source/load_tilejson.ts') {
     replace(
+      "import {browser} from '../util/browser.ts';",
+      "import {browser} from '../util/browser.ts';\nimport {config} from '../util/config.ts';"
+    );
+    replace(
       '        tileJSON = response.data;',
       "        tileJSON = response.data;\n        if (!_lyraMetadataObject(tileJSON)) throw new Error('Invalid TileJSON object');"
     );
     replace(
       '    validateNumbers(result);',
-      '    _lyraValidateTileMetadata(result, options.type, tileJSON.vector_layers);\n    validateNumbers(result);'
+      '    _lyraValidateTileMetadata(result, options.type, tileJSON.vector_layers, Boolean(options.tiles));\n    validateNumbers(result);'
     );
     return code + tileValidation;
   }
   replace(
+    '        const context = browser.getImageCanvasContext(image);',
+    '        let context;\n        try {\n            context = browser.getImageCanvasContext(image);\n        } finally {\n            if (typeof ImageBitmap !== \'undefined\' && image instanceof ImageBitmap) image.close();\n        }'
+  );
+  replace(
     '        const json = (await jsonsMap[spriteName]).data;',
-    "        const json = (await jsonsMap[spriteName]).data;\n        if (!_lyraSpriteObject(json)) throw new Error('Invalid sprite metadata object');\n        for (const id of Object.keys(json)) _lyraValidateSpriteEntry(json[id], context.canvas.width, context.canvas.height, id);"
+    "        const json = (await jsonsMap[spriteName]).data;\n        if (!_lyraSpriteObject(json)) throw new Error('Invalid sprite metadata object');\n        const spriteIds = Object.keys(json);\n        if (spriteIds.length > 16384) throw new Error('Invalid sprite metadata: too many entries');\n        for (const id of spriteIds) _lyraValidateSpriteEntry(json[id], context.canvas.width, context.canvas.height, id);"
   );
   replace(
     '        for (const id in json) {',
-    '        for (const id of Object.keys(json)) {'
+    '        for (const id of spriteIds) {'
   );
   replace(
     'const {width, height, x, y, sdf, pixelRatio, stretchX, stretchY, content, textFitWidth, textFitHeight} = json[id];',

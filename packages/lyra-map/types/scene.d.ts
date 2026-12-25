@@ -182,10 +182,6 @@ export interface MapSceneResourceLedger {
   reserve(resources: readonly MapSceneAllocation[]): MapSceneResourceReservation;
 }
 
-/** Plans the conservative union of all declared live storage, with no inferred scheduling. */
-export declare function planSceneAllocations(resources: readonly MapSceneAllocation[], limits: { readonly bytes: number }): MapSceneAllocationPlan;
-export declare function createSceneResourceLedger(limits: { readonly bytes: number }): MapSceneResourceLedger;
-
 export type MapProjectionVec4 = readonly [number, number, number, number];
 export type MapProjectionMat4 = readonly [
   number, number, number, number, number, number, number, number,
@@ -239,22 +235,3 @@ export type MapRawProjection =
       readonly horizonOccluded: boolean;
     }
   | { readonly status: 'origin-needed'; readonly request: MapProjectionOriginRequest };
-
-/** Selects a canonical tile and nearest world copy without retaining frame services. */
-export declare function projectionOriginFor(position: MapPosition, layout: MapProjectionLayout): MapProjectionOriginRequest;
-/** Copies and validates native Float32 uniform data into a runtime-branded handle. */
-export declare function compileProjectionSnapshot(snapshot: MapProjectionSnapshot): MapCompiledProjection;
-/** Evaluates raw homogeneous coordinates without division or completed visibility claims. */
-export declare function evaluateSceneProjection(position: MapPosition, projection: MapCompiledProjection): MapRawProjection;
-
-export type MapSceneChartBoundary =
-  | { readonly kind: 'antimeridian'; readonly side: 'west' | 'east' }
-  | { readonly kind: 'world-cut'; readonly side: 'lower-wrap' | 'upper-wrap' };
-/**
- * Evaluates an exact chart boundary using its selected encoding and world copy.
- * Any canonical tile in that copy may be used within native submitted Float32 xy bounds.
- * A distant origin returns a side-aware request whose explicit tile must be preserved.
- * Invalid boundaries, wrong wraps and coincident antimeridian/world-cut seams throw TypeError.
- * The tighter tessellation margin is a separate admission check.
- */
-export declare function evaluateSceneChartBoundary(position: MapPosition, projection: MapCompiledProjection, boundary: MapSceneChartBoundary): MapRawProjection;

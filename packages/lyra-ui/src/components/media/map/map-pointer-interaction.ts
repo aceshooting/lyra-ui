@@ -6,6 +6,7 @@ import type { Feature } from 'geojson';
 import type { MapLibreMapCapability } from './map-loader.js';
 import type { MapHitRule } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { layoutScale } from '../../../internal/layout-scale.js';
 import type { LyraMapFeatureOrigin } from './map-feature-state-router.js';
 import { MapCursorOwner } from './map-cursor.js';
 import { mapCoordinates, mapOwnValue, ownerWindow } from './map-readers.js';
@@ -252,7 +253,12 @@ export class MapPointerInteraction {
     let x = mapOwnValue(point, 'x'), y = mapOwnValue(point, 'y');
     if (!isFiniteCoordinate(x) || !isFiniteCoordinate(y)) { x = container.clientWidth / 2; y = container.clientHeight / 2; }
     const px = x as number, py = y as number;
-    return { point: Object.freeze([px, py] as const), clientX: rect.left + container.clientLeft + px, clientY: rect.top + container.clientTop + py };
+    const { x: scaleX, y: scaleY } = layoutScale(container);
+    return {
+      point: Object.freeze([px, py] as const),
+      clientX: rect.left + (container.clientLeft + px) * scaleX,
+      clientY: rect.top + (container.clientTop + py) * scaleY,
+    };
   }
 
   dismissCoordinateMenu(): void {

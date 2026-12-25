@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { captureSceneGlyphObservation } from '../src/scene/bridge-glyph.mjs';
-import { mapSceneAnchorPixel } from '../src/scene/completion-observation.mjs';
 import { createObservationFixture } from './fixtures/scene-completion-observation.mjs';
 
 const calls = (item, name) => item.gpu.calls.filter(call => call[0] === name);
@@ -14,7 +13,6 @@ const refuse = item => {
   assert.equal(item.completed.length, 0);
 };
 const settled = item => { const issue = item.issue(); assert.ok(issue); item.finish(); item.settle(); return issue; };
-const allocation = (width = 640, height = 480, backingWidth = width, backingHeight = height) => ({ width, height, backingWidth, backingHeight });
 
 // Admission: six cases. Existing point-envelope baseline tests remain authoritative for ordinary drawing.
 test('observation admits the current default target and retains exact native depth range and scissor', () => {
@@ -330,25 +328,10 @@ test('GPU availability cannot publish without normal native tail sealing and fin
   }
 });
 
-// Physical mapping specification and closed scope: six cases.
-test('anchor mapping uses actual rounded backing dimensions rather than nominal DPR', () => {
-  assert.deepEqual(mapSceneAnchorPixel([640, 240], allocation(641, 480, 801, 600)), [799, 299]);
-  assert.deepEqual(mapSceneAnchorPixel([0.5, 0.5], allocation(640, 480, 1280, 960)), [1, 958]);
-  assert.ok(Object.isFrozen(mapSceneAnchorPixel([10, 10], allocation())));
-});
-
-test('anchor mapping preserves top-origin half-open boundaries without clamping', () => {
-  assert.deepEqual(mapSceneAnchorPixel([0, 0], allocation(4, 4, 8, 8)), [0, 7]);
-  assert.deepEqual(mapSceneAnchorPixel([1, 1], allocation(4, 4, 8, 8)), [2, 5]);
-  for (const point of [[4, 0], [0, 4], [-0.001, 0], [0, -0.001], [Infinity, 0], [0, NaN]]) {
-    assert.equal(mapSceneAnchorPixel(point, allocation(4, 4, 8, 8)), undefined);
-  }
-});
-
+// Closed scope and observation shader mode checks.
 test('an outside anchor remains clipped while its larger marker can retain object coverage', () => {
   const item = createObservationFixture({ position: [-1.125, 0, 0], radiusCss: 100 }); item.begin(); item.issue(); item.finish(); item.settle([false, true]);
   assert.deepEqual(item.completed[0].result, { anchor: false, object: true });
-  assert.equal(mapSceneAnchorPixel([-40, 240], allocation()), undefined);
   assert.equal(item.gpu.draws.some(draw => mode(draw) === 2), true); item.stop();
 });
 

@@ -1,4 +1,8 @@
+import { attachNativeFrameHooks } from './native-frame-hook.mjs';
+
 const contexts = new WeakMap(), frames = new WeakMap(), scopes = new WeakMap(), authorities = new WeakMap();
+const nativeFrames = new WeakMap(), styleGenerations = new WeakMap();
+let nextStyleGeneration = 0;
 const unqualified = Object.freeze({ status: 'unqualified' }), refused = Object.freeze({ status: 'refused' });
 const object = value => value !== null && (typeof value === 'object' || typeof value === 'function');
 const opaque = () => Object.freeze(Object.create(null));
@@ -84,6 +88,16 @@ function currentScope(scope, stage) {
 /** Enrolls only an exact native implementation and render identity. */
 export function registerNativeFrameDemand(gl, implementation, render) {
   if (!object(gl) || !object(implementation) || typeof render !== 'function') unavailable();
+  attachNativeFrameHooks({
+    hasNativeFrameDemand,
+    beginNativePainter,
+    nativeFrameFor,
+    finishNativePainter,
+    enterNativeCustomRender,
+    leaveNativeCustomRender,
+    sealNativeFrame,
+    abortNativeFrame
+  });
   let context = contexts.get(gl);
   if (!context) {
     context = { active: true, demand: 0, registrations: new WeakMap(), stack: [], current: undefined };
@@ -217,16 +231,43 @@ export function readNativeFrameAuthority(authority, gl, stage) {
   return scope.result.facts;
 }
 
-function assertAuthority(authority, gl, implementation, render, args, stage) {
-  const scope = object(authority) ? authorities.get(authority)?.scope : undefined;
-  if (!currentScope(scope, stage) || scope.frame.gl !== gl || scope.implementation !== implementation ||
-      scope.render !== render || scope.args !== args) unavailable();
+export function beginNativePainter(frameContext, style, renderToTexture) {
+  const gl = frameContext.context.gl;
+  if (!hasNativeFrameDemand(gl)) return undefined;
+  let facts;
+  try {
+    let styleGeneration = styleGenerations.get(style);
+    if (styleGeneration === undefined) {
+      if (nextStyleGeneration === Number.MAX_SAFE_INTEGER) throw new Error('Native style generation exhausted.');
+      styleGeneration = ++nextStyleGeneration;
+      styleGenerations.set(style, styleGeneration);
+    }
+    const order = style._order;
+    if (!Array.isArray(order) || order.length > 10000) throw new Error('Native layer order unavailable.');
+    const orderedLayers = order.map(id => ({ id, type: style._layers[id].type }));
+    const data = frameContext.data;
+    const overdraw = data.showOverdrawInspector;
+    if (overdraw !== undefined && typeof overdraw !== 'boolean') throw new Error('Native frame flags unavailable.');
+    if ([data.showTileBoundaries, data.showPadding, data.isRenderingGlobe]
+      .some(value => typeof value !== 'boolean')) throw new Error('Native frame flags unavailable.');
+    facts = { styleGeneration, orderedLayers, terrainEnabled: frameContext.terrain !== null,
+      projection: style.projection.name, projectionTransition: data.projectionTransition,
+      debug: overdraw === true || data.showTileBoundaries || data.showPadding,
+      tailDraws: data.isRenderingGlobe || data.showTileBoundaries || data.showPadding || renderToTexture };
+  } catch {
+    // An invalid begin still revokes the previous paint before native work resumes.
+    facts = undefined;
+  }
+  const frame = beginNativeFrame(gl, frameContext, facts);
+  if (frame !== undefined) nativeFrames.set(frameContext, frame);
+  return frame;
 }
 
-export function assertNativeFrameRenderAuthority(authority, gl, implementation, render, args) {
-  assertAuthority(authority, gl, implementation, render, args, 'render');
+export function nativeFrameFor(frameContext) {
+  return nativeFrames.get(frameContext);
 }
 
-export function assertNativeFrameCompletedAuthority(authority, gl, implementation, render, args) {
-  assertAuthority(authority, gl, implementation, render, args, 'completed');
+export function finishNativePainter(frameContext, frame, sealed) {
+  if (nativeFrames.get(frameContext) === frame) nativeFrames.delete(frameContext);
+  if (!sealed) abortNativeFrame(frame);
 }

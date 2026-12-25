@@ -1,9 +1,39 @@
 import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValueOr, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { isFetchableProtocolUrl, safeFetchUrl } from '../../../internal/safe-url.js';
+
+const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
+const MAX_FONT_URL_LENGTH = 8192;
+const PARSE_BASE = 'https://lyra.invalid/';
+const ALTERNATE_PARSE_BASE = 'http://lyra.invalid/';
 
 function invalid(): never { throw new Error('Invalid map font source.'); }
 function own(value: object, key: string): unknown {
   return readOwnDataValueOr(value, key, invalid);
+}
+function isSafeFontUrl(value: unknown, view: Window | null | undefined, allowTemplates: boolean): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_FONT_URL_LENGTH || CONTROL_PATTERN.test(value) || trimmed.includes('\\')) return false;
+  const probe = allowTemplates ? trimmed.replaceAll('{fontstack}', 'OpenSans').replaceAll('{range}', '0-255') : trimmed;
+  const URLCtor = (view as (Window & { readonly URL?: typeof URL }) | null | undefined)?.URL ?? URL;
+  const docLocation = view !== undefined ? view?.location ?? null : undefined;
+  const safe = docLocation === undefined ? safeFetchUrl(probe, URLCtor) : safeFetchUrl(probe, URLCtor, docLocation);
+  if (safe === null) return false;
+  let parsed: URL;
+  try {
+    parsed = new URLCtor(probe);
+  } catch {
+    try {
+      parsed = new URLCtor(probe, PARSE_BASE);
+      new URLCtor(probe, ALTERNATE_PARSE_BASE);
+    } catch {
+      return false;
+    }
+  }
+  if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') return false;
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  return docLocation === undefined ? isFetchableProtocolUrl(parsed, undefined, URLCtor) : isFetchableProtocolUrl(parsed, docLocation, URLCtor);
 }
 function range(value: unknown): value is string {
   if (typeof value !== 'string') return false;
@@ -16,7 +46,7 @@ function range(value: unknown): value is string {
 }
 
 /** Detach bounded native font declarations before the general style snapshot can traverse them. */
-function fontFaces(value: unknown): Readonly<Record<string, unknown>> {
+function fontFaces(value: unknown, view?: Window | null): Readonly<Record<string, unknown>> {
   if (!isPlainDataRecord(value)) return invalid();
   const families = Reflect.ownKeys(value);
   if (families.length === 0 || families.length > 64) return invalid();
@@ -44,7 +74,7 @@ function fontFaces(value: unknown): Readonly<Record<string, unknown>> {
     if (!descriptor.enumerable) continue;
     if (!family.trim()) return invalid();
     if (typeof descriptor.value === 'string') {
-      if (!descriptor.value.trim()) return invalid();
+      if (!isSafeFontUrl(descriptor.value, view, false)) return invalid();
       output[family] = descriptor.value; continue;
     }
     const entries = array(descriptor.value, 256);
@@ -54,7 +84,7 @@ function fontFaces(value: unknown): Readonly<Record<string, unknown>> {
       const keys = Reflect.ownKeys(face);
       if (keys.length > 2 || keys.some(key => key !== 'url' && key !== 'unicode-range')) return invalid();
       spend(); const url = own(face, 'url');
-      if (typeof url !== 'string' || !url.trim()) return invalid();
+      if (!isSafeFontUrl(url, view, false)) return invalid();
       const rangesDescriptor = getOwnDataDescriptor(face, 'unicode-range');
       if (rangesDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return invalid();
       if (rangesDescriptor === MISSING_OWN_DATA_DESCRIPTOR) return Object.freeze({ url });
@@ -74,10 +104,10 @@ export function snapshotMapStyle(value: unknown, view?: Window | null): unknown 
   try {
     const glyphs = own(value, 'glyphs');
     const faces = own(value, 'font-faces');
-    const glyphProvider = typeof glyphs === 'string' && glyphs.trim().length > 0;
+    const glyphProvider = isSafeFontUrl(glyphs, view, true);
     let admittedFaces: Readonly<Record<string, unknown>> | undefined;
     if (faces !== undefined) {
-      try { admittedFaces = fontFaces(faces); }
+      try { admittedFaces = fontFaces(faces, view); }
       catch { if (!glyphProvider) throw new Error('Invalid map font source.'); }
     }
     providers = Object.freeze({ ...(glyphProvider ? { glyphs } : {}), ...(admittedFaces ? { 'font-faces': admittedFaces } : {}) });

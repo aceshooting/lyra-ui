@@ -37,22 +37,15 @@ test('the default map graph cannot load the optional bridge, custom layer bridge
   for (const chunk of forbidden) assert.equal(reachable.has(chunk.file), false, `${chunk.file} stays outside the default map graph`);
 });
 
-test('a full-fallback scene build does not claim native specialization from a helper registry', async () => {
-  const scene = oneOwner('src/scene/index.mjs');
-  const authorities = built.owning('src/scene/native-terrain-authority.mjs');
+test('a scene build ships no dead native-terrain-authority registry while keeping native phase hooks isolated', async () => {
+  oneOwner('src/scene/index.mjs');
   const registryModules = built.graph.flatMap(chunk => chunk.modules.filter(id => id.endsWith('/native-terrain-authority.mjs')));
-  assert.ok(registryModules.length <= 1, 'the scene graph cannot contain duplicated registry modules');
-  assert.equal(registryModules.length, authorities.length, 'a registry must come from the package-owned source');
+  assert.equal(registryModules.length, 0, 'dead native-terrain-authority must not be bundled');
   const provenance = JSON.parse(await readFile(join(built.directory, 'dist/provenance.json'), 'utf8'));
   const changed = provenance.changedSourceFiles.includes('webgl/draw/draw_custom.ts');
-  assert.equal(changed, true, 'the reviewed native phase hooks are independent of terrain specialization');
+  assert.equal(changed, true, 'the reviewed native phase hooks remain enabled');
   const issuers = built.graph.filter(chunk => chunk.modules.some(id => id.endsWith('/webgl/draw/draw_custom.ts')));
   assert.equal(issuers.length, 1, 'the actual native custom-layer implementation is present once');
-  const issuerReachable = built.reachable(issuers[0]);
   const issuerCode = await readFile(join(built.directory, 'dist', issuers[0].file), 'utf8');
   assert.doesNotMatch(issuerCode, /\bwithNativeTerrainHookScope\b/u, 'the unqualified native callback has no issuer wrapper');
-  if (authorities.length) {
-    assert.equal(built.reachable(scene).has(authorities[0].file), true);
-    assert.equal(issuerReachable.has(authorities[0].file), false, 'a disabled build cannot reach an issuer registry');
-  }
 });

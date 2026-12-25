@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { planSceneAllocations } from '../src/scene/resource-ledger.mjs';
+import { createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 import { createTerrainPointQueue } from '../src/scene/terrain-points.mjs';
+
+function measure(request) {
+  const ledger = createSceneResourceLedger({ bytes: Number.MAX_SAFE_INTEGER });
+  const lease = ledger.reserve(request);
+  const usage = ledger.usage;
+  lease.release();
+  return usage;
+}
 
 const sample = (x, y = 0.5, offsetMeters = 0) => ({ coordinate: [x, y], offsetMeters });
 const rgba = values => new Float32Array(values.flatMap(value => [value, 0, 0, 1]));
 function setup(options = {}) {
   const events = [], reservations = [];
   const reserve = request => {
-    const plan = planSceneAllocations(request, { bytes: Number.MAX_SAFE_INTEGER });
+    const plan = measure(request);
     assert.ok(plan.knownBytes > 0);
     const record = { resources: request, bytes: plan.knownBytes, released: false }; reservations.push(record); events.push('reserve');
     return { release() { assert.equal(record.released, false); record.released = true; events.push('release'); } };
@@ -96,7 +104,7 @@ test('unique-coordinate cap rejects atomically while deduplicated offsets do not
 
 test('storage constructor failures release their admission reservation', () => {
   const released = []; let reserved = 0;
-  const queue = createTerrainPointQueue({ reserve(request) { const bytes = planSceneAllocations(request, { bytes: Number.MAX_SAFE_INTEGER }).knownBytes; reserved += bytes; return { release() { released.push(bytes); } }; },
+  const queue = createTerrainPointQueue({ reserve(request) { const bytes = measure(request).knownBytes; reserved += bytes; return { release() { released.push(bytes); } }; },
     allocateFloat64() { throw new Error('allocation failed'); }, allocateFloat32() { throw new Error('allocation failed'); } });
   queue.setStamp({}); assert.throws(() => queue.request('a', [sample(.1)])); queue.dispose();
   assert.ok(reserved > 0); assert.equal(released.reduce((sum, value) => sum + value, 0), reserved);
@@ -105,7 +113,7 @@ test('storage constructor failures release their admission reservation', () => {
 test('a reservation callback can synchronously retire the queue before returning its owned lease', () => {
   let queue, constructorCalls = 0, releases = 0;
   queue = createTerrainPointQueue({ reserve(resources) {
-    planSceneAllocations(resources, { bytes: Number.MAX_SAFE_INTEGER });
+    measure(resources);
     queue.dispose();
     return { release() { releases++; } };
   }, allocateFloat64(length) { constructorCalls++; return new Float64Array(length); },
@@ -138,7 +146,7 @@ test('injected typed storage requires the declared fixed constructor type and ex
 test('cross-owner reserve reentry cannot bypass the aggregate coordinate ceiling', () => {
   let queue, nested = false, releases = 0, reservations = 0;
   queue = createTerrainPointQueue({ reserve(resources) {
-    planSceneAllocations(resources, { bytes: Number.MAX_SAFE_INTEGER }); reservations++;
+    measure(resources); reservations++;
     if (!nested) {
       nested = true;
       queue.request('full', Array.from({ length: 65536 }, (_, i) => sample(i / 65536)));

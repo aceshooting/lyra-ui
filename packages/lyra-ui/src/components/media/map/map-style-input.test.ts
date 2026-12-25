@@ -106,4 +106,31 @@ describe('map style font declaration shape', () => {
     }
     expect(snapshot({ 'font-faces': { Demo: [{ url: 'font.woff2' }] } })['font-faces']).to.deep.equal({ Demo: [{ url: 'font.woff2' }] });
   });
+
+  it('rejects unsafe URL schemes in glyphs and font-faces providers', () => {
+    for (const badUrl of [
+      'javascript:alert(1)',
+      'vbscript:msgbox(1)',
+      'file:///etc/passwd',
+      'data:font/woff2;base64,AAAA',
+      'data:text/html,<script>alert(1)</script>',
+      'blob:https://example.test/font-id',
+      'java\tscript:alert(1)',
+    ]) {
+      expect(snapshot({ glyphs: badUrl })['glyphs'], `glyphs ${badUrl}`).to.equal(undefined);
+      expect(snapshot({ 'font-faces': { Demo: badUrl } })['font-faces'], `font-faces string ${badUrl}`).to.equal(undefined);
+      expect(snapshot({ 'font-faces': { Demo: [{ url: badUrl }] } })['font-faces'], `font-faces array ${badUrl}`).to.equal(undefined);
+    }
+    for (const goodUrl of [
+      'glyphs/{fontstack}/{range}.pbf',
+      '/fonts/{fontstack}/{range}.pbf',
+      'https://fonts.example.test/{fontstack}/{range}.pbf',
+    ]) {
+      expect(snapshot({ glyphs: goodUrl })['glyphs'], goodUrl).to.equal(goodUrl);
+    }
+    for (const goodFont of ['font.woff2', '/fonts/demo.woff2', 'https://fonts.example.test/demo.woff2']) {
+      expect(snapshot({ 'font-faces': { Demo: goodFont } })['font-faces'], goodFont).to.deep.equal({ Demo: goodFont });
+      expect(snapshot({ 'font-faces': { Demo: [{ url: goodFont }] } })['font-faces'], goodFont).to.deep.equal({ Demo: [{ url: goodFont }] });
+    }
+  });
 });

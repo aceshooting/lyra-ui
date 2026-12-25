@@ -388,6 +388,10 @@ test('style snapshots refuse cycles, excessive depth and accessors without runni
   const shared = { type: 'geojson' }; assert.deepEqual(snapshotStyle({ a: shared, b: shared }), { a: shared, b: shared });
   let supported = 1; for (let index = 0; index < 128; index++) supported = ['case', supported];
   assert.deepEqual(snapshotStyle(supported), supported);
+  // A 30-level shared-reference diamond DAG has depth 30 (< 256) but 2^30 expanded nodes.
+  let diamond = {};
+  for (let index = 0; index < 30; index++) diamond = [diamond, diamond];
+  assert.throws(() => snapshotStyle(diamond), { name: 'TypeError', message: /size limit|node limit/ });
 });
 
 test('preparation skips missing sparse layer entries and strips explicit undefined refs before deref', async () => {

@@ -1,35 +1,40 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { planSceneAllocations, createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
+import { createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 
 const bytes = (key, byteLength, pool = 'cpu-buffer') => ({ kind: 'bytes', key, pool, byteLength });
 const texture = (key, change = {}) => ({ kind: 'texture', key, pool: 'gpu-texture', width: 3, height: 5,
   layers: 1, faces: 1, bytesPerPixel: 4, mipLevels: 3, ...change });
+function measure(resources, options) {
+  const ledger = createSceneResourceLedger(options);
+  const lease = ledger.reserve(resources);
+  const usage = ledger.usage;
+  lease.release();
+  return usage;
+}
 
 test('fixed-format NPOT mips count every level, layer and face with separate payload pools', () => {
-  const plan = planSceneAllocations([texture('small'), texture('array', { layers: 2, faces: 6 }),
+  const plan = measure([texture('small'), texture('array', { layers: 2, faces: 6 }),
     bytes('cpu', 10), bytes('worker', 20, 'worker-buffer'), bytes('gpu', 30, 'gpu-buffer')], { bytes: 1000 });
   assert.equal(plan.knownBytes, 996);
   assert.deepEqual(plan.pools, { 'cpu-buffer': 10, 'worker-buffer': 20, 'gpu-buffer': 30, 'gpu-texture': 936 });
-  assert.deepEqual(plan.allocations.map(value => value.key), ['array', 'cpu', 'gpu', 'small', 'worker']);
-  assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.pools) && Object.isFrozen(plan.allocations));
-  assert.ok(plan.allocations.every(Object.isFrozen));
+  assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.pools));
   const rgba32 = texture('old', { width: 1024, height: 1024, bytesPerPixel: 16, mipLevels: 1 });
-  const overlap = planSceneAllocations([rgba32, { ...rgba32, key: 'candidate' }, bytes('readback', 16777216)], { bytes: 50331648 });
+  const overlap = measure([rgba32, { ...rgba32, key: 'candidate' }, bytes('readback', 16777216)], { bytes: 50331648 });
   assert.equal(overlap.knownBytes, 50331648);
   assert.equal(overlap.pools['gpu-texture'], 33554432);
   assert.equal(overlap.pools['cpu-buffer'], 16777216);
 });
 
 test('storage aliases require full shape and pool consistency, even at equal byte totals', () => {
-  assert.equal(planSceneAllocations([texture('shared'), texture('shared')], { bytes: 72 }).knownBytes, 72);
-  assert.equal(planSceneAllocations([texture('a'), texture('b')], { bytes: 144 }).knownBytes, 144);
+  assert.equal(measure([texture('shared'), texture('shared')], { bytes: 72 }).knownBytes, 72);
+  assert.equal(measure([texture('a'), texture('b')], { bytes: 144 }).knownBytes, 144);
   for (const conflict of [texture('shared', { width: 5, height: 3 }),
     bytes('shared', 72, 'gpu-buffer'), texture('shared', { width: 1, height: 18, mipLevels: 1 })]) {
-    assert.throws(() => planSceneAllocations([texture('shared'), conflict], { bytes: 1000 }));
+    assert.throws(() => measure([texture('shared'), conflict], { bytes: 1000 }));
   }
-  assert.throws(() => planSceneAllocations([bytes('shared', 4), bytes('shared', 4, 'worker-buffer')], { bytes: 100 }));
+  assert.throws(() => measure([bytes('shared', 4), bytes('shared', 4, 'worker-buffer')], { bytes: 100 }));
 });
 
 test('installed candidate and scratch union reservations are atomic with idempotent release', () => {
@@ -67,13 +72,13 @@ test('invalid unknown image resources, unsafe arithmetic and descriptor accessor
     texture('x', { bytesPerPixel: 3 }), texture('x', { extra: true }), bytes('x', -1), bytes('x', Infinity),
     { kind: 'image', key: 'bitmap', pool: 'cpu-image', width: 3, height: 5 },
     { kind: 'image-bitmap', key: 'bitmap', byteLength: 60 }, { kind: 'bytes', key: 'missing', pool: 'cpu-buffer' }]) {
-    assert.throws(() => planSceneAllocations([resource], { bytes: Number.MAX_SAFE_INTEGER }));
+    assert.throws(() => measure([resource], { bytes: Number.MAX_SAFE_INTEGER }));
   }
-  assert.throws(() => planSceneAllocations([bytes('a', Number.MAX_SAFE_INTEGER), bytes('b', 1)], { bytes: Number.MAX_SAFE_INTEGER }));
+  assert.throws(() => measure([bytes('a', Number.MAX_SAFE_INTEGER), bytes('b', 1)], { bytes: Number.MAX_SAFE_INTEGER }));
   let reads = 0;
   const resource = bytes('getter', 1);
   Object.defineProperty(resource, 'byteLength', { get() { reads++; return 0; } });
-  assert.throws(() => planSceneAllocations([resource], { bytes: 100 }));
+  assert.throws(() => measure([resource], { bytes: 100 }));
   assert.equal(reads, 0);
 });
 

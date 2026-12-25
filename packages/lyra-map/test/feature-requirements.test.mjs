@@ -59,7 +59,7 @@ test('only own enumerable top-level fields and string source names participate i
   assert.equal(reads, 0);
 });
 
-test('sparse layer metadata preserves trailing holes and stops before inherited entries beyond its length', () => {
+test('sparse layer metadata compacts present entries without allocating holes or reading past length', () => {
   let reads = 0;
   const layers = new Array(3);
   layers[1] = { id: 'dots', type: 'circle', paint: { 'circle-radius': 4 } };
@@ -67,11 +67,7 @@ test('sparse layer metadata preserves trailing holes and stops before inherited 
     3: { get() { reads++; throw new Error('out-of-bounds layer was read'); } },
   }));
   const projected = snapshotFeatureRequirements({ layers });
-  const expected = new Array(3);
-  expected[1] = { id: 'dots', type: 'circle' };
-  assert.deepEqual(projected, { version: 8, sources: {}, layers: expected });
-  assert.equal(Object.hasOwn(projected.layers, 0), false);
-  assert.equal(Object.hasOwn(projected.layers, 2), false);
+  assert.deepEqual(projected, { version: 8, sources: {}, layers: [{ id: 'dots', type: 'circle' }] });
   assert.equal(reads, 0);
 });
 
@@ -131,7 +127,7 @@ test('projection expressions reject arrays reporting a negative length', () => {
   assert.throws(() => snapshotFeatureRequirements({ projection: { type } }), RangeError);
 });
 
-test('sparse layers enumerate only present entries and reject invalid layer lengths without coercing', () => {
+test('sparse layers compact present entries, enforce count caps and reject invalid layer lengths without coercing', () => {
   let holeLookups = 0;
   const sparse = new Array(10);
   sparse[5] = { id: 'dots', type: 'circle' };
@@ -142,20 +138,28 @@ test('sparse layers enumerate only present entries and reject invalid layer leng
     },
   });
   const projected = snapshotFeatureRequirements({ layers: tracked });
-  assert.equal(projected.layers.length, 10);
-  assert.deepEqual(projected.layers[5], { id: 'dots', type: 'circle' });
+  assert.deepEqual(projected.layers, [{ id: 'dots', type: 'circle' }]);
   assert.equal(holeLookups, 0, 'sparse holes must not be probed one by one');
+
+  // 50,000,000-length sparse array must compact to 1 entry without allocating a 50M-slot array.
+  const sparseFiftyMillion = new Array(50_000_000);
+  sparseFiftyMillion[49_999_999] = { id: 'fill', type: 'fill' };
+  const compactFiftyMillion = snapshotFeatureRequirements({ layers: sparseFiftyMillion });
+  assert.deepEqual(compactFiftyMillion.layers, [{ id: 'fill', type: 'fill' }]);
 
   const huge = new Array(2 ** 32 - 1);
   huge[1_000_000] = { id: 'dots', type: 'circle' };
   const hugeProjected = snapshotFeatureRequirements({ layers: huge });
-  assert.equal(hugeProjected.layers.length, 2 ** 32 - 1);
-  assert.deepEqual(hugeProjected.layers[1_000_000], { id: 'dots', type: 'circle' });
-  assert.equal(Object.hasOwn(hugeProjected.layers, 0), false);
+  assert.deepEqual(hugeProjected.layers, [{ id: 'dots', type: 'circle' }]);
 
   const emptyHuge = snapshotFeatureRequirements({ layers: new Array(2 ** 32 - 1) });
-  assert.equal(emptyHuge.layers.length, 2 ** 32 - 1);
-  assert.deepEqual(Object.keys(emptyHuge.layers), []);
+  assert.deepEqual(emptyHuge.layers, []);
+
+  // Source and layer counts are capped at 10,000.
+  const tooManySources = Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`s${i}`, { type: 'geojson' }]));
+  assert.throws(() => snapshotFeatureRequirements({ sources: tooManySources }), TypeError);
+  const tooManyLayers = Array.from({ length: 10_001 }, (_, i) => ({ id: `l${i}`, type: 'fill' }));
+  assert.throws(() => snapshotFeatureRequirements({ layers: tooManyLayers }), TypeError);
 
   let cyclicLayers;
   cyclicLayers = new Proxy([], { getPrototypeOf() { return cyclicLayers; } });

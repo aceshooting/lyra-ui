@@ -52,9 +52,12 @@ describe('lr-map scene native allocation', () => {
     peer.appliedRatio = 1.5; peer.syncBacking(); peer.renderCanvas.height = 480; peer.fire('resize'); await renderTurns();
     expect(bridge.host.captureRenderInput().allocation).to.equal(undefined);
     expect(bridge.visibility.at(-1)).to.equal(false);
-    peer.appliedRatio = 3; peer.resize(); await renderTurns();
-    expect(bridge.host.captureRenderInput().allocation, 'a backing larger than requested is never accepted').to.equal(undefined);
-    peer.appliedRatio = undefined; peer.resize(); await renderTurns();
+    // When DPR drops from 2x to 1x before map.resize() runs, the backing store is still uniformly 2x.
+    peer.width = 400; peer.height = 300; peer.ratio = 1; peer.appliedRatio = 2; peer.syncBacking(); peer.fire('resize'); await renderTurns();
+    expect(bridge.host.captureRenderInput().allocation?.width).to.equal(400);
+    expect(bridge.host.captureRenderInput().allocation?.height).to.equal(300);
+    expect(bridge.host.captureRenderInput().allocation?.pixelRatio).to.equal(2);
+    peer.width = 640; peer.height = 480; peer.ratio = 2; peer.appliedRatio = undefined; peer.resize(); await renderTurns();
     const restored = bridge.host.captureRenderInput().allocation;
     expect(restored?.pixelRatio).to.equal(2); expect(restored!.revision).to.be.greaterThan(before.revision);
   });

@@ -205,6 +205,142 @@ export const completePlugin = {
         'async function fetchAsDataUrl(url: string): Promise<string> {\n    return `data:text/javascript;charset=utf-8,${encodeURIComponent(await fetchWorkerCode(url))}`;\n}',
         'function importAsDataUrl(url: string): string {\n    const href = new URL(url, globalThis.document?.baseURI ?? globalThis.location.href).href;\n    return `data:text/javascript;charset=utf-8,${encodeURIComponent("import " + JSON.stringify(href))}`;\n}');
       code = replace(code, 'createWorker(await fetchAsDataUrl(url), asModule)', 'createWorker(importAsDataUrl(url), asModule)');
+      code = replace(
+        code,
+        "    const revoke = () => {\n        worker.removeEventListener('message', revoke);\n        worker.removeEventListener('error', revoke);\n        URL.revokeObjectURL(blobUrl);\n    };",
+        "    let revoked = false;\n    const revoke = () => {\n        if (revoked) return;\n        revoked = true;\n        worker.removeEventListener('message', revoke);\n        worker.removeEventListener('error', revoke);\n        URL.revokeObjectURL(blobUrl);\n    };\n    const originalTerminate = worker.terminate.bind(worker);\n    worker.terminate = () => {\n        revoke();\n        originalTerminate();\n    };"
+      );
+    }
+    if (rel === 'util/worker_pool.ts') {
+      code = replace(
+        code,
+        '        const workersPromise = this.workersPromise = Promise.all(promises);',
+        `        const workersPromise = this.workersPromise = Promise.allSettled(promises).then(results => {
+            let firstRejection: unknown;
+            let hasRejection = false;
+            const fulfilled: Worker[] = [];
+            for (const result of results) {
+                if (result.status === 'fulfilled') fulfilled.push(result.value);
+                else if (!hasRejection) { hasRejection = true; firstRejection = result.reason; }
+            }
+            if (hasRejection) {
+                for (const worker of fulfilled) {
+                    try { worker.terminate(); } catch { /* Best-effort cleanup of partially created workers. */ }
+                }
+                if (this.workersPromise === workersPromise) this.workersPromise = null;
+                throw firstRejection;
+            }
+            return fulfilled;
+        });`
+      );
+    }
+    if (rel === 'util/actor.ts') {
+      code = replace(
+        code,
+        '    subscription: Subscription;',
+        '    subscription: Subscription;\n    _removed: boolean;\n    _failedError: Error | null;'
+      );
+      code = replace(
+        code,
+        '        this.globalScope = isWorker(self) ? target : window;',
+        '        this.globalScope = isWorker(self) ? target : window;\n        this._removed = false;\n        this._failedError = null;'
+      );
+      code = replace(
+        code,
+        '    sendAsync<T extends MessageType>(message: ActorMessage<T>, abortController?: AbortController): Promise<RequestResponseMessageMap[T][1]> {\n        return new Promise((resolve, reject) => {',
+        `    sendAsync<T extends MessageType>(message: ActorMessage<T>, abortController?: AbortController): Promise<RequestResponseMessageMap[T][1]> {
+        if (abortController?.signal.aborted) {
+            return Promise.reject(new AbortError(abortController.signal.reason));
+        }
+        if (this._failedError) {
+            return Promise.reject(this._failedError);
+        }
+        if (this._removed) {
+            return Promise.reject(new AbortError('Actor removed'));
+        }
+        return new Promise((resolve, reject) => {`
+      );
+      code = replace(
+        code,
+        '            this.target.postMessage(messageToPost, {transfer: buffers});',
+        `            try {
+                this.target.postMessage(messageToPost, {transfer: buffers});
+            } catch (error) {
+                const pending = this.resolveRejects[id];
+                delete this.resolveRejects[id];
+                if (pending) pending.reject(ensureError(error));
+                else reject(ensureError(error));
+            }`
+      );
+      code = replace(
+        code,
+        '    remove(): void {\n        this.invoker.remove();\n        this.subscription.unsubscribe();\n    }',
+        `    _rejectPending(reason: Error): void {
+        const pending = Object.values(this.resolveRejects);
+        this.resolveRejects = {};
+        for (const entry of pending) {
+            entry.reject(reason);
+        }
+        const controllers = Object.values(this.abortControllers);
+        this.abortControllers = {};
+        for (const controller of controllers) {
+            controller.abort();
+        }
+    }
+
+    _fail(reason: Error): void {
+        if (!this._failedError) this._failedError = reason;
+        this._rejectPending(this._failedError);
+    }
+
+    remove(): void {
+        this._removed = true;
+        this._rejectPending(new AbortError('Actor removed'));
+        this.invoker.remove();
+        this.subscription.unsubscribe();
+    }`
+      );
+      code = replace(
+        code,
+        `export function createActors(workers: ActorTarget[], mapId: string | number, errorTarget: Evented<ErrorEventType>): {actors: Actor[]; workerErrorSubscriptions: Subscription[]} {
+    const workerErrorSubscriptions = workers.map(worker => subscribe(worker, 'error', () => {
+        errorTarget.fire(new ErrorEvent(new Error('Worker failed to load. Check that the worker URL is correct.')));
+    }, false));
+    const actors = workers.map((worker, i) => {
+        const actor = new Actor(worker, mapId);
+        actor.name = \`Worker \${i}\`;
+        return actor;
+    });
+    return {actors, workerErrorSubscriptions};
+}`,
+        `export function createActors(workers: ActorTarget[], mapId: string | number, errorTarget: Evented<ErrorEventType>): {actors: Actor[]; workerErrorSubscriptions: Subscription[]} {
+    const actors = workers.map((worker, i) => {
+        const actor = new Actor(worker, mapId);
+        actor.name = \`Worker \${i}\`;
+        return actor;
+    });
+    const workerErrorSubscriptions = workers.map((worker, i) => subscribe(worker, 'error', () => {
+        const error = new Error('Worker failed to load. Check that the worker URL is correct.');
+        actors[i]._fail(error);
+        errorTarget.fire(new ErrorEvent(error));
+    }, false));
+    return {actors, workerErrorSubscriptions};
+}`
+      );
+    }
+    if (rel === 'source/geojson_source.ts') {
+      code = replace(
+        code,
+        'this.actorPromise.then(actor => actor.sendAsync({type: MessageType.removeSource, data: {type: this.type, source: this.id}}));',
+        'this.actorPromise.then(actor => actor.sendAsync({type: MessageType.removeSource, data: {type: this.type, source: this.id}})).catch(() => {});'
+      );
+    }
+    if (rel === 'tile/tile_manager.ts') {
+      code = replace(
+        code,
+        '    _unloadTile(tile: Tile): void {\n        if (this._source.unloadTile)\n            this._source.unloadTile(tile);\n    }\n\n    _abortTile(tile: Tile): void {\n        if (this._source.abortTile)\n            this._source.abortTile(tile);',
+        '    _unloadTile(tile: Tile): void {\n        if (this._source.unloadTile)\n            Promise.resolve(this._source.unloadTile(tile)).catch(() => {});\n    }\n\n    _abortTile(tile: Tile): void {\n        if (this._source.abortTile)\n            Promise.resolve(this._source.abortTile(tile)).catch(() => {});'
+      );
     }
     if (rel === 'util/smart_wrap.ts') {
       // The two covering-tile providers allow world copies only on the rendered Mercator camera.
@@ -289,7 +425,12 @@ export const completePlugin = {
         '        this.setStyle(definition, {...options, diff: false});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;',
         '        this.setStyle(definition, {...options, diff: false, modularRestore: true});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;'
       );
-      code = replace(code, 'remove(): void {','remove(): void {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();');
+      code = replace(code, 'remove(): void {','remove(): void {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;');
+      code = replace(
+        code,
+        '_contextLost = (event: WebGLContextEvent): void => {',
+        '_contextLost = (event: WebGLContextEvent): void => {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;'
+      );
 
       code = replace(
         code,
@@ -440,9 +581,56 @@ export const completePlugin = {
       );
       code = replace(
         code,
-        '_remove(mapRemoved: boolean = true): void {',
-        '_remove(mapRemoved: boolean = true): void {\n        this._modularGeneration=(this._modularGeneration??0)+1;this._modularPreparation?.abort();for(const controller of this._modularFeaturePreparations??[])controller.abort();'
+        'private _detach(): void {',
+        'private _detach(): void {\n        this._modularGeneration=(this._modularGeneration??0)+1;this._modularPreparation?.abort();this._modularPreparation=undefined;for(const controller of [...(this._modularFeaturePreparations??[])])controller.abort();'
       );
+      // Null-prototype dictionaries prevent Object.prototype collisions for arbitrary layer/global-state ids.
+      code = replace(code, 'this._initialGlobalState = options.globalState ?? {};', 'this._initialGlobalState = Object.assign(Object.create(null), options.globalState);', 2);
+      code = replace(code, 'this._layers = {};', 'this._layers = Object.create(null);', 2);
+      code = replace(code, 'this._initialGlobalState = {};', 'this._initialGlobalState = Object.create(null);');
+      code = replace(code, 'this._globalState = {};', 'this._globalState = Object.create(null);');
+      code = replace(code, 'this._serializedLayers = {};', 'this._serializedLayers = Object.create(null);', 2);
+      code = replace(code, 'this._updatedLayers = {};', 'this._updatedLayers = Object.create(null);', 2);
+      code = replace(code, 'this._removedLayers = {};', 'this._removedLayers = Object.create(null);');
+      code = replace(code, 'this._updatedSources = {};', 'this._updatedSources = Object.create(null);', 2);
+      code = replace(code, 'this._updatedPaintProps = {};', 'this._updatedPaintProps = Object.create(null);', 2);
+      code = replace(code, 'const values: Record<string, any> = {};', 'const values: Record<string, any> = Object.create(null);');
+      code = replace(code, 'this._setGlobalStateValues({[name]: newValue});', 'this._setGlobalStateValues(Object.assign(Object.create(null), {[name]: newValue}));');
+      code = replace(code, 'const priorGlobalState = {...this._globalState};', 'const priorGlobalState = Object.assign(Object.create(null), this._globalState);');
+      code = replace(code, 'const globalStateChange = {};', 'const globalStateChange = Object.create(null);');
+      // Attach error handlers to fire-and-forget dispatcher calls so Actor.remove() AbortErrors stay handled.
+      code = replace(
+        code,
+        '        this.dispatcher.registerMessageHandler(MessageType.getGlyphs, (mapId, params) => {\n            return this.getGlyphs(mapId, params);\n        });',
+        '        this.dispatcher.registerMessageHandler(MessageType.getGlyphs, (mapId, params) => {\n            return this.getGlyphs(mapId, params);\n        })?.catch(() => {});'
+      );
+      code = replace(
+        code,
+        '        this.dispatcher.registerMessageHandler(MessageType.getImages, (mapId, params) => {\n            return this.getImages(mapId, params);\n        });',
+        '        this.dispatcher.registerMessageHandler(MessageType.getImages, (mapId, params) => {\n            return this.getImages(mapId, params);\n        })?.catch(() => {});'
+      );
+      code = replace(
+        code,
+        '        this.dispatcher.registerMessageHandler(MessageType.getDashes, (mapId, params) => {\n            return this.getDashes(mapId, params);\n        });',
+        '        this.dispatcher.registerMessageHandler(MessageType.getDashes, (mapId, params) => {\n            return this.getDashes(mapId, params);\n        })?.catch(() => {});'
+      );
+      code = replace(code, 'this.dispatcher.broadcast(MessageType.setReferrer, getReferrer());', 'this.dispatcher.broadcast(MessageType.setReferrer, getReferrer())?.catch(() => {});');
+      code = replace(code, 'this.dispatcher.broadcast(MessageType.updateGlobalState, globalStateChange);', 'this.dispatcher.broadcast(MessageType.updateGlobalState, globalStateChange)?.catch(() => {});');
+      code = replace(code, 'this.dispatcher.broadcast(MessageType.setLayers, dereferencedLayers);', 'this.dispatcher.broadcast(MessageType.setLayers, dereferencedLayers)?.catch(() => {});');
+      code = replace(code, 'this.dispatcher.broadcast(MessageType.setImages, this.imageManager.listImages());', 'this.dispatcher.broadcast(MessageType.setImages, this.imageManager.listImages())?.catch(() => {});', 2);
+      code = replace(
+        code,
+        '        this.dispatcher.broadcast(MessageType.updateLayers, {\n            layers: this._serializeByIds(updatedIds, false),\n            removedIds\n        });',
+        '        this.dispatcher.broadcast(MessageType.updateLayers, {\n            layers: this._serializeByIds(updatedIds, false),\n            removedIds\n        })?.catch(() => {});'
+      );
+      code = replace(
+        code,
+        '        if (mapRemoved) {\n            this.dispatcher.broadcast(MessageType.removeMap, undefined);\n        }',
+        '        if (mapRemoved) {\n            for (const actor of this.dispatcher.actors) {\n                actor.sendAsync({type: MessageType.removeMap, data: undefined})?.catch(() => {});\n            }\n        }'
+      );
+      code = replace(code, 'this.dispatcher.unregisterMessageHandler(MessageType.getGlyphs);', 'this.dispatcher.unregisterMessageHandler(MessageType.getGlyphs)?.catch(() => {});');
+      code = replace(code, 'this.dispatcher.unregisterMessageHandler(MessageType.getImages);', 'this.dispatcher.unregisterMessageHandler(MessageType.getImages)?.catch(() => {});');
+      code = replace(code, 'this.dispatcher.unregisterMessageHandler(MessageType.getDashes);', 'this.dispatcher.unregisterMessageHandler(MessageType.getDashes)?.catch(() => {});');
     }
     if (
       [

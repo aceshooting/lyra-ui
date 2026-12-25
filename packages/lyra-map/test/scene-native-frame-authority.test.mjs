@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   abortNativeFrame,
-  assertNativeFrameCompletedAuthority,
-  assertNativeFrameRenderAuthority,
   beginNativeFrame,
   captureNativeFrameAuthority,
   enterNativeCustomRender,
@@ -14,6 +12,7 @@ import {
   registerNativeFrameDemand,
   sealNativeFrame
 } from '../src/scene/native-frame-authority.mjs';
+import { nativeFrameHooks } from '../src/scene/native-frame-hook.mjs';
 
 const unavailable = { name: 'TypeError', message: 'Native frame authority unavailable.' };
 
@@ -34,6 +33,7 @@ function identities(changes = {}) {
 function begin(item, facts = frameFacts()) {
   item.releaseDemand = registerNativeFrameDemand(item.gl, item.implementation, item.originalRender);
   assert.equal(typeof item.releaseDemand, 'function');
+  assert.equal(typeof nativeFrameHooks()?.beginNativePainter, 'function');
   return beginNativeFrame(item.gl, item.frameContext, facts);
 }
 
@@ -77,24 +77,14 @@ function noCapture(item) {
 }
 
 function renderCurrent(authority, item) {
-  const result = assertNativeFrameRenderAuthority(authority, item.gl, item.implementation, item.originalRender, item.originalArgs);
   deeplyFrozen(readNativeFrameAuthority(authority, item.gl, 'render'));
-  return result;
 }
 
 function completedCurrent(authority, item) {
-  const result = assertNativeFrameCompletedAuthority(authority, item.gl, item.implementation, item.originalRender, item.originalArgs);
   deeplyFrozen(readNativeFrameAuthority(authority, item.gl, 'completed'));
-  return result;
-}
-
-function identitiesRefused(authority, item) {
-  assert.throws(() => renderCurrent(authority, item), unavailable);
-  assert.throws(() => completedCurrent(authority, item), unavailable);
 }
 
 function refused(authority, item) {
-  identitiesRefused(authority, item);
   assert.throws(() => readNativeFrameAuthority(authority, item.gl, 'render'), unavailable);
   assert.throws(() => readNativeFrameAuthority(authority, item.gl, 'completed'), unavailable);
 }
@@ -108,6 +98,7 @@ test('exact original native frame and render scope capture detached immutable ph
   const rejectFacts = () => { factReads++; throw new Error('dormant frame facts must not be inspected'); };
   const inactiveFacts = new Proxy({}, { get: rejectFacts, ownKeys: rejectFacts, getOwnPropertyDescriptor: rejectFacts });
   assert.equal(hasNativeFrameDemand(item.gl), false);
+  assert.equal(nativeFrameHooks(), undefined);
   assert.equal(beginNativeFrame(item.gl, item.frameContext, inactiveFacts), undefined);
   assert.equal(enterNativeCustomRender(undefined, item.implementation, item.originalRender, item.originalArgs, inactiveFacts), undefined);
   assert.equal(leaveNativeCustomRender(undefined, true), undefined);
@@ -169,14 +160,13 @@ test('wrong GL and native frame identities cannot enter, capture or assert an or
   abortNativeFrame(frame);
 });
 
-test('original implementation, render function and render-input object are exact identities at capture and assertion', () => {
+test('original implementation, render function and render-input object are exact identities at capture', () => {
   const item = identities(), frame = begin(item), scope = enter(item, frame), result = admitted(item);
   const wrong = [identities({ ...item, implementation: {} }), identities({ ...item, originalRender() {} }),
     identities({ ...item, originalArgs: { ...item.originalArgs } })];
-  for (const mismatch of wrong) { noCapture(mismatch); identitiesRefused(result.authority, mismatch); }
+  for (const mismatch of wrong) noCapture(mismatch);
   assert.equal(admitted(item).authority, result.authority);
   leaveNativeCustomRender(scope, true); assert.equal(sealNativeFrame(frame), true);
-  for (const mismatch of wrong) identitiesRefused(result.authority, mismatch);
   assert.equal(completedCurrent(result.authority, item), undefined);
   abortNativeFrame(frame);
 });

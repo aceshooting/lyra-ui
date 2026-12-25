@@ -9,7 +9,7 @@ import { upstreamRoot } from '../pinned-upstream.mjs';
 import { createSceneCompletionGl } from './scene-completion-gl.mjs';
 import { cameraFacts, completionInput, freeze } from './scene-completion-data.mjs';
 
-export const registryId = fileURLToPath(new URL('../../src/scene/native-frame-authority.mjs', import.meta.url));
+export const hookId = fileURLToPath(new URL('../../src/scene/native-frame-hook.mjs', import.meta.url));
 export const sourcePaths = { painter: 'render/painter.ts', drawCustom: 'webgl/draw/draw_custom.ts' };
 export const sourceHashes = { painter: '634a5265e39acd7e760097f2d81a0710fef5ba030214f6322eec2a2aad3908b5',
   drawCustom: '4256baa320f7ff7773038fbecba682edb937d83be016f763d0907ffc61524296' };
@@ -17,19 +17,47 @@ export async function nativeSources() {
   return Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async ([name, path]) =>
     [name, await readFile(join(upstreamRoot, 'src', path), 'utf8')])));
 }
-export const newPlugin = (enabled = true) => createNativeFramePlugin({ enabled, registryId, upstreamRoot });
+export const newPlugin = (enabled = true) => createNativeFramePlugin({ enabled, hookId, upstreamRoot });
 export { authority, nativeFrameSourcesMatch };
-export const flushNativeBuild = async () => { for (let index = 0; index < 24; index++) await Promise.resolve(); };
+export const flushNativeBuild = async () => {
+  await new Promise(resolve => setImmediate(resolve));
+  for (let index = 0; index < 24; index++) await Promise.resolve();
+};
 
 // Only imported dependencies are adapted. The actual transformed Painter.render and
-// drawCustom bodies, including their injected imports/transport, execute unchanged.
+// drawCustom bodies, including their injected hook-slot import, execute unchanged.
 export async function loadTransformedNative({ enabled = true } = {}) {
-  const sources = await nativeSources(), plugin = newPlugin(enabled), events = [], calls = new Map(), modules = new Map();
+  const sources = await nativeSources(), plugin = newPlugin(enabled), events = [], calls = new Map();
   const phaseReads = { pass: 0, layer: 0 };
   const transport = { allocations: 0, writes: 0 };
-  const wrappedAuthority = Object.fromEntries(Object.entries(authority).map(([name, work]) => [name, (...args) => {
+  let enrolledHooks;
+  const wrap = (name, work) => (...args) => {
     calls.set(name, (calls.get(name) ?? 0) + 1); events.push(name); return work(...args);
-  }]));
+  };
+  const wrappedHooks = {
+    hasNativeFrameDemand: wrap('hasNativeFrameDemand', authority.hasNativeFrameDemand),
+    beginNativePainter(...args) {
+      calls.set('beginNativeFrame', (calls.get('beginNativeFrame') ?? 0) + 1);
+      events.push('beginNativeFrame');
+      const frame = authority.beginNativePainter(...args);
+      if (frame !== undefined) transport.writes++;
+      return frame;
+    },
+    nativeFrameFor: wrap('nativeFrameFor', authority.nativeFrameFor),
+    finishNativePainter: wrap('finishNativePainter', authority.finishNativePainter),
+    enterNativeCustomRender: wrap('enterNativeCustomRender', authority.enterNativeCustomRender),
+    leaveNativeCustomRender: wrap('leaveNativeCustomRender', authority.leaveNativeCustomRender),
+    sealNativeFrame: wrap('sealNativeFrame', authority.sealNativeFrame),
+    abortNativeFrame: wrap('abortNativeFrame', authority.abortNativeFrame)
+  };
+  const wrappedRegistry = {
+    ...authority,
+    registerNativeFrameDemand(...args) {
+      enrolledHooks = wrappedHooks;
+      return authority.registerNativeFrameDemand(...args);
+    }
+  };
+  const hookModule = { nativeFrameHooks: () => enrolledHooks };
   class FrameRenderContext {
     constructor(options) {
       let pass = options.currentPass, layer = 0;
@@ -55,29 +83,15 @@ export async function loadTransformedNative({ enabled = true } = {}) {
     drawTerrainHeightMap() { assert.fail('terrain height work is outside the phase-hook fixture'); } };
   const inert = name => function () { assert.fail(`Unexpected native dependency ${name}`); };
   async function imported(specifier, importer) {
-    if (specifier === registryId || specifier === pathToFileURL(registryId).href) return wrappedAuthority;
-    const resolved = await plugin.resolveId?.(specifier, importer);
-    const id = typeof resolved === 'string' ? resolved : resolved?.id;
-    if (id) {
-      if (!modules.has(id)) {
-        const loaded = await plugin.load(id), code = typeof loaded === 'string' ? loaded : loaded?.code;
-        assert.equal(typeof code, 'string', 'injected module is supplied by the real transform plugin');
-        modules.set(id, evaluate(code, id));
-      }
-      return modules.get(id);
-    }
+    if (specifier === hookId || specifier === pathToFileURL(hookId).href) return hookModule;
     const absolute = specifier.startsWith('.') ? resolve(dirname(importer), specifier) : specifier;
-    if (absolute === registryId) return wrappedAuthority;
+    if (absolute === hookId) return hookModule;
     assert.ok(!specifier.includes('native-frame'), `unresolved hook dependency ${specifier}`);
     return new Proxy(dependencies, { get: (target, name) => name === 'then' ? undefined : target[name] ?? inert(String(name)) });
   }
   async function evaluate(source, id, explicitNames) {
     let javascript = stripTypeScriptTypes(source, { mode: 'transform' });
     const bindings = {};
-    if (!explicitNames) bindings.WeakMap = class extends WeakMap {
-      constructor(...args) { super(...args); transport.allocations++; }
-      set(key, value) { transport.writes++; return super.set(key, value); }
-    };
     const imports = [...javascript.matchAll(/^import\s+([\s\S]*?)\s+from\s+(['"])(.*?)\2\s*;?/gm)];
     for (const match of imports) {
       const namespace = await imported(match[3], id), clause = match[1].trim();
@@ -107,12 +121,12 @@ export async function loadTransformedNative({ enabled = true } = {}) {
     const code = result?.code ?? sources[name];
     Object.assign(native, await evaluate(code, id, [name === 'painter' ? 'Painter' : 'drawCustom']));
   }
-  return { ...native, plugin, sources, events, calls, phaseReads, transport, authority };
+  return { ...native, plugin, sources, events, calls, phaseReads, transport, authority: wrappedRegistry };
 }
 
 // Scalar/native dependency adapters for executing the real render methods. This
 // fixture records call order and query evidence; it does not rasterize pixels.
-export function nativePaintFixture(native, { registry = authority, gpu = createSceneCompletionGl() } = {}) {
+export function nativePaintFixture(native, { registry = native.authority ?? authority, gpu = createSceneCompletionGl() } = {}) {
   const { gl } = gpu, events = native.events ?? [], hooks = {}, captures = [], renderInputs = [], renderReceivers = [];
   let projectionReads = 0, renderingReads = 0, offscreen = false, tile = false, renderResult = 'native-result';
   const layerReads = { id: 0, type: 0 };

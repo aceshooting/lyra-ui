@@ -90,8 +90,21 @@ async function prepareDEMWorkerSource(): Promise<void> {
     '    globalStates: Map<string, Record<string, any>>;',
     `    globalStates: Map<string, Record<string, any>>;
     private featureAdmissions = new Map<string | number, Promise<void>>();
+    private _layerFailures = new Map<string | number, {error: unknown}>();
 `
   );
+  // Null-prototype worker maps prevent Object.prototype collisions from untrusted ids.
+  replace('this.layerIndexes = {};', 'this.layerIndexes = Object.create(null);');
+  replace('this.availableImages = {};', 'this.availableImages = Object.create(null);');
+  replace('this.workerSources = {};', 'this.workerSources = Object.create(null);');
+  replace('this.demWorkerSources = {};', 'this.demWorkerSources = Object.create(null);');
+  replace('this.externalWorkerSourceTypes = {};', 'this.externalWorkerSourceTypes = Object.create(null);');
+  replace('if (this.externalWorkerSourceTypes[name]) {', 'if (Object.hasOwn(this.externalWorkerSourceTypes, name)) {');
+  replace('for (const key in params) {', 'for (const key of Object.keys(params)) {');
+  replace('            state = {};', '            state = Object.create(null);');
+  replace('this.workerSources[mapId] ||= {};', 'this.workerSources[mapId] ||= Object.create(null);');
+  replace('this.workerSources[mapId][sourceType] ||= {};', 'this.workerSources[mapId][sourceType] ||= Object.create(null);');
+  replace('this.demWorkerSources[mapId] ||= {};', 'this.demWorkerSources[mapId] ||= Object.create(null);');
   // Capture registration sites before inserting the implementation that calls Actor itself.
   replace('this.actor.registerMessageHandler(', 'this._registerFeatureHandler(', 20);
   replace(
@@ -116,32 +129,49 @@ async function prepareDEMWorkerSource(): Promise<void> {
             this.actor.registerMessageHandler(type, handler);
             return;
         }
+        const isLayerMutation = type === MessageType.setLayers || type === MessageType.updateLayers;
+        const isCleanup = type === MessageType.abortTile || type === MessageType.removeTile ||
+            type === MessageType.removeDEMTile || type === MessageType.removeSource || type === MessageType.removeMap;
         this.actor.registerMessageHandler(type, (mapId, params, abortController) => {
+            const failures = (this._layerFailures ??= new Map<string | number, {error: unknown}>());
             const previous = this.featureAdmissions.get(mapId) ?? Promise.resolve();
-            // Full replacement is an explicit recovery boundary after a failed import.
-            const prior = type === MessageType.setLayers || type === MessageType.removeMap
-                ? previous.catch(() => {}) : previous;
-            let operationStarted = false;
-            const admission = prior.then(async () => {
+            const admission = previous.then(async () => {
                 abortController?.signal.throwIfAborted();
-                if (type === MessageType.setLayers) {
-                    await prepareStyleLayers(params as LayerSpecification[]);
-                } else if (type === MessageType.updateLayers) {
-                    await prepareStyleLayers((params as UpdateLayersParameters).layers);
-                } else if (type === MessageType.loadDEMTile || type === MessageType.removeDEMTile) {
-                    await prepareDEMWorkerSource();
-                } else if (type === MessageType.loadTile || type === MessageType.reloadTile ||
-                           type === MessageType.abortTile || type === MessageType.removeTile ||
-                           type === MessageType.loadData || type === MessageType.getClusterExpansionZoom ||
-                           type === MessageType.getClusterChildren || type === MessageType.getClusterLeaves) {
-                    await prepareWorkerSource((params as WorkerTileParameters).type);
+                if (type === MessageType.setLayers || type === MessageType.removeMap) {
+                    failures.delete(mapId);
+                } else if (!isCleanup) {
+                    const priorFailure = failures.get(mapId);
+                    if (priorFailure) throw priorFailure.error;
+                }
+                try {
+                    if (type === MessageType.setLayers) {
+                        await prepareStyleLayers(params as LayerSpecification[]);
+                    } else if (type === MessageType.updateLayers) {
+                        await prepareStyleLayers((params as UpdateLayersParameters).layers);
+                    } else if (type === MessageType.loadDEMTile || type === MessageType.removeDEMTile) {
+                        await prepareDEMWorkerSource();
+                    } else if (type === MessageType.loadTile || type === MessageType.reloadTile ||
+                               type === MessageType.abortTile || type === MessageType.removeTile ||
+                               type === MessageType.loadData || type === MessageType.getClusterExpansionZoom ||
+                               type === MessageType.getClusterChildren || type === MessageType.getClusterLeaves) {
+                        await prepareWorkerSource((params as WorkerTileParameters).type);
+                    }
+                } catch (error) {
+                    if (isLayerMutation && !abortController?.signal.aborted) {
+                        failures.set(mapId, {error});
+                    }
+                    throw error;
                 }
                 abortController?.signal.throwIfAborted();
                 // Do not await operation completion: aborts and worker-to-main callbacks
                 // must continue while tile/network work is pending.
-                operationStarted = true;
-                if (type === MessageType.setLayers || type === MessageType.updateLayers) {
-                    return {rejected: false as const, result: await handler(mapId, params, abortController)};
+                if (isLayerMutation) {
+                    try {
+                        return {rejected: false as const, result: await handler(mapId, params, abortController)};
+                    } catch (error) {
+                        if (!abortController?.signal.aborted) failures.set(mapId, {error});
+                        throw error;
+                    }
                 }
                 try {
                     return {rejected: false as const, result: handler(mapId, params, abortController)};
@@ -149,14 +179,11 @@ async function prepareDEMWorkerSource(): Promise<void> {
                     return {rejected: true as const, error};
                 }
             });
-            const tail = admission.then(() => {}, error => {
-                // A canceled admission made no mutation and does not poison later work.
-                if (operationStarted || !abortController?.signal.aborted) throw error;
-            });
+            const tail = admission.then(() => {}, () => {});
             this.featureAdmissions.set(mapId, tail);
-            void tail.then(() => {
+            void tail.finally(() => {
                 if (this.featureAdmissions.get(mapId) === tail) this.featureAdmissions.delete(mapId);
-            }, () => {});
+            });
             return admission.then(outcome => {
                 if (outcome.rejected) throw outcome.error;
                 return outcome.result;

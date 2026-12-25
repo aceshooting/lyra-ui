@@ -15,13 +15,22 @@ test('the real built native issuer and optional bridge share one private registr
   };
   try {
     const painterChunk = owner('/render/painter.ts'), customChunk = owner('/webgl/draw/draw_custom.ts');
+    const hookChunk = owner('/src/scene/native-frame-hook.mjs');
     const registryChunk = owner('/src/scene/native-frame-authority.mjs'), sceneChunk = owner('/src/scene/index.mjs');
+    const completionRuntimeChunk = owner('/src/scene/completion-runtime.mjs');
     assert.equal(built.graph.flatMap(chunk => chunk.modules).filter(id => id.endsWith('/native-frame-authority.mjs')).length, 1);
-    for (const chunk of [painterChunk, customChunk, sceneChunk]) assert.equal(built.reachable(chunk).has(registryChunk.file), true);
+    assert.equal(built.graph.flatMap(chunk => chunk.modules).filter(id => id.endsWith('/native-frame-hook.mjs')).length, 1);
+    for (const chunk of [painterChunk, customChunk, registryChunk]) assert.equal(built.reachable(chunk).has(hookChunk.file), true);
+    // Core painter and draw_custom only import the tiny dormant hook slot, never the full authority or completion graph.
+    assert.equal(built.reachable(painterChunk).has(registryChunk.file), false);
+    assert.equal(built.reachable(customChunk).has(registryChunk.file), false);
+    assert.equal(built.reachable(sceneChunk, { dynamic: false }).has(registryChunk.file), false);
+    assert.equal(built.reachable(sceneChunk, { dynamic: false }).has(completionRuntimeChunk.file), false);
+    assert.equal(built.reachable(sceneChunk, { dynamic: true }).has(registryChunk.file), true);
     const roots = built.graph.filter(chunk => chunk.facade?.includes('lyra-map-entry')); assert.equal(roots.length, 1);
     const reachable = built.reachable(roots[0]);
     for (const chunk of built.graph) for (const id of chunk.modules) {
-      if (/\/(?:bridge|bridge-glyph|completion|completion-data|completion-observation)\.mjs$/u.test(id) || /\/node_modules\/(?:\.pnpm\/three@[^/]+\/node_modules\/)?three\//u.test(id)) {
+      if (/\/(?:bridge|bridge-glyph|completion|completion-data|completion-observation|completion-runtime|native-frame-authority)\.mjs$/u.test(id) || /\/node_modules\/(?:\.pnpm\/three@[^/]+\/node_modules\/)?three\//u.test(id)) {
         assert.equal(reachable.has(chunk.file), false, `${id} is outside the default native graph`);
       }
     }

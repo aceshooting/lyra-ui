@@ -3,7 +3,7 @@ import { createSceneGlEnvelope } from '../../src/scene/gl-state.mjs';
 import { createSceneGlyphRenderer, captureSceneGlyphObservation } from '../../src/scene/bridge-glyph.mjs';
 import { createSceneCompletionObservation } from '../../src/scene/completion-observation.mjs';
 import { beginNativeFrame, enterNativeCustomRender, leaveNativeCustomRender, sealNativeFrame,
-  abortNativeFrame, registerNativeFrameDemand, captureNativeFrameAuthority } from '../../src/scene/native-frame-authority.mjs';
+  abortNativeFrame, registerNativeFrameDemand, captureNativeFrameAuthority, readNativeFrameAuthority } from '../../src/scene/native-frame-authority.mjs';
 import { createSceneCompletionGl } from './scene-completion-gl.mjs';
 
 export function createObservationFixture(options = {}) {
@@ -54,7 +54,7 @@ export function createObservationFixture(options = {}) {
     get paintCounts() { return paintCounts; }, get plan() { return plan; }, get authority() { return authority; }, get nativeFrame() { return nativeFrame; },
     begin(change = {}, markers = [marker]) {
       open(change);
-      renderer.render(frame, markers, authority);
+      renderer.render(frame, markers, authority, readNativeFrameAuthority);
       paintCounts = { created: gpu.created.size, draws: gpu.draws.length };
       options.beforeCapture?.(gpu);
       plan = captureSceneGlyphObservation(renderer, frame, marker, authority);

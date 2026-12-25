@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { withNativeTerrainHookScope } from '../src/scene/native-terrain-authority.mjs';
 import { absolute, fixture, latest, marker, ownedLive, packet, sampleCalls, sanitized } from './scene-bridge-fixture.mjs';
 
 for (const captureNumber of [2, 3]) {
@@ -102,21 +101,6 @@ test('a projection callback replacing accepted input cannot draw its stale marke
     assert.equal(latest(item).state, 'installed');
     sanitized(item);
   } finally { item.stop(); }
-});
-
-test('a previously issued terrain hook outside its native scope cannot authorize bridge drawing', async () => {
-  const item = fixture({ input: packet({ markers: [absolute()] }) });
-  withNativeTerrainHookScope(item.gl, item.args.renderTerrainHeightMap, () => {});
-  item.start();
-  try {
-    await item.ready(); await item.callback();
-    assert.equal(item.gpu.draws.length, 0);
-    assert.equal(item.gpu.created.size, 0);
-    assert.ok(item.errors.includes('render'));
-    sanitized(item);
-  } finally { item.stop(); }
-  assert.equal(item.nativeEvents.count(), 0);
-  assert.equal(item.canvasEvents.count(), 0);
 });
 
 test('a native layer installed on another canvas refuses bridge graphics allocation', async () => {

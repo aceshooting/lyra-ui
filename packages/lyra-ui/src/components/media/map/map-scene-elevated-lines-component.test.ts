@@ -357,4 +357,17 @@ describe('lr-map elevated scene line state recovery', () => {
     await element.whenStyleReady(); await element.updateComplete;
     await waitUntil(() => runtime.live().length === 1, 'renderer retried on the new style', { timeout: 2000 });
   });
+
+  it('installs elevated lines beneath an active scene marker layer when markers are mounted', async () => {
+    const runtime = fakeRuntime(); env.setLayerImporter(async () => runtime.module);
+    await env.mount(element => {
+      element.scene = { objects: [sceneArc('raised')] };
+    }, peer => {
+      recordSourceData(peer);
+      peer.layers.set('scene-markers-4', { id: 'scene-markers-4', type: 'custom' });
+      peer.getStyle = () => ({ version: 8, sources: {}, layers: [{ id: 'background' }, { id: 'scene-markers-4' }] }) as never;
+    });
+    await waitUntil(() => runtime.live().length === 1, 'elevated layer created', { timeout: 2000 });
+    expect(runtime.live()[0]!.layer.before).to.equal('scene-markers-4');
+  });
 });

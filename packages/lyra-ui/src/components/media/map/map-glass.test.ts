@@ -2,6 +2,9 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { toRgba, contrastRatio, resolvedColorToken } from '../../../../test/color-contrast.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapScenePanelStyles } from './map-scene-panel.styles.js';
+import { mapDrawingUiStyles } from './map-drawing-ui.styles.js';
 import '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
 
@@ -201,6 +204,61 @@ describe('map floating chrome material', () => {
       }
     } finally {
       await setForcedColors('none');
+    }
+  });
+
+  it('preserves glass material, hover/active fills and forced-colors Canvas after adopting scene-panel and drawing-ui sheets', async function () {
+    const { host } = await chromeFixture('shadcn', 'light', 'glass');
+    adoptStyles(host.shadowRoot!, mapScenePanelStyles.cssText);
+    adoptStyles(host.shadowRoot!, mapDrawingUiStyles.cssText);
+    host.style.setProperty('--lr-transition-interactive', 'none');
+    host.style.setProperty('--lr-map-action-hover-bg', 'rgb(24, 48, 72)');
+    host.style.setProperty('--lr-map-action-active-bg', 'rgb(72, 48, 24)');
+    const base = host.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const sceneToggle = document.createElement('button');
+    sceneToggle.part.add('scene-toggle'); sceneToggle.textContent = 'Scene';
+    const sceneItem = document.createElement('button');
+    sceneItem.part.add('scene-item'); sceneItem.textContent = 'Item';
+    const drawingMeasurement = document.createElement('span');
+    drawingMeasurement.part.add('drawing-measurement'); drawingMeasurement.textContent = '10 m';
+    const drawingSummary = document.createElement('div');
+    drawingSummary.part.add('drawing-summary'); drawingSummary.textContent = '10 m';
+    const drawingStatus = document.createElement('div');
+    drawingStatus.part.add('drawing-status'); drawingStatus.textContent = 'Ready';
+    base.append(sceneToggle, sceneItem, drawingMeasurement, drawingSummary, drawingStatus);
+
+    if (CSS.supports('backdrop-filter', 'blur(1px)')) {
+      for (const el of [sceneToggle, sceneItem, drawingMeasurement, drawingSummary, drawingStatus]) {
+        expect(toRgba(getComputedStyle(el).backgroundColor)[3], el.getAttribute('part')!).to.be.within(152, 154);
+      }
+    }
+
+    host.setAttribute('data-lr-surface', 'solid');
+    for (const button of [sceneToggle, sceneItem]) {
+      try {
+        await hoverUntilMatched(button, button.getAttribute('part')!);
+        await waitUntil(() => toRgba(getComputedStyle(button).backgroundColor).join() === '24,48,72,255', 'adopted hover fill');
+        expect(toRgba(getComputedStyle(button).backgroundColor)).to.deep.equal([24, 48, 72, 255]);
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => button.matches(':active'));
+        await waitUntil(() => toRgba(getComputedStyle(button).backgroundColor).join() === '72,48,24,255', 'adopted active fill');
+        expect(toRgba(getComputedStyle(button).backgroundColor)).to.deep.equal([72, 48, 24, 255]);
+      } finally { await resetMouse(); }
+    }
+
+    host.setAttribute('data-lr-surface', 'glass');
+    const canvasProbe = document.createElement('div');
+    canvasProbe.style.background = 'Canvas';
+    base.append(canvasProbe);
+    try {
+      await setForcedColors('active');
+      const expectedCanvas = getComputedStyle(canvasProbe).backgroundColor;
+      for (const el of [sceneToggle, sceneItem, drawingMeasurement, drawingSummary, drawingStatus]) {
+        expect(getComputedStyle(el).backgroundColor, `forced-colors ${el.getAttribute('part')!}`).to.equal(expectedCanvas);
+      }
+    } finally {
+      await setForcedColors('none');
+      canvasProbe.remove();
     }
   });
 });

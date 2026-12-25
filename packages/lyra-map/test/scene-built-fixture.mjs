@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createScratchPackage } from '../scripts/scratch-package.mjs';
@@ -9,10 +9,9 @@ import { createScratchPackage } from '../scripts/scratch-package.mjs';
 const preload = fileURLToPath(new URL('./scene-build-preload.mjs', import.meta.url));
 
 /** A real package build with a separate observation of the bundler's module graph. */
-export async function buildSceneFixture({ unqualified = true } = {}) {
+export async function buildSceneFixture() {
   const scratch = await createScratchPackage();
   try {
-    if (unqualified) await rm(join(scratch.directory, 'scripts/fixtures/native-terrain-contract.json'), { force: true });
     const graphFile = join(scratch.directory, 'scene-build-graph.json');
     const run = spawnSync(process.execPath, ['--import', preload, 'scripts/build.mjs'], {
       cwd: scratch.directory, encoding: 'utf8',

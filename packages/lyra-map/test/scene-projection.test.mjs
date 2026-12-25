@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compileProjectionSnapshot, createProjectionSnapshot, evaluateSceneProjection, projectScenePosition, sphereOccludesPosition } from '../src/scene/projection.mjs';
+import { compileProjectionSnapshot, createProjectionSnapshot, projectScenePosition } from '../src/scene/projection.mjs';
 
 const flat = [1 / 4096, 0, 0, 0, 0, -1 / 4096, 0, 0, 0, 0, 1 / 1000, 0, -1, 1, 0, 1];
 const globe = [0.2, 0, 0, 0, 0, 0.2, 0, 0, 0, 0, 0.2, 0, 0, 0, 0, 1];
@@ -41,28 +41,28 @@ test('homogeneous clipping precedes visibility and sphere convention applies to 
   assert.equal(projectScenePosition(at(100, 0), createProjectionSnapshot(input())).status, 'visibility-pending');
 });
 
-test('sphere occlusion rejects ground beyond the horizon but retains raised far-side positions', () => {
-  const camera = [0, 0, 3];
-  assert.equal(sphereOccludesPosition(at(0, 0), camera), false);
-  assert.equal(sphereOccludesPosition(at(100, 0), camera), true);
-  assert.equal(sphereOccludesPosition(at(100, 0, 100000000), camera), false);
-});
-
-test('distant finite cameras retain the nearby sphere endpoint when testing occlusion', () => {
+test('sphere occlusion rejects ground beyond the horizon and handles distant finite cameras', () => {
+  const frame = createProjectionSnapshot(input(1));
+  assert.equal(projectScenePosition(at(0, 0), frame).status, 'visibility-pending');
+  assert.equal(projectScenePosition(at(100, 0), frame).status, 'occluded');
+  const raised = input(1); raised.mainMatrix = [0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 1];
+  assert.equal(projectScenePosition(at(100, 0, 100000000), createProjectionSnapshot(raised)).status, 'visibility-pending');
   for (const distance of [1e10, 1e20, 1e100]) {
-    assert.equal(sphereOccludesPosition(at(0, 0), [0, 0, distance]), false);
-    assert.equal(sphereOccludesPosition(at(180, 0), [0, 0, distance]), true);
+    const distant = createProjectionSnapshot({ ...input(1), clippingPlane: [0, 0, 1, -1 / distance] });
+    assert.equal(projectScenePosition(at(0, 0), distant).status, 'visibility-pending');
+    assert.equal(projectScenePosition(at(180, 0), distant).status, 'occluded');
   }
 });
 
 test('invalid and accessor native inputs reject without evaluation or partial snapshots', () => {
   for (const change of [{ width: 0 }, { height: Infinity }, { projectionTransition: -0.1 },
     { projectionTransition: 1.1 }, { mainMatrix: [1, 2] }, { tile: { z: 1, x: 2, y: 0, wrap: 0 } },
-    { fallbackMatrix: [...flat.slice(0, 15), NaN] }]) assert.throws(() => createProjectionSnapshot({ ...input(), ...change }));
+    { fallbackMatrix: [...flat.slice(0, 15), NaN] }, { projectionTransition: 1, clippingPlane: [0, 0, 1, -2] }]) {
+    assert.throws(() => createProjectionSnapshot({ ...input(), ...change }));
+  }
   let reads = 0; const source = input();
   Object.defineProperty(source, 'mainMatrix', { get() { reads++; return globe; } });
   assert.throws(() => createProjectionSnapshot(source)); assert.equal(reads, 0);
-  assert.throws(() => sphereOccludesPosition(at(0, 0), [0, 0, 0.5]));
   assert.throws(() => projectScenePosition({ ...at(0, 0), altitudeReference: 'terrain' }, createProjectionSnapshot(input())));
 });
 
@@ -81,18 +81,13 @@ test('projectScenePosition reuses encoded tile coordinates on compiled snapshots
   const asinh = Math.asinh;
   let calls = 0;
   Math.asinh = value => { calls++; return asinh(value); };
-  let projected, evaluated;
+  let projected;
   try {
     projected = projectScenePosition(at(6, 49, 10), compiled.snapshot);
     assert.equal(calls, 1, 'projectScenePosition must compute Mercator trig only once');
-    calls = 0;
-    evaluated = evaluateSceneProjection(at(6, 49, 10), compiled);
-    assert.equal(calls, 1, 'evaluateSceneProjection must compute Mercator trig only once on projected points');
   } finally {
     Math.asinh = asinh;
   }
-  assert.equal(evaluated.status, 'projected');
-  assert.deepEqual(projected.clip, evaluated.clip);
   assert.equal(projected.status, 'visibility-pending');
 
   // Wrap mismatch and X-margin overflow still reject on compiled snapshots.

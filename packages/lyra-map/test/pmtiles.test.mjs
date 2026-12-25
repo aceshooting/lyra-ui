@@ -542,3 +542,94 @@ test('registerPmtilesProtocol wires addProtocol/removeProtocol, aborts in-flight
   });
   assert.equal(registry4.protocols.has('pmtiles'), false);
 });
+
+test('dated and versioned .pmtiles archive paths parse as tilejson rather than tile requests', () => {
+  const dated = parsePmtilesUrl('pmtiles://https://tiles.example.com/builds/2026/12/25.pmtiles', {
+    allowedOrigins: ['https://tiles.example.com']
+  });
+  assert.deepEqual(dated, {
+    kind: 'tilejson',
+    protocol: 'pmtiles',
+    archiveUrl: 'https://tiles.example.com/builds/2026/12/25.pmtiles',
+    origin: 'https://tiles.example.com'
+  });
+
+  const versioned = parsePmtilesUrl('pmtiles://https://tiles.example.com/v1/12/34/56.pmtiles', {
+    allowedOrigins: ['https://tiles.example.com']
+  });
+  assert.deepEqual(versioned, {
+    kind: 'tilejson',
+    protocol: 'pmtiles',
+    archiveUrl: 'https://tiles.example.com/v1/12/34/56.pmtiles',
+    origin: 'https://tiles.example.com'
+  });
+});
+
+test('registerPmtilesProtocol refuses accessor-backed options without invoking getters', () => {
+  let reads = 0;
+  const registry = makeRegistry();
+  for (const field of ['getArchive', 'maxTileBytes', 'maxTileJsonBytes']) {
+    const opts = {
+      allowedOrigins: ['https://tiles.example.com'],
+      getArchive: () => ({ async getZxy() { return null; } })
+    };
+    Object.defineProperty(opts, field, {
+      enumerable: true,
+      get() {
+        reads++;
+        return field === 'getArchive' ? () => ({ async getZxy() { return null; } }) : 1024;
+      }
+    });
+    assert.throws(() => registerPmtilesProtocol(registry, opts), { name: 'PmtilesProtocolError', code: 'invalid-options' }, field);
+  }
+  assert.equal(reads, 0);
+  assert.equal(registry.protocols.size, 0);
+});
+
+test('TileJSON rejects __proto__ keys, accessors, toJSON traps and invalid header bounds', async () => {
+  let candidate;
+  const fromTileJson = createPmtilesProtocolHandler({
+    allowedOrigins: ['https://tiles.example.com'],
+    getArchive: () => ({
+      async getZxy() { return null; },
+      async getTileJson() { return candidate; }
+    })
+  });
+  const archiveUrl = { url: 'pmtiles://https://tiles.example.com/world.pmtiles' };
+
+  candidate = JSON.parse('{"tiles":["pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}"],"__proto__":{"polluted":1}}');
+  await assert.rejects(fromTileJson(archiveUrl), { code: 'invalid-response' });
+
+  let getterHits = 0;
+  const withGetter = { tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}'] };
+  Object.defineProperty(withGetter, 'name', { enumerable: true, get() { getterHits++; return 'evil'; } });
+  candidate = withGetter;
+  await assert.rejects(fromTileJson(archiveUrl), { code: 'invalid-response' });
+  assert.equal(getterHits, 0);
+
+  let toJsonHits = 0;
+  candidate = {
+    tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}'],
+    nested: { toJSON() { toJsonHits++; return 'trap'; } }
+  };
+  await assert.rejects(fromTileJson(archiveUrl), { code: 'invalid-response' });
+  assert.equal(toJsonHits, 0);
+
+  for (const badBounds of [
+    { minLon: 20, minLat: 0, maxLon: 10, maxLat: 10 },
+    { minLon: 0, minLat: 50, maxLon: 10, maxLat: 40 },
+    { minLon: -181, minLat: 0, maxLon: 10, maxLat: 10 },
+    { minLon: 0, minLat: -91, maxLon: 10, maxLat: 10 },
+    { minLon: 0, minLat: 0, maxLon: 181, maxLat: 10 },
+    { minLon: 0, minLat: 0, maxLon: 10, maxLat: 91 }
+  ]) {
+    const handler = createPmtilesProtocolHandler({
+      allowedOrigins: ['https://tiles.example.com'],
+      getArchive: () => ({
+        async getZxy() { return null; },
+        async getHeader() { return { minZoom: 0, maxZoom: 4, ...badBounds }; }
+      })
+    });
+    await assert.rejects(handler(archiveUrl), { code: 'invalid-response' }, JSON.stringify(badBounds));
+  }
+});

@@ -60,9 +60,7 @@ test('actual transformed custom callbacks preserve original receiver arguments a
     assert.equal(prerendered, 1); assert.equal(item.renderingReads - reads, 1);
     assert.equal((native.calls.get('enterNativeCustomRender') ?? 0) - entries, 1, 'only the translucent original render receives a scope');
     assert.equal(item.renderReceivers.at(-1), item.implementation); assert.equal(capture.status, 'admitted');
-    item.registry.assertNativeFrameCompletedAuthority(capture.authority, item.gl, item.implementation, item.originalRender, args);
-    assert.throws(() => item.registry.assertNativeFrameCompletedAuthority(capture.authority, item.gl, item.implementation,
-      item.originalRender, { ...args }), unavailable);
+    assert.ok(completed(item, capture));
     assert.notEqual(item.registry.captureNativeFrameAuthority(item.gl, item.implementation, item.originalRender, args).status, 'admitted');
     const sequence = item.events.slice(offset), render = sequence.indexOf('render');
     assert.ok(sequence.indexOf('prerender') < render);

@@ -13,7 +13,7 @@ const PROTOCOL_PATTERN = /^[a-z][a-z0-9+.-]*$/u;
 const SCHEME_PREFIX_PATTERN = /^[a-z][a-z0-9+.-]*:/iu;
 const WEB_SCHEME_PREFIX_PATTERN = /^https?:\/\//iu;
 const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
-const TILE_SUFFIX_PATTERN = /^(.+?)\/(\d+)\/(\d+)\/(\d+)(?:\.([a-z0-9]{1,8}))?$/iu;
+const TILE_SUFFIX_PATTERN = /^(.+?)\/(\d+)\/(\d+)\/(\d+)(?:\.(mvt|pbf|mlt|png|jpe?g|webp|avif))?$/iu;
 const SAFE_METADATA_KEYS = ['name', 'description', 'attribution', 'version', 'vector_layers'];
 const textEncoder = new TextEncoder();
 const abortSignalAborted = Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted').get;
@@ -290,6 +290,14 @@ function buildTileJsonFromHeader(parsed, header, metadata) {
   const boundsKeys = ['minLon', 'minLat', 'maxLon', 'maxLat'];
   const bounds = boundsKeys.map(key => ownField(header, key, 'invalid-response', true));
   const hasAllBounds = bounds.every(value => typeof value === 'number' && Number.isFinite(value));
+  if (hasAllBounds) {
+    const [minLon, minLat, maxLon, maxLat] = bounds;
+    if (minLon < -180 || minLon > 180 || maxLon < -180 || maxLon > 180 ||
+        minLat < -90 || minLat > 90 || maxLat < -90 || maxLat > 90 ||
+        minLon > maxLon || minLat > maxLat) {
+      fail('invalid-response', 'Invalid PMTiles header bounds.');
+    }
+  }
   const centerKeys = ['centerLon', 'centerLat', 'centerZoom'];
   const center = centerKeys.map(key => ownField(header, key, 'invalid-response', true));
   const hasCenter = center.every(value => typeof value === 'number' && Number.isFinite(value));
@@ -312,6 +320,47 @@ function buildTileJsonFromHeader(parsed, header, metadata) {
   return tileJson;
 }
 
+function copyTileJsonData(value, depth = 0, budget = { nodes: 0 }, seen = new Set()) {
+  if (depth > 64 || ++budget.nodes > 50_000) fail('invalid-response', 'TileJSON response exceeds structure limits.');
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) fail('invalid-response', 'TileJSON contains non-finite numbers.');
+    return value;
+  }
+  if (typeof value !== 'object') fail('invalid-response', 'TileJSON contains non-JSON values.');
+  if (seen.has(value)) fail('invalid-response', 'TileJSON response is cyclic.');
+  seen.add(value);
+  let copy;
+  if (Array.isArray(value)) {
+    const length = ownField(value, 'length', 'invalid-response');
+    if (!Number.isSafeInteger(length) || length < 0) fail('invalid-response', 'Invalid TileJSON array.');
+    copy = [];
+    for (let index = 0; index < length; index++) {
+      copy.push(copyTileJsonData(ownField(value, String(index), 'invalid-response'), depth + 1, budget, seen));
+    }
+  } else {
+    if (!isPlainObject(value)) fail('invalid-response', 'Expected plain object in TileJSON.');
+    copy = {};
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') continue;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable) continue;
+      if (!Object.hasOwn(descriptor, 'value') || key === '__proto__' || key === 'toJSON') {
+        fail('invalid-response', `Disallowed TileJSON property ${key}.`);
+      }
+      if (descriptor.value === undefined) continue;
+      Object.defineProperty(copy, key, {
+        value: copyTileJsonData(descriptor.value, depth + 1, budget, seen),
+        enumerable: true,
+        configurable: true,
+        writable: true
+      });
+    }
+  }
+  seen.delete(value);
+  return copy;
+}
+
 function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
   if (!isPlainObject(candidate)) fail('invalid-response', 'Expected plain TileJSON object.');
   const tiles = ownField(candidate, 'tiles', 'invalid-response');
@@ -323,17 +372,15 @@ function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
     const verified = parseWithPolicy(probe, policy);
     if (verified.kind !== 'tile') fail('invalid-response', 'TileJSON tiles entries must resolve to valid tile URLs.');
   }
-  let serialized;
-  try { serialized = JSON.stringify(candidate); }
-  catch { fail('invalid-response', 'TileJSON response is not JSON-serializable.'); }
-  if (textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {
+  const clean = copyTileJsonData(candidate);
+  const serialized = JSON.stringify(clean);
+  if (serialized.length > maxTileJsonBytes || textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {
     fail('byte-limit', 'TileJSON payload exceeds maxTileJsonBytes.');
   }
-  return JSON.parse(serialized);
+  return clean;
 }
 
-/** Creates a MapLibre-compatible `addProtocol` handler backed by a user-supplied PMTiles archive loader. */
-export function createPmtilesProtocolHandler(options) {
+function createHandler(options, overrideSignal) {
   if (!isPlainObject(options)) fail('invalid-options', 'Expected plain options object.');
   const policy = compileUrlPolicy(options);
   const getArchive = ownField(options, 'getArchive', 'invalid-options');
@@ -342,7 +389,7 @@ export function createPmtilesProtocolHandler(options) {
   const maxTileBytes = maxTileBytesValue === undefined ? DEFAULT_MAX_TILE_BYTES : positiveInteger(maxTileBytesValue, 'maxTileBytes');
   const maxTileJsonBytesValue = ownField(options, 'maxTileJsonBytes', 'invalid-options', true);
   const maxTileJsonBytes = maxTileJsonBytesValue === undefined ? DEFAULT_MAX_TILEJSON_BYTES : positiveInteger(maxTileJsonBytesValue, 'maxTileJsonBytes');
-  const handlerSignal = ownField(options, 'signal', 'invalid-options', true);
+  const handlerSignal = overrideSignal === undefined ? ownField(options, 'signal', 'invalid-options', true) : overrideSignal;
   if (handlerSignal !== undefined) checkAbortSignal(handlerSignal);
 
   return async function pmtilesProtocolHandler(params, abortController) {
@@ -391,6 +438,11 @@ export function createPmtilesProtocolHandler(options) {
   };
 }
 
+/** Creates a MapLibre-compatible `addProtocol` handler backed by a user-supplied PMTiles archive loader. */
+export function createPmtilesProtocolHandler(options) {
+  return createHandler(options, undefined);
+}
+
 /** Registers a safe opt-in PMTiles protocol adapter and returns an idempotent disposal handle. */
 export function registerPmtilesProtocol(target, options) {
   if (target === null || typeof target !== 'object' ||
@@ -402,7 +454,7 @@ export function registerPmtilesProtocol(target, options) {
   const externalSignal = ownField(options, 'signal', 'invalid-options', true);
   const alreadyAborted = externalSignal !== undefined && checkAbortSignal(externalSignal);
   const lifetime = new AbortController();
-  const handler = createPmtilesProtocolHandler({ ...options, signal: lifetime.signal });
+  const handler = createHandler(options, lifetime.signal);
   let disposed = false;
   let registered = false;
   const onAbort = () => dispose();
