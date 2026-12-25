@@ -20071,7 +20071,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "bf757ab2508763d7919f",
+      "fingerprint": "25eab36d4db800b6f438",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20791,7 +20791,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "ba800da514d1db14a002",
+      "fingerprint": "84406d6fb26b918dda7b",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -22970,7 +22970,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "798c3071b094d597f210",
+      "fingerprint": "4d52a5f7ab8ffd15747f",
       "routes": [
         "src/localization.ts"
       ],
@@ -22986,7 +22986,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "6bc27b83607b0dd264e0",
+      "fingerprint": "8b14260b2a0f78fbd93d",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23120,7 +23120,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "cd5b1c0cdb5bd38cde4e",
+      "fingerprint": "07129cc9bcb38273ec07",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -24815,7 +24815,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "ac9ab940d6fc32a5f70e",
+      "fingerprint": "071568b6040f611056c7",
       "routes": [
         "src/localization.ts"
       ],
@@ -24851,7 +24851,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "c94b7911145d24f9bccb",
+      "fingerprint": "cbaf0a4a63310bb9dbfa",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -25225,7 +25225,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "6094f909ca8c4498f44f",
+      "fingerprint": "c8dc65da5adb749a269f",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25242,7 +25242,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "9586d7365d823b354e39",
+      "fingerprint": "77a5d862d3bb20eb4914",
       "routes": [
         "src/svelte.ts"
       ],
@@ -26226,7 +26226,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "a64398accbcae09fc205",
+      "fingerprint": "63ed17c6ca95e5b4c3f5",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -28109,7 +28109,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "52d0bf06264d4e239921",
+      "fingerprint": "5eb01beb88398faaeaa7",
       "routes": [
         "src/vue.ts"
       ],

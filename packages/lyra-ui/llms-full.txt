@@ -72797,7 +72797,14 @@ JSON-Schema required-property list, and named as an omitted keyword, instead of 
 - `true` and `false` sub-schemas in `properties`, `patternProperties`, `items`, `$defs`/`definitions`,
   `allOf`, `anyOf` and `oneOf` are nodes labelled "Any value allowed" and "No value allowed".
   `lr-schema-select` reports them in their equivalent record form, `{}` and `{ not: {} }`.
-- `part="omitted-keywords"` names unknown keywords, standard keywords with an unusable value, single
+- A schema that states no `type` has no type badge, also when it lists `properties`, because it
+  accepts other types too. A `$ref` to `false` adds "No value allowed" beside the node's own type.
+- An `anyOf`, `oneOf` or `allOf` without entries, and a boolean `not`, `if`, `then` or `else`, is a row
+  in `constraints` (`anyOf: []`).
+- A property called like a branch, for example `not` or `items`, is shown as `properties/not`. A name
+  with invisible characters, unusual spaces, commas or quotes is shown in quotes, with the invisible
+  characters spelled out (`"ad\u200bmin"`).
+- `part="omitted-keywords"`, introduced by "Keywords not shown:", names unknown keywords, standard keywords with an unusable value, single
   unusable entries (`properties/name`), and keywords of a `$ref` target that the node overrides or
   that sit on an intermediate reference (`#/$defs/name/keyword`). Standard keywords come first; after
   100 names the rest is a count.
@@ -74157,12 +74164,15 @@ are always compared exactly. `0` of a zero limit is reached. `--lr-budget-meter-
 (default `var(--lr-color-warning)`) colors the reached fill and status label.
 
 **Bar only:** `without-percent` (`withoutPercent: boolean = false`) leaves out the visible percentage
-and `without-value` (`withoutValue: boolean = false`) the used-of-limit line. The `role="meter"`
-element keeps both: the used-of-limit text as `aria-valuetext`, and the hidden percentage as part of
-its accessible description.
+`without-value` (`withoutValue: boolean = false`) the used-of-limit line, and `without-status`
+(`withoutStatus: boolean = false`) the warning, reached and over-budget texts. The `role="meter"`
+element keeps all three: the used-of-limit text as `aria-valuetext`, and the hidden percentage and
+state text as its accessible description. The fill keeps its state color, state changes are still
+announced, and an unusable limit still shows its text. For a table cell, combine all three with
+`label=""` and `frame="plain"`.
 
 The default `frame="card"` draws an outer border. Use `frame="plain"` inside an existing
-card. Small sizes reduce padding from the default `size="m"`. The custom properties
+card: it has no border and no padding, so it lines up with the content around it. Small sizes reduce padding from the default `size="m"`. The custom properties
 `--lr-budget-meter-border-color`, `--lr-budget-meter-radius` and `--lr-budget-meter-track-bg`
 style the card and track. `--lr-budget-meter-fill` colors usage up to the limit,
 `--lr-budget-meter-warning-color` (default `var(--lr-color-warning)`) colors the warning fill and
@@ -74213,9 +74223,9 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | `percent` | Localized percentage of the limit used, unclamped above 100%. Absent with `without-percent`. |
 | `value` | Actual localized used and limit quantities. Absent with `without-value`. |
 | `unavailable` | State for a missing, negative, or nonfinite limit. |
-| `warning` | Localized warning state when usage reaches `warning-at` without exceeding `limit`. |
-| `reached` | Localized state at the limit, with `reached-at-limit`. |
-| `exceeded` | Localized over-budget state. |
+| `warning` | Localized warning state when usage reaches `warning-at` without exceeding `limit`. Absent with `without-status`. |
+| `reached` | Localized state at the limit, with `reached-at-limit`. Absent with `without-status`. |
+| `exceeded` | Localized over-budget state. Absent with `without-status`. |
 
 ```html
 <lr-budget-meter used="72000" limit="100000" unit="tokens"></lr-budget-meter>

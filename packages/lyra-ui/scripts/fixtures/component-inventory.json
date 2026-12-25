@@ -20445,6 +20445,16 @@
             "default": false
           },
           {
+            "name": "without-status",
+            "property": "withoutStatus",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-value",
             "property": "withoutValue",
             "type": "boolean",
@@ -20565,6 +20575,16 @@
           {
             "name": "withoutPercent",
             "attribute": "without-percent",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutStatus",
+            "attribute": "without-status",
             "type": "boolean",
             "readonly": false,
             "reflects": false,

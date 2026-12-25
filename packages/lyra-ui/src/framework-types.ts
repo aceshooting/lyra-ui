@@ -2228,6 +2228,7 @@ export interface LyraComponentTypeMap {
       | 'valueFormatter'
       | 'warningAt'
       | 'withoutPercent'
+      | 'withoutStatus'
       | 'withoutValue',
       {}
     >;
@@ -2246,6 +2247,7 @@ export interface LyraComponentTypeMap {
       'reached-at-limit'?: LyraBudgetMeter['reachedAtLimit'];
       'warning-at'?: LyraBudgetMeter['warningAt'];
       'without-percent'?: LyraBudgetMeter['withoutPercent'];
+      'without-status'?: LyraBudgetMeter['withoutStatus'];
       'without-value'?: LyraBudgetMeter['withoutValue'];
     };
   };

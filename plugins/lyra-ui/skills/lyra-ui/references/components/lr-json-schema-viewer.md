@@ -42,7 +42,14 @@ JSON-Schema required-property list, and named as an omitted keyword, instead of 
 - `true` and `false` sub-schemas in `properties`, `patternProperties`, `items`, `$defs`/`definitions`,
   `allOf`, `anyOf` and `oneOf` are nodes labelled "Any value allowed" and "No value allowed".
   `lr-schema-select` reports them in their equivalent record form, `{}` and `{ not: {} }`.
-- `part="omitted-keywords"` names unknown keywords, standard keywords with an unusable value, single
+- A schema that states no `type` has no type badge, also when it lists `properties`, because it
+  accepts other types too. A `$ref` to `false` adds "No value allowed" beside the node's own type.
+- An `anyOf`, `oneOf` or `allOf` without entries, and a boolean `not`, `if`, `then` or `else`, is a row
+  in `constraints` (`anyOf: []`).
+- A property called like a branch, for example `not` or `items`, is shown as `properties/not`. A name
+  with invisible characters, unusual spaces, commas or quotes is shown in quotes, with the invisible
+  characters spelled out (`"ad\u200bmin"`).
+- `part="omitted-keywords"`, introduced by "Keywords not shown:", names unknown keywords, standard keywords with an unusable value, single
   unusable entries (`properties/name`), and keywords of a `$ref` target that the node overrides or
   that sit on an intermediate reference (`#/$defs/name/keyword`). Standard keywords come first; after
   100 names the rest is a count.

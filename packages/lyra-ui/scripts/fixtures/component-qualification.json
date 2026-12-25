@@ -8185,6 +8185,12 @@
             },
             {
               "file": "src/components/agent-tools/budget-meter/budget-meter-reached.test.ts",
+              "test": "leaves each state text out visually and keeps it in the meter description",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/budget-meter/budget-meter-reached.test.ts",
               "test": "shows, colours, describes and localizes the reached state",
               "target": "el",
               "state": "populated"
@@ -8296,7 +8302,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/budget-meter/budget-meter.class.ts",
-              "line": 242,
+              "line": 245,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36325,6 +36331,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/agent-tools/schema-viewer/schema-viewer-omissions.test.ts",
+              "test": "says what a reference to a boolean schema accepts beside the keywords of the node",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/schema-viewer/schema-viewer.test.ts",
               "test": "discloses omitted/unknown keywords in an accessible notice and supports strings override",
               "target": "el",
@@ -41304,6 +41316,7 @@
           "src/components/conversation/markdown/markdown-fence-renderers.test.ts",
           "src/components/conversation/markdown/markdown-fence-withdrawal.test.ts",
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
+          "src/components/conversation/markdown/markdown-highlight-budget.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
           "src/components/conversation/markdown/markdown-link-schemes.test.ts",
@@ -41551,6 +41564,7 @@
           "src/components/conversation/markdown/markdown-fence-renderers.test.ts",
           "src/components/conversation/markdown/markdown-fence-withdrawal.test.ts",
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
+          "src/components/conversation/markdown/markdown-highlight-budget.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
           "src/components/conversation/markdown/markdown-link-schemes.test.ts",
