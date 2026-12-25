@@ -320,6 +320,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   ): void {
     if (
       (name === 'open' || name === 'anchor' || name === 'query' || name === 'items' || name === 'filter') &&
+      // An assignment of the present value, as the trigger helper makes at every update, changes nothing.
+      !Object.is(oldValue, this[name]) &&
       this.hasTextareaFocusSession()
     ) {
       this._textareaFocusSessionGeneration += 1;

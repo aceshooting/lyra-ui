@@ -1,4 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { nextFrame } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { attachMentionTrigger, type LyraMentionPopover, type LyraMentionTriggerOptions } from '../../lr-mention-popover.js';
 
@@ -179,6 +181,34 @@ describe('attachMentionTrigger requireMatches', () => {
     } finally { dispose(); }
   });
 
+  it('moves focus from a textarea into the list with the arrow keys and completes from there', async () => {
+    const ITEMS = [INPUT, { suggestionId: 'invoice', label: 'invoice' }, { suggestionId: 'index', label: 'index' }];
+    const { field, popover, dispose, type, state } = await setup({ ...VARIABLES, requireMatches: true, items: ITEMS });
+    const focused = () => popover.shadowRoot!.activeElement?.textContent?.trim() ?? '';
+    try {
+      type('{{in');
+      await popover.updateComplete;
+      await sendKeys({ press: 'ArrowDown' });
+      await waitUntil(() => focused() === 'invoice', 'the second option has focus');
+      await sendKeys({ press: 'ArrowDown' });
+      await waitUntil(() => focused() === 'index', 'the third option has focus');
+      await sendKeys({ press: 'Enter' });
+      expect(state()).to.equal('{{index}}|');
+      expect(field.ownerDocument.activeElement === field).to.equal(true);
+
+      type('{{in');
+      await popover.updateComplete;
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+      // Closed and opened again in the same task: the pending move belongs to the old session.
+      popover.open = false;
+      popover.open = true;
+      await popover.updateComplete;
+      await nextFrame();
+      expect(focused()).to.equal('');
+      expect(field.ownerDocument.activeElement === field).to.equal(true);
+    } finally { dispose(); }
+  });
+
   it('opens a text surface late and leaves one without textAfterCaret() on the two-sided default', async () => {
     const host = await fixture<HTMLDivElement>(html`<div><div tabindex="0"></div><lr-mention-popover></lr-mention-popover></div>`);
     const popover = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
@@ -215,6 +245,14 @@ describe('attachMentionTrigger escape', () => {
 
     const plain = await setup({ ...VARIABLES, escape: 5 as unknown as string });
     try { expect(plain.type('\\{{')).to.equal(true); } finally { plain.dispose(); }
+  });
+
+  it('treats any escape before the trigger as one when doubling has no meaning', async () => {
+    const { dispose, type } = await setup({ ...VARIABLES, escape: '\\', escapeDoubling: false });
+    try {
+      for (const text of ['\\{{', '\\\\{{', 'a \\\\\\{{in', '\\{{{']) expect(type(text), text).to.equal(false);
+      for (const text of ['{{', '\\ {{', 'a{{in']) expect(type(text), text).to.equal(true);
+    } finally { dispose(); }
   });
 
   it('covers a shorter trigger inside an escaped one and accepts the trigger as its own escape', async () => {

@@ -68,6 +68,12 @@ export interface LyraMentionTriggerOptions {
    */
   escape?: string | undefined;
   /**
+   * Set `false` for a syntax without a literal escape: any `escape` right before the trigger then
+   * makes it plain text, also a doubled one.
+   * @default true
+   */
+  escapeDoubling?: boolean | undefined;
+  /**
    * Keeps the list closed while no candidate matches the query, instead of showing the "no matches"
    * message. It opens once a candidate matches, also when `popover.items` is assigned later.
    */
@@ -86,6 +92,7 @@ interface TriggerRule {
   readonly terminators: readonly string[];
   readonly wordStart: boolean;
   readonly escape: string;
+  readonly escapeDoubling: boolean;
   readonly requireMatches: boolean;
   readonly items: LyraMentionTriggerOptions['items'];
 }
@@ -103,7 +110,7 @@ const isList = (
 
 function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): readonly TriggerRule[] {
   return (isList(options) ? options : [options]).map((entry) => {
-    const { trigger, closing, terminators, wordStart, escape, requireMatches, items } = entry ?? ({} as LyraMentionTriggerOptions);
+    const { trigger, closing, terminators, wordStart, escape, escapeDoubling, requireMatches, items } = entry ?? ({} as LyraMentionTriggerOptions);
     if (typeof trigger !== 'string' || trigger.length === 0) throw new TypeError('A mention trigger must contain text.');
     const safeClosing = typeof closing === 'string' ? closing : '';
     const rawTerminators = terminators === undefined
@@ -120,6 +127,7 @@ function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionT
       terminators: safeTerminators,
       wordStart: Boolean(wordStart),
       escape: typeof escape === 'string' ? escape : '',
+      escapeDoubling: escapeDoubling !== false,
       requireMatches: Boolean(requireMatches),
       items,
     };
@@ -130,12 +138,14 @@ function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionT
  *  punctuation of a script written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Burmese). */
 const BEFORE_WORD = /[\s\p{Ps}\p{Pi}"'\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3001-\u303f\u30fc\uff01\uff0c\uff1a\uff1b\uff1f]$/u;
 
-/** Whether the trigger at `start` is, or overlaps, one that an odd run of its escape text precedes. */
+/** Whether the trigger at `start` is, or overlaps, one that an odd run of its escape text precedes, or
+ *  any run where doubling the escape has no meaning. */
 function isEscaped(prefix: string, start: number, rules: readonly TriggerRule[]): boolean {
-  return rules.some(({ trigger, escape }) => {
+  return rules.some(({ trigger, escape, escapeDoubling }) => {
     if (!escape) return false;
     for (let at = start; at >= 0 && at > start - trigger.length; at--) {
       if (!prefix.startsWith(trigger, at)) continue;
+      if (!escapeDoubling && at >= escape.length && prefix.startsWith(escape, at - escape.length)) return true;
       let escaped = false;
       for (let left = at - escape.length; left >= 0 && prefix.startsWith(escape, left); left -= escape.length) escaped = !escaped;
       if (escaped) return true;

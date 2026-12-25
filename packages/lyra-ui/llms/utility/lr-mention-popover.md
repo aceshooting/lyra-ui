@@ -4,7 +4,7 @@ Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or 
 `attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
 terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
-escape?: string | undefined; requireMatches?: boolean | undefined;
+escape?: string | undefined; escapeDoubling?: boolean | undefined; requireMatches?: boolean | undefined;
 items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
@@ -43,7 +43,8 @@ A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the
 candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
 `popover.items` arrives later; Enter, Tab and Escape stay with the field meanwhile. `escape` names the
 text that turns a trigger into plain text: with `escape: '\\'`, `\{{` never opens the list, while a
-doubled `\\{{` is a literal backslash followed by a working trigger. The escape stays in the field for
+doubled `\\{{` is a literal backslash followed by a working trigger. Set `escapeDoubling: false` for a
+syntax in which any escape right before the trigger makes it plain text. The escape stays in the field for
 your parser to read.
 
 An item inserts its `label`. Set `insertText` to insert something else, and `replaceTrigger: true` to
