@@ -112,15 +112,15 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * conversation belongs to one mode and transport: changing where turns go starts a new one.
  *
  * @summary Chat that builds Lyra UI dashboards with a scripted, bring-your-own-key or hosted model.
- * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - A turn finished: usage, provider, model, duration, dashboard size.
- * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - A dashboard is shown; `provisional` while the model revises it.
- * @event {CustomEvent<LiveToolStep>} lr-live-tool - A tool step finished, in a turn or through `runTool()`: `{ name, input, result }`; no `result` for a tool a server ran in a turn.
- * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - The reader asked for an export; cancel it to export yourself.
- * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save dashboard was pressed; cancel it to store the view yourself instead of the JSON download.
- * @event {CustomEvent<{ code: string }>} lr-live-error - A turn, the configuration or the list of models failed; `code` is a `LiveErrorCode` or a host code.
- * @event {CustomEvent<undefined>} lr-live-unauthorized - The server answered 401/403; show a login, then call `retry()`.
- * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - The user picked another mode.
- * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - A prompt was sent: composer, example chip or `ask` action.
+ * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - Turn finished with usage, model, duration, and dashboard size.
+ * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - Dashboard shown; `provisional` while revising.
+ * @event {CustomEvent<LiveToolStep>} lr-live-tool - Tool step finished (`{ name, input, result }`; no `result` for server-side tools).
+ * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - Export requested; cancel to handle directly.
+ * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save requested; cancel to store directly instead of downloading JSON.
+ * @event {CustomEvent<{ code: string }>} lr-live-error - Turn, config, or model list failed (`LiveErrorCode` or host code).
+ * @event {CustomEvent<undefined>} lr-live-unauthorized - Server answered 401/403; sign in then call `retry()`.
+ * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - User selected another mode.
+ * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - Prompt submitted from composer, chip, or `ask` action.
  * @slot auth - Login content, shown in the sign-in dialog while the server requires sign-in.
  * @slot empty - Replaces the empty-canvas message.
  * @slot header-start - A title or logo at the start of the top bar.
