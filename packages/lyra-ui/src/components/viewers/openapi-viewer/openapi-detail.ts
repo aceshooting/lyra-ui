@@ -72,37 +72,3 @@ export function renderOperationDetail(context: OpenapiViewContext, parts: Schema
     ${detail.responses.map(({ code, content }) => html`
       <h3><code>responses / ${code}</code></h3>${renderContent(context, parts, `responses / ${code}`, content)}`)}`;
 }
-
-interface SampleSource {
-  readonly authored: ResolvedOperationDetail['authoredSamples'];
-  readonly method: string;
-  readonly path: string;
-  readonly clients: readonly string[] | undefined;
-  readonly URL: typeof URL;
-}
-
-/** Authored samples, or generated ones for the languages in `clients`. */
-export function renderSamples(context: OpenapiViewContext, { authored, method, path, clients, URL }: SampleSource) {
-  const url = new URL('https://example.invalid');
-  url.pathname = path;
-  // The URL parser percent-encodes the braces of a path template; the reader fills `{id}` in.
-  const readable = (text: string) => text.replaceAll(/%7B([\w.~-]+)%7D/giu, '{$1}');
-  const target = readable(url.pathname);
-  const href = readable(url.href);
-  const http = method + ' ' + target + ' HTTP/1.1';
-  const block = (language: string, code: string) =>
-    html`<lr-code-block-core .language=${language} .code=${code} .strings=${context.strings}></lr-code-block-core>`;
-  if (!clients) {
-    return (authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: http }])
-      .map(sample => block(sample.lang, sample.source));
-  }
-  return clients.map(lang => {
-    const name = lang.toLowerCase();
-    let source = authored.find(sample => sample.lang.toLowerCase() === name)?.source;
-    if (!source && name === 'http') source = http;
-    if (!source && name === 'javascript') source = 'await fetch(' + JSON.stringify(href) + ', { method: ' + JSON.stringify(method) + ' });';
-    // curl expands braces itself unless told not to.
-    if (!source && name === 'curl') source = `curl --request ${method}${href.includes('{') ? ' --globoff' : ''} --url '${href.replaceAll("'", '%27')}'`;
-    return source ? block(lang, source) : nothing;
-  });
-}

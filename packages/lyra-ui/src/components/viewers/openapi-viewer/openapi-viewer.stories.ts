@@ -61,6 +61,27 @@ export const TryItUpload: StoryObj = {
   ></lr-openapi-viewer>`,
 };
 
+export const GeneratedSamples: StoryObj = {
+  render: () => html`<lr-openapi-viewer hash-prefix="samples" hash-history="push" indent-json
+    .spec=${{
+      openapi: '3.1.0',
+      servers: [{ url: 'https://api.example.test/v1' }],
+      security: [{ token: [] }],
+      components: {
+        securitySchemes: { token: { type: 'http', scheme: 'bearer' } },
+        schemas: { Loan: { type: 'object', properties: { book: { type: 'string' }, days: { type: 'integer', default: 14 } } } },
+      },
+      paths: { '/loans': { post: {
+        summary: 'Lend a book', description: 'Fails when the title is reserved.',
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Loan' } } } },
+        responses: { '201': { description: 'The loan', content: { 'application/json': { schema: { $ref: '#/components/schemas/Loan' } } } } },
+      } } },
+    }}
+    .clients=${['curl', 'javascript', 'python']}
+    .operationFetcher=${() => new Response('{"book":"The Blue Notebook","days":14}', { status: 201, headers: { 'content-type': 'application/json' } })}
+  ></lr-openapi-viewer>`,
+};
+
 export const SourceLimit: StoryObj = {
   render: () => html`<lr-openapi-viewer
     src=${'data:application/json,' + encodeURIComponent(JSON.stringify({ openapi: '3.1.0', paths: {} }))}

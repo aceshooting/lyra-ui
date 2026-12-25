@@ -9,6 +9,7 @@ import {
   bodyFields, bodyMode, bodyPrefill, isJsonField, MAX_PARAMETER_LENGTH, mediaEssence, parameterField,
   requestParameters, type RequestField,
 } from './openapi-request.js';
+import { indentedAnswer } from './openapi-json-indent.js';
 import type { OperationAnswer } from './openapi-response.js';
 
 export interface TryItModel {
@@ -16,6 +17,7 @@ export interface TryItModel {
   /** Media type the user chose, or an empty string for the first one. */
   readonly mediaType: string;
   readonly maxBodyLength: number;
+  readonly indentJson: boolean;
   readonly outcome: ExecutionOutcome | undefined;
   readonly onSubmit: (event: SubmitEvent) => void;
   readonly onMediaType: (type: string) => void;
@@ -98,7 +100,7 @@ function renderAnswer(context: OpenapiViewContext, model: TryItModel, answer: Op
     <code>HTTP ${formatHttpStatus(answer.status, context.locale)}</code>
     ${answer.text === undefined
       ? html`<p>${context.localize('openapiViewerBinaryResponse', undefined, { size })}</p>`
-      : html`<lr-code-block-core .code=${answer.text} .strings=${context.strings}></lr-code-block-core>`}
+      : html`<lr-code-block-core .code=${model.indentJson ? indentedAnswer(answer) : answer.text} .strings=${context.strings}></lr-code-block-core>`}
     ${answer.truncated ? html`<p part="response-note">${context.localize('openapiViewerResponseTruncated')}</p>` : nothing}
     ${answer.file ? html`<button type="button" part="response-save" @click=${() => model.onSave(answer)}>${context.localize('download')}</button>` : nothing}
     ${answer.headers.length ? html`<dl part="response-headers">${answer.headers.map(([name, value]) =>

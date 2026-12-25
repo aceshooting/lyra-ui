@@ -169,6 +169,8 @@ export interface Operation {
   group: string;
   operation: Fields;
   parameters: readonly unknown[];
+  /** The server that applies: the first of the operation, else of its path, else of the document. */
+  server: unknown;
 }
 
 /** The fragment, selection and heading key of an operation. */
@@ -207,10 +209,42 @@ export function readReference(input: unknown) {
       if (operations.length >= 1000 || path.length > 4096) throw new RangeError();
       const group = Array.isArray(operation['tags']) ? stringField(operation['tags'][0]) : '';
       const parameters = Array.isArray(item['parameters']) ? item['parameters'] : [];
-      operations.push({ path, method: method.toUpperCase(), group, operation, parameters });
+      const servers = [operation['servers'], item['servers'], doc['servers']]
+        .find((list): list is unknown[] => Array.isArray(list) && list.length > 0);
+      operations.push({ path, method: method.toUpperCase(), group, operation, parameters, server: servers?.[0] });
     }
   }
   return { doc, operations, tags: tagDescriptions(doc['tags']) };
+}
+
+const MAX_NAMED_SCHEMA_NODES = 2000;
+
+/** Names of the component schemas an operation refers to in its parameters, body and responses. */
+export function schemaNames(doc: Fields, item: Operation): readonly string[] {
+  const names = new Set<string>();
+  const seen = new Set<object>();
+  const { operation } = item;
+  const queue: unknown[] = [item.parameters, operation['parameters'], operation['requestBody'], operation['responses']];
+  for (let index = 0; index < queue.length && seen.size < MAX_NAMED_SCHEMA_NODES; index++) {
+    const node = queue[index];
+    if (node === null || typeof node !== 'object' || seen.has(node)) continue;
+    seen.add(node);
+    const ref = (node as Fields)['$ref'];
+    if (typeof ref === 'string') {
+      const name = /^#\/components\/schemas\/([^/]+)$/.exec(ref.slice(0, 4096))?.[1];
+      if (name === undefined) queue.push(resolvePointerTarget(doc, ref));
+      else names.add(decodedToken(name));
+    }
+    for (const key in node) {
+      // Free text and sample data can hold anything, a `$ref` included.
+      if (Object.hasOwn(node, key) && !/^(?:examples?|default|enum|const)$/.test(key)) queue.push((node as Fields)[key]);
+    }
+  }
+  return [...names];
+}
+
+function decodedToken(token: string): string {
+  try { return decodeURIComponent(token).replace(/~1/g, '/').replace(/~0/g, '~'); } catch { return token; }
 }
 
 /** Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */

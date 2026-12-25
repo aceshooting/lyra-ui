@@ -116,7 +116,7 @@ describe('OpenAPI reference browsing', () => {
     await waitUntil(() => form.textContent!.includes('HTTP 204'));
     expect(request?.path).to.equal(path);
     expect(request?.operationId).to.equal('findBook');
-    expect(request?.parameters).to.deep.equal([{ location: 'path', name: 'bookId', value: 'a/b ?' }]);
+    expect(request?.parameters).to.deep.equal([{ location: 'path', name: 'bookId', value: 'a/b ?', style: 'simple', explode: false }]);
   });
 
   it('keeps new inline content when an older response body finishes and reloads a URL on reconnect', async () => {

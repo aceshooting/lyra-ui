@@ -1,12 +1,27 @@
 import { fields, firstEntries, stringField, type Fields } from './openapi-reference.js';
 import type { ResolvedMedia, ResolvedOperationDetail, ResolvedParameter, ResolvedSchema } from './openapi-operation.js';
 
+/** One parameter of a request: the text entered, and how the document says to send it. */
+export interface OpenapiOperationParameter {
+  readonly name: string;
+  readonly location: string;
+  /** Text as typed; for an array, whatever form the reader gave it, such as `a,b`. */
+  readonly value: string;
+  /** Schema from the document with its local references resolved. Absent when it has none. */
+  readonly schema?: unknown;
+  /** `style` of the document, or the default of the location. Absent for a parameter described by
+   *  `content`, which is sent as that media type. */
+  readonly style?: string;
+  /** `explode` of the document, or the default of the style. Absent together with `style`. */
+  readonly explode?: boolean;
+}
+
 /** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
 export interface OpenapiOperationRequest {
   readonly method: string;
   readonly path: string;
   readonly operationId: string;
-  readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
+  readonly parameters: readonly OpenapiOperationParameter[];
   /** Text of the body: JSON, XML or other text as typed, or URL-encoded form fields. Empty when
    *  the body is in `data`. */
   readonly body: string;
@@ -45,7 +60,7 @@ const record = (value: unknown): value is Fields => value !== null && typeof val
 export const mediaEssence = (type: string): string => type.split(';', 1)[0]!.trim().toLowerCase();
 
 /** Merges `allOf` branches and unwraps a nullable `anyOf`/`oneOf`, which generators emit for fields. */
-function flatten(value: unknown, depth = 0): Fields {
+export function flattenSchema(value: unknown, depth = 0): Fields {
   const schema = fields(value);
   if (depth > 4) return schema;
   const branches = Array.isArray(schema['allOf']) ? schema['allOf'].slice(0, 32) : [];
@@ -58,7 +73,7 @@ function flatten(value: unknown, depth = 0): Fields {
   const merged: Record<string, unknown> = {};
   let properties: Fields = {};
   const required: unknown[] = [];
-  for (const branch of [...branches.map((entry: unknown) => flatten(entry, depth + 1)), schema]) {
+  for (const branch of [...branches.map((entry: unknown) => flattenSchema(entry, depth + 1)), schema]) {
     Object.assign(merged, branch);
     properties = { ...properties, ...fields(branch['properties']) };
     if (Array.isArray(branch['required'])) required.push(...(branch['required'] as unknown[]));
@@ -66,7 +81,7 @@ function flatten(value: unknown, depth = 0): Fields {
   return { ...merged, properties, required };
 }
 
-function schemaType(schema: Fields): string {
+export function schemaType(schema: Fields): string {
   const type = schema['type'];
   if (Array.isArray(type)) return stringField(type.find((entry: unknown) => entry !== 'null'));
   return stringField(type) || (Object.keys(fields(schema['properties'])).length ? 'object' : '');
@@ -96,7 +111,7 @@ function choicesOf(schema: Fields): readonly string[] {
 
 /** The control for one parameter: a choice for an enum or boolean, otherwise text. */
 export function parameterField(parameter: ResolvedParameter): RequestField {
-  const schema = flatten(parameter.schema.schema);
+  const schema = flattenSchema(parameter.schema.schema);
   const choices = choicesOf(schema);
   const value = schema['default'];
   const text = typeof value === 'object' ? '' : valueText(value);
@@ -111,8 +126,8 @@ export function parameterField(parameter: ResolvedParameter): RequestField {
 }
 
 function bodyField(name: string, value: unknown, required: boolean, example: unknown, encoding: Fields, limit: number): RequestField {
-  const schema = flatten(value);
-  const items = flatten(schema['items']);
+  const schema = flattenSchema(value);
+  const items = flattenSchema(schema['items']);
   const choices = choicesOf(schema);
   const type = schemaType(schema);
   const kind = isBinarySchema(schema) ? 'file'
@@ -145,15 +160,15 @@ export function bodyMode(media: ResolvedMedia | undefined): RequestBodyMode {
   if (!media) return 'text';
   const type = mediaEssence(media.type);
   if (FORM_TYPES.has(type)) {
-    return Object.keys(fields(flatten(media.schema.schema)['properties'])).length ? 'fields' : 'text';
+    return Object.keys(fields(flattenSchema(media.schema.schema)['properties'])).length ? 'fields' : 'text';
   }
-  if (isBinarySchema(flatten(media.schema.schema))) return 'file';
+  if (isBinarySchema(flattenSchema(media.schema.schema))) return 'file';
   return isBinaryMedia(type) ? 'file' : 'text';
 }
 
 /** The controls of a form body, in document order, without fields the server alone writes. */
 export function bodyFields(media: ResolvedMedia, limit: number): readonly RequestField[] {
-  const schema = flatten(media.schema.schema);
+  const schema = flattenSchema(media.schema.schema);
   const required = new Set(Array.isArray(schema['required']) ? schema['required'] : []);
   const example = fields(bodyExample(media));
   return firstEntries(schema['properties'], MAX_BODY_FIELDS)
@@ -260,8 +275,12 @@ export function buildRequest(form: FormData, source: RequestSource, view: Realm)
     method: source.method,
     path: source.path,
     operationId: source.operationId,
-    parameters: Object.freeze(requestParameters(source.detail).map(({ name, location }, index) =>
-      Object.freeze({ name, location, value: text('p' + index, MAX_PARAMETER_LENGTH) }))),
+    parameters: Object.freeze(requestParameters(source.detail).map(({ name, location, schema, style, explode }, index) =>
+      Object.freeze({
+        name, location, value: text('p' + index, MAX_PARAMETER_LENGTH),
+        ...(schema.schema === undefined ? {} : { schema: schema.schema }),
+        ...(style === undefined ? {} : { style, explode }),
+      }))),
     body,
     ...(contentType ? { contentType } : {}),
     ...(data ? { data } : {}),

@@ -78,7 +78,7 @@ describe('OpenAPI request execution', () => {
       expect(request.method).to.equal('POST');
       expect(request.path).to.equal('/books/{id}');
       expect(request.operationId).to.equal('updateBook');
-      expect(request.parameters).to.deep.equal([{ location: 'path', name: 'id', value: '42' }]);
+      expect(request.parameters).to.deep.equal([{ location: 'path', name: 'id', value: '42', style: 'simple', explode: false }]);
       expect(request.body).to.equal('{"title":"Updated"}');
       return new Response('<sample>', { status: 201 });
     };

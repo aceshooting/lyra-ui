@@ -45,10 +45,15 @@ export interface ResolvedParameter {
   readonly required: boolean;
   readonly description: string;
   readonly schema: ResolvedSchema;
+  /** How the value is written; absent for a parameter described by `content`. */
+  readonly style?: string;
+  readonly explode?: boolean;
 }
 
 interface ResolvedScheme {
   readonly name: string;
+  /** Header that carries it in a sample, with a placeholder for the secret. */
+  readonly header?: readonly [name: string, value: string] | undefined;
   readonly type: string;
   readonly scopes: readonly string[];
 }
@@ -147,11 +152,22 @@ function resolveSecurity(doc: Fields, operation: Fields): ResolvedOperationDetai
   // Entries that are all unusable say nothing; they must not read as "no authorization".
   if (declared.length > 0 && requirements.length === 0) return undefined;
   return requirements.map(requirement =>
-    firstEntries(requirement, MAX_SECURITY_SCHEMES).map(([name, scopes]) => ({
-      name,
-      type: schemeType(resolveReference(doc, Object.hasOwn(schemes, name) ? schemes[name] : undefined)),
-      scopes: Array.isArray(scopes) ? scopes.slice(0, MAX_SECURITY_SCOPES).map(stringField).filter(Boolean) : [],
-    })));
+    firstEntries(requirement, MAX_SECURITY_SCHEMES).map(([name, scopes]) => {
+      const scheme = resolveReference(doc, Object.hasOwn(schemes, name) ? schemes[name] : undefined);
+      return {
+        name,
+        type: schemeType(scheme),
+        header: schemeHeader(name, scheme),
+        scopes: Array.isArray(scopes) ? scopes.slice(0, MAX_SECURITY_SCOPES).map(stringField).filter(Boolean) : [],
+      };
+    }));
+}
+
+/** The documented serialization, completed with the defaults of the specification. */
+function serialization(parameter: Fields): Pick<ResolvedParameter, 'style' | 'explode'> {
+  if (parameter['schema'] === undefined && parameter['content'] !== undefined) return {};
+  const style = stringField(parameter['style']) || (/^(?:query|cookie)$/.test(stringField(parameter['in'])) ? 'form' : 'simple');
+  return { style, explode: typeof parameter['explode'] === 'boolean' ? parameter['explode'] : style === 'form' };
 }
 
 /** Resolves everything an expanded operation shows. */
@@ -175,6 +191,7 @@ export function resolveOperationDetail(doc: Fields, item: Operation): ResolvedOp
       required: field['required'] === true,
       description: stringField(field['description']),
       schema: describedSchema(doc, field),
+      ...serialization(field),
     })),
     requestBody: body ? resolveContent(doc, body) : undefined,
     requestBodyRequired: body ? resolveReference(doc, body)['required'] === true : false,
@@ -188,4 +205,22 @@ export function resolveOperationDetail(doc: Fields, item: Operation): ResolvedOp
           .filter(sample => sample.lang && sample.source)
       : [],
   };
+}
+
+/** A header name or authentication scheme as HTTP allows it. */
+export const HTTP_TOKEN = /^[\w!#$%&'*+.^`|~-]+$/;
+
+/** Header that carries a security scheme, with a placeholder for its secret. */
+export function schemeHeader(name: string, scheme: Fields): readonly [string, string] | undefined {
+  const secret = `{${/^[\w.-]+$/.test(name) ? name : 'token'}}`;
+  switch (scheme['type']) {
+    case 'http': {
+      const method = stringField(scheme['scheme']);
+      return HTTP_TOKEN.test(method) ? ['Authorization', `${method.charAt(0).toUpperCase()}${method.slice(1)} ${secret}`] : undefined;
+    }
+    case 'oauth2':
+    case 'openIdConnect': return ['Authorization', `Bearer ${secret}`];
+    case 'apiKey': return scheme['in'] === 'header' ? [stringField(scheme['name']), secret] : undefined;
+    default: return undefined;
+  }
 }

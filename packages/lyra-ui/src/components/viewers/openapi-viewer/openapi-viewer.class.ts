@@ -3,11 +3,11 @@ import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
 import { ViewerSourceController } from '../../../internal/viewer-source-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { fields, operationKey, readReference, stringField, type Operation } from './openapi-reference.js';
+import { fields, operationKey, readReference, schemaNames, stringField, type Operation } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
@@ -20,7 +20,7 @@ import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { createViewContext, renderProse, type OpenapiMessageKey, type OpenapiViewContext } from './openapi-context.js';
-import { renderOperationDetail, renderSamples, type SchemaParts } from './openapi-detail.js';
+import { renderOperationDetail, type SchemaParts } from './openapi-detail.js';
 import { OperationExecution } from './openapi-execution.js';
 import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
 import { OperationScrollSpy, renderNavigation, revealCurrentEntry, type OperationGroup } from './openapi-navigation.js';
@@ -29,6 +29,7 @@ import {
   buildRequest, DEFAULT_MAX_BODY_LENGTH, MAX_BODY_LENGTH_CEILING, type OpenapiOperationFetcher,
 } from './openapi-request.js';
 import { DEFAULT_MAX_RESPONSE_BYTES, MAX_RESPONSE_BYTES_CEILING, saveAnswer } from './openapi-response.js';
+import { renderSamples } from './openapi-samples.js';
 import { MAX_SCHEMA_PARTS, schemaPart } from './openapi-schema-pages.js';
 import { checkJsonFields, chosenMedia, formatHttpStatus, renderTryIt } from './openapi-try-it.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -41,7 +42,11 @@ const OPENAPI_VIEWER_CHILDREN = {
   'markdown-core': () => import('../../lr-markdown-core.js'),
 };
 
-export type { OpenapiOperationFetcher, OpenapiOperationRequest } from './openapi-request.js';
+export type { OpenapiOperationFetcher, OpenapiOperationParameter, OpenapiOperationRequest } from './openapi-request.js';
+
+/** What opening, closing or jumping to an entry does to the browser history. */
+export type OpenapiHashHistory = 'replace' | 'push';
+const HASH_HISTORY = literalSetConverter<OpenapiHashHistory>(['replace', 'push'], 'replace');
 
 // `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
@@ -71,6 +76,7 @@ export interface LyraOpenapiViewerEventMap {
  * @csspart nav-toggle - Button that shows or hides the operations of a tag inside `navigation`.
  * @csspart nav-operation - Operation jump button inside `navigation`.
  * @csspart content - Main search and operation list column.
+ * @csspart search-input - Search field above the operations.
  * @csspart error - Localized load error message.
  * @csspart spinner - Loading state.
  * @csspart tag-link - Link around a tag heading, rendered when `hash-prefix` is set.
@@ -135,6 +141,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** Opt-in URL fragment namespace for the expanded operation and tag links. A `/` in it is kept, so
    *  it can be a hash router's own route; closing the operation restores that route. */
   @property({ attribute: 'hash-prefix' }) hashPrefix = '';
+  /** `replace` keeps one history entry for the viewer. `push` adds one whenever the reader opens or
+   *  closes an operation or jumps to a tag, so the Back button returns to the previous one. Has no
+   *  effect without `hashPrefix`. */
+  @property({ attribute: 'hash-history', converter: HASH_HISTORY }) hashHistory: OpenapiHashHistory = 'replace';
   /** Renders a navigation sidebar of tags and their operations that marks the entry in view. In a
    *  narrow container it becomes a disclosure. */
   @property({ type: Boolean, reflect: true, attribute: 'with-navigation' }) withNavigation = false;
@@ -147,8 +157,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
    *  cut with a note and offered as a file. */
   @property({ converter: blankNumberConverter(DEFAULT_MAX_RESPONSE_BYTES), attribute: 'max-response-bytes' })
   maxResponseBytes: number = DEFAULT_MAX_RESPONSE_BYTES;
+  /** Shows a complete JSON answer with line breaks and indentation. Its values stay as sent, and so
+   *  does a saved file. */
+  @property({ type: Boolean, attribute: 'indent-json' }) indentJson = false;
   private _clients?: readonly string[];
-  /** Sample languages. Authored x-codeSamples take precedence over HTTP, JavaScript and curl templates.
+  /** Sample languages. Authored x-codeSamples take precedence over the generated HTTP, JavaScript,
+   *  Python and curl samples.
    *  The array is copied and frozen on assignment: at most 8 own string entries of up to 64
    *  characters are kept, later mutation of the assigned array has no effect, and an array with an
    *  accessor entry (or any non-array value) is ignored, as if unset. */
@@ -238,6 +252,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.readHash('keep');
   }
 
+  /** Focuses the search field, for example from an application shortcut. Does nothing while no
+   *  operation is available. */
+  focusSearch(options?: FocusOptions): void {
+    this.renderRoot.querySelector<HTMLElement>('[part="search-input"]')?.focus(options);
+  }
+
   /** Expands an operation, or none, dropping everything entered or shown for the previous one. */
   private showOperation(key: string): void {
     this.execution.cancel();
@@ -253,7 +273,9 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       const view = this.ownerView();
       const url = new view.URL(this.hashWindow.location.href);
       url.hash = target ? targetFragment(this.hashPrefix, target) : fragmentPrefix(this.hashPrefix);
-      this.hashWindow.history.replaceState(this.hashWindow.history.state, '', url.href);
+      const { history, location } = this.hashWindow;
+      if (this.hashHistory === 'push' && url.href !== location.href) history.pushState(null, '', url.href);
+      else history.replaceState(history.state, '', url.href);
     } catch { /* The embedding document may restrict history access. */ }
   }
 
@@ -514,6 +536,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       detail,
       mediaType: this.bodyType,
       maxBodyLength: this.bodyLimit,
+      indentJson: this.indentJson,
       outcome: this.execution.outcome,
       onSubmit: event => { void this.submitOperation(event, item, detail); },
       onMediaType: type => { this.bodyType = type; },
@@ -567,10 +590,16 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     return html`<article part="operation">
       ${renderOperationDetail(context, this.parts, detail)}
       ${renderSamples(context, {
-        authored: detail.authoredSamples, method: item.method, path: item.path, clients: this.clients, URL: this.ownerView().URL,
+        item, detail, clients: this.clients, view: this.ownerView(), base: this.documentAddress,
       })}
       ${keyed(item.operation, this.executionForm(item, detail))}
     </article>`;
+  }
+
+  /** Address of a fetched document; its relative servers are resolved against it. */
+  private get documentAddress(): string | undefined {
+    if (this.spec !== undefined) return undefined;
+    try { return new (this.ownerView().URL)(this.src, this.ownerDocument.baseURI).href; } catch { return undefined; }
   }
 
   private searchText = new WeakMap<object, { locale: string; text: string }>();
@@ -579,8 +608,9 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const locale = resolveIntlLocale(this.effectiveLocale);
     const cached = this.searchText.get(item);
     if (cached?.locale === locale) return cached.text;
-    const text = [item.method, item.path, item.group, stringField(item.operation['summary']), stringField(item.operation['operationId'])]
-      .join(' ').toLocaleLowerCase(locale);
+    const { summary, operationId, description } = item.operation;
+    const text = [item.method, item.path, item.group, ...[summary, operationId, description].map(stringField), ...schemaNames(this.reference!.doc, item)]
+      .join('\n').toLocaleLowerCase(locale);
     this.searchText.set(item, { locale, text });
     return text;
   }
@@ -668,7 +698,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
               ></lr-markdown-core>
             </div>`
           : nothing}
-        <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
+        <label>${this.localize('search')} <input part="search-input" type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
           @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
         ${this.groups.length ? this.groups.map((group, index) => this.renderGroup(group, index)) : this.localize('viewerSearchNoMatches')}
       </div>

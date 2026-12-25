@@ -343,7 +343,7 @@ export type {
   LyraPdfViewerEventMap, LyraPdfViewerFit, LyraPdfViewerToolbar, LyraPptxViewerEventMap,
   LyraPptxViewerFit, LyraSpreadsheetViewerEventMap, LyraSvgViewerEventMap, LyraViewerDiagnostic,
   LyraViewerDiagnosticCode, LyraViewerDiagnosticEventDetail, LyraViewerDiagnosticSeverity, LyraViewerLinks,
-  LyraXmlViewerEventMap, LyraXmlViewerSource, OpenapiOperationFetcher, OpenapiOperationRequest,
+  LyraXmlViewerEventMap, LyraXmlViewerSource, OpenapiHashHistory, OpenapiOperationFetcher, OpenapiOperationParameter, OpenapiOperationRequest,
   PageThumbnailRenderHandle, PageThumbnailSource, ParsedCalendarEvent, ParsedCalendarTimeKind,
   ParsedEmail, ParsedEmailAttachment, PdfOutlineItem, SpreadsheetViewerSource, SpreadsheetViewerWorkbook,
   XmlViewerTreeSource,
@@ -362,7 +362,7 @@ export type {
 } from './components/charts/chart/lite-chart-host.js';
 export type { LyraNumericTypedArray } from './components/charts/chart/chart-series-bounds.js';
 export type {
-  LyraLogCopyDetail, LyraLogEntry, LyraLogExportDetail, LyraLogFilterChangeDetail,
+  LyraLogCopyDetail, LyraLogEntry, LyraLogExportDetail, LyraLogFilterChangeDetail, LyraLogTimestampFormat,
   LyraLogFollowChangeDetail, LyraLogLevel, LyraLogSelectDetail, LyraLogViewerEventMap,
 } from './components/data/log-viewer/log-viewer-model.js';
 export type {
