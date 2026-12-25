@@ -111,3 +111,35 @@ describe('lr-budget-meter without-percent and without-value', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+describe('lr-budget-meter without-status', () => {
+  it('leaves each state text out visually and keeps it in the meter description', async () => {
+    const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter lang="en" used="90" limit="100"
+      warning-at="0.8" reached-at-limit></lr-budget-meter>`);
+    expect(el.withoutStatus).to.equal(false);
+    expect(states(el)).to.deep.equal(['warning']);
+    el.withoutStatus = true;
+    for (const [used, text, flag] of [[90, 'Warning', 'warning'], [100, 'Budget limit reached', 'reached'], [125, 'Budget exceeded', 'exceeded']] as const) {
+      el.used = used;
+      await el.updateComplete;
+      expect(states(el)).to.deep.equal([]);
+      expect(part(el, 'base')!.innerText).to.not.include(text);
+      expect(described(el)).to.deep.equal([text]);
+      expect(part(el, 'fill')!.hasAttribute(`data-${flag}`)).to.equal(true);
+    }
+    await expect(el).to.be.accessible();
+    el.limit = -1;
+    await el.updateComplete;
+    expect(part(el, 'unavailable')!.getClientRects().length).to.be.greaterThan(0);
+  });
+});
+
+it('a plain frame lines the bar up with its container at every size', async () => {
+  const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter frame="plain" label="" used="1" limit="2"></lr-budget-meter>`);
+  for (const size of ['xs', 's', 'm', 'l'] as const) {
+    el.size = size;
+    await el.updateComplete;
+    const [host, track] = [el.getBoundingClientRect(), part(el, 'track')!.getBoundingClientRect()];
+    expect([track.left - host.left, host.right - track.right, track.top - host.top], size).to.deep.equal([0, 0, 0]);
+  }
+});

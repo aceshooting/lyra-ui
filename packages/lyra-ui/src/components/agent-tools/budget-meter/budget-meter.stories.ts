@@ -63,3 +63,9 @@ export const BarOnly: Story = {
   render: () => html`<lr-budget-meter style="max-inline-size: 36rem" used="72000" limit="100000" unit="tokens"
     without-percent without-value></lr-budget-meter>`,
 };
+
+/** For a table cell: no frame, no padding and no text, so the bar lines up with the cell. */
+export const TableCell: Story = {
+  render: () => html`<lr-budget-meter style="max-inline-size: 12rem" frame="plain" size="xs" label="" aria-label="Tokens"
+    used="110" limit="100" unit="tokens" without-percent without-value without-status></lr-budget-meter>`,
+};

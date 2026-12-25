@@ -141,6 +141,9 @@ export class LyraBudgetMeter extends LyraElement {
   @property({ type: Boolean, attribute: 'without-percent' }) withoutPercent = false;
   /** Leaves out the visible used-of-limit line. The meter keeps it as its accessible value text. */
   @property({ type: Boolean, attribute: 'without-value' }) withoutValue = false;
+  /** Leaves out the visible warning, reached and over-budget texts. The fill keeps its state color, the
+   *  meter keeps the text in its accessible description, and an unusable limit still shows its text. */
+  @property({ type: Boolean, attribute: 'without-status' }) withoutStatus = false;
   /** Optional host-supplied unit label, shown with the actual quantities. */
   @property() unit?: string;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
@@ -294,6 +297,14 @@ export class LyraBudgetMeter extends LyraElement {
     return { used: finalUsed, limit: finalLimit, text: retained.map(part => part.text).join(''), content };
   }
 
+  private renderStatus(status: 'warning' | 'reached' | 'exceeded', id: string, text: string): TemplateResult {
+    if (this.withoutStatus) return html`<span id=${id} hidden>${text}</span>`;
+    if (status === 'warning') return html`<p part="warning" id=${id}>${text}</p>`;
+    return status === 'reached'
+      ? html`<p part="reached" id=${id}>${text}</p>`
+      : html`<p part="exceeded" id=${id}>${text}</p>`;
+  }
+
   override render(): TemplateResult {
     const { used, limit, text, content } = this.valueProjection();
     const defaultLabel = this.localize('budgetMeterLabel');
@@ -349,9 +360,9 @@ export class LyraBudgetMeter extends LyraElement {
             `
           : html`<p part="unavailable">${this.localize('budgetMeterUnavailable')}</p>`}
         ${this.withoutValue ? nothing : html`<p part="value">${content}</p>`}
-        ${warning ? html`<p part="warning" id=${this.warningId}>${this.localize('timelineItemVariantWarning')}</p>` : nothing}
-        ${reached ? html`<p part="reached" id=${this.reachedId}>${this.localize('budgetMeterReached')}</p>` : nothing}
-        ${exceeded ? html`<p part="exceeded" id=${this.exceededId}>${this.localize('budgetMeterExceeded')}</p>` : nothing}
+        ${warning ? this.renderStatus('warning', this.warningId, this.localize('timelineItemVariantWarning')) : nothing}
+        ${reached ? this.renderStatus('reached', this.reachedId, this.localize('budgetMeterReached')) : nothing}
+        ${exceeded ? this.renderStatus('exceeded', this.exceededId, this.localize('budgetMeterExceeded')) : nothing}
       </section>
     `;
   }

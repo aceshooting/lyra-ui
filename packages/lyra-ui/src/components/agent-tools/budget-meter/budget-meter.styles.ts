@@ -6,12 +6,13 @@ export const styles = css`
     ${blockHost}
   }
 
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='base'] { padding: var(--lr-space-xs); }
+
   :host([frame='plain']) [part='base'] {
+    padding: 0;
     border: 0;
     border-radius: 0;
   }
-
-  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='base'] { padding: var(--lr-space-xs); }
 
   [part='base'] {
     box-sizing: border-box;
